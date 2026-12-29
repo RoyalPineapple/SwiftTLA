@@ -1070,12 +1070,6 @@ struct ClaimReview {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            [
-                SwiftTLA.SystemOutputSite(from: 0,
-                    method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
-            ]
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
@@ -1440,7 +1434,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("4a6b03ff12d1edbbf7ee08a062dff77caa7923e7e2eeb1a65f8fc267a7265b16", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("1925b23009497bd924650a48dbf958296c3a403243799a3553466ca4cc614e03", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

@@ -1169,11 +1169,6 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1194,7 +1189,7 @@ package struct StronglyConnectedComponents {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -2130,7 +2125,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b9be073132973d625177314b01a83bc2df8dec6b2abb062321656acbc8fdfdb5", _build, [])
+        return ("a5c80d675485612c8eb7c81ed53c6c81bbb29b942bcd432eb370814ba6d6f4bb", _build, [])
     }
 
     @_documentation(visibility: internal)

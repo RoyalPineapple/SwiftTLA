@@ -946,20 +946,6 @@ package struct FiniteDomainOperations {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -971,7 +957,7 @@ package struct FiniteDomainOperations {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -1728,7 +1714,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("732f1fd1cffe2b2b933f926fab711b45cf1170ca3eda2fbd4fbe480dcccd7f8d", _build, [])
+        return ("1a5fe711471b9ec2b9e6f7d407bb3b7c401268581eee2cb80376c9d00269b7db", _build, [])
     }
 
     @_documentation(visibility: internal)

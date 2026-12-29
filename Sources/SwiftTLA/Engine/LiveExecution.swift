@@ -1012,20 +1012,6 @@ package struct LiveExecution {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -1037,7 +1023,7 @@ package struct LiveExecution {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -1768,7 +1754,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("95bb86910d21121ae5a11ab69de7bc20c6ce67a9c19071f0de5dd200d8ba2fc6", _build, [])
+        return ("0eebd91dfcae915fadb64ed7d48731f7c83c1eac1bf8d23fa79d19f19062f3ef", _build, [])
     }
 
     @_documentation(visibility: internal)

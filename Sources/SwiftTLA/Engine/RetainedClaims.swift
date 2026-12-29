@@ -1168,9 +1168,6 @@ struct RetainedClaims {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            []
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = []
@@ -1499,7 +1496,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("f6bad5447eee7d905ccd7eed9841fcbf8b8ea0d92ac6b14b904399ecb3ae639f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("b16d381da5e4e4eac08c73da58a5e96ddbbc43ffc97de0d6f1615b30bd8c6ffa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -564,20 +564,6 @@ package struct OrderedSelection {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -589,7 +575,7 @@ package struct OrderedSelection {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -1096,7 +1082,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("b2281e31ca113f77f93ea31bccba1d9c9789d01944d0037389f23d66a10cbaa3", _build, [])
+        return ("fe85654628c57687384f0ef9bf36179f6af7d2053cf661939f0c71c59aa48da2", _build, [])
     }
 
     @_documentation(visibility: internal)

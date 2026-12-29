@@ -1138,20 +1138,6 @@ package struct ReplayControl {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -1163,7 +1149,7 @@ package struct ReplayControl {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -2249,7 +2235,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("3fe018d9efd6b32d91a135c304fcb8b502423e4c3458b63b8838ba4c05e964aa", _build, [])
+        return ("2f1098e011e2445ab0c130f489dec6a08ed1b4346aebf109d34a0030a610384a", _build, [])
     }
 
     @_documentation(visibility: internal)

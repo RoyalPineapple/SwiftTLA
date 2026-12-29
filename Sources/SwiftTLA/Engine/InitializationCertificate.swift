@@ -1045,11 +1045,6 @@ package struct InitializationCertificate {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1070,7 +1065,7 @@ package struct InitializationCertificate {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -1988,7 +1983,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b4c1d82b9ac0932646113d3453e96694eccdc25ca52b2b5bb5a724a9833cdba5", _build, [])
+        return ("e1659c05122c2786e6b920477d881d59861c36591313a9e59c3c742b44608b91", _build, [])
     }
 
     @_documentation(visibility: internal)

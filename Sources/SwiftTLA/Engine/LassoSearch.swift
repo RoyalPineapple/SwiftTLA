@@ -1901,14 +1901,6 @@ struct LassoSearch {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            [
-                SwiftTLA.SystemOutputSite(from: 0,
-                    method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")),
-                SwiftTLA.SystemOutputSite(from: 1,
-                    method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
-            ]
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
@@ -2487,7 +2479,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("e624752b300c0b2e2d29be52b348fd100e3324a4cbd6005fb7670190e2e675df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("f6d746ed207807182283e19822ef11d55b0ef5033eeac52b7943d51ca4185a0d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -707,20 +707,6 @@ struct Scheduler {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -732,7 +718,7 @@ struct Scheduler {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -1471,7 +1457,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("462228e889da06377d9098f212d8abbc7e3578754862512dca082fe7d545ac16", _build, [])
+        return ("1bb153ddaa06972b6f9f46e2e5fe72169329b31a46a3f8280bcb9bf3170526c0", _build, [])
     }
 
     @_documentation(visibility: internal)

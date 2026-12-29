@@ -1868,11 +1868,6 @@ struct FairCycleSearch {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1893,7 +1888,7 @@ struct FairCycleSearch {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     @_documentation(visibility: internal)
@@ -3389,7 +3384,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("817dba97df9eed2ea9c4c214ca2f725ae9d8e2771df201d366702b7ec8fcbe7e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3dd9165a8d8519a14383ca00025cae678fe38d8f3387e11f07b7962649afadd3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

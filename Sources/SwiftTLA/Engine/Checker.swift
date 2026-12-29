@@ -3967,18 +3967,6 @@ struct Checker {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            [
-                SwiftTLA.SystemOutputSite(from: 3,
-                    method: "analyzed", location: .init(file: "Checker.swift", line: 211, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/Checker.swift")),
-                SwiftTLA.SystemOutputSite(from: 0,
-                    method: "explored", location: .init(file: "Checker.swift", line: 271, column: 5, endLine: 293, endColumn: 6, fileID: "SwiftTLA/Checker.swift")),
-                SwiftTLA.SystemOutputSite(from: 1,
-                    method: "found", location: .init(file: "Checker.swift", line: 415, column: 5, endLine: 422, endColumn: 6, fileID: "SwiftTLA/Checker.swift")),
-                SwiftTLA.SystemOutputSite(from: 2,
-                    method: "replayed", location: .init(file: "Checker.swift", line: 424, column: 5, endLine: 444, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
-            ]
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
@@ -4925,7 +4913,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("81bd65e6c0e278530ba0b18a784909ec8ee3dc910e5e58f792c74a18befe5635", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("2d5fdc2043adfea7f76952599d47246a641f6967085e33f271f0563f83c26ef0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

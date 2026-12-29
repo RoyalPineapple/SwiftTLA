@@ -1101,11 +1101,6 @@ package struct DependencyOrder {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1126,7 +1121,7 @@ package struct DependencyOrder {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -2103,7 +2098,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("30bb4f5a1c54d35b21d73bec8345b71ba584f1edd31780dca401b4108a334b49", _build, [])
+        return ("676ed5efa4903b4336f21d0ca9649e40525bd4151eca4f6079cf7138b5bd4c7b", _build, [])
     }
 
     @_documentation(visibility: internal)

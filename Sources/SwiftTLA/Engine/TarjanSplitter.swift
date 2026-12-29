@@ -1231,11 +1231,6 @@ struct TarjanSplitter {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1256,7 +1251,7 @@ struct TarjanSplitter {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     @_documentation(visibility: internal)
@@ -2338,7 +2333,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("dabaa3fb7801273585bf9e670b39742579de640df6e9a967e9483c6b07d05859", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fd13a5bdbe8a15d3ea88a7bd08cbd2e70fa48203dcd1773077a43a0c2bd51ec8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

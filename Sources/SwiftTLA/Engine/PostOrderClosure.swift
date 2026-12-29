@@ -1167,11 +1167,6 @@ package struct PostOrderClosure {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1192,7 +1187,7 @@ package struct PostOrderClosure {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -2137,7 +2132,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("95192c22d54112201679b8254af7bca1a04de1053551733c207fc3a4561125ec", _build, [])
+        return ("92a4dcca0d85b67e8ede8987507c8a51534cc5479e99ff329cf75844724d3648", _build, [])
     }
 
     @_documentation(visibility: internal)

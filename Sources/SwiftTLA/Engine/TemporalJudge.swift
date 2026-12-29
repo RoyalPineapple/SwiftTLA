@@ -2693,16 +2693,6 @@ struct TemporalJudge {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            [
-                SwiftTLA.SystemOutputSite(from: 1,
-                    method: "grouped", location: .init(file: "TemporalJudge.swift", line: 304, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift")),
-                SwiftTLA.SystemOutputSite(from: 2,
-                    method: "selected", location: .init(file: "TemporalJudge.swift", line: 477, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift")),
-                SwiftTLA.SystemOutputSite(from: 0,
-                    method: "walked", location: .init(file: "TemporalJudge.swift", line: 495, column: 5, endLine: 537, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
-            ]
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
@@ -3376,7 +3366,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("faf88d592e18aed21406eb3bc71a79109032713349414efe111727948d435a14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("a165bdefbb083199f4eb3ca0ef10fbc9d397ad6ed04de03b50b96a9fb9939468", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

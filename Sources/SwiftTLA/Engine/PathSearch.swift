@@ -1552,11 +1552,6 @@ struct PathSearch {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1577,7 +1572,7 @@ struct PathSearch {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     @_documentation(visibility: internal)
@@ -3153,7 +3148,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("862e5624f442d2ff28a4f52de15fd2a24f965bd4bf43705a295079fec47a675d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8fbdd7310134b9d64a7a844c7a900049808cb4bbec33d72d4d38b3dd6791ae07", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

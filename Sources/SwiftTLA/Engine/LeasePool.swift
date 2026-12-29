@@ -705,20 +705,6 @@ public struct LeasePool {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -730,7 +716,7 @@ public struct LeasePool {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -1483,7 +1469,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("514481791f1c823fcaa1e4c65c28847a1ce8b1fe98e54d69923995d2dc7d25a8", _build, [])
+        return ("9c083b97bae85cbf4d641b0e78750d49e8d138e518989e9d20dc479a62b522ac", _build, [])
     }
 
     @_documentation(visibility: internal)

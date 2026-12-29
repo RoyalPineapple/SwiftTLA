@@ -664,20 +664,6 @@ package struct LinkedPartition {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -689,7 +675,7 @@ package struct LinkedPartition {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -1360,7 +1346,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("07382ce2bbb06547e27349b73b6a2a62f84f6fa7928f7fc0854e4e40a2d3ce1b", _build, [])
+        return ("8b6ed06366b733f8e5f9efb6465fc2bd34655595651a358453e471dc833ad34f", _build, [])
     }
 
     @_documentation(visibility: internal)

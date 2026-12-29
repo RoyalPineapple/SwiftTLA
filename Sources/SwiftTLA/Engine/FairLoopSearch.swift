@@ -1245,14 +1245,6 @@ struct FairLoopSearch {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            [
-                SwiftTLA.SystemOutputSite(from: 0,
-                    method: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift")),
-                SwiftTLA.SystemOutputSite(from: 1,
-                    method: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
-            ]
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
@@ -1663,7 +1655,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("4d503afe2e4e289024ceef9fc1eee5c11e9eed5163883921e1cd738c7ca55df3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("e01e3cbec6efe824f5de345d10bca1f7d527488bbeb62f2174c8edef88a28aca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

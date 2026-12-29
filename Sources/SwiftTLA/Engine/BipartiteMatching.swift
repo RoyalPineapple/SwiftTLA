@@ -1159,11 +1159,6 @@ struct BipartiteMatching {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -1184,7 +1179,7 @@ struct BipartiteMatching {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -2156,7 +2151,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("d64444719f6e163481d4d8b084ce87e9d5d4bcb0d7edb7705c45845fbd02319d", _build, [])
+        return ("15b48feb421f034fb67b001c3bb50083af51f9f7d44fe9c71e936501aa46163b", _build, [])
     }
 
     @_documentation(visibility: internal)

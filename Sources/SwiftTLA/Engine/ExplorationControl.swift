@@ -1327,20 +1327,6 @@ struct ExplorationControl {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -1352,7 +1338,7 @@ struct ExplorationControl {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -2428,7 +2414,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("037d89c50854e16e4b3c3fab88693033540bca985e718da7d7f67536ffcd7036", _build, [])
+        return ("968852a59e57cbecd76b0673292900642ad506ed7187e97ef19482d36a09c997", _build, [])
     }
 
     @_documentation(visibility: internal)

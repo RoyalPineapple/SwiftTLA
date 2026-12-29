@@ -1370,20 +1370,6 @@ package struct ProjectionReview {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
-    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-    @_disfavoredOverload
-    public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
-    }
-
     /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
@@ -1395,7 +1381,7 @@ package struct ProjectionReview {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     public typealias Output = Never
@@ -2649,7 +2635,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("e0f2088dcc03766a935231044ad64afec7994fac591ba053ae270aa479d3e544", _build, [])
+        return ("3c885296ef4789662880358fa117d3be99d1c6e8b5afc197b66a8715b0b4d903", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -813,11 +813,6 @@ package struct NumericFold {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -838,7 +833,7 @@ package struct NumericFold {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -1611,7 +1606,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("9df367d87d8e1c1332d57cb3ca82fcb666e3c2cde262daf19545099577238008", _build, [])
+        return ("bfd39c4b75193b5b53cf2c797b3d9d3a39549ecc00d9be6dc92a7e6358ad440b", _build, [])
     }
 
     @_documentation(visibility: internal)

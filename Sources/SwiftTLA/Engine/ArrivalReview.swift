@@ -1904,12 +1904,6 @@ struct ArrivalReview {
         public static var _links: [SwiftTLA.SystemLink] {
             []
         }
-        public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
-            [
-                SwiftTLA.SystemOutputSite(from: 0,
-                    method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
-            ]
-        }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
@@ -2365,7 +2359,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("e31304bf3d381a0abc74641c0d0c9882c083cc52653d428428ea53c78a6f559b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("a74a0c810ea631efdd192c1ea7f07c15d22e2175fb77144b04ed0637a17be8f3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

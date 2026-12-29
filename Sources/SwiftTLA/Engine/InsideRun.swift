@@ -873,11 +873,6 @@ package struct InsideRun {
         }
     }
 
-    private mutating func _applySelected(_ action: Action) throws {
-        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-        self = next
-    }
-
     /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
@@ -898,7 +893,7 @@ package struct InsideRun {
     /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
     /// is part of, and throws `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        try _applySelected(action)
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -1632,7 +1627,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("8238f1fb5a143805322ab23474f943dbe302be494911f123a3a30698c26d4d31", _build, [])
+        return ("8f703190c454f17dc67c3c90d47407c7c0d7e68b03a409dff7f718951b39125b", _build, [])
     }
 
     @_documentation(visibility: internal)
