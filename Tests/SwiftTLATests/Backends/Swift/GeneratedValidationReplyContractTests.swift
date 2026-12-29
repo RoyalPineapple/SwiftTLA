@@ -172,8 +172,7 @@ struct GeneratedValidationReplyContractTests {
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let compiled = try CompiledModel(fixtureSource: source, declarationNamed: name, fileName: fixture.path)
         let members = try compiled.nativeMembers()
-        let machine = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let methods = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        let methods = members.compactMap { $0.as(FunctionDeclSyntax.self) }
         let entries = methods.filter { $0.name.text == "visitOutcomes" }
         try #require(entries.count == 1)
         let runners = methods.filter { $0.name.text == "_visitSuccessors0" }

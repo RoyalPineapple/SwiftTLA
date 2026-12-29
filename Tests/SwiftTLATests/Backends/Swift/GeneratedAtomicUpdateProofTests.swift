@@ -185,11 +185,8 @@ struct GeneratedAtomicUpdateProofTests {
     @Test("The proof input contains the generated Swift state and copy paths")
     func emittedSwiftTransitionMatchesProofInput() throws {
         let model = try compiledProofModel()
-        let machine = try #require(try SwiftBackend.members(for: model).compactMap {
-            $0.as(StructDeclSyntax.self)
-        }.first { $0.name.text == "Machine" })
-        let members = machine.memberBlock.members.map(\.decl)
-        let names = ["State", "Snapshot", "__swifttlaFormalProjectionTokens",
+        let members = try SwiftBackend.members(for: model)
+        let names = ["fieldIdentities", "snapshot", "__swifttlaFormalProjectionTokens",
             "formalProjection", "formalCall", "_formalCall"]
         for name in names { _ = try #require(member(named: name, in: members)) }
 
@@ -198,7 +195,7 @@ struct GeneratedAtomicUpdateProofTests {
         })
         let source = initials.trimmedDescription.filter { !$0.isWhitespace }
         #expect(source.components(separatedBy: "GeneratedAtomicCopyProofModel()").count == 2)
-        #expect(source.contains("State(first:_model.first,second:_model.second)"))
+        #expect(source.contains("Self._sameFields(_selectedInitial,_model)"))
         let start = try GeneratedAtomicCopyProofModel.makeMachine()
         #expect(start.first == 0 && start.second == 1)
         let visitors = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }

@@ -112,9 +112,7 @@ struct EngineSourceLayoutTests {
         #expect(outputs.map(\.name) == ["Data.swift", "Operations.swift", "AAConsumer.swift"])
         #expect(round.registry.contains("[Sample.self, Samples.self]"))
         let model = try #require(outputs.last)
-        #expect(model.source.contains("struct Machine"))
-        #expect(model.source.contains("_swiftTLADeclaration"))
-        #expect(!model.source.contains("SwiftTLAGateRecord"))
+        #expect(model.source.contains("func visitOutcomes("))
         // A single input uses the same census, even for declarations in a later file.
         let next = try MacroExpansionHost.EngineTarget(names: names) { name in
             try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
@@ -298,21 +296,21 @@ struct EngineSourceLayoutTests {
         for marker in ["@TLAModel", "@Action", "@_TLA", "@TLAName"] {
             #expect(!expanded.contains(marker))
         }
-        for declaration in ["struct State", "struct Machine", "struct Configuration", "case advance(delta: Int)"] {
+        for declaration in ["struct Configuration", "case advance(delta: Int)"] {
             #expect(expanded.contains(declaration))
         }
         let file = Parser.parse(source: expanded)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "EngineCounter" })
-        let state = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "State" })
-        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
+        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+        #expect(fields.contains { $0.bindings.first?.pattern.trimmedDescription == "fieldIdentities" })
         let extensions = file.statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
         func targets(conformingTo name: String) -> [String] {
             extensions.filter { declaration in
                 declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == name } == true
             }.map { $0.extendedType.trimmedDescription }
         }
+        #expect(targets(conformingTo: "SwiftTLA.GeneratedModelFields") == ["EngineCounter"])
         #expect(targets(conformingTo: "SwiftTLA.GeneratedModelConfiguration") == ["EngineCounter.Configuration"])
         #expect(targets(conformingTo: "SwiftTLA.FiniteTLAValueDomain") == ["EngineCounter.Phase"])
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
@@ -337,7 +335,7 @@ struct EngineSourceLayoutTests {
             """)
         #expect(!expanded.contains("@Outputs"))
         #expect(expanded.contains("struct OutputRequests"))
-        #expect(expanded.contains("struct Machine"))
+        #expect(expanded.contains("func _liveOutput("))
     }
 
     @Test("An engine model's @Outputs enum beside the model is not a layout swifttla-generate accepts")

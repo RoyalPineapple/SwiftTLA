@@ -45,10 +45,11 @@ struct PublishedPortCompilerTests {
         let model = try portDeclaration(path, named: declaration)
         let compiled = try CompiledModel(declaration: model, fileName: path)
         let declarations = try compiled.nativeMembers()
-        let machine = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let members = machine.memberBlock.members.map(\.decl)
-        let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
-        #expect(alias.initializer.value.trimmedDescription == "\(declaration).Action")
+        let visit = try #require(declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "visitOutcomes" })
+        let input = try #require(visit.signature.parameterClause.parameters.first)
+        #expect(input.firstName.text == "for")
+        #expect(input.type.trimmedDescription == "Action?")
     }
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")

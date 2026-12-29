@@ -40,10 +40,9 @@ struct GeneratorDriverAgreementTests {
         let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         let decl = try #require(Parser.parse(source: generated).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let state = try #require(decl.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }.first {
-            $0.name.text == "State"
-        })
-        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
+        let functions = decl.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        #expect(functions.filter { $0.name.text == "visitOutcomes" }.count == 1)
+        #expect(functions.filter { $0.name.text == "_initialStates" }.count == 1)
         // SwiftSyntax lacks the compiler's type inference for accessors.
         // Supply the authored literal types independently of the generated storage.
         var compiler = expand(file, uniqueNamePrefix: compilerNames)
@@ -95,8 +94,6 @@ struct GeneratorDriverAgreementTests {
     }
 
     private static func compareMembers(_ source: String, named name: String, generator: String) throws {
-        // CompiledModel writes Machine and its adjacent aliases. Locate that block by name so
-        // the macro can add initializers and other members after it.
         let members = try CompiledModel(fixtureSource: source, declarationNamed: name, fileName: Self.absolutePath,
             fileID: "Model/\(Self.fixture.lastPathComponent)")
             .nativeMembers()
@@ -104,7 +101,14 @@ struct GeneratorDriverAgreementTests {
         let expanded = try #require(Parser.parse(source: generator).statements.lazy
             .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == name })
         let declarations = expanded.memberBlock.members
-        let start = try #require(declarations.firstIndex { $0.decl.as(StructDeclSyntax.self)?.name.text == "Machine" })
+        // Find the emitted block by the actual transition producer. Other
+        // macro roles may add declarations before or after this block.
+        func producesSteps(_ declaration: DeclSyntax) -> Bool {
+            declaration.as(FunctionDeclSyntax.self)?.name.text == "visitOutcomes"
+        }
+        let offset = try #require(members.firstIndex(where: producesSteps))
+        let producer = try #require(declarations.firstIndex { producesSteps($0.decl) })
+        let start = try #require(declarations.index(producer, offsetBy: -offset, limitedBy: declarations.startIndex))
         let inserted = declarations[start...].prefix(members.count).map { Self.tokens($0.decl) }
         let written = members.map { Self.tokens($0) }
         #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
@@ -223,19 +227,19 @@ struct GeneratorDriverAgreementTests {
         let alias = "typealias `__swiftTLAGeneratorMember0` = Swift.Void"
         let (generator, compiler) = try Self.expansions(source.replacingOccurrences(of: anchor, with: "\(anchor)\n    \(alias)"))
         #expect(generator.components(separatedBy: alias).count == 2)
-        #expect(generator.contains("public struct Machine:"))
         #expect(compiler == generator)
     }
 
-    @Test("a public State's default helpers have the same names whichever host expands them")
+    @Test("both expansion hosts use the authored defaults and expose supplied values")
     func stateDefaultHelpers() throws {
         let fixture = testSourceFile("GeneratorDriverAgreementFixtures.swift")
         let (generator, compiler) = try Self.expansions(try String(contentsOf: fixture, encoding: .utf8))
-        #expect(generator.contains("_swiftTLAStateDefault_count()"))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
-        // The plugin compiled the same helpers into this test target.
-        #expect(PublicStateDefaults().count == 2)
-        #expect(PublicStateDefaults().open)
+        let start = try PublicStateDefaults.makeMachine()
+        #expect(start == PublicStateDefaults())
+        #expect(start.count == 2 && start.open)
+        let supplied = PublicStateDefaults(count: 3, open: false)
+        #expect(supplied.count == 3 && !supplied.open)
     }
 }

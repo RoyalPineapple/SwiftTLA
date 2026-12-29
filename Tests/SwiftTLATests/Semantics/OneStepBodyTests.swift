@@ -133,9 +133,7 @@ private struct MachineFunctions {
     init(file: String) async throws {
         let source = try await onGeneratorStack { Result { try MacroExpansionHost.parseEngineSource(file) } }.get()
         let model = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "Machine" })
-        self.init(machine.memberBlock.members.map(\.decl))
+        self.init(model.memberBlock.members.map(\.decl))
     }
 
     /// Whether the body calls the given function, optionally with a particular first argument.
@@ -452,8 +450,7 @@ struct OneStepBodyTests {
                 """
             let model = try CompiledModel(source: source, declarationNamed: "Counter")
             let members = try model.nativeMembers()
-            let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-            let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
+            let machine = MachineFunctions(members)
             let actions = model.program.behavior.actions.filter { !$0.isTermination }
             try #require(actions.count == count)
             for (index, action) in actions.enumerated() {
@@ -607,9 +604,7 @@ struct OneStepBodyTests {
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {
             let compiled = try compiledFixture(model, in: file)
-            let generated = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
-                .first { $0.name.text == "Machine" })
-            let machine = MachineFunctions(generated.memberBlock.members.map(\.decl))
+            let machine = try MachineFunctions(compiled.nativeMembers())
             let runners = machine.authoredStepRunners
             // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
             let actions = compiled.program.behavior.actions
