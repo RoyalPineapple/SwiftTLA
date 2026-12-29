@@ -1,8 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// After the fair idle claim holds, can *any* run take more inside steps than the runtime allows?
-/// A cycle left by fairness gives no bound. Otherwise each state's length is zero at a sink and
+/// Does an inside run repeat, leave the checked scope or exceed the runtime guard?
+/// Cycles go to the fair judge first. A partial scope gives no bound even if a known
+/// chain exceeds the guard. Otherwise each state's length is zero at a sink and
 /// one more than its longest successor's length elsewhere. Every reached state is a possible start.
 ///
 /// Read the retained graph directly. A false bit excludes that occurrence (an input), without
@@ -10,7 +11,7 @@ import SwiftTLAMacros
 @TLAModel
 package struct InsideRun {
     package enum Decision: String, CaseIterable, Sendable {
-        case working, cycle, longest, pastGuard
+        case working, cycle, noBound, longest, pastGuard
     }
 
     package let count: Int
@@ -18,6 +19,7 @@ package struct InsideRun {
     package let targets: [Int]
     package let keeping: [Bool]
     package let limit: Int
+    package let leavesScope: Bool
 
     private(set) package var decision: Decision = .working
     private(set) package var steps: Int = 0
@@ -31,12 +33,13 @@ package struct InsideRun {
     private(set) package var finished: [Bool]
     private(set) package var length: [Int]
 
-    init(count: Int, offsets: [Int], targets: [Int], keeping: [Bool], limit: Int) {
+    init(count: Int, offsets: [Int], targets: [Int], keeping: [Bool], limit: Int, leavesScope: Bool) {
         self.count = count
         self.offsets = offsets
         self.targets = targets
         self.keeping = keeping
         self.limit = limit
+        self.leavesScope = leavesScope
         cursor = Array(repeating: -1, count: count)
         parent = Array(repeating: 0, count: count)
         finished = Array(repeating: false, count: count)
@@ -86,7 +89,7 @@ package struct InsideRun {
     @Step private mutating func advance() -> Bool {
         if current == 0 {
             if root > count {
-                decision = steps > limit ? .pastGuard : .longest
+                decision = leavesScope ? .noBound : (steps > limit ? .pastGuard : .longest)
                 return false
             }
             if cursor[root - 1] < 0 { discover(root) }
@@ -156,8 +159,9 @@ package struct InsideRun {
     }
 
     @Invariant var verdictUsesTheFirstMaximum: Bool {
-        (decision != .longest && decision != .pastGuard) || (
-            (decision == .pastGuard) == (steps > limit)
+        decision == .working || decision == .cycle || (
+            (decision == .noBound) == leavesScope
+                && (decision == .pastGuard) == (!leavesScope && steps > limit)
                 && (count == 0 ? (steps == 0 && origin == 0)
                     : (origin >= 1 && origin <= count && length[origin - 1] == steps))
                 && (0..<count).allSatisfy { state in

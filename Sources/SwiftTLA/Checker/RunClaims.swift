@@ -103,12 +103,15 @@ struct SettlingGraph<Machine: LiveMachine> {
         // A finite longest run also proves eventual idleness, with or without
         // fairness. Only a physical cycle needs the fair-behavior reduction.
         let limit = SystemScheduling.maximumInsideSteps()
-        switch try InsideRun.measure(graph: graph, keeping: keeping, limit: limit) {
+        let run = try InsideRun.run(.init(count: graph.count, offsets: graph.offsets, targets: graph.targets,
+                                         keeping: keeping, limit: limit, leavesScope: leavesScope))
+        switch run.decision {
+        case .working: throw SettleCheckError.noWitness
         case .cycle: break
-        case .pastGuard(let steps, let from):
-            return .runsPastGuard(path: try self.steps(prefix(to: from - 1)), steps: steps, guard: limit)
-        case .longest(let steps, _):
-            return leavesScope ? .noBound : .settles(longestRun: steps)
+        case .noBound: return .noBound
+        case .pastGuard:
+            return .runsPastGuard(path: try steps(prefix(to: run.origin - 1)), steps: run.steps, guard: limit)
+        case .longest: return .settles(longestRun: run.steps)
         }
         let states = Array(0..<graph.count)
         let obligations = InsideRun.obligations(graph: graph, keeping: keeping, counts: counts, turns: turnCount)
@@ -177,3 +180,6 @@ enum SettleCheckError: Error {
     case noWitness
     case unavailable(TemporalDiagnosticReason)
 }
+
+extension InsideRun: TerminatingAlgorithm {}
+extension InsideRun.Configuration: StepBoundedConfiguration {}
