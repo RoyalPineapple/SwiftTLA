@@ -281,11 +281,12 @@ struct LoweringTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
-        func match<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, name: String)
-            throws where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
+        func match<Spec: SystemSpecification>(
+            _ machine: SystemMachine<Spec>.Type, name: String, file: String = "LinkedStockFixtures"
+        ) throws where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
             let check = CheckRequest<SystemMachine<Spec>>(name, checking: Set(Spec.Property.allCases), deadlock: nil,
                 starts: { _ in try machine.initialMachines(configuration: .init()) })
-            let rendered = try checkedScenario(check, in: "../CheckFixtures/LinkedStockFixtures.swift")
+            let rendered = try checkedScenario(check, in: "../CheckFixtures/\(file).swift")
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
             try expectCompleteConfiguredTLCMatch(scenario: check, caseID: name, rendered: rendered,
@@ -295,5 +296,7 @@ struct LoweringTests {
         try match(OneOutlet2.Interleaving.self, name: "OneOutlet2")
         try match(TwoOutlets1.Interleaving.self, name: "TwoOutlets1")
         try match(TwoOutlets2.Interleaving.self, name: "TwoOutlets2")
+        try match(SingleCounters.Interleaving.self, name: "SingleCounters", file: "DirectedCallsFixtures")
+        try match(NarrowCounters.Interleaving.self, name: "NarrowCounters", file: "DirectedCallsFixtures")
     }
 }

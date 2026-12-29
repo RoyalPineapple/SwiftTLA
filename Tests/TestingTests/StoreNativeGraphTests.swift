@@ -23,12 +23,11 @@ struct StoreNativeGraphTests {
 
         var desks: [StockDriver]
 
-        init(callers: [String], separate: Bool) {
+        init(callers: [String], separate: Bool, inbox: Int, outbox: Int) {
             self.callers = callers
-            let capacity = separate ? 1 : 2
             desks = (0..<(separate ? 2 : 1)).map { slot in
-                StockDriver(receiver: UnitStock(), inbox: .init(capacity: capacity),
-                            outbox: .init(capacity: capacity), offers: [.take],
+                StockDriver(receiver: UnitStock(), inbox: .init(capacity: inbox),
+                            outbox: .init(capacity: outbox), offers: [.take],
                             tickets: separate ? [slot + 1] : [1, 2])
             }
         }
@@ -78,8 +77,7 @@ struct StoreNativeGraphTests {
             return event + "." + operations[client] + (identical ? "." + callers[client] : "")
         }
 
-        // A linked service uses the same depth in each direction and exposes
-        // reply delivery and caller resumption as separate physical steps.
+        // Delivery and caller resumption are separate physical steps.
         func explicitTurns() throws -> [String: Self] {
             var results: [String: Self] = [:]
             for i in callers.indices {
@@ -88,6 +86,7 @@ struct StoreNativeGraphTests {
                 let label: String
                 switch progress[i] {
                 case 0:
+                    guard desks[box].inbox.hasRoom(for: 1) else { continue }
                     try next.desks[box].post(.take, ticket: i + 1)
                     label = "enqueue"
                 case 1:
@@ -128,7 +127,7 @@ struct StoreNativeGraphTests {
             for (wire, queue) in zip(wires, queues) {
                 let box = try #require(boxes.firstIndex(of: wire.linkedMember))
                 let desk = desks[box]
-                #expect(queue.capacity == desk.inbox.capacity)
+                #expect(queue.capacity == (wire.carried == nil ? desk.outbox.capacity : desk.inbox.capacity))
                 let ordered = try queue.pending.map { message in
                     let address = try #require(message.address)
                     return try index(address) + 1
@@ -193,17 +192,27 @@ struct StoreNativeGraphTests {
         }
     }
 
+    @Test func backpressureOnDirectedReplies() throws {
+        try compare(SingleCounters.Interleaving.self, callers: ["first", "second"], inbox: 1, outbox: 1) {
+            Observation([$0.first.answered, $0.second.answered], [$0.first.reserved, $0.second.reserved])
+        }
+        try compare(NarrowCounters.Interleaving.self, callers: ["first", "second"], inbox: 2, outbox: 1) {
+            Observation([$0.first.answered, $0.second.answered], [$0.first.reserved, $0.second.reserved])
+        }
+    }
+
     @Test func independentDriversAllowEitherReplyFirst() throws {
-        try compare(IndependentInventoryStore.Interleaving.self, callers: ["checkout", "warehouse"], separate: true) {
+        try compare(IndependentInventoryStore.Interleaving.self, callers: ["checkout", "warehouse"], separate: true, inbox: 1, outbox: 1) {
             Observation([$0.checkout.answered, $0.warehouse.answered], [$0.checkout.reserved, $0.warehouse.reserved])
         }
     }
 
     private func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, callers: [String], separate: Bool = false, observe: (Spec.Model) -> Observation
+        _ machine: SystemMachine<Spec>.Type, callers: [String], separate: Bool = false,
+        inbox: Int = 2, outbox: Int = 2, observe: (Spec.Model) -> Observation
     ) throws where Spec.Configuration == EmptyModelConfiguration {
         let start = try machine.makeMachine()
-        let root = Phase(callers: callers, separate: separate)
+        let root = Phase(callers: callers, separate: separate, inbox: inbox, outbox: outbox)
         var pending = [start]
         var phases = [start.snapshot: root]
         var lines: Set<String> = [root.state]
@@ -241,6 +250,17 @@ struct StoreNativeGraphTests {
             // The product of two independent four-step callers.
             #expect(phases.count == 25)
             #expect(lines.count == 1 + 40)
+            return
+        }
+        if outbox == 1 {
+            // A second reply cannot overtake the undelivered first reply.
+            // Capacity one on requests also rules out two pending requests.
+            #expect(phases.count == (inbox == 1 ? 27 : 29))
+            #expect(lines.count == 1 + (inbox == 1 ? 36 : 40))
+            #expect(phases.values.contains { $0.progress == [1, 1] } == (inbox == 2))
+            #expect(!phases.values.contains { $0.progress == [2, 2] })
+            #expect(phases.values.contains { $0.progress == [1, 2] })
+            #expect(phases.values.contains { $0.progress == [2, 1] })
             return
         }
         let name = root.identical ? "DirectedTwoCounters" : "DirectedStore"
