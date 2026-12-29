@@ -472,12 +472,18 @@ package enum Sampling {
                     if let firstMatch { progress[firstMatch] = .matched }
                 }
                 guard let firstMatch else { continue }
+                // Match each promise once for this binding. Delay the suffix
+                // until a real endpoint needs it, keeping projection faults in order.
+                var matches = Array(repeating: false, count: fairness.count - firstMatch - 1)
                 var ordinal = 0
                 func inspect(_ successor: Machine.Identity) throws -> Bool {
                     ordinal += 1
                     for index in firstMatch..<fairness.count where !enabled[index] {
                         let condition = fairness[index]
-                        guard index == firstMatch || condition.matches(action) else {
+                        if ordinal == 1 && index > firstMatch {
+                            matches[index - firstMatch - 1] = condition.matches(action)
+                        }
+                        guard index == firstMatch || matches[index - firstMatch - 1] else {
                             if chosen != nil { progress[index] = .observed(false) }
                             continue
                         }

@@ -258,6 +258,11 @@ struct FairnessVisitTests {
             observed.withLock { $0.append(20 + target) }
             return true
         })
+        let labels = Locked<[Int]>([])
+        let suffix: Scope = ("same binding", true, { action in
+            labels.withLock { $0.append(action) }
+            return action == 1
+        }, { _, target in target == 1 })
         let chosen: Scope = ("chosen", false, { $0 == 1 }, { _, target in
             observed.withLock { $0.append(30 + target) }
             return target == 1
@@ -265,13 +270,14 @@ struct FairnessVisitTests {
         var generator = Draws()
         let outcome = try Sampling.run(initialMachines: [FairVisit(snapshot: 0, produced: producers)],
             maximumDepth: 1, checking: .init(properties: [.reachesOne], checkDeadlock: false),
-            behavior: .specification, fairness: [omitted, other, chosen], using: &generator)
+            behavior: .specification, fairness: [omitted, other, chosen, suffix], using: &generator)
         guard case .inconclusive(let trace, .maximumDepth) = outcome else {
             Issue.record("The missing actions rule out a fair cycle")
             return
         }
         #expect(trace.map(\.state) == [0, 0])
         #expect(producers.withLock { $0 } == [1, 4, 4, 1])
+        #expect(labels.withLock { $0 } == [4, 1, 4, 1])
         #expect(observed.withLock { $0 } == [12, 22, 32, 30, 30, 31, 12, 22, 32, 30, 30, 31])
         #expect(generator.count == 3)
     }
