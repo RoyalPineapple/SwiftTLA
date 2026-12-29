@@ -13,12 +13,8 @@ struct DriverQueues: Sendable {
 extension Driver: PhysicalDriver {
     var queues: DriverQueues { .init(inbox: inbox, outbox: outbox) }
 
-    /// Queue-only operations and the acceptance probe need the stored value.
-    /// Only actual delivery binds each dynamic copy to its current inbox.
+    /// Read the stored subject without evaluating idle or any other claim.
     private static func stored(_ machine: some SystemMemberMachine) throws -> M {
-        if let network = machine.snapshot as? SystemSnapshot {
-            return try network._model(as: M.self)
-        }
         guard let receiver = try machine._systemModelForStep() as? M else { throw SystemMachineError.memberMismatch }
         return receiver
     }

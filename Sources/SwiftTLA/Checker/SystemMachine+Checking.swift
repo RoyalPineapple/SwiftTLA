@@ -807,12 +807,8 @@ extension SystemMachine: SystemMemberMachine {
             guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
             return Self(owned: value, configuration: snapshot.configuration)
         }
-        let models = snapshot.models
-        let members = try Spec.store(model, into: models)
-        let queues = Self.aligned(models.queues, from: shape(for: models.members).wires, to: Self.wires(for: members))
-        let owner = try Spec.updatedOwner(NetworkOwner(model), members, snapshot.configuration, queues: queues)
-        return Self(members: members,
-                    configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
+        let models = snapshot.installed
+        return try restoring(NetworkOwner(model), members: Spec.store(model, into: models), from: models.members)
     }
 
     public static func _bindCaller<Caller>(_ model: inout Spec.Model, id: MemberID<Caller>) {

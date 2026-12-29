@@ -45,12 +45,14 @@ extension SystemMachine {
 
     func returning(_ message: any Sendable, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine {
-        let models = snapshot.models
+        let models = snapshot.installed
         let step = try Self.returnStep(message, to: address, through: boxes, models: models)
         var members = models.members
         for change in step.members { members[change.box] = change.member }
-        let owner = try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration, queues: models.queues)
-        return Self(members: members, configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
+        if let owner = step.owner {
+            return Self(members: members, configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
+        }
+        return try restoring(snapshot.owner, members: members, from: models.members)
     }
 }
 

@@ -827,6 +827,25 @@ public struct SystemMemberState: Hashable, Sendable {
         return copies.first { $0.number == copy }?.driver
     }
 
+    /// Reuse an installed driver by role and ID. A process can change its
+    /// receiver without consuming either FIFO. A new copy starts empty.
+    mutating func installDrivers<Spec: SystemSpecification>(
+        at box: Int, from before: Self, on layout: @autoclosure () -> [SystemWire<Spec>]
+    ) throws {
+        func bind(_ subject: any SystemMemberMachine, copy: Int?) throws -> (any PhysicalDriver)? {
+            if let current = before.driver(for: copy) { return try current.replacingReceiver(subject) }
+            let wires = layout()
+            return try wires.first { $0.linkedMember == box && $0.copyNumber == copy }?.start(subject, with: wires)
+        }
+        if let base {
+            if driver == nil { driver = try bind(base, copy: nil) }
+            return
+        }
+        for index in copies.indices where copies[index].driver == nil {
+            copies[index].driver = try bind(copies[index].machine, copy: copies[index].number)
+        }
+    }
+
     mutating func updateDriver(for copy: Int?,
                                _ transform: (any SystemMemberMachine, (any PhysicalDriver)?) throws -> any PhysicalDriver) throws {
         if let copy, let index = copies.firstIndex(where: { $0.number == copy }) {

@@ -147,10 +147,13 @@ public struct SystemSnapshot: Hashable, Sendable {
         return model
     }
 
+    var installed: SystemModels {
+        SystemModels(members: members, configuration: configuration, owner: owner, leases: leases)
+    }
+
     var models: SystemModels {
-        let parts = members
-        var models = SystemModels(members: parts, configuration: configuration, owner: owner, leases: leases)
-        models.queues = specification.queues(parts)
+        var models = installed
+        models.queues = specification.queues(models.members)
         return models
     }
 
@@ -534,12 +537,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return wires
     }
 
-    /// Keep a FIFO by its typed delivery action, even when inserting an id changes every later index.
-    static func aligned(_ queues: [any WireMailbox], from wires: [SystemWire<Spec>],
-                        to next: [SystemWire<Spec>]) -> [any WireMailbox] {
-        if wires.elementsEqual(next, by: { $0.delivery == $1.delivery }) { return queues }
-        let previous = Dictionary(uniqueKeysWithValues: zip(wires.map(\.delivery), queues))
-        return next.map { previous[$0.delivery] ?? $0.empty() }
+    func restoring(_ owner: NetworkOwner, members: [SystemMemberState], from before: [SystemMemberState]) throws -> Self {
+        var parts = members
+        for (box, role) in Spec.members.enumerated() where role.isLinked {
+            try parts[box].installDrivers(at: box, from: before[box], on: Self.wires(for: members))
+        }
+        let candidate = SystemModels(members: parts, configuration: snapshot.configuration, owner: owner)
+        return try Self(members: parts, configuration: snapshot.configuration, owner: NetworkOwner(Spec.load(candidate)),
+                        leases: snapshot.leases)
     }
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
@@ -751,23 +756,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var members = models.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.hasFixedShape ? original : Self.wires(for: members)
-        // Preserve untouched drivers. A member's own process can change its
-        // receiver without consuming either FIFO. A new copy starts empty.
-        for change in settled.members where Spec.members[change.box].isLinked {
-            let box = change.box
-            for wire in wires where wire.linkedMember == box && members[box].driver(for: wire.copyNumber) == nil {
-                if let delivered, delivered.0.linkedMember == box, delivered.0.copyNumber == wire.copyNumber { continue }
-                try members[box].updateDriver(for: wire.copyNumber) { subject, _ in
-                    if let current = models.members[box].driver(for: wire.copyNumber) {
-                        return try current.replacingReceiver(subject)
-                    }
-                    return try wire.start(subject, with: wires)
-                }
-            }
-        }
         // An output handler may retire its sender as part of this same turn.
         if let (wire, driver) = delivered, Self.hasFixedShape || wires.contains(where: { $0.delivery == wire.delivery }) {
             try members[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, _ in driver }
+        }
+        for change in settled.members where Spec.members[change.box].isLinked {
+            let box = change.box
+            try members[box].installDrivers(at: box, from: models.members[box], on: wires)
         }
         var leases = leases
         var routed = try Spec.route(settled.requests, into: &members, wires: wires, leases: &leases)

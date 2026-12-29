@@ -75,8 +75,12 @@ struct LinkedCopiesTests {
         #expect(machine.snapshot.queues.map(\.pending.count) == [0, 0, 1, 1])
         try machine.step(machine.wires[2].delivery)
         #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0, 0, 1])
+        // Restoring the holder must keep each installed receiver with its own
+        // pending input and output, even when the lower ID was inserted last.
+        let restored = try machine._systemStored(machine._systemModelForStep())
+        #expect(restored.snapshot == machine.snapshot)
         // A full first outbox cannot prevent the second copy from publishing.
-        var other = machine
+        var other = restored
         try other.step(other.wires[3].delivery)
         #expect(other.snapshot.queues.map(\.pending.count) == [1, 1, 0, 0])
         try other.step(other.wires[1].delivery)
