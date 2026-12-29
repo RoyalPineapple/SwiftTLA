@@ -83,8 +83,21 @@ struct PrimitiveChoiceProcessBindingTests {
     @Test(arguments: [false, true])
     func aUserProgressTypeDoesNotSupplyProcessContinuations(throughAlias: Bool) throws {
         let written = throughAlias ? "Retry" : "Progress<Void>"
-        var source = try fixture().replacingOccurrences(of: "typealias Retry = SwiftTLA.Progress<Void>", with: "typealias Retry = Progress<Void>")
-        if !throughAlias { source = source.replacingOccurrences(of: "func advance() -> Retry", with: "func advance() -> Progress<Void>") }
+        let source = """
+            @TLAModel struct ProgressAliasBindingModel {
+                enum Progress<Value> {
+                    case pending
+                    static func completed() -> Self { .pending }
+                }
+                typealias Retry = Progress<Void>
+                private(set) var value = 0
+                @Process private static func run() async throws { try await advance() }
+                @Step private mutating func advance() -> \(written) {
+                    value = 1
+                    return .completed()
+                }
+            }
+            """
         try requiresRejection(source, model: "ProgressAliasBindingModel", token: written, reason: "'Progress' is declared in this scope.")
     }
 
@@ -189,10 +202,6 @@ struct PrimitiveChoiceProcessBindingTests {
         let accepted = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", retained), ("Client.swift", observer)])
         try #require(accepted.status == 0, "\(accepted.output)")
         #expect(accepted.output.split(whereSeparator: \.isNewline).last == "15")
-    }
-
-    private func fixture() throws -> String {
-        try String(contentsOf: testSourceFile("PrimitiveChoiceProcessBindingFixtures.swift"), encoding: .utf8)
     }
 
     private func requiresRejection(_ source: String, model: String, token: String, reason: String) throws {

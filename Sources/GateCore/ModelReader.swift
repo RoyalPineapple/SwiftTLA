@@ -150,11 +150,12 @@ struct ModelReader {
             let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
             SharedTypes.install(imports, hiding: Set(local), in: &expressions)
         }
-        // A unit alias names an absent return payload. It cannot be used as a state value.
+        // Both Void and SwiftTLA.Progress<Void> name control results with no stored payload.
+        // Leave them out of the state type environment. The step reader binds each use.
         let valueAliases = aliases.filter { alias in
             guard alias.genericParameterClause == nil,
-                  let type = try? Gate.underlyingType(of: alias.initializer.value, in: declaration) else { return true }
-            return !Gate.isUnit(type)
+                  let result = try? Gate.StepResult.signature(of: alias.initializer.value, in: declaration) else { return true }
+            return result.kind != .unit && !(result.kind == .progressUnit && result.qualified)
         }
         let declarations = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + valueAliases.map(DeclSyntax.init)
         let problems = expressions.readTypes(declarations)

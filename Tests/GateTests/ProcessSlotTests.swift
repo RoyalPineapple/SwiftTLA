@@ -5,6 +5,36 @@ import SwiftTLAGateCore
 import Testing
 
 @Suite struct ProcessSlotTests {
+    @Test func aProgressAliasSuppliesOnlyControl() throws {
+        func checked(_ field: String) -> Gate.Result {
+            Gate.check(source: """
+                @TLAModel struct RetryStep {
+                    typealias Retry = SwiftTLA.Progress<Void>
+                    private(set) var waiting = true
+                    \(field)
+                    @Process private static func run() async throws { try await poll() }
+                    @Step private mutating func poll() -> Retry {
+                        if waiting {
+                            waiting = false
+                            return .pending
+                        } else {
+                            return .completed()
+                        }
+                    }
+                }
+                """, file: "RetryStep.swift")
+        }
+        let accepted = checked("")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let model = try #require(accepted.models.first)
+        #expect(model.processes.count == 1)
+        _ = try model.exported()
+
+        let stored = checked("private(set) var value: Retry = .pending")
+        #expect(stored.models.isEmpty)
+        #expect(stored.diagnostics.contains { $0.message.contains("`Retry` is not in the subset") }, "\(stored.diagnostics)")
+    }
+
     @Test(arguments: ["Bakery", "Boulanger"])
     func keepsTheOriginalPerMemberFields(_ example: String) throws {
         let directory = ProcessGateTests.folder.deletingLastPathComponent().deletingLastPathComponent()

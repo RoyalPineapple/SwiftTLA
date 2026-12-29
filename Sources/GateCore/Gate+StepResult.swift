@@ -86,6 +86,10 @@ extension Gate {
                 throw HeaderError(message: "`finished` is the position after the last step; name the step something else.", source: step.name)
             }
             guard let written = step.signature.returnClause?.type else { return .unit }
+            return try signature(of: written, in: model)
+        }
+
+        static func signature(of written: TypeSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             let type = try underlyingType(of: written, in: model)
             let arguments: GenericArgumentListSyntax?
             let qualified: Bool
