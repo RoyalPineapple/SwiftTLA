@@ -157,17 +157,10 @@ public struct SystemSnapshot: Hashable, Sendable {
     }
 
     var members: [SystemMemberState] {
-        get {
-            do {
-                return try specification.installed(owner, transport)
-            } catch {
-                preconditionFailure("An installed root must project its declared members: \(error)")
-            }
-        }
-        set {
-            do { try install(newValue) } catch {
-                preconditionFailure("A member replacement must keep its declared type: \(error)")
-            }
+        do {
+            return try specification.installed(owner, transport)
+        } catch {
+            preconditionFailure("An installed root must project its declared members: \(error)")
         }
     }
 

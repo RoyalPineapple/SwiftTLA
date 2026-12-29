@@ -19,9 +19,13 @@ struct NestedChangedBehaviorTests {
         let chimeIndex = try #require(ConfiguredBoundaryRelay._SwiftTLASystem.members.firstIndex { $0.role == "chime" })
         let chime = try ConfiguredBoundaryChime.makeMachine(configuration: .init(debugLimit: debugLimit, reply: reply))
         var installed = relay
-        installed.snapshot.members[chimeIndex] = SystemMemberState(chime)
+        var receivers = installed.snapshot.members
+        receivers[chimeIndex] = SystemMemberState(chime)
+        try installed.snapshot.install(receivers)
         var changed = root
-        changed.snapshot.members[relayIndex] = SystemMemberState(installed)
+        var members = changed.snapshot.members
+        members[relayIndex] = SystemMemberState(installed)
+        try changed.snapshot.install(members)
         return changed
     }
 
@@ -124,6 +128,18 @@ struct NestedChangedBehaviorTests {
 
         let expanded = try start(debugLimit: 2, reply: 1)
         let privateChange = try request.linkedSearch(initial: [expanded], maximumStates: limit, storage: storage)
+        // A genuine child state in the larger domain must never pass the old table.
+        let first = try #require(expanded.steps().first)
+        let sent = try #require(first.machine.steps().first)
+        let replies = try sent.machine.steps()
+        try #require(replies.count == 3)
+        var outside = 0
+        for reply in replies {
+            let state = reply.machine.snapshot
+            _ = try privateChange.key(state)
+            do { _ = try cold.key(state) } catch LinkedPlanError.outsideDomain { outside += 1 }
+        }
+        #expect(outside == 1)
         let privateReceipts = privateChange.roles.compactMap(\.reduction)
         try #require(privateReceipts.count == 2)
         #expect(privateChange.analyses == 1 && privateChange.discoveryStates == 4)

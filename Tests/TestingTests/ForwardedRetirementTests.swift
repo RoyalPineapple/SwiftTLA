@@ -104,11 +104,11 @@ struct ForwardedRetirementTests {
         // changes independently of the holder's fields and the outer FIFO.
         let suspended = machine.snapshot
         var reset = suspended
-        reset.members = beforeRequest.members
+        try reset.install(beforeRequest.members)
         #expect(reset.owner == suspended.owner)
         #expect(reset.queues == suspended.queues)
         #expect(Set([reset, suspended]).count == 2)
-        reset.members = suspended.members
+        try reset.install(suspended.members)
         #expect(Set([reset, suspended]).count == 1)
 
         let sent = try #require(messages(machine, replies: false).first?.address)

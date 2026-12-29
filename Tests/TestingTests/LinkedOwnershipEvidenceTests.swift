@@ -73,7 +73,7 @@ extension LinkedOwnershipEvidenceTests {
 }
 
 extension LinkedOwnershipEvidenceTests {
-    @Test("An unknown child invalidates the enclosing projection even after both tables have been built")
+    @Test("A foreign child is rejected before it can invalidate the enclosing projection")
     func staleChild() throws {
         typealias Machine = ThreeLevels.Interleaving
         let root = try Machine.makeMachine()
@@ -85,9 +85,10 @@ extension LinkedOwnershipEvidenceTests {
         let leaf = try #require(parent.children.first)
         let relay = try root.snapshot.members[parent.index].machine(as: CountRelay.Interleaving.self)
         var replaced = relay
-        replaced.snapshot.members[leaf.index] = SystemMemberState(try LastUnit.makeMachine())
-        var changed = root.snapshot
-        changed.members[parent.index] = SystemMemberState(replaced)
-        #expect(throws: LinkedPlanError.outsideDomain) { try plan.key(changed) }
+        var parts = replaced.snapshot.members
+        parts[leaf.index] = SystemMemberState(try LastUnit.makeMachine())
+        #expect(throws: SystemMachineError.memberMismatch) { try replaced.snapshot.install(parts) }
+        #expect(replaced.snapshot == relay.snapshot)
+        #expect(try plan.key(root.snapshot) == root.snapshot)
     }
 }

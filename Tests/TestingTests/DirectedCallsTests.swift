@@ -14,7 +14,7 @@ struct DirectedCallsTests {
             // the owned caller's suspended process distinguishes these keys.
             let suspended = send.machine.snapshot
             var reset = suspended
-            reset.members = start.snapshot.members
+            try reset.install(start.snapshot.members)
             #expect(reset.queues == suspended.queues)
             #expect(reset.owner != suspended.owner)
             #expect(Set([reset, suspended]).count == 2)
