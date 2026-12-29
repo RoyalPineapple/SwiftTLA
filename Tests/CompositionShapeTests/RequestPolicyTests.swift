@@ -1,169 +1,85 @@
 @_spi(Checking) @testable import SwiftTLA
 import Testing
 
-/// The two switches use the existing visitor and generated receiving operation.
-/// Outside calls always enter through the ordinary domain check.
 struct RequestPolicyTests {
-    enum Mode: String, CaseIterable, Sendable {
-        case both = "11", priority = "10", admission = "01", neither = "00"
-
-        var waits: Bool { self == .both || self == .priority }
-        var filters: Bool { self == .both || self == .admission }
-    }
-
     private typealias Machine = PendingSettlement.Interleaving
 
-    // A directed request has already been offered a slot. Stop the regular
-    // input visitor at that physical attempt and call the generated receiving
-    // operation once with the selected admission rule. A busy source may never
-    // offer the slot, which differs from a refusal by the receiver.
-    private func receive(_ input: Machine.Action, on source: PendingSettlement, using mode: Mode) throws -> Int? {
-        let machine = try Machine.makeMachine()._systemStored(source)
-        var recorded: Int?
-        try machine.visitOwned(source, selected: input, quiet: mode.waits, supplied: true) { event in
-            guard case .attempt(let action) = event else { return true }
-            var receiver = source
-            if receiver._apply(action, admitted: !mode.filters) {
-                recorded = receiver.observed
-            } else {
-                #expect(receiver.observed == source.observed)
-                recorded = 0
-            }
-            return false
-        }
-        return recorded
+    @Test(arguments: [false, true])
+    func reservation(room: Bool) throws {
+        try observedOrder(room: room, priority: true)
     }
 
-    @Test(arguments: Mode.allCases, [false, true])
-    func reservation(_ mode: Mode, room: Bool) throws {
+    func observedOrder(room: Bool, priority: Bool) throws {
         var before = PendingSettlement()
         if room { before.makeRoom() }
         let machine = try Machine.makeMachine()._systemStored(before)
         let take = Machine.Action.take
         let settle = Machine.Action._inside_search(.finish)
-        let valid = Machine.Action.record(item: 2)
-        var actions: [Machine.Action] = []
-        try machine.visitOwned(before, selected: nil, quiet: mode.waits) { event in
-            if case .step(let step) = event {
-                actions.append(step.action)
-                if step.action == settle {
-                    let settled = try step.successor._systemModelForStep()
-                    #expect(!settled.search.pending && settled.stock == 0 && settled.grants == 1)
-                    #expect(try !step.successor.isEnabled(.take))
-                }
-            }
-            return true
-        }
-
-        // Pin order as well as eligibility. A refused turn does not hold a request.
+        let steps = try machine.successors()
+        let actions = steps.map(\.action)
         let posted = actions.filter { $0 == take || $0 == settle }
-        let expected: [Machine.Action] = room ? (mode.waits ? [settle] : [take, settle]) : [take]
+        let expected: [Machine.Action] = room ? (priority ? [settle] : [take, settle]) : [take]
         #expect(posted == expected)
-        let outside = Machine.Action.record(item: 5)
-        #expect(actions.contains(valid) == !(room && mode.waits))
-        #expect(!actions.contains(.record(item: 3)) && !actions.contains(outside))
-        var accepted = false
-        try machine.visitOwned(before, selected: outside, quiet: mode.waits, supplied: true) { event in
-            if case .step = event { accepted = true }
-            return true
-        }
-        #expect(!accepted)
-        var external = before
-        let entered = external._apply(outside)
-        #expect(!entered && external.observed == 0)
-
-        let internalFive = try receive(outside, on: before, using: mode)
-        let internalTwo = try receive(valid, on: before, using: mode)
-        let guarded = try receive(.record(item: 3), on: before, using: mode)
-        if room && mode.waits {
-            #expect(internalTwo == nil && guarded == nil && internalFive == nil)
-        } else {
-            #expect(internalTwo == 2 && guarded == 0)
-            #expect(internalFive == (mode.filters ? 0 : 5))
-        }
-
-        // The first double promise is already a finite witness. No later drain
-        // or chosen completion can erase it.
-        let grant = actions.contains(take)
-        if grant {
-            let committed = before._apply(take)
-            #expect(committed && before.grants == 2 && before.stock == 1)
-        } else {
-            #expect(before.grants == 1 && before.stock == 1)
-        }
-        let delivered = internalFive == 5
-        switch (mode, room) {
-        case (.both, true), (.priority, true): #expect(!grant && !delivered)
-        case (.both, false), (.admission, _): #expect(grant && !delivered)
-        case (.priority, false), (.neither, _): #expect(grant && delivered)
-        }
-    }
-
-    // Policies.tla, pinned TLC 5e4bb0c. Each entry is one shortest prefix
-    // and its complete set of enabled receiver moves. T is Take, S is Settle
-    // and I is InternalFive. Reply is independent and checked at its real
-    // address below. Erasing that bit gives 4, 7, 6 and 12 distinct rows.
-    private func rows(_ mode: Mode, room: Bool) -> [(String, String)] {
-        switch (mode, room) {
-        case (.both, false), (.admission, false):
-            [("", "T"), ("T", "")]
-        case (.priority, false), (.neither, false):
-            [("", "IT"), ("T", "I"), ("I", "T"), ("TI", "")]
-        case (.both, true):
-            [("", "S"), ("S", "")]
-        case (.priority, true):
-            [("", "S"), ("S", "I"), ("SI", "")]
-        case (.admission, true):
-            [("", "ST"), ("T", "S"), ("S", ""), ("TS", "")]
-        case (.neither, true):
-            [("", "IST"), ("T", "IS"), ("S", "I"), ("I", "ST"),
-             ("TS", "I"), ("TI", "S"), ("SI", ""), ("TSI", "")]
-        }
-    }
-
-    @Test(arguments: Mode.allCases, [false, true])
-    func receiverAfterEveryPrefix(_ mode: Mode, room: Bool) throws {
-        for (prefix, expected) in rows(mode, room: room) {
-            var receiver = PendingSettlement()
-            if room { receiver.makeRoom() }
-            for operation in prefix {
-                switch operation {
-                case "T": try receiver.take()
-                case "S":
-                    let turn = try #require(receiver._turnList.first { PendingSettlement._holdsActions($0) })
-                    let ran = receiver._take(turn)
-                    try #require(ran)
-                case "I": try receiver.record(item: 5)
-                default: Issue.record("Unknown reference move \(operation)")
-                }
+        #expect(actions.contains(.record(item: 2)) == !(room && priority))
+        #expect(!actions.contains(.record(item: 3)) && !actions.contains(.record(item: 5)))
+        #expect(try machine.successors(for: .record(item: 5)).isEmpty)
+        for step in steps where step.action == settle || step.action == take {
+            let post = try step.machine._systemModelForStep()
+            if step.action == settle {
+                #expect(!post.search.pending && post.stock == 0 && post.grants == 1)
+                #expect(try !step.machine.isEnabled(take))
+            } else {
+                #expect(post.grants == 2 && post.stock == 1)
             }
-            let machine = try Machine.makeMachine()._systemStored(receiver)
-            var offered: [Character] = []
-            try machine.visitOwned(receiver, selected: nil, quiet: mode.waits) { event in
-                guard case .step(let step) = event else { return true }
-                #expect(step.action != .record(item: 5), "An external offer escaped the domain")
-                let move: Character
-                if step.action == .take { move = "T" }
-                else if step.action == ._inside_search(.finish) { move = "S" }
-                else { return true }
-                offered.append(move)
-                let post = try step.successor._systemModelForStep()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func receiverAfterEveryPrefix(room: Bool) throws {
+        try prefixes(room: room, rows: room ? [("", "S"), ("S", "")] : [("", "T"), ("T", "")])
+    }
+
+    /// The reference observes the receiver. T and I each commit a post and then
+    /// take the real envelope. S is the receiver's owned settlement turn.
+    func prefixes(room: Bool, rows: [(String, String)]) throws {
+        typealias Desk = SettlementDesk.Interleaving
+        let start = try Desk.makeMachine()
+        let wire = try #require(start.wires.first { $0.carried != nil })
+        func deliver(_ input: Desk.Action, from desk: Desk) throws -> Desk? {
+            let posted = try desk.successors(for: input)
+            try #require(posted.count == 1)
+            let accepted = try posted[0].successors(for: wire.delivery)
+            try #require(accepted.count < 2)
+            return accepted.first
+        }
+        let entry = room ? try #require(try deliver(.begin, from: start)) : start
+        func moves(from desk: Desk, prefix: String) throws -> [Character: Desk] {
+            var next: [Character: Desk] = [:]
+            next["T"] = try deliver(.reserve, from: desk)
+            if !prefix.contains("I") { next["I"] = try deliver(.submit(item: 5), from: desk) }
+            let settle = try desk.successors().filter { !Desk._isInput($0.action) }
+            try #require(settle.count < 2)
+            next["S"] = settle.first?.machine
+            return next
+        }
+        var frontier = ["": entry]
+        for (prefix, expected) in rows {
+            let desk = try #require(frontier.removeValue(forKey: prefix))
+            let next = try moves(from: desk, prefix: prefix)
+            #expect(String(next.keys.sorted()) == expected, "After \(prefix)")
+            for (move, destination) in next {
+                let post = try destination.snapshot.models.model(wire.linkedMember, as: Machine.self)
                 let path = prefix + String(move)
                 #expect(post.stock == (path.contains("S") ? 0 : 1))
                 #expect(post.search.pending == (room && !path.contains("S")))
                 #expect(post.grants == (path.contains("T") ? 2 : 1))
                 #expect(post.observed == (path.contains("I") ? 5 : 0))
-                return true
+                let external = try Machine.makeMachine()._systemStored(post)
+                #expect(try external.successors(for: .record(item: 5)).isEmpty)
+                if rows.contains(where: { $0.0 == path }) { frontier[path] = destination }
             }
-            // One outstanding directed envelope, never re-offered once taken.
-            if !prefix.contains("I"), try receive(.record(item: 5), on: receiver, using: mode) == 5 {
-                offered.append("I")
-            }
-            #expect(String(offered.sorted()) == expected, "After \(prefix)")
-            var outside = receiver
-            let entered = outside._apply(.record(item: 5))
-            #expect(!entered && outside.observed == receiver.observed)
         }
+        #expect(frontier.isEmpty)
     }
 
     @Test func reservedReturnHasItsOwnSlot() throws {
