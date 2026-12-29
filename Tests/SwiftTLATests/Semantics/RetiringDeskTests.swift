@@ -12,7 +12,7 @@ struct RetiringDeskTests {
         #expect(report.claims["noOverlap"] == .held)
         #expect(report.claims["servedByReplacement"] == .held)
         #expect(report.distinctStates == 32)
-        #expect(report.transitions == 42)
+        #expect(report.transitions == 45)
     }
 
     /// RefRetire with Begin, FinishWork and CompleteCall collapsed into one
@@ -59,6 +59,7 @@ struct RetiringDeskTests {
                 } else {
                     #expect(new.receiver.calls == 1 && at.answer == 2)
                     #expect(new.inbox.pending.isEmpty && new.outbox.pending.isEmpty)
+                    wanted.insert(.stop)
                     finished.insert(sent)
                 }
             } else {

@@ -90,6 +90,11 @@ struct RetiringDesk {
         }
     }
 
+    // RefRetire.Stop becomes enabled only after the new occupant has replied.
+    @Action mutating func stop() throws(Refusal) {
+        try #when(answer == 2)
+    }
+
     @Invariant var accounted: Bool {
         sent == received + original.inbox.pending.count + original.outbox.pending.count
             && original.receiver.calls == received + original.outbox.pending.count
