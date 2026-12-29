@@ -16,8 +16,6 @@ public protocol TLAFormalLibrary: SendableMetatype {
 public enum TLALinkage: Sendable {
     /// A formal-core module built with `TLASpec`: SwiftTLA's standard modules and imported upstream TLA+ modules.
     case formalModule(TLASpec)
-    /// The declaration's own syntax, without trivia: a `@TLAShared` struct or enum.
-    case source(String)
     /// A namespace of authored helper functions for the model compiler.
     case librarySource(String)
 }

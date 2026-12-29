@@ -22,14 +22,14 @@ extension ModelExpansion {
             let current = links.target?.byName ?? [:]
             for (name, declaration) in current {
                 switch declaration {
-                case .source(let source), .librarySource(let source): inputs["plugin:" + name] = source
-                case .formalModule: continue
+                case .value(let type): inputs["plugin:" + name] = type.trimmedDescription
+                case .library(let library): inputs["plugin:" + name] = library.trimmedDescription
                 }
             }
             for item in TLAStandardLibrary.linked where current[item.tlaSwiftName] == nil {
                 let key = "plugin:" + item.tlaSwiftName
                 switch item.tlaLinkage {
-                case .source(let source), .librarySource(let source):
+                case .librarySource(let source):
                     if let previous = inputs[key], previous != source { return members }
                     inputs[key] = source
                 case .formalModule: continue

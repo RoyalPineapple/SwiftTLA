@@ -116,7 +116,7 @@ package enum ModelSourceCompiler {
         let declarations = try model.generatedDeclarations(targetBinding: targetBinding)
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
         var input = try ModelParser.ParseInput(name: moduleName, structModel: model)
-        let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
+        let shared = linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
             actionNamespace: header.actions, fieldTypes: input.fieldTypes)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)

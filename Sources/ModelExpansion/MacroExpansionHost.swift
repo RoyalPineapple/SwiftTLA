@@ -325,7 +325,7 @@ extension MacroExpansionHost {
         }
     }
 
-    private static func sourceDeclarations(in files: [SourceFileSyntax]) throws -> LinkedDeclarations.Target {
+    package static func sourceDeclarations(in files: [SourceFileSyntax]) throws -> LinkedDeclarations.Target {
         var index = LinkedDeclarations.Target()
         for case let declaration? in files.flatMap(\.statements).map({ $0.item.asProtocol(DeclGroupSyntax.self) }) {
             guard let kind = linkedAttribute(of: declaration),
@@ -335,13 +335,11 @@ extension MacroExpansionHost {
             if kind == "TLALibrary" {
                 guard let library = declaration.as(EnumDeclSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
                 let helpers = librarySyntax(of: library)
-                index.byName[name] = .librarySource(helpers.trimmedDescription)
-                index.syntax[name] = DeclSyntax(helpers)
+                index.byName[name] = .library(helpers)
                 index.imports.append(Gate.foldedLink(DeclSyntax(helpers.with(\.attributes, library.attributes))))
             } else {
                 let type = sharedSyntax(of: declaration)
-                index.byName[name] = .source(type.trimmedDescription)
-                index.syntax[name] = type
+                index.byName[name] = .value(type)
                 index.imports.append(Gate.foldedLink(type))
             }
         }

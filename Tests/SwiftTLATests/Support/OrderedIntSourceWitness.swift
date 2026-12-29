@@ -27,8 +27,7 @@ enum OrderedIntSourceWitness {
             .filter { structAttribute("Process", in: $0.attributes) != nil }
         if processes.isEmpty {
             var target = LinkedDeclarations.Target()
-            target.syntax = shared
-            target.byName = shared.mapValues { .source($0.trimmedDescription) }
+            target.byName = shared.mapValues { .value($0) }
             target.imports = shared.keys.sorted().compactMap { shared[$0].map(Gate.foldedLink) }
             let links = LinkedDeclarations(TLAStandardLibrary.linked, target: target)
             let parsed = try CompiledModel(declaration: model, links: links).parsedSpecification
