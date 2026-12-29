@@ -4472,11 +4472,6 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_scopes`(let _own), .`_input_start`(let _own), .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedBoundary`(let _own), .`_input_observedGoals`(let _own), .`_input_safety`(let _own), .`_input_evaluationFailed`(let _own), .`_input_checkedStop`(let _own), .`_input_initialsDone`(let _own), .`_input_expanded`(let _own), .`_input_stepped`(let _own), .`_input_analyze`(let _own), .`_input_observedLeaf`(let _own), .`_input_observedPrefix`(let _own), .`_input_checkedPrefix`(let _own), .`_input_judged`(let _own), .`_input_sealed`(let _own):
@@ -4913,7 +4908,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("2d5fdc2043adfea7f76952599d47246a641f6967085e33f271f0563f83c26ef0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("23fd33c571b1dc088737d83927e91cbf03a40a93d27ae0b13f72916d9b6ac9e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1300,11 +1300,6 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_begin`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own), .`_input_probed`(let _own):
@@ -1434,7 +1429,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("1925b23009497bd924650a48dbf958296c3a403243799a3553466ca4cc614e03", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("4d4e531dce8de2ae59870bddf5410f8d2c8e1b8c5c101c6499a87ffb754f7033", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

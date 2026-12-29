@@ -1877,7 +1877,7 @@ struct FairCycleSearch {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -2379,149 +2379,6 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        var _at = self._value_pc_23
-        switch number {
-        case 1:
-        guard case .location0 = _at else {
-            return false
-        }
-        var _model = self
-        self.ranks = []
-        self.required = []
-        self.node = []
-        self.visited = []
-        self.status = []
-        self.level = []
-        self.parent = []
-        self.parentEdge = []
-        self.numbered = [:]
-        self.cycle = []
-        self.cycleEdges = []
-        defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
-        }
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`start`())
-            }) else {
-            return false
-        }
-        _at = _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard case .location1 = _at else {
-            return false
-        }
-            var _model = self
-            self.ranks = []
-        self.required = []
-        self.node = []
-        self.visited = []
-        self.status = []
-        self.level = []
-        self.parent = []
-        self.parentEdge = []
-        self.numbered = [:]
-        self.cycle = []
-        self.cycleEdges = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard case .location2 = _at else {
-            return false
-        }
-            var _model = self
-            self.ranks = []
-        self.required = []
-        self.node = []
-        self.visited = []
-        self.status = []
-        self.level = []
-        self.parent = []
-        self.parentEdge = []
-        self.numbered = [:]
-        self.cycle = []
-        self.cycleEdges = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 4:
-            guard case .location3 = _at else {
-            return false
-        }
-            var _model = self
-            self.ranks = []
-        self.required = []
-        self.node = []
-        self.visited = []
-        self.status = []
-        self.level = []
-        self.parent = []
-        self.parentEdge = []
-        self.numbered = [:]
-        self.cycle = []
-        self.cycleEdges = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 5:
-            guard case .location4 = _at else {
-            return false
-        }
-            var _model = self
-            self.ranks = []
-        self.required = []
-        self.node = []
-        self.visited = []
-        self.status = []
-        self.level = []
-        self.parent = []
-        self.parentEdge = []
-        self.numbered = [:]
-        self.cycle = []
-        self.cycleEdges = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendCycle`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
                                  includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -2665,15 +2522,13 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = FairCycleSearch._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = FairCycleSearch._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -3111,14 +2966,6 @@ struct FairCycleSearch {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -3384,7 +3231,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("3dd9165a8d8519a14383ca00025cae678fe38d8f3387e11f07b7962649afadd3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3d1dfbe7cb475cb304ac45be567841e1fd19ffd14b7afd3f4346e3481cf5aa56", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

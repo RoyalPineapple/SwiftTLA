@@ -2987,11 +2987,6 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_start`(let _own), .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_reviewMove`(let _own), .`_input_probed`(let _own), .`_input_observedGoals`(let _own), .`_input_safety`(let _own), .`_input_checkedStop`(let _own), .`_input_evaluationFailed`(let _own), .`_input_initialsDone`(let _own), .`_input_expanded`(let _own):
@@ -3304,7 +3299,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("6105cdac2722dec835ec4a76e47bc2af4f600b6c98ea5431e562906d16373090", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("e340e5aaefec060157bcb321660f10b41548b5c0133a1e029a9a6aedf63b5222", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

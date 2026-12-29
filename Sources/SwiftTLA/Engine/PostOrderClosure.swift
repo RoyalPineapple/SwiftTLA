@@ -1176,7 +1176,7 @@ package struct PostOrderClosure {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1590,90 +1590,6 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        var _at = self._value_pc_13
-        switch number {
-        case 1:
-        guard case .location0 = _at else {
-            return false
-        }
-        var _model = self
-        self.discovered = []
-        self.onStack = []
-        self.cursor = []
-        self.foundBy = []
-        self.stack = []
-        self.preorder = []
-        self.order = []
-        self.edges = []
-        self.cycle = []
-        defer {
-            self = Self._binding(_value: _model, _value_pc_13: _at)
-        }
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard case .location1 = _at else {
-            return false
-        }
-            var _model = self
-            self.discovered = []
-        self.onStack = []
-        self.cursor = []
-        self.foundBy = []
-        self.stack = []
-        self.preorder = []
-        self.order = []
-        self.edges = []
-        self.cycle = []
-            defer {
-            self = Self._binding(_value: _model, _value_pc_13: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard case .location2 = _at else {
-            return false
-        }
-            var _model = self
-            self.discovered = []
-        self.onStack = []
-        self.cursor = []
-        self.foundBy = []
-        self.stack = []
-        self.preorder = []
-        self.order = []
-        self.edges = []
-        self.cycle = []
-            defer {
-            self = Self._binding(_value: _model, _value_pc_13: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
                                  includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -1762,8 +1678,8 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout PostOrderClosure, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        false
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return false
     }
 
     private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
@@ -1974,14 +1890,6 @@ package struct PostOrderClosure {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2132,7 +2040,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("92a4dcca0d85b67e8ede8987507c8a51534cc5479e99ff329cf75844724d3648", _build, [])
+        return ("845682ca447d3534722766124d40a19157752edab8046c13fc2d4c61763a419b", _build, [])
     }
 
     @_documentation(visibility: internal)

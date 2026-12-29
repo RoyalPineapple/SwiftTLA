@@ -749,7 +749,7 @@ package struct OutcomeDispatch {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1071,15 +1071,13 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = OutcomeDispatch._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = OutcomeDispatch._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -1350,14 +1348,6 @@ package struct OutcomeDispatch {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1460,7 +1450,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("329282c4f9ecc623f6df8343615fb8e68f24cf0e38809ebc2991a60b02878b82", _build, [])
+        return ("c22bb493a8b3fe06666a7165db5e2b2ed5f35736de17ad23043a4bc47bd24b27", _build, [])
     }
 
     @_documentation(visibility: internal)

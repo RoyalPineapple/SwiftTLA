@@ -1110,7 +1110,7 @@ package struct DependencyOrder {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1542,99 +1542,6 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        var _at = self._value_pc_9
-        switch number {
-        case 1:
-        guard case .location0 = _at else {
-            return false
-        }
-        var _model = self
-        self.rank = []
-        self.onPath = []
-        self.order = []
-        self.path = []
-        self.cycle = []
-        defer {
-            self = Self._binding(_value: _model, _value_pc_9: _at)
-        }
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`placeFirstReady`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard case .location1 = _at else {
-            return false
-        }
-            var _model = self
-            self.rank = []
-        self.onPath = []
-        self.order = []
-        self.path = []
-        self.cycle = []
-            defer {
-            self = Self._binding(_value: _model, _value_pc_9: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard case .location2 = _at else {
-            return false
-        }
-            var _model = self
-            self.rank = []
-        self.onPath = []
-        self.order = []
-        self.path = []
-        self.cycle = []
-            defer {
-            self = Self._binding(_value: _model, _value_pc_9: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendPath`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 4:
-            guard case .location3 = _at else {
-            return false
-        }
-            var _model = self
-            self.rank = []
-        self.onPath = []
-        self.order = []
-        self.path = []
-        self.cycle = []
-            defer {
-            self = Self._binding(_value: _model, _value_pc_9: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder,
                                  includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -1732,8 +1639,8 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout DependencyOrder, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        false
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return false
     }
 
     private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
@@ -1952,14 +1859,6 @@ package struct DependencyOrder {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2098,7 +1997,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("676ed5efa4903b4336f21d0ca9649e40525bd4151eca4f6079cf7138b5bd4c7b", _build, [])
+        return ("7718e7a1a1eab6a41efc9a6afbfb97d0f6933cd76d4ae09128ee89872fd64b3c", _build, [])
     }
 
     @_documentation(visibility: internal)

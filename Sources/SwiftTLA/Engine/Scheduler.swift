@@ -707,7 +707,7 @@ struct Scheduler {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1069,15 +1069,13 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout Scheduler, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = Scheduler._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = Scheduler._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -1321,14 +1319,6 @@ struct Scheduler {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1457,7 +1447,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("1bb153ddaa06972b6f9f46e2e5fe72169329b31a46a3f8280bcb9bf3170526c0", _build, [])
+        return ("8188d46ee7b6d1c5105d2da1fae3d5f3430f297651e2b476a215e694ec992327", _build, [])
     }
 
     @_documentation(visibility: internal)

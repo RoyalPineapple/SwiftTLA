@@ -1513,11 +1513,6 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_search`(let _own):
@@ -1655,7 +1650,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("e01e3cbec6efe824f5de345d10bca1f7d527488bbeb62f2174c8edef88a28aca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("b3b7b471b3167835f8ef54e26f2b7dc392f851f8afcddc6e41fbefede8e3c48d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

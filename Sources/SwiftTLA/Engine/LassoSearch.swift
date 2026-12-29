@@ -2190,11 +2190,6 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_find`(let _own), .`_input_reuse`(let _own):
@@ -2479,7 +2474,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("f6d746ed207807182283e19822ef11d55b0ef5033eeac52b7943d51ca4185a0d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("340c2189a83d3f9acdf9669f2c64daedd141df83837c65e41df0134aff590c56", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -822,7 +822,7 @@ package struct NumericFold {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1179,57 +1179,6 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        var _at = self._value_pc_5
-        switch number {
-        case 1:
-        guard case .location0 = _at else {
-            return false
-        }
-        var _model = self
-        self.negative = []
-        self.nonnegative = []
-        defer {
-            self = Self._binding(_value: _model, _value_pc_5: _at)
-        }
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard case .location1 = _at else {
-            return false
-        }
-            var _model = self
-            self.negative = []
-        self.nonnegative = []
-            defer {
-            self = Self._binding(_value: _model, _value_pc_5: _at)
-        }
-            let _was0 = _model.accumulated
-        let _was1 = _model.overflow
-        let _was2 = _model.total
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-        if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
-            return false
-        }
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
                                  includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -1304,8 +1253,8 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout NumericFold, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        false
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return false
     }
 
     private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
@@ -1500,14 +1449,6 @@ package struct NumericFold {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -1606,7 +1547,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("bfd39c4b75193b5b53cf2c797b3d9d3a39549ecc00d9be6dc92a7e6358ad440b", _build, [])
+        return ("cd423b21eabeadb096bebe71d74da337e4fc9e6691da4d47c03fb7f4718e1946", _build, [])
     }
 
     @_documentation(visibility: internal)

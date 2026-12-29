@@ -1138,7 +1138,7 @@ package struct ReplayControl {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1629,15 +1629,13 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout ReplayControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = ReplayControl._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = ReplayControl._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -2035,14 +2033,6 @@ package struct ReplayControl {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -2235,7 +2225,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("2f1098e011e2445ab0c130f489dec6a08ed1b4346aebf109d34a0030a610384a", _build, [])
+        return ("fe94d95b943f32a5d387f3696ed415626a04ce5eaf874b04741050ad9e7514bc", _build, [])
     }
 
     @_documentation(visibility: internal)

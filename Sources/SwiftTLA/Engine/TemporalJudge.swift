@@ -3044,11 +3044,6 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_judge`(let _own), .`_input_collected`(let _own), .`_input_evaluated`(let _own):
@@ -3366,7 +3361,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("a165bdefbb083199f4eb3ca0ef10fbc9d397ad6ed04de03b50b96a9fb9939468", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("6dee7d3746d22df02a0780e4c9a06251612a1f69f006c8a7440e992e7ee12566", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

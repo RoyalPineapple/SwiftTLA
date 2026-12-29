@@ -1012,7 +1012,7 @@ package struct LiveExecution {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1373,15 +1373,13 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout LiveExecution, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = LiveExecution._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = LiveExecution._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -1644,14 +1642,6 @@ package struct LiveExecution {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1754,7 +1744,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("0eebd91dfcae915fadb64ed7d48731f7c83c1eac1bf8d23fa79d19f19062f3ef", _build, [])
+        return ("cfbd3eb3587c83734c7d1192c22c010c77453b360f89fbf7ba5ac837b3229f45", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1410,11 +1410,6 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_answerTransition`(let _own), .`_input_answerCondition`(let _own), .`_input_answerBehavior`(let _own):
@@ -1496,7 +1491,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("b16d381da5e4e4eac08c73da58a5e96ddbbc43ffc97de0d6f1615b30bd8c6ffa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("80f19edb5f1a87c55dc6c4bcafbc8bddf000dd879846aa17ee12d6d159364727", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

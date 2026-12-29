@@ -1561,7 +1561,7 @@ struct PathSearch {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -2225,90 +2225,6 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        var _at = self._value_pc_19
-        switch number {
-        case 1:
-        guard case .location0 = _at else {
-            return false
-        }
-        var _model = self
-        self.from = []
-        self.to = []
-        self.within = []
-        self.keeping = []
-        self.parent = []
-        self.via = []
-        self.queue = []
-        self.ends = []
-        self.path = []
-        defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_18: [], _value_pc_19: _at)
-        }
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`start`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard case .location1 = _at else {
-            return false
-        }
-            var _model = self
-            self.from = []
-        self.to = []
-        self.within = []
-        self.keeping = []
-        self.parent = []
-        self.via = []
-        self.queue = []
-        self.ends = []
-        self.path = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_18: [], _value_pc_19: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard case .location2 = _at else {
-            return false
-        }
-            var _model = self
-            self.from = []
-        self.to = []
-        self.within = []
-        self.keeping = []
-        self.parent = []
-        self.via = []
-        self.queue = []
-        self.ends = []
-        self.path = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_18: [], _value_pc_19: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PathSearch,
                                  includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -2426,15 +2342,13 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout PathSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = PathSearch._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = PathSearch._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -2915,14 +2829,6 @@ struct PathSearch {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -3148,7 +3054,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("8fbdd7310134b9d64a7a844c7a900049808cb4bbec33d72d4d38b3dd6791ae07", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("49ed61e0658b8e524402e2d44faa743a8505e6ed8108a301f6adb82f4d73f3b5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1240,7 +1240,7 @@ struct TarjanSplitter {
         }
     }
 
-    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
         try SwiftTLA._pickingChoices(using: &generator) {
@@ -1594,89 +1594,6 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        var _at = self._value_pc_16
-        switch number {
-        case 1:
-        guard case .location0 = _at else {
-            return false
-        }
-        var _model = self
-        self.nodes = []
-        self.index = []
-        self.lowlink = []
-        self.next = []
-        self.slot = []
-        self.order = []
-        self.stack = []
-        self.path = []
-        self.groups = []
-        defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-        }
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`takeRequest`())
-            }) else {
-            return false
-        }
-        _at = _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard case .location1 = _at else {
-            return false
-        }
-            var _model = self
-            self.nodes = []
-        self.index = []
-        self.lowlink = []
-        self.next = []
-        self.slot = []
-        self.order = []
-        self.stack = []
-        self.path = []
-        self.groups = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard case .location2 = _at else {
-            return false
-        }
-            var _model = self
-            self.nodes = []
-        self.index = []
-        self.lowlink = []
-        self.next = []
-        self.slot = []
-        self.order = []
-        self.stack = []
-        self.path = []
-        self.groups = []
-            defer {
-            self = Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-        }
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
                                  includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -1792,15 +1709,13 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: _model) else {
-            return false
-        }
-        guard let _request = TarjanSplitter._stepInput(_input) else {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self),
+          let _request = TarjanSplitter._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _model._performStep(_request)
+            _ = try _performStep(_request)
             return true
         } == true
     }
@@ -2124,14 +2039,6 @@ struct TarjanSplitter {
         try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2333,7 +2240,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("fd13a5bdbe8a15d3ea88a7bd08cbd2e70fa48203dcd1773077a43a0c2bd51ec8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a8b8144891690755f5aeac96ad964c3c0497a7cbd8a16e7d6b018f21a50407ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
