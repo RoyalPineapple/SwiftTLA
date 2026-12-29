@@ -1,10 +1,15 @@
-/// A read-only view over the physical driver's two typed mailboxes.
+/// Erasure is limited to the heterogeneous member list. The delivery
+/// binding opens the driver's concrete type before taking its head.
+protocol PhysicalDriver: Sendable {
+    var queues: DriverQueues { get }
+}
+
 struct DriverQueues: Sendable {
     var inbox: (any WireMailbox)?
     var outbox: (any WireMailbox)?
 }
 
-extension Driver {
+extension Driver: PhysicalDriver {
     var queues: DriverQueues { .init(inbox: inbox, outbox: outbox) }
 
     /// Queue-only operations and the acceptance probe need the stored value.
@@ -41,8 +46,8 @@ extension Driver {
 
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
-    static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, demand: ReceiverDemand, services: ServiceCalls?,
+    func visitDelivery<Receiver: SystemMemberMachine>(
+        _ machine: Receiver, box: Int, demand: ReceiverDemand, services: ServiceCalls?,
         binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
         reply: (M.StepReply, Bool) throws -> (leases: LinkedLeases, label: TransitionEffectObservation?),
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
@@ -52,12 +57,11 @@ extension Driver {
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
         let outbox: Mailbox<Publication>
         let retainedCapacity: Int?
-        if case .delivery(let publications?, let dropped) = demand {
-            guard let typed = publications as? Mailbox<Publication> else { throw SystemMachineError.memberMismatch }
+        if case .delivery(let dropped?) = demand {
             // The owner reserves the filtered demand. Keep the actual prefix
             // while the driver emits all payloads, including omitted events.
-            retainedCapacity = dropped.isEmpty ? nil : typed.capacity
-            outbox = dropped.isEmpty ? typed : Mailbox(capacity: LinkSlots.uncountable - 1, pending: typed.pending)
+            retainedCapacity = dropped.isEmpty ? nil : self.outbox.capacity
+            outbox = dropped.isEmpty ? self.outbox : Mailbox(capacity: LinkSlots.uncountable - 1, pending: self.outbox.pending)
         } else {
             retainedCapacity = nil
             // Reception ignores space. A recipient with no publication port has no physical limit either.
@@ -66,7 +70,7 @@ extension Driver {
         var receiver: M
         switch demand {
         case .acceptance:
-            receiver = try stored(machine)
+            receiver = self.receiver
         case .delivery:
             guard let admitted = try machine._systemModelForDelivery(binding.selected) else {
                 return try visit(.capacityRejected)
@@ -80,7 +84,7 @@ extension Driver {
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
-                         outbox: outbox, offers: [], tickets: [])
+                         outbox: outbox, offers: offers, tickets: tickets, closed: closed)
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, { driver in
@@ -101,7 +105,7 @@ extension Driver {
                 throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in
-            guard case .delivery(_, let omitted) = demand else { throw ReceiverDemand.Accepted.front }
+            guard case .delivery(let omitted) = demand else { throw ReceiverDemand.Accepted.front }
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
@@ -123,7 +127,7 @@ extension Driver {
                 for read in additions.indices {
                     guard case .event(let event) = additions[read] else { throw SystemMachineError.memberMismatch }
                     let label = M._Outputs._observation(event)
-                    if omitted.contains(label.baseName) { continue }
+                    if omitted?.contains(label.baseName) == true { continue }
                     if capture != nil { labels.append(label) }
                     if write != read { pending[write] = additions[read] }
                     write += 1

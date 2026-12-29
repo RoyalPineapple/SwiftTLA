@@ -25,9 +25,9 @@ extension SystemMemberMachine {
 }
 
 extension SystemWire {
-    func receiverBindings(_ models: SystemModels, queue: any WireMailbox) throws -> [SystemBoxStep] {
+    func receiverBindings(_ models: SystemModels) throws -> [SystemBoxStep] {
         var results: [SystemBoxStep] = []
-        try visitReceiver(models, from: queue, demand: .delivery(to: nil, dropping: [])) { event in
+        try visitReceiver(models, demand: .delivery(dropping: nil)) { event in
             if case .step(let step, _, _, _) = event { results.append(step) }
         }
         return results

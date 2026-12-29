@@ -16,9 +16,16 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     /// value used to run the step and never installed on a stored model.
     private var inbox: (any WireMailbox)?
 
-    init(bound subject: _CheckedSubject<Member>, role: String, queues: DriverQueues?, inbox: (any WireMailbox)? = nil) throws {
+    init(bound subject: _CheckedSubject<Member>, role: String, queues: DriverQueues?,
+         current: (any PhysicalDriver)?, inbox: (any WireMailbox)? = nil) throws {
         self.inbox = inbox
-        let driver = try Driver<Member>(subject, inbox: queues?.inbox, outbox: queues?.outbox)
+        let driver: Driver<Member>
+        if queues == nil, let current {
+            guard let installed = current as? Driver<Member> else { throw SystemMachineError.memberMismatch }
+            driver = installed
+        } else {
+            driver = try Driver<Member>(subject, inbox: queues?.inbox, outbox: queues?.outbox)
+        }
         binding = .bound(driver, (subject as? any LinkedProvider)?.transport)
         self.role = role
     }

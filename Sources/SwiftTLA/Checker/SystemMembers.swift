@@ -756,20 +756,20 @@ public enum SystemMachineError: Error, Equatable, Sendable {
 public struct SystemMemberState: Hashable, Sendable {
     /// The member's machine, or nil for a dictionary of copies.
     let base: (any SystemMemberMachine)?
-    let mailboxes: DriverQueues?
+    let driver: (any PhysicalDriver)?
     /// The copies of a dictionary member, by id number in increasing order. Empty for a member that is one model.
     let copies: [SystemMemberCopy]
 
-    init(_ base: any SystemMemberMachine, mailboxes: DriverQueues? = nil) {
+    init(_ base: any SystemMemberMachine, driver: (any PhysicalDriver)? = nil) {
         self.base = base
-        self.mailboxes = mailboxes
+        self.driver = driver
         copies = []
     }
 
     /// The copies `copies`, in any order.
     init(copies: [SystemMemberCopy]) {
         base = nil
-        mailboxes = nil
+        driver = nil
         self.copies = copies.sorted { $0.number < $1.number }
     }
 
@@ -828,7 +828,7 @@ public struct SystemMemberState: Hashable, Sendable {
 struct SystemMemberCopy: Sendable {
     let number: Int
     let machine: any SystemMemberMachine
-    var mailboxes: DriverQueues?
+    var driver: (any PhysicalDriver)?
 }
 
 private func sameMemberSnapshot<Machine: SystemMemberMachine>(_ lhs: Machine, _ rhs: any SystemMemberMachine) -> Bool {
@@ -937,7 +937,8 @@ public struct SystemModels: Sendable {
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedDoor<Member> {
         try _project(index, as: _CheckedSubject<Member>.self) {
-            try LinkedDoor(bound: $0, role: role, queues: installing[.init(index: index, copy: nil)] ?? members[index].mailboxes)
+            try LinkedDoor(bound: $0, role: role, queues: installing[.init(index: index, copy: nil)],
+                           current: members[index].driver)
         }
     }
 
@@ -949,9 +950,9 @@ public struct SystemModels: Sendable {
         var bound: [MemberID<Member>: LinkedDoor<Member>] = [:]
         for copy in members[index].copies {
             guard let subject = copy.machine as? _CheckedSubject<Member> else { throw SystemMachineError.memberMismatch }
-            let pair = installing[.init(index: index, copy: copy.number)] ?? copy.mailboxes
+            let pair = installing[.init(index: index, copy: copy.number)]
             bound[MemberID(number: copy.number)] = try LinkedDoor(bound: subject, role: role, queues: pair,
-                                                                 inbox: copyInbox?(index, copy.number))
+                                                                 current: copy.driver, inbox: copyInbox?(index, copy.number))
         }
         return LinkedCopies(bound: bound, role: role)
     }
@@ -963,7 +964,7 @@ public struct SystemModels: Sendable {
     ) throws -> SystemMemberState {
         switch door.binding {
         case .bound(let driver, let child):
-            return try SystemMemberState(LinkedDoor.subject(driver, child: child), mailboxes: driver.queues)
+            return try SystemMemberState(LinkedDoor.subject(driver, child: child), driver: driver)
         case .fresh(let member): return try stored(index, as: machine, member)
         case .required: throw SystemMachineError.memberMismatch
         }
@@ -1050,7 +1051,7 @@ extension SystemModels {
             switch door.binding {
             case .bound(let driver, let child):
                 machine = try LinkedDoor.subject(driver, child: child)
-                return SystemMemberCopy(number: id.number, machine: machine, mailboxes: driver.queues)
+                return SystemMemberCopy(number: id.number, machine: machine, driver: driver)
             case .fresh(let member):
                 machine = members.isEmpty
                     ? try project(index, copy: id.number, as: type, member)
@@ -1719,7 +1720,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// Stop after assertions and synchronous handlers, before storing or routing.
 enum ReceiverDemand {
     case acceptance
-    case delivery(to: (any WireMailbox)?, dropping: Set<String>)
+    /// Nil means this receiver has no publication wire.
+    case delivery(dropping: Set<String>?)
 
     enum Accepted: Error { case front }
 
@@ -1735,7 +1737,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     typealias Post = @Sendable (SystemMemberState, Int?, any WireMailbox, (any WireMailbox)?,
                                 TransitionEffectObservation) throws -> any WireMailbox
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
-    private typealias Deliver = @Sendable (Self, SystemModels, any WireMailbox, ReceiverDemand,
+    private typealias Deliver = @Sendable (Self, SystemModels, any PhysicalDriver, ReceiverDemand,
                                           ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     private let make: Make
@@ -1769,18 +1771,18 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 return message
             }
         }
-        let deliver: Deliver = { wire, models, queue, demand, services, visit in
+        let deliver: Deliver = { wire, models, physical, demand, services, visit in
+            guard var driver = physical as? Driver<M> else { throw SystemMachineError.memberMismatch }
             let publication: Driver<M>.Publication
             let remaining: Outbox?
             switch demand {
             case .acceptance:
-                guard let first = (queue as? Outbox)?.pending.first else { throw SystemMachineError.memberMismatch }
+                guard let first = driver.outbox.pending.first else { throw SystemMachineError.memberMismatch }
                 publication = first
                 remaining = nil
-            case .delivery(let inbox, _):
+            case .delivery:
                 // Only the candidate drains. Every handler still reserves
                 // against the pre-state and refusal leaves the FIFO intact.
-                var driver = try Driver<M>(models.members[wire.linkedMember], copy: wire.copyNumber, inbox: inbox, outbox: queue)
                 publication = try driver.drain()
                 remaining = driver.outbox
             }
@@ -1886,10 +1888,17 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return step
     }
 
-    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, demand: ReceiverDemand,
+    func visitReceiver(_ models: SystemModels, demand: ReceiverDemand,
                        services: ServiceCalls? = nil, _ visit: SystemBoxVisitor) throws {
-        guard queue.count > 0 else { return }
-        try deliver(self, models, queue, demand, services, visit)
+        let member = models.members[linkedMember]
+        let driver: (any PhysicalDriver)?
+        if let copyNumber {
+            driver = member.copies.first { $0.number == copyNumber }?.driver
+        } else {
+            driver = member.driver
+        }
+        guard let driver else { throw SystemMachineError.memberMismatch }
+        try deliver(self, models, driver, demand, services, visit)
     }
 
     @_documentation(visibility: internal)
@@ -1949,9 +1958,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { wire, models, queue, demand, services, visit in
+        deliver = { wire, models, physical, demand, services, visit in
             let states = models.members
-            guard let inbox = queue as? Mailbox<Driver<M>.Request>, let request = inbox.pending.first
+            guard let driver = physical as? Driver<M>, let request = driver.inbox.pending.first
             else { throw SystemMachineError.memberMismatch }
             let selected = try action(request.input)
             let route = try request.ticket.map { try models.leases.request(at: wire.endpoint, ticket: $0) }
@@ -1970,11 +1979,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand, services: services,
+                return try driver.visitDelivery(machine, box: receiver, demand: demand, services: services,
                     binding: (selected, admits), reply: answer, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand, services: services,
+            try driver.visitDelivery(machine, box: receiver, demand: demand, services: services,
                 binding: (selected, admits), reply: answer, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }

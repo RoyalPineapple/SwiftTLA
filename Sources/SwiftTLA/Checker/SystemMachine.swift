@@ -89,7 +89,7 @@ extension SystemSpecification {
                 projected.append(queue)
             }
             let part = parts[wire.linkedMember]
-            if wire.bind == nil { append(part.mailboxes) } else { for copy in part.copies { append(copy.mailboxes) } }
+            if wire.bind == nil { append(part.driver?.queues) } else { for copy in part.copies { append(copy.driver?.queues) } }
         }
         return projected
     }
@@ -675,9 +675,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var front = Front.refused
         try evaluating(wire.delivery) {
-            let demand = ReceiverDemand.delivery(to: other.map { models.queues[$0] },
-                                                 dropping: target.map { wires[$0].dropped } ?? [])
-            try wire.visitReceiver(forSending(models, on: wires), from: queue, demand: demand, services: services) { event in
+            let demand = ReceiverDemand.delivery(dropping: target.map { wires[$0].dropped })
+            try wire.visitReceiver(forSending(models, on: wires), demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
                 var rest = models.queues
@@ -845,7 +844,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
             let accepted: Bool
             do {
-                try shape.wires[index].visitReceiver(models, from: queue, demand: .acceptance) { _ in }
+                try shape.wires[index].visitReceiver(models, demand: .acceptance) { _ in }
                 accepted = false
             } catch ReceiverDemand.Accepted.front {
                 accepted = true

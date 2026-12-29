@@ -34,7 +34,9 @@ struct SystemFollowsSchedulingModelTests {
         -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
-            return try wire.receiverBindings(system.snapshot.models, queue: system.snapshot.physicalQueues[number - 1])
+            let models = system.snapshot.models
+            guard models.queues[number - 1].count > 0 else { return [] }
+            return try wire.receiverBindings(models)
         }
         var rest = number - Spec.wires.count
         for (box, member) in Spec.members.enumerated() {
