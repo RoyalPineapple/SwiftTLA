@@ -9,7 +9,7 @@
 
 /// Keep the concrete root once. Identity visits its fields directly, even
 /// when the client supplies a different Equatable or Hashable conformance.
-struct NetworkOwner: Hashable, Sendable {
+final class NetworkOwner: Hashable, Sendable {
     let value: any _HeldFields
     init(_ model: any _HeldFields) { value = model }
 
@@ -18,7 +18,11 @@ struct NetworkOwner: Hashable, Sendable {
         return _HeldKey(stored) == _HeldKey(model)
     }
 
-    static func == (left: Self, right: Self) -> Bool { left.matches(right.value) }
+    // A pending claim and its source share this immutable value. Descending
+    // through every held child again here can exhaust a Swift task's stack.
+    static func == (left: NetworkOwner, right: NetworkOwner) -> Bool {
+        left === right || left.matches(right.value)
+    }
 
     func hash(into hasher: inout Hasher) {
         func combine<Model: _HeldFields>(_ model: Model) { hasher.combine(_HeldKey(model)) }
