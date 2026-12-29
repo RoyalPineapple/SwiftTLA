@@ -199,38 +199,6 @@ package enum TemporalOrder {
     package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {
         length < previous || (length == previous && earlier)
     }
-
-    private static let _tlaSource: Swift.String = "enum TemporalOrder {\n    package static func graphFailure(complete: Bool, initials: Bool, topology: Bool, actions: Bool) -> TemporalGraphFailure {\n        !complete ? .incomplete : (!initials ? .initials : (!topology ? .topology : (!actions ? .actions : .none)))\n    }\n    package static func difference(_ lhs: [Int], _ rhs: [Int], from: Int, to: Int) -> Int {\n        let middle = from + (to - from) / 2\n        let left = from + 1 < to ? Self.difference(lhs, rhs, from: from, to: middle) : to\n        return from == to ? to : (from + 1 == to ? (lhs[from] == rhs[from] ? to : from) : (left < middle ? left : Self.difference(lhs, rhs, from: middle, to: to)))\n    }\n    package static func earlier(_ lhs: [Int], _ rhs: [Int]) -> Bool {\n        let first = Self.difference(lhs, rhs, from: 0, to: lhs.count)\n        return first < lhs.count && lhs[first] < rhs[first]\n    }\n    package static func prefers(_ candidate: Trace, over best: Trace, states: [Int], actions: [Int]) -> Bool {\n        let sameStates = candidate.path == best.path && candidate.loop == best.loop\n        return best.path.isEmpty || (candidate.path.count != best.path.count ? candidate.path.count < best.path.count : (candidate.loop.count != best.loop.count ? candidate.loop.count < best.loop.count : (sameStates ? Self.earlier(candidate.edges.map { edge in\n                            actions[edge]\n                        }, best.edges.map { edge in\n                            actions[edge]\n                        }) : Self.earlier((candidate.path + candidate.loop).map { node in\n                            states[node - 1]\n                        }, (best.path + best.loop).map { node in\n                            states[node - 1]\n                        }))))\n    }\n    package static func prefersArrival(leaf: Int, level: Int, source: Int, overLeaf: Int, overLevel: Int, overSource: Int, earlierMove: Bool) -> Bool {\n        leaf != overLeaf ? leaf < overLeaf : (level != overLevel ? level < overLevel : (source != overSource ? source < overSource : earlierMove))\n    }\n    package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {\n        length < previous || (length == previous && earlier)\n    }\n}"
-
-    @_disfavoredOverload
-    package static func graphFailure(complete: some SwiftTLA.TypedExpression<Bool>, initials: some SwiftTLA.TypedExpression<Bool>, topology: some SwiftTLA.TypedExpression<Bool>, actions: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalGraphFailure> {
-        SwiftTLA.Expr<TemporalGraphFailure>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!graphFailure", arity: 4), [.value(complete.stateExpr), .value(initials.stateExpr), .value(topology.stateExpr), .value(actions.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func difference(_ lhs: some SwiftTLA.TypedExpression<[Int]>, _ rhs: some SwiftTLA.TypedExpression<[Int]>, from: some SwiftTLA.TypedExpression<Int>, to: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Int> {
-        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!difference", arity: 4), [.value(lhs.stateExpr), .value(rhs.stateExpr), .value(from.stateExpr), .value(to.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func earlier(_ lhs: some SwiftTLA.TypedExpression<[Int]>, _ rhs: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!earlier", arity: 2), [.value(lhs.stateExpr), .value(rhs.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func prefers(_ candidate: some SwiftTLA.TypedExpression<Trace>, over best: some SwiftTLA.TypedExpression<Trace>, states: some SwiftTLA.TypedExpression<[Int]>, actions: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefers", arity: 4), [.value(candidate.stateExpr), .value(best.stateExpr), .value(states.stateExpr), .value(actions.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func prefersArrival(leaf: some SwiftTLA.TypedExpression<Int>, level: some SwiftTLA.TypedExpression<Int>, source: some SwiftTLA.TypedExpression<Int>, overLeaf: some SwiftTLA.TypedExpression<Int>, overLevel: some SwiftTLA.TypedExpression<Int>, overSource: some SwiftTLA.TypedExpression<Int>, earlierMove: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefersArrival", arity: 7), [.value(leaf.stateExpr), .value(level.stateExpr), .value(source.stateExpr), .value(overLeaf.stateExpr), .value(overLevel.stateExpr), .value(overSource.stateExpr), .value(earlierMove.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func prefersReport(length: some SwiftTLA.TypedExpression<Int>, over previous: some SwiftTLA.TypedExpression<Int>, earlier: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefersReport", arity: 3), [.value(length.stateExpr), .value(previous.stateExpr), .value(earlier.stateExpr)]))
-    }
 }
 
 /// One lasso question. An empty via or visit array means there is no obligation.
@@ -529,15 +497,6 @@ extension TemporalFrame: SwiftTLA._GeneratedRecordValue {
 }
 
 extension TemporalFrame: SwiftTLA.TLAValueType {
-}
-
-extension TemporalOrder: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalOrder"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .librarySource(_tlaSource)
-    }
 }
 
 extension LassoRegion: SwiftTLA._GeneratedRecordValue {

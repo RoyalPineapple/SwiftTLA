@@ -140,6 +140,7 @@ package enum TemporalDecision: String, CaseIterable, Hashable, Sendable {
         [.retainBoundary, .retainResult, .viewOmitted, .fingerprintOmitted]
     }
 }
+
 package enum TemporalObservations {
     package static func missingGoal(traversal: Bool, view: Bool, fingerprint: Bool) -> GoalAbsence {
         view ? .view : (traversal || fingerprint ? .traversal : .unreachable)
@@ -160,28 +161,6 @@ package enum TemporalObservations {
 
     package static func identityIsValid(required: Bool, available: Bool) -> Bool {
         !required || available
-    }
-
-    private static let _tlaSource: Swift.String = "enum TemporalObservations {\n    package static func missingGoal(traversal: Bool, view: Bool, fingerprint: Bool) -> GoalAbsence {\n        view ? .view : (traversal || fingerprint ? .traversal : .unreachable)\n    }\n    package static func request(traversal: Bool, hasBoundary: Bool) -> TemporalRequest {\n        traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)\n    }\n    package static func decision(hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int, satisfiedOrVacuous: Bool, view: Bool, fingerprint: Bool) -> TemporalDecision {\n        hasBoundary && (!hasRetainedSafety || retainedLength > boundaryLength) ? .retainBoundary : (satisfiedOrVacuous && view ? .viewOmitted : (satisfiedOrVacuous && fingerprint ? .fingerprintOmitted : .retainResult))\n    }\n    package static func identityIsValid(required: Bool, available: Bool) -> Bool {\n        !required || available\n    }\n}"
-
-    @_disfavoredOverload
-    package static func missingGoal(traversal: some SwiftTLA.TypedExpression<Bool>, view: some SwiftTLA.TypedExpression<Bool>, fingerprint: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<GoalAbsence> {
-        SwiftTLA.Expr<GoalAbsence>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!missingGoal", arity: 3), [.value(traversal.stateExpr), .value(view.stateExpr), .value(fingerprint.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func request(traversal: some SwiftTLA.TypedExpression<Bool>, hasBoundary: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalRequest> {
-        SwiftTLA.Expr<TemporalRequest>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!request", arity: 2), [.value(traversal.stateExpr), .value(hasBoundary.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func decision(hasBoundary: some SwiftTLA.TypedExpression<Bool>, boundaryLength: some SwiftTLA.TypedExpression<Int>, hasRetainedSafety: some SwiftTLA.TypedExpression<Bool>, retainedLength: some SwiftTLA.TypedExpression<Int>, satisfiedOrVacuous: some SwiftTLA.TypedExpression<Bool>, view: some SwiftTLA.TypedExpression<Bool>, fingerprint: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalDecision> {
-        SwiftTLA.Expr<TemporalDecision>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!decision", arity: 7), [.value(hasBoundary.stateExpr), .value(boundaryLength.stateExpr), .value(hasRetainedSafety.stateExpr), .value(retainedLength.stateExpr), .value(satisfiedOrVacuous.stateExpr), .value(view.stateExpr), .value(fingerprint.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func identityIsValid(required: some SwiftTLA.TypedExpression<Bool>, available: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!identityIsValid", arity: 2), [.value(required.stateExpr), .value(available.stateExpr)]))
     }
 }
 package enum ProjectionScope: String, CaseIterable, Hashable, Sendable {
@@ -248,15 +227,6 @@ extension TemporalDecision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollec
 }
 
 extension TemporalDecision: SwiftTLA.TLAValueType {
-}
-
-extension TemporalObservations: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalObservations"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .librarySource(_tlaSource)
-    }
 }
 
 extension ProjectionScope: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
