@@ -2158,5 +2158,8 @@ extension PostOrderClosure: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension PostOrderClosure: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension PostOrderClosure: Swift.Sendable {
+}
+
 extension PostOrderClosure: SwiftTLA._SaysOutputs {
 }

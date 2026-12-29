@@ -2019,7 +2019,7 @@ struct Checker {
             if let _part0 {
             return _part0
         }
-            let _values = try Explore._initialValues(configuration: .init(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`), checking: &_checking)
+            let _values = try Explore._initialValues(configuration: Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`), checking: &_checking)
             _part0 = _values
             return _values
         }
@@ -4159,7 +4159,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("5f918f2da60a04154f207fb52a0603f3d19853bc180a0501012183bd0873b6e2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("489ac75b41ba2b2b99351da6d1c69814625bac13322aa92b7a0ea54560c38cd2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4207,6 +4207,9 @@ extension Checker: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension Checker: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension Checker: Swift.Sendable {
 }
 
 extension Checker: SwiftTLA._SaysOutputs {

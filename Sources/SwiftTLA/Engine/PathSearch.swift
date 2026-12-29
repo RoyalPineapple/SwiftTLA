@@ -3028,5 +3028,8 @@ extension PathSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension PathSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension PathSearch: Swift.Sendable {
+}
+
 extension PathSearch: SwiftTLA._SaysOutputs {
 }

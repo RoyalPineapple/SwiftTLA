@@ -112,7 +112,11 @@ import Testing
         let type: TypeSyntax = "Set<[String: Array<Int>]>"
         let spelling = try #require(ParserSession.sourceTypeSpelling(type))
         #expect(try resolver.resolve(spelling) == .set(.dictionary(.string, .array(.int))))
-        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Int?") }
+        let absent = CompiledValueType.finite([.constant("None")])
+        #expect(try resolver.resolve("Int?") == .oneOf(absent, .int))
+        #expect(try resolver.resolve("Swift.Bool?") == .oneOf(absent, .bool))
+        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("String?") }
+        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Int??") }
         #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("(Int, Bool)") }
         #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Set<Int") }
         #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("[Int: Bool: String]") }

@@ -2427,5 +2427,8 @@ extension ArrivalReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ArrivalReview: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ArrivalReview: Swift.Sendable {
+}
+
 extension ArrivalReview: SwiftTLA._SaysOutputs {
 }

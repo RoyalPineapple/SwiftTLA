@@ -1504,5 +1504,8 @@ extension ClaimReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ClaimReview: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ClaimReview: Swift.Sendable {
+}
+
 extension ClaimReview: SwiftTLA._SaysOutputs {
 }

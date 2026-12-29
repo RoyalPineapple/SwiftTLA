@@ -2469,5 +2469,8 @@ extension ExplorationControl: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ExplorationControl: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ExplorationControl: Swift.Sendable {
+}
+
 extension ExplorationControl: SwiftTLA._SaysOutputs {
 }

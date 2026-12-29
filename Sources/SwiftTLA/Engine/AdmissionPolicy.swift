@@ -2040,5 +2040,8 @@ extension AdmissionPolicy: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension AdmissionPolicy: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension AdmissionPolicy: Swift.Sendable {
+}
+
 extension AdmissionPolicy: SwiftTLA._SaysOutputs {
 }

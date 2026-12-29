@@ -615,7 +615,7 @@ struct RetainedClaims {
             if let _part0 {
             return _part0
         }
-            let _values = try ProjectionReview._initialValues(configuration: .init(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`), checking: &_checking)
+            let _values = try ProjectionReview._initialValues(configuration: ProjectionReview.Configuration(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`), checking: &_checking)
             _part0 = _values
             return _values
         }
@@ -1523,7 +1523,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("7f902f09f24804305afd3e8b4a773f6854ce338be573144ad29e7a27c59e5b5b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("8bb9d923db898b9276bd5e076dccff84189bf853245c7654eaec87b65b3e7814", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1567,6 +1567,9 @@ extension RetainedClaims: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension RetainedClaims: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension RetainedClaims: Swift.Sendable {
 }
 
 extension RetainedClaims: SwiftTLA._SaysOutputs {

@@ -1728,5 +1728,8 @@ extension FairLoopSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension FairLoopSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension FairLoopSearch: Swift.Sendable {
+}
+
 extension FairLoopSearch: SwiftTLA._SaysOutputs {
 }
