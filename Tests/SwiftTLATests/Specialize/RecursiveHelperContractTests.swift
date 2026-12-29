@@ -15,7 +15,7 @@ struct RecursiveHelperContractTests {
 
     @Test("each recursive helper is one formal definition with its value parameters")
     func recursiveHelpersBecomeDefinitions() throws {
-        let helpers = try CheckedTurn(machine: Ledger.Machine.self, in: Self.fixture).checked.helpers
+        let helpers = try CheckedTurn(machine: Ledger.Subject.self, in: Self.fixture).checked.helpers
         let parameters = Dictionary(uniqueKeysWithValues: helpers.map { ($0.name.swift, $0.parameters) })
         for name in ["total", "length"] {
             #expect(parameters[name]?.map(\.name.swift) == ["values"])
@@ -35,7 +35,7 @@ struct RecursiveHelperContractTests {
     /// instead of the first element (the step fails outside the sequence's domain).
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Ledger.Machine.makeMachine()
+        var machine = try Ledger.Subject.makeMachine()
         try machine.send(.settle)
         #expect(machine.state.balance == 3)
         #expect(machine.state.balance == Ledger.total(machine.state.entries))
@@ -56,15 +56,15 @@ struct RecursiveHelperContractTests {
     /// balances with two entries, three with three, four with four, five with five; 14 states.
     @Test("the checked graph has the hand-counted states and keeps both invariants")
     func checkedGraphKeepsTheInvariants() throws {
-        let graph = try CheckRequest<Ledger.Machine>(
-            "ledger", checking: Set(Ledger.Machine.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<Ledger.Subject>(
+            "ledger", checking: Set(Ledger.Subject.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 14)
     }
 
     @Test("the export declares the recursive helpers RECURSIVE and calls them by name")
     func exportDeclaresRecursiveHelpers() throws {
-        let source = try CheckedTurn(machine: Ledger.Machine.self, in: Self.fixture).bundle.tla
+        let source = try CheckedTurn(machine: Ledger.Subject.self, in: Self.fixture).bundle.tla
         let recursive = source.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
         for signature in ["total(_)", "totalFrom(_, _)", "length(_)", "isEven(_)", "isOdd(_)"] {
             #expect(recursive.contains("RECURSIVE " + signature), "\(signature) is missing from \(recursive)")
@@ -82,7 +82,7 @@ struct RecursiveHelperContractTests {
     @Test("a recursive helper over an index computes Swift's lexicographic order")
     func lexicographicOrderAgreesWithSwift() throws {
         typealias Order = LexicographicOrderHelper
-        var machine = try Order.Machine.makeMachine()
+        var machine = try Order.Subject.makeMachine()
         try machine.send(.compare)
         #expect(machine.state.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
         #expect(machine.state.ordered)

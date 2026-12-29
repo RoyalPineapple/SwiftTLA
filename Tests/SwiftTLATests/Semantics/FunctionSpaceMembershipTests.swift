@@ -89,7 +89,7 @@ struct FunctionSpaceMembershipTests {
 
     @Test("Generated membership accepts a member of a function space")
     func generatedMembershipAccepts() throws {
-        var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
+        var machine = try FunctionSpaceMembershipModel.makeMachine()
         try machine.send(.accepted)
         #expect(machine.state.result)
     }
@@ -101,7 +101,7 @@ extension FunctionSpaceMembershipTests {
     @Test("a function-space candidate that divides by zero stops the process")
     func generatedMembershipPreservesFailure() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
+            var machine = try FunctionSpaceMembershipModel.makeMachine()
             try atTrap { try machine.send(.candidateFailure) }
         })
     }

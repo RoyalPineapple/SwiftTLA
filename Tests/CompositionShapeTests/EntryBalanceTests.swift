@@ -14,8 +14,8 @@ struct EntryBalanceTests {
     // Returning false here asks the caller to run the same input again to find its refusal reason.
     @Test(arguments: 0...5)
     func quietInputFinishesInOneRun(_ amount: Int) throws {
-        var machine = try EntryBalance.Machine.makeMachine()
-        let input = EntryBalance.Machine.Action.debit(amount: amount)
+        var machine = try EntryBalance.makeMachine()
+        let input = EntryBalance.Action.debit(amount: amount)
         var committed = 0
         var balances: [Int] = []
         func run() throws -> Bool {
@@ -38,8 +38,8 @@ struct EntryBalanceTests {
 
     @Test(arguments: 0...5)
     func externalDomainAndValueGuard(_ amount: Int) async throws {
-        let actor = try await EntryBalance.Machine.Actor()
-        let input = EntryBalance.Machine.Action.debit(amount: amount)
+        let actor = try await EntryBalance.Actor()
+        let input = EntryBalance.Action.debit(amount: amount)
         if !(2...4).contains(amount) {
             await #expect(throws: MachineActorError.outOfDomain) { try await actor.send(input) }
         } else if amount == 3 {
@@ -50,7 +50,7 @@ struct EntryBalanceTests {
         let after = await actor.state
         #expect(after.balance == external[amount])
 
-        var machine = try EntryBalance.Machine.makeMachine()
+        var machine = try EntryBalance.makeMachine()
         if external[amount] == 5 {
             #expect(throws: refusal(amount)) { try machine.send(input) }
         } else {

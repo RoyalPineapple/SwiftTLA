@@ -148,7 +148,7 @@ enum ContinuationFamilyProbe {
                 _ id: String, starts: [Machine], live: Machine, publicValues: (Machine) -> (Int, Int, Bool),
                 actions: [(String, Machine.Action)]
             ) throws {
-                func row(_ snapshot: Machine.Snapshot, agreeingWith values: (Int, Int, Bool)? = nil) throws -> String {
+                func row(_ snapshot: Machine.Identity, agreeingWith values: (Int, Int, Bool)? = nil) throws -> String {
                     let projection = try live.formalProjection(of: snapshot)
                     func value(_ name: String) throws -> TLAValue? {
                         guard let token = TLAStateProjection.Token(validating: name) else { throw Unexpected.missingProjection }

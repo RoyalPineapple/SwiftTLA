@@ -40,7 +40,7 @@ struct ArgumentDomainMembershipTests {
 
     @Test("a record argument inside its domain is sent and one outside it is refused")
     func sendsOnlyMembers() throws {
-        var machine = try Model.Machine.makeMachine(configuration: .init(limit: 3))
+        var machine = try Model.Subject.makeMachine(configuration: .init(limit: 3))
         #expect(try machine.isEnabled(.complete(report: .init(attempt: 1, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 0, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 4, verdict: .rejected))))
@@ -56,7 +56,7 @@ struct ArgumentDomainMembershipTests {
     @Test("enumeration and direct dispatch agree on every record alternative of a small range")
     func enumeratesRecordAlternatives() throws {
         typealias Alternatives = RecordAlternativesOverConfiguredRange
-        let initial = try Alternatives.Machine.makeMachine(configuration: .init(limit: 3))
+        let initial = try Alternatives.Subject.makeMachine(configuration: .init(limit: 3))
         let expected = Set((1...3).flatMap { attempt -> [Alternatives.Action] in
             [
                 .complete(report: .init(attempt: attempt, verdict: .accepted)),
@@ -82,7 +82,7 @@ struct ArgumentDomainMembershipTests {
           arguments: [0, 1, 3], [9, 2, 3])
     func acceptsExactlyTheDomain(limit: Int, skip: Int) throws {
         for wide in [true, false] {
-            let machine = try Shapes.Machine.makeMachine(configuration: .init(limit: limit, skip: skip, wide: wide))
+            let machine = try Shapes.makeMachine(configuration: .init(limit: limit, skip: skip, wide: wide))
             let built = Set(try machine.actionCandidates()).subtracting([.probeUnion])
             let yielded = Dictionary(grouping: try machine.successors()) { $0.action }
             var members = 0
@@ -91,7 +91,7 @@ struct ArgumentDomainMembershipTests {
                 #expect(built.contains(action) == member, "\(action)")
                 #expect(try machine.isEnabled(action) == member, "\(action)")
                 #expect(yielded[action, default: []].map { $0.machine.state.last } == expected, "\(action)")
-                var visited: [Shapes.Machine.Snapshot] = []
+                var visited: [Shapes.Identity] = []
                 #expect(try machine.visitSuccessors(for: action) {
                     visited.append($0.snapshot)
                     return true
@@ -114,7 +114,7 @@ struct ArgumentDomainMembershipTests {
 
     @Test("enabledness for one selected argument is decided by the argument's membership")
     func decidesSelectedEnabledness() throws {
-        var machine = try Shapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 7, wide: true))
+        var machine = try Shapes.makeMachine(configuration: .init(limit: 3, skip: 7, wide: true))
         // Zero is not an argument of `inUnion`.
         #expect(try !machine.isEnabled(.probeUnion))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "isEnabled(.action(.inUnion(value: last))) does not hold; value is not one of its @In values")) { try machine.send(.probeUnion) }
@@ -133,7 +133,7 @@ struct ArgumentDomainMembershipTests {
     func offersValuesOnceInFormalOrder() throws {
         typealias Unordered = UnorderedArgumentDomains
         let sizes: Set<Int> = [9, 1, 4, 7, 2]
-        let machine = try Unordered.Machine.makeMachine(configuration: .init(sizes: sizes))
+        let machine = try Unordered.Subject.makeMachine(configuration: .init(sizes: sizes))
         let candidates = try machine.actionCandidates()
         let repeated = candidates.compactMap { action -> Int? in
             if case .repeated(let value) = action { value } else { nil }
@@ -155,7 +155,7 @@ struct ArgumentDomainMembershipTests {
         #expect(picked == picked.sorted { $0.tlaValue < $1.tlaValue })
         // A set built again lists its members in another order; the machine's order does not follow it.
         for _ in 0..<8 {
-            let again = try Unordered.Machine.makeMachine(configuration: .init(sizes: Set(sizes.shuffled())))
+            let again = try Unordered.Subject.makeMachine(configuration: .init(sizes: Set(sizes.shuffled())))
             #expect(try again.actionCandidates() == candidates)
         }
         // A value outside the domain is refused, one inside it is taken.
@@ -174,7 +174,7 @@ extension ArgumentDomainMembershipTests {
     @Test("a domain whose expression divides by zero stops the process")
     func failingDomainStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try ArgumentDomainShapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 0, wide: true))
+            let machine = try ArgumentDomainShapes.makeMachine(configuration: .init(limit: 3, skip: 0, wide: true))
             try atTrap { try machine.isEnabled(.inFailingUnion(value: 1)) }
         })
     }

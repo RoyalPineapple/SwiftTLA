@@ -54,11 +54,11 @@ private enum FeatureShape: String {
         import SwiftTLA
 
         struct Feature {
-            private var machine: Counter.Machine
+            private var machine: Counter.Subject
             var value: Int { machine.state.value }
 
             init() throws {
-                machine = try Counter.Machine.makeMachine()
+                machine = try Counter.Subject.makeMachine()
             }
 
             @inline(never)
@@ -73,7 +73,7 @@ private enum FeatureShape: String {
         }
 
         func checkCounter(limit: Int) throws {
-            let machine = try Counter.Machine.makeMachine()
+            let machine = try Counter.Subject.makeMachine()
             let start = ContinuousClock.now
             let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: limit + 1)
             let graphWall = ContinuousClock.now - start

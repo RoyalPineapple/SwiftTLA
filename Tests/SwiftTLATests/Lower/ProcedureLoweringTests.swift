@@ -166,7 +166,7 @@ struct ProcedureLoweringTests {
             })
             return location.formalName
         }
-        var machine = try ScopedControlProjectionMachine.Machine.makeMachine()
+        var machine = try ScopedControlProjectionMachine.makeMachine()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
 

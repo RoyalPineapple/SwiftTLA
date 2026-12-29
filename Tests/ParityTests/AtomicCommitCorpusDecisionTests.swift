@@ -12,7 +12,7 @@ struct AtomicCommitCorpusDecisionTests {
             var machine = try #require(scenario.initialMachines().first {
                 $0.state.participant[.p0].vote == .yes && $0.state.participant[.p1].vote == .yes
             })
-            let prefix: [NonBlockingAtomicCommitModel.Machine.Action] = [
+            let prefix: [NonBlockingAtomicCommitModel.Action] = [
                 .requestVote(member: .p0), .sendVote(member: .p0), .requestVote(member: .p1), .sendVote(member: .p1),
                 .recordVote(member: .p0), .recordVote(member: .p1), .decideFromVotes, .sendDecision(member: .p0),
             ]

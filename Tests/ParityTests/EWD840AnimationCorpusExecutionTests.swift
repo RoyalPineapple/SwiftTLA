@@ -62,7 +62,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("A replay seed sees the same candidate positions across process hash seeds")
     func configuredRangeOrder() throws {
-        let starts = try EWD840AnimationModel.Machine.initialMachines(configuration: .init(nodeCount: 4))
+        let starts = try EWD840AnimationModel.initialMachines(configuration: .init(nodeCount: 4))
         let machine = try #require(starts.first)
         let actions = try machine.actionCandidates()
         #expect(actions == [
@@ -89,8 +89,8 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("animated steps preserve typed history, count the trace level, and render the level check")
     func generatedHistoryAndCheck() throws {
-        let configuration = EWD840AnimationModel.Machine.Configuration(nodeCount: 2)
-        let initial = try EWD840AnimationModel.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840AnimationModel.Configuration(nodeCount: 2)
+        let initial = try EWD840AnimationModel.initialMachines(configuration: configuration)
         #expect(initial.count == 16)
         var machine = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false
@@ -119,7 +119,7 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(machine.state.level == 5)
         #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
 
-        let rendered = try renderCorpusValidation(CheckRequest<EWD840AnimationModel.Machine>(
+        let rendered = try renderCorpusValidation(CheckRequest<EWD840AnimationModel>(
             "TwoNodes", configuration: configuration, checking: [.AnimInv]))
         #expect(!rendered.tlaBundle.root.tla.contains("TLCGet("))
         #expect(rendered.checkNames.contains("AnimInv"))

@@ -35,7 +35,7 @@ struct LearnProofsCorpusCheckingTests {
 
     @Test("AddTwo preserves the unbounded upstream transition without control state")
     func preservesAddTwo() throws {
-        var machine = try AddTwoModel.Machine.makeMachine()
+        var machine = try AddTwoModel.makeMachine()
         #expect(machine.state.x == 0)
         for step in 1...100 {
             let successors = try machine.successors()

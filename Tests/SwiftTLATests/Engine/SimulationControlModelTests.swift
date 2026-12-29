@@ -7,10 +7,10 @@ struct SimulationControlModelTests {
     @Test("Every reachable control state keeps the model's invariants",
         arguments: zip([1, 1, 2, 3, 4], [1, 3, 1, 2, 4]))
     func everyReachableControlStateKeepsTheInvariants(traceCount: Int, maximumDepth: Int) throws {
-        let machine = try SimulationControl.Machine.makeMachine(
+        let machine = try SimulationControl.makeMachine(
             configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
         let report = try machine.checkReport(
-            properties: Set(SimulationControl.Machine.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
+            properties: Set(SimulationControl.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -50,7 +50,7 @@ struct SimulationControlModelTests {
     private let violationObservation: SimulationControl.Action = .inspectAction(raw: true, violation: true, hasEligible: false)
 
     private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl.State {
-        var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        var machine = try SimulationControl.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
         for step in steps { try machine.send(step) }
         return machine.state
     }
@@ -92,7 +92,7 @@ struct SimulationControlModelTests {
     }
 
     private func expectRefusal(of action: SimulationControl.Action, after prefix: [SimulationControl.Action]) throws {
-        var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        var machine = try SimulationControl.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
         for step in prefix { try machine.send(step) }
         let before = machine.snapshot
         #expect { try machine.send(action) } throws: { error in
@@ -162,25 +162,25 @@ struct SimulationControlModelTests {
         var lostRaw = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false),
             .inspectAction(raw: false, violation: false, hasEligible: false)])
         lostRaw.rawSuccessorSeen = false
-        let forgotten = SimulationControl.Machine._machineForRefinement(lostRaw, configuration: configuration)
+        let forgotten = SimulationControl._machineForRefinement(lostRaw, configuration: configuration)
         #expect(try forgotten.violatedInvariants(checking: [.rawObservationPersistsUntilStep], atLevel: 1)
             == [.rawObservationPersistsUntilStep])
 
         var selected = try replay(start + [pick])
         selected.rawSuccessorSeen = false
-        let nonexistentSuccessor = SimulationControl.Machine._machineForRefinement(selected, configuration: configuration)
+        let nonexistentSuccessor = SimulationControl._machineForRefinement(selected, configuration: configuration)
         #expect(try nonexistentSuccessor.violatedInvariants(checking: [.selectedActionHasRawSuccessor], atLevel: 1)
             == [.selectedActionHasRawSuccessor])
 
         var finding = try replay(start + [violationObservation, .successorViolation])
         finding.inspection = .searching
-        let unseenViolation = SimulationControl.Machine._machineForRefinement(finding, configuration: configuration)
+        let unseenViolation = SimulationControl._machineForRefinement(finding, configuration: configuration)
         #expect(try unseenViolation.violatedInvariants(checking: [.successorFindingCameFromInspection], atLevel: 1)
             == [.successorFindingCameFromInspection])
 
         var stopped = try replay(start + [.deadlock])
         stopped.rawSuccessorSeen = true
-        let falseDeadlock = SimulationControl.Machine._machineForRefinement(stopped, configuration: configuration)
+        let falseDeadlock = SimulationControl._machineForRefinement(stopped, configuration: configuration)
         #expect(try falseDeadlock.violatedInvariants(checking: [.deadlockHasNoRawSuccessor], atLevel: 1)
             == [.deadlockHasNoRawSuccessor])
     }

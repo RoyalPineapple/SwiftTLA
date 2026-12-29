@@ -10,7 +10,7 @@ import SwiftTLACompilerSupport
 struct DependentRecordSetTests {
     @Test("Dependent record sets preserve parameters, nested bindings, and nominal fields")
     func generatedDomains() throws {
-        typealias Run = CheckRequest<DependentRecordSetModel.Machine>
+        typealias Run = CheckRequest<DependentRecordSetModel>
         let scenarios = [
             Run("zero", label: "Zero", configuration: .init(maximum: 0), checking: []),
             Run("four", label: "Four", configuration: .init(maximum: 4), checking: []),

@@ -3,7 +3,7 @@
 import SwiftTLA
 
 func runGeneratedMachineTesting() throws {
-    var machine = try BoundedCounter.Machine.makeMachine()
+    var machine = try BoundedCounter.makeMachine()
     let transitionBefore = machine.state
     try machine.step(.advance)
     let beforeFailure = machine.state

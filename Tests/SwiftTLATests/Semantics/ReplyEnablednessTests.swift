@@ -6,14 +6,14 @@ import Testing
 
 struct ReplyEnablednessTests {
     @Test func aRefinementTargetCanReturnAValueWithoutAMemberTransport() throws {
-        let start = try ReturningTarget.Machine.makeMachine()
+        let start = try ReturningTarget.makeMachine()
         let outcomes = try start.successors(for: .increment)
         #expect(outcomes.map { $0.state.count } == [1])
         #expect(start.state.count == 0)
     }
 
     @Test func aTypedReplyReadsEnablednessFromTheSourceMachine() throws {
-        typealias Machine = ReplyQuery.Machine
+        typealias Machine = ReplyQuery
         let initial = try Machine.makeMachine()
         let initialSnapshot = initial.snapshot
         #expect(Machine._hasReply(.ask))
@@ -46,7 +46,7 @@ struct ReplyEnablednessTests {
     }
 
     @Test func theResultContributesTheQueriedActionDependency() throws {
-        let turn = try CheckedTurn(machine: ReplyQuery.Machine.self, in: "ReplyEnablednessFixtures.swift")
+        let turn = try CheckedTurn(machine: ReplyQuery.self, in: "ReplyEnablednessFixtures.swift")
         let model = turn.checked
         let ask = try #require(model.actions.firstIndex { $0.name.swift == "ask" })
         let inspect = try #require(model.actions.firstIndex { $0.name.swift == "inspect" })

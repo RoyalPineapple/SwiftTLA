@@ -3,7 +3,7 @@ import SwiftTLAMacros
 import Testing
 
 struct ExactExplorationEvidenceTests {
-    private typealias Machine = ExactExplorationCounter.Machine
+    private typealias Machine = ExactExplorationCounter
     private typealias Scenario = CheckRequest<Machine>
 
     @Test("Exact exploration requires complete snapshots, every legal start, exhaustion, and the requested checks")
@@ -135,7 +135,7 @@ struct ExactExplorationEvidenceTests {
     }
 
     private struct DroppedRootScenario: ModelValidationScenario {
-        typealias Machine = ExactExplorationCounter.Machine
+        typealias Machine = ExactExplorationCounter
         typealias Property = Machine.Property
 
         let name = "droppedRoot"
@@ -152,7 +152,7 @@ struct ExactExplorationEvidenceTests {
 
         func runValidation(initialMachines: [Machine], maximumStates: Int,
             checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-            fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+            fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
             fairnessFailure: (any Error)?, recording: (retainGraph: Bool, projectIdentity: Bool),
             observe: (MachineValidationObservation<Machine>) throws -> Void
         ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {

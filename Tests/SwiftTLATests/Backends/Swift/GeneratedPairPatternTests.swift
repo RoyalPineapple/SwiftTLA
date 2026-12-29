@@ -10,7 +10,7 @@ import SwiftSyntax
 struct GeneratedPairPatternTests {
     @Test("a check's step rejects an action with multiple valid successors; an app's step picks one")
     func generatedMachineRejectsAmbiguousPairSelection() throws {
-        var machine = try GeneratedPairPattern.Machine.makeMachine()
+        var machine = try GeneratedPairPattern.makeMachine()
         var picked = machine
         try picked.step(.choose)
         #expect([1, 2].contains(picked.state.selected))

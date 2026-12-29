@@ -21,7 +21,7 @@ import Testing
         let configuration = UpstreamDeclarationNames.Configuration(writers: [1, 2])
         let scenario = try #require(UpstreamDeclarationNames.scenarios().first)
         #expect(scenario.configuration == configuration)
-        var machine = try UpstreamDeclarationNames.Machine.makeMachine(configuration: configuration)
+        var machine = try UpstreamDeclarationNames.makeMachine(configuration: configuration)
         #expect(machine.configuration.writers == [1, 2])
         #expect(machine.state.published == -1)
         try machine.send(.publish)

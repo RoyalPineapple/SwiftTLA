@@ -120,7 +120,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let requests = CameraRequests()
         let clock = ContinuousClock()
         let start = clock.now
-        let session = try CameraWorkflow.Machine.live().connect { effect, _ in requests.record(effect) }
+        let session = try CameraWorkflow.live().connect { effect, _ in requests.record(effect) }
         XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max - 1, mediaLimit: .max - 1))
         for (index, step) in Self.cameraSession.enumerated() {
             let name = "step \(index + 1), \(step.action)"
@@ -168,18 +168,18 @@ final class LiveConfigurationSessionTests: XCTestCase {
             case device(BluetoothLink.Device.Action)
         }
 
-        var central: MachineSession<BluetoothLink.Central.Machine>!
-        var device: MachineSession<BluetoothLink.Device.Machine>!
+        var central: MachineSession<BluetoothLink.Central>!
+        var device: MachineSession<BluetoothLink.Device>!
         var log: [String] = []
         var sent: (central: Set<BluetoothLink.Central.Action>, device: Set<BluetoothLink.Device.Action>) = ([], [])
         private var messages: [Message] = []
 
         init() throws {
-            central = try BluetoothLink.Central.Machine.live().connect { [unowned self] effect, _ in
+            central = try BluetoothLink.Central.live().connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .connectionsLost { self.messages.append(.device(.disconnect)) }
             }
-            device = try BluetoothLink.Device.Machine.live().connect { [unowned self] effect, _ in
+            device = try BluetoothLink.Device.live().connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .requestLink { self.messages.append(.central(.linkRequested)) }
             }

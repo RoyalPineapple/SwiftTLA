@@ -6,7 +6,7 @@ import Testing
 /// The reached flags of a search with no goal, as the module closure and the lowerer run it.
 private func reached(_ successors: [[Int]], seeds: [Int]) throws -> [Bool] {
     let configuration = ShortestTraceSearch.Configuration(successors: successors, initial: seeds)
-    var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: configuration)
+    var machine = try ShortestTraceSearch.makeMachine(configuration: configuration)
     let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
     #expect(steps < configuration.stepBound, "\(successors), seeds \(seeds)")
     #expect(try machine.enabledActions() == [.Terminating])
@@ -17,9 +17,9 @@ private func reached(_ successors: [[Int]], seeds: [Int]) throws -> [Bool] {
 /// What a checked run with no goal found: nil when it exhausted the graph with no violation and the run
 /// always ends.
 private func violation(_ successors: [[Int]], seeds: [Int]) throws -> String? {
-    let report = try CheckRequest<ShortestTraceSearch.Machine>(
+    let report = try CheckRequest<ShortestTraceSearch>(
         "reachable", configuration: .init(successors: successors, initial: seeds),
-        checking: Set(ShortestTraceSearch.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
+        checking: Set(ShortestTraceSearch.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }

@@ -8,12 +8,12 @@ import UpstreamParity
 
 @Suite(PublishedPortsScope())
 struct AbstractGraphCorpusCheckingTests {
-    private typealias Machine = AbstractGraphChecker.Machine
+    private typealias Machine = AbstractGraphChecker
 
-    private func registeredGraph7() throws -> CheckRequest<AbstractGraphChecker.Machine> {
+    private func registeredGraph7() throws -> CheckRequest<AbstractGraphChecker> {
         let cases = try modelValidationScenarios(caseID: "tlc-test-mc-reachability")
         try #require(cases.count == 1)
-        let run = try #require(cases.first?.scenario as? CheckRequest<AbstractGraphChecker.Machine>)
+        let run = try #require(cases.first?.scenario as? CheckRequest<AbstractGraphChecker>)
         let expected = try #require(try AbstractGraphCheckerChecks.upstream.request.initialMachines().first)
         let initial = try #require(try run.initialMachines().first)
         try #require(initial.hasSameConfiguration(as: expected))

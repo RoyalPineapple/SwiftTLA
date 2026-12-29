@@ -48,7 +48,7 @@ struct OwnedOutputBoundsTests {
 
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
         var driver = SearchDriver()
-        let start = SearchDriver.Machine.Action.start
+        let start = SearchDriver.Subject.Action.start
         #expect(SearchDriver._sends(start).sendsNothing)
         let started = driver._apply(start)
         #expect(started)

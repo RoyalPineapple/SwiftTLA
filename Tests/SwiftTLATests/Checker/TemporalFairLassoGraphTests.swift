@@ -96,7 +96,7 @@ struct TemporalFairLassoGraphTests {
     }
 
     private func compare(
-        _ graph: FairnessTestGraph, claim: FairnessGraphClaim, hits: Set<Int>, start: EdgeListWalk.Machine,
+        _ graph: FairnessTestGraph, claim: FairnessGraphClaim, hits: Set<Int>, start: EdgeListWalk,
         fairness: [FairnessGraphRule], admittedEnabledness: [FairnessGraphAction: Set<Int>]? = nil, _ comment: Comment
     ) throws -> TemporalAnalysis<Int, FairnessGraphAction?> {
         let initial = start.state.node - 1
@@ -143,7 +143,7 @@ struct TemporalFairLassoGraphTests {
 
     private func replay(
         _ witness: FairLassoWitness<Int, FairnessGraphAction?>, in graph: FairnessTestGraph,
-        from start: EdgeListWalk.Machine, _ comment: Comment
+        from start: EdgeListWalk, _ comment: Comment
     ) throws {
         let slots: [EdgeListWalk.Action] = [.followEdge1, .followEdge2, .followEdge3, .followEdge4]
         var machine = start

@@ -4,19 +4,19 @@ import SwiftTLA
 struct NativePropertyIdentityTests {
     @Test("models without properties expose an empty typed identity set and formal projection")
     func hasNoSyntheticProperty() throws {
-        #expect(NativePropertylessModel.Machine.Property.allCases.isEmpty)
-        #expect(NativePropertylessModel.Machine.formalPropertyNames.isEmpty)
-        let graph = try ReachabilityGraph(initialMachines: NativePropertylessModel.Machine.initialMachines(), maximumStates: 2)
+        #expect(NativePropertylessModel.Property.allCases.isEmpty)
+        #expect(NativePropertylessModel.formalPropertyNames.isEmpty)
+        let graph = try ReachabilityGraph(initialMachines: NativePropertylessModel.initialMachines(), maximumStates: 2)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.reachabilityResults.isEmpty)
         #expect(graph.temporalResults.isEmpty)
         #expect(graph.refinementFailures.isEmpty)
-        #expect(try CheckedTurn(machine: NativePropertylessModel.Machine.self, in: "NativePropertyIdentityFixtures.swift").exported.checks.claims.isEmpty)
+        #expect(try CheckedTurn(machine: NativePropertylessModel.self, in: "NativePropertyIdentityFixtures.swift").exported.checks.claims.isEmpty)
     }
 
     @Test("native checks retain model-owned properties without a validation scenario")
     func retainsPropertyIdentity() throws {
-        typealias Model = NativePropertyIdentityModel.Machine
+        typealias Model = NativePropertyIdentityModel
         let graph = try ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: 2)
         #expect(Set(Model.Property.allCases) == [.Safe, .AtOne, .NeverOne])
         #expect(Model.reachabilityProperties == [.AtOne])

@@ -8,7 +8,7 @@ import SwiftTLAMacros
 struct GeneratedValidationReplyContractTests {
     @Test("Swift consumes stored choices before init assigns fields declared earlier")
     func storedChoiceThenBodyChoice() throws {
-        typealias Machine = StoredThenWritten.Machine
+        typealias Machine = StoredThenWritten
         let starts = try Machine.initialMachines()
         #expect(starts.map { [$0.state.chosen, $0.state.offset, $0.state.quotient] } ==
             [[1, 4, 4], [2, 4, 2], [1, 6, 6], [2, 6, 3]])
@@ -54,8 +54,8 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("Returning and plain actions publish their own payload at the committed snapshot")
     func replyAndEffects() throws {
-        let leaf = try ReductionConfiguredLeaf.Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
-        var responses: [MachineStep<ReductionConfiguredLeaf.Machine>] = []
+        let leaf = try ReductionConfiguredLeaf.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
+        var responses: [MachineStep<ReductionConfiguredLeaf>] = []
         try leaf.visitOutcomes(for: .advance) { outcome in
             if case .step(let step) = outcome { responses.append(step) }
             return true
@@ -71,7 +71,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(step.branch == NativeBranchYield(arm: nil))
         #expect(leaf.state.count == 0 && !leaf.state.advanced)
 
-        let van = try RandomStop.Machine.makeMachine()
+        let van = try RandomStop.makeMachine()
         var stops: [Int] = []
         try van.visitOutcomes(for: .drive) { outcome in
             if case .step(let step) = outcome {
@@ -88,8 +88,8 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("Equal destinations keep their own choice offsets until the distinct consumer")
     func rawAndDistinct() throws {
-        let start = try RepeatedPick.Machine.makeMachine()
-        var raw: [MachineStep<RepeatedPick.Machine>] = []
+        let start = try RepeatedPick.makeMachine()
+        var raw: [MachineStep<RepeatedPick>] = []
         var picks: [[Int]] = []
         try start.visitOutcomes(for: .pick) { outcome in
             if case .step(let event) = outcome {
@@ -115,7 +115,7 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("A fault on a later arm follows the earlier move and ends both traversal surfaces")
     func firstFaultIsTerminal() throws {
-        typealias Machine = LaterArmFault.Machine
+        typealias Machine = LaterArmFault
         let start = try Machine.makeMachine()
         let expected = MachineActionEvaluationFailure<Machine.Action>(action: .pick, reason: LaterArmFault.failure)
         var attempts: [Machine.Action] = []
@@ -151,7 +151,7 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("A decisive visitor never evaluates the bad sibling and its own errors pass through")
     func consumerStopsAtTheFirstSuccess() throws {
-        let start = try LaterArmFault.Machine.makeMachine()
+        let start = try LaterArmFault.makeMachine()
         var reached: [Int] = []
         let found = try start.visitSuccessors(for: .pick) { next in
             reached.append(next.state.value)

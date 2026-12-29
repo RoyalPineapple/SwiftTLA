@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BoundedFIFOChecks {
-    package typealias Run = PortCheck<BoundedFIFOModel.Machine>
+    package typealias Run = PortCheck<BoundedFIFOModel>
 
     package static let upstream = bounded("Upstream", messages: [.m1, .m2, .m3], queueLimit: 3)
     package static let oneMessage = bounded("OneMessage", messages: [.m1], queueLimit: 1)

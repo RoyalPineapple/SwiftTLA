@@ -18,8 +18,8 @@ struct ChoiceIdentityTests {
 
     @Test("The same application state with different output requests still names two slots")
     func outputIdentity() throws {
-        let start = try EnumEffectDelivery.Machine.makeMachine()
-        var outcomes: [EnumEffectDelivery.Machine] = []
+        let start = try EnumEffectDelivery.makeMachine()
+        var outcomes: [EnumEffectDelivery] = []
         var receipts: [ChoiceReceipt] = []
         _ = try start.visitSuccessors(for: .split) { next in
             outcomes.append(next)

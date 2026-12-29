@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum LeastCircularSubstringChecks {
-    package typealias Run = PortCheck<LeastCircularSubstringModel.Machine>
+    package typealias Run = PortCheck<LeastCircularSubstringModel>
 
     package static let small = run("Small", alphabetSize: 2, maximumLength: 6)
     package static let medium = run("Medium", alphabetSize: 3, maximumLength: 8)

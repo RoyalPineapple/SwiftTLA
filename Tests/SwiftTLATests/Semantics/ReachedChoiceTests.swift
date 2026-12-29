@@ -8,7 +8,7 @@ import UpstreamParity
 struct ReachedChoiceTests {
     @Test func qualifiedChoiceOnlyRunsAfterPrefix() throws {
         for (ready, choices, expected) in [(false, [], [2]), (true, [], []), (true, [false, true], [1, 2])] {
-            var machine = try ReachedChoiceModel.Machine.makeMachine(configuration: .init(allowsPreparation: ready))
+            var machine = try ReachedChoiceModel.makeMachine(configuration: .init(allowsPreparation: ready))
             if ready { try machine.send(.prepare(populated: !choices.isEmpty)) }
             try #require(machine.state.ready == ready && machine.state.choices == choices)
             let successors = try machine.successors(for: .step)
@@ -48,7 +48,7 @@ struct ReachedChoiceTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func exportedChoiceBypassesAnEmptyDomainWhenThePrefixFails() throws {
-        let scenario = CheckRequest<ReachedChoiceModel.Machine>(
+        let scenario = CheckRequest<ReachedChoiceModel>(
             "ReachedChoice", configuration: .init(allowsPreparation: false), checking: [], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "ReachedChoiceFixtures.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -63,8 +63,8 @@ struct ReachedChoiceTests {
 
     private func preparedChain(
         preferred: Bool = false, divisor: Int = 1, first: [Bool], second: [Bool]
-    ) throws -> ChainedChoiceModel.Machine {
-        var machine = try ChainedChoiceModel.Machine.makeMachine()
+    ) throws -> ChainedChoiceModel {
+        var machine = try ChainedChoiceModel.makeMachine()
         try machine.send(.prepare(prefer: preferred, input: divisor, firstSize: first.count, populateSecond: !second.isEmpty))
         let state = machine.state
         try #require(state.preferred == preferred && state.divisor == divisor && state.first == first && state.second == second)
@@ -76,7 +76,7 @@ struct ReachedChoiceTests {
 extension ReachedChoiceTests {
     @Test func elseIfConditionThatDividesByZeroStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ChainedChoiceModel.Machine.makeMachine()
+            var machine = try ChainedChoiceModel.makeMachine()
             _ = try machine.send(.prepare(prefer: false, input: 0, firstSize: 0, populateSecond: false))
             guard !machine.state.preferred, machine.state.divisor == 0, machine.state.first.isEmpty else { return }
             try atTrap { try machine.successors(for: .step) }

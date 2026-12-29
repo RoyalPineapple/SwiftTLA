@@ -74,7 +74,7 @@ struct AssignmentFamilyTests {
                 static func main() {
                     FileHandle.standardError.write(Data("starting overflowing initializer\\n".utf8))
                     do {
-                        _ = try AssignmentFamilyInitialization.Machine.initialMachines(configuration: .init(overflow: 1))
+                        _ = try AssignmentFamilyInitialization.initialMachines(configuration: .init(overflow: 1))
                     } catch { return }
                 }
             }

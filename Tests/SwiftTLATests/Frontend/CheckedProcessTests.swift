@@ -3,7 +3,7 @@ import Testing
 
 @Suite struct CheckedProcessTests {
     @Test func aQualifiedDomainAndShadowedInputsUseTheCheckedBindings() throws {
-        var machine = try CheckedInputLabels.Machine.makeMachine()
+        var machine = try CheckedInputLabels.makeMachine()
         #expect(Set(try machine.enabledActions()) == [.sample(process: 1), .sample(process: 2), .set(to: 1), .set(to: 2)])
         #expect(try !machine.isEnabled(.set(to: 3)))
         try machine.step(.sample(process: 1))
@@ -16,7 +16,7 @@ import Testing
     }
 
     @Test func aSystemAndALiveMachineNumberTurnsInAwaitOrder() throws {
-        let start = try CheckedStepOrder.Machine.makeMachine()
+        let start = try CheckedStepOrder.makeMachine()
         #expect(try start.siteBindings(2).isEmpty)
         let first = try #require(try start.siteBindings(1).first)
         #expect(first.action == .first)
@@ -30,7 +30,7 @@ import Testing
     }
 
     @Test func aProcedureAtTheEndOfALoopReturnsToItsCondition() throws {
-        var machine = try CheckedLoopCall.Machine.makeMachine()
+        var machine = try CheckedLoopCall.makeMachine()
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         try machine.step(.ready)
         let frame = TLAValue.record(["procedure": .string("Work"), "pc": .string("ready"), "parameter0": .int(0)])
@@ -47,7 +47,7 @@ import Testing
     }
 
     @Test func anImplicitBooleanFamilyRunsEachMemberOnce() throws {
-        let start = try CheckedBooleanFamily.Machine.makeMachine()
+        let start = try CheckedBooleanFamily.makeMachine()
         #expect(Set(try start.enabledActions()) == [.record(process: false), .record(process: true)])
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 5)
         let orders = Set(graph.transitions.keys.map(\.state.order))
@@ -55,7 +55,7 @@ import Testing
     }
 
     @Test func aPendingTurnWithoutACounterPublishesEachWriteOnce() throws {
-        var machine = try CheckedProgressLoop.Machine.makeMachine()
+        var machine = try CheckedProgressLoop.makeMachine()
         for value in [1, 2] {
             try machine.step(.advance)
             #expect(machine.state.value == value)
@@ -66,7 +66,7 @@ import Testing
     }
 
     @Test func nestedRangesAdvanceInOrderAndSkipAnEmptyRange() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedRounds.Machine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: CheckedRounds.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 9)
         let values = graph.transitions.keys.map(\.state.values)
         #expect(values.contains([10, 11, 20, 21]))
@@ -74,7 +74,7 @@ import Testing
     }
 
     @Test func eachMemberAdvancesItsOwnRangeCounter() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedFamilyRounds.Machine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: CheckedFamilyRounds.initialMachines(), maximumStates: 10)
         let totals = Set(graph.transitions.keys.map { $0.state.totals })
         #expect(graph.transitions.count == 9)
         for first in [0, 1, 3] {
@@ -87,7 +87,7 @@ import Testing
 
     @Test func anEmptyRangeStartsFinished() throws {
         #expect(CheckedEmptyRange().position == .finished)
-        let start = try #require(CheckedEmptyRange.Machine.initialMachines().first)
+        let start = try #require(CheckedEmptyRange.initialMachines().first)
         #expect(!start._hasUnfinishedProcess)
         #expect(try start.successors(for: .unreachable).isEmpty)
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 2)
@@ -95,7 +95,7 @@ import Testing
     }
 
     @Test func aProcedureAtEntryWaitsForItsPeerAndThenReturns() throws {
-        var machine = try CheckedHandshake.Machine.makeMachine()
+        var machine = try CheckedHandshake.makeMachine()
         try machine.step(.wave(process: 0))
         let waiting = machine.snapshot
         // Waiting changes nothing, so it is no step.
@@ -108,32 +108,32 @@ import Testing
         #expect(try machine.isEnabled(.finish(process: 0)))
         try machine.step(.finish(process: 0))
         #expect(machine.state.done == [0])
-        let graph = try ReachabilityGraph(initialMachines: CheckedHandshake.Machine.initialMachines(), maximumStates: 20)
+        let graph = try ReachabilityGraph(initialMachines: CheckedHandshake.initialMachines(), maximumStates: 20)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.keys.contains { $0.state.done == [0, 1] })
     }
 
     @Test func conditionalProgressKeepsTheReturnedNumberUntilItsConsumer() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedOptionalBranches.Machine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: CheckedOptionalBranches.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 8)
         #expect(graph.transitions.keys.contains { $0.state.value == 0 && $0.state.seen == [2, 5] })
         #expect(graph.transitions.keys.allSatisfy { $0.state.value >= 0 })
     }
 
     @Test func eachMemberBindsOnlyItsOwnOptionalResults() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedSelection.Machine.initialMachines(), maximumStates: 100)
+        let graph = try ReachabilityGraph(initialMachines: CheckedSelection.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 80)
         #expect(graph.transitions.keys.contains { $0.state.seen == [0: -1, 1: 0, 2: 3] })
     }
 
     @Test func twoProcedureReturnsWriteOneBindingInEachCopy() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedAlternatives.Machine.initialMachines(), maximumStates: 20)
+        let graph = try ReachabilityGraph(initialMachines: CheckedAlternatives.initialMachines(), maximumStates: 20)
         #expect(graph.transitions.count == 16)
         #expect(graph.transitions.keys.contains { $0.state.totals == [0: 2, 1: 5] })
     }
 
     @Test func aSavedValueSurvivesAnInterveningAction() throws {
-        let start = try #require(CheckedInterference.Machine.initialMachines().first)
+        let start = try #require(CheckedInterference.initialMachines().first)
         let saved = try #require(start.successors(for: .read).first)
         let cleared = try #require(saved.successors(for: .clear).first)
         let done = try #require(cleared.successors(for: .consume).first)
@@ -142,7 +142,7 @@ import Testing
     }
 
     @Test func eachMemberCanReuseAnEntryThatOnlyItWrites() throws {
-        var machine = try CheckedOwnEntry.Machine.makeMachine()
+        var machine = try CheckedOwnEntry.makeMachine()
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
         let projected = try machine.formalProjection(of: machine.snapshot)
@@ -153,14 +153,14 @@ import Testing
     }
 
     @Test func anAuthoredLookupUsesItsOwnKeyInsideTheMembersSavedResult() throws {
-        var machine = try CheckedLookupArgument.Machine.makeMachine()
+        var machine = try CheckedLookupArgument.makeMachine()
         try machine.step(.sample(process: 2))
         try machine.step(.record(process: 2))
         #expect(machine.state.totals == [2: 11])
     }
 
     @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
-        var machine = try CheckedFramedRead.Machine.makeMachine()
+        var machine = try CheckedFramedRead.makeMachine()
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
         try machine.step(.sample)
@@ -180,7 +180,7 @@ import Testing
     }
 
     @Test func aProcedureRestoresEveryCallerSlot() throws {
-        var machine = try CheckedFrameArguments.Machine.makeMachine()
+        var machine = try CheckedFrameArguments.makeMachine()
         let text = try #require(TLAStateProjection.Token(validating: "parameter0"))
         let flag = try #require(TLAStateProjection.Token(validating: "parameter1"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
@@ -201,7 +201,7 @@ import Testing
     }
 
     @Test func aDecisionUsedAfterTheBranchKeepsItsValue() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedKeptDecision.Machine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: CheckedKeptDecision.initialMachines(), maximumStates: 10)
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
         #expect(terminal.count == 1)
         #expect(terminal.keys.first?.state.seen == [true, false])

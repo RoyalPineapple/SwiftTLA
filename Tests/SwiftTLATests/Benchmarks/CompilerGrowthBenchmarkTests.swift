@@ -111,8 +111,8 @@ private struct GrowthSample: Sendable {
                     try time(actions)
                 }
 
-                static func start(_ value: Int, ready: Bool, branch: Bool) throws -> GrowthMachine.Machine {
-                    try GrowthMachine.Machine.makeMachine(.init(value: value, ready: ready\#(branchValues)))
+                static func start(_ value: Int, ready: Bool, branch: Bool) throws -> GrowthMachine {
+                    try GrowthMachine.makeMachine(.init(value: value, ready: ready\#(branchValues)))
                 }
 
                 static func delta(branch: Bool) -> Int { \#(delta) }
@@ -125,7 +125,7 @@ private struct GrowthSample: Sendable {
                         let before = machine
                         let enabled = try actions.filter { try before.isEnabled($0) }
                         precondition(enabled == [action])
-                        var edges: [(GrowthMachine.Action, GrowthMachine.Machine.Snapshot)] = []
+                        var edges: [(GrowthMachine.Action, GrowthMachine.Identity)] = []
                         let found = try before.visitSuccessors { label, next in
                             edges.append((label, next.snapshot))
                             return true
@@ -173,7 +173,7 @@ private let growthWorkload = #"""
 import SwiftTLA
 
 @inline(never)
-func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine.Machine]) throws {
+func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine]) throws {
     for index in machines.indices {
         var machine = machines[index]
         for action in actions { try machine.step(action) }

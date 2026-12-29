@@ -201,7 +201,7 @@ struct RunMatchesPlainSwiftTests {
             }
             // A script whose plain run fails traps in the author's method, which stops the process: it is not run here.
             guard plain.failure == nil else { continue }
-            let start = try ConditionalCollectionWrites.Machine.makeMachine(configuration: .init(script: script))
+            let start = try ConditionalCollectionWrites.makeMachine(configuration: .init(script: script))
             // The algorithm has ended when only the terminating action is enabled.
             plain.check(start, view: { machine in
                 PlainCollectionWrites(machine.state, done: (try? machine.enabledActions()) == [.Terminating])
@@ -214,7 +214,7 @@ struct RunMatchesPlainSwiftTests {
 
     @Test("a step sent between steps that write in place runs like plain Swift")
     func sendBetweenStepsInPlace() throws {
-        typealias Machine = SequentialSendBetweenInlineSteps.Machine
+        typealias Machine = SequentialSendBetweenInlineSteps
         let plain = PlainRun(PlainSendBetween()) { $0.step() }
         // Each round appends its number and 10 or 20, then writes its number over the first item.
         #expect(plain.states.last?.items == [3, 10, 1, 20, 2, 10, 3, 20])
@@ -239,7 +239,7 @@ struct RunMatchesPlainSwiftTests {
 
     @Test("a sorted merge runs like plain Swift on every pair of short sorted inputs")
     func sortedMerge() throws {
-        typealias Machine = SortedMerge.Machine
+        typealias Machine = SortedMerge
         func label(of machine: Machine) -> PlainMerge.Label? {
             switch try? machine.enabledActions() {
             case [.pick]: .pick

@@ -29,7 +29,7 @@ private nonisolated func runCheck<Machine: StateMachine>(
 }
 
 public nonisolated func observeCounter() throws -> CounterObservation {
-    var machine = try IsolationCounter.Machine.makeMachine()
+    var machine = try IsolationCounter.makeMachine()
     let start = machine.snapshot
     let report = try runCheck(machine, property: .belowThree)
     guard case .exhausted(let graph) = report.outcome else { throw ProbeError.didNotExhaust }

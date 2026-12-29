@@ -3,7 +3,7 @@
 import Testing
 
 struct CounterexampleTransitionsTests {
-    private typealias Machine = BranchingControl.Machine
+    private typealias Machine = BranchingControl
 
     @Test("An empty witness and a single initial snapshot have no transitions")
     func initialSnapshotIsSeparate() throws {
@@ -67,7 +67,7 @@ struct CounterexampleTransitionsTests {
 
     @Test("The witness records only the decisive occurrence when two arms reach the same state")
     func recordedSourceAndYields() throws {
-        let start = try ConstrainedReplayCounter.Machine.makeMachine()
+        let start = try ConstrainedReplayCounter.makeMachine()
         let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected a checked arrival at value three")
@@ -80,7 +80,7 @@ struct CounterexampleTransitionsTests {
         #expect(step.after.state.value == 3)
     }
 
-    private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Snapshot)])
+    private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Identity)])
         -> SafetyCounterexample<Machine> {
         SafetyCounterexample(violations: [], trace: trace, checking: .init(properties: []), configurationSource: machine)
     }

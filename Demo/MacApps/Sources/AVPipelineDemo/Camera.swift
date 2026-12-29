@@ -9,14 +9,14 @@ import SwiftTLA
 @MainActor
 final class Camera {
     let media: CameraMedia
-    private let workflow: MachineSession<CameraWorkflow.Machine>
+    private let workflow: MachineSession<CameraWorkflow>
 
     init() throws {
         let media = try CameraMedia()
         let callbacks = CameraCallbacks()
         self.media = media
         let driver = CameraDriver(media: media, send: callbacks.send)
-        workflow = try CameraWorkflow.Machine.live()
+        workflow = try CameraWorkflow.live()
             .connect { effect, _ in driver.perform(effect) }
         callbacks.camera = self
     }

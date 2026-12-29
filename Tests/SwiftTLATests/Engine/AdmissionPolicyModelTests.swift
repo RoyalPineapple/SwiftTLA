@@ -67,8 +67,8 @@ struct AdmissionPolicyModelTests {
         let config = AdmissionPolicy.Configuration(usesView: view, actionPermitted: view, stateAdmitted: view,
             knownIdentity: view, redirected: view, failed: true, reached: true, stopOnViolation: true,
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
-        let report = try CheckRequest<AdmissionPolicy.Machine>("admission", configuration: config,
-            checking: Set(AdmissionPolicy.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 20)
+        let report = try CheckRequest<AdmissionPolicy>("admission", configuration: config,
+            checking: Set(AdmissionPolicy.Property.allCases), deadlock: nil).checkReport(maximumStates: 20)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("Admission verification failed: \(report)"); return }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
     }
@@ -78,15 +78,15 @@ struct AdmissionPolicyModelTests {
         let config = AdmissionPolicy.Configuration(usesView: true, actionPermitted: true, stateAdmitted: true,
             knownIdentity: true, redirected: true, failed: true, reached: true, stopOnViolation: true,
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
-        var model = try AdmissionPolicy.Machine.makeMachine(configuration: config)
+        var model = try AdmissionPolicy.makeMachine(configuration: config)
         try model.step(.decide)
         var wrongFinding = model.state
         wrongFinding.finding = .reachability
-        let finding = AdmissionPolicy.Machine._machineForRefinement(wrongFinding, configuration: config)
+        let finding = AdmissionPolicy._machineForRefinement(wrongFinding, configuration: config)
         #expect(try finding.violatedInvariants(checking: [.violationPrecedesReachability], atLevel: 1) == [.violationPrecedesReachability])
         var wrongRedirect = model.state
         wrongRedirect.afterIdentity = .retain
-        let redirect = AdmissionPolicy.Machine._machineForRefinement(wrongRedirect, configuration: config)
+        let redirect = AdmissionPolicy._machineForRefinement(wrongRedirect, configuration: config)
         #expect(try redirect.violatedInvariants(checking: [.knownViewCollisionOnlyProbes], atLevel: 1) == [.knownViewCollisionOnlyProbes])
     }
 

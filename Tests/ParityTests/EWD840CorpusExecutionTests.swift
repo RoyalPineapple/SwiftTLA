@@ -36,8 +36,8 @@ struct EWD840CorpusExecutionTests {
 
     @Test("EWD840 preserves one System fairness obligation across native and TLA outputs")
     func systemActionFairness() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 3)
-        let machine = try #require(EWD840Model.Machine.initialMachines(configuration: configuration).first)
+        let configuration = EWD840Model.Configuration(nodeCount: 3)
+        let machine = try #require(EWD840Model.initialMachines(configuration: configuration).first)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
         #expect(conditions[0].matches(.initiateProbe))
@@ -59,11 +59,11 @@ struct EWD840CorpusExecutionTests {
 
     @Test("each configured EWD840 node can deactivate without changing the token or colors")
     func deactivationPreservesOtherState() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 3)
-        let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840Model.Configuration(nodeCount: 3)
+        let initial = try EWD840Model.initialMachines(configuration: configuration)
         for machine in initial {
             for node in 0..<configuration.nodeCount {
-                let action = EWD840Model.Machine.Action.deactivate(node: node)
+                let action = EWD840Model.Action.deactivate(node: node)
                 let active = machine.state.active[node]
                 #expect(try machine.isEnabled(action) == active)
                 guard active else { continue }
@@ -82,8 +82,8 @@ struct EWD840CorpusExecutionTests {
 
     @Test("EWD840 checks liveness and deadlocks on its complete three-node graph")
     func completeConfiguredNativeGraph() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 3)
-        let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840Model.Configuration(nodeCount: 3)
+        let initial = try EWD840Model.initialMachines(configuration: configuration)
         #expect(initial.count == 192)
         let native = try ReachabilityGraph(initialMachines: initial, maximumStates: 1_000)
         #expect(native.transitions.count == 302)
@@ -114,8 +114,8 @@ struct EWD840CorpusExecutionTests {
         var concrete = try ReachabilityGraph(initialMachines: initial, maximumStates: 1_000,
             checking: .init(properties: [], checkDeadlock: false))
         #expect(scenario.checking.properties.contains(.TDSpec))
-        let abstractConfiguration = SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 3)
-        let abstract = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: abstractConfiguration)
+        let abstractConfiguration = SyncTerminationDetectionModel.Configuration(nodeCount: 3)
+        let abstract = try SyncTerminationDetectionModel.initialMachines(configuration: abstractConfiguration)
         let abstractStart = try #require(abstract.first)
         #expect(try abstractStart.fairnessConditions().count == 1)
         let failures = try machine.refinementFailures(in: &concrete,
@@ -176,8 +176,8 @@ struct EWD840CorpusExecutionTests {
 
     @Test("EWD840's configured domain supplies all four-node initial functions")
     func fourNodeInitialFunctions() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 4)
-        let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840Model.Configuration(nodeCount: 4)
+        let initial = try EWD840Model.initialMachines(configuration: configuration)
         #expect(initial.count == 1_024)
         #expect(initial.allSatisfy {
             $0.state.active.count == 4 && $0.state.active.keys.contains(3)

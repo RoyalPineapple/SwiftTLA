@@ -6,7 +6,7 @@ import UpstreamParity
 
 @Suite(.serialized)
 struct LiveClaimsSelfCheckTests {
-    private typealias Machine = LiveClaimsSelfCheck.Machine
+    private typealias Machine = LiveClaimsSelfCheck.Subject
 
     @Test("The real judge supplies both answers and the checker waits for replay of the second claim",
           arguments: [false, true])

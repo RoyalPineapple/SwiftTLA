@@ -9,7 +9,7 @@ import SwiftTLA
 /// window shows the comparison and the exchange together. When it selects `finish`, the move takes
 /// both and the run is over.
 public struct BubbleSortRun: SortRun {
-    public private(set) var machine: BubbleSort.Machine
+    public private(set) var machine: BubbleSort
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
@@ -68,7 +68,7 @@ public struct BubbleSortRun: SortRun {
 /// `compare` only selects the next step. When it selects `slide`, the move takes both steps. When it
 /// selects `finish`, the move takes both and the run is over.
 public struct InsertionSortRun: SortRun {
-    public private(set) var machine: InsertionSort.Machine
+    public private(set) var machine: InsertionSort
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
@@ -126,7 +126,7 @@ public struct InsertionSortRun: SortRun {
 /// `scan` compares one pair, or it only selects the next step when the pass is over. When it selects
 /// `place`, the move takes both steps. When it selects `finish`, the move takes both and the run is over.
 public struct SelectionSortRun: SortRun {
-    public private(set) var machine: SelectionSort.Machine
+    public private(set) var machine: SelectionSort
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
@@ -188,7 +188,7 @@ public struct SelectionSortRun: SortRun {
 /// While a merged run is copied back, the array holds some merged values twice: the frames in which
 /// the machine's `copied` is after `low` and before `high`.
 public struct MergeSortRun: SortRun {
-    public private(set) var machine: MergeSort.Machine
+    public private(set) var machine: MergeSort
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {

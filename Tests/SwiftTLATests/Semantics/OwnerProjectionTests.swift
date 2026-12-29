@@ -11,13 +11,13 @@ struct OwnerProjectionTests {
 
     @Test("An authored self prefix, a delivery spelling and a renamed claim keep their actual roles")
     func recursiveRoleNames() throws {
-        try check(ProjectionSearch.Machine.makeMachine(), property: .valid, claim: "SearchValid",
+        try check(ProjectionSearch.Subject.makeMachine(), property: .valid, claim: "SearchValid",
             steps: ["retry", "resume", "self_named", "deliver_self__send_counter"],
             trace: { try $0._systemModel().counter.trace })
-        try check(ProjectionJudge.Machine.makeMachine(), property: .loops(.valid), claim: "loops_SearchValid",
+        try check(ProjectionJudge.Subject.makeMachine(), property: .loops(.valid), claim: "loops_SearchValid",
             steps: ["loops_retry", "loops_resume", "loops_self_named", "loops_deliver_self__send_counter"],
             trace: { try $0._systemModel().loops.counter.trace })
-        try check(ProjectionOffice.Machine.makeMachine(), property: .judge(.loops(.valid)), claim: "judge_loops_SearchValid",
+        try check(ProjectionOffice.Subject.makeMachine(), property: .judge(.loops(.valid)), claim: "judge_loops_SearchValid",
             steps: ["judge_loops_retry", "judge_loops_resume", "judge_loops_self_named", "judge_loops_deliver_self__send_counter"],
             trace: { try $0._systemModel().judge.loops.counter.trace })
     }

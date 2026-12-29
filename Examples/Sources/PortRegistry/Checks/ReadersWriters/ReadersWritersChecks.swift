@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ReadersWritersChecks {
-    package typealias Run = PortCheck<ReadersWritersModel.Machine>
+    package typealias Run = PortCheck<ReadersWritersModel>
 
     private static func safety(actorCount: Int, name: String) -> Run {
         .init(name, configuration: .init(actorCount: actorCount, exposeStoppingActor: true),

@@ -109,7 +109,7 @@ final class TicketOfficeTests: XCTestCase {
         for reserve in [false, true] {
             let config = TicketOffice.Configuration(reserveFirst: reserve)
             XCTAssertEqual(try config.formalParameters().value(for: token), .bool(reserve))
-            XCTAssertEqual(TicketOffice.Machine.formalPropertyNames[.oneSeat], "oneSeat")
+            XCTAssertEqual(TicketOffice.formalPropertyNames[.oneSeat], "oneSeat")
         }
     }
 }

@@ -32,7 +32,7 @@ struct RecordFieldAssignmentTests {
 
     @Test("nested record writes compose in order without changing saved values or sibling fields")
     func updatesNestedFields() throws {
-        var machine = try RecordFieldAssignmentModel.Machine.makeMachine()
+        var machine = try RecordFieldAssignmentModel.makeMachine()
         let transitionBefore = machine.state
         try machine.send(.advance)
         #expect(transitionBefore.envelope.packet == .init(count: 0, ready: false))
@@ -40,13 +40,13 @@ struct RecordFieldAssignmentTests {
         #expect(machine.state.envelope.untouched == 7)
         #expect(machine.state.savedCount == 0)
 
-        let graph = try ReachabilityGraph(initialMachines: RecordFieldAssignmentModel.Machine.initialMachines(), maximumStates: 3)
+        let graph = try ReachabilityGraph(initialMachines: RecordFieldAssignmentModel.initialMachines(), maximumStates: 3)
         // The independent step stays enabled: its second firing saves the new count.
         #expect(graph.transitions.count == 3)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.values.flatMap { $0 }.contains { $0.target == machine.snapshot })
 
-        let rendered = try CheckedTurn(machine: RecordFieldAssignmentModel.Machine.self, in: "RecordFieldAssignmentFixtures.swift")
+        let rendered = try CheckedTurn(machine: RecordFieldAssignmentModel.self, in: "RecordFieldAssignmentFixtures.swift")
         #expect(rendered.bundle.tla.contains("EXCEPT"))
     }
 }

@@ -6,7 +6,7 @@ struct ConditionalStepProofTests {
 
     @Test("A conditional branch reads the value written earlier in its atomic step")
     func generatedConditionalBranches() throws {
-        let initial = try ConditionalStepProofModel.Machine.initialMachines()
+        let initial = try ConditionalStepProofModel.initialMachines()
         #expect(initial.count == 2)
         for machine in initial {
             let successors = try machine.successors(for: .choose)
@@ -16,7 +16,7 @@ struct ConditionalStepProofTests {
             #expect(successor.state.chooseFirst == !machine.state.chooseFirst)
             #expect(try !successor.isEnabled(.choose))
         }
-        let turn = try CheckedTurn(machine: ConditionalStepProofModel.Machine.self, in: "ConditionalStepProofFixtures.swift")
+        let turn = try CheckedTurn(machine: ConditionalStepProofModel.self, in: "ConditionalStepProofFixtures.swift")
         let step = try turn.definition("choose")
         #expect(step.contains("IF ~chooseFirst THEN"))
         #expect(step.contains("value' = 1"))

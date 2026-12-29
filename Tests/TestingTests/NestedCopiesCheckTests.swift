@@ -21,11 +21,11 @@ struct NestedCopiesCheckTests {
 
     @Test("The checker names nested copies by their whole path, and refuses the bare name of copies below the top")
     func paths() throws {
-        let roles = NestedCopiesDeli.Machine._systemCopyRoles.map(\.role)
+        let roles = NestedCopiesDeli.Subject._systemCopyRoles.map(\.role)
         #expect(roles == ["kitchen.cooks"])
-        #expect(try NestedCopiesDeli.Machine.initialMachines(copies: ["kitchen.cooks": 2]).isEmpty == false)
-        #expect(throws: SystemMachineError.self) { try NestedCopiesDeli.Machine.initialMachines(copies: ["cooks": 2]) }
-        #expect(throws: SystemMachineError.self) { try NestedCopiesDeli.Machine.initialMachines(copies: [:]) }
+        #expect(try NestedCopiesDeli.Subject.initialMachines(copies: ["kitchen.cooks": 2]).isEmpty == false)
+        #expect(throws: SystemMachineError.self) { try NestedCopiesDeli.Subject.initialMachines(copies: ["cooks": 2]) }
+        #expect(throws: SystemMachineError.self) { try NestedCopiesDeli.Subject.initialMachines(copies: [:]) }
     }
 
     @Test("Two dictionaries with one name and different bounds each deliver fairly to every copy they hold")

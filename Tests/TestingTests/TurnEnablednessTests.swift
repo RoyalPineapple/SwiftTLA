@@ -14,9 +14,9 @@ struct TurnEnablednessTests {
 
     @Test("An owned site reports silent completion independently of input priority")
     func selectedOccurrence() throws {
-        let start = try QueryPanel.Machine.makeMachine()
-        let arm = QueryPanel.Machine.Action._inside_rack(._inside_clock(.arm))
-        let pulse = QueryPanel.Machine.Action._inside_rack(._inside_clock(.pulse))
+        let start = try QueryPanel.Subject.makeMachine()
+        let arm = QueryPanel.Subject.Action._inside_rack(._inside_clock(.arm))
+        let pulse = QueryPanel.Subject.Action._inside_rack(._inside_clock(.pulse))
         let first = try start._liveState
         #expect(first.tracksSite)
         #expect(try !start._ownedEnabled(pulse))

@@ -6,7 +6,7 @@ import Testing
 /// Runs the committed machine the trace parser runs to its end. Vertices numbered from zero; returns the
 /// partner of each left vertex, or nil when the run fails.
 private func generatedMatching(_ candidates: [[Int]], rightCount: Int) throws -> [Int]? {
-    var machine = try BipartiteMatching.Machine.makeMachine(
+    var machine = try BipartiteMatching.makeMachine(
         configuration: .init(candidates: candidates.map { $0.map { $0 + 1 } }, rightCount: rightCount))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
@@ -17,9 +17,9 @@ private func generatedMatching(_ candidates: [[Int]], rightCount: Int) throws ->
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ candidates: [[Int]], rightCount: Int) throws -> String? {
-    let report = try CheckRequest<BipartiteMatching.Machine>(
+    let report = try CheckRequest<BipartiteMatching>(
         "matching", configuration: .init(candidates: candidates, rightCount: rightCount),
-        checking: Set(BipartiteMatching.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
+        checking: Set(BipartiteMatching.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
@@ -102,9 +102,9 @@ struct BipartiteMatchingModelTests {
     func rejectsMalformedGraphs() throws {
         for configuration in [BipartiteMatching.Configuration(leftCount: 1, rightCount: 1, offsets: [0, 1], targets: [2]),
                               BipartiteMatching.Configuration(leftCount: 1, rightCount: 1, offsets: [0, 0], targets: [1])] {
-            let scenario = CheckRequest<BipartiteMatching.Machine>(
+            let scenario = CheckRequest<BipartiteMatching>(
                 "malformed", configuration: configuration,
-                checking: Set(BipartiteMatching.Machine.Property.allCases))
+                checking: Set(BipartiteMatching.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
     }

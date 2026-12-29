@@ -6,8 +6,8 @@ struct LinkedOperationAvailabilityTests {
     @Test func compositeExposesOnlyItsPublicDoorActions() throws {
         let link = try #require(ThreeLevels._SwiftTLASystem._links.first { $0.role == "relay" })
         #expect(link.operations == ["begin"])
-        #expect(CountRelay.Machine._inputNames == ["begin": "begin"])
-        #expect(SystemLink._operations(CountRelay.Machine.self, direct: ["counted"], forwarding: []) == nil)
+        #expect(CountRelay.Subject._inputNames == ["begin": "begin"])
+        #expect(SystemLink._operations(CountRelay.Subject.self, direct: ["counted"], forwarding: []) == nil)
     }
 
     @Test func unusedServiceHasAKnownEmptyInputScope() throws {
@@ -35,7 +35,7 @@ struct LinkedOperationAvailabilityTests {
     }
 
     @Test func unknownDirectOrForwardedMetadataInvalidatesTheCompleteInputScope() {
-        let service = AliasInventory.Machine.self
+        let service = AliasInventory.self
         #expect(SystemLink._operations(service, direct: ["reserve"], forwarding: []) == ["Reserve"])
         #expect(SystemLink._operations(service, direct: ["reserve", "unresolved"], forwarding: []) == nil)
         #expect(SystemLink._operations(service, direct: ["reserve"], forwarding: [["Reserve"], nil]) == nil)

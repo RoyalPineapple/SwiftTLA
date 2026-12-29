@@ -6,7 +6,7 @@ struct AssertingMemberTests {
     /// The turn is taken on the struct, not through the system machine: the member's machine has an in-place case for it.
     @Test func turnRunsInPlace() throws {
         var model = CountingAsserter()
-        #expect(try CountingAsserter.Machine._authoredTurn(1, on: &model) == true)
+        #expect(try CountingAsserter._authoredTurn(1, on: &model) == true)
         #expect(model.count == 1)
     }
 
@@ -34,7 +34,7 @@ struct AssertingMemberTests {
     /// output names it as the cause.
     @Test func checkNamesTheAssertBeforeALaterTrap() async throws {
         let result = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            _ = try ReachabilityGraph.check(initialMachines: GuardedWrite.Machine.initialMachines(), maximumStates: 8)
+            _ = try ReachabilityGraph.check(initialMachines: GuardedWrite.initialMachines(), maximumStates: 8)
         }
         let output = String(decoding: result.standardErrorContent, as: UTF8.self)
         #expect(output.contains("SwiftTLA: assert failed at CompositionShapeTests/AssertingMemberFixtures.swift:"), "\(output)")
@@ -59,31 +59,31 @@ struct AssertingMemberTests {
     /// A false assert in a plain action fails the check at its line, rather than stopping the checker.
     @Test func actionAssertFailsTheCheck() throws {
         let text = try reportedAssert {
-            _ = try ReachabilityGraph.check(initialMachines: AssertInAction.Machine.initialMachines(), maximumStates: 16)
+            _ = try ReachabilityGraph.check(initialMachines: AssertInAction.initialMachines(), maximumStates: 16)
         }
         #expect(text.contains("up"), "\(text)")
     }
 
     @Test func memberCallingStepReportsItsAssertion() throws {
-        let start = try #require(try AssertInWholeTurn.Machine.initialMachines().first)
+        let start = try #require(try AssertInWholeTurn.Subject.initialMachines().first)
         _ = try reportedAssert { _ = try start.successors() }
     }
 
     @Test func validationAttributesTheFailureToTheWholeTurn() throws {
-        let start = try #require(try AssertInWholeTurn.Machine.initialMachines().first)
+        let start = try #require(try AssertInWholeTurn.Subject.initialMachines().first)
         // The own part has no role component in the exported operation path.
-        let advance = AssertInWholeTurn.Machine.Action._inside_self(.advance)
+        let advance = AssertInWholeTurn.Subject.Action._inside_self(.advance)
         #expect(try start.actionCandidates().contains(advance))
         #expect(try start.formalCall(for: advance) == FormalActionCall(name: "advance"))
         #expect(try start.isEnabled(.nudge))
-        var seen: [AssertInWholeTurn.Machine.Action] = []
+        var seen: [AssertInWholeTurn.Subject.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome { seen.append(step.action) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
-        } catch let problem as MachineActionEvaluationFailure<AssertInWholeTurn.Machine.Action> {
+        } catch let problem as MachineActionEvaluationFailure<AssertInWholeTurn.Subject.Action> {
             let action = problem.action
             let failure = problem.reason
             #expect(action == advance)
@@ -94,16 +94,16 @@ struct AssertingMemberTests {
     }
 
     @Test func validationLiftsANestedFailureToItsHolder() throws {
-        let start = try #require(try HoldsFailingTurn.Machine.initialMachines().first)
-        var moves: [HoldsFailingTurn.Machine.Action] = []
-        var failures: [HoldsFailingTurn.Machine.Action] = []
+        let start = try #require(try HoldsFailingTurn.Subject.initialMachines().first)
+        var moves: [HoldsFailingTurn.Subject.Action] = []
+        var failures: [HoldsFailingTurn.Subject.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome { moves.append(step.action) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
-        } catch let problem as MachineActionEvaluationFailure<HoldsFailingTurn.Machine.Action> {
+        } catch let problem as MachineActionEvaluationFailure<HoldsFailingTurn.Subject.Action> {
             let action = problem.action
             let reason = problem.reason
             guard case .assertionFailed = reason else { Issue.record("\(reason)"); return }
@@ -123,7 +123,7 @@ struct AssertingMemberTests {
     /// An app that sends the action past its false assert stops there, on the machine's own path too.
     @Test func appStopsAtAFalseActionAssert() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try AssertInAction.Machine.makeMachine()
+            var machine = try AssertInAction.makeMachine()
             for _ in 0..<3 { _ = try? machine.send(.up) }
         }
         let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
@@ -135,7 +135,7 @@ struct AssertingMemberTests {
     /// The check reports the assertion at the state the third turn starts from, as it does for the member alone.
     @Test func checkReportsTheAssertion() async {
         await #expect(processExitsWith: .success) {
-            let result = try ReachabilityGraph.check(initialMachines: CountingAsserter.Machine.initialMachines(), maximumStates: 8)
+            let result = try ReachabilityGraph.check(initialMachines: CountingAsserter.initialMachines(), maximumStates: 8)
             guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample: \(result)") }
             precondition(witness.violations == [.invariant(.__pcal_assert_0)], "\(witness.violations)")
             precondition(witness.trace.count == 3, "\(witness.trace)")

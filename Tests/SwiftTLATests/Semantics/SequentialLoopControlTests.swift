@@ -7,10 +7,10 @@ struct SequentialLoopControlTests {
 
     @Test("a blocked endless loop remains a deadlock without synthetic termination")
     func preservesDeadlock() throws {
-        let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.Machine.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.map { $0.state.value } == [1])
-        let turn = try CheckedTurn(machine: GuardedEndlessLoop.Machine.self, in: "SequentialLoopControlFixtures.swift")
+        let turn = try CheckedTurn(machine: GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
         // The shared process representation carries a position. No transition can reach Done.
         let advance = try turn.definition(turn.action("advance"))
         #expect(try turn.definition("Init").contains(#"position = "advance""#))
@@ -23,7 +23,7 @@ struct SequentialLoopControlTests {
 
     @Test("a conditional loop retains control state and normal completion")
     func preservesCompletion() throws {
-        let graph = try ReachabilityGraph(initialMachines: FinishingLoop.Machine.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: FinishingLoop.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 3)
         #expect(graph.deadlockedStates.isEmpty)
         let initial = try #require(graph.initialStates.first)

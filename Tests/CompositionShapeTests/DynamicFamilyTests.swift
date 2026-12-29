@@ -6,7 +6,7 @@ struct DynamicFamilyTests {
     private typealias Desk = DynamicFamilyDesk
 
     @Test func aNewCopyStartsBothBindingsAndAnUnrelatedInputPreservesTheirCounters() throws {
-        let starts = try Desk.Machine.initialMachines(copies: ["workers": 2])
+        let starts = try Desk.Subject.initialMachines(copies: ["workers": 2])
         let empty = try #require(starts.first)
         let id = MemberID<Worker>(number: 2)
         var hired = empty
@@ -41,7 +41,7 @@ struct DynamicFamilyTests {
     }
 
     @Test func sendingTheHireRunsOneBindingAndResumingRunsOnlyTheOther() throws {
-        let starts = try Desk.Machine.initialMachines(copies: ["workers": 1])
+        let starts = try Desk.Subject.initialMachines(copies: ["workers": 1])
         var desk = try #require(starts.first)
         let id = MemberID<Worker>(number: 1)
         _ = try desk.send(.hire(id: id))

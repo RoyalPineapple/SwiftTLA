@@ -5,7 +5,7 @@ import Testing
 /// The model supplies the answers for every ordering of each graph's arrivals and checks the verdict
 /// against an independent enumeration of paths.
 struct CheckerSelfCheckTests {
-    private typealias Machine = CheckerSelfCheck.Machine
+    private typealias Machine = CheckerSelfCheck.Subject
 
     private static let termination: Set<Machine.Property> = [
         .answers, .checker(.explore(.exploration(.terminates)))
@@ -125,7 +125,7 @@ struct CheckerSelfCheckTests {
         }
     }
 
-    private func replay(_ trace: FairLassoWitness<Machine.Snapshot, Machine.Action?>,
+    private func replay(_ trace: FairLassoWitness<Machine.Identity, Machine.Action?>,
                         on configuration: CheckerSelfCheck.Configuration) throws -> Machine {
         var machine = try Machine.makeMachine(configuration: configuration)
         try #require(!trace.cycleActions.isEmpty)

@@ -12,7 +12,7 @@ struct PrisonersCorpusStateGraphTests {
         let configurations = [PrisonersModel.Configuration(prisoners: [.p3, .p4], designatedCounter: .p1),
                               PrisonersModel.Configuration(prisoners: [.p3, .p4], designatedCounter: .p4)]
         for configuration in configurations {
-            let initial = try PrisonersModel.Machine.initialMachines(configuration: configuration)
+            let initial = try PrisonersModel.initialMachines(configuration: configuration)
             #expect(initial.count == 4)
             let expected = configuration.prisoners.contains(configuration.designatedCounter)
             for machine in initial {

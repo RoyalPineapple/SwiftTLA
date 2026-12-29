@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum APParallelReachabilityChecks {
-    package typealias Run = PortCheck<APParallelReachabilityModel.Machine>
+    package typealias Run = PortCheck<APParallelReachabilityModel>
 
     private static func check(_ name: String, _ configuration: APParallelReachabilityModel.Configuration) -> Run {
         .init(name, configuration: configuration, checking: [.Inv], behavior: .initialAndNext)

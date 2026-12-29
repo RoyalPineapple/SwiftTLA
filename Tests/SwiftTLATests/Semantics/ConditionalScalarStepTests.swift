@@ -73,7 +73,7 @@ struct ConditionalScalarStepTests {
     @Test("a scalar step under conditions steps like plain Swift",
           arguments: [[Int](), [2], [-1, 3], [3, 3, -1], [1, -1, 2]])
     func conditionalScalarSteps(input: [Int]) throws {
-        typealias Machine = ConditionalScalarScan.Machine
+        typealias Machine = ConditionalScalarScan
         var disabled = 0
         for start in try Machine.initialMachines(configuration: .init(input: input)) {
             var machine = start
@@ -116,7 +116,7 @@ extension ConditionalScalarStepTests {
     @Test("a scan whose condition overflows stops the process")
     func overflowingConditionStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ConditionalScalarScan.Machine.makeMachine(
+            var machine = try ConditionalScalarScan.makeMachine(
                 .init(cursor: 0, total: Int.max, bound: 1, parked: 0), configuration: .init(input: [2]))
             guard machine.state.total == .max, machine.state.cursor == 0 else { return }
             try atTrap { try machine.step(.scan) }
@@ -126,7 +126,7 @@ extension ConditionalScalarStepTests {
     @Test("a scan that reads past the end of the input stops the process")
     func readPastInputStops() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ConditionalScalarScan.Machine.makeMachine(
+            var machine = try ConditionalScalarScan.makeMachine(
                 .init(cursor: 0, total: 0, bound: 1, parked: 0), configuration: .init(input: []))
             guard machine.state.cursor < machine.state.bound else { return }
             try atTrap { try machine.step(.scan) }

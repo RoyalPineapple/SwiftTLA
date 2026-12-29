@@ -91,7 +91,7 @@ private var everyGrownDictionary: Set<[Int: Int]> {
 struct DictionaryKeyInsertionAndRemovalTests {
     @Test("inserting or removing one key steps like plain Swift on present and absent keys; send agrees with successors")
     func keySteps() throws {
-        typealias Machine = DictionaryKeySteps.Machine
+        typealias Machine = DictionaryKeySteps
         let witness = StepWitness<Machine, PlainKeySteps>(
             actions: DictionaryKeySteps.Action.allCases, plain: PlainKeySteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -100,7 +100,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("a dictionary grows and shrinks one key at a time and its key count follows the counter")
     func growsAndShrinks() throws {
-        let report = try GrowingDictionary.Machine.makeMachine().checkReport(
+        let report = try GrowingDictionary.makeMachine().checkReport(
             properties: [.CountsKeys, .ValuesAreBits], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -117,7 +117,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
     @Test("a sequential algorithm that counts into a growing dictionary runs to completion like plain Swift",
           arguments: [[Int](), [1], [0, 1, 0, 2, 2, 0], [2, 2, 2], [0, 1, 2]])
     func talliesInput(input: [Int]) throws {
-        typealias Machine = SequentialTally.Machine
+        typealias Machine = SequentialTally
         let start = try Machine.makeMachine(configuration: .init(input: input))
 
         var stepped = start
@@ -139,7 +139,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("an insertion exports as a function over the domain with the key; a removal over the domain without it")
     func exportedFunctions() throws {
-        let turn = try CheckedTurn(machine: GrowingDictionary.Machine.self, in: fixtures)
+        let turn = try CheckedTurn(machine: GrowingDictionary.self, in: fixtures)
         #expect(try turn.definition("replace").contains("entries' = key :> value @@ entries"))
         #expect(try turn.definition("dropAbsent").contains("entries' = SwiftRemovingKey(entries, key)"))
         #expect(try turn.definition("SwiftRemovingKey") == #"[x \in DOMAIN d \ {k} |-> d[x]]"#)
@@ -148,13 +148,13 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("direct dictionary subscript writes export domain growth while arrays and records keep EXCEPT")
     func exportsDictionarySubscriptUpdates() throws {
-        let turn = try CheckedTurn(machine: DictionarySubscriptUpdates.Machine.self, in: fixtures)
+        let turn = try CheckedTurn(machine: DictionarySubscriptUpdates.self, in: fixtures)
         let insertion = try turn.definition("insert")
         #expect(insertion.contains("[box EXCEPT !.entries = <<1>> :> 20 @@ box.entries]"))
         #expect(insertion.contains("table' = 1 :> 20 @@ table"))
         #expect(insertion.contains("[row EXCEPT"))
         #expect(!insertion.contains("[table EXCEPT"))
-        var machine = try DictionarySubscriptUpdates.Machine.makeMachine()
+        var machine = try DictionarySubscriptUpdates.makeMachine()
         try machine.send(.insert)
         #expect(machine.state.box.entries[[1]] == 20)
         #expect(machine.state.table[1] == 20)
@@ -167,7 +167,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("a removal and an insertion in one expression export with different bound names")
     func chainedChangesBindDistinctNames() throws {
-        let turn = try CheckedTurn(machine: DictionaryKeySteps.Machine.self, in: fixtures)
+        let turn = try CheckedTurn(machine: DictionaryKeySteps.self, in: fixtures)
         let source = try turn.checked.exported().tla
         // The first write is named once rather than copied into the second.
         #expect(source.contains(#"LET value == table[cursor] IN \E __write \in {SwiftRemovingKey(table, cursor)} : table' = cursor + 1 :> value @@ __write"#))

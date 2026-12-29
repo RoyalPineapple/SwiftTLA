@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum DijkstraMutexChecks {
-    package typealias Run = PortCheck<DijkstraMutexModel.Machine>
+    package typealias Run = PortCheck<DijkstraMutexModel>
 
     private static func safety(_ name: String, _ configuration: DijkstraMutexModel.Configuration) -> Run {
         .init(name, configuration: configuration, checking: [.MutualExclusion])

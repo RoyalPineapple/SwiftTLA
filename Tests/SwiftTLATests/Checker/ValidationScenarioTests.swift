@@ -14,13 +14,13 @@ struct ValidationScenarioTests {
         #expect(scenarios.map { $0.configuration.limit } == [2, 4])
         #expect(try renderCorpusValidation(scenarios[0]).tlaBundle.tla == renderCorpusValidation(scenarios[1]).tlaBundle.tla)
         for scenario in scenarios {
-            let graph: ReachabilityGraph<ConfiguredCounter.Machine> = try scenario.explore(maximumStates: 10)
-            #expect(Set(scenario.expectations.keys) == Set(ConfiguredCounter.Machine.Property.allCases))
+            let graph: ReachabilityGraph<ConfiguredCounter> = try scenario.explore(maximumStates: 10)
+            #expect(Set(scenario.expectations.keys) == Set(ConfiguredCounter.Property.allCases))
             #expect(scenario.checking.properties == Set(scenario.expectations.keys))
             #expect(scenario.expectations.values.allSatisfy { $0 == .satisfied })
             #expect(graph.transitions.count == scenario.configuration.limit + 1)
             let rendered = try renderCorpusValidation(scenario)
-            #expect(rendered.checkNames == Set(scenario.expectations.keys.map { ConfiguredCounter.Machine.formalPropertyNames[$0]! }))
+            #expect(rendered.checkNames == Set(scenario.expectations.keys.map { ConfiguredCounter.formalPropertyNames[$0]! }))
             #expect(rendered.checksDeadlock)
             #expect(graph.deadlockedStates.isEmpty == scenario.configuration.stopAtLimit)
             #expect(scenario.deadlockExpectation == (scenario.configuration.stopAtLimit ? .satisfied : .violated))
@@ -48,11 +48,11 @@ struct ValidationScenarioTests {
 
     @Test("A violation expectation selects a property and takes precedence over default satisfaction")
     func normalizesPublicExpectations() throws {
-        typealias Scenario = CheckRequest<DecisiveCounter.Machine>
+        typealias Scenario = CheckRequest<DecisiveCounter>
         let registered = try #require(DecisiveCounter.scenarios().first { $0.name == "initialViolation" })
-        let selections: [Set<DecisiveCounter.Machine.Property>] = [[], [.belowThree]]
-        let propertyName = try #require(DecisiveCounter.Machine.formalPropertyNames[.belowThree])
-        let nonnegativeName = try #require(DecisiveCounter.Machine.formalPropertyNames[.nonnegative])
+        let selections: [Set<DecisiveCounter.Property>] = [[], [.belowThree]]
+        let propertyName = try #require(DecisiveCounter.formalPropertyNames[.belowThree])
+        let nonnegativeName = try #require(DecisiveCounter.formalPropertyNames[.nonnegative])
         #expect(registered.expectations == [.belowThree: .violated, .nonnegative: .satisfied])
         #expect(registered.checking.properties == [.belowThree, .nonnegative])
         let registeredOutput = try checkedScenario(registered, in: "DecisiveCheckingFixtures.swift")
@@ -85,7 +85,7 @@ struct ValidationScenarioTests {
 
     @Test("Empty selection and an interrupted selected check report distinct outcomes")
     func keepsExpectationScope() throws {
-        typealias Scenario = CheckRequest<DecisiveCounter.Machine>
+        typealias Scenario = CheckRequest<DecisiveCounter>
         let registered = try #require(DecisiveCounter.scenarios().first { $0.name == "exhaustive" })
         let configuration = registered.configuration
         let unselected = Scenario("unselected", configuration: configuration, checking: [], deadlock: nil)

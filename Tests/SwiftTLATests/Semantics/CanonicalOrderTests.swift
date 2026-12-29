@@ -20,7 +20,7 @@ struct CanonicalOrderTests {
     @Test("CHOOSE gives TLC's member however the Swift set stores its members")
     func chooseIsCanonical() throws {
         for members in Self.instances() {
-            let graph = try CheckRequest<StructCanonicalChoice.Machine>("choice",
+            let graph = try CheckRequest<StructCanonicalChoice>("choice",
                 configuration: .init(members: members), checking: []).explore(maximumStates: 10)
             let chosen = graph.transitions.values.flatMap { $0 }.map { $0.target.state.chosen }
             #expect(chosen == [3])
@@ -30,7 +30,7 @@ struct CanonicalOrderTests {
     @Test("a simulation sees the same candidate order for every instance of a set")
     func simulationCandidatesAreCanonical() throws {
         for members in Self.instances() {
-            let scenario = CheckRequest<StructCanonicalPick.Machine>("pick",
+            let scenario = CheckRequest<StructCanonicalPick>("pick",
                 configuration: .init(members: members), checking: [])
             var first = FirstCandidateGenerator()
             var last = LastCandidateGenerator()
@@ -39,7 +39,7 @@ struct CanonicalOrderTests {
         }
     }
 
-    private func pickedValue(_ result: NativeSimulationResult<StructCanonicalPick.Machine>) -> Int? {
+    private func pickedValue(_ result: NativeSimulationResult<StructCanonicalPick>) -> Int? {
         guard case .inconclusive(let trace, _) = result else { return nil }
         return trace.last?.state.state.picked
     }

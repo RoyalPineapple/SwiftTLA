@@ -14,8 +14,8 @@ struct NativeCounterReportTests {
         let client = try runExternalGeneratedConsumer("@_spi(Checking) import SwiftTLA\n" + mutant + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let machine = try ConfiguredCounter.Machine.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
-                precondition(ConfiguredCounter.Machine.authoredBranchLocations.isEmpty)
+                let machine = try ConfiguredCounter.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
+                precondition(ConfiguredCounter.authoredBranchLocations.isEmpty)
                 var yields: [NativeBranchYield] = []
                 try machine.visitOutcomes(for: nil) { outcome in
                     if case .step(let move) = outcome, let branch = move.branch { yields.append(branch) }

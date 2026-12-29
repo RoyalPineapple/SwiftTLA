@@ -10,7 +10,7 @@ struct NestedWiredModelTests {
     private func shape<Machine: StateMachine>(_ graph: ReachabilityGraph<Machine>, presses: String, lit: String,
                                               call: (Machine.Action) throws -> String) throws
         -> (states: Set<[Int]>, transitions: [String]) {
-        func values(_ snapshot: Machine.Snapshot) throws -> [Int] {
+        func values(_ snapshot: Machine.Identity) throws -> [Int] {
             let projection = try graph.formalProjection(of: snapshot)
             let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             guard case .int(let pressed)? = fields[presses], case .int(let shining)? = fields[lit] else {
@@ -149,8 +149,8 @@ struct NestedWiredModelTests {
                 static func main() throws {
                     var home = try Home.Interleaving.makeMachine()
                     _ = try home.send(.tapPair)
-                    guard let start = try Home.Machine.initialMachines().first else { fatalError("no start") }
-                    let report = try start.checkReport(properties: Set(Home.Machine.Property.allCases),
+                    guard let start = try Home.Subject.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(Home.Subject.Property.allCases),
                         checkDeadlock: false, maximumStates: 1_000)
                     guard case .exhausted(let graph) = report.outcome else { fatalError("\\(report)") }
                     print("states: \\(graph.transitions.count)")
@@ -180,7 +180,7 @@ struct NestedWiredModelTests {
         // The hand count. The recorder's only field `last` starts at 0, and `record(value:)` sets it to a value of
         // 0...2 from any state: three states (last = 0, 1, 2), and from each three transitions, one for each value,
         // a self-loop included: nine. The box adds no state and no step.
-        let alone = try countStatesAndTransitions(Recorder.Machine.makeMachine())
+        let alone = try countStatesAndTransitions(Recorder.makeMachine())
         let boxed = try countStatesAndTransitions(RecorderBox.Interleaving.makeMachine())
         #expect(alone.states == 3 && alone.transitions == 9)
         #expect(boxed.states == 3 && boxed.transitions == 9)

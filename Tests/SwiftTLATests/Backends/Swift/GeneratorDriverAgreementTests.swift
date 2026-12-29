@@ -152,19 +152,19 @@ struct GeneratorDriverAgreementTests {
     @Test("A holder enumerates and admits the same configured keys and Boolean flags")
     func holderAdmission() throws {
         typealias Holder = AdmissionHolder<Int>
-        let start = try Holder.Machine.makeMachine(configuration: .init(keys: [2, 5]))
+        let start = try Holder.makeMachine(configuration: .init(keys: [2, 5]))
         let initial = try start._systemModel()
-        let smaller = try Holder.Machine.makeMachine(configuration: .init(keys: [2]))._systemModel()
+        let smaller = try Holder.makeMachine(configuration: .init(keys: [2]))._systemModel()
         #expect(initial._linkedKey != smaller._linkedKey)
         #expect(try _heldFormal(Holder.self, initial) == _heldFormal(Holder.self, smaller))
 
         let candidates = try start.actionCandidates()
-        let expected: [Holder.Machine.Action: Bool] = [
+        let expected: [Holder.Action: Bool] = [
             .begin(key: 2, flag: false): false, .begin(key: 2, flag: true): true,
             .begin(key: 5, flag: false): false, .begin(key: 5, flag: true): true
         ]
         #expect(candidates.count == expected.count && Set(candidates) == Set(expected.keys))
-        let outside = Holder.Machine.Action.begin(key: 3, flag: true)
+        let outside = Holder.Action.begin(key: 3, flag: true)
         #expect(try start.successors(for: outside).isEmpty)
         var refused = initial
         let admitted = refused._apply(outside)
@@ -192,7 +192,7 @@ struct GeneratorDriverAgreementTests {
 
     @Test("A holder's process position survives each snapshot and agrees with the formal state")
     func holderProcessProjection() throws {
-        var machine = try TallyDesk.Machine.makeMachine()
+        var machine = try TallyDesk.Subject.makeMachine()
         var held = try machine._systemModel()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         for (ticks, label) in ["tick", "tock", "Done"].enumerated() {

@@ -94,7 +94,7 @@ func enumeratedFairCycle(_ problem: FairCycleProblem, limit: Int) -> FoundFairCy
 /// The finite holder supplies the question and observes the answer from the actual output handler.
 func generatedFairCycle(_ problem: FairCycleProblem) throws -> FoundFairCycle? {
     let configuration = problem.configuration
-    var machine = try FairCycleSearchSelfCheck.Machine.makeMachine(configuration: configuration)
+    var machine = try FairCycleSearchSelfCheck.Subject.makeMachine(configuration: configuration)
     _ = try machine.sendTakingOnlyOutcome(.begin)
     let result = try machine._liveState
     try #require(result.answers == 1)
@@ -106,7 +106,7 @@ func generatedFairCycle(_ problem: FairCycleProblem) throws -> FoundFairCycle? {
 }
 
 extension FairCycleSearchSelfCheck.Configuration {
-    var question: FairCycleSearch.Machine.Action {
+    var question: FairCycleSearch.Action {
         .find(graph: .init(count: offsets.count - 1, offsets: offsets, targets: targets, initial: []),
               ranks: ranks, fairness: .init(strong: strong, takes: takes, enabled: enabled),
               required: .init(members: required), root: root)
@@ -130,7 +130,7 @@ extension FairCycleSearchSelfCheck.Configuration {
 /// for the invariant audits and to check independent requests against the same waiting instance.
 @discardableResult
 func askForCycle(_ configuration: FairCycleSearchSelfCheck.Configuration,
-                 on machine: inout FairCycleSearch.Machine) throws -> FairCycleSearch.Output {
+                 on machine: inout FairCycleSearch) throws -> FairCycleSearch.Output {
     var committed = 0
     var replies: [FairCycleSearch.Output] = []
     try MachineRun.run(&machine, input: configuration.question, committed: &committed, guarded: false) { outputs, _ in
@@ -142,8 +142,8 @@ func askForCycle(_ configuration: FairCycleSearchSelfCheck.Configuration,
     return replies[0]
 }
 
-func completedSearch(_ configuration: FairCycleSearchSelfCheck.Configuration) throws -> FairCycleSearch.Machine {
-    var machine = try FairCycleSearch.Machine.makeMachine()
+func completedSearch(_ configuration: FairCycleSearchSelfCheck.Configuration) throws -> FairCycleSearch {
+    var machine = try FairCycleSearch.makeMachine()
     try askForCycle(configuration, on: &machine)
     return machine
 }

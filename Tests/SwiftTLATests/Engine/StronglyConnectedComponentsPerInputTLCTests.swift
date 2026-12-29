@@ -7,7 +7,7 @@ struct StronglyConnectedComponentsPerInputTLCTests {
     @Test("the generated SCC search agrees with TLC on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled))
     func comparesCycleWithOneWayExit() throws {
-        typealias Machine = StronglyConnectedComponents.Machine
+        typealias Machine = StronglyConnectedComponents
         // Vertices 1 and 2 reach each other. Vertex 3 is reachable from both and cannot return.
         let configuration = StronglyConnectedComponents.Configuration(successors: [[2], [1, 3], []])
         let components = try NumberedGraph(successors: [[NodeID(1)], [NodeID(0), NodeID(2)], []])

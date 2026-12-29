@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SlushChecks {
-    package typealias Run = PortCheck<SlushModel.Machine>
+    package typealias Run = PortCheck<SlushModel>
 
     private static func threeNodes(_ name: String, iterations: Int, sampleSize: Int, threshold: Int) throws -> Run {
         .init(name,

@@ -17,7 +17,7 @@ struct DraftSaveTests {
             #expect(concurrent == synchronous)
         }
 
-        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
         await #expect(throws: ExplorationError.invalidStateLimit(0)) {
             try await start.checkReportAsync(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 0)
         }
@@ -32,9 +32,9 @@ struct DraftSaveTests {
     @Test("The app surface connects typed starts, actions, effects, and selected checks")
     func publicDraftSaveSurface() async throws {
         let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
-        let start = try DraftSave.Machine.makeMachine(configuration: configuration)
+        let start = try DraftSave.makeMachine(configuration: configuration)
         let state: DraftSave.State = start.state
-        let restored = try DraftSave.Machine.makeMachine(state, configuration: configuration)
+        let restored = try DraftSave.makeMachine(state, configuration: configuration)
         #expect(restored.snapshot == start.snapshot)
 
         let edit: DraftSave.Action = .edit
@@ -48,11 +48,11 @@ struct DraftSaveTests {
         try session.send(acknowledge)
         #expect(session.machine.state.looksSaved)
 
-        let invariant: DraftSave.Machine.Property = .truthfulBadge
+        let invariant: DraftSave.Property = .truthfulBadge
         let report = try start.checkReport(properties: [invariant], checkDeadlock: false, maximumStates: 2_048)
         #expect(report.coverage.propertyResults[invariant]?.observed == .satisfied)
 
-        let actor = try await DraftSave.Machine.Actor(state, configuration: configuration) { _, _, _ in }
+        let actor = try await DraftSave.Actor(state, configuration: configuration) { _, _, _ in }
         try await actor.send(edit)
         let actorState = await actor.state
         #expect(actorState.revision == 1)
@@ -60,8 +60,8 @@ struct DraftSaveTests {
 
     @Test("Equal public starts can have different configured transitions")
     func configurationChangesBehaviorWithTheSameStartingState() throws {
-        var broken = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
-        var repaired = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        var broken = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        var repaired = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         try #require(broken.state == repaired.state)
 
         for action in [DraftSave.Action.edit, .save, .edit, .acknowledged(request: 1)] {
@@ -98,7 +98,7 @@ struct DraftSaveTests {
 
     @Test("The checker finds an acknowledgment arriving after the next edit")
     func discoversAStaleAcknowledgment() throws {
-        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
         let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected an acknowledgment to hide an unsaved edit: \(report)")
@@ -120,7 +120,7 @@ struct DraftSaveTests {
 
     @Test("The repaired check exhausts the same scope and the stale acknowledgment leaves the badge dirty")
     func repairedBadgeIsTruthfulWithinTheFiniteModel() throws {
-        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048, stateComparison: .exact)
         requireDraftSaveInvariants(report, scope: .init(start: start, invariants: [.truthfulBadge], maximumStates: 2_048))
 

@@ -13,40 +13,40 @@ import Testing
 struct ComposedGraphComparisonTests {
     @Test("The Swift checker's linked doorbell is TLC's, state for state and edge for edge")
     func linked() throws {
-        try compare(LinkedDoorbell.Machine.self, "LinkedDoorbell", in: "../../CheckFixtures/LinkedMemberFixtures.swift")
-        try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "../../CheckFixtures/LinkedMemberFixtures.swift")
+        try compare(LinkedDoorbell.Subject.self, "LinkedDoorbell", in: "../../CheckFixtures/LinkedMemberFixtures.swift")
+        try compare(RoomyLinkedDoorbell.Subject.self, "RoomyLinkedDoorbell", in: "../../CheckFixtures/LinkedMemberFixtures.swift")
     }
 
     @Test("A linked member that holds a link takes a message between its process steps, as TLC finds")
     func nestedLinkInterleaves() throws {
-        try compare(ClerkCaller.Machine.self, "ClerkCaller", in: "../../CheckFixtures/NestedLinkFixtures.swift")
+        try compare(ClerkCaller.Subject.self, "ClerkCaller", in: "../../CheckFixtures/NestedLinkFixtures.swift")
     }
 
     @Test("Each linked copy owns the messages for its id")
     func linkedCopies() throws {
-        try compare(LinkedHub.Machine.self, "LinkedHub", in: "../../CheckFixtures/LinkedHubFixtures.swift", copies: ["lights": 2])
+        try compare(LinkedHub.Subject.self, "LinkedHub", in: "../../CheckFixtures/LinkedHubFixtures.swift", copies: ["lights": 2])
     }
 
     @Test("Each worker advances at its own position in the exported graph")
     func processCopies() throws {
-        try compare(OwnedShift.Machine.self, "OwnedShift", in: "../../CheckFixtures/ProcessCopiesFixtures.swift", copies: ["workers": 2])
-        try compare(LinkedShift.Machine.self, "LinkedShift", in: "../../CheckFixtures/ProcessCopiesFixtures.swift", copies: ["workers": 2])
+        try compare(OwnedShift.Subject.self, "OwnedShift", in: "../../CheckFixtures/ProcessCopiesFixtures.swift", copies: ["workers": 2])
+        try compare(LinkedShift.Subject.self, "LinkedShift", in: "../../CheckFixtures/ProcessCopiesFixtures.swift", copies: ["workers": 2])
     }
 
     @Test("The Swift checker's hub of two lights, held in copies, is TLC's")
     func copies() throws {
-        try compare(ExportHub.Machine.self, "ExportHub", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift", copies: ["lights": 2])
+        try compare(ExportHub.Subject.self, "ExportHub", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift", copies: ["lights": 2])
     }
 
     @Test("The Swift checker's owned doorbell and tally watcher are TLC's")
     func owned() throws {
-        try compare(ExportDoorbell.Machine.self, "ExportDoorbell", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift")
-        try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift")
+        try compare(ExportDoorbell.Subject.self, "ExportDoorbell", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift")
+        try compare(TallyWatcher.Subject.self, "TallyWatcher", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift")
     }
 
     @Test("A request whose argument an earlier `if` writes has the states TLC finds for the export")
     func scopedRequest() throws {
-        typealias M = ScopedRequestOwner.Machine
+        typealias M = ScopedRequestOwner.Subject
         let report = try CheckRequest<M>("ScopedRequestOwner", checking: Set(M.Property.allCases), deadlock: nil,
             starts: { _ in try M.initialMachines() }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
@@ -61,7 +61,7 @@ struct ComposedGraphComparisonTests {
 
     @Test("Notes sent by nested handlers and then by the step reach the inbox in the order TLC finds")
     func handlerRequestOrder() throws {
-        typealias M = OrderChainPanel.Machine
+        typealias M = OrderChainPanel.Subject
         let report = try CheckRequest<M>("OrderChainPanel", checking: Set(M.Property.allCases), deadlock: nil,
             starts: { _ in try M.initialMachines() }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
@@ -75,7 +75,7 @@ struct ComposedGraphComparisonTests {
 
     @Test("Fair copies satisfy their liveness claim natively, as TLC finds for the export")
     func fairCopies() throws {
-        typealias M = FairShift.Machine
+        typealias M = FairShift.Subject
         let report = try CheckRequest<M>("FairShift", checking: Set(M.Property.allCases), deadlock: nil,
             starts: { _ in try M.initialMachines(copies: ["workers": 2]) }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
@@ -93,7 +93,7 @@ struct ComposedGraphComparisonTests {
             let file = directory.appendingPathComponent(name + ".swift")
             return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
         }
-        try compare(ClaimReview.Machine.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
+        try compare(ClaimReview.Subject.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
     }
 
     @Test("The call router agrees with the independent graph for both slots and every retired delivery")
@@ -104,7 +104,7 @@ struct ComposedGraphComparisonTests {
             let file = packageRoot().appendingPathComponent(path)
             return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
         }
-        try compare(CallRouting.Machine.self, "CallRouting", result: Gate.check(sources: sources), copies: [:])
+        try compare(CallRouting.Subject.self, "CallRouting", result: Gate.check(sources: sources), copies: [:])
     }
 
     /// TLC can print a member's record in declaration order. Match the checker's field order without

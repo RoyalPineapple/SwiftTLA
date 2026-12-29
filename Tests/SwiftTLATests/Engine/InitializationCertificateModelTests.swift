@@ -25,7 +25,7 @@ private enum Verdict: Equatable, CustomStringConvertible {
 }
 
 private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEntry]) throws -> Verdict {
-    var machine = try InitializationCertificate.Machine.makeMachine(
+    var machine = try InitializationCertificate.makeMachine(
         configuration: .init(count: count, declared: declared, entries: entries))
     let bound = machine.configuration.stepBound
     #expect(try machine.runToCompletion(maximumSteps: bound) < bound)
@@ -44,9 +44,9 @@ private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEnt
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(count: Int, declared: Int, _ entries: [PlanEntry]) throws -> String? {
-    let report = try CheckRequest<InitializationCertificate.Machine>(
+    let report = try CheckRequest<InitializationCertificate>(
         "certificate", configuration: .init(count: count, declared: declared, entries: entries),
-        checking: Set(InitializationCertificate.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
+        checking: Set(InitializationCertificate.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
@@ -129,9 +129,9 @@ struct InitializationCertificateModelTests {
 
     @Test("a check rejects a read that names no variable")
     func rejectsMalformedPlans() throws {
-        let scenario = CheckRequest<InitializationCertificate.Machine>(
+        let scenario = CheckRequest<InitializationCertificate>(
             "malformed", configuration: .init(count: 1, declared: 1, entries: [(1, [2], false, true)]),
-            checking: Set(InitializationCertificate.Machine.Property.allCases))
+            checking: Set(InitializationCertificate.Property.allCases))
         #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
     }
 }

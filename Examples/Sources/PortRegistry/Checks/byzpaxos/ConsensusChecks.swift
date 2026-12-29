@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ConsensusChecks {
-    package typealias Run = PortCheck<ConsensusModel.Machine>
+    package typealias Run = PortCheck<ConsensusModel>
 
     package static var published: Run {
         .init("published",

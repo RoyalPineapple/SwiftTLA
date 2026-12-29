@@ -7,7 +7,7 @@ import Testing
 struct ActionDomainTests {
     @Test("Selected record enabledness agrees with dispatch by formal record identity")
     func selectsByFormalRecordIdentity() throws {
-        var machine = try SelectedRecordAction.Machine.makeMachine()
+        var machine = try SelectedRecordAction.makeMachine()
         let allowed = SelectedRecordAction.Packet(count: 1, ready: false)
         let outside = machine.state.query
         #expect(outside != allowed)
@@ -23,7 +23,7 @@ struct ActionDomainTests {
 
     @Test("Deep set operations preserve argument membership, grouping and the following action")
     func dispatchesNestedSetDomain() throws {
-        var machine = try NestedSetActionDomain.Machine.makeMachine(configuration: .init(limit: 3))
+        var machine = try NestedSetActionDomain.makeMachine(configuration: .init(limit: 3))
         #expect(try machine.actionCandidates() == [.select(item: 2), .select(item: 3), .reset])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "item is not one of its @In values")) { try machine.send(.select(item: 1)) }
         try machine.send(.select(item: 2))

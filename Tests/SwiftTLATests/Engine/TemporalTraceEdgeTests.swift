@@ -38,7 +38,7 @@ struct RankedTemporalMoves {
 }
 
 struct TemporalTraceEdgeTests {
-    private typealias Machine = RankedTemporalMoves.Machine
+    private typealias Machine = RankedTemporalMoves
 
     private func search(_ inputs: [Machine.Action]) throws -> LinkedCompositionGraph {
         let composition = try #require(LinkedComposition(composing: RankedTemporalMoves(), inputs: inputs))

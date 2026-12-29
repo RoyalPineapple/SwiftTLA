@@ -19,11 +19,11 @@ struct CrossFileMachineConformanceTests {
         """
         let use = """
         import SwiftTLA
-        func accept<Root: CheckableModel>(_ root: Root.Type) -> Root.Machine.Type { Root.Machine.self }
+        func accept<Root: CheckableModel>(_ root: Root.Type) -> Root.Subject.Type { Root.Subject.self }
         @main struct Client {
             static func main() {
-                let _: Button.Machine.Type = accept(Button.self)
-                let _: Panel.Machine.Type = accept(Panel.self)
+                let _: Button.Type = accept(Button.self)
+                let _: Panel.Subject.Type = accept(Panel.self)
             }
         }
         """
@@ -81,10 +81,10 @@ struct CrossFileMachineConformanceTests {
         import SwiftTLA
 
         func reachedValues() throws -> Set<Int> {
-            let graph = try ReachabilityGraph(initialMachines: CrossFileChoice.Machine.initialMachines(), maximumStates: 4)
+            let graph = try ReachabilityGraph(initialMachines: CrossFileChoice.initialMachines(), maximumStates: 4)
             let reached = Set(graph.transitions.keys.map(\.state.value))
-            var pending = try CrossFileChoice.Machine.initialMachines()
-            var seen: Set<CrossFileChoice.Machine.Snapshot> = []
+            var pending = try CrossFileChoice.initialMachines()
+            var seen: Set<CrossFileChoice.Identity> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
                 pending.append(contentsOf: try machine.successors().filter { $0.machine.state.value <= 2 }.map(\.machine))
@@ -93,11 +93,11 @@ struct CrossFileMachineConformanceTests {
         }
 
         func configuredReachedValues() throws -> Set<Int> {
-            let initial = try CrossFileConfiguredChoice.Machine.initialMachines(configuration: .init(limit: 2))
+            let initial = try CrossFileConfiguredChoice.initialMachines(configuration: .init(limit: 2))
             let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 4)
             let reached = Set(graph.transitions.keys.map(\.state.value))
-            var pending = try CrossFileConfiguredChoice.Machine.initialMachines(configuration: .init(limit: 2))
-            var seen: Set<CrossFileConfiguredChoice.Machine.Snapshot> = []
+            var pending = try CrossFileConfiguredChoice.initialMachines(configuration: .init(limit: 2))
+            var seen: Set<CrossFileConfiguredChoice.Identity> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
                 pending.append(contentsOf: try machine.successors().filter { $0.machine.state.value <= 2 }.map(\.machine))

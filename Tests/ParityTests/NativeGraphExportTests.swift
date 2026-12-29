@@ -27,7 +27,7 @@ struct NativeGraphExportTests {
 
     @Test("native projection preserves the complete two-state labeled cycle")
     func preservesCompleteLabeledCycle() throws {
-        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
+        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.initialMachines(), maximumStates: 2)
         let zero = CanonicalState(bindings: ["value": .integer(0)])
         let one = CanonicalState(bindings: ["value": .integer(1)])
         let expected = try CanonicalGraph(initialStates: [zero], states: [zero, one], edges: [
@@ -40,7 +40,7 @@ struct NativeGraphExportTests {
     @Test("distinct parameterized actions retain their labels when they share a target")
     func retainsParameterizedLabelsForSharedTarget() throws {
         let native = try ReachabilityGraph(
-            initialMachines: SharedTargetParameterizedModel.Machine.initialMachines(), maximumStates: 2)
+            initialMachines: SharedTargetParameterizedModel.initialMachines(), maximumStates: 2)
         let zero = CanonicalState(bindings: ["value": .integer(0)])
         let one = CanonicalState(bindings: ["value": .integer(1)])
         let expected = try CanonicalGraph(initialStates: [zero], states: [zero, one], edges: [
@@ -54,8 +54,8 @@ struct NativeGraphExportTests {
 
     @Test("native export retains all reachability targets and a shortest witness without truncation")
     func exportsPositiveOutcomes() throws {
-        let graph = try ReachabilityGraph(initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3)
-        let native = try NativeModelRun(graph, rendered: checkedFixture(ReachabilityExportModel.Machine.self, in: "NativeGraphExportFixtures.swift"))
+        let graph = try ReachabilityGraph(initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3)
+        let native = try NativeModelRun(graph, rendered: checkedFixture(ReachabilityExportModel.self, in: "NativeGraphExportFixtures.swift"))
         #expect(native.graph.graph.states.count == 3)
         #expect(native.graph.graph.edges.count == 2)
         #expect(native.reachabilityTargets["Positive"]?.count == 2)
@@ -77,8 +77,8 @@ struct NativeGraphExportTests {
 
     @Test("positive reachability requires matching native result coverage")
     func rejectsUnreportedReachability() throws {
-        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
-        let original = try checkedFixture(CyclicExportModel.Machine.self, in: "NativeGraphExportFixtures.swift")
+        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.initialMachines(), maximumStates: 2)
+        let original = try checkedFixture(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift")
         let exported = try NativeModelRun(native, rendered: original)
         let file = projectURL("Tests/ParityTests/NativeGraphExportFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
@@ -97,8 +97,8 @@ struct NativeGraphExportTests {
 
     @Test("native lasso export retains named transitions and their rendered names")
     func retainsNamedCycleTransitions() throws {
-        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
-        let model = try checkedFixture(CyclicExportModel.Machine.self, in: "NativeGraphExportFixtures.swift")
+        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.initialMachines(), maximumStates: 2)
+        let model = try checkedFixture(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift")
         let namedCase = try fixtureCase(testReferencePin(), renderedActions: [
             RenderedAction(sourceName: "advance", arguments: [], renderedName: "ConcreteAdvance")
         ])
@@ -112,8 +112,8 @@ struct NativeGraphExportTests {
 
     @Test("native export retains every property verdict when safety and temporal checks fail together")
     func retainsAllNativeChecks() throws {
-        let rendered = try checkedFixture(FailingExportModel.Machine.self, in: "NativeGraphExportFixtures.swift")
-        for initial in try FailingExportModel.Machine.initialMachines() {
+        let rendered = try checkedFixture(FailingExportModel.self, in: "NativeGraphExportFixtures.swift")
+        for initial in try FailingExportModel.initialMachines() {
             let native = try ReachabilityGraph(initialMachines: [initial], maximumStates: 3)
             let exported = try NativeModelRun(native, rendered: rendered, checkingDeadlock: true)
             let defaultChecks = try NativeModelRun(native, rendered: rendered)
@@ -147,8 +147,8 @@ struct NativeGraphExportTests {
 
     @Test("export requires the native temporal results to cover the resolved declarations")
     func rejectsMismatchedDeclarations() throws {
-        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
-        let other = try checkedFixture(FailingExportModel.Machine.self, in: "NativeGraphExportFixtures.swift")
+        let native = try ReachabilityGraph(initialMachines: CyclicExportModel.initialMachines(), maximumStates: 2)
+        let other = try checkedFixture(FailingExportModel.self, in: "NativeGraphExportFixtures.swift")
         #expect(throws: EvidenceFormatError.self) {
             try NativeModelRun(native, rendered: other)
         }

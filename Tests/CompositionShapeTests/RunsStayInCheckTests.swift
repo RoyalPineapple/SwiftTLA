@@ -50,11 +50,11 @@ final class StepLog<Machine: StateMachine>: Sendable {
 /// `#check`'s graph of one shape, as the confirmation reads it.
 struct CheckedGraph<Machine: StateMachine>: Sendable {
     struct Edge: Hashable, Sendable {
-        let source: Machine.Snapshot
-        let target: Machine.Snapshot
+        let source: Machine.Identity
+        let target: Machine.Identity
     }
 
-    let starts: Set<Machine.Snapshot>
+    let starts: Set<Machine.Identity>
     /// Each edge, with the actions that label it.
     let edges: [Edge: [Machine.Action]]
     /// Every action that labels an edge: what a run tries to send. A send of one that is not an input now is refused.
@@ -70,7 +70,7 @@ struct CheckedGraph<Machine: StateMachine>: Sendable {
     }
 
     /// Why `steps`, a run from `start`, is not a path of the graph; nil when it is.
-    func refuses(_ steps: [CommittedStep<Machine>], from start: Machine.Snapshot, requireTerminal: Bool) -> String? {
+    func refuses(_ steps: [CommittedStep<Machine>], from start: Machine.Identity, requireTerminal: Bool) -> String? {
         guard starts.contains(start) else { return "the run starts outside the check's starts" }
         var at = start
         for (number, step) in steps.enumerated() {
@@ -209,8 +209,8 @@ struct SingleModel: Sendable, CustomTestStringConvertible {
 }
 
 let singleModels: [SingleModel] = [
-    .init("M_NNN") { try M_NNN.Machine.initialMachines() }, .init("M_PNN") { try M_PNN.Machine.initialMachines() }, .init("M_NNN_Q") { try M_NNN_Q.Machine.initialMachines() },
-    .init("M_PNN_Q") { try M_PNN_Q.Machine.initialMachines() }, .init("Bell") { try Bell.Machine.initialMachines() }, .init("Svc") { try Svc.Machine.initialMachines() }
+    .init("M_NNN") { try M_NNN.initialMachines() }, .init("M_PNN") { try M_PNN.initialMachines() }, .init("M_NNN_Q") { try M_NNN_Q.initialMachines() },
+    .init("M_PNN_Q") { try M_PNN_Q.initialMachines() }, .init("Bell") { try Bell.initialMachines() }, .init("Svc") { try Svc.initialMachines() }
 ]
 
 @Suite("A running model takes only steps its check took")

@@ -8,13 +8,13 @@ import Testing
 /// The fixture models specify the expected outcomes of these sampled runs.
 struct SimulationRunOutcomeTests {
     /// Counts 0, 1, 2 and then has no enabled action. Its only property is `EventuallyThree`.
-    private typealias Counter = SampledTemporalViolationModel.Machine
+    private typealias Counter = SampledTemporalViolationModel
 
     private func counter() throws -> [Counter] { [try Counter.makeMachine()] }
 
     @Test("An initial state that breaks an invariant ends the run before any walk")
     func initialViolationEndsTheRun() throws {
-        let initial = try ConstrainedInitialSafetySimulationModel.Machine.initialMachines()
+        let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
         let run = observeSimulation(initial, maximumDepth: 1, traceCount: 3,
             checking: .init(properties: [.OnlyZero], checkDeadlock: false), using: FirstCandidateGenerator())
         // The start at 0 is admitted; the start at 1 breaks `OnlyZero` before its constraint is read.
@@ -26,7 +26,7 @@ struct SimulationRunOutcomeTests {
 
     @Test("A successor that breaks an invariant ends the walk and the run")
     func successorViolationEndsTheRun() throws {
-        let initial = try SimulationDepthCounterModel.Machine.makeMachine()
+        let initial = try SimulationDepthCounterModel.makeMachine()
         let run = observeSimulation([initial], maximumDepth: 2, traceCount: 3,
             checking: .init(properties: [.BeforeThirdState], checkDeadlock: false), using: FirstCandidateGenerator())
         // 0, then 1, then 2, which breaks `BeforeThirdState`.
@@ -113,7 +113,7 @@ struct SimulationRunOutcomeTests {
 
     @Test("An observer that throws on an initial violation ends the run with its error")
     func observerFailureOnAnInitialViolationIsThrown() throws {
-        let initial = try ConstrainedInitialSafetySimulationModel.Machine.initialMachines()
+        let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
         let run = observeSimulation(initial, maximumDepth: 1, traceCount: 1,
             checking: .init(properties: [.OnlyZero], checkDeadlock: false), failingReport: 1,
             using: FirstCandidateGenerator())

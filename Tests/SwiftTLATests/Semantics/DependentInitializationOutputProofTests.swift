@@ -13,22 +13,22 @@ import Testing
 struct DependentInitializationOutputProofTests {
     @Test("Generated initial machines and checked TLA module retain dependent choices")
     func emittedInitialStates() throws {
-        let machines = try DependentInitializationOutputProofModel.Machine.initialMachines()
+        let machines = try DependentInitializationOutputProofModel.initialMachines()
         #expect(Set(machines.map { [$0.state.seed, $0.state.choice] }) == [[0, 0], [1, 0], [1, 1]])
         for seed in [-1, 0, 1, 2] {
             for choice in [-1, 0, 1, 2] {
                 let selected = DependentInitializationOutputProofModel.State(seed: seed, choice: choice)
                 if (seed == 0 && choice == 0) || (seed == 1 && (choice == 0 || choice == 1)) {
-                    #expect(try DependentInitializationOutputProofModel.Machine.makeMachine(selected).state == selected)
+                    #expect(try DependentInitializationOutputProofModel.makeMachine(selected).state == selected)
                 } else {
                     #expect(throws: GeneratedMachineError.invalidInitialState) {
-                        try DependentInitializationOutputProofModel.Machine.makeMachine(selected)
+                        try DependentInitializationOutputProofModel.makeMachine(selected)
                     }
                 }
             }
         }
 
-        let original = try CheckedTurn(machine: DependentInitializationOutputProofModel.Machine.self, in: "DependentInitializationOutputProofFixtures.swift")
+        let original = try CheckedTurn(machine: DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift")
         #expect(original.bundle.tla.contains("choice \\in"))
 
         // Each probe changes how the fixture starts `choice`, so the start can overflow at seed 1.

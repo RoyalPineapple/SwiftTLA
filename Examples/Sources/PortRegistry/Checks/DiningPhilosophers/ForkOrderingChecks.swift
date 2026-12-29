@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ForkOrderingChecks {
-    package typealias Run = PortCheck<ForkOrdering.Machine>
+    package typealias Run = PortCheck<ForkOrdering>
 
     package static let standard = Run("Standard", configuration: .init(seatCount: 5),
         checking: [.TypeOK, .NoDeadlock, .NoLivelock, .NoStarvation])

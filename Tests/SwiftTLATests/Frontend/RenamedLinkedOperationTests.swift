@@ -8,7 +8,7 @@ import enum SwiftTLAGateCore.Gate
 @testable import SwiftTLA
 
 struct RenamedLinkedOperationTests {
-    private typealias Machine = RenamedLinkedOwner.Machine
+    private typealias Machine = RenamedLinkedOwner.Subject
     private static let fixture = testSourceFile("../CheckFixtures/RenamedLinkedOperationFixtures.swift")
 
     @Test func declarationRetainsTheTypedSourceOperationAndNamedContinuation() throws {

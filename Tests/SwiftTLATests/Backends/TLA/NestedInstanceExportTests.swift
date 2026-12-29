@@ -51,7 +51,7 @@ struct NestedInstanceExportTests {
     }
 
     private func program() throws -> any GraphSpecification {
-        let scenario = CheckRequest<NestedInstanceSource.Machine>("outer", checking: [.OuterClaim], deadlock: nil)
+        let scenario = CheckRequest<NestedInstanceSource>("outer", checking: [.OuterClaim], deadlock: nil)
         return try checkedScenario(scenario, in: "../../Sources/UpstreamParity/ValidationModels/NestedInstanceFixtures.swift")
     }
 

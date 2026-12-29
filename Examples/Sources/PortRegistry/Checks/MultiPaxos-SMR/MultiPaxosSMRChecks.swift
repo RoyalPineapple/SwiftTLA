@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum MultiPaxosSMRChecks {
-    package typealias Run = PortCheck<MultiPaxosSMRModel.Machine>
+    package typealias Run = PortCheck<MultiPaxosSMRModel>
 
     package static var small: Run {
         get throws {

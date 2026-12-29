@@ -15,9 +15,9 @@ struct GeneratedStorageAccess {
     }
 }
 
-let generatedMachine = try GeneratedStorageAccess.Machine.makeMachine()
+let generatedMachine = try GeneratedStorageAccess.makeMachine()
 _ = generatedMachine._value
 
-func inspect(_ actor: GeneratedStorageAccess.Machine.Actor) async {
+func inspect(_ actor: GeneratedStorageAccess.Actor) async {
     _ = await actor.machine
 }

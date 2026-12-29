@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum HourClock2Checks {
-    package typealias Run = PortCheck<HourClock2Model.Machine>
+    package typealias Run = PortCheck<HourClock2Model>
 
     package static let apUpstream = Run("apUpstream",
         label: "AP Upstream",

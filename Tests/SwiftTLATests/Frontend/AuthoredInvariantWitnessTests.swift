@@ -10,7 +10,7 @@ import Testing
 struct AuthoredInvariantWitnessTests {
     @Test("An invariant witness identifies its declaration and the failing sibling arm with its argument")
     func locatesFailedInvariantAndReachedArm() throws {
-        typealias Machine = InvariantSourceModel.Machine
+        typealias Machine = InvariantSourceModel
         let initial = try Machine.makeMachine()
         var safe = initial
         try safe.step(.choose(selection: 1))
@@ -50,7 +50,7 @@ struct AuthoredInvariantWitnessTests {
         let movedBundle = try exported("\n\n" + source)
         #expect(originalBundle.tla == movedBundle.tla)
         #expect(originalBundle.configuration == movedBundle.configuration)
-        let range = try #require(InvariantSourceModel.Machine.authoredInvariantLocations[.Safe])
+        let range = try #require(InvariantSourceModel.authoredInvariantLocations[.Safe])
         #expect(try text(at: range, in: source)
             == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
         let path = String(reflecting: range.file)

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum PublishedVoteProofChecks {
-    package typealias Run = PortCheck<PublishedVoteProofModel.Machine>
+    package typealias Run = PortCheck<PublishedVoteProofModel>
 
     package static var published: Run {
         get throws {

@@ -9,7 +9,7 @@ struct MixedStepCompositionTests {
     func composesIndependentAndAlgorithmSteps() throws {
         let scenario = try #require(MixedStepComposition.scenarios().first)
         let initial = try #require(scenario.initialMachines().first)
-        let advance = MixedStepComposition.Machine.Action.advance(process: .only)
+        let advance = MixedStepComposition.Action.advance(process: .only)
         #expect(try initial.enabledActions() == [advance])
         let advanced = try #require(try initial.successors(for: advance).first)
         #expect(advanced.state.value == 1)

@@ -7,7 +7,7 @@ import Testing
 struct StructStateComparisonTests {
     @Test("a small model, a model with outputs and the largest single engine model")
     func compare() throws {
-        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), expect: (121, 240),
+        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.makeMachine(), expect: (121, 240),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
         // Three states in a cycle, two promises: one strong, one weak.
         // The holder now supplies the graph and each group. Exercise all eight subsets of these same three states.
@@ -17,7 +17,7 @@ struct StructStateComparisonTests {
                                    enabled: [true, true, false, true, true, false]))
         try measure("GroupJudge", judge, inputs: Set<Int>.all(subsetsOf: 1..<4).map { .judge(group: $0) },
                     expect: (1, 8))
-        let driver = try ExplorationControlSelfCheck.Machine.makeMachine(configuration: .init(budget: 3))
+        let driver = try ExplorationControlSelfCheck.Subject.makeMachine(configuration: .init(budget: 3))
         try row("ExplorationControlSelfCheck", driver, expect: (136, 173),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
     }

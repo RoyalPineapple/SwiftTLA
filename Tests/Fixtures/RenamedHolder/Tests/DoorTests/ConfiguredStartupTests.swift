@@ -7,7 +7,7 @@ import Testing
     let parameters = Stockroom.Configuration(
         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 1, 2],
         receiver: .init(initial: 5), inbox: .init(capacity: 1), outbox: .init(capacity: 2))
-    let machines = try Stockroom.Machine.initialMachines(configuration: parameters)
+    let machines = try Stockroom.Subject.initialMachines(configuration: parameters)
     try #require(machines.count == 1)
     let machine = try #require(machines.first)
     var room = try machine._systemModelForStep()
@@ -20,7 +20,7 @@ import Testing
     let smaller = Stockroom.Configuration(
         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 1, 2],
         receiver: .init(initial: 5), inbox: .init(capacity: 1), outbox: .init(capacity: 1))
-    let other = try #require(Stockroom.Machine.initialMachines(configuration: smaller).first)
+    let other = try #require(Stockroom.Subject.initialMachines(configuration: smaller).first)
     let otherRoom = try other._systemModelForStep()
     #expect(room.structuralIdentity != otherRoom.structuralIdentity)
     #expect(!machine.hasSameConfiguration(as: other))
@@ -47,8 +47,8 @@ func configuredDeliveryUsesTheOutbox(_ outbox: Int) throws {
     let reserve = ReserveRoom.Configuration(
         offers: [.take(amount: 1)], tickets: [1],
         receiver: .init(initial: 9), inbox: .init(capacity: inbox), outbox: .init(capacity: outbox))
-    let starts = try Stockroom.Machine.initialMachines(configuration: primary)
-    let backups = try ReserveRoom.Machine.initialMachines(configuration: reserve)
+    let starts = try Stockroom.Subject.initialMachines(configuration: primary)
+    let backups = try ReserveRoom.Subject.initialMachines(configuration: reserve)
     try #require(starts.count == 1 && backups.count == 1)
     var first = try #require(starts.first)
     var second = try #require(backups.first)
@@ -112,6 +112,6 @@ func configuredDeliveryUsesTheOutbox(_ outbox: Int) throws {
     let old = Exchange.Configuration(request: request)
     let explicit = Exchange.Configuration(request: request, receiver: .init())
     #expect(old == explicit)
-    let started = try #require(Exchange.Machine.initialMachines(configuration: old).first)
+    let started = try #require(Exchange.Subject.initialMachines(configuration: old).first)
     #expect(try started._systemModelForStep().receiver.calls == 0)
 }

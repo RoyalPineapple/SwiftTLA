@@ -11,8 +11,8 @@ struct NestedActorConcurrencyTests {
     @Test("Nested actor matches generated-machine execution")
     func nestedActorMatchesGeneratedMachineExecution() async throws {
         let actorLabel: NestedComposedCounter.Action = .advance
-        var machine = try NestedComposedCounter.Machine.makeMachine()
-        let actor = try await NestedComposedCounter.Machine.Actor()
+        var machine = try NestedComposedCounter.makeMachine()
+        let actor = try await NestedComposedCounter.Actor()
 
         let expectedBefore = machine.state
         #expect(actorLabel == .advance)
@@ -30,7 +30,7 @@ struct NestedActorConcurrencyTests {
 
     @Test("Nested actor commits overlapping executions without stale write-back")
     func nestedActorExecutesOverlappingTransitionsAtomically() async throws {
-        let actor = try await NestedComposedCounter.Machine.Actor()
+        let actor = try await NestedComposedCounter.Actor()
         async let first: Void = actor.send(.advance)
         async let second: Void = actor.send(.advance)
         _ = try await (first, second)

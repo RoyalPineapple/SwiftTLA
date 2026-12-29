@@ -6,8 +6,8 @@ import Testing
 struct SimulationCheckingTests {
     @Test("Simulation never treats a depth cutoff as success")
     func checksEachBehaviorLevel() throws {
-        let initial = try SimulationDepthCounterModel.Machine.makeMachine()
-        let checking = ModelChecks<SimulationDepthCounterModel.Machine.Property>(
+        let initial = try SimulationDepthCounterModel.makeMachine()
+        let checking = ModelChecks<SimulationDepthCounterModel.Property>(
             properties: [.BeforeThirdState], checkDeadlock: false)
         var generator = SystemRandomNumberGenerator()
 
@@ -33,7 +33,7 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks every successor of its chosen action before sampling")
     func checksUnchosenCandidate() throws {
-        let initial = try CandidateSafetySimulationModel.Machine.makeMachine()
+        let initial = try CandidateSafetySimulationModel.makeMachine()
         let candidates = try initial.successors(for: .choose)
         #expect(Set(candidates.map { $0.state.value }) == [0, 1])
         var generator = LastCandidateGenerator()
@@ -47,7 +47,7 @@ struct SimulationCheckingTests {
         #expect(witness.violations == [.invariant(.NonZero)])
         #expect(witness.trace.map { $0.state.state.value } == [2, 0])
 
-        let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel.Machine.Snapshot,
+        let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel.Identity,
             CandidateSafetySimulationModel.Action>] = [
                 (name: "choose", isStrong: false, matches: { _ in true },
                  changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })
@@ -66,7 +66,7 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks initial invariants before excluding constrained states")
     func checksConstrainedInitialCandidate() throws {
-        let initial = try ConstrainedInitialSafetySimulationModel.Machine.initialMachines()
+        let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
         #expect(initial.map { $0.state.value } == [0, 1])
         var selectedIndex = FirstCandidateGenerator()
         #expect(Int.random(in: 0..<initial.count, using: &selectedIndex) == 0)
@@ -82,7 +82,7 @@ struct SimulationCheckingTests {
         #expect(witness.trace.map { $0.state.state.value } == [1])
 
         // The same simulation limits can describe walks from every start or from one sampled start.
-        typealias Machine = ConstrainedInitialSafetySimulationModel.Machine
+        typealias Machine = ConstrainedInitialSafetySimulationModel
         let mode = ValidationCheckingMode.simulation(traces: 3, maximumDepth: 1)
         let configured = CheckRequest<Machine>("configured", checking: [.OnlyZero], deadlock: nil, checkingMode: mode)
         let sampled = CheckRequest<Machine>("sampled", checking: [.OnlyZero], deadlock: nil, checkingMode: mode,
@@ -104,8 +104,8 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks later traces before reporting inconclusive")
     func checksRequestedTraceCount() throws {
-        let initial = try LaterTraceSafetySimulationModel.Machine.initialMachines()
-        let checking = ModelChecks<LaterTraceSafetySimulationModel.Machine.Property>(
+        let initial = try LaterTraceSafetySimulationModel.initialMachines()
+        let checking = ModelChecks<LaterTraceSafetySimulationModel.Property>(
             properties: [.NonNegative], checkDeadlock: false)
         var firstOnly = LaterTraceCandidateGenerator()
         let one = try MachineSimulator.run(initialMachines: initial, maximumDepth: 2,
@@ -197,7 +197,7 @@ struct SimulationCheckingTests {
         #expect(Set(retained.transitions.keys.map { $0.state.value }) == [0])
         #expect(retained.temporalResults[.EventuallyOne]?.status == .vacuous)
 
-        let exhaustive = CheckRequest<SampledFairTemporalModel.Machine>(scenario.name,
+        let exhaustive = CheckRequest<SampledFairTemporalModel>(scenario.name,
             label: scenario.displayName, checking: [.EventuallyOne], deadlock: scenario.deadlockExpectation,
             checkingMode: .exhaustive, behavior: scenario.behavior)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

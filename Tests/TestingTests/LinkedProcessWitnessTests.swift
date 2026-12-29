@@ -7,8 +7,8 @@ struct LinkedProcessWitnessTests {
     @Test func ownedCopiesCannotAwaitThroughAProcedureOrForwardedLink() {
         let refusal = SystemMachineError.copiesNotBuilt("checkouts",
             "owned copies whose process awaits an answer on a link their holder gives them")
-        #expect(throws: refusal) { _ = try ProcedureCheckoutCopies.Machine.initialMachines(copies: ["checkouts": 2]) }
-        #expect(throws: refusal) { _ = try ForwardingCheckoutCopies.Machine.initialMachines(copies: ["checkouts": 2]) }
+        #expect(throws: refusal) { _ = try ProcedureCheckoutCopies.Subject.initialMachines(copies: ["checkouts": 2]) }
+        #expect(throws: refusal) { _ = try ForwardingCheckoutCopies.Subject.initialMachines(copies: ["checkouts": 2]) }
     }
 
     @Test func aProcedureUsesTheDeliveredResult() async throws {
@@ -27,7 +27,7 @@ struct LinkedProcessWitnessTests {
         let report = try await #check(UnusedLinkedWitnessStore.self)
         #expect(report.claims["atomicCompletion"] == .held)
         #expect(report.claims["complete"] == .reached)
-        #expect(UnusedLinkedWitnessStore.Machine.capacities.count == 3)
+        #expect(UnusedLinkedWitnessStore.Subject.capacities.count == 3)
         let witness = try #require(report.witnesses["complete"])
         let deliveries = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
         #expect(deliveries.count == 2)

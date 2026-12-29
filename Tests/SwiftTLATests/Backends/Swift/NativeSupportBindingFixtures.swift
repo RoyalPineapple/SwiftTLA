@@ -19,12 +19,12 @@ private extension SwiftTLA._NativeMachineOperations {
     static func add(_ lhs: Swift.Int, _ rhs: Swift.Int) throws -> Swift.Int { -2 }
 }
 
-private extension NativeSupportBindingModel.Machine {
+private extension NativeSupportBindingModel {
     static func _initialStates(_selectedInitial: State?) throws -> [Snapshot] { [] }
     static func _initialStates() throws -> [Snapshot] { [] }
 }
 
-private extension ArraySlice where Element == NativeSupportBindingModel.Machine.Snapshot {
+private extension ArraySlice where Element == NativeSupportBindingModel.Identity {
     mutating func popFirst() -> Element? { nil }
 }
 
@@ -34,7 +34,7 @@ private func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
     _ outcomes: [Source], _ transform: (Source) -> Result
 ) -> [Result] { [] }
 
-private extension Array where Element == NativeSupportBindingModel.Machine.Snapshot {
+private extension Array where Element == NativeSupportBindingModel.Identity {
     func map<Result>(_ transform: (Element) throws -> Result) rethrows -> [Result] { [] }
 
     mutating func append(_ element: Element) {}
@@ -42,14 +42,14 @@ private extension Array where Element == NativeSupportBindingModel.Machine.Snaps
 
 private extension Array {
     mutating func append(_ element: Element) {
-        guard !(element is NativeSupportBindingModel.Machine.Snapshot) else { return }
+        guard !(element is NativeSupportBindingModel.Identity) else { return }
         self += [element]
     }
 }
 
 private extension Array where Element: Sendable {
     mutating func append(_ element: Element) {
-        guard !(element is NativeSupportBindingModel.Machine.Snapshot) else { return }
+        guard !(element is NativeSupportBindingModel.Identity) else { return }
         self += [element]
     }
 }

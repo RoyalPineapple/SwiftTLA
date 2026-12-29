@@ -8,32 +8,32 @@ import Testing
 struct UnevenSendTests {
     /// Room checked per send would give 11: a quiet press while the ring waits.
     @Test func quietPressWaitsForRoom() throws {
-        let graph = try CompiledShape(UnevenDesk.Machine.self, "UnevenDesk").graph(nil)
+        let graph = try CompiledShape(UnevenDesk.Subject.self, "UnevenDesk").graph(nil)
         #expect(graph.states.count == 10)
         #expect(graph.edgeCount == 9)
     }
 
     /// A send through `self.$bell` is counted like one through `$bell`.
     @Test func sendThroughSelfIsCounted() throws {
-        let graph = try CompiledShape(SelfSendDesk.Machine.self, "SelfSendDesk").graph(nil)
+        let graph = try CompiledShape(SelfSendDesk.Subject.self, "SelfSendDesk").graph(nil)
         #expect(graph.states.count == 9)
     }
 
     /// The action is counted, not the helper that shares its name.
     @Test func actionIsCountedNotItsNamesake() throws {
-        let graph = try CompiledShape(ShadowedStepDesk.Machine.self, "ShadowedStepDesk").graph(nil)
+        let graph = try CompiledShape(ShadowedStepDesk.Subject.self, "ShadowedStepDesk").graph(nil)
         #expect(graph.states.count == 9)
     }
 
     /// The action is found when its attribute names its module.
     @Test func actionWithModuleAttributeIsCounted() throws {
-        let graph = try CompiledShape(ModuleAttributeDesk.Machine.self, "ModuleAttributeDesk").graph(nil)
+        let graph = try CompiledShape(ModuleAttributeDesk.Subject.self, "ModuleAttributeDesk").graph(nil)
         #expect(graph.states.count == 9)
     }
 
     /// The action is found when its name is in backticks.
     @Test func actionInBackticksIsCounted() throws {
-        let graph = try CompiledShape(BacktickStepDesk.Machine.self, "BacktickStepDesk").graph(nil)
+        let graph = try CompiledShape(BacktickStepDesk.Subject.self, "BacktickStepDesk").graph(nil)
         #expect(graph.states.count == 9)
     }
 }

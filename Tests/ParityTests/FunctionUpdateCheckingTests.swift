@@ -15,7 +15,7 @@ struct FunctionUpdateCheckingTests {
         let secondDone: Phases = [.first: .initial, .second: .done]
         let bothDone: Phases = [.first: .done, .second: .done]
 
-        let machine = try FunctionUpdateMachine.Machine.makeMachine()
+        let machine = try FunctionUpdateMachine.makeMachine()
         #expect(machine.state.phases == .init(uniqueKeysWithValues: initial.map { ($0.key, $0.value) }))
         #expect(try machine.successors(for: .advance(process: .first)).map(\.state.phases) == [.init(uniqueKeysWithValues: firstDone.map { ($0.key, $0.value) })])
         #expect(try machine.successors(for: .advance(process: .second)).map(\.state.phases) == [.init(uniqueKeysWithValues: secondDone.map { ($0.key, $0.value) })])

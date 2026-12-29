@@ -82,7 +82,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A turn that reads a service's answer is a step even when it changes nothing: the process asks again")
     func pollAsksAgain() async throws {
         let probe = ReadySecondTime()
-        let actor = try await ServicePoll.Machine.Actor(services: probe)
+        let actor = try await ServicePoll.Actor(services: probe)
         // The gateway answers on its own task: wait for it by time, not by a count of yields, which a busy machine
         // running other tests in parallel can use up first.
         let deadline = ContinuousClock.now + .seconds(30)
@@ -94,7 +94,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A fair probe can answer false forever")
     func serviceReplyMayChangeNothing() async throws {
         let report = try await #check(ServicePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
-        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll.Machine.makeMachine(),
+        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll.makeMachine(),
                                             property: .eventuallyMarked)
         #expect(replies.map(\.values) == [[.bool(false)]])
     }
@@ -102,7 +102,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A repeating false answer is neither success with true nor a typed failure")
     func throwingServiceReplyMayChangeNothing() async throws {
         let report = try await #check(ThrowingPoll.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
-        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll.Machine.makeMachine(),
+        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll.makeMachine(),
                                             property: .eventuallyDone)
         // The first choice selects the nonthrowing arm. The second selects false.
         #expect(replies.map(\.values) == [[.bool(false), .bool(false)]])

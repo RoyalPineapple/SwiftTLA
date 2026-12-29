@@ -10,7 +10,7 @@ import SwiftSyntax
 struct GeneratedDuplicateSuccessorTests {
     @Test("a generated machine coalesces identical successors for one action")
     func generatedMachineSendsOneSemanticTransition() throws {
-        var machine = try GeneratedDuplicateSuccessor.Machine.makeMachine()
+        var machine = try GeneratedDuplicateSuccessor.makeMachine()
 
         let transitionBefore = machine.state
         try machine.step(.choose)
@@ -18,14 +18,14 @@ struct GeneratedDuplicateSuccessorTests {
         #expect(transitionBefore.selected == 0)
         #expect(machine.state.selected == 1)
 
-        let initial = try GeneratedDuplicateSuccessor.Machine.makeMachine()
-        var raw: [GeneratedDuplicateSuccessor.Machine.Snapshot] = []
+        let initial = try GeneratedDuplicateSuccessor.makeMachine()
+        var raw: [GeneratedDuplicateSuccessor.Identity] = []
         try initial.visitOutcomes(for: nil) { outcome in
             if case .step(let move) = outcome { raw.append(move.successor.snapshot) }
             return true
         }
         let listed = try initial.successors()
-        var visited: [GeneratedDuplicateSuccessor.Machine.Snapshot] = []
+        var visited: [GeneratedDuplicateSuccessor.Identity] = []
         let found = try initial.visitSuccessors { _, successor in
             visited.append(successor.snapshot)
             return true

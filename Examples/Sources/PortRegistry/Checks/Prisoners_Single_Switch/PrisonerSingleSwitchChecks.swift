@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum PrisonerSingleSwitchChecks {
-    package typealias Run = PortCheck<PrisonerSingleSwitchModel.Machine>
+    package typealias Run = PortCheck<PrisonerSingleSwitchModel>
 
     private static let group: Set<PrisonerSingleSwitchModel.Prisoner> = [.alice, .bob, .eve]
     package static let prisonerValidation = run("prisonerValidation", label: "Prisoner", prisoners: group, unknownLight: false)

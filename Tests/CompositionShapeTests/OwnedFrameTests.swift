@@ -3,7 +3,7 @@ import Testing
 
 struct FamilyCounterProjectionTests {
     @Test func anOwnedFamilyUsesTheCheckedLoopFieldAndPreservesBothCounters() throws {
-        func reader(_ machine: FamilyCounterHolder.Machine) throws -> TLARecord {
+        func reader(_ machine: FamilyCounterHolder.Subject) throws -> TLARecord {
             guard case .record(let state) = try machine.exportedRecord(),
                   case .record(let nested)? = state.value(named: "reader") else {
                 throw SystemMachineError.memberMismatch
@@ -13,7 +13,7 @@ struct FamilyCounterProjectionTests {
             #expect(nested.value(named: "position") == .function([.int(0): .string("add"), .int(1): .string("add")]))
             return nested
         }
-        let start = try FamilyCounterHolder.Machine.makeMachine()
+        let start = try FamilyCounterHolder.Subject.makeMachine()
         let initial = try reader(start)
         #expect(initial.value(named: "round") == .function([.int(0): .int(1), .int(1): .int(1)]))
         let moves = try start.successors()
@@ -36,8 +36,8 @@ struct OwnedFrameTests {
     }
 
     @Test func embeddedOwnFieldsUseTheExportedNamesAndSavedValue() throws {
-        var machine = try EmbeddedFrameHolder.Machine.makeMachine()
-        func check(_ state: EmbeddedFrameHolder.Machine, position: String, saved: TLAValue) throws {
+        var machine = try EmbeddedFrameHolder.Subject.makeMachine()
+        func check(_ state: EmbeddedFrameHolder.Subject, position: String, saved: TLAValue) throws {
             guard case .record(let root) = try state.exportedRecord(),
                   case .record(let reader)? = root.value(named: "reader"),
                   case .record(let marker)? = reader.value(named: "marker") else {
@@ -75,7 +75,7 @@ struct OwnedFrameTests {
 
     @Test func aProcedureKeepsItsArgumentAcrossAnOwnedTurn() throws {
         #expect(OwnedFrameHolder._holdsTurnState)
-        var machine = try OwnedFrameHolder.Machine.makeMachine()
+        var machine = try OwnedFrameHolder.Subject.makeMachine()
         let start = try machine._systemModel()
         try machine.send(.acknowledge)
         let model = try machine._systemModel()
@@ -86,13 +86,13 @@ struct OwnedFrameTests {
     }
 
     @Test func equalFieldsKeepDistinctSavedReadsUntilTheyResume() throws {
-        func advance(_ machine: OwnedFrameHolder.Machine) throws -> OwnedFrameHolder.Machine {
+        func advance(_ machine: OwnedFrameHolder.Subject) throws -> OwnedFrameHolder.Subject {
             let moves = try machine.successors()
             try #require(moves.count == 1)
             return moves[0].machine
         }
 
-        let start = try OwnedFrameHolder.Machine.makeMachine()
+        let start = try OwnedFrameHolder.Subject.makeMachine()
         var other = try start._systemModel()
         other.seedForFrameTest(3)
         let starts = [start, try start._systemStored(other)]
@@ -133,7 +133,7 @@ struct OwnedFrameTests {
         #expect(left.reader.position == right.reader.position)
         #expect(Set([left.reader.structuralIdentity, right.reader.structuralIdentity]).count == 2)
         #expect(Set([left.structuralIdentity, right.structuralIdentity]).count == 2)
-        let reads = try [left, right].map { try _heldFormal(OwnedFrameReader.Machine.self, $0.reader) }
+        let reads = try [left, right].map { try _heldFormal(OwnedFrameReader.self, $0.reader) }
         #expect(reads[0] != reads[1])
 
         // Resuming one copy cannot write the saved local or position of the other.
@@ -153,11 +153,11 @@ struct OwnedFrameTests {
         var reader = OwnedFrameCounter()
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         func projection(_ reader: OwnedFrameCounter) throws -> TLAStateProjection {
-            try _heldFormal(OwnedFrameCounter.Machine.self, reader)
+            try _heldFormal(OwnedFrameCounter.self, reader)
         }
         let start = try projection(reader)
         #expect(start.value(for: stack) == .tuple([]))
-        let entered = try OwnedFrameCounter.Machine._authoredTurn(1, on: &reader)
+        let entered = try OwnedFrameCounter._authoredTurn(1, on: &reader)
         try #require(entered == true)
         let waiting = try projection(reader)
         guard case .tuple(let frames)? = waiting.value(for: stack) else {
@@ -177,11 +177,11 @@ struct OwnedFrameTests {
         let applied = reader._apply(.setOffset(offset: 1))
         try #require(applied)
         #expect(try projection(reader).value(for: stack) == waiting.value(for: stack))
-        let wrote = try OwnedFrameCounter.Machine._authoredTurn(2, on: &reader)
+        let wrote = try OwnedFrameCounter._authoredTurn(2, on: &reader)
         try #require(wrote == true)
         #expect(reader.recorded == 8)
         #expect(try projection(reader).value(for: stack) == .tuple([]))
-        let recorded = try OwnedFrameCounter.Machine._authoredTurn(3, on: &reader)
+        let recorded = try OwnedFrameCounter._authoredTurn(3, on: &reader)
         try #require(recorded == true)
         #expect(reader.recorded == 9)
     }

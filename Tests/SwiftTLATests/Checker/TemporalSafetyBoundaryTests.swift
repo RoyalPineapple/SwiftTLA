@@ -6,7 +6,7 @@ import UpstreamParity
 struct TemporalSafetyBoundaryTests {
     @Test("State and action invariants retain the excluded edge without adding it to the native graph")
     func reportsConcreteExcludedArrival() throws {
-        typealias Machine = TemporalSafetyAtBoundary.Machine
+        typealias Machine = TemporalSafetyAtBoundary
         let first = try Machine.makeMachine()
         let properties: Set<Machine.Property> = [.BoundedState, .BoundedStep]
         let report = try first.checkReport(properties: properties, checkDeadlock: false, maximumStates: 5)
@@ -48,7 +48,7 @@ struct TemporalSafetyBoundaryTests {
 
     @Test("An already observed temporal safety failure survives a later stop", arguments: [false, true])
     func earlierProbeSurvivesStop(stopsOnInvariant: Bool) throws {
-        typealias Machine = BoundaryProbeBeforeStop.Machine
+        typealias Machine = BoundaryProbeBeforeStop
         let initial = try Machine.makeMachine()
         let properties: Set<Machine.Property> = stopsOnInvariant ? [.BoundarySafe, .NoTwo] : [.BoundarySafe]
         let report = try initial.checkReport(properties: properties, checkDeadlock: false, maximumStates: 1)
@@ -62,7 +62,7 @@ struct TemporalSafetyBoundaryTests {
     @Test("Pinned TLC checks state and action invariance on the excluded arrival", .enabled(if: pinnedTLCIsInstalled),
           arguments: ["BoundedState", "BoundedStep"])
     func configuredTLCBoundarySafety(property: String) throws {
-        typealias Machine = TemporalSafetyAtBoundary.Machine
+        typealias Machine = TemporalSafetyAtBoundary
         let scenario = CheckRequest<Machine>("temporalSafetyBoundary", checking: [.BoundedState, .BoundedStep], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let bundle = try rendered.tlaBundle(checking: [property], checkDeadlock: false)
@@ -75,7 +75,7 @@ struct TemporalSafetyBoundaryTests {
 
     @Test("Both exhaustive clients retain a concrete temporal violation with no projected graph")
     func excludedOnlyStart() throws {
-        typealias Machine = ExcludedInitialClaim.Machine
+        typealias Machine = ExcludedInitialClaim
         let scenario = CheckRequest<Machine>("excludedInitial", checking: [.AlwaysSafe], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let plain = try NativeValidationRunner.check(scenario: scenario, rendered: rendered, maximumStates: 3)

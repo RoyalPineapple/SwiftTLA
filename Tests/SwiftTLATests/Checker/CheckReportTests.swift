@@ -5,7 +5,7 @@ import UpstreamParity
 struct CheckReportTests {
     @Test("An exhausted search without requirements makes no claim")
     func emptySelection() throws {
-        let report = try SearchAgreementDiamond.Machine.makeMachine()
+        let report = try SearchAgreementDiamond.makeMachine()
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 10)
         guard case .exhausted = report.outcome else {
             Issue.record("\(report)")
@@ -20,7 +20,7 @@ struct CheckReportTests {
 
     @Test("A state-limit report keeps the actual behavior and supplied starts")
     func incompleteScope() throws {
-        let scenario = CheckRequest<ReachabilityCounter.Machine>("bounded",
+        let scenario = CheckRequest<ReachabilityCounter>("bounded",
             configuration: .init(target: 3, exploredThrough: 2), checking: [.Target], deadlock: nil, behavior: .initialAndNext)
         let report = try scenario.checkReport(maximumStates: 1)
         guard case .incomplete = report.outcome else {
@@ -37,7 +37,7 @@ struct CheckReportTests {
 
     @Test("An interrupted direct check retains the machine's actual default fairness")
     func incompleteDefaultFairness() throws {
-        let initial = try #require(try WaitingLockModel.Machine.initialMachines().first)
+        let initial = try #require(try WaitingLockModel.initialMachines().first)
         let report = try initial.checkReport(properties: [.eventuallyOwns], checkDeadlock: false, maximumStates: 1)
         guard case .incomplete = report.outcome else {
             Issue.record("\(report)")
@@ -51,7 +51,7 @@ struct CheckReportTests {
 
     @Test("A named VIEW retains its authored name before traversal passes initial admission")
     func namedViewDuringInitialAdmission() throws {
-        let scenario = CheckRequest<TupleViewAdmissionModel.Machine>("namedView", checking: [],
+        let scenario = CheckRequest<TupleViewAdmissionModel>("namedView", checking: [],
             deadlock: nil, view: "evaluated")
         let report = try scenario.checkReport(maximumStates: 1)
         #expect(report.selectedViewName == "evaluated")
@@ -66,7 +66,7 @@ struct CheckReportTests {
 
     @Test("A reached boundary match counts the evaluated state-constraint rejection")
     func reportsStateConstraintRejections() throws {
-        let scenario = CheckRequest<ReachabilityCounter.Machine>("boundary",
+        let scenario = CheckRequest<ReachabilityCounter>("boundary",
             configuration: .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 2)
         #expect(report.context.hasStateConstraint == true)
@@ -106,7 +106,7 @@ struct CheckReportTests {
 
     @Test("An unreachable observation and an unmet reachability requirement have distinct summaries")
     func goalIntent() throws {
-        typealias Machine = ReachabilityCounter.Machine
+        typealias Machine = ReachabilityCounter
         let configuration = ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
         let standard = try Machine.makeMachine(configuration: configuration)
             .checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
@@ -147,7 +147,7 @@ struct CheckReportTests {
 
     @Test("An observed goal survives a state limit or a later safety counterexample", arguments: [1, 2])
     func reachedGoalSurvivesEarlyStop(maximumStates: Int) throws {
-        typealias Machine = SearchAgreementLimitBeforeViolation.Machine
+        typealias Machine = SearchAgreementLimitBeforeViolation
         let scenario = CheckRequest<Machine>("firstSuccessorShouldBeUnreachable",
             checking: [.Never], expectingViolations: [.FirstSuccessor, .BelowTwo], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: maximumStates)
@@ -182,7 +182,7 @@ struct CheckReportTests {
 
     @Test("An interrupted goal trace follows actual discoveries to the first matched arrival")
     func interruptedGoalDiscoveryPath() throws {
-        typealias Machine = ReachabilityCounter.Machine
+        typealias Machine = ReachabilityCounter
         let configuration = ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
         var machine = try Machine.makeMachine(configuration: configuration)
         let report = try machine.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 2)
@@ -224,7 +224,7 @@ struct CheckReportTests {
 
     @Test("A refinement failure can coexist with an exhausted search")
     func refinementRequirement() throws {
-        typealias Machine = RefinementScenarioCounter.Machine
+        typealias Machine = RefinementScenarioCounter
         let report = try Machine.makeMachine(configuration: .init(stride: 2))
             .checkReport(properties: [.UnitSteps], checkDeadlock: false, maximumStates: 10)
         guard case .exhausted(let graph) = report.outcome else {
@@ -239,7 +239,7 @@ struct CheckReportTests {
 
     @Test("A selected expected deadlock is met by a decisive deadlock")
     func deadlockExpectation() throws {
-        typealias Machine = RefinementScenarioCounter.Machine
+        typealias Machine = RefinementScenarioCounter
         let scenario = CheckRequest<Machine>("expectedDeadlock", configuration: .init(stride: 1),
             checking: [], deadlock: .violated)
         let expected = try scenario.checkReport(maximumStates: 10)

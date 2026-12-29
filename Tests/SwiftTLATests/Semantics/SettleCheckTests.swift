@@ -21,17 +21,17 @@ struct SettleCheckTests {
 
     @Test("A process that finishes with an output settles after its final turn")
     func finalOutputIsDeliveredOnce() throws {
-        let start = try Kettle.Machine.makeMachine()
-        guard case .settles(let longest) = try Kettle.Machine._checkSettling(from: [start], maximumStates: 3)
+        let start = try Kettle.makeMachine()
+        guard case .settles(let longest) = try Kettle._checkSettling(from: [start], maximumStates: 3)
         else { Issue.record("The finished kettle did not settle"); return }
         #expect(longest == 1)
     }
 
     @Test("An unfinished turn can keep sending the same output with no state change")
     func repeatedOutputKeepsRunning() throws {
-        let start = try RepeatingSignal.Machine.makeMachine()
+        let start = try RepeatingSignal.makeMachine()
         guard case .runsForever(let path, let cycleStart) =
-                try RepeatingSignal.Machine._checkSettling(from: [start], maximumStates: 3)
+                try RepeatingSignal._checkSettling(from: [start], maximumStates: 3)
         else { Issue.record("The repeating signal settled"); return }
         #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
         #expect(path.count - cycleStart == 2)
@@ -53,22 +53,22 @@ struct SettleCheckTests {
 
     @Test("The settling lasso keeps both fair turns that have the same endpoints")
     func parallelTurns() throws {
-        let start = try ParallelTurns.Machine.makeMachine()
+        let start = try ParallelTurns.makeMachine()
         guard case .runsForever(let path, let cycleStart) =
-                try ParallelTurns.Machine._checkSettling(from: [start], maximumStates: 3)
+                try ParallelTurns._checkSettling(from: [start], maximumStates: 3)
         else { Issue.record("ParallelTurns settled"); return }
         let taken = path.dropFirst(cycleStart + 1).compactMap(\.action)
         #expect(Set(taken).count == 2)
         #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
-        guard case .stateLimitReached = try ParallelTurns.Machine._checkSettling(from: [start], maximumStates: 2)
+        guard case .stateLimitReached = try ParallelTurns._checkSettling(from: [start], maximumStates: 2)
         else { Issue.record("settling passed its state budget"); return }
     }
 
     @Test("Inside steps that repeat for ever after an input give the cycle, from a start back to its first state")
     func pumpRunsForever() throws {
-        let start = try RunawayCounter.Machine.makeMachine()
+        let start = try RunawayCounter.makeMachine()
         guard case .runsForever(let path, let cycleStart) =
-                try RunawayCounter.Machine._checkSettling(from: [start], maximumStates: 100)
+                try RunawayCounter._checkSettling(from: [start], maximumStates: 100)
         else { Issue.record("RunawayCounter settled"); return }
         #expect(path.first?.action == nil)
         #expect(path.count - 1 - cycleStart == 3)
@@ -78,15 +78,15 @@ struct SettleCheckTests {
 
     @Test("A model with no input is left alone, though its process runs for ever")
     func spinnerTakesNoInput() throws {
-        let start = try Spinner.Machine.makeMachine()
-        guard case .takesNoInput = try Spinner.Machine._checkSettling(from: [start], maximumStates: 100)
+        let start = try Spinner.makeMachine()
+        guard case .takesNoInput = try Spinner._checkSettling(from: [start], maximumStates: 100)
         else { Issue.record("Spinner was judged"); return }
     }
 
     @Test("A countdown settles, and its longest run is its start")
     func countdownSettles() throws {
-        let start = try BudgetCountdown.Machine.makeMachine(configuration: .init(start: 4))
-        guard case .settles(let longest) = try BudgetCountdown.Machine._checkSettling(from: [start], maximumStates: 100)
+        let start = try BudgetCountdown.makeMachine(configuration: .init(start: 4))
+        guard case .settles(let longest) = try BudgetCountdown._checkSettling(from: [start], maximumStates: 100)
         else { Issue.record("BudgetCountdown did not settle"); return }
         #expect(longest == 4)
     }
@@ -94,9 +94,9 @@ struct SettleCheckTests {
     @Test("A run longer than the guard is a finding, from the state the run starts at")
     func runPastTheGuard() throws {
         let limit = SystemScheduling.maximumInsideSteps()
-        let start = try BudgetCountdown.Machine.makeMachine(configuration: .init(start: limit + 1))
+        let start = try BudgetCountdown.makeMachine(configuration: .init(start: limit + 1))
         guard case .runsPastGuard(let path, let steps, let guardSteps) =
-                try BudgetCountdown.Machine._checkSettling(from: [start], maximumStates: limit + 10)
+                try BudgetCountdown._checkSettling(from: [start], maximumStates: limit + 10)
         else { Issue.record("The run past the guard was not found"); return }
         #expect(steps == limit + 1)
         #expect(guardSteps == limit)
@@ -107,7 +107,7 @@ struct SettleCheckTests {
     @Test("The library's own run of a model has no guard: a run past it finishes")
     func unguardedRunFinishes() throws {
         let limit = SystemScheduling.maximumInsideSteps()
-        var machine = try BudgetCountdown.Machine.makeMachine(configuration: .init(start: limit + 1))
+        var machine = try BudgetCountdown.makeMachine(configuration: .init(start: limit + 1))
         var guarded = machine
         #expect(throws: MachineRunError.stillRunning(steps: limit)) { try guarded.send(.go) }
         try machine.sendTakingOnlyOutcome(.go)
@@ -116,8 +116,8 @@ struct SettleCheckTests {
 
     @Test("A step waiting with .pending is not a step: the run stops, and the check agrees")
     func pendingWaitSettles() throws {
-        var machine = try PendingHandoff.Machine.makeMachine()
-        guard case .settles(let longest) = try PendingHandoff.Machine._checkSettling(from: [machine], maximumStates: 100)
+        var machine = try PendingHandoff.makeMachine()
+        guard case .settles(let longest) = try PendingHandoff._checkSettling(from: [machine], maximumStates: 100)
         else { Issue.record("PendingHandoff did not settle"); return }
         #expect(longest == 1)
         try machine.send(.offer)
@@ -126,8 +126,8 @@ struct SettleCheckTests {
 
     @Test("A member that waits with a turn that changes nothing keeps no one busy: its holder takes its input")
     func heldWaiterTakesInput() throws {
-        var machine = try WaiterHost.Machine.makeMachine()
-        guard case .settles = try WaiterHost.Machine._checkSettling(from: [machine], maximumStates: 100)
+        var machine = try WaiterHost.Subject.makeMachine()
+        guard case .settles = try WaiterHost.Subject._checkSettling(from: [machine], maximumStates: 100)
         else { Issue.record("WaiterHost did not settle"); return }
         try machine.send(.poke)  // Throws when the waiting member keeps the holder busy.
     }
@@ -136,9 +136,9 @@ struct SettleCheckTests {
     func copiesAddedByInput() throws {
         var pools = MemberIDPools()
         pools.sizes[ObjectIdentifier(CopyTicker.self)] = 2
-        let room = try TickerRoom.Machine.makeMachine()
+        let room = try TickerRoom.Subject.makeMachine()
         let verdict = try MemberIDPools.$current.withValue(pools) {
-            try TickerRoom.Machine._checkSettling(from: [room], maximumStates: 5_000)
+            try TickerRoom.Subject._checkSettling(from: [room], maximumStates: 5_000)
         }
         if case .runsForever = verdict { Issue.record("The ticker copies were judged to run for ever") }
         var app = room
@@ -147,23 +147,23 @@ struct SettleCheckTests {
 
     @Test("A model whose input changes nothing still has an input: its process that loops from the start is found")
     func inputThatChangesNothing() throws {
-        let start = try PingPump.Machine.makeMachine()
-        guard case .runsForever = try PingPump.Machine._checkSettling(from: [start], maximumStates: 100)
+        let start = try PingPump.makeMachine()
+        guard case .runsForever = try PingPump._checkSettling(from: [start], maximumStates: 100)
         else { Issue.record("PingPump was not found to run for ever"); return }
     }
 
     @Test("A run that leaves the constraints is undecided, not a cycle of the last state inside them")
     func runLeavesConstraints() throws {
-        let start = try ConstraintStop.Machine.makeMachine()
-        guard case .noBound = try ConstraintStop.Machine._checkSettling(from: [start], maximumStates: 100)
+        let start = try ConstraintStop.makeMachine()
+        guard case .noBound = try ConstraintStop._checkSettling(from: [start], maximumStates: 100)
         else { Issue.record("ConstraintStop was decided"); return }
     }
 
     @Test("A random pick that is no step is not taken: the run picks among the steps, so the input waits")
     func pickAmongSteps() async throws {
-        let start = try MixedOnceGate.Machine.makeMachine()
+        let start = try MixedOnceGate.Subject.makeMachine()
         for _ in 0..<40 {
-            let actor = try await MixedOnceGate.Machine.Actor(machine: start, handler: nil)
+            let actor = try await MixedOnceGate.Subject.Actor(machine: start, handler: nil)
             try await actor.send(.poke)
             #expect(try await !actor.model.early)
         }
@@ -171,25 +171,25 @@ struct SettleCheckTests {
 
     @Test("A turn taken in place that changes nothing is not taken for ever: the run stops, as the check says")
     func inPlaceWaitStops() throws {
-        var machine = try GatedHost.Machine.makeMachine()
-        guard case .settles = try GatedHost.Machine._checkSettling(from: [machine], maximumStates: 100)
+        var machine = try GatedHost.Subject.makeMachine()
+        guard case .settles = try GatedHost.Subject._checkSettling(from: [machine], maximumStates: 100)
         else { Issue.record("GatedHost did not settle"); return }
         try machine.send(.poke)
     }
 
     @Test("A long quiet stretch before a wait does not stop a send, on the model or in its holder")
     func longQuietStretch() throws {
-        var waiter = try SlowWaiter.Machine.makeMachine()
+        var waiter = try SlowWaiter.makeMachine()
         #expect(throws: Never.self) { try waiter.send(.arm) }
-        var host = try SlowHost.Machine.makeMachine()
+        var host = try SlowHost.Subject.makeMachine()
         #expect(throws: Never.self) { try host.send(.poke) }
     }
 
     @Test("A member turn that can only write back what it holds keeps its holder from no input")
     func stutteringMemberLeavesHolderFree() throws {
-        let graph = try ReachabilityGraph(initialMachines: RePokeHost.Machine.initialMachines(), maximumStates: 64)
+        let graph = try ReachabilityGraph(initialMachines: RePokeHost.Subject.initialMachines(), maximumStates: 64)
         #expect(!graph.safetyViolations.isEmpty)
-        var machine = try RePokeHost.Machine.makeMachine()
+        var machine = try RePokeHost.Subject.makeMachine()
         try machine.send(.poke)
         // The member settles at 3, so the second poke is taken, as the check allows.
         try machine.send(.poke)
@@ -197,11 +197,11 @@ struct SettleCheckTests {
 
     @Test("A member that keeps writing the same value into an array is quiet, so its holder takes each input")
     func arrayStutterRests() throws {
-        let start = try ArrayStutterHost.Machine.makeMachine()
-        guard case .settles = try ArrayStutterHost.Machine._checkSettling(from: [start], maximumStates: 64)
+        let start = try ArrayStutterHost.Subject.makeMachine()
+        guard case .settles = try ArrayStutterHost.Subject._checkSettling(from: [start], maximumStates: 64)
         else { Issue.record("ArrayStutterHost was not found to settle"); return }
         // The turn runs in place and counts as a step until the guard, whose quiet test compares the state.
-        var machine = try ArrayStutterHost.Machine.makeMachine()
+        var machine = try ArrayStutterHost.Subject.makeMachine()
         try machine.send(.poke)
         try machine.send(.poke)
         #expect(try machine._liveState.pokes == 2)
@@ -210,20 +210,20 @@ struct SettleCheckTests {
 
     @Test("A turn that writes back the values it found is no step, in place or on a copy, so the run ends")
     func sameValueWrites() throws {
-        var counter = try CappedCounter.Machine.makeMachine()
+        var counter = try CappedCounter.makeMachine()
         try counter.send(.arm)
-        var host = try CappedHost.Machine.makeMachine()
+        var host = try CappedHost.Subject.makeMachine()
         try host.send(.poke)
-        var collector = try CollectorHost.Machine.makeMachine()
+        var collector = try CollectorHost.Subject.makeMachine()
         try collector.send(.poke)
-        guard case .settles = try CappedHost.Machine._checkSettling(from: [try CappedHost.Machine.makeMachine()],
+        guard case .settles = try CappedHost.Subject._checkSettling(from: [try CappedHost.Subject.makeMachine()],
                                                                    maximumStates: 40_000)
         else { Issue.record("CappedHost did not settle"); return }
     }
 
     @Test("The physical prefix reaches the later cycle start after the outside input")
     func concreteDiscoveryAndLoop() throws {
-        typealias Machine = RunawayCounter.Machine
+        typealias Machine = RunawayCounter
         let start = try Machine.makeMachine()
         var checking = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
         checking.collectRuns = true

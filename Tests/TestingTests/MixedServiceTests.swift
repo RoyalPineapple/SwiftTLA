@@ -18,15 +18,15 @@ struct MixedServiceTests {
         #expect(route.role == "service")
         #expect(route.receives)
         #expect(!route.returns)
-        #expect(MixedService.Machine._hasReplies)
+        #expect(MixedService._hasReplies)
         #expect(MixedServiceOwner._SwiftTLASystem.wires.count == 1)
-        #expect(MixedServiceOwner.Machine.capacities == [1])
-        try MixedServiceOwner.Machine.validateRoutes(routes)
+        #expect(MixedServiceOwner.Subject.capacities == [1])
+        try MixedServiceOwner.Subject.validateRoutes(routes)
 
         var phantomReturn = route
         phantomReturn.returns = true
         #expect(throws: LinkedPlanError.self) {
-            try MixedServiceOwner.Machine.validateRoutes([phantomReturn])
+            try MixedServiceOwner.Subject.validateRoutes([phantomReturn])
         }
     }
 }

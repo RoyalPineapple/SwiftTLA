@@ -27,7 +27,7 @@ struct SequenceIndexConversionTests {
 
     @Test("authored sequence aliases keep repeated elements through rotation and unrelated writes")
     func authoredSequenceAliasSurvivesRotation() throws {
-        var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
+        var machine = try AuthoredSequenceStorageModel.makeMachine()
         let input: AuthoredSequenceStorageModel.Offsets = machine.state.zero
         #expect((0..<3).compactMap { input.element(at: $0) } == [3, 1, 3])
         try machine.send(.rotate)
@@ -43,7 +43,7 @@ struct SequenceIndexConversionTests {
 
     @Test("a rotation by a negative shift wraps around the start")
     func typedRotationByNegativeShift() throws {
-        var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
+        var machine = try AuthoredSequenceStorageModel.makeMachine()
         try machine.send(.reverse)
         #expect((0..<3).map { machine.state.zero.element(at: $0) } == [3, 3, 1])
     }
@@ -51,7 +51,7 @@ struct SequenceIndexConversionTests {
     @Test("a preferred zero-based sequence alias preserves all legal starts")
     func preferredSequenceAliasPreservesAllLegalStarts() throws {
         typealias Model = AuthoredSequenceStorageModel
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.Subject.initialMachines()
         #expect(starts.count == 2)
         #expect(Set(starts.map(\.state.marked)) == [false, true])
         for start in starts {
@@ -60,11 +60,11 @@ struct SequenceIndexConversionTests {
             #expect(sequence.element(at: 3) == nil)
         }
 
-        let preferred = try Model.Machine.makeMachine()
+        let preferred = try Model.Subject.makeMachine()
         #expect(preferred.state == Model.initial)
         var other = Model.initial
         other.marked = true
-        let selected = try Model.Machine.makeMachine(other)
+        let selected = try Model.Subject.makeMachine(other)
         #expect(selected.state == other)
     }
 
@@ -90,7 +90,7 @@ extension SequenceIndexConversionTests {
     @Test("a rotation whose index sum overflows stops the process")
     func overflowingRotationStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
+            var machine = try AuthoredSequenceStorageModel.makeMachine()
             guard machine.state.zero[1] != nil else { return }
             try atTrap { try machine.send(.overflowingRotation) }
         })

@@ -9,25 +9,25 @@ struct SymbolicRecordConstructionTests {
     func executesRecordActionArguments() throws {
         for input in [1, 2] {
             let argument = RecordActionParameterModel.Packet(count: input, ready: false)
-            var constructed = try RecordActionParameterModel.Machine.makeMachine()
+            var constructed = try RecordActionParameterModel.makeMachine()
             try constructed.send(.construct(input: argument))
             #expect(constructed.state.packet.count == input && !constructed.state.packet.ready)
             #expect(try constructed.formalCall(for: .construct(input: argument)).arguments ==
                 [.record(["count": .int(input), "ready": .bool(false)])])
 
-            var updated = try RecordActionParameterModel.Machine.makeMachine()
+            var updated = try RecordActionParameterModel.makeMachine()
             try updated.send(.update(input: argument))
             #expect(updated.state.packet.count == input && !updated.state.packet.ready)
             #expect(try updated.formalCall(for: .update(input: argument)).arguments ==
                 [.record(["count": .int(input), "ready": .bool(false)])])
         }
 
-        let initials = try RecordActionParameterModel.Machine.initialMachines()
+        let initials = try RecordActionParameterModel.initialMachines()
         #expect(initials.count == 1)
         let machine = try #require(initials.first)
         #expect(machine.state.packet.count == 0 && !machine.state.packet.ready)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try RecordActionParameterModel.Machine.makeMachine(.init(packet: .init(count: 3, ready: false)))
+            try RecordActionParameterModel.makeMachine(.init(packet: .init(count: 3, ready: false)))
         }
         let first = RecordActionParameterModel.Action.construct(input: .init(count: 1, ready: false))
         let same = RecordActionParameterModel.Action.construct(input: .init(count: 1, ready: false))
@@ -103,14 +103,14 @@ struct SymbolicRecordConstructionTests {
     @Test("Nested record argument domains govern both enumeration and dispatch")
     func dispatchesBoundedSequenceRecords() throws {
         let two = BoundedPacketActionModel.Action.write(packet: .init(elements: [.first, .second]))
-        var narrow = try BoundedPacketActionModel.Machine.makeMachine(configuration: .init(limit: 1))
+        var narrow = try BoundedPacketActionModel.makeMachine(configuration: .init(limit: 1))
         let before = narrow.snapshot
         #expect(try !narrow.actionCandidates().contains(two))
         #expect(try narrow.successors(for: two).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "packet is not one of its @In values")) { try narrow.send(two) }
         #expect(narrow.snapshot == before)
 
-        var wide = try BoundedPacketActionModel.Machine.makeMachine(configuration: .init(limit: 2))
+        var wide = try BoundedPacketActionModel.makeMachine(configuration: .init(limit: 2))
         #expect(try wide.actionCandidates().contains(two))
         try wide.send(two)
         #expect(wide.state.size == 2)

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TuringPaxosChecks {
-    package typealias Run = PortCheck<TuringPaxosModel.Machine>
+    package typealias Run = PortCheck<TuringPaxosModel>
 
     package static var mcPaxos: Run {
         get throws {

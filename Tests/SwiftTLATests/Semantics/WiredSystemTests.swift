@@ -6,7 +6,7 @@ import Testing
 struct WiredSystemTests {
     @Test("The pairing model, with its members at file scope: each answer is taken inside the step that asks")
     func pairingMatchesHandWrittenSystem() throws {
-        let report = try CheckRequest<Pairing.Machine>("pairing", checking: Set(Pairing.Machine.Property.allCases))
+        let report = try CheckRequest<Pairing.Subject>("pairing", checking: Set(Pairing.Subject.Property.allCases))
             .checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -109,7 +109,7 @@ struct WiredSystemTests {
     }
 
     private static let composedDiagnostic = "`CompiledModel` returns one native program. Check the composed system "
-        + "through its generated `Linked.Machine`. For TLA+ export, use the module gate through `swifttla-export`."
+        + "through its generated `Linked`. For TLA+ export, use the module gate through `swifttla-export`."
 
     @Test("CompiledModel reads a model with members and directs the caller to the composed machine or formal export")
     func defaultSourceReads() {
@@ -140,8 +140,8 @@ struct WiredSystemTests {
 
             @main struct Client {
                 static func main() throws {
-                    guard let start = try Linked.Machine.initialMachines().first else { fatalError("no start") }
-                    let report = try start.checkReport(properties: Set(Linked.Machine.Property.allCases),
+                    guard let start = try Linked.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(Linked.Property.allCases),
                         checkDeadlock: true, maximumStates: 1_000)
                     print("\\(report)")
                 }

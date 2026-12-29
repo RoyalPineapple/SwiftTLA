@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum HDiskSynodChecks {
-    package typealias Run = PortCheck<HDiskSynodModel.Machine>
+    package typealias Run = PortCheck<HDiskSynodModel>
 
     /// The published MC_HDiskSynod.cfg: three processes, two inputs, two ballots each, two disks.
     package static let published: Run = .init("MC_HDiskSynod",

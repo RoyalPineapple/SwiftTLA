@@ -68,7 +68,7 @@ public struct AccessoryResetDemoView: View {
         }
     }
 
-    private func send(_ action: AccessoryResetDemo.Machine.Action) {
+    private func send(_ action: AccessoryResetDemo.Subject.Action) {
         guard case .success(var next) = demo else { return }
         do {
             try next.send(action)

@@ -6,7 +6,7 @@ import Testing
 struct ConfiguredLocalProcessTests {
     @Test("A configured process resumes twice through its own journal", arguments: [0, 1])
     func localJournal(symbol: Int) throws {
-        let starts = try ConfiguredLocalWriter.Machine.initialMachines(configuration: .init(depth: 2, symbol: symbol))
+        let starts = try ConfiguredLocalWriter.Subject.initialMachines(configuration: .init(depth: 2, symbol: symbol))
         try #require(starts.count == 1)
         var current = try #require(starts.first)
         // The journal starts with a leading one. Appending 01 yields 10 then 101,

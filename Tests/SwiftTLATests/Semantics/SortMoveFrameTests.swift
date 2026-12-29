@@ -56,16 +56,16 @@ extension SortAlgorithm {
     fileprivate func stepsToCompletion(_ input: [Int]) throws -> Int {
         switch self {
         case .bubble:
-            var machine = try BubbleSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try BubbleSort.makeMachine(configuration: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         case .insertion:
-            var machine = try InsertionSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try InsertionSort.makeMachine(configuration: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         case .selection:
-            var machine = try SelectionSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try SelectionSort.makeMachine(configuration: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         case .merge:
-            var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try MergeSort.makeMachine(configuration: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         }
     }

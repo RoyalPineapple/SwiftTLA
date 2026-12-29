@@ -132,14 +132,14 @@ struct OwnedTurnTests {
 
     @MainActor
     @Test func liveSinkSeesTheCommittedPairInOrder() throws {
-        var events: [Outer.Machine.Output] = []
+        var events: [Outer.Subject.Output] = []
         var states: [[Int]] = []
-        let session = try Outer.Machine.makeMachine().connect { event, model in
+        let session = try Outer.Subject.makeMachine().connect { event, model in
             assertWaiting(model.middle.leaf)
             events.append(event)
             states.append(fields(model))
         }
-        func refuse(_ action: Outer.Machine.Action) throws {
+        func refuse(_ action: Outer.Subject.Action) throws {
             let before = session.machine.snapshot
             let count = events.count
             do {
@@ -157,12 +157,12 @@ struct OwnedTurnTests {
         try refuse(.start)
         try session.send(.reset)
         #expect(events == [.first, .second])
-        #expect(try session.machine.snapshot == Outer.Machine.makeMachine().snapshot)
+        #expect(try session.machine.snapshot == Outer.Subject.makeMachine().snapshot)
         print("OwnedTurn live \(events) \(states)")
     }
 
     @Test func publicMachineGraphKeepsTheTwoCommitsSeparate() throws {
-        typealias Machine = Outer.Machine
+        typealias Machine = Outer.Subject
         let root = try Machine.makeMachine()
         let report = try root.checkReport(properties: [], checkDeadlock: false, maximumStates: 32)
         guard case .exhausted(let graph) = report.outcome else {

@@ -5,7 +5,7 @@ import UpstreamParity
 struct GroundedLassoTests {
     @Test("Native and exported witnesses retain the fair non-stuttering closing invocation")
     func replaysPrefixAndRejectsCrossedClosingArgument() throws {
-        typealias Machine = GroundedLasso.Machine
+        typealias Machine = GroundedLasso
         let scenario = CheckRequest<Machine>("groundedCycle", checking: [.Escapes], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = report.outcome else {

@@ -16,9 +16,9 @@ private func generatedComponents(_ successors: [[Int]]) throws -> [Set<Int>] {
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ successors: [[Int]]) throws -> String? {
-    let report = try CheckRequest<StronglyConnectedComponents.Machine>(
+    let report = try CheckRequest<StronglyConnectedComponents>(
         "components", configuration: .init(successors: successors),
-        checking: Set(StronglyConnectedComponents.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
+        checking: Set(StronglyConnectedComponents.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
@@ -78,7 +78,7 @@ struct StronglyConnectedComponentsModelTests {
     @Test("a run ends before its step limit, with nothing left to do, on every graph of up to three states", arguments: 0...3)
     func endsWithinTheStepLimit(count: Int) throws {
         for graph in NumberedDependencies.all(count: count) {
-            var machine = try StronglyConnectedComponents.Machine.makeMachine(configuration: .init(successors: graph))
+            var machine = try StronglyConnectedComponents.makeMachine(configuration: .init(successors: graph))
             let bound = machine.configuration.stepBound
             #expect(try machine.runToCompletion(maximumSteps: bound) < bound, "\(graph)")
             #expect(try machine.enabledActions() == [.Terminating], "\(graph)")
@@ -105,9 +105,9 @@ struct StronglyConnectedComponentsModelTests {
     func rejectsMalformedGraphs() throws {
         for configuration in [StronglyConnectedComponents.Configuration(count: 1, offsets: [0, 1], targets: [2]),
                               StronglyConnectedComponents.Configuration(count: 1, offsets: [0, 0], targets: [1])] {
-            let scenario = CheckRequest<StronglyConnectedComponents.Machine>(
+            let scenario = CheckRequest<StronglyConnectedComponents>(
                 "malformed", configuration: configuration,
-                checking: Set(StronglyConnectedComponents.Machine.Property.allCases))
+                checking: Set(StronglyConnectedComponents.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
     }

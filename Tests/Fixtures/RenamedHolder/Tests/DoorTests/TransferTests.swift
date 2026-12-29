@@ -39,7 +39,7 @@ private func requireResult(for request: Chime.Input, in results: [Chime.Reply]) 
     #expect(!accepted)
     #expect(door.structuralIdentity == start)
     #expect(door.observedResults.isEmpty)
-    let roots = try Exchange.Machine.initialMachines(configuration: .init(request: .ring(loud: true)))
+    let roots = try Exchange.Subject.initialMachines(configuration: .init(request: .ring(loud: true)))
     let root = try #require(roots.first)
     let blocked = try root._systemStored(door)
     let transitions = try blocked.successors()
@@ -64,7 +64,7 @@ private func requireResult(for request: Chime.Input, in results: [Chime.Reply]) 
 @Test func checkedMachinePublishesOneMatchingResponse() throws {
     let requests: [Chime.Input] = [.ring(loud: false), .ring(loud: true), .mute, .clear]
     for request in requests {
-        let roots = try Exchange.Machine.initialMachines(configuration: .init(request: request))
+        let roots = try Exchange.Subject.initialMachines(configuration: .init(request: request))
         try #require(roots.count == 1)
         let root = try #require(roots.first)
         let before = try root._systemModelForStep()

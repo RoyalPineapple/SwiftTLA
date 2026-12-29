@@ -34,7 +34,7 @@ struct LinkedDeliveryDomainTests {
     }
 
     @Test func theNativeReceiverRefusesTheSameOutOfDomainMessage() throws {
-        typealias Machine = DomainRestrictedCaller.Machine
+        typealias Machine = DomainRestrictedCaller.Subject
         let start = try Machine.makeMachine()
         let requests = try start.steps()
         try #require(requests.count == 1)

@@ -14,17 +14,17 @@ struct LiveReadinessTests {
     }
 
     @Test func aShortCircuitedGetterNeverAsksForItsFailingTurn() throws {
-        var machine = try ReadinessQuestions.Machine.makeMachine()
+        var machine = try ReadinessQuestions.Subject.makeMachine()
         try machine.step(.arm(failAt: 0))
         let before = machine.snapshot
         #expect(try machine.violatedInvariants(checking: [.guarded], atLevel: 1).isEmpty)
         let model = try machine._systemModelForStep()
-        expectAssertion { _ = try ReadinessQuestions.Machine._ownedEnabled(._inside_worker(.poll), on: model) }
+        expectAssertion { _ = try ReadinessQuestions.Subject._ownedEnabled(._inside_worker(.poll), on: model) }
         #expect(machine.snapshot == before)
     }
 
     @Test func generatedSelectionsStayPartialUntilTheSourceExpands() throws {
-        var machine = try ReadinessQuestions.Machine.makeMachine()
+        var machine = try ReadinessQuestions.Subject.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.twice], atLevel: 1) == [.twice])
         try machine.step(.arm(failAt: 1))
         let before = machine.snapshot
@@ -32,10 +32,10 @@ struct LiveReadinessTests {
 
         // The successful silent first binding satisfies both reads. The
         // second binding is still due when exploration visits this source.
-        let turn = ReadinessQuestions.Machine.Action._inside_worker(.poll)
-        var steps: [ReadinessQuestions.Machine.Action] = []
+        let turn = ReadinessQuestions.Subject.Action._inside_worker(.poll)
+        var steps: [ReadinessQuestions.Subject.Action] = []
         var receipts: [RecordedChoice] = []
-        var faults: [ReadinessQuestions.Machine.Action] = []
+        var faults: [ReadinessQuestions.Subject.Action] = []
         let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
             checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { event in
             switch event {
@@ -56,7 +56,7 @@ struct LiveReadinessTests {
     }
 
     @Test func readingTemporalFieldsDoesNotRunAnUnrelatedTurn() throws {
-        var machine = try ReadinessClaims.Machine.makeMachine()
+        var machine = try ReadinessClaims.Subject.makeMachine()
         let start = machine.snapshot
         try machine.step(.arm)
         let armed = machine.snapshot
@@ -65,7 +65,7 @@ struct LiveReadinessTests {
         let ids = try machine.temporalPropertyIds(checking: [.byID])
         #expect(ids == [.byID: ["1", "2"]])
         let formulas = try machine.temporalProperties(checking: [.armed, .marked, .byID])
-        for property in [ReadinessClaims.Machine.Property.armed, .marked] {
+        for property in [ReadinessClaims.Subject.Property.armed, .marked] {
             let leaf = try #require(formulas[property]?.predicates.first)
             #expect(try !leaf(start, start))
             #expect(try leaf(armed, armed))
@@ -77,7 +77,7 @@ struct LiveReadinessTests {
     }
 
     @Test func aSilentWitnessEndsTheLiveProbeButCheckingFindsTheLaterFault() throws {
-        var machine = try ReadinessTree.Machine.makeMachine()
+        var machine = try ReadinessTree.Subject.makeMachine()
         try machine.step(.arm(failAt: 1))
         let before = machine.snapshot
         let live = try machine._liveState
@@ -89,13 +89,13 @@ struct LiveReadinessTests {
     }
 
     @Test func aFirstFaultCannotBeHiddenByALaterSilentSuccess() throws {
-        var machine = try ReadinessTree.Machine.makeMachine()
+        var machine = try ReadinessTree.Subject.makeMachine()
         try machine.step(.arm(failAt: 0))
         expectAssertion { _ = try machine._liveState }
     }
 
     @Test func exhaustiveReadsReportTheSameFirstFaultAsExploration() throws {
-        var machine = try ReadinessTree.Machine.makeMachine()
+        var machine = try ReadinessTree.Subject.makeMachine()
         try machine.step(.arm(failAt: 3))
         let first = try #require(throws: NativeMachineEvaluationError.self) { _ = try machine.successors() }
         #expect(throws: first) { _ = try machine.isIdle }
@@ -103,27 +103,27 @@ struct LiveReadinessTests {
     }
 
     @Test func aLeftWitnessCannotSkipTheRightSubtree() throws {
-        var machine = try ReadinessTree.Machine.makeMachine()
+        var machine = try ReadinessTree.Subject.makeMachine()
         try machine.step(.both)
         expectAssertion { _ = try machine._liveState }
     }
 
     @Test func strictExecutionStillRejectsAnUnresolvedChoice() throws {
-        var machine = try ReadinessTree.Machine.makeMachine()
+        var machine = try ReadinessTree.Subject.makeMachine()
         #expect(throws: GeneratedMachineError.ambiguousAction) {
             try machine.sendTakingOnlyOutcome(.arm(failAt: 2))
         }
     }
 
     @Test func actorAndSinkObserveRawEnablednessAtEachDepth() async throws {
-        let actor = try await ReadinessTree.Machine.Actor()
+        let actor = try await ReadinessTree.Subject.Actor()
         let start = try await actor.model
         #expect(start.isIdle && start.left.isIdle && start.right.isIdle)
         try await actor.send(.arm(failAt: 2))
         let after = try await actor.model
         #expect(!after.isIdle && !after.left.isIdle && after.right.isIdle)
 
-        var machine = try ReadinessTree.Machine.makeMachine()
+        var machine = try ReadinessTree.Subject.makeMachine()
         var committed = 0
         var rows: [[Bool]] = []
         let ran = try _pickingChoices {
@@ -140,7 +140,7 @@ struct LiveReadinessTests {
 
     @Test("Each physical choice keeps its site and script with or without a recording")
     func equalLabelsAcrossSites() throws {
-        var member = try ReadinessWitness.Machine.makeMachine()
+        var member = try ReadinessWitness.makeMachine()
         try member.step(.arm(failAt: 2))
         let start = SystemMachine<TwinSites>(members: [.init(member), .init(member)], queues: [],
                                                configuration: .init(value: EmptyModelConfiguration()),
@@ -231,7 +231,7 @@ struct LiveReadinessTests {
 /// Generated actions normally include the member path. This manual specification
 /// deliberately gives two real turns the same action to isolate the production key.
 protocol AliasedSites: SystemSpecification where Configuration == EmptyModelConfiguration,
-    Action == ReadinessWitness.Machine.Action, Property == ReadinessWitness.Machine.Property, Output == Never,
+    Action == ReadinessWitness.Action, Property == ReadinessWitness.Property, Output == Never,
     SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
 
 extension AliasedSites {
@@ -239,7 +239,7 @@ extension AliasedSites {
     static var name: String { "TwinSites" }
     static var members: [SystemMember<Self>] {
         ["left", "right"].map { role in
-            SystemMember(ReadinessWitness.Machine.self, role: role, linked: true,
+            SystemMember(ReadinessWitness.self, role: role, linked: true,
                          action: { $0 }, memberAction: { $0 }, property: { $0 })
         }
     }

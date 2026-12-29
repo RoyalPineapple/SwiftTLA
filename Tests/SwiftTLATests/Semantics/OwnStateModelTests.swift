@@ -128,7 +128,7 @@ struct OwnStateModelTests {
         // `muteRight` in the 2 where the right is not muted (the right speaker's `#when` refuses it otherwise),
         // 2 * 3 = 6; `turnRight` where the level is 0, once for each of the knob's two choices, 5 * 2 = 10. 22 in all.
         guard let stereo = try graph(Stereo.Interleaving.makeMachine()),
-              let flat = try graph(FlatStereo.Machine.makeMachine()) else { return }
+              let flat = try graph(FlatStereo.makeMachine()) else { return }
         #expect(stereo.transitions.count == 15)
         #expect(edges(stereo) == 22)
         #expect(flat.transitions.count == 15)

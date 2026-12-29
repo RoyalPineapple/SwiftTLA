@@ -13,7 +13,7 @@ struct TransitionPropertyTests {
             try run.validateExpectations()
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.transitions.count == limit + 1)
-            let satisfied: [TransitionPropertyClaims.Machine.Property] = [
+            let satisfied: [TransitionPropertyClaims.Property] = [
                 .increases, .preservesMarker, .composed, .reachesLimitFromZero, .selectedStuttering
             ]
             for property in satisfied {

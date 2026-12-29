@@ -7,7 +7,7 @@ struct ArrayMutationTests {
     @Test("Dropping a scheduled item uses the Swift index and preserves the remaining order")
     func removePosition() throws {
         for index in 0...2 {
-            var machine = try ScheduledItems.Machine.makeMachine()
+            var machine = try ScheduledItems.makeMachine()
             var expected = [4, 5, 6]
             expected.remove(at: index)
             try machine.send(.remove(index: index))
@@ -17,7 +17,7 @@ struct ArrayMutationTests {
 
     @Test("Appending an entire batch preserves duplicates and does not change the source")
     func appendBatch() throws {
-        var machine = try ScheduledItems.Machine.makeMachine()
+        var machine = try ScheduledItems.makeMachine()
         try machine.send(.append)
         #expect(machine.state.items == [4, 5, 6, 7, 7])
         #expect(machine.state.batch == [7, 7])
@@ -25,7 +25,7 @@ struct ArrayMutationTests {
 
     @Test("Swapping the first and last item agrees with Swift array indexing")
     func swapEndpoints() throws {
-        var machine = try SwappableItems.Machine.makeMachine()
+        var machine = try SwappableItems.makeMachine()
         var expected = machine.state.items
         let last = expected.count - 1
         expected.swapAt(0, last)
@@ -37,7 +37,7 @@ struct ArrayMutationTests {
 
     @Test("The swap uses one-based positions in the formal action")
     func swapFormalPositions() throws {
-        let turn = try CheckedTurn(machine: SwappableItems.Machine.self, in: "ArrayMutationFixtures.swift")
+        let turn = try CheckedTurn(machine: SwappableItems.self, in: "ArrayMutationFixtures.swift")
         let action = try #require(turn.checked.actions.first { $0.name.swift == "swap" })
         try #require(action.body.count == 1)
         guard case .assign(let field, _, _) = action.body[0] else {
@@ -57,7 +57,7 @@ struct ArrayMutationTests {
     @Test("An invalid second swap index stops the process")
     func swapOutOfBounds() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SwappableItems.Machine.makeMachine()
+            var machine = try SwappableItems.makeMachine()
             try atTrap { try machine.step(.swap(last: machine.state.items.count)) }
         })
     }

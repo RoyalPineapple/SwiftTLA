@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum EchoChecks {
-    package typealias Run = PortCheck<EchoModel.Machine>
+    package typealias Run = PortCheck<EchoModel>
 
     package static var mcEcho: Run {
         get throws {

@@ -44,7 +44,7 @@ struct Counter {
     }
 }
 
-var counter = try Counter.Machine.makeMachine()
+var counter = try Counter.Subject.makeMachine()
 try counter.step(.advance(process: .only))
 guard counter.state.value == 1,
       counter.state.cars[.one]?.floor == 2,

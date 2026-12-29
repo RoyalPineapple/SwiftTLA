@@ -12,15 +12,15 @@ private struct ArrivalCase {
         (frozen, permitted, holds, seen, moved, found, violated) = (bit(3), bit(4), bit(5), bit(6), bit(7), bit(8), bit(9))
     }
 
-    var configuration: ArrivalReview.Machine.Configuration {
+    var configuration: ArrivalReview.Subject.Configuration {
         .init(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
     }
 }
 
 /// The questions `CheckerRun` asks for one successor and what it decides, written from its `inspect` with the
 /// same `AdmissionPolicy` rules, and independent of `ArrivalReview`.
-private func validator(_ a: ArrivalCase) -> [ArrivalReview.Machine.Output] {
-    var asked: [ArrivalReview.Machine.Output] = []
+private func validator(_ a: ArrivalCase) -> [ArrivalReview.Subject.Output] {
+    var asked: [ArrivalReview.Subject.Output] = []
     func claims(excluded: Bool, redirected: Bool) -> AdmissionPolicy.Finding {
         asked += [.reachability, .invariants]
         if AdmissionPolicy.temporalProbeRequired(excluded: excluded, collision: redirected) { asked.append(.temporal) }
@@ -67,9 +67,9 @@ struct ArrivalReviewTests {
     func decisionsMatchTheValidator() throws {
         for bits in 0..<1024 {
             let arrival = ArrivalCase(bits)
-            var review = try ArrivalReview.Machine.makeMachine(configuration: arrival.configuration)
+            var review = try ArrivalReview.Subject.makeMachine(configuration: arrival.configuration)
             var outputs = try review.send(.arrive(frozen: arrival.frozen, permitted: arrival.permitted))
-            var asked: [ArrivalReview.Machine.Output] = []
+            var asked: [ArrivalReview.Subject.Output] = []
             while let output = outputs.first {
                 #expect(outputs.count == 1, "bits \(bits): \(outputs)")
                 asked.append(output)
@@ -89,7 +89,7 @@ struct ArrivalReviewTests {
 
     @Test("Each policy's review is exhaustively checked and keeps its invariants")
     func everyPolicyChecks() throws {
-        typealias Check = ArrivalReview.Machine
+        typealias Check = ArrivalReview.Subject
         var counts: [Int] = []
         for policy in 0..<8 {
             let report = try Check.makeMachine(configuration: ArrivalCase(policy).configuration).checkReport(
@@ -105,7 +105,7 @@ struct ArrivalReviewTests {
 
     @Test("An arrival rejected before identity cannot carry the prior state's number")
     func clearIdentity() throws {
-        var review = try ArrivalReview.Machine.makeMachine(configuration: .init(
+        var review = try ArrivalReview.Subject.makeMachine(configuration: .init(
             usesView: false, stopOnViolation: false, stopOnReachability: false))
         for state in [1, 3] {
             _ = try review.send(.arrive(frozen: false, permitted: true))

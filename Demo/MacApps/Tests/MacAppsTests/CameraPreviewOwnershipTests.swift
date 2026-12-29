@@ -10,7 +10,7 @@ final class CameraPreviewOwnershipTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let media = try CameraMedia(directory: directory)
-        var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
+        var machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
         let driver = CameraDriver(media: media) { try machine.send($0) }
         try machine.send(.start)
         try machine.send(.ready)

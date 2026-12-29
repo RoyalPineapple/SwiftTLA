@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum MultiCarElevatorChecks {
-    package typealias Run = PortCheck<MultiCarElevator.Machine>
+    package typealias Run = PortCheck<MultiCarElevator>
 
     package static var elevatorLivenessLarge: Run {
         get throws {

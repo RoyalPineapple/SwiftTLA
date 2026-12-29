@@ -4,8 +4,8 @@ import Testing
 struct OutcomeDispatchModelTests {
     @Test("Any prefix of distinct successes can fault, only the complete prefix can commit", arguments: 0...4)
     func checksAlternatives(count: Int) throws {
-        let scenario = CheckRequest<OutcomeDispatch.Machine>("alternatives", configuration: .init(alternatives: count),
-            checking: Set(OutcomeDispatch.Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<OutcomeDispatch>("alternatives", configuration: .init(alternatives: count),
+            checking: Set(OutcomeDispatch.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
         // Each success prefix can keep visiting or end on a fault. Only one scan reaches finish.
@@ -35,7 +35,7 @@ struct OutcomeDispatchModelTests {
     @Test("A fault after ambiguity closes dispatch before a later answer")
     func rejectsLaterFailure() throws {
         let configuration = OutcomeDispatch.Configuration(alternatives: 4)
-        var machine = try OutcomeDispatch.Machine.makeMachine(configuration: configuration)
+        var machine = try OutcomeDispatch.makeMachine(configuration: configuration)
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: false))
@@ -51,7 +51,7 @@ struct OutcomeDispatchModelTests {
         // Saturation hides this extra success from the counter. The observed prefix still exposes it.
         var wrong = machine.state
         wrong.observations.append(true)
-        let corrupted = OutcomeDispatch.Machine._machineForRefinement(wrong, configuration: configuration)
+        let corrupted = OutcomeDispatch._machineForRefinement(wrong, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.firstFaultEndsTheScan], atLevel: 1) == [.firstFaultEndsTheScan])
     }
 

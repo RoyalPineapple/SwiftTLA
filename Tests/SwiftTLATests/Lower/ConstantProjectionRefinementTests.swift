@@ -6,7 +6,7 @@ import Testing
 @testable import UpstreamParity
 
 struct ConstantProjectionRefinementTests {
-    private typealias Concrete = ConstantProjectionRefinement.Machine
+    private typealias Concrete = ConstantProjectionRefinement
 
     private var scenario: CheckRequest<Concrete> {
         .init("constantProjection", checking: [.Step], expectingViolations: [.Progress], deadlock: nil)
@@ -23,7 +23,7 @@ struct ConstantProjectionRefinementTests {
 
     @Test("A concrete step projected to a stutter simulates steps and violates fair abstract progress")
     func constantProjectionSeparatesStepAndProgress() throws {
-        typealias Abstract = FairRefinementTarget.Machine
+        typealias Abstract = FairRefinementTarget
         let run = scenario
         let report = try run.checkReport(maximumStates: 2)
         let coverage = report.coverage

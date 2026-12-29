@@ -197,11 +197,11 @@ struct PendingDeliveriesAndIdleTests {
 
     @Test("A model without members is idle when no turn of its process can run; one of @Action steps always is")
     func idlenessOfASingleModel() throws {
-        var worker = try Worker.Machine.makeMachine()
+        var worker = try Worker.makeMachine()
         #expect(try worker.isIdle)
         try worker.step(.assign)
         #expect(try !worker.isIdle)
-        #expect(try Bell.Machine.makeMachine().isIdle)
+        #expect(try Bell.makeMachine().isIdle)
     }
 
     @Test("pendingDeliveries is the model's: code outside it cannot read it")

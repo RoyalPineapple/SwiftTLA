@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TwoPhaseCommitChecks {
-    package typealias Run = PortCheck<TwoPhaseCommitModel.Machine>
+    package typealias Run = PortCheck<TwoPhaseCommitModel>
 
     package static let threeManagers = Run("threeManagers",
         configuration: .init(resourceManagers: [.r1, .r2, .r3]), checking: [.TPTypeOK])

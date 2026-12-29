@@ -32,7 +32,7 @@ struct ChangRobertsCorpusContractTests {
 
     @Test("The published n0 and n1 turns advance control and relay one inbox member")
     func preservesRelayAndControl() throws {
-        typealias Machine = ChangRobertsModel.Machine
+        typealias Machine = ChangRobertsModel
         let configuration = ChangRobertsModel.Configuration(nodeCount: 2, nodeIDs: [1, 2])
         var ring = try #require(try Machine.initialMachines(configuration: configuration).first {
             $0.state.initiators == TotalMap([1: true, 2: false])
@@ -66,7 +66,7 @@ struct ChangRobertsCorpusContractTests {
 
     @Test("A one-node initiator receives its own ID without introducing another control turn")
     func selfDeliveryUsesOneTurn() throws {
-        typealias Machine = ChangRobertsModel.Machine
+        typealias Machine = ChangRobertsModel
         let configuration = ChangRobertsModel.Configuration(nodeCount: 1, nodeIDs: [7])
         var ring = try #require(try Machine.initialMachines(configuration: configuration).first {
             $0.state.initiators == TotalMap([1: true])

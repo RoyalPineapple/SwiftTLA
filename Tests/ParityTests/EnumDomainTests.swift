@@ -70,14 +70,14 @@ struct EnumDomainTests {
 
   @Test("integer-backed enum states retain typed toggles and raw TLA values")
   func checksIntegerEnumMachine() throws {
-    let initialMachines = try IntEnumToggleModel.Machine.initialMachines()
+    let initialMachines = try IntEnumToggleModel.initialMachines()
     #expect(initialMachines.count == 1)
     let initial = try #require(initialMachines.first)
     #expect(IntEnumToggleModel.Mode.idle != .active)
     #expect(Set([IntEnumToggleModel.Mode.idle, .active]).count == 2)
     #expect(initial.state.mode.rawValue == 0)
     #expect(throws: GeneratedMachineError.invalidInitialState) {
-      _ = try IntEnumToggleModel.Machine.makeMachine(.init(mode: .active))
+      _ = try IntEnumToggleModel.makeMachine(.init(mode: .active))
     }
     let mode = try #require(TLAStateProjection.Token(validating: "mode"))
     #expect(try initial.formalProjection(of: initial.snapshot).value(for: mode) == .int(0))
@@ -90,7 +90,7 @@ struct EnumDomainTests {
     #expect(graph.transitions[active]?.first?.target.state.mode.rawValue == 0)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
-    #expect(try checkedFixture(IntEnumToggleModel.Machine.self, in: "EnumDomainFixtures.swift").tlaBundle.tla.contains("mode = 0"))
+    #expect(try checkedFixture(IntEnumToggleModel.self, in: "EnumDomainFixtures.swift").tlaBundle.tla.contains("mode = 0"))
   }
 
   @Test("authored identity overrides on enum state are rejected",
@@ -121,7 +121,7 @@ struct EnumDomainTests {
 
   @Test("string-backed enum defaults retain typed toggles and canonical formal values")
   func checksStringEnumMachine() throws {
-    let initial = try #require(StringEnumToggleModel.Machine.initialMachines().first)
+    let initial = try #require(StringEnumToggleModel.initialMachines().first)
     #expect(initial.state.status == .on)
     #expect(StringEnumToggleModel.Status.on.rawValue.utf8.elementsEqual("e\u{301}".utf8))
     #expect(StringEnumToggleModel.Status.on.tlaValue == .string("é"))
@@ -137,7 +137,7 @@ struct EnumDomainTests {
     let projected = try #require(projection.value(for: token))
     #expect(projected == .string("é"))
     #expect(StringEnumToggleModel.Status(formalValue: projected) == .on)
-    var alias = try StringEnumToggleModel.Machine.makeMachine(equivalentAlias)
+    var alias = try StringEnumToggleModel.makeMachine(equivalentAlias)
     #expect(alias.snapshot == initial.snapshot)
     #expect(Set([alias.snapshot, initial.snapshot]).count == 1)
     #expect(try alias.formalProjection(of: alias.snapshot).value(for: token) == projected)
@@ -151,7 +151,7 @@ struct EnumDomainTests {
     #expect(graph.transitions[off]?.first?.target.state.status == .on)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
-    let output = try checkedFixture(StringEnumToggleModel.Machine.self, in: "EnumDomainFixtures.swift")
+    let output = try checkedFixture(StringEnumToggleModel.self, in: "EnumDomainFixtures.swift")
     #expect(output.tlaBundle.tla.contains("status = \(TLAValue.string("é").description)"))
   }
 }

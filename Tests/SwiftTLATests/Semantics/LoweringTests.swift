@@ -127,7 +127,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func onePhysicalFIFO(_ capacity: Int) throws {
-        try compare(SharedClients.Machine.self, configuration: .init(capacity: capacity),
+        try compare(SharedClients.Subject.self, configuration: .init(capacity: capacity),
             shared: true, capacity: capacity, completion: .completed, labels: [
                 ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_desk(._inside_self(.deliver))): 3, ._inside_self(.accept): 5
             ]) { model in
@@ -137,7 +137,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func twoIndependentFIFOs(_ capacity: Int) throws {
-        try compare(SeparateClients.Machine.self, configuration: .init(capacity: capacity),
+        try compare(SeparateClients.Subject.self, configuration: .init(capacity: capacity),
             shared: false, capacity: capacity, completion: .completed, labels: [
                 ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_left(._inside_self(.deliver))): 3,
                 ._inside_system(._inside_right(._inside_self(.deliver))): 4, ._inside_self(.acceptLeft): 5, ._inside_self(.acceptRight): 6
@@ -149,7 +149,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func externalSharedRequests(_ capacity: Int) throws {
-        try compare(SharedDesk.Machine.self, configuration: .init(capacity: capacity),
+        try compare(SharedDesk.Subject.self, configuration: .init(capacity: capacity),
             shared: true, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_desk(._inside_self(.deliver)): 3, .accept: 5
             ]) { model in
@@ -159,7 +159,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func externalSeparateRequests(_ capacity: Int) throws {
-        try compare(SeparateDesks.Machine.self, configuration: .init(capacity: capacity),
+        try compare(SeparateDesks.Subject.self, configuration: .init(capacity: capacity),
             shared: false, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_left(._inside_self(.deliver)): 3,
                 ._inside_right(._inside_self(.deliver)): 4, .acceptLeft: 5, .acceptRight: 6

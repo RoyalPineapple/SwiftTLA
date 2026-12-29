@@ -4,7 +4,7 @@ extension AssignmentFamilyTests {
 
         @main struct Client {
             static func main() throws {
-                typealias Machine = AssignmentFamilyModel.Machine
+                typealias Machine = AssignmentFamilyModel
                 let original = try Machine.makeMachine()
                 let turns: [(String, Machine.Action)] = [
                     ("equalWrites", .equalWrites), ("differentWrites", .differentWrites),
@@ -20,7 +20,7 @@ extension AssignmentFamilyTests {
                 }
 
                 typealias Initial = AssignmentFamilyInitialization
-                let accepted = try Initial.Machine.initialMachines(configuration: .init(overflow: 0))
+                let accepted = try Initial.Subject.initialMachines(configuration: .init(overflow: 0))
                 guard accepted.count == 1, let start = accepted.first else {
                     fatalError("Expected one initialized state")
                 }

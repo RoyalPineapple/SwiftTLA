@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum WriteThroughCacheChecks {
-    package typealias Run = PortCheck<WriteThroughCacheModel.Machine>
+    package typealias Run = PortCheck<WriteThroughCacheModel>
 
     package static var upstream: Run {
         get throws {

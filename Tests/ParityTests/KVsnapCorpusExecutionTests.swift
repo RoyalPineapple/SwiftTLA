@@ -20,7 +20,7 @@ struct KVsnapCorpusExecutionTests {
 
     @Test("Snapshot-isolation generated initialization and transaction choices remain typed")
     func nativeSnapshotIsolationRelation() throws {
-        var native = try KVsnapModel.Machine.makeMachine()
+        var native = try KVsnapModel.makeMachine()
         let projection = try native.formalProjection(of: native.snapshot)
         #expect(Set(projection.entries.map { $0.token.description }) == [
             "pc", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
@@ -47,7 +47,7 @@ struct KVsnapCorpusExecutionTests {
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(native.state == before)
         var nativeFrontier = nativeAlternatives.map(\.machine)
-        let stages: [KVsnapModel.Machine.Action] = [
+        let stages: [KVsnapModel.Action] = [
             .read(process: .t1), .update(process: .t1), .commit(process: .t1)
         ]
         for action in stages {
@@ -76,7 +76,7 @@ struct KVsnapCorpusExecutionTests {
         let writeKeys = try #require(TLAStateProjection.Token(validating: "write_keys"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         enum StartError: Error { case noWriterOfFirstKey(Model.Transaction) }
-        func start(_ transaction: Model.Transaction, from machine: Model.Machine) throws -> Model.Machine {
+        func start(_ transaction: Model.Transaction, from machine: Model.Subject) throws -> Model.Subject {
             let starts = try machine.successors().filter { $0.action == .start(process: transaction) }
             let selected = try starts.first { successor in
                 let projection = try successor.machine.formalProjection(of: successor.machine.snapshot)
@@ -87,7 +87,7 @@ struct KVsnapCorpusExecutionTests {
             return selected.machine
         }
 
-        var machine = try start(.t1, from: Model.Machine.makeMachine())
+        var machine = try start(.t1, from: Model.Subject.makeMachine())
         machine = try start(.t2, from: machine)
         for transaction in [Model.Transaction.t1, .t2] {
             try machine.step(.read(process: transaction))

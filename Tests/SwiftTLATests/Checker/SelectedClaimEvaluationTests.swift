@@ -8,8 +8,8 @@ import Testing
 struct SelectedClaimEvaluationTests {
     @Test("A check does not evaluate an invariant it does not select")
     func skipsUnselectedInvariant() throws {
-        let graph = try ReachabilityGraph(initialMachines: SelectedClaimEvaluationModel.Machine.initialMachines(),
-            maximumStates: 10, checking: ModelChecks<SelectedClaimEvaluationModel.Machine.Property>(
+        let graph = try ReachabilityGraph(initialMachines: SelectedClaimEvaluationModel.initialMachines(),
+            maximumStates: 10, checking: ModelChecks<SelectedClaimEvaluationModel.Property>(
                 properties: [.bounded], checkDeadlock: false))
         #expect(graph.safetyViolations.isEmpty)
         let rows = graph.transitions
@@ -24,11 +24,11 @@ struct SelectedClaimEvaluationTests {
     @Test("A passing selected invariant cannot mask the next selected invariant dividing by zero")
     func selectedInvariantStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let starts = try SelectedClaimEvaluationModel.Machine.initialMachines()
+            let starts = try SelectedClaimEvaluationModel.initialMachines()
             guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts,
-                    maximumStates: 10, checking: ModelChecks<SelectedClaimEvaluationModel.Machine.Property>(
+                    maximumStates: 10, checking: ModelChecks<SelectedClaimEvaluationModel.Property>(
                         properties: [.bounded, .undefined], checkDeadlock: false))
             }
         })

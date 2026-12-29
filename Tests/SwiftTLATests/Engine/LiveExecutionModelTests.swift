@@ -4,8 +4,8 @@ import Testing
 struct LiveExecutionModelTests {
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
     func checksCommitment() throws {
-        let scenario = CheckRequest<LiveExecution.Machine>("commitment", configuration: .init(stepLimit: 3),
-            checking: Set(LiveExecution.Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<LiveExecution>("commitment", configuration: .init(stepLimit: 3),
+            checking: Set(LiveExecution.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty)
         let states = graph.transitions.keys.map(\.state)
@@ -23,7 +23,7 @@ struct LiveExecutionModelTests {
         restarted.phase = .idle
         restarted.failed = false
         restarted.committed = 0
-        let corrupted = LiveExecution.Machine._machineForRefinement(restarted, configuration: .init(stepLimit: 3))
+        let corrupted = LiveExecution._machineForRefinement(restarted, configuration: .init(stepLimit: 3))
         #expect(try corrupted.violatedInvariants(checking: [.stoppingIsPermanent], atLevel: 1) == [.stoppingIsPermanent])
     }
 

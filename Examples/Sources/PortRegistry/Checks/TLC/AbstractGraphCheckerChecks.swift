@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum AbstractGraphCheckerChecks {
-    package typealias Run = PortCheck<AbstractGraphChecker.Machine>
+    package typealias Run = PortCheck<AbstractGraphChecker>
 
     package static let graph1: Run = .init("Graph1",
         configuration: .init(initials: [1, 2], violations: [4], graph: [[1, 2], [1, 3], [4], [3]]),

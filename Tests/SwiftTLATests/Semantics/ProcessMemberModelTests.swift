@@ -32,13 +32,13 @@ struct ProcessMemberModelTests {
         // stands p). The office's actor takes an input only between two runs, when none of the worker's turns can run:
         //   (0, start) --post--> (1, start) --start--> (1, finish) --finish--> (1, finished) --post--> (2, finished).
         // At (0, start) `start` waits for a job, so the office is quiet. 5 states, 4 transitions.
-        #expect(Worker.Machine._systemInsideStepCount == 2)
+        #expect(Worker._systemInsideStepCount == 2)
         #expect(Office.Interleaving._systemInsideStepCount == 2)
         #expect(WorkDesk.Interleaving._systemInsideStepCount == 2)
         #expect(NestedOffice.Interleaving._systemInsideStepCount == 2)
         guard let office = try graph(Office.Interleaving.makeMachine()),
               let nested = try graph(NestedOffice.Interleaving.makeMachine()),
-              let flat = try graph(FlatOffice.Machine.makeMachine()) else { return }
+              let flat = try graph(FlatOffice.makeMachine()) else { return }
         #expect(office.transitions.count == 5)
         #expect(edges(office) == 4)
         // The office written alone as one model takes a post at any point of its process: each of p = start, finish,
@@ -145,13 +145,13 @@ struct ProcessMemberModelTests {
 
     @Test("A claim of the office reads where the worker's process stands")
     func claimReadsThePosition() throws {
-        let report = try CheckRequest<Office.Machine>("office",
+        let report = try CheckRequest<Office.Subject>("office",
             checking: [.finishedOnlyWhenDone, .workerFinished], deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("the office's claims did not hold:\n\(report)")
             return
         }
-        let nested = try CheckRequest<NestedOffice.Machine>("nested",
+        let nested = try CheckRequest<NestedOffice.Subject>("nested",
             checking: [.finishedOnlyWhenDone], deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = nested.outcome else {
             Issue.record("the nested office's claim did not hold:\n\(nested)")

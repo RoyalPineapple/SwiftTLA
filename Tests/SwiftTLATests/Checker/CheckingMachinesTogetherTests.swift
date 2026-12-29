@@ -44,10 +44,10 @@ struct CheckingMachinesTogetherTests {
 
     @Test("a missing effect passes the check of each model alone and fails the check of the two together")
     func seededCoordinationDefect() throws {
-        let desk = try ForgetfulDesk.Machine.makeMachine().checkReport(
-            properties: Set(ForgetfulDesk.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
-        let borrower = try LendingBorrower.Machine.makeMachine().checkReport(
-            properties: Set(LendingBorrower.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
+        let desk = try ForgetfulDesk.makeMachine().checkReport(
+            properties: Set(ForgetfulDesk.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
+        let borrower = try LendingBorrower.makeMachine().checkReport(
+            properties: Set(LendingBorrower.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
         let together = try ForgetfulLendingCounter.Interleaving.makeMachine().checkReport(
             properties: [.heldBookNeedsLoan], checkDeadlock: false, maximumStates: 10_000)
 

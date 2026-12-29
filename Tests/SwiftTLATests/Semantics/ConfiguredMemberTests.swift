@@ -7,8 +7,8 @@ import Testing
 struct ConfiguredMemberTests {
     @Test("A model's configuration builds its members, and the check follows it", arguments: [(2, 3), (3, 4)])
     func configurationReachesMembers(ticks: Int, states: Int) throws {
-        let report = try CheckRequest<CountedTicks.Machine>("ticks", configuration: .init(ticks: ticks),
-            checking: Set(CountedTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<CountedTicks.Subject>("ticks", configuration: .init(ticks: ticks),
+            checking: Set(CountedTicks.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -20,7 +20,7 @@ struct ConfiguredMemberTests {
 
     @Test("A configured model runs: its members start from its configuration")
     func runs() throws {
-        var machine = try CountedTicks.Machine.makeMachine(configuration: .init(ticks: 2))
+        var machine = try CountedTicks.Subject.makeMachine(configuration: .init(ticks: 2))
         try machine.send(.tick)
         try machine.send(.tick)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "count < limit does not hold")) {
@@ -31,8 +31,8 @@ struct ConfiguredMemberTests {
 
     @Test("Members built with literals need no configuration of the model holding them")
     func literalMembers() throws {
-        let report = try CheckRequest<LiteralTicks.Machine>("literal",
-            checking: Set(LiteralTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<LiteralTicks.Subject>("literal",
+            checking: Set(LiteralTicks.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -88,7 +88,7 @@ struct ConfiguredMemberTests {
 
     @Test(arguments: [0, 2])
     func computedMemberConfiguration(_ limit: Int) throws {
-        typealias M = ProjectedTicks.Machine
+        typealias M = ProjectedTicks.Subject
         let report = try CheckRequest<M>("projected", configuration: .init(limit: limit),
             checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {

@@ -12,7 +12,7 @@ import Testing
 
 struct PrimitiveChoiceProcessBindingTests {
     @Test func qualifiedChoiceRetainsTheDomainAndLabelledHelper() throws {
-        let starts = try QualifiedChoiceBindingModel.Machine.initialMachines()
+        let starts = try QualifiedChoiceBindingModel.initialMachines()
         #expect(Set(starts.map(\.state.value)) == [0, 1])
         for start in starts {
             let successors = try start.successors(for: .choose)
@@ -68,7 +68,7 @@ struct PrimitiveChoiceProcessBindingTests {
     }
 
     @Test func aliasedLibraryProgressPreservesPendingAndCompletion() throws {
-        var machine = try ProgressAliasBindingModel.Machine.makeMachine()
+        var machine = try ProgressAliasBindingModel.makeMachine()
         #expect(try machine.enabledActions() == [.advance])
         try machine.step(.advance)
         #expect(machine.state.value == 1)
@@ -94,7 +94,7 @@ struct PrimitiveChoiceProcessBindingTests {
             ([1, 2], .takeLeft, .takeRight), ([2, 1], .takeRight, .takeLeft)
         ]
         for (input, first, second) in cases {
-            var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try MergeSort.makeMachine(configuration: .init(input: input))
             try machine.step(.startMerge)
             for next in [first, second, .copyBack] {
                 try #require(try machine.enabledActions() == [.compare])
@@ -113,7 +113,7 @@ struct PrimitiveChoiceProcessBindingTests {
 
     @Test("An explicit present lookup selects either continuation")
     func immediateOptionalLookup() throws {
-        typealias Machine = OptionalLookupTurn.Machine
+        typealias Machine = OptionalLookupTurn
         for key in [1, 2] {
             var machine = try Machine.makeMachine(.init(key: key, flags: [1: true, 2: false], choices: 0, total: 0))
             let first: OptionalLookupTurn.Action = key == 1 ? .takeLeft : .takeRight
@@ -144,7 +144,7 @@ struct PrimitiveChoiceProcessBindingTests {
     @Test("A reached missing key stops the process")
     func missingOptionalLookupStops() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
+            var machine = try OptionalLookupTurn.makeMachine(.init(
                 key: 3, flags: [1: true, 2: false], choices: 0, total: 0))
             try atTrap { try machine.step(.choose) }
         })
@@ -157,7 +157,7 @@ struct PrimitiveChoiceProcessBindingTests {
         let client = """
             @main struct Client {
                 static func main() throws {
-                    var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
+                    var machine = try OptionalLookupTurn.makeMachine(.init(
                         key: 1, flags: [1: true, 2: false], choices: 0, total: 0))
                     try machine.step(.choose)
                     print(machine.state.total)

@@ -83,7 +83,7 @@ struct CheckSelectionTests {
         let results = try scenario.checkPublicActions()
         #expect(results.map(\.verdict) == [.passed, .passed])
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try SelectedChecksModel.Machine.makeMachine(.init(value: 2))
+            try SelectedChecksModel.makeMachine(.init(value: 2))
         }
     }
 
@@ -103,11 +103,11 @@ struct CheckSelectionTests {
     @Test("a selected temporal claim that divides by zero stops the process")
     func selectedUndefinedTemporal() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let starts = try UnselectedPredicateModel.Machine.initialMachines()
+            let starts = try UnselectedPredicateModel.initialMachines()
             guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts, maximumStates: 1,
-                    checking: ModelChecks<UnselectedPredicateModel.Machine.Property>(
+                    checking: ModelChecks<UnselectedPredicateModel.Property>(
                         properties: [.UndefinedTemporal], checkDeadlock: false))
             }
         })
@@ -117,11 +117,11 @@ struct CheckSelectionTests {
     @Test("a selected invariant that divides by zero stops the process")
     func selectedUndefinedInvariant() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let starts = try UnselectedPredicateModel.Machine.initialMachines()
+            let starts = try UnselectedPredicateModel.initialMachines()
             guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts, maximumStates: 1,
-                    checking: ModelChecks<UnselectedPredicateModel.Machine.Property>(
+                    checking: ModelChecks<UnselectedPredicateModel.Property>(
                         properties: [.UndefinedInvariant], checkDeadlock: false))
             }
         })
@@ -130,11 +130,11 @@ struct CheckSelectionTests {
     @Test("a selected goal that divides by zero stops the process")
     func selectedUndefinedGoal() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let starts = try UnselectedPredicateModel.Machine.initialMachines()
+            let starts = try UnselectedPredicateModel.initialMachines()
             guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts, maximumStates: 1,
-                    checking: ModelChecks<UnselectedPredicateModel.Machine.Property>(
+                    checking: ModelChecks<UnselectedPredicateModel.Property>(
                         properties: [.UndefinedGoal], checkDeadlock: false))
             }
         })

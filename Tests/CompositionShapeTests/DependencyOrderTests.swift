@@ -14,7 +14,7 @@ struct DependencyOrderTests {
 
     @Test("An outside action needs no probe when the only enabled site belongs to the holder")
     func inputFirst() throws {
-        let start = try OwnTick.Machine.makeMachine()
+        let start = try OwnTick.Subject.makeMachine()
         let row = try raw(start)
         #expect(row.map(\.inside) == [nil, 1])
         #expect(row.map(\.action) == [.press, ._inside_self(.tick)])
@@ -24,7 +24,7 @@ struct DependencyOrderTests {
 
     @Test("A silent turn keeps both slots. A later write at the same site blocks the input")
     func quietDependsOnEveryBinding() throws {
-        typealias Machine = MixedHolder.Machine
+        typealias Machine = MixedHolder.Subject
         var root = MixedHolder()
         root.start(moving: false)
         let quiet = try Machine.makeMachine()._systemStored(root)
@@ -74,7 +74,7 @@ struct DependencyOrderTests {
 
     @Test("A later holder can block an input without skipping the holder's own earlier turn")
     func localTurnDoesNotDecideReadiness() throws {
-        let root = try OwnTickW.Machine.makeMachine()
+        let root = try OwnTickW.Subject.makeMachine()
         let busy = try raw(root)
         #expect(busy.map(\.inside) == [1, 2])
         #expect(try raw(root, for: .press).isEmpty)
@@ -84,7 +84,7 @@ struct DependencyOrderTests {
         let cleared = try raw(settled)
         #expect(cleared.map(\.inside) == [1, nil])
         #expect(cleared.map(\.action) == [._inside_self(.tick), .press])
-        var streaming: [OwnTickW.Machine.Action] = []
+        var streaming: [OwnTickW.Subject.Action] = []
         _ = try settled.visitSuccessors { action, _ in streaming.append(action); return true }
         #expect(streaming == cleared.map(\.action))
         #expect(try settled.successors().map(\.action) == [.press, ._inside_self(.tick)])
@@ -95,7 +95,7 @@ struct DependencyOrderTests {
     func earlierFault() throws {
         var tree = ReadinessTree()
         tree.arm(failAt: 1)
-        let start = try ReadinessTree.Machine.makeMachine()._systemStored(tree)
+        let start = try ReadinessTree.Subject.makeMachine()._systemStored(tree)
         var sites: [Int?] = []
         do {
             try start.visitOutcomes(for: nil) { event in
@@ -103,7 +103,7 @@ struct DependencyOrderTests {
                 return true
             }
             Issue.record("Expected the second binding to fail")
-        } catch let failure as MachineActionEvaluationFailure<ReadinessTree.Machine.Action> {
+        } catch let failure as MachineActionEvaluationFailure<ReadinessTree.Subject.Action> {
             #expect(failure.action == ._inside_left(._inside_witness(.poll)))
             guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
         }
@@ -125,13 +125,13 @@ struct DependencyOrderTests {
             #expect(run.violatedInvariants == [claim])
             #expect(run.firstEvaluationFailure == nil)
         }
-        try verify(EmptyDecision.Machine.makeMachine(), .enter, .closed)
-        try verify(FamilyDecision.Machine.makeMachine(), .enter, .closed)
+        try verify(EmptyDecision.Subject.makeMachine(), .enter, .closed)
+        try verify(FamilyDecision.Subject.makeMachine(), .enter, .closed)
     }
 
     @Test("The first input can settle the check before an independent process assertion")
     func decisiveInput() throws {
-        typealias Machine = DecisionBeforeFault.Machine
+        typealias Machine = DecisionBeforeFault.Subject
         let start = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [.closed], checkDeadlock: false)
         let decisive = try CheckerRun.run(initialMachines: [start], maximumStates: 2, checking: checks,
@@ -166,12 +166,12 @@ private enum AlternatingNetwork: AliasedSites {
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
         (1...4).map { number in
-            SystemMember(ReadinessWitness.Machine.self, role: "site\(number)", linked: number.isMultiple(of: 2),
+            SystemMember(ReadinessWitness.self, role: "site\(number)", linked: number.isMultiple(of: 2),
                          action: { $0 }, memberAction: { $0 }, property: { $0 })
         }
     }
     static var passthroughs: [SystemPassthrough<Self>] {
-        [.init(member: 0, ReadinessWitness.Machine.self, SystemAction<Action>(.arm(failAt: 2)),
+        [.init(member: 0, ReadinessWitness.self, SystemAction<Action>(.arm(failAt: 2)),
                written: "arm", name: "arm", action: { $0 }, memberAction: { $0 })]
     }
 }
@@ -183,17 +183,17 @@ private enum FailingNetwork: AliasedSites {
     typealias Model = ReadinessTree
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
-        let source = SystemMember<Self>(ReadinessWitness.Machine.self, role: "site1",
+        let source = SystemMember<Self>(ReadinessWitness.self, role: "site1",
                                        action: { $0 }, memberAction: { $0 }, property: { $0 })
         return [source] + (2...4).map { number in
-            SystemMember(ReadinessBranch.Machine.self, role: "site\(number)", linked: number.isMultiple(of: 2),
+            SystemMember(ReadinessBranch.Subject.self, role: "site\(number)", linked: number.isMultiple(of: 2),
                 action: { _ in .poll },
                 memberAction: { $0 == .poll ? ._inside_witness(.poll) : nil },
                 property: { switch $0 { case .witness(let property): return property } })
         }
     }
     static var passthroughs: [SystemPassthrough<Self>] {
-        [.init(member: 0, ReadinessWitness.Machine.self, SystemAction<Action>(.arm(failAt: 2)),
+        [.init(member: 0, ReadinessWitness.self, SystemAction<Action>(.arm(failAt: 2)),
                written: "arm", name: "arm", action: { $0 }, memberAction: { $0 })]
     }
 }
@@ -201,7 +201,7 @@ private enum FailingNetwork: AliasedSites {
 extension DependencyOrderTests {
     private func network() throws -> SystemMachine<AlternatingNetwork> {
         let members = try (1...4).map { _ in
-            var member = try ReadinessWitness.Machine.makeMachine()
+            var member = try ReadinessWitness.makeMachine()
             try member.step(.arm(failAt: 2))
             return SystemMemberState(member)
         }
@@ -236,12 +236,12 @@ extension DependencyOrderTests {
     func networkFaultBoundaries() throws {
         typealias Network = SystemMachine<FailingNetwork>
         for site in [2, 3, 4] {
-            var witness = try ReadinessWitness.Machine.makeMachine()
+            var witness = try ReadinessWitness.makeMachine()
             try witness.step(.arm(failAt: 2))
             let others = try (2...4).map { number in
                 var branch = ReadinessBranch()
                 branch.arm(failAt: site == number ? 0 : 2)
-                let stored = try ReadinessBranch.Machine.makeMachine()._systemStored(branch)
+                let stored = try ReadinessBranch.Subject.makeMachine()._systemStored(branch)
                 return SystemMemberState(stored)
             }
             let source = Network(members: [SystemMemberState(witness)] + others, queues: [],

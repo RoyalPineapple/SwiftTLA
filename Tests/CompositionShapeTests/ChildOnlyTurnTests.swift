@@ -28,7 +28,7 @@ struct ChildOnlyTurnTests {
     }
 
     @Test func theRequestWaitsForTheOnlyMovingTurn() throws {
-        let machine = try ChildOnlyRoom.Machine.makeMachine()
+        let machine = try ChildOnlyRoom.Subject.makeMachine()
         let start = try machine._liveState
         let turns = start._turnList.filter(ChildOnlyRoom._holdsActions)
         try #require(turns.count == 2)
@@ -53,7 +53,7 @@ struct ChildOnlyTurnTests {
     }
 
     @Test func childWriteGetsItsOwnCommitBeforeTheInput() throws {
-        var machine = try ChildOnlyRoom.Machine.makeMachine()
+        var machine = try ChildOnlyRoom.Subject.makeMachine()
         var committed = 0
         var trace: [[Bool]] = []
         let ran = try machine._liveRunOnModel(.accept, everyStep: true, guarded: true, committed: &committed) { _, step in
@@ -66,8 +66,8 @@ struct ChildOnlyTurnTests {
     }
 
     @Test func actorLabelsOnlyTheSecondCommitAsInput() async throws {
-        let start = try ChildOnlyRoom.Machine.makeMachine()
-        let log = StepLog<ChildOnlyRoom.Machine>()
+        let start = try ChildOnlyRoom.Subject.makeMachine()
+        let log = StepLog<ChildOnlyRoom.Subject>()
         let actor = try await MachineActor(machine: start, observing: { log.append($0) }, handler: nil)
         try await actor.send(.accept)
         let steps = log.all

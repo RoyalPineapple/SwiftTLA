@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 struct RetiredCallerTests {
-    private typealias Machine = RetiredCallerStore.Machine
+    private typealias Machine = RetiredCallerStore.Subject
 
     // Inspect the actual physical queues, not a reconstruction of what a request may have produced.
     private func messages(_ machine: Machine, replies: Bool) -> [TransitionEffectObservation] {
@@ -15,13 +15,13 @@ struct RetiredCallerTests {
         }
     }
 
-    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Machine {
+    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Subject {
         let copy = try #require(machine.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
-        return try #require(copy.machine as? Checkout.Machine)
+        return try #require(copy.machine as? Checkout.Subject)
     }
 
-    private func inventory(_ machine: Machine) throws -> Inventory.Machine {
-        try #require(machine.snapshot.members.compactMap { $0.base as? Inventory.Machine }.first)
+    private func inventory(_ machine: Machine) throws -> Inventory {
+        try #require(machine.snapshot.members.compactMap { $0.base as? Inventory }.first)
     }
 
     private func take(_ action: Machine.Action, on machine: inout Machine, recording turns: inout [RecordedTurn]) throws {

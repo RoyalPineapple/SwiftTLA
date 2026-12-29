@@ -7,7 +7,7 @@ struct LocalRoomTests {
         #expect(DeliveryQueue._swiftTLASentByHolder?.contains("element") == true)
         #expect(DeliveryQueue._sentByHolder(.append(element: 7)))
         #expect(!DeliveryQueue._sentByHolder(.removeFirst))
-        let starts = try DeliveryQueue.Machine.initialMachines(configuration: .init(capacity: 1))
+        let starts = try DeliveryQueue.Subject.initialMachines(configuration: .init(capacity: 1))
         let initial = try #require(starts.first)
         #expect(try !initial.successors().contains { $0.action == .append(element: 7) })
     }
@@ -29,12 +29,12 @@ struct LocalRoomTests {
     /// independent holder rule on every pre-state, including empty destinations.
     @Test(arguments: [1, 2])
     func physicalAdmission(_ capacity: Int) throws {
-        let inputs: [DeliveryRoom.Machine.Action] = [
+        let inputs: [DeliveryRoom.Subject.Action] = [
             ._input_either(.either), ._input_both(.both), ._input_optionalPair(.optionalPair),
             ._input_loop(.loop), ._input_bothTargets(.bothTargets), ._input_oneTarget(.oneTarget)
         ]
         let settings = DeliveryRoom.Configuration(capacity: capacity)
-        let starts = try DeliveryRoom.Machine.initialMachines(configuration: settings)
+        let starts = try DeliveryRoom.Subject.initialMachines(configuration: settings)
         try #require(starts.count == 1)
         let root = try #require(starts.first)
         for used in 0...capacity {

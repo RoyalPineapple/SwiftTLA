@@ -7,7 +7,7 @@ import Testing
 
 struct ImplicitTurnTests {
     @Test func aBranchAndHelperCommitOneAnswerWithoutIntermediatePositions() throws {
-        let start = try ImplicitReservation.Machine.makeMachine()
+        let start = try ImplicitReservation.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 3)
         #expect(graph.transitions.count == 2)
         for (source, edges) in graph.transitions {
@@ -23,7 +23,7 @@ struct ImplicitTurnTests {
     }
 
     @Test func aNamedStepKeepsBothBoundariesAndTheExactSavedValue() throws {
-        var machine = try ImplicitTransfer.Machine.makeMachine()
+        var machine = try ImplicitTransfer.makeMachine()
         for (balance, done) in [(7, false), (8, false), (10, true)] {
             let actions = try machine.enabledActions()
             try #require(actions.count == 1)
@@ -39,20 +39,20 @@ struct ImplicitTurnTests {
 
 extension ImplicitTurnTests {
     @Test func aResumedBranchCommitsItsSynchronousSuffixBeforePublication() throws {
-        let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.Machine.initialMachines(), maximumStates: 5)
+        let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 4)
         #expect(graph.transitions.keys.allSatisfy { $0.state.first == $0.state.second })
         #expect(graph.transitions.keys.contains { $0.state.second })
     }
 
     @Test func aGuardDoesNotPublishTheTemporaryValue() throws {
-        let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.Machine.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 3)
         #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 2])
     }
 
     @Test func aLexicalValueStillShadowsAFieldAfterTheAwait() throws {
-        let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.Machine.initialMachines(), maximumStates: 5)
+        let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 4)
         #expect(graph.transitions.keys.allSatisfy { $0.state.saved == 99 })
         #expect(Set(graph.transitions.keys.map(\.state.observed)) == [0, 7, 8])
@@ -61,7 +61,7 @@ extension ImplicitTurnTests {
 
 extension ImplicitTurnTests {
     @Test func falseAndZeroSurviveSuspensionAndFailTheClaim() throws {
-        let start = try ImplicitDecline.Machine.makeMachine()
+        let start = try ImplicitDecline.makeMachine()
         let safe = try start.checkReport(properties: [.Consistent], checkDeadlock: true, maximumStates: 6)
         guard case .exhausted = safe.outcome else {
             Issue.record("Expected every committed state to be consistent")
@@ -81,8 +81,8 @@ extension ImplicitTurnTests {
 
 extension ImplicitTurnTests {
     @Test func swiftTurnsReadPriorWritesButPublishOnlyTheFinalValues() throws {
-        let inferred = try ImplicitSettlement.Machine.makeMachine()
-        let named = try NamedSettlement.Machine.makeMachine()
+        let inferred = try ImplicitSettlement.makeMachine()
+        let named = try NamedSettlement.makeMachine()
         #expect(try named.enabledActions() == [.settle])
         let first = try ReachabilityGraph(initialMachines: [inferred], maximumStates: 3)
         let second = try ReachabilityGraph(initialMachines: [named], maximumStates: 3)

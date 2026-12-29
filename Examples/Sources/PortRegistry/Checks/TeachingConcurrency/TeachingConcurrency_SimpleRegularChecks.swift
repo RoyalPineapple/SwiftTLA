@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TeachingSimpleRegularChecks {
-    package typealias Run = PortCheck<TeachingSimpleRegularModel.Machine>
+    package typealias Run = PortCheck<TeachingSimpleRegularModel>
 
     package static let published = Run("simpleRegularValidation", label: "SimpleRegular", configuration: .init(processCount: 8), checking: [.Inv, .PCorrect, .TypeOK])
 

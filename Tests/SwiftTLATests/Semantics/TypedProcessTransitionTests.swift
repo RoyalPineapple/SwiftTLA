@@ -19,7 +19,7 @@ struct TypedProcessTransitionTests {
     @Test("Pinned TLC sees the customer turns, their control locations, and the same earlier write on overflow",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredCustomerTurns() throws {
-        let turn = try CheckedTurn(machine: TypedCustomerTurn.Machine.self, in: fixture)
+        let turn = try CheckedTurn(machine: TypedCustomerTurn.self, in: fixture)
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {
@@ -85,7 +85,7 @@ struct TypedProcessTransitionTests {
 
         @main struct Client {
             typealias Customer = TypedCustomerTurn
-            typealias Machine = Customer.Machine
+            typealias Machine = Customer
             typealias State = Customer.State
             typealias Action = Customer.Action
 
@@ -132,7 +132,7 @@ struct TypedProcessTransitionTests {
             static func send(_ action: Action, on machine: inout Machine, state: State, next: String) throws {
                 let before = machine.snapshot
                 try verify(try machine.enabledActions() == [action], "enabled actions before \(action)")
-                var arrivals: [Action: [Machine.Snapshot]] = [:]
+                var arrivals: [Action: [Machine.Identity]] = [:]
                 let found = try machine.visitSuccessors { label, result in
                     arrivals[label, default: []].append(result.snapshot)
                     return true

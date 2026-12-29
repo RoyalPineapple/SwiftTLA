@@ -33,7 +33,7 @@ struct StateProjectionPerEvaluationTests {
 
     @Test("Successors, invariant verdicts and action constraint verdicts follow the specification")
     func behaviourFollowsTheSpecification() throws {
-        let initial = try Model.Machine.makeMachine()
+        let initial = try Model.Subject.makeMachine()
         #expect(initial.state == values(0, 1, rounds: 0))
 
         // Hand-derived: shift sets first to second + 1 while first <= second and rounds < 3; reset sets it back to 0.

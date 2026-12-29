@@ -21,7 +21,7 @@ struct NativeReportOutcomeModel {
 }
 
 struct NativeReportOutcomeScenario: ModelValidationScenario {
-    typealias Machine = NativeReportOutcomeModel.Machine
+    typealias Machine = NativeReportOutcomeModel
     typealias Property = Machine.Property
 
     var allowsRun = true

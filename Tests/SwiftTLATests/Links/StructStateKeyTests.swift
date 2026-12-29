@@ -28,8 +28,8 @@ struct StructStateKeyTests {
     func exportReadsTheStruct() throws {
         var lamps = Model()
         for step in 0..<4 {
-            let machine = Model.Machine._heldMachine(lamps)
-            #expect(try SwiftTLA._heldFormal(Model.Machine.self, lamps) == machine.formalProjection(of: machine.snapshot))
+            let machine = Model.Subject._heldMachine(lamps)
+            #expect(try SwiftTLA._heldFormal(Model.Subject.self, lamps) == machine.formalProjection(of: machine.snapshot))
             if step.isMultiple(of: 2) { _ = lamps._apply(.flipHall) } else { _ = lamps._apply(.flipPorch) }
         }
     }

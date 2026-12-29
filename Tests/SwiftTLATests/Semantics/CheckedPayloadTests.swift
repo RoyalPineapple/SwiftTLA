@@ -4,7 +4,7 @@ import Testing
 
 struct CheckedPayloadTests {
     @Test func sameSenderStateHasDistinctArrivingArrays() throws {
-        let start = try ParcelSender.Machine.makeMachine()
+        let start = try ParcelSender.makeMachine()
         let edges = try start.successors()
         #expect(edges.count == 2)
         #expect(Set([start.snapshot] + edges.map { $0.machine.snapshot }).count == 3)
@@ -25,7 +25,7 @@ struct CheckedPayloadTests {
     }
 
     @Test func aStructPreservesItsArray() throws {
-        let start = try BatchSender.Machine.makeMachine()
+        let start = try BatchSender.makeMachine()
         let edges = try start.successors()
         #expect(edges.count == 2)
         #expect(Set([start.snapshot] + edges.map { $0.machine.snapshot }).count == 3)
@@ -67,7 +67,7 @@ struct CheckedPayloadTests {
 
     @Test("An owned receiver takes the array inside the step: 3 states, one edge for each order")
     func ownedPairQueue() throws {
-        let (states, edges) = try Self.graph(OwnedParcelQueue.Machine.initialMachines())
+        let (states, edges) = try Self.graph(OwnedParcelQueue.Subject.initialMachines())
         // Hand count: the start; sent [1, 2] and received it; sent [2, 1] and received it. Two edges, both `send`.
         #expect(states.count == 3)
         let received = try states.map { try $0._systemModel().receiver.received }
@@ -78,7 +78,7 @@ struct CheckedPayloadTests {
 
     @Test("A linked receiver takes the array in a later step: 5 states, each order delivered whole")
     func linkedPairQueue() throws {
-        let (states, edges) = try Self.graph(LinkedParcelQueue.Machine.initialMachines())
+        let (states, edges) = try Self.graph(LinkedParcelQueue.Subject.initialMachines())
         // Hand count: the start; each order sent and waiting in the inbox (2); each order delivered (2). Edges: the two
         // sends, then one delivery from each waiting state, which records exactly the waiting array.
         #expect(states.count == 5)
@@ -115,7 +115,7 @@ struct CheckedPayloadTests {
     }
 
     @Test func captureBeforeWrite() throws {
-        var machine = try CollectionsSender.Machine.makeMachine()
+        var machine = try CollectionsSender.makeMachine()
         let outputs = try machine.send(.share)
         try #require(outputs.count == 2)
         guard case .share(let members, let words, let packet, let status) = outputs[0], case .done = outputs[1] else {
@@ -130,7 +130,7 @@ struct CheckedPayloadTests {
     }
 
     @Test func claimsSeeTheWholeArrivingValue() throws {
-        let start = try ReplySender.Machine.makeMachine()
+        let start = try ReplySender.makeMachine()
         let good = try start.checkReport(properties: [.exact], checkDeadlock: false, maximumStates: 4)
         guard case .exhausted(let graph) = good.outcome else {
             Issue.record("The complete array must match \(good)")
@@ -145,7 +145,7 @@ struct CheckedPayloadTests {
     }
 
     @Test func emptyValuesTakeTheirDeclaredTypes() throws {
-        var sender = try EmptySender.Machine.makeMachine()
+        var sender = try EmptySender.makeMachine()
         let outputs = try sender.send(.begin)
         try #require(outputs.count == 1)
         guard case .empty(let items, let names, let status) = outputs[0] else { return }

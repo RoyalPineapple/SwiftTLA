@@ -49,7 +49,7 @@ struct StoreNativeGraphTests {
         }
 
         func check(_ snapshot: SystemSnapshot, _ observation: Observation) throws {
-            let inventory = try #require(snapshot.members.compactMap { $0.base as? Inventory.Machine }.first)
+            let inventory = try #require(snapshot.members.compactMap { $0.base as? Inventory }.first)
             #expect(inventory.state.available == progress.allSatisfy { $0 < 2 })
             #expect(observation.answered == progress.map { $0 == 4 })
             #expect(observation.accepted == callers.indices.map { progress[$0] == 4 && winner == $0 })
@@ -94,13 +94,13 @@ struct StoreNativeGraphTests {
     }
 
     @Test func bothCallersMatchEveryLabeledTransition() throws {
-        try compare(Store.Machine.self, callers: ["checkout", "warehouse"]) {
+        try compare(Store.Subject.self, callers: ["checkout", "warehouse"]) {
             Observation([$0.checkout.answered, $0.warehouse.answered], [$0.checkout.reserved, $0.warehouse.removed])
         }
-        try compare(MixedStore.Machine.self, callers: ["checkout", "warehouse"]) {
+        try compare(MixedStore.Subject.self, callers: ["checkout", "warehouse"]) {
             Observation([$0.checkout.answered, $0.warehouse.answered], [$0.checkout.reserved, $0.warehouse.removed])
         }
-        try compare(TwoCounters.Machine.self, callers: ["first", "second"]) {
+        try compare(TwoCounters.Subject.self, callers: ["first", "second"]) {
             Observation([$0.first.answered, $0.second.answered], [$0.first.reserved, $0.second.reserved])
         }
     }

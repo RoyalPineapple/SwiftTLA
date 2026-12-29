@@ -2,7 +2,7 @@
 import Testing
 
 struct OwnedTurnAmbiguityTests {
-    private typealias Machine = ReplaySignalHolder.Machine
+    private typealias Machine = ReplaySignalHolder.Subject
 
     /// Observe the real alternatives before the successor projection collapses equal arrivals.
     /// The empty handler leaves no state field from which a recorder could recover its input.

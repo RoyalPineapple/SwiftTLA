@@ -15,7 +15,7 @@ struct GeneratorHostNestingLimitTests {
     @Test("an engine model expands without diagnostics to the committed engine file", .timeLimit(.minutes(1)))
     func deepMachine() async throws {
         // The plugin compiled this model into SwiftTLAEngineModels.
-        _ = SwiftTLAEngineModels.InitializationCertificate.Machine.self
+        _ = SwiftTLAEngineModels.InitializationCertificate.self
         let fileName = "\(Self.name).swift"
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/EngineModels/\(fileName)"), encoding: .utf8)

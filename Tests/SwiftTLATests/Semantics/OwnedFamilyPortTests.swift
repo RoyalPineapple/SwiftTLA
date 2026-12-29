@@ -108,7 +108,7 @@ struct OwnedFamilyPortTests {
     @Test func guardedProcessesMatchBothCallersAndEveryReturn() throws {
         let source = testSourceFile("GuardedStepExecutionFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path)
-        let initial = try #require(try GuardedProcesses.Machine.initialMachines().first)
+        let initial = try #require(try GuardedProcesses.initialMachines().first)
         let spec = try CheckedGraphSpecification(result: result, declaration: "GuardedProcesses", deadlock: false,
             nativeStart: { try initial.formalProjection(of: initial.snapshot) })
         // This capture reads the emitted module. A procedure's source label

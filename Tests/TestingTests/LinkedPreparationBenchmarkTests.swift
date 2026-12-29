@@ -136,7 +136,7 @@ struct LinkedPreparationBenchmarkTests {
     }
 
     private func scopes(families: Int, scopesPerFamily: Int) throws -> [LocalScope] {
-        typealias Machine = LinkedPreparationLeaf.Machine
+        typealias Machine = LinkedPreparationLeaf
         let properties = Array(Machine.Property.allCases)
         var result: [LocalScope] = []
         for offset in 0..<families {
@@ -343,16 +343,16 @@ struct LinkedPreparationBenchmarkTests {
         let combined = ExpectedPreparation(roles: ["firstReserve", "firstRemove", "secondReserve", "secondRemove"],
             operations: [["reserve"], ["remove"], ["reserve"], ["remove"]], states: [7, 7, 7, 7],
             classes: [2, 2, 2, 2], analyses: 2, discoveryStates: 14, partitions: 4)
-        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: LinkedPreparationCombinedRoot.Machine.initialMachines(),
-                     selected: Set(LinkedPreparationCombinedRoot.Machine.Property.allCases), repetitions: repetitions, expected: combined)
-        try composed("three_levels", name: "ThreeLevels", initial: ThreeLevels.Machine.initialMachines(),
-                     selected: Set(ThreeLevels.Machine.Property.allCases), repetitions: repetitions)
-        let shared: Set<ReducedInventoryStore.Machine.Property> = [
+        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: LinkedPreparationCombinedRoot.Subject.initialMachines(),
+                     selected: Set(LinkedPreparationCombinedRoot.Subject.Property.allCases), repetitions: repetitions, expected: combined)
+        try composed("three_levels", name: "ThreeLevels", initial: ThreeLevels.Subject.initialMachines(),
+                     selected: Set(ThreeLevels.Subject.Property.allCases), repetitions: repetitions)
+        let shared: Set<ReducedInventoryStore.Subject.Property> = [
             .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
         ]
-        try composed("inventory_shared", name: "ReducedInventoryStore", initial: ReducedInventoryStore.Machine.initialMachines(),
+        try composed("inventory_shared", name: "ReducedInventoryStore", initial: ReducedInventoryStore.Subject.initialMachines(),
                      selected: shared, repetitions: repetitions)
-        try composed("inventory_triple", name: "TripleScopeStore", initial: TripleScopeStore.Machine.initialMachines(),
-                     selected: Set(TripleScopeStore.Machine.Property.allCases), repetitions: repetitions)
+        try composed("inventory_triple", name: "TripleScopeStore", initial: TripleScopeStore.Subject.initialMachines(),
+                     selected: Set(TripleScopeStore.Subject.Property.allCases), repetitions: repetitions)
     }
 }

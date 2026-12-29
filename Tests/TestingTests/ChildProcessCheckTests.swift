@@ -64,7 +64,7 @@ struct ChildProcessCheckTests {
     func renamedFairness() async throws {
         let report = try await #check(RenamedFairnessProfile.self, fairness: \.noProgressAssumption)
         #expect(report.outcome == .held)
-        #expect(RenamedFairnessProfile.Machine._formalFairnessGroupNames == ["NoProgressAssumption"])
+        #expect(RenamedFairnessProfile._formalFairnessGroupNames == ["NoProgressAssumption"])
         #expect(report.fairnessAssumed == [])
     }
 
@@ -300,11 +300,11 @@ struct ChildProcessCheckTests {
     @Test("a fault aborts startup even with valid choices before or after it")
     func firstFaultAtStart() async throws {
         for order in [[0, 1], [1, 0], [1, 0, 2]] {
-            let selected = try BranchingStart.Machine.makeMachine(
+            let selected = try BranchingStart.makeMachine(
                 .init(divisor: 1, quotient: 1), configuration: .init(order: order))
             #expect(selected.state.divisor == 1 && selected.state.quotient == 1)
         }
-        let offered = try BranchingStart.Machine.initialMachines(configuration: .init(order: [2, 1, 2]))
+        let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))
         #expect(offered.map(\.state.divisor) == [2, 1])
         try await expectStartupCrash("[0/2]") {
             try await #check(BranchingStart.self, configuration: .init(order: [0, 1]))
@@ -338,7 +338,7 @@ struct ChildProcessCheckTests {
 
     @Test("a model whose own init traps is reported as a crash while building the starting states, not started")
     func trappingInit() async throws {
-        let start = try #require(TrappingStart.Machine.initialMachines(configuration: .init(length: 3)).first)
+        let start = try #require(TrappingStart.initialMachines(configuration: .init(length: 3)).first)
         #expect(start.state.doubled == [2, 4, 6])
 
         var report: CheckReport?

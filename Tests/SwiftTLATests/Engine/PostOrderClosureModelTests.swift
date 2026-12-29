@@ -6,7 +6,7 @@ import UpstreamParity
 
 /// Runs the committed machine the product runs to its end.
 private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure.State {
-    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, roots: roots))
+    var machine = try PostOrderClosure.makeMachine(configuration: .init(successors: successors, roots: roots))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(successors), roots \(roots)")
@@ -16,9 +16,9 @@ private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOr
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ successors: [[Int]], roots: [Int]) throws -> String? {
-    let report = try CheckRequest<PostOrderClosure.Machine>(
+    let report = try CheckRequest<PostOrderClosure>(
         "walk", configuration: .init(successors: successors, roots: roots),
-        checking: Set(PostOrderClosure.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
+        checking: Set(PostOrderClosure.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
@@ -34,12 +34,12 @@ struct PostOrderClosureModelTests {
     @Test("the cycle is the exact stack suffix closed by the last edge read")
     func rejectsWrongClosedCycle() throws {
         let configuration = PostOrderClosure.Configuration(successors: [[2], [3], [2]], roots: [1])
-        var machine = try PostOrderClosure.Machine.makeMachine(configuration: configuration)
+        var machine = try PostOrderClosure.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(machine.state.cycle == [2, 3, 2])
         var wrong = machine.state
         wrong.cycle = [3, 2, 3]
-        let corrupted = try PostOrderClosure.Machine._machineForRefinement(
+        let corrupted = try PostOrderClosure._machineForRefinement(
             wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.cycleIsClosingEdgeAndStackSuffix], atLevel: 1)
             == [.cycleIsClosingEdgeAndStackSuffix])
@@ -95,8 +95,8 @@ struct PostOrderClosureModelTests {
         for configuration in [PostOrderClosure.Configuration(count: 1, offsets: [0, 1], targets: [2], roots: [1]),
                               PostOrderClosure.Configuration(count: 1, offsets: [0, 0], targets: [], roots: [2]),
                               PostOrderClosure.Configuration(count: 0, offsets: [0], targets: [], roots: [0])] {
-            let scenario = CheckRequest<PostOrderClosure.Machine>(
-                "malformed", configuration: configuration, checking: Set(PostOrderClosure.Machine.Property.allCases))
+            let scenario = CheckRequest<PostOrderClosure>(
+                "malformed", configuration: configuration, checking: Set(PostOrderClosure.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
     }

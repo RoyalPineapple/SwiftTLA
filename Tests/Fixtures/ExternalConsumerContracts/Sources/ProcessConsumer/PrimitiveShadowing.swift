@@ -22,7 +22,7 @@ private struct PrimitiveShadowingModel {
 
 func checkPrimitiveShadowing() throws {
     let _: (Int, Bool, String) = (.local, .local, .local)
-    var machine = try PrimitiveShadowingModel.Machine.makeMachine()
+    var machine = try PrimitiveShadowingModel.makeMachine()
     try machine.send(.advance)
 
     let count: Swift.Int = machine.state.count

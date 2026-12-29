@@ -57,8 +57,8 @@ struct ServiceReplyFairnessTests {
     func independentPendingCalls() async throws {
         let report = try await #check(IndependentReplies.self, claims: \.eventuallyDone)
         #expect(report.claims == ["eventuallyDone": .held])
-        let start = try IndependentReplies.Machine.makeMachine()
-        var offers: [MachineStep<IndependentReplies.Machine>] = []
+        let start = try IndependentReplies.makeMachine()
+        var offers: [MachineStep<IndependentReplies>] = []
         try start.visitOutcomes(for: nil) { outcome in
             if case .step(let move) = outcome { offers.append(move) }
             return true
@@ -83,7 +83,7 @@ struct ServiceReplyFairnessTests {
     func stateBoundary() async throws {
         let report = try await #check(ReplyStateBoundary.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
         #expect(report.constraintsApplied == ["onlyWaiting"])
-        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary.Machine.makeMachine(),
+        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary.makeMachine(),
                               property: .eventuallyDone)
     }
 
@@ -98,7 +98,7 @@ struct ServiceReplyFairnessTests {
         #expect(report?.constraintsApplied == ["onlyFinish"])
         #expect(report?.claims == ["eventuallyDone": .undetermined])
         #expect(report?.trace == nil)
-        let initial = try ReplyActionBoundary.Machine.makeMachine()
+        let initial = try ReplyActionBoundary.makeMachine()
         let result = try initial.checkReport(properties: [.eventuallyDone], checkDeadlock: false, maximumStates: 16)
         guard case .exhausted(let graph) = result.outcome else {
             Issue.record("Expected complete constrained exploration")
@@ -116,7 +116,7 @@ struct ServiceReplyFairnessTests {
     @Test("Both answers at a single site remain real slots, even with identical actions and endpoints")
     func duplicateReplies() async throws {
         let report = try await #check(DuplicatePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
-        let start = try DuplicatePoll.Machine.makeMachine()
+        let start = try DuplicatePoll.makeMachine()
         let choices = try serviceRefutation(report, claim: "eventuallyMarked", initial: start, property: .eventuallyMarked)
         try #require(choices.count == 2)
         #expect(choices.map(\.taken) == [[0], [1]])
@@ -126,8 +126,8 @@ struct ServiceReplyFairnessTests {
         try replayBothSlots(start, choices: choices)
     }
 
-    private func replayBothSlots(_ start: DuplicatePoll.Machine, choices: [RecordedChoice]) throws {
-        var labels: [DuplicatePoll.Machine.Action] = []
+    private func replayBothSlots(_ start: DuplicatePoll, choices: [RecordedChoice]) throws {
+        var labels: [DuplicatePoll.Action] = []
         try start.visitOutcomes(for: nil) { outcome in
             if case .step(let step) = outcome { labels.append(step.action) }
             return true

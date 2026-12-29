@@ -3,7 +3,7 @@ import Testing
 
 struct NestedProcedureArgumentsTests {
     @Test func aNestedProcedurePassesItsShadowedArgumentToTheStep() throws {
-        let start = try NestedProcedureArguments.Machine.makeMachine()
+        let start = try NestedProcedureArguments.makeMachine()
         #expect(try start.enabledActions() == [.put])
         let successors = try start.successors(for: .put)
         try #require(successors.count == 1)

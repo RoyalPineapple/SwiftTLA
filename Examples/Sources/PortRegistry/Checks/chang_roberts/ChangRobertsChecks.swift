@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ChangRobertsChecks {
-    package typealias Run = PortCheck<ChangRobertsModel.Machine>
+    package typealias Run = PortCheck<ChangRobertsModel>
 
     package static let mcChangRoberts = ring("MCChangRoberts", [1, 2, 3])
     package static let twoNodes = ring("TwoNodes", [1, 2])

@@ -8,20 +8,20 @@ struct BluetoothCLI {
     @MainActor static func main() async throws {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.contains("--exercise") {
-            var central = try BluetoothLink.Central.Machine.live()
+            var central = try BluetoothLink.Central.live()
             for action: BluetoothLink.Central.Action in [.poweredOn, .startScan, .stopScan] {
                 let requests = try central.send(action)
                 print("\(action) → \(central.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
-            var device = try BluetoothLink.Device.Machine.live()
+            var device = try BluetoothLink.Device.live()
             for action: BluetoothLink.Device.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
                 let requests = try device.send(action)
                 print("\(action) → \(device.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
             // The two machines together. What one says to the other happens inside the same send; only the calls on
             // CoreBluetooth leave the model. Connect is enabled again once the device is disconnected.
-            var link = try BluetoothLink.Machine.makeMachine()
-            let steps: [(String, BluetoothLink.Machine.Action)] = [
+            var link = try BluetoothLink.Subject.makeMachine()
+            let steps: [(String, BluetoothLink.Subject.Action)] = [
                 ("central poweredOn", .poweredOn), ("device connect", .connect),
                 ("device connected", .connected), ("central poweredOff", .poweredOff)
             ]
@@ -57,7 +57,7 @@ struct BluetoothCLI {
     }
 
     /// The outputs that leave `BluetoothLink`: the calls on CoreBluetooth that its members ask for.
-    private static func name(_ output: BluetoothLink.Machine.Output) -> String {
+    private static func name(_ output: BluetoothLink.Subject.Output) -> String {
         switch output {
         case .startScanning: "startScanning"
         case .stopScanning: "stopScanning"

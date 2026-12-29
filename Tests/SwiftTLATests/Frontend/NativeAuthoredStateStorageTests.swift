@@ -7,7 +7,7 @@ import SwiftTLA
 struct NativeAuthoredStateStorageTests {
     @Test("The original and the shifted dictionary remain independent")
     func storageIsReadAndWrittenDirectly() throws {
-        var subject = try Model.Machine.makeMachine()
+        var subject = try Model.Subject.makeMachine()
         let original = subject.snapshot
         try subject.step(.shift)
         #expect(original.state.values[.first] == 0)
@@ -25,7 +25,7 @@ struct NativeAuthoredStateStorageTests {
 
     @Test("Successors and invariant verdicts follow the specification")
     func behaviourFollowsTheSpecification() throws {
-        let initial = try Model.Machine.makeMachine()
+        let initial = try Model.Subject.makeMachine()
         #expect(initial.state.values == [.first: 0, .second: 1])
         #expect(try initial.violatedInvariants(atLevel: 0).isEmpty)
         let successors = try initial.successors(for: .shift)

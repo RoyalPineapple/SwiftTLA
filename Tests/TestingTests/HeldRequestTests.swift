@@ -6,10 +6,10 @@ struct HeldRequestTests {
     @Test(arguments: [ServicePayment.Receipt.approved, .declined])
     func oneGatewayCallPerPayment(_ receipt: ServicePayment.Receipt) throws {
         let calls = ServiceCalls()
-        var payment = try ServicePayment.Machine.makeMachine()
+        var payment = try ServicePayment.makeMachine()
         var commits = 0
         var events = [ServicePayment.Said]()
-        func drive(_ action: ServicePayment.Machine.Action?) throws -> Bool {
+        func drive(_ action: ServicePayment.Action?) throws -> Bool {
             try ServiceCalls.$current.withValue(calls) {
                 try payment._liveRunOnModel(action, everyStep: true, guarded: true, committed: &commits) { batch, _ in
                     events.append(contentsOf: batch)
@@ -47,7 +47,7 @@ struct HeldRequestTests {
 
     @Test(arguments: [true, false])
     func aLinkedTurnWaitsForItsOwnReply(_ answer: Bool) throws {
-        let root = try WideBudgetOwner.Machine.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
+        let root = try WideBudgetOwner.Subject.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
         let first = try #require(client._turnList.first)
         let ready = client._linkedKey
@@ -90,7 +90,7 @@ struct HeldRequestTests {
     }
 
     @Test func aPendingLinkCannotIssueASecondRequest() throws {
-        let root = try WideBudgetOwner.Machine.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
+        let root = try WideBudgetOwner.Subject.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
         let site = try #require(client._turnList.first)
         let took = client._take(site)

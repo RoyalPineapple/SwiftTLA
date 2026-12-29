@@ -29,15 +29,15 @@ struct QueensCorpusStateGraphTests {
         }
 
         struct Edge: Hashable {
-            let source: QueensModel.Machine.Snapshot
-            let action: QueensModel.Machine.Action
-            let target: QueensModel.Machine.Snapshot
+            let source: QueensModel.Identity
+            let action: QueensModel.Action
+            let target: QueensModel.Identity
         }
         let checkedEdges = Set(graph.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = initial
-        var states: Set<QueensModel.Machine.Snapshot> = []
+        var states: Set<QueensModel.Identity> = []
         var edges: Set<Edge> = []
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }

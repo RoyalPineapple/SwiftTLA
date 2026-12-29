@@ -11,7 +11,7 @@ import UpstreamParity
 /// enabled runs. Every action is taken and every outcome is reached, so the claims are not vacuous. With no wire and
 /// only process steps, the model is the fair scheduler alone.
 struct SystemSchedulingModelTests {
-    private typealias Machine = SystemScheduling.Machine
+    private typealias Machine = SystemScheduling
     private typealias Configuration = SystemScheduling.Configuration
 
     /// One wire from box 1 to box 2, and one process step.
@@ -581,7 +581,7 @@ private struct StarvingScheduler {
 extension SystemSchedulingModelTests {
     @Test("An unfair pick loop with a stale last pick violates fresh progress")
     func unfairNegativeControl() throws {
-        let scenario = CheckRequest<StarvingScheduler.Machine>(
+        let scenario = CheckRequest<StarvingScheduler>(
             "StarvingScheduler", checking: [.enabledStepRuns], deadlock: nil)
         let graph = try scenario.explore(maximumStates: 200_000)
         #expect(graph.temporalResults[.enabledStepRuns]?.status == .violated)

@@ -7,14 +7,14 @@ import Testing
 struct StructEnablednessTests {
     @Test("Each action is asked about with its arguments, and the method named next is one action")
     func enabledSteps() throws {
-        let scenario = CheckRequest<EnablednessCounter.Machine>("Counter", checking: [.Available, .Progress], deadlock: nil)
+        let scenario = CheckRequest<EnablednessCounter>("Counter", checking: [.Available, .Progress], deadlock: nil)
         let graph = try scenario.explore(maximumStates: 4)
         #expect(graph.states.map(\.state.value) == [0, 2, 3])
         #expect(graph.edgeCount == 2)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.Progress]?.status == .satisfied)
 
-        var machine = try EnablednessCounter.Machine.makeMachine()
+        var machine = try EnablednessCounter.makeMachine()
         #expect(try machine.enabledActions() == [.raise(to: 2)])
         try machine.send(.raise(to: 2))
         #expect(try machine.enabledActions() == [.next])
@@ -30,7 +30,7 @@ struct StructEnablednessTests {
 
     @Test("An inferred enum payload selects its declared case and formal action")
     func enumArgument() throws {
-        var machine = try EnablednessSignal.Machine.makeMachine()
+        var machine = try EnablednessSignal.makeMachine()
         #expect(try machine.enabledActions() == [.receive(from: .ready)])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.send(.receive(from: .ready))

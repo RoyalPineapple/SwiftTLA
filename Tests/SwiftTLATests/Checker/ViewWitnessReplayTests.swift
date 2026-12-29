@@ -4,7 +4,7 @@ import UpstreamParity
 @_spi(Checking) @testable import SwiftTLA
 
 struct ViewWitnessReplayTests {
-    private typealias Run = CheckRequest<ViewLassoCounter.Machine>
+    private typealias Run = CheckRequest<ViewLassoCounter>
 
     @Test("a quotient cycle cannot claim that a terminal concrete arrival repeats the start")
     func redirectedEdgeDoesNotProduceAFairLasso() throws {
@@ -15,7 +15,7 @@ struct ViewWitnessReplayTests {
             return
         }
 
-        var concrete = try ViewLassoCounter.Machine.makeMachine()
+        var concrete = try ViewLassoCounter.makeMachine()
         let first = concrete.snapshot
         try concrete.send(.advance)
         let middle = concrete.snapshot
@@ -50,7 +50,7 @@ struct ViewWitnessReplayTests {
         try #require(terminalResult.outcome == .completed, "\(terminalResult.output)")
         print("Semantic probe · view-lasso-terminal · TLC=\(terminalResult.outcome)")
 
-        let cyclingRun = CheckRequest<RepeatableViewedCycle.Machine>("cycle", checking: [.reachesEnd], deadlock: nil)
+        let cyclingRun = CheckRequest<RepeatableViewedCycle>("cycle", checking: [.reachesEnd], deadlock: nil)
         let cycleResult = try pinnedTLCRun(bundle: checkedScenario(cyclingRun, in: fixture).tlaBundle, id: "view-lasso-cycle")
         try #require(cycleResult.outcome == .livenessViolation, "\(cycleResult.output)")
         print("Semantic probe · view-lasso-cycle · TLC=\(cycleResult.outcome)")
@@ -90,7 +90,7 @@ struct ViewWitnessReplayTests {
                 Issue.record("Expected an actual witness for the retained middle state")
                 continue
             }
-            var replay = try ViewLassoCounter.Machine.makeMachine()
+            var replay = try ViewLassoCounter.makeMachine()
             #expect(path.first?.state == replay.snapshot)
             try replay.send(#require(path.last?.action))
             #expect(path.last?.state == replay.snapshot)
@@ -211,7 +211,7 @@ struct ViewWitnessReplayTests {
     func concreteCounterexampleIsPreserved() throws {
         let run = Run("mayStutter", checking: [.reachesEnd], deadlock: nil,
             behavior: .initialAndNext, view: "phaseOnly")
-        let start = try ViewLassoCounter.Machine.makeMachine()
+        let start = try ViewLassoCounter.makeMachine()
         let initial = start.snapshot
         let graph = try run.explore(maximumStates: 4)
         let temporal = try #require(graph.temporalResults[.reachesEnd])
@@ -224,7 +224,7 @@ struct ViewWitnessReplayTests {
 
     @Test("a fair concrete cycle survives a VIEW redirect", arguments: [false, true])
     func fairCycleReplaysAcrossClosingEdge(usesView: Bool) throws {
-        typealias Machine = RepeatableViewedCycle.Machine
+        typealias Machine = RepeatableViewedCycle
         let run = CheckRequest<Machine>("repeat", checking: [.reachesEnd], deadlock: nil,
             view: usesView ? "phaseOnly" : nil)
         let report = try run.checkReport(maximumStates: 4)
@@ -282,7 +282,7 @@ struct ViewWitnessReplayTests {
 
     @Test("reversing two merged starts keeps concrete findings and discloses a missed goal")
     func initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge() throws {
-        typealias Machine = ViewLassoCounter.Machine
+        typealias Machine = ViewLassoCounter
         let run = Run("starts", checking: [.reachesEnd, .atEnd], deadlock: nil,
             behavior: .initialAndNext, view: "phaseOnly")
         let start = try Machine.makeMachine()

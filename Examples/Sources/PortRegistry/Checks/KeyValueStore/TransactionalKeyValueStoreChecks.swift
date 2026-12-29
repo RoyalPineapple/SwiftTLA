@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TransactionalKeyValueStoreChecks {
-    package typealias Run = PortCheck<TransactionalKeyValueStoreModel.Machine>
+    package typealias Run = PortCheck<TransactionalKeyValueStoreModel>
 
     package static var scenarios: [Run] {
         get throws {

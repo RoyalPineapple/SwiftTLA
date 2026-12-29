@@ -3,7 +3,7 @@ import Testing
 
 struct ActorInputBoundaryTests {
     @Test func processTurnsRemainInternalToTheActor() async throws {
-        typealias Machine = StartupWriter.Machine
+        typealias Machine = StartupWriter
         var machine = try Machine.makeMachine()
         let acceptsInput = try machine._acceptsArguments(.writerStarted)
         let acceptsTurn = try machine._acceptsArguments(.ask)

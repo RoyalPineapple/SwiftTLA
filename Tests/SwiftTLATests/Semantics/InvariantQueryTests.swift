@@ -42,7 +42,7 @@ private struct PartialQuery {
 
 struct InvariantQueryTests {
     @Test func positionBelongsToTheSnapshot() throws {
-        var machine = try ReservationProgress.Machine.makeMachine()
+        var machine = try ReservationProgress.makeMachine()
         let start = machine.snapshot
         #expect(start.state.satisfies(.validValue))
         #expect(try start.satisfies(.consistent))
@@ -54,7 +54,7 @@ struct InvariantQueryTests {
     }
 
     @Test func selectedGetterDoesNotEvaluateAnotherClaim() throws {
-        let machine = try PartialQuery.Machine.makeMachine()
+        let machine = try PartialQuery.makeMachine()
         #expect(PartialQuery.State().satisfies(.zero))
         #expect(PartialQuery().satisfies(.zero))
         #expect(try machine.snapshot.satisfies(.zero))
@@ -75,7 +75,7 @@ struct InvariantQueryTests {
         let outside = QueryInputs.State(count: 2)
         #expect(!outside.satisfies(.fits, configuration: one))
         #expect(outside.satisfies(.fits, configuration: .init(capacity: 2)))
-        var machine = try QueryInputs.Machine.makeMachine(configuration: one)
+        var machine = try QueryInputs.makeMachine(configuration: one)
         let original = machine.snapshot
         #expect(try machine.satisfies(.canAdd))
         #expect(try machine.satisfiesAll)
@@ -102,7 +102,7 @@ struct InvariantQueryTests {
                     precondition(!Seat.State(booked: [1, 2]).satisfies(.oneSeat))
                     let model = Seat(pending: [1], booked: [2])
                     precondition(model.satisfies(.oneSeat) && !model.satisfiesAll)
-                    var machine = try BookableSeat.Machine.makeMachine()
+                    var machine = try BookableSeat.makeMachine()
                     try machine.send(.book)
                     guard try machine.snapshot.satisfies(.oneSeat), try machine.satisfiesAll else { fatalError() }
                     let state = CapacityLimit.State(booked: [1, 2])
@@ -132,7 +132,7 @@ struct InvariantQueryTests {
                     let model = Booking(sales: 1)
                     precondition(model.one == expected && model.satisfies(.one) == expected)
                     precondition(Booking.State(sales: 1).satisfies(.one) == expected)
-                    var machine = try Booking.Machine.makeMachine()
+                    var machine = try Booking.makeMachine()
                     let report = try machine.checkReport(properties: [.OnlyOne], checkDeadlock: false, maximumStates: 4)
                     try machine.send(.sell)
                     guard try machine.satisfies(.one) == expected, try machine.snapshot.satisfies(.one) == expected else { fatalError() }

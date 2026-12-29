@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 /// Delegates moves to the generated machine and checks the level on each invariant observation.
 struct DiscoveryLevelProbe: GeneratedModelMachine {
-    typealias Machine = ConvergingFrontiers.Machine
-    typealias Snapshot = Machine.Snapshot
+    typealias Machine = ConvergingFrontiers
+    typealias Snapshot = Machine.Identity
     typealias Action = ConvergingFrontiers.Action
     enum Property: String, Sendable, CaseIterable { case depth }
 

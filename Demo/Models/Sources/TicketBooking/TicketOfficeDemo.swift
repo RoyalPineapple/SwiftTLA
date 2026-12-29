@@ -8,7 +8,7 @@ final class TicketOfficeDemo {
     private var office: TicketOffice.PurchaseSession?
     private(set) var display: TicketOffice.Display?
     private(set) var reserveFirst = true
-    private(set) var report: CheckReport<TicketOffice.Machine>?
+    private(set) var report: CheckReport<TicketOffice>?
     private(set) var busy = false
     private(set) var lastAction: TicketOffice.Action?
 
@@ -40,8 +40,8 @@ final class TicketOfficeDemo {
         !busy && display?.enabled.contains(action) == true
     }
 
-    nonisolated static func check(configuration: TicketOffice.Configuration) throws -> CheckReport<TicketOffice.Machine> {
-        let start = try TicketOffice.Machine.makeMachine(configuration: configuration)
+    nonisolated static func check(configuration: TicketOffice.Configuration) throws -> CheckReport<TicketOffice> {
+        let start = try TicketOffice.makeMachine(configuration: configuration)
         // A sold seat is a valid stopping point. Search for a second owner.
         return try start.checkReport(properties: [.oneSeat], checkDeadlock: false, maximumStates: 32)
     }
@@ -50,7 +50,7 @@ final class TicketOfficeDemo {
 extension TicketOffice {
     /// A read-only view of one actor turn, including which buttons are available.
     struct Display: Sendable {
-        let snapshot: Machine.Snapshot
+        let snapshot: Machine.Identity
         var state: State { snapshot.state }
         let enabled: [Action]
     }

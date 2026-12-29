@@ -3,7 +3,7 @@ import Testing
 
 struct EnabledActionPayloadTests {
     @Test func enablednessUsesTheGeneratedPayloadLabelForAnUnlabeledMethod() throws {
-        var machine = try EnabledActionPayload.Machine.makeMachine()
+        var machine = try EnabledActionPayload.makeMachine()
         #expect(try machine.enabledActions() == [.move(step: 1)])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 

@@ -5,7 +5,7 @@ import Testing
 struct CopyActionConstraintTests {
     @Test("The checker admits new and removed IDs, but never a second latch beside an unchanged one")
     func retainedGraph() throws {
-        typealias Machine = AdmissionBank.Machine
+        typealias Machine = AdmissionBank.Subject
         let starts = try Machine.initialMachines(copies: ["latches": 2])
         try #require(starts.count == 1)
         let empty = try #require(starts.first)
@@ -38,7 +38,7 @@ struct CopyActionConstraintTests {
 
     @Test("Only IDs present at both ends compare their own before and after values")
     func survivingIDs() throws {
-        typealias Machine = AdmissionBank.Machine
+        typealias Machine = AdmissionBank.Subject
         let first = MemberID<AdmittedLatch>(number: 1)
         let second = MemberID<AdmittedLatch>(number: 2)
         var live = try #require(try Machine.initialMachines(copies: ["latches": 2]).first)

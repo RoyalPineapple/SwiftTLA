@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum AsynchInterfaceChecks {
-    package typealias Run = PortCheck<AsynchInterfaceModel.Machine>
+    package typealias Run = PortCheck<AsynchInterfaceModel>
 
     private static func run(_ name: String, _ configuration: AsynchInterfaceModel.Configuration) -> Run {
         .init(name, configuration: configuration, checking: [.TypeInvariant])

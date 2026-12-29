@@ -45,13 +45,13 @@ struct AuthoredStorageTests {
         #expect(configuration == composedConfiguration)
         #expect(Set([configuration, composedConfiguration]).count == 1)
 
-        var machine = try AuthoredStringModel.Machine.makeMachine(configuration: configuration)
+        var machine = try AuthoredStringModel.makeMachine(configuration: configuration)
         #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
         var equivalentState = machine.state
         equivalentState.label = decomposed
         #expect(machine.state == equivalentState)
         #expect(Set([machine.state, equivalentState]).count == 1)
-        let raw = AuthoredStringModel.Machine._machineForRefinement(equivalentState, configuration: configuration)
+        let raw = AuthoredStringModel._machineForRefinement(equivalentState, configuration: configuration)
         let label = try #require(TLAStateProjection.Token(validating: "label"))
         #expect(try raw.formalProjection(of: raw.snapshot).value(for: label) == .string(composed))
         var formal = Hasher(), equivalentFormal = Hasher()
@@ -60,12 +60,12 @@ struct AuthoredStorageTests {
         #expect(formal.finalize() == equivalentFormal.finalize())
         #expect(machine.state.label.tlaValue == decomposed.tlaValue)
 
-        let selected = try AuthoredStringModel.Machine.makeMachine(equivalentState, configuration: configuration)
+        let selected = try AuthoredStringModel.makeMachine(equivalentState, configuration: configuration)
         #expect(selected.snapshot == machine.snapshot)
         #expect(selected.state.label.utf8.elementsEqual(composed.utf8))
         try machine.send(.advance)
         #expect(machine.state.advanced)
-        let other = try AuthoredStringModel.Machine.makeMachine(configuration: .init(needle: "e"))
+        let other = try AuthoredStringModel.makeMachine(configuration: .init(needle: "e"))
         #expect(try other.successors(for: .advance).isEmpty)
     }
 
@@ -85,7 +85,7 @@ struct AuthoredStorageTests {
                 for b: Set<Model.Node> in [[], [.b]] { expected.append(state(label, count, a: a, b: b)) }
             }
         }
-        let initial = try Model.Machine.makeMachine()
+        let initial = try Model.Subject.makeMachine()
         #expect(initial.state == state("start", 0, a: [], b: []))
         var reached = [initial]
         var index = 0
@@ -117,7 +117,7 @@ struct AuthoredStorageTests {
 
     @Test("A payload record is the action's own argument")
     func payloadIsTheAuthoredRecord() throws {
-        let initial = try Model.Machine.makeMachine()
+        let initial = try Model.Subject.makeMachine()
         let written = try initial.successors(for: .write(note: Model.Note(label: "y", count: 2)))
         #expect(written.map(\.state) == [state("y", 2, a: [], b: [])])
         #expect(try initial.successors(for: .write(note: Model.Note(label: "z", count: 2))).isEmpty)

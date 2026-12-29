@@ -92,13 +92,13 @@ func firstNonCommutingRenaming<Machine: StateMachine>(
 ) throws -> String? {
     let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: maximumStates, checking: checking)
     let machine = try #require(machines.first)
-    func formal(_ snapshot: Machine.Snapshot) throws -> [String: TLAValue] {
+    func formal(_ snapshot: Machine.Identity) throws -> [String: TLAValue] {
         Dictionary(uniqueKeysWithValues: try machine.formalProjection(of: snapshot).entries.map {
             ($0.token.description, $0.value)
         })
     }
     let transitions = graph.transitions
-    var states: [[String: TLAValue]: Machine.Snapshot] = [:]
+    var states: [[String: TLAValue]: Machine.Identity] = [:]
     for snapshot in transitions.keys { states[try formal(snapshot)] = snapshot }
     let initial = Set(try graph.initialStates.map(formal))
     for renaming in group {

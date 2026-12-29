@@ -8,7 +8,7 @@ struct StructInitialSelectionTests {
     @Test("Preferred values follow same-type fields across formal renaming")
     func preferredValuesFollowFields() throws {
         typealias Model = PreferredSelectionFields
-        let preferred = try Model.Machine.makeMachine()
+        let preferred = try Model.Subject.makeMachine()
         #expect(preferred.state == .init(right: 1, left: 0))
         let projection = try preferred.formalProjection(of: preferred.snapshot)
         let renamedToken = try #require(TLAStateProjection.Token(validating: "RightFormal"))
@@ -18,9 +18,9 @@ struct StructInitialSelectionTests {
         var afterCopy = preferred
         try afterCopy.send(.copyRight)
         #expect(afterCopy.state == .init(right: 1, left: 1))
-        let swapped = try Model.Machine.makeMachine(.init(right: 0, left: 1))
+        let swapped = try Model.Subject.makeMachine(.init(right: 0, left: 1))
         #expect(swapped.snapshot != preferred.snapshot)
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.Subject.initialMachines()
         #expect(Set(starts.map(\.state)) == [
             .init(right: 0, left: 0), .init(right: 0, left: 1),
             .init(right: 1, left: 0), .init(right: 1, left: 1)

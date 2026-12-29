@@ -3,8 +3,8 @@ import Testing
 
 struct ComposedTurnTests {
     @Test func outputHandlerContinuesItsSendersScript() throws {
-        let start = try ProductHolder.Machine.makeMachine()
-        var steps: [MachineStep<ProductHolder.Machine>] = []
+        let start = try ProductHolder.Subject.makeMachine()
+        var steps: [MachineStep<ProductHolder.Subject>] = []
         var tapes: [RecordedChoice] = []
         try start.visitOutcomes(for: nil) { outcome in
             guard case .step(let step) = outcome else { return true }

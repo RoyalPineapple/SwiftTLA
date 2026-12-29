@@ -7,7 +7,7 @@ import UpstreamParity
 
 struct NativeEnablednessTests {
     private func guardedTurn() throws -> CheckedTurn {
-        try CheckedTurn(machine: GuardedEnabledness.Machine.self, in: "EnablednessFixtures.swift")
+        try CheckedTurn(machine: GuardedEnabledness.self, in: "EnablednessFixtures.swift")
     }
 
     @Test("bound independent steps share enabledness and fairness across configuration, checking, and export")
@@ -22,14 +22,14 @@ struct NativeEnablednessTests {
         #expect(rendered.contains("WF_count(\\E amount \\in choices : advance(amount))"))
         #expect(rendered.contains("SF_count(finish)"))
         let configuration = BoundStepEnabledness.Configuration(choices: [])
-        let empty = try BoundStepEnabledness.Machine.makeMachine(configuration: configuration)
+        let empty = try BoundStepEnabledness.makeMachine(configuration: configuration)
         #expect(try empty.enabledActions().isEmpty)
         #expect(try empty.violatedInvariants(atLevel: 1).isEmpty)
     }
 
     @Test("Native action guards evaluate enabledness only when demanded")
     func actionGuards() throws {
-        let machine = try GuardedEnabledness.Machine.makeMachine()
+        let machine = try GuardedEnabledness.makeMachine()
         #expect(try machine.successors(for: .blocked).isEmpty)
         let next = try machine.successors(for: .guardedStay)
         #expect(next.count == 1)
@@ -38,7 +38,7 @@ struct NativeEnablednessTests {
 
     @Test("State predicates preserve short-circuit enabledness")
     func statePredicates() throws {
-        let machine = try GuardedEnabledness.Machine.makeMachine()
+        let machine = try GuardedEnabledness.makeMachine()
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
@@ -49,7 +49,7 @@ struct NativeEnablednessTests {
 
     @Test("A state constraint alone queries a renamed input through a renamed state view")
     func constraintOnlyEnabledness() throws {
-        typealias Machine = ConstraintOnlyEnabledness.Machine
+        typealias Machine = ConstraintOnlyEnabledness
         var machine = try Machine.makeMachine()
         #expect(machine.state.ticket == 2)
         #expect(try machine.satisfiesStateConstraint())
@@ -95,7 +95,7 @@ struct NativeEnablednessTests {
 
     @Test("An action constraint queries current enabledness and the successor's state")
     func transitionOnlyEnabledness() throws {
-        typealias Machine = TransitionOnlyEnabledness.Machine
+        typealias Machine = TransitionOnlyEnabledness
         let initial = try Machine.makeMachine()
         var successor = initial
         try successor.send(.switchTicket)
@@ -191,7 +191,7 @@ extension NativeEnablednessTests {
     @Test("the action that divides by zero stops the process when it is asked for its successors")
     func divisionStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try GuardedEnabledness.Machine.makeMachine()
+            let machine = try GuardedEnabledness.makeMachine()
             try atTrap { try machine.successors(for: .divide) }
         })
     }

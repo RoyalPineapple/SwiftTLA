@@ -6,7 +6,7 @@ import SwiftTLA
 struct GeneratedSwiftRecordTests {
     @Test("ordinary Swift record choices retain values and report ambiguous actions")
     func executesRecordChoices() throws {
-        let machine = try GeneratedSwiftRecord.Machine.makeMachine()
+        let machine = try GeneratedSwiftRecord.makeMachine()
         #expect(machine.state.archive.map(\.count).sorted() == [0, 1])
         let sameArchive: FormalSet<GeneratedSwiftRecord.Packet> = .init([
             GeneratedSwiftRecord.Packet(count: 1, ready: false), .init(count: 0, ready: false),
@@ -35,12 +35,12 @@ struct GeneratedSwiftRecordTests {
         #expect(machine.state.packet.tlaValue != different.tlaValue)
         #expect(machine.state.packet.count == 0 && !machine.state.packet.ready)
         #expect(try machine.violatedInvariants(checking: [.Bounded], atLevel: 1).isEmpty)
-        for property: GeneratedSwiftRecord.Machine.Property in [.RecordCardinality, .RecordForAll, .RecordExists, .RecordMapping, .RecordSelection,
+        for property: GeneratedSwiftRecord.Property in [.RecordCardinality, .RecordForAll, .RecordExists, .RecordMapping, .RecordSelection,
             .RecordFilterDomain, .RecordMapDomain, .RecordUnionDomain, .RecordIntersectionDomain,
             .RecordDifferenceDomain, .RecordFlattenedDomain, .RecordConditionalDomain, .OrderedCaseSelection] {
             #expect(try machine.violatedInvariants(checking: [property], atLevel: 1).isEmpty, "Unexpected violation of \(property)")
         }
-        let caseName = try #require(GeneratedSwiftRecord.Machine.formalPropertyNames[.OrderedCaseSelection])
+        let caseName = try #require(GeneratedSwiftRecord.formalPropertyNames[.OrderedCaseSelection])
         // The native fixture deliberately shadows standard names. The file gate
         // rejects that spelling. Keep the same record and claim for formal checking.
         let file = testSourceFile("GeneratedSwiftRecordFixtures.swift")
@@ -81,7 +81,7 @@ struct GeneratedSwiftRecordTests {
 
     @Test("a generated dictionary iterator retains its original entries across mutations")
     func iteratesOriginalDictionaryEntries() throws {
-        var lookup = try GeneratedSwiftRecord.Machine.makeMachine().state.lookup
+        var lookup = try GeneratedSwiftRecord.makeMachine().state.lookup
         let iterator = lookup.makeIterator()
         lookup[.init(count: 1, ready: false)] = 9
         lookup.removeValue(forKey: .init(count: 0, ready: false))
@@ -93,7 +93,7 @@ struct GeneratedSwiftRecordTests {
 
     @Test("generated state equality preserves modeled dictionary key and value associations")
     func comparesDictionaryEntriesByModeledIdentity() throws {
-        let initial = try GeneratedSwiftRecord.Machine.makeMachine().state
+        let initial = try GeneratedSwiftRecord.makeMachine().state
         let zero = GeneratedSwiftRecord.Packet(count: 0, ready: false)
         let one = GeneratedSwiftRecord.Packet(count: 1, ready: false)
         func state(zeroValue: Int, oneValue: Int) -> GeneratedSwiftRecord.State {
@@ -108,7 +108,7 @@ struct GeneratedSwiftRecordTests {
 
     @Test("dictionary domain equality uses modeled key identity in both operand orders")
     func comparesDictionaryKeysByTheirFields() throws {
-        let machine = try GeneratedSwiftRecord.Machine.makeMachine()
+        let machine = try GeneratedSwiftRecord.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.DictionaryKeyIdentity], atLevel: 1).isEmpty)
     }
 

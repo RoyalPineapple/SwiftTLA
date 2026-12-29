@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum LamportDistributedMutexChecks {
-    package typealias Run = PortCheck<LamportDistributedMutexModel.Machine>
+    package typealias Run = PortCheck<LamportDistributedMutexModel>
 
     package static let upstream = run("Upstream", .init(processCount: 3, maximumClock: 6, maximumNatural: 7))
     package static let twoProcesses = run("TwoProcesses", .init(processCount: 2, maximumClock: 3, maximumNatural: 4))

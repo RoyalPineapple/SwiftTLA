@@ -8,7 +8,7 @@ import enum SwiftTLAGateCore.Gate
 @testable import SwiftTLA
 
 struct FramedLinkedProcedureTests {
-    private typealias Machine = FramedProcedureOwner.Machine
+    private typealias Machine = FramedProcedureOwner.Subject
 
     @Test func aProcedureWithOnlyImplicitTurnsKeepsItsFrame() throws {
         let fixture = testSourceFile("../CheckFixtures/FramedLinkedProcedureFixtures.swift")

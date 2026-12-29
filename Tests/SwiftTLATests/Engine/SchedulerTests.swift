@@ -6,7 +6,7 @@ import Testing
 /// between any two picks; and it serves a strongly fair turn that an order kept by position starves.
 struct SchedulerTests {
     private typealias Rule = SwiftTLAEngineModels.Scheduler
-    private typealias Machine = Rule.Machine
+    private typealias Machine = Rule.Subject
 
     private static func scenario(count: Int) -> CheckRequest<Machine> {
         .init("Scheduler", configuration: .init(count: count), checking: Set(Machine.Property.allCases), deadlock: nil)

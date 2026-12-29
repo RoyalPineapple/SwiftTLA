@@ -6,7 +6,7 @@ struct TicketOfficePolicyTests {
     @Test("The booking check reports the selected reservation policy", arguments: [false, true])
     func reservationPolicy(reserveFirst: Bool) async throws {
         let configuration = TicketOffice.Configuration(reserveFirst: reserveFirst)
-        let start = try TicketOffice.Machine.makeMachine(configuration: configuration)
+        let start = try TicketOffice.makeMachine(configuration: configuration)
         let report = try TicketOfficeDemo.check(configuration: configuration)
         let selection = SeatPolicyEvidence(report: report, reserveFirst: reserveFirst)
         try #require(selection.matchesPolicy())
@@ -25,7 +25,7 @@ struct TicketOfficePolicyTests {
             #expect(final.state.booked == [1, 2])
             #expect(final.state.pending.isEmpty)
 
-            let office = try await TicketOffice.Machine.Actor(configuration: configuration)
+            let office = try await TicketOffice.Actor(configuration: configuration)
             for step in transitions {
                 let action = try #require(step.action)
                 #expect(await office.state == step.before.state)
@@ -59,7 +59,7 @@ struct TicketOfficePolicyTests {
 }
 
 private struct SeatPolicyEvidence: CustomTestStringConvertible {
-    let report: CheckReport<TicketOffice.Machine>
+    let report: CheckReport<TicketOffice>
     let reserveFirst: Bool
 
     private var expected: ValidationExpectation { reserveFirst ? .satisfied : .violated }

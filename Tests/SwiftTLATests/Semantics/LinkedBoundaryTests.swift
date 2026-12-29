@@ -10,11 +10,11 @@ import Testing
 import TLAPlusSyntax
 
 struct LinkedBoundaryTests {
-    typealias Machine = BoundaryRequester.Machine
+    typealias Machine = BoundaryRequester.Subject
 
     @Test("The receiver returns both batches for each destination before routing")
     func alternatives() throws {
-        let child = try BoundaryResponder.Machine.makeMachine()
+        let child = try BoundaryResponder.makeMachine()
         let outcomes = try child.inputBindings(for: .ask)
         #expect(outcomes.count == 4)
         for bit in 0...1 {

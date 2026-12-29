@@ -3,7 +3,7 @@ import Testing
 
 struct ProcessInputBoundaryTests {
     @Test func processTurnsAndTerminationRemainReplayableButAreNotInputs() throws {
-        typealias Machine = SoloWorker.Machine
+        typealias Machine = SoloWorker
         let start = try Machine.makeMachine()
         #expect(try Machine._systemFormalCall(for: .post) == FormalActionCall(name: "post", arguments: []))
         let outcomes = try start._liveInputOutcomes(.post)

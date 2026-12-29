@@ -5,8 +5,8 @@ import Testing
 
 struct DefaultStartTests {
     @Test func fixedGetterSuppliesTheInitialStateToBothBackends() throws {
-        #expect(try CounterWithFixedStart.Machine.makeMachine().state == CounterWithFixedStart.initial)
-        #expect(try CounterWithFixedStart.Machine.initialMachines().map { $0.state.count } == [4])
+        #expect(try CounterWithFixedStart.makeMachine().state == CounterWithFixedStart.initial)
+        #expect(try CounterWithFixedStart.initialMachines().map { $0.state.count } == [4])
         let source = try String(contentsOf: testSourceFile("DefaultStartFixtures.swift"), encoding: .utf8)
         let model = try checkedModel(source: source, declaration: "CounterWithFixedStart")
         let referenceSource = source.replacingOccurrences(of: "\n    static var initial: State { .init(count: 4) }\n", with: "")
@@ -16,7 +16,7 @@ struct DefaultStartTests {
     }
 
     @Test func defaultSelectsOneLiveStartAndValidationKeepsTheWholeDomain() throws {
-        typealias Machine = CounterWithDefault.Machine
+        typealias Machine = CounterWithDefault
         #expect(try Machine.makeMachine().state == CounterWithDefault.initial)
         #expect(try Machine.makeMachine(.init(count: 1)).state.count == 1)
         #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(count: 4)) }

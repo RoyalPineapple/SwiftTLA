@@ -8,13 +8,13 @@ import Testing
 struct ActionConstraintCheckingTests {
     @Test("The generated machine keeps executable successors while both native checkers exclude transitions")
     func filtersExplorationWithoutChangingExecution() throws {
-        var application = try ActionConstrainedCounter.Machine.makeMachine()
+        var application = try ActionConstrainedCounter.makeMachine()
         #expect(application.state.count == 0)
         try application.step(.advance)
         try application.step(.advance)
         #expect(application.state.count == 2)
 
-        let initial = try ActionConstrainedCounter.Machine.makeMachine()
+        let initial = try ActionConstrainedCounter.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: true))
         #expect(Set(graph.transitions.keys.map { $0.state.count }) == [0, 1])
@@ -31,10 +31,10 @@ struct ActionConstraintCheckingTests {
 
     @Test("The generated TLA and TLC configuration carry the same transition bound")
     func rendersFormalActionConstraint() throws {
-        let turn = try CheckedTurn(machine: ActionConstrainedCounter.Machine.self, in: "ActionConstraintCheckingFixtures.swift")
+        let turn = try CheckedTurn(machine: ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
         let constraints = turn.checked.claims.filter { $0.role == .actionConstraint }
         #expect(constraints.map(\.name.tla) == ["ActionConstraint"])
-        #expect(ActionConstrainedCounter.Machine.actionConstraintNames == ["ActionConstraint"])
+        #expect(ActionConstrainedCounter.actionConstraintNames == ["ActionConstraint"])
         #expect(turn.exported.checks.actionConstraints.map(\.text) == ["ActionConstraint"])
         #expect(try turn.definition("ActionConstraint") == "count' <= 1")
         #expect(turn.bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
@@ -42,7 +42,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("An excluded successor does not become a sampled deadlock")
     func samplingStopsInconclusivelyAtConstraintBoundary() throws {
-        let initial = try ActionConstrainedCounter.Machine.makeMachine()
+        let initial = try ActionConstrainedCounter.makeMachine()
         var generator = SystemRandomNumberGenerator()
         let result = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 3,
             checking: .init(properties: [], checkDeadlock: true), using: &generator)
@@ -55,8 +55,8 @@ struct ActionConstraintCheckingTests {
 
     @Test("An excluded transition still reports the invariant failure at its complete boundary state")
     func checksExcludedBoundaryState() throws {
-        let initial = try ActionConstrainedCounter.Machine.makeMachine()
-        let selected = ModelChecks<ActionConstrainedCounter.Machine.Property>(properties: [.BelowTwo], checkDeadlock: true)
+        let initial = try ActionConstrainedCounter.makeMachine()
+        let selected = ModelChecks<ActionConstrainedCounter.Property>(properties: [.BelowTwo], checkDeadlock: true)
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4, checking: selected)
         let boundary = try #require(graph.safetyViolations.keys.first)
         #expect(boundary.state.count == 2)
@@ -73,7 +73,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("A decisive boundary probe preserves its actual admission status and the public transition")
     func reportsDecisiveFirstStepBoundary() throws {
-        typealias Machine = FirstStepBoundary.Machine
+        typealias Machine = FirstStepBoundary
         typealias Run = CheckRequest<Machine>
         let examples: [(excludeAction: Bool, view: String?, admission: NativeCounterexampleAdmission,
                         actionRejections: Int, stateRejections: Int)] = [
@@ -111,7 +111,7 @@ struct ActionConstraintCheckingTests {
     // successor that exceeds the state limit therefore ends the search before a later branch of the same step is evaluated.
     @Test("An earlier successor over the state limit ends the search before a later branch traps")
     func stateLimitOnAnEarlierSuccessorPrecedesALaterBranchTrap() throws {
-        let initial = try MixedOutcomeModel.Machine.makeMachine()
+        let initial = try MixedOutcomeModel.makeMachine()
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
         }
@@ -121,7 +121,7 @@ struct ActionConstraintCheckingTests {
     @Test("With room for the earlier successor, the later branch's division by zero stops the process")
     func laterBranchTrapStopsTheProcess() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let start = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+            let start = try ActionConstrainedMixedOutcomeModel.makeMachine()
             guard start.state.result == 0, start.state.divisor == 0 else { return }
             try atTrap { try ReachabilityGraph(initialMachines: [start], maximumStates: 100) }
         })
@@ -129,7 +129,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("An enabled action constraint preserves the earlier state cutoff")
     func constrainedSearchStopsAtTheStateLimit() throws {
-        let start = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+        let start = try ActionConstrainedMixedOutcomeModel.makeMachine()
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
             _ = try ReachabilityGraph(initialMachines: [start], maximumStates: 1)
         }

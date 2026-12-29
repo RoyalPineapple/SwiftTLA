@@ -3,7 +3,7 @@
 import Testing
 
 struct ConfiguredWriterTests {
-    private typealias Machine = BenchmarkProtocolRoot.Machine
+    private typealias Machine = BenchmarkProtocolRoot.Subject
 
     private struct Taken {
         let machine: Machine
@@ -23,9 +23,9 @@ struct ConfiguredWriterTests {
         return try #require(matches.first)
     }
 
-    private func journal(_ machine: Machine) throws -> BenchmarkProtocolJournal.Machine {
+    private func journal(_ machine: Machine) throws -> BenchmarkProtocolJournal {
         let index = try #require(BenchmarkProtocolRoot._SwiftTLASystem.members.firstIndex { $0.role == "journal" })
-        return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.Machine.self)
+        return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.self)
     }
 
     private func expectWriters(_ machine: Machine, left: Int, right: Int) throws {

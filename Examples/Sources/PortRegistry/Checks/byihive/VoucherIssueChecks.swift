@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum VoucherIssueChecks {
-    package typealias Run = PortCheck<VoucherIssueModel.Machine>
+    package typealias Run = PortCheck<VoucherIssueModel>
 
     package static let published = Run("published",
         configuration: .init(vouchers: [.v1, .v2, .v3], holders: [.holder1, .holder2, .holder3], issuers: [.issuer1, .issuer2, .issuer3]),

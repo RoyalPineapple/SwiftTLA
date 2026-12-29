@@ -288,7 +288,7 @@ struct ProcessContinuationTests {
 
     @Test("The actual optional turn selects true, false and absent without an extra snapshot field")
     func executesImmediateOptionalBoolean() throws {
-        var machine = try ImmediateOptionalProcess.Machine.makeMachine()
+        var machine = try ImmediateOptionalProcess.makeMachine()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let expected = [
             (ImmediateOptionalProcess.Action.choose, ImmediateOptionalProcess.Action.takeLeft, "takeLeft", 1, 0),

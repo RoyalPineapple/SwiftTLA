@@ -71,8 +71,8 @@ struct StateDeclarationNamesTests {
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
         #expect(names.allSatisfy { !$0.contains("`") })
         let scenario = try #require(EscapedStateNamesModel.scenarios().first)
-        #expect(EscapedStateNamesModel.Machine.formalPropertyNames[.`defer`] == "defer")
-        #expect(EscapedStateNamesModel.Machine.claimSwiftNames == [.`defer`: "defer"])
+        #expect(EscapedStateNamesModel.formalPropertyNames[.`defer`] == "defer")
+        #expect(EscapedStateNamesModel.claimSwiftNames == [.`defer`: "defer"])
         #expect(EscapedStateNamesModel.State.displayNames[\EscapedStateNamesModel.State.`repeat`] == "repeat")
         let initial = try #require(scenario.initialMachines().first)
         #expect(initial.state.`repeat` == "payload")
@@ -83,7 +83,7 @@ struct StateDeclarationNamesTests {
 
         let configuration = EscapedStateNamesModel.Configuration(switch: 1)
         let saved = try initial.formalProjection(of: initial.snapshot)
-        let restored = try EscapedStateNamesModel.Machine._recordedInitial(saved, configuration: configuration)
+        let restored = try EscapedStateNamesModel._recordedInitial(saved, configuration: configuration)
         #expect(restored?.snapshot == initial.snapshot)
         let claim: EscapedStateNamesModel.Invariant = .`defer`
         #expect(initial.state.satisfies(claim, configuration: configuration))
@@ -130,7 +130,7 @@ struct StateDeclarationNamesTests {
         #expect(BoundStateNamesModel.State.displayNames[\BoundStateNamesModel.State.Init] == "Current text")
         #expect(BoundStateNamesModel.State.fieldIdentities[\BoundStateNamesModel.State.Init]?.swiftName == "Init")
         #expect(BoundStateNamesModel.State.fieldIdentities[\BoundStateNamesModel.State.Init]?.formalName == "Init__2")
-        let machines = try BoundStateNamesModel.Machine.initialMachines()
+        let machines = try BoundStateNamesModel.initialMachines()
         #expect(machines.count == 2)
         #expect(Set(machines.map(\.state.Init)) == [0, 1])
         for machine in machines {

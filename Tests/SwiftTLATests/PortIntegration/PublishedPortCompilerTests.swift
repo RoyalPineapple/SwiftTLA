@@ -156,7 +156,7 @@ struct PublishedPortCompilerTests {
     @Test("refinement mappings preserve nested resource sets and reject values from the wrong domain")
     func projectsAllocatedResources() throws {
         func project<Source: TLAValueType, Target: TLAValueType>(
-            _ source: Source, into _: KeyPath<SimpleAllocatorModel.Machine.State, Target>
+            _ source: Source, into _: KeyPath<SimpleAllocatorModel.State, Target>
         ) throws -> Target {
             try _NativeMachineOperations.checkedProjection(source)
         }

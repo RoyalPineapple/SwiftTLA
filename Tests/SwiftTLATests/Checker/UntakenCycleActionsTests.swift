@@ -43,7 +43,7 @@ struct UntakenCycleActionsTests {
 
     @Test("the report of a failed claim names the action that stays possible")
     func reportNamesWeakCandidate() throws {
-        let report = try UnfairShop.Machine.makeMachine()
+        let report = try UnfairShop.makeMachine()
             .checkReport(properties: [.eventuallySold], checkDeadlock: false, maximumStates: 10)
         #expect(report.selectionSummary == .failed)
         #expect(report.description.contains("`sell` stays possible on the repeating part and is never taken. "
@@ -53,7 +53,7 @@ struct UntakenCycleActionsTests {
 
     @Test("the report of a failed claim names the action that is possible again and again")
     func reportNamesStrongCandidate() throws {
-        let report = try BlinkingShop.Machine.makeMachine()
+        let report = try BlinkingShop.makeMachine()
             .checkReport(properties: [.eventuallySold], checkDeadlock: false, maximumStates: 10)
         #expect(report.selectionSummary == .failed)
         #expect(report.description.contains("`sell` is possible again and again on the repeating part and is never taken. "
@@ -63,7 +63,7 @@ struct UntakenCycleActionsTests {
 
     @Test("a claim that holds gets no such line")
     func heldClaimAddsNothing() throws {
-        let report = try StronglyFairShop.Machine.makeMachine()
+        let report = try StronglyFairShop.makeMachine()
             .checkReport(properties: [.eventuallySold], checkDeadlock: false, maximumStates: 10)
         #expect(report.selectionSummary == .metWithinScope)
         #expect(!report.description.contains("is never taken"), "\(report.description)")

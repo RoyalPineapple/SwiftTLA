@@ -11,43 +11,43 @@ struct LinkedMemberTests {
     func linkedRunners() {
         // The doorbell's wires: the chime's outputs (1), taken by the doorbell, and its door (2), taken by
         // the chime's. The bell is owned: it has no wire.
-        #expect(LinkedDoorbell.Machine._liveLinkedRunners == [[2]])
-        #expect(OwnedDoorbell.Machine._liveLinkedRunners.isEmpty)
+        #expect(LinkedDoorbell.Subject._liveLinkedRunners == [[2]])
+        #expect(OwnedDoorbell.Subject._liveLinkedRunners.isEmpty)
         // The house has no wire of its own: its inside steps are its owned member's, numbered from 1.
-        #expect(LinkedDoorbellHouse.Machine._liveLinkedRunners == [[2]])
+        #expect(LinkedDoorbellHouse.Subject._liveLinkedRunners == [[2]])
     }
 
     @Test("The run of an input leaves a message to a linked member at its door; an owned one hears it in the step")
     func runHoldsInFlight() throws {
-        var peer = try LinkedDoorbell.Machine.makeMachine()
+        var peer = try LinkedDoorbell.Subject.makeMachine()
         var committed = 0
         try MachineRun.run(&peer, input: .press, committed: &committed,
-                           holding: Set(LinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
+                           holding: Set(LinkedDoorbell.Subject._liveLinkedRunners.joined())) { _, _ in }
         // One step: the press, with the bell's output taken by the doorbell inside it. The ring waits at the door.
         #expect(committed == 1)
         #expect(peer.snapshot.queues.map(\.pending.count) == [0, 1])
         #expect(try peer._liveState.$chime.member.heard == 0)
 
-        var child = try OwnedDoorbell.Machine.makeMachine()
+        var child = try OwnedDoorbell.Subject.makeMachine()
         let outputs = try child.send(.press)
         #expect(outputs == [.chimed(count: 1)])
         #expect(try child._liveState.chime.heard == 1)
         // Two walls in, the press reaches the doorbell's bell, and its ring waits at the door inside the doorbell.
-        var house = try LinkedDoorbellHouse.Machine.makeMachine()
+        var house = try LinkedDoorbellHouse.Subject.makeMachine()
         #expect(try house.send(.press) == [.chimed(count: 1)])
     }
 
     @Test("A value's send takes the steps in flight too: it has no one else to take them")
     func valueSendDrains() throws {
-        var machine = try LinkedDoorbell.Machine.makeMachine()
+        var machine = try LinkedDoorbell.Subject.makeMachine()
         #expect(try machine.send(.press) == [.chimed(count: 1)])
         #expect(try machine._liveState.confirmed == 1)
     }
 
     @Test("The check takes a second press while the first ring is still in flight")
     func checkInterleaves() throws {
-        let report = try CheckRequest<LinkedDoorbell.Machine>("peer",
-            checking: Set(LinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<LinkedDoorbell.Subject>("peer",
+            checking: Set(LinkedDoorbell.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -63,8 +63,8 @@ struct LinkedMemberTests {
 
     @Test("@Linked(capacity: 2) gives the inbox and the outbox two places each: ten states, as TLC counts them")
     func capacityTwo() throws {
-        let report = try CheckRequest<RoomyLinkedDoorbell.Machine>("roomy",
-            checking: Set(RoomyLinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<RoomyLinkedDoorbell.Subject>("roomy",
+            checking: Set(RoomyLinkedDoorbell.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -73,14 +73,14 @@ struct LinkedMemberTests {
         // capacity 1 held back. TLC finds 10 distinct states for the same model (project files
         // composed-export/Doorbell.tla, ChimeCapacity == 2); with ChimeCapacity == 1 it finds the 8 above.
         #expect(graph.transitions.count == 10, "\(report)")
-        #expect(RoomyLinkedDoorbell.Machine.capacities == [2, 2])
-        #expect(LinkedDoorbell.Machine.capacities == [1, 1])
+        #expect(RoomyLinkedDoorbell.Subject.capacities == [2, 2])
+        #expect(LinkedDoorbell.Subject.capacities == [1, 1])
     }
 
     @Test("An actor delivers what is in flight after the run, hands the peer's outputs to the handler, and settles")
     func actorDelivers() async throws {
         let heard = Locked<[Int]>([])
-        let actor = try await LinkedDoorbell.Machine.Actor { output, _, _ in
+        let actor = try await LinkedDoorbell.Subject.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
         // Delivery runs later, so the second press waits until the first ring has left the door:
@@ -96,7 +96,7 @@ struct LinkedMemberTests {
 
     @Test("An arrival racing settlement leaves one checked path and no stranded messages")
     func arrivalDuringSettlement() async throws {
-        typealias Machine = RoomyLinkedDoorbell.Machine
+        typealias Machine = RoomyLinkedDoorbell.Subject
         let start = try Machine.makeMachine()
         let record = Locked<[CommittedStep<Machine>]>([])
         let actor = try await Machine.Actor(machine: start, observing: { step in
@@ -131,7 +131,7 @@ struct LinkedMemberTests {
     @Test("Presses sent as fast as they come are each taken or refused as the check allows, never lost")
     func actorUnderLoad() async throws {
         let heard = Locked<[Int]>([])
-        let actor = try await RoomyLinkedDoorbell.Machine.Actor { output, _, _ in
+        let actor = try await RoomyLinkedDoorbell.Subject.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
         var taken = 0
@@ -201,7 +201,7 @@ struct LinkedMemberTests {
         let message = diagnostic(own)
         #expect(message?.contains("is a @Linked") != true, "\(message ?? "compiled")")
         let expected = "`CompiledModel` returns one native program. Check the composed system "
-            + "through its generated `Door.Machine`. For TLA+ export, use the module gate through `swifttla-export`."
+            + "through its generated `Door.Subject`. For TLA+ export, use the module gate through `swifttla-export`."
         #expect(message?.contains(expected) == true, "\(message ?? "compiled")")
     }
 

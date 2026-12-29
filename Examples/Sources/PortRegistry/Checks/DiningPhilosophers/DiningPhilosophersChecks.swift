@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum DiningPhilosophersChecks {
-    package typealias Run = PortCheck<DiningPhilosophersModel.Machine>
+    package typealias Run = PortCheck<DiningPhilosophersModel>
 
     private static func fair(_ name: String, seats: Int) -> Run {
         .init(name, configuration: .init(tableSize: seats), checking: [.TypeOK, .ExclusiveAccess, .NobodyStarves])

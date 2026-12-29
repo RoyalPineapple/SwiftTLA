@@ -62,11 +62,11 @@ struct DerivedKeySymmetryTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func keyedVisitOrbitsMatch() throws {
         let configuration = KeyedVisit<Value>.Configuration(keys: Set(Value.first(4)))
-        let scenario = CheckRequest<KeyedVisit<Value>.Machine>(
+        let scenario = CheckRequest<KeyedVisit<Value>.Subject>(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
         let rendered = try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
         let result = try Self.compareWithTLC(id: "derived-keyed-visit",
-            initial: KeyedVisit<Value>.Machine.initialMachines(configuration: configuration), rendered: rendered)
+            initial: KeyedVisit<Value>.Subject.initialMachines(configuration: configuration), rendered: rendered)
         guard case .exact(let comparison) = result else {
             Issue.record("\(result)")
             return
@@ -80,11 +80,11 @@ struct DerivedKeySymmetryTLCTests {
     func rootedVisitOrbitsMatch() throws {
         let keys = Value.first(4)
         let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: keys[0])
-        let scenario = CheckRequest<RootedVisit<Value>.Machine>(
+        let scenario = CheckRequest<RootedVisit<Value>.Subject>(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
         let rendered = try checkedScenario(scenario, in: "DerivedKeySymmetryFixtures.swift")
         let result = try Self.compareWithTLC(id: "derived-rooted-visit",
-            initial: RootedVisit<Value>.Machine.initialMachines(configuration: configuration), rendered: rendered)
+            initial: RootedVisit<Value>.Subject.initialMachines(configuration: configuration), rendered: rendered)
         guard case .exact = result else {
             Issue.record("\(result)")
             return
@@ -97,7 +97,7 @@ struct DerivedKeySymmetryTLCTests {
         let keys = Value.first(3)
         let first = keys[index]
         let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: first)
-        let scenario = CheckRequest<RootedVisit<Value>.Machine>(
+        let scenario = CheckRequest<RootedVisit<Value>.Subject>(
             "rooted-\(first)", configuration: configuration, checking: [], deadlock: .violated)
         let rendered = try checkedScenario(scenario, in: "DerivedKeySymmetryFixtures.swift")
         let result = try Self.compareWithTLC(id: "derived-rooted-\(first)",

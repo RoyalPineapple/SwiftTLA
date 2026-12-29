@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum GlowingStagesChecks {
-    package typealias Run = PortCheck<GlowingStagesModel.Machine>
+    package typealias Run = PortCheck<GlowingStagesModel>
 
     package static let upstream = publishedChecks("Upstream", .init(initialDNA: 5, initialPrimer: 5))
     package static let upstreamSmallStock = publishedChecks("UpstreamSmallStock", .init(initialDNA: 1, initialPrimer: 2))

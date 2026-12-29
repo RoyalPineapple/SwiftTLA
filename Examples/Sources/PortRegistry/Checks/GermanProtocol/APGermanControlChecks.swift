@@ -4,7 +4,7 @@ import UpstreamPorts
 import GermanProtocolTypes
 
 package enum APGermanControlChecks {
-    package typealias Run = PortCheck<APGermanControlModel.Machine>
+    package typealias Run = PortCheck<APGermanControlModel.Subject>
 
     package static var upstream: Run {
         get throws {

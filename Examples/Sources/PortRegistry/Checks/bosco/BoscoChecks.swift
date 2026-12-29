@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BoscoChecks {
-    package typealias Run = PortCheck<BoscoModel.Machine>
+    package typealias Run = PortCheck<BoscoModel>
 
     package static let fourProcesses = Run("FourProcesses",
         configuration: .init(population: 4, tolerance: 1, faultyCount: 1),

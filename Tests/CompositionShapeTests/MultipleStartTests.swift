@@ -3,7 +3,7 @@ import Testing
 
 struct MultipleStartTests {
     @Test func singleStartsKeepTheirOrderAndShareAnIdentityTable() throws {
-        let machines = try StartingLimit.Machine.initialMachines(configuration: .init(end: 2))
+        let machines = try StartingLimit.initialMachines(configuration: .init(end: 2))
         let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 3)
         #expect(graph.initialStates == Set(machines.map(\.snapshot)))
         #expect(Array(graph.states.prefix(machines.count)) == machines.map(\.snapshot))
@@ -22,7 +22,7 @@ struct MultipleStartTests {
     }
 
     @Test func linkedStartsKeepEveryCombinationAndAllTheirDeliveries() throws {
-        let machines = try StartingDesk.Machine.initialMachines()
+        let machines = try StartingDesk.Subject.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 15)
         #expect(graph.initialStates.count == 6)
         #expect(Array(graph.states.prefix(6)) == machines.map(\.snapshot))
@@ -56,7 +56,7 @@ struct MultipleStartTests {
     }
 
     @Test func aQueuedSnapshotIsNotAnEmptyMailboxStart() throws {
-        let machines = try StartingDesk.Machine.initialMachines()
+        let machines = try StartingDesk.Subject.initialMachines()
         let sent = try #require(try machines.flatMap { try $0.successors() }.first?.machine)
         #expect(machines.allSatisfy { $0.snapshot.queues.allSatisfy(\.pending.isEmpty) })
         #expect(sent.snapshot.queues.map(\.pending.count).reduce(0, +) == 1)
@@ -76,8 +76,8 @@ struct MultipleStartTests {
     }
 
     @Test func differentConfigurationsCannotShareTheSameStateKey() throws {
-        let one = try StartingLimit.Machine.initialMachines(configuration: .init(end: 1))
-        let two = try StartingLimit.Machine.initialMachines(configuration: .init(end: 2))
+        let one = try StartingLimit.initialMachines(configuration: .init(end: 1))
+        let two = try StartingLimit.initialMachines(configuration: .init(end: 2))
         #expect(throws: ExplorationError.configurationMismatch) {
             _ = try ReachabilityGraph(initialMachines: one + two, maximumStates: 10)
         }

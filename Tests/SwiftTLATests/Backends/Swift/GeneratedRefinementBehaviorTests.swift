@@ -20,7 +20,7 @@ struct GeneratedRefinementBehaviorTests {
     @Test("generated refinement imports retain abstract model values in the root module and configuration")
     func retainsAbstractModelValues() throws {
         let configuration = ArrayValueMachine.Configuration(input: [])
-        let initial = try #require(try ArrayValueMachine.Machine.initialMachines(configuration: configuration).first)
+        let initial = try #require(try ArrayValueMachine.initialMachines(configuration: configuration).first)
         #expect(initial.state.row.isEmpty)
         #expect(initial.state.choices == [.one, .two, .one])
         let first = try #require(try ArrayValueMachine.scenarios().first)
@@ -115,7 +115,7 @@ struct GeneratedRefinementBehaviorTests {
 
     @Test("each shifted mapping keeps a distinct owner and dependency, sharing the target module")
     func shiftedMappings() throws {
-        let run = CheckRequest<ShiftedRefinementSource.Machine>("shifted", checking: [.Safety],
+        let run = CheckRequest<ShiftedRefinementSource>("shifted", checking: [.Safety],
             expectingViolations: [.ShiftedSafety, .RepeatedSafety])
         let initial = try #require(try run.initialMachines().first)
         var graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 2)
@@ -145,7 +145,7 @@ struct GeneratedRefinementBehaviorTests {
 
     @Test("generated refinement maps non-initial states and respects selected abstract fairness")
     func explicitSafetyOnlyRefinement() throws {
-        let initial = try StutteringRefinementSource.Machine.initialMachines(configuration: .init(flag: true))
+        let initial = try StutteringRefinementSource.initialMachines(configuration: .init(flag: true))
         var graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 10)
         let machine = try #require(initial.first)
         let failures = try machine.refinementFailures(in: &graph)
@@ -156,7 +156,7 @@ struct GeneratedRefinementBehaviorTests {
         }
 
         func render(_ flag: Bool) throws -> TLAModuleBundle {
-            let run = CheckRequest<StutteringRefinementSource.Machine>("stutter", configuration: .init(flag: flag),
+            let run = CheckRequest<StutteringRefinementSource>("stutter", configuration: .init(flag: flag),
                 checking: [.Safety], expectingViolations: [.Full])
             return try checkedScenario(run, in: fixture).tlaBundle
         }
@@ -165,7 +165,7 @@ struct GeneratedRefinementBehaviorTests {
         let flag = try #require(TLAStateProjection.Token(validating: "flag"))
         let config = try TLAStateProjection(validating: [.init(token: flag, value: .bool(true))])
         let linked = try CheckedGraphSpecification(result: Gate.check(source: text, file: fixture),
-            declaration: "StutteringRefinementSource", validation: ("stutter", .init(value: StutteringRefinementSource.Machine._compilationIdentity)),
+            declaration: "StutteringRefinementSource", validation: ("stutter", .init(value: StutteringRefinementSource._compilationIdentity)),
             settings: config).tlaBundle
         #expect(linked.root == rendered.root)
         #expect(linked.imports == rendered.imports)
@@ -183,7 +183,7 @@ struct GeneratedRefinementBehaviorTests {
         }
 
         let alternate = try render(false)
-        let alternateInitial = try #require(try StutteringRefinementSource.Machine.initialMachines(
+        let alternateInitial = try #require(try StutteringRefinementSource.initialMachines(
             configuration: .init(flag: false)).first)
         #expect(alternateInitial.state.value == 0)
         var alternateGraph = try ReachabilityGraph(initialMachines: [alternateInitial], maximumStates: 10)

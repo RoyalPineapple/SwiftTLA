@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum NonBlockingAtomicCommitChecks {
-    package typealias Run = PortCheck<NonBlockingAtomicCommitModel.Machine>
+    package typealias Run = PortCheck<NonBlockingAtomicCommitModel>
 
     package static var twoParticipants: Run {
         get {

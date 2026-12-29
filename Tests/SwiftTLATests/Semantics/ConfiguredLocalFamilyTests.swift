@@ -8,7 +8,7 @@ struct ConfiguredLocalFamilyTests {
         for scenario in try ConfiguredLocalFamilyModel.scenarios() {
             let members = scenario.configuration.members
             var machine = try #require(scenario.initialMachines().first)
-            #expect(ConfiguredLocalFamilyModel.Machine.Property.allCases == [.Family])
+            #expect(ConfiguredLocalFamilyModel.Property.allCases == [.Family])
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for action in try machine.enabledActions() {
                 try machine.step(action)

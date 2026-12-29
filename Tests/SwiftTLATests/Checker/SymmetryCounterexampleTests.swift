@@ -32,7 +32,7 @@ struct SymmetryCounterexampleTests {
     @Test("native checking retains identity-dependent states and the invariant counterexample")
     func retainsIdentityDependentViolation() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: IdentitySensitiveSymmetryModel.Machine.initialMachines(), maximumStates: 4,
+            initialMachines: IdentitySensitiveSymmetryModel.initialMachines(), maximumStates: 4,
             checking: .init(properties: [.staysA], checkDeadlock: false)
         )
         #expect(Set(graph.initialStates.map { $0.state.member }) == [.a])

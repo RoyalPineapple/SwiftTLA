@@ -6,7 +6,7 @@ import SwiftTLAMacros
 import Testing
 
 struct TripleScopeTests {
-    private typealias Machine = TripleScopeStore.Machine
+    private typealias Machine = TripleScopeStore.Subject
 
     private struct StockState: Hashable {
         let available: Bool
@@ -20,7 +20,7 @@ struct TripleScopeTests {
             let position = try #require(TripleScopeStore._SwiftTLASystem.members.firstIndex { $0.role == role })
             var classes: [StockState: Set<SystemMemberState>] = [:]
             for snapshot in states {
-                let stock = try snapshot.members[position].machine(as: ReducedInventory.Machine.self)
+                let stock = try snapshot.members[position].machine(as: ReducedInventory.self)
                 let local = StockState(available: stock.state.available, debug: stock.state.debug)
                 let projected = try plan.key(snapshot)
                 classes[local, default: []].insert(projected.members[position])
@@ -104,7 +104,7 @@ struct TripleScopeTests {
             #expect(Set(matched) == [goal])
             for role in ["firstStock", "secondStock", "damagedStock"] {
                 let position = try #require(TripleScopeStore._SwiftTLASystem.members.firstIndex { $0.role == role })
-                let stock = try snapshot.members[position].machine(as: ReducedInventory.Machine.self)
+                let stock = try snapshot.members[position].machine(as: ReducedInventory.self)
                 #expect(!stock.state.available)
             }
         }

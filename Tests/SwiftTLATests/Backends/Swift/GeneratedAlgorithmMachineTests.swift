@@ -15,7 +15,7 @@ struct GeneratedAlgorithmMachineTests {
         let dashed = SanitizedActionModel.Action.step_2
         #expect((dotted == underscored) == false)
         #expect((underscored == dashed) == false)
-        let machine = try SanitizedActionModel.Machine.makeMachine()
+        let machine = try SanitizedActionModel.makeMachine()
         #expect(try machine.formalCall(for: dotted).name == "procedure_work_enter")
         #expect(try machine.formalCall(for: underscored).name == "procedure_work_enter__2")
         #expect(try machine.formalCall(for: dashed).name == "step_2")
@@ -24,7 +24,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("A source action named Terminating remains executable")
     func terminationNameDoesNotHideAction() throws {
-        var machine = try SanitizedActionModel.Machine.makeMachine()
+        var machine = try SanitizedActionModel.makeMachine()
         #expect(try machine.enabledActions().contains(.Terminating))
         let call = try machine.formalCall(for: .Terminating)
         #expect(call.name == "Terminating")
@@ -44,7 +44,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(Counter.Action.allCases.map(label) == ["advance", "Terminating"])
         #expect(Counter.Action(rawValue: "Terminating") == .Terminating)
 
-        var machine = try Counter.Machine.makeMachine()
+        var machine = try Counter.Subject.makeMachine()
         let scopes = try machine.fairnessConditions()
         #expect(scopes.map(\.name) == ["Next", "advance"])
         let whole = try #require(scopes.first { $0.name == "Next" })
@@ -75,7 +75,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("the finished process keeps whole-model weak fairness over the control variable in the export")
     func implicitTerminalHasSameFormalExport() throws {
-        let implicit = try CheckedTurn(machine: ImplicitTerminationCounter.Machine.self, in: "ImplicitTerminationFixtures.swift").bundle
+        let implicit = try CheckedTurn(machine: ImplicitTerminationCounter.self, in: "ImplicitTerminationFixtures.swift").bundle
         #expect(implicit.tla.contains("vars == <<value, position>>"))
         #expect(implicit.tla.contains("WF_vars(Next)"))
         #expect(implicit.tla.contains("WF_vars(advance)"))
@@ -88,7 +88,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("a bounded Algorithm generates the ordinary typed state machine")
     func generatedAlgorithmUsesTheSharedLowering() throws {
-        var machine = try GeneratedAlgorithmCounter.Machine.makeMachine()
+        var machine = try GeneratedAlgorithmCounter.makeMachine()
         #expect(machine.state.count == 0)
         let action = GeneratedAlgorithmCounter.Action.increment(process: .left)
         let transitionBefore = machine.state
@@ -99,7 +99,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("a generated machine accepts one declared initial state")
     func generatedMachineAcceptsDeclaredInitialState() throws {
-        var machine = try SeededCounterMachine.Machine.makeMachine(.init(value: 2))
+        var machine = try SeededCounterMachine.makeMachine(.init(value: 2))
 
         #expect(machine.state.value == 2)
         try machine.step(.advance)
@@ -109,7 +109,7 @@ struct GeneratedAlgorithmMachineTests {
     @Test("a generated machine rejects an initial state outside Init")
     func generatedMachineRejectsUndeclaredInitialState() {
         do {
-            _ = try SeededCounterMachine.Machine.makeMachine(.init(value: 3))
+            _ = try SeededCounterMachine.makeMachine(.init(value: 3))
             Issue.record("Expected an invalid initial state error")
         } catch GeneratedMachineError.invalidInitialState {
         } catch {
@@ -119,8 +119,8 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("a generated machine with several initial states starts from one of them")
     func generatedMachineStartsFromOneOfSeveral() throws {
-        let starts = Set(try SeededCounterMachine.Machine.initialMachines().map(\.snapshot))
+        let starts = Set(try SeededCounterMachine.initialMachines().map(\.snapshot))
         #expect(starts.count > 1)
-        #expect(starts.contains(try SeededCounterMachine.Machine.makeMachine().snapshot))
+        #expect(starts.contains(try SeededCounterMachine.makeMachine().snapshot))
     }
 }

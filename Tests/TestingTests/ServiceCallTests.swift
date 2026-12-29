@@ -38,7 +38,7 @@ struct ServiceCallTests {
     func actorAsksTheGateway(approving: Bool) async throws {
         let (said, outputs) = AsyncStream<ServicePayment.Said>.makeStream()
         let gateway: any ServicePayment.Services = approving ? Approving() : Declining()
-        let actor = try await ServicePayment.Machine.Actor(services: gateway) { output, _, _ in outputs.yield(output) }
+        let actor = try await ServicePayment.Actor(services: gateway) { output, _, _ in outputs.yield(output) }
         try await actor.send(.pay)
         var iterator = said.makeAsyncIterator()
         #expect(await iterator.next() == (approving ? .paid : .declined))
@@ -49,9 +49,9 @@ struct ServiceCallTests {
     @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
     func awaitingModelRunsOnItsStruct() throws {
         let services = ServiceCalls()
-        var machine = try ServiceLock.Machine.makeMachine()
+        var machine = try ServiceLock.makeMachine()
         var committed = 0
-        func run(_ input: ServiceLock.Machine.Action?) throws -> Bool {
+        func run(_ input: ServiceLock.Action?) throws -> Bool {
             try ServiceCalls.$current.withValue(services) {
                 try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { _, _ in }
             }
@@ -92,7 +92,7 @@ struct ServiceCallTests {
 
     @Test("A service call that answers nothing waits for the gateway, then the process goes on")
     func timerRelocks() async throws {
-        let actor = try await ServiceLock.Machine.Actor(services: InstantTimer())
+        let actor = try await ServiceLock.Actor(services: InstantTimer())
         try await actor.send(.unlock)
         for _ in 0..<1_000 where try await !actor.model.locked { await Task.yield() }
         #expect(try await actor.model.locked)
@@ -101,8 +101,8 @@ struct ServiceCallTests {
     @Test("A model that makes service calls has a gateway type, so Swift offers no actor initializer without `services:`")
     func gatewayIsRequired() {
         func makesServiceCalls<Machine: ServiceMachine>(_: Machine.Type) -> Bool { true }
-        #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
-        #expect(makesServiceCalls(ServicePayment.Machine.self))
+        #expect(ServicePayment.Gateway.self == (any ServicePayment.Services).self)
+        #expect(makesServiceCalls(ServicePayment.self))
     }
 
     /// Answers a library visit's requests and records each, in order.
@@ -124,7 +124,7 @@ struct ServiceCallTests {
     @Test("An actor asks its gateway once per request answered in place, inside the step", arguments: [true, false])
     func actorAnswersInPlace(open: Bool) async throws {
         let gateway = Shelves(open: open)
-        let actor = try await LibraryVisit.Machine.Actor(services: gateway)
+        let actor = try await LibraryVisit.Actor(services: gateway)
         try await actor.send(.visit)
         try await actor.send(.visit)
         let model = try await actor.model
@@ -142,7 +142,7 @@ struct ServiceCallTests {
     @Test("A holder started with the one gateway: its member asks it once per request, inside the holder's step")
     func holderAsksTheGateway() async throws {
         let gateway = Shelves(open: true)
-        let actor = try await LibraryBranch.Machine.Actor(services: gateway)
+        let actor = try await LibraryBranch.Subject.Actor(services: gateway)
         try await actor.send(.go)
         try await actor.send(.go)
         #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
@@ -153,7 +153,7 @@ struct ServiceCallTests {
         let report = try await #check(AdmittingHolder.self)
         #expect(report.claims["follows"] == .held, "\(report)")
         #expect(report.claims["reachesTwo"] == .reached, "\(report)")
-        let actor = try await AdmittingHolder.Machine.Actor()
+        let actor = try await AdmittingHolder.Subject.Actor()
         try await actor.send(.step)
         try await actor.send(.step)
         let model = try await actor.model
@@ -188,7 +188,7 @@ struct ServiceCallTests {
 
     @Test("So the app may take any declared case: the gateway's `.no` is a reply the check tried")
     func appTakesADeclaredCase() async throws {
-        let actor = try await NarrowedReply.Machine.Actor(services: SaysNo())
+        let actor = try await NarrowedReply.Actor(services: SaysNo())
         for _ in 0..<1_000 where try await !actor.model.heardNo { await Task.yield() }
         #expect(try await actor.model.heardNo)
     }

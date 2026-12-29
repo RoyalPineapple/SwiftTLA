@@ -8,11 +8,11 @@ struct SeenStateTableTests {
     @Test("every grid point is discovered once, in breadth-first order, and every edge names its target's ID")
     func gridAcrossTableGrowth() throws {
         let side = 150
-        let checks = ModelChecks<Grid.Machine.Property>(properties: [], checkDeadlock: false)
+        let checks = ModelChecks<Grid.Property>(properties: [], checkDeadlock: false)
         var ids: [Int: Int] = [:]
         var points: [(x: Int, y: Int)] = []
-        var edges: [(source: Int, action: Grid.Machine.Action, target: Int)] = []
-        let summary = try CheckerRun.run(initialMachines: [try Grid.Machine.makeMachine()],
+        var edges: [(source: Int, action: Grid.Action, target: Int)] = []
+        let summary = try CheckerRun.run(initialMachines: [try Grid.makeMachine()],
             maximumStates: side * side, checking: checks, stopOnViolation: false) { event in
             switch event {
             case .state(let id, let snapshot, _, _, _):

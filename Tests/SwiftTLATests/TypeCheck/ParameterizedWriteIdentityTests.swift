@@ -11,7 +11,7 @@ import Testing
     @Test("Send and the successors agree on repeated writes")
     func repeatedWritesAndFailureOrder() throws {
         typealias Model = ParameterizedWrites
-        let entry = try Model.Machine.makeMachine()
+        let entry = try Model.Subject.makeMachine()
         let before = entry.snapshot
         #expect(entry.state == .init(x: 0, y: 0, z: 0))
 
@@ -191,7 +191,7 @@ import Testing
             #expect(rhs.kind == .field(.init(read)))
         }
 
-        let entry = try DirectCopyWrites.Machine.makeMachine()
+        let entry = try DirectCopyWrites.makeMachine()
         let visited = try entry.successors(for: .copy).map(\.snapshot)
         var trial = entry
         try trial.step(.copy)

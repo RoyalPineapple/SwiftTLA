@@ -2,7 +2,7 @@ import SwiftTLA
 import Testing
 
 struct EnabledStateViewTests {
-    private typealias Machine = EnabledStateViewFixture.Machine
+    private typealias Machine = EnabledStateViewFixture
 
     @Test(arguments: [("directReady", "DirectEnabled"), ("indirectReady", "IndirectEnabled")])
     func renamedViewReadsTheSelectedSnapshot(swiftName: String, formalName: String) throws {

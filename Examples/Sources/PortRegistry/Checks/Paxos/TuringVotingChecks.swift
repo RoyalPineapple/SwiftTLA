@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TuringVotingChecks {
-    package typealias Run = PortCheck<TuringVotingModel.Machine>
+    package typealias Run = PortCheck<TuringVotingModel>
 
     package static var published: Run {
         get throws {

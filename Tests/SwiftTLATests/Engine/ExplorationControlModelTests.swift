@@ -5,7 +5,7 @@ import Testing
 /// The model of breadth-first exploration control keeps its invariants in every reachable state.
 struct ExplorationControlModelTests {
     private typealias Control = SwiftTLAEngineModels.ExplorationControl
-    private typealias Driver = ExplorationControlSelfCheck.Machine
+    private typealias Driver = ExplorationControlSelfCheck.Subject
 
     @Test("Every reachable control state keeps the model's invariants", arguments: [1, 2, 3, 5])
     func everyReachableControlStateKeepsTheInvariants(budget: Int) throws {
@@ -41,24 +41,24 @@ struct ExplorationControlModelTests {
     @Test("An evaluation failure cannot leave a probe or source active")
     func rejectsOpenFault() throws {
         let configuration = Control.Configuration(budget: 1)
-        let machine = try Control.Machine.makeMachine(configuration: configuration)
+        let machine = try Control.Subject.makeMachine(configuration: configuration)
         var corrupted = machine.state
         corrupted.outcome = .evaluationFailure
-        let changed = Control.Machine._machineForRefinement(corrupted, configuration: configuration)
+        let changed = Control.Subject._machineForRefinement(corrupted, configuration: configuration)
         #expect(try changed.violatedInvariants(checking: [.failureClosesTheSearch], atLevel: 1) == [.failureClosesTheSearch])
     }
 
     @Test("termination rejects a stalled expansion even when deadlock checking is disabled")
     func rejectsStalledExpansion() throws {
         let configuration = Control.Configuration(budget: 2)
-        let initial = try Control.Machine.makeMachine(configuration: configuration)
+        let initial = try Control.Subject.makeMachine(configuration: configuration)
         var state = initial.state
         state.phase = .expanding
         state.discovered = 1
         state.layerEnd = 1
         state.head = 2
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
-        let stalled = Control.Machine._machineForRefinement(state, configuration: configuration)
+        let stalled = Control.Subject._machineForRefinement(state, configuration: configuration)
         let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())
         let driver = try Driver._ownedProjection(holder)
         #expect(try driver._systemModelForStep().control.head == 2)
@@ -70,12 +70,12 @@ struct ExplorationControlModelTests {
     @Test("The control claims reject a premature state-limit result and a source outside its active layer")
     func rejectsFalseBudgetAndLayerEvidence() throws {
         let configuration = Control.Configuration(budget: 2)
-        var machine = try Control.Machine.makeMachine(configuration: configuration)
+        var machine = try Control.Subject.makeMachine(configuration: configuration)
         try machine.step(.admitInitial)
         var premature = machine.state
         premature.phase = .done
         premature.outcome = .stateLimit
-        let budget = Control.Machine._machineForRefinement(premature, configuration: configuration)
+        let budget = Control.Subject._machineForRefinement(premature, configuration: configuration)
         #expect(try budget.violatedInvariants(checking: [.stateLimitRequiresFullBudget], atLevel: 1) == [.stateLimitRequiresFullBudget])
 
         try machine.step(.finishAdmission)
@@ -83,7 +83,7 @@ struct ExplorationControlModelTests {
         try machine.step(.takeSource)
         var wrongSource = machine.state
         wrongSource.layerStart = wrongSource.head
-        let layer = Control.Machine._machineForRefinement(wrongSource, configuration: configuration)
+        let layer = Control.Subject._machineForRefinement(wrongSource, configuration: configuration)
         #expect(try layer.violatedInvariants(checking: [.visitingOnlyWhileExpanding], atLevel: 1) == [.visitingOnlyWhileExpanding])
     }
 

@@ -2,7 +2,7 @@
 import Testing
 
 struct IndependentConfirmationTests {
-    private typealias Machine = ExactExplorationCounter.Machine
+    private typealias Machine = ExactExplorationCounter
 
     @Test("The writer rejects a slot inconsistent with the committed arrival")
     func rejectCorruptRow() throws {

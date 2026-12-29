@@ -2,7 +2,7 @@
 import Testing
 
 struct WithdrawalActionExpectationTests {
-    private typealias Machine = WithdrawalAccount.Machine
+    private typealias Machine = WithdrawalAccount
 
     private func scenario(shortDebit: Bool) -> CheckRequest<Machine> {
         let exactDebit = Machine.Expect("exactDebit", sending: .withdraw(amount: 10),

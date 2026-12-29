@@ -20,7 +20,7 @@ struct PublicActionVerdictModelTests {
                             case .invalidStart, .unsupported: verdict = .failed
                             }
                         }
-                        var machine = try PublicActionVerdict.Machine.makeMachine()
+                        var machine = try PublicActionVerdict.makeMachine()
                         try machine.send(.inspect(expected: expected, observed: observed, matches: matches, unchanged: unchanged))
                         #expect(machine.state.verdict == verdict)
                         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
@@ -28,8 +28,8 @@ struct PublicActionVerdictModelTests {
                 }
             }
         }
-        let report = try CheckRequest<PublicActionVerdict.Machine>("interactions",
-            checking: Set(PublicActionVerdict.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<PublicActionVerdict>("interactions",
+            checking: Set(PublicActionVerdict.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         #expect(report.selectionSummary == .metWithinScope)
     }
 }

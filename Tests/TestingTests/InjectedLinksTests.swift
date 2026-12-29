@@ -8,7 +8,7 @@ struct InjectedLinksTests {
     func ownedCopyCaller() async throws {
         let late = MemberID<ChimeShop>(number: 42)
         let early = MemberID<ChimeShop>(number: 2)
-        var machine = try ChimeCopies.Machine.makeMachine()
+        var machine = try ChimeCopies.Subject.makeMachine()
         try machine.step(.add(id: late))
         try machine.step(.add(id: early))
         try machine.step(.ring(id: late))
@@ -31,9 +31,9 @@ struct InjectedLinksTests {
         let report = try await #check(ChimeOwner.self)
         #expect(report.claims["both"] == .reached)
         #expect(report.linkedRoles?.map(\.name) == ["chime"])
-        #expect(ChimeOwner.Machine.capacities == [2, 2])
-        #expect(ChimeShop.Machine.capacities.isEmpty)
-        #expect(ChimeClient.Machine.capacities.isEmpty)
+        #expect(ChimeOwner.Subject.capacities == [2, 2])
+        #expect(ChimeShop.Subject.capacities.isEmpty)
+        #expect(ChimeClient.Subject.capacities.isEmpty)
         let witness = try #require(report.witnesses["both"])
         #expect(witness.steps.count == 7)
         let turns = witness.steps.compactMap(\.turn)
@@ -71,6 +71,6 @@ struct InjectedLinksTests {
 
     @Test("A client with an unsupplied service cannot start on its own")
     func unbound() {
-        #expect(throws: SystemMachineError.self) { try ChimeClient.Machine.initialMachines() }
+        #expect(throws: SystemMachineError.self) { try ChimeClient.Subject.initialMachines() }
     }
 }

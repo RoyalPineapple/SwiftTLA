@@ -99,25 +99,25 @@ struct CompositionShapeTests {
         where Spec.Configuration == EmptyModelConfiguration {
             #expect(throws: refusal) { _ = try machine.initialMachines(copies: [path: 2]) }
         }
-        refused(T_OC_PNA.Machine.self, "ms")
-        refused(T_OC_POA.Machine.self, "ms")
-        refused(WO_OC_PNA.Machine.self, "p.ms")
-        refused(WO_OC_POA.Machine.self, "p.ms")
-        refused(WL_OC_PNA.Machine.self, "p.ms")
-        refused(WL_OC_POA.Machine.self, "p.ms")
+        refused(T_OC_PNA.Subject.self, "ms")
+        refused(T_OC_POA.Subject.self, "ms")
+        refused(WO_OC_PNA.Subject.self, "p.ms")
+        refused(WO_OC_POA.Subject.self, "p.ms")
+        refused(WL_OC_PNA.Subject.self, "p.ms")
+        refused(WL_OC_POA.Subject.self, "p.ms")
     }
 
     @Test func anEmptyOwnedDictionaryChecksTheTypeOfFutureCopies() throws {
         let refusal = SystemMachineError.copiesNotBuilt("ms", "copies that hold members of their own")
-        #expect(throws: refusal) { _ = try T_OC_NON.Machine.initialMachines(copies: ["ms": 1]) }
+        #expect(throws: refusal) { _ = try T_OC_NON.Subject.initialMachines(copies: ["ms": 1]) }
         // A linked child has its own runner, even when the holder supplies another link.
-        #expect(throws: refusal) { _ = try T_OC_NLN.Machine.initialMachines(copies: ["ms": 1]) }
-        #expect(throws: refusal) { _ = try T_OC_NLS.Machine.initialMachines(copies: ["ms": 1]) }
+        #expect(throws: refusal) { _ = try T_OC_NLN.Subject.initialMachines(copies: ["ms": 1]) }
+        #expect(throws: refusal) { _ = try T_OC_NLS.Subject.initialMachines(copies: ["ms": 1]) }
 
         let nested = SystemMachineError.copiesNotBuilt("shelves", "copies that hold members of their own")
-        #expect(throws: nested) { _ = try FamilyShelfCopies.Machine.initialMachines(copies: ["shelves": 1]) }
+        #expect(throws: nested) { _ = try FamilyShelfCopies.Subject.initialMachines(copies: ["shelves": 1]) }
 
-        let starts = try DynamicFamilyDesk.Machine.initialMachines(copies: ["workers": 1])
+        let starts = try DynamicFamilyDesk.Subject.initialMachines(copies: ["workers": 1])
         let empty = try #require(starts.first)
         #expect(try empty._liveState.workers.isEmpty)
     }

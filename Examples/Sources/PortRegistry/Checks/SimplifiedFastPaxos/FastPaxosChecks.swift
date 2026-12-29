@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum FastPaxosChecks {
-    package typealias Run = PortCheck<FastPaxosModel.Machine>
+    package typealias Run = PortCheck<FastPaxosModel>
 
     private static let majorities: Set<Set<FastPaxosModel.Replica>> = [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]
     private static let configuration = FastPaxosModel.Configuration(

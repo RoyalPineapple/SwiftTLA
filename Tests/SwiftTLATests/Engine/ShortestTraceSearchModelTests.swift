@@ -7,7 +7,7 @@ import UpstreamParity
 
 /// Runs the generated machine to its end.
 private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SwiftTLAEngineModels.ShortestTraceSearch.State {
-    var machine = try SwiftTLAEngineModels.ShortestTraceSearch.Machine.makeMachine(configuration: graph.configuration(goal: goal))
+    var machine = try SwiftTLAEngineModels.ShortestTraceSearch.makeMachine(configuration: graph.configuration(goal: goal))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound)
@@ -20,9 +20,9 @@ private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SwiftTL
 /// Every goal to search for in a graph: none, then each state.
 private func goals(_ graph: SearchGraph) -> [Int?] { [nil] + graph.successors.indices.map { $0 } }
 
-private func scenario(_ graph: SearchGraph, goal: Int?) -> CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch.Machine> {
+private func scenario(_ graph: SearchGraph, goal: Int?) -> CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch> {
     .init("search", configuration: graph.configuration(goal: goal),
-         checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
+         checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Property.allCases))
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
@@ -157,8 +157,8 @@ struct ShortestTraceSearchModelTests {
               SwiftTLAEngineModels.ShortestTraceSearch.Configuration(stateCount: 1, offsets: [0, 1], targets: [2], initial: [1], goal: 0)
           ])
     func rejectsMalformedGraphs(_ configuration: SwiftTLAEngineModels.ShortestTraceSearch.Configuration) throws {
-        let malformed = CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch.Machine>(
-            "malformed", configuration: configuration, checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
+        let malformed = CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch>(
+            "malformed", configuration: configuration, checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Property.allCases))
         #expect(throws: ExplorationError.assumptionViolated) { try malformed.checkReport(maximumStates: 64) }
     }
 
@@ -184,7 +184,7 @@ struct ShortestTraceSearchModelTests {
 
     @Test("a check catches a search that gives a discovered state the level of the state it was found from")
     func catchesALevelThatIsNotIncremented() throws {
-        typealias Machine = LevelKeepingTraceSearch.Machine
+        typealias Machine = LevelKeepingTraceSearch
         // State 2 is found from state 1 and wrongly stays at level one.
         let graph = SearchGraph(successors: [[1], []], initial: [0])
         let search = graph.configuration(goal: 1)

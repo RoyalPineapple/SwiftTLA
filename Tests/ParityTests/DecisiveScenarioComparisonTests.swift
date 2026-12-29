@@ -6,19 +6,19 @@ import UpstreamParity
 struct DecisiveScenarioComparisonTests {
     @Test("targeted reachability shares BFS transitions and retains witnesses before the state limit")
     func boundsReachabilitySearch() throws {
-        let initial = try TraceReplayQueries.Machine.initialMachines()
-        let first = try #require(try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
+        let initial = try TraceReplayQueries.initialMachines()
+        let first = try #require(try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
             initialMachines: initial, property: .Started, maximumStates: 1))
         #expect(first.map { $0.state.state.x } == [0])
-        let later = try #require(try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
+        let later = try #require(try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
             initialMachines: initial, property: .Later, maximumStates: 4))
         #expect(later.map { $0.state.state.x } == [0, 1, 2, 3, 4])
         #expect(throws: ExplorationError.stateLimitExceeded(3)) {
-            try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
+            try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
                 initialMachines: initial, property: .Later, maximumStates: 3)
         }
         #expect(throws: ExplorationError.self) {
-            try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
+            try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
                 initialMachines: initial, property: .BelowThree, maximumStates: 4)
         }
     }
@@ -116,8 +116,8 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("trace replay rejects noninitial states, invalid transitions, labels, and incomplete witnesses")
     func rejectsInvalidTraces() throws {
-        let initial = try TraceReplayCounter.Machine.initialMachines()
-        let actions = try checkedFixture(TraceReplayCounter.Machine.self, in: "DecisiveScenarioFixtures.swift").actions
+        let initial = try TraceReplayCounter.initialMachines()
+        let actions = try checkedFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").actions
         let original = String(decoding: try decisiveTraceData(), as: UTF8.self)
         for text in [original.replacingOccurrences(of: "\"x\":0", with: "\"x\":1"),
                      original.replacingOccurrences(of: "\"x\":2", with: "\"x\":9"),

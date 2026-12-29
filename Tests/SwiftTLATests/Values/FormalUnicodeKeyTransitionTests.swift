@@ -4,7 +4,7 @@ import Testing
 
 struct FormalUnicodeKeyTransitionTests {
     private func renderModel() throws -> any GraphSpecification {
-        let check = CheckRequest<FormalUnicodeKeyTransition.Machine>("UnicodeKeys", checking: [.ReadsOneKey])
+        let check = CheckRequest<FormalUnicodeKeyTransition>("UnicodeKeys", checking: [.ReadsOneKey])
         return try checkedScenario(check, in: "FormalUnicodeKeyTransitionFixtures.swift")
     }
 
@@ -12,7 +12,7 @@ struct FormalUnicodeKeyTransitionTests {
     func canonicallyEquivalentKeysAreOne() throws {
         let composed = "é"
         let decomposed = "e\u{301}"
-        var machine = try FormalUnicodeKeyTransition.Machine.makeMachine()
+        var machine = try FormalUnicodeKeyTransition.makeMachine()
         let values = try #require(TLAStateProjection.Token(validating: "values"))
         func checkProjection(_ expected: Int) throws {
             let state = try machine.formalProjection(of: machine.snapshot)

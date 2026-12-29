@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BackupTransactionManagerChecks {
-    package typealias Run = PortCheck<BackupTransactionManagerModel.Machine>
+    package typealias Run = PortCheck<BackupTransactionManagerModel>
 
     package static let threeManagers = run("threeManagers", .init(resourceManagers: [.rm1, .rm2, .rm3], resourceManagersMayFail: true, transactionManagerMayFail: true))
     package static let oneManager = run("OneManager", .init(resourceManagers: [.rm2], resourceManagersMayFail: true, transactionManagerMayFail: true))

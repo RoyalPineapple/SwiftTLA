@@ -102,7 +102,7 @@ struct FormalUnionTests {
 
     @Test("record-union field guards distinguish alternatives in generated execution")
     func recordUnionFieldGuard() throws {
-        var machine = try RecordUnionFieldModel.Machine.makeMachine()
+        var machine = try RecordUnionFieldModel.makeMachine()
         #expect(try machine.isEnabled(.consume))
         #expect(try machine.isEnabled(.hasTokenFields))
         #expect(try !machine.isEnabled(.hasPayloadFields))

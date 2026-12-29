@@ -5,7 +5,7 @@ import Testing
 struct EnabledInPlaceTests {
     @Test("An enabled input blocks the turn, and a disabled input lets it run exactly once")
     func processAsksTheStruct() throws {
-        typealias Machine = WaitsForOpening.Machine
+        typealias Machine = WaitsForOpening
         var model = WaitsForOpening()
         let turn = try #require(Machine._heldTurns.first)
         #expect(try Machine._heldMachine(model).isEnabled(.open))
@@ -24,16 +24,16 @@ struct EnabledInPlaceTests {
     /// The input runs on the struct: refused while `open` could still run, taken once it cannot.
     @Test func inputAsksTheStruct() {
         var model = AsksAboutOpening()
-        #expect(!AsksAboutOpening.Machine._heldApply(.step, on: &model))
+        #expect(!AsksAboutOpening._heldApply(.step, on: &model))
         #expect(model.count == 0)
-        #expect(AsksAboutOpening.Machine._heldApply(.open, on: &model))
-        #expect(AsksAboutOpening.Machine._heldApply(.step, on: &model))
+        #expect(AsksAboutOpening._heldApply(.open, on: &model))
+        #expect(AsksAboutOpening._heldApply(.step, on: &model))
         #expect(model.count == 1)
     }
 
     /// The machine path gives the same answers.
     @Test func machineAgrees() throws {
-        var machine = try AsksAboutOpening.Machine.makeMachine()
+        var machine = try AsksAboutOpening.makeMachine()
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!isEnabled(.action(.open)) && count < 3 does not hold")) {
             try machine.send(.step)
         }

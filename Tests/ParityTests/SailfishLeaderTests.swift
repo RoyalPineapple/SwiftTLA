@@ -29,7 +29,7 @@ struct SailfishLeaderTests {
 
         // The schedule rotates back to n1. Omitting n4 still supplies three vertices,
         // so the ordinary delivery quorum alone cannot distinguish these choices.
-        func citesPreviousLeader(_ node: Node, _ successor: SailfishConsensus.Machine) -> Bool {
+        func citesPreviousLeader(_ node: Node, _ successor: SailfishConsensus) -> Bool {
             successor.state.es.contains(.init(source: vertex(node, 5), target: vertex(.n4, 4)))
         }
         let first = try machine.successors(for: .byzantineNode)

@@ -68,7 +68,7 @@ struct RecursiveDataContractTests {
     /// not a search tree, so `contains` misses an inserted key).
     @Test("the generated machine stores the authored Tree and computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try SearchTreeProbe.Machine.makeMachine()
+        var machine = try SearchTreeProbe.makeMachine()
         #expect(machine.state.tree == .leaf)
         try machine.send(.insertTwo)
         try machine.send(.insertOne)
@@ -84,8 +84,8 @@ struct RecursiveDataContractTests {
     /// The hand count in `SearchTreeProbe`'s documentation: 15 trees.
     @Test("the checked graph has the hand-counted 15 trees and keeps both invariants")
     func checkedGraphHasTheHandCountedTrees() throws {
-        let graph = try CheckRequest<SearchTreeProbe.Machine>(
-            "trees", checking: Set(SearchTreeProbe.Machine.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<SearchTreeProbe>(
+            "trees", checking: Set(SearchTreeProbe.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 15)
     }
@@ -94,7 +94,7 @@ struct RecursiveDataContractTests {
     /// takes a Swift `String`, the machine computes with formal strings).
     @Test("a labelled String payload is the author's String in the machine and a labelled field in the export")
     func stringPayload() throws {
-        var machine = try NamedEventProbe.Machine.makeMachine()
+        var machine = try NamedEventProbe.makeMachine()
         try machine.send(.start)
         try machine.send(.repeatLast)
         #expect(machine.state.event == .named(label: "go", count: 2))
@@ -171,7 +171,7 @@ struct RecursiveDataContractTests {
     @Test("TypeOK checks a nonrecursive nested payload inline without a forward reference")
     func nestedVariantTypeOKChecksPayloadInline() throws {
         typealias Model = NestedVariantTypeOKProbe
-        var machine = try Model.Machine.makeMachine()
+        var machine = try Model.Subject.makeMachine()
         #expect(machine.state.envelope == .empty)
         try machine.send(.store)
         #expect(machine.state.envelope == .nested(.number(1)))

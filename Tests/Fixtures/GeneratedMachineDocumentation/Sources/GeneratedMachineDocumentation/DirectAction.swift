@@ -3,7 +3,7 @@
 import SwiftTLA
 
 func runDirectAction() throws {
-    var machine = try BoundedCounter.Machine.makeMachine()
+    var machine = try BoundedCounter.makeMachine()
     let actions = try machine.enabledActions()
     let transitionBefore = machine.state
     try machine.step(.advance)

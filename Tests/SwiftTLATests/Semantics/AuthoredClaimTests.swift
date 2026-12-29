@@ -95,7 +95,7 @@ struct AuthoredClaimTests {
 
     @Test("An invariant that calls a private helper holds, then fails after three bumps")
     func helperInvariant() throws {
-        var machine = try AuthoredClaimCounter.Machine.makeMachine()
+        var machine = try AuthoredClaimCounter.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties().isEmpty)
         try machine.step(.bump)
@@ -105,7 +105,7 @@ struct AuthoredClaimTests {
         try machine.step(.bump)
         #expect(try machine.violatedInvariants(atLevel: 4) == [.BelowThree])
 
-        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimCounter.Machine.makeMachine()], maximumStates: 10,
+        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimCounter.makeMachine()], maximumStates: 10,
             checking: .init(properties: [.BelowThree], checkDeadlock: false))
         guard case .counterexample(let counterexample) = result else {
             Issue.record("BelowThree must fail at three; found \(result)")
@@ -118,13 +118,13 @@ struct AuthoredClaimTests {
 
     @Test("A claim reads where the process stands")
     func positionInClaims() throws {
-        var machine = try AuthoredClaimProcess.Machine.makeMachine()
+        var machine = try AuthoredClaimProcess.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         for _ in 0..<3 { try machine.step(.tick) }
         #expect(try machine.violatedInvariants(atLevel: 4) == [.NeverFinished])
         #expect(try machine.matchedReachabilityProperties() == [.Finished])
 
-        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimProcess.Machine.makeMachine()], maximumStates: 10,
+        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimProcess.makeMachine()], maximumStates: 10,
             checking: .init(properties: [.NeverFinished], checkDeadlock: false))
         guard case .counterexample(let counterexample) = result else {
             Issue.record("NeverFinished must fail once the process finishes; found \(result)")

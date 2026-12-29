@@ -3,11 +3,11 @@ import SwiftTLA
 import Testing
 
 struct LocalDeliveryTests {
-    private func start(stock: Int, room: Int) throws -> InventoryDriver.Machine {
+    private func start(stock: Int, room: Int) throws -> InventoryDriver.Subject {
         let settings = InventoryDriver.Configuration(
             offers: [.take(amount: 0), .take(amount: 1), .take(amount: 2)], tickets: [nil, 7, 9],
             receiver: .init(initial: stock), inbox: .init(capacity: 2), outbox: .init(capacity: room))
-        let starts = try InventoryDriver.Machine.initialMachines(configuration: settings)
+        let starts = try InventoryDriver.Subject.initialMachines(configuration: settings)
         try #require(starts.count == 1)
         return try #require(starts.first)
     }
@@ -15,10 +15,10 @@ struct LocalDeliveryTests {
     @Test("The live executor retries a blocked FIFO head on the last drain and commits it once")
     func actorReleasesRoom() async throws {
         let start = try start(stock: 4, room: 3)
-        let actor = try await InventoryDriver.Machine.Actor(machine: start, handler: nil)
-        let first = InventoryDriver.Machine.Action._input_post(.post(input: .take(amount: 2), ticket: nil))
-        let second = InventoryDriver.Machine.Action._input_post(.post(input: .take(amount: 1), ticket: 7))
-        let drain = InventoryDriver.Machine.Action._input_drain(.drain)
+        let actor = try await InventoryDriver.Subject.Actor(machine: start, handler: nil)
+        let first = InventoryDriver.Subject.Action._input_post(.post(input: .take(amount: 2), ticket: nil))
+        let second = InventoryDriver.Subject.Action._input_post(.post(input: .take(amount: 1), ticket: 7))
+        let drain = InventoryDriver.Subject.Action._input_drain(.drain)
 
         // Compare with the ordinary machine after each input, including both failed admissions.
         var value = start

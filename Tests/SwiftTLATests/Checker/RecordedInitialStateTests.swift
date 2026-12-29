@@ -29,7 +29,7 @@ struct RecordedInitialStateTests {
             let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
             do {
                 _ = try CheckBreadcrumbs.$current.withValue(recorder) {
-                    try CheckedOfferStart.Machine.initialMachines(configuration: .init(order: order))
+                    try CheckedOfferStart.initialMachines(configuration: .init(order: order))
                 }
                 Issue.record("The checked add must overflow")
             } catch let event as InitialEvaluationFailure {
@@ -50,7 +50,7 @@ struct RecordedInitialStateTests {
     func skipsEmptyPrefix() throws {
         let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
         let starts = try CheckBreadcrumbs.$current.withValue(recorder) {
-            try DependentEmptyStart.Machine.initialMachines()
+            try DependentEmptyStart.initialMachines()
         }
         #expect(starts.map { [$0.state.bound, $0.state.value] } == [[2, 0], [2, 1], [1, 0]])
         let expected: [Recorder.Event] = [
@@ -69,7 +69,7 @@ struct RecordedInitialStateTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: directory) }
-        let root = try DividingStartModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+        let root = try DividingStartModel.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
         try CheckBreadcrumbs.$current.withValue(Recorder(directory: directory)) {
             var discovery = Discovery.Writer(maximumStates: 1, directory: CheckBreadcrumbs.current?.beginSearch(retaining: true))
             try discovery.append(id: 0, source: nil, slot: 0, occurrence: 2, machine: root, action: nil)
@@ -82,13 +82,13 @@ struct RecordedInitialStateTests {
         let saved = try #require(try first.start)
         let expected = try root.formalProjection(of: root.snapshot)
         #expect(saved == expected)
-        let selected = try #require(try DividingStartModel.Machine._recordedInitial(saved))
+        let selected = try #require(try DividingStartModel._recordedInitial(saved))
         #expect(selected.snapshot == root.snapshot)
     }
 
     @Test("Recovery selects one typed start even when a sibling divides by zero")
     func selectedOnly() throws {
-        typealias Machine = DividingStartModel.Machine
+        typealias Machine = DividingStartModel
         var root = try Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
         let saved = try root.formalProjection(of: root.snapshot)
         let selected = try #require(try Machine._recordedInitial(saved))

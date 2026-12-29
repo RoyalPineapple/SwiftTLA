@@ -6,8 +6,8 @@ import SwiftTLAMacros
 import Testing
 
 struct NestedChangedBehaviorTests {
-    private typealias Machine = ConfiguredBoundaryRoot.Machine
-    private typealias Relay = ConfiguredBoundaryRelay.Machine
+    private typealias Machine = ConfiguredBoundaryRoot.Subject
+    private typealias Relay = ConfiguredBoundaryRelay.Subject
 
     /// The enclosing executable and its configuration are identical in all runs.
     /// Install a separately generated initial leaf with a new configuration at the
@@ -17,7 +17,7 @@ struct NestedChangedBehaviorTests {
         let relayIndex = try #require(ConfiguredBoundaryRoot._SwiftTLASystem.members.firstIndex { $0.role == "relay" })
         let relay = try root.snapshot.members[relayIndex].machine(as: Relay.self)
         let chimeIndex = try #require(ConfiguredBoundaryRelay._SwiftTLASystem.members.firstIndex { $0.role == "chime" })
-        let chime = try ConfiguredBoundaryChime.Machine.makeMachine(configuration: .init(debugLimit: debugLimit, reply: reply))
+        let chime = try ConfiguredBoundaryChime.makeMachine(configuration: .init(debugLimit: debugLimit, reply: reply))
         var installed = relay
         installed.snapshot.members[chimeIndex] = SystemMemberState(chime)
         var changed = root

@@ -5,13 +5,13 @@ import Testing
 struct ProcessCopiesTests {
     @Test("An owned process keeps the parent busy until it finishes and its handler removes it")
     func owned() throws {
-        var machine = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        var machine = try #require(OwnedShift.Subject.initialMachines(copies: ["workers": 2]).first)
         let ids = MemberID<ShiftWorker>.pool(2)
         try machine.step(.hire(id: ids[1]))
         #expect(machine.layout.count == 2)
         for _ in 0..<2 {
-            var steps: [MachineStep<OwnedShift.Machine>] = []
-            try TurnReceipt.recording(for: OwnedShift.Machine.self) {
+            var steps: [MachineStep<OwnedShift.Subject>] = []
+            try TurnReceipt.recording(for: OwnedShift.Subject.self) {
                 _ = try machine.visitVisible(for: nil) { step in
                     steps.append(step)
                     return true
@@ -32,7 +32,7 @@ struct ProcessCopiesTests {
 
     @Test("Linked process turns interleave and the reply removes only the addressed worker")
     func linked() throws {
-        var machine = try #require(LinkedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        var machine = try #require(LinkedShift.Subject.initialMachines(copies: ["workers": 2]).first)
         let ids = MemberID<ShiftWorker>.pool(2)
         try machine.step(.hire(id: ids[1]))
         try machine.step(machine.wires[1].delivery)
@@ -51,7 +51,7 @@ struct ProcessCopiesTests {
 
     @Test("An actor drains the linked process and receives its output")
     func actor() async throws {
-        let actor = try await LinkedShift.Machine.Actor()
+        let actor = try await LinkedShift.Subject.Actor()
         let id = MemberID<ShiftWorker>()
         try await actor.send(.hire(id: id))
         try await actor.settle()
@@ -64,7 +64,7 @@ struct ProcessCopiesTests {
 extension ProcessCopiesTests {
     @Test("Fair turns of distinct copies carry distinct obligations, even at the empty start")
     func fairCopies() throws {
-        let start = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let start = try #require(OwnedShift.Subject.initialMachines(copies: ["workers": 2]).first)
         let conditions = try start.fairnessConditions()
         let ids = MemberID<ShiftWorker>.pool(2)
         var selected: [Set<String>] = []
@@ -95,8 +95,8 @@ extension ProcessCopiesTests {
 extension ProcessCopiesTests {
     @Test("Quiet owned copies serialize hires while linked copies can interleave every turn")
     func graphs() throws {
-        let owned = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
-        let linked = try #require(LinkedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let owned = try #require(OwnedShift.Subject.initialMachines(copies: ["workers": 2]).first)
+        let linked = try #require(LinkedShift.Subject.initialMachines(copies: ["workers": 2]).first)
         let ownReport = try owned.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
         let linkedReport = try linked.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
         guard case .exhausted(let own) = ownReport.outcome, case .exhausted(let peer) = linkedReport.outcome else {

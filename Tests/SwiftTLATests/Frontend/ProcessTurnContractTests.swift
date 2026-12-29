@@ -10,7 +10,7 @@ import SwiftTLAGateCore
 struct ProcessTurnContractTests {
     @Test("Pending turns commit separately. Completion advances once and hands the saved value to the next turn.")
     func commitsAndAdvances() throws {
-        var machine = try PendingScan.Machine.makeMachine()
+        var machine = try PendingScan.makeMachine()
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         for (count, value) in [(1, 1), (2, 3)] {
@@ -34,7 +34,7 @@ struct ProcessTurnContractTests {
         #expect(completed.value(for: saved) == .int(3))
         try machine.step(.record)
         #expect(machine.state.total == 3)
-        let graph = try CheckRequest<PendingScan.Machine>("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
+        let graph = try CheckRequest<PendingScan>("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 5)
     }
@@ -72,7 +72,7 @@ struct ProcessTurnContractTests {
 
     @Test("An early return inside a branch must not fall through to a later write")
     func preventsFallthrough() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedEarlyExit.Machine.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: CheckedEarlyExit.initialMachines(), maximumStates: 4)
         #expect(Set(graph.initialStates.map(\.state.count)) == [0, 1])
         try #require(graph.transitions.count == 3)
         for (start, edges) in graph.transitions {
@@ -121,7 +121,7 @@ struct ProcessTurnContractTests {
         typealias Model = ProcessTransfer
         let credit = 41
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
-        var machine = try Model.Machine.makeMachine(.init(credit: credit))
+        var machine = try Model.Subject.makeMachine(.init(credit: credit))
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
             let successors = try machine.successors(for: .prepare)
             try #require(successors.count == 1)
@@ -151,7 +151,7 @@ struct ProcessTurnContractTests {
     @Test("The transfer turn's overflow stops the process")
     func transferOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ProcessTransfer.Machine.makeMachine(.init(credit: .max))
+            var machine = try ProcessTransfer.makeMachine(.init(credit: .max))
             try machine.step(.prepare)
             try machine.step(.prepare)
             guard machine.state.prepared == 2, machine.state.credit == .max else { return }
@@ -163,7 +163,7 @@ struct ProcessTurnContractTests {
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",
           .enabled(if: pinnedTLCIsInstalled))
     func formalTransferAfterPending() throws {
-        let turn = try CheckedTurn(machine: ProcessTransfer.Machine.self, in: "ProcessTransferFixtures.swift")
+        let turn = try CheckedTurn(machine: ProcessTransfer.self, in: "ProcessTransferFixtures.swift")
         let action = try turn.action("transfer")
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
@@ -217,7 +217,7 @@ struct ProcessTurnContractTests {
 
     @Test("An interleaved process cannot replace the value returned by another process")
     func interleavedHandoff() throws {
-        var machine = try InterleavedTurns.Machine.makeMachine()
+        var machine = try InterleavedTurns.makeMachine()
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         try machine.step(.reserve(process: 1))
@@ -239,11 +239,11 @@ struct ProcessTurnContractTests {
 
     @Test("A peer can overwrite the source entry but cannot replace the returned result")
     func preservesSharedResultSlot() throws {
-        let graph = try ReachabilityGraph(initialMachines: CheckedSharedSource.Machine.initialMachines(), maximumStates: 20)
+        let graph = try ReachabilityGraph(initialMachines: CheckedSharedSource.initialMachines(), maximumStates: 20)
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
         // Member 2 always contributes zero. Member 1 contributes its own reservation number.
         #expect(Set(terminal.keys.map { $0.state.total }) == [1, 2])
-        var machine = try CheckedSharedSource.Machine.makeMachine()
+        var machine = try CheckedSharedSource.makeMachine()
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
         #expect(machine.state.saved[1] == 2)

@@ -3,20 +3,20 @@
 import Testing
 
 struct ForwardedRetirementTests {
-    private typealias Machine = ForwardedRetirementStore.Machine
+    private typealias Machine = ForwardedRetirementStore.Subject
 
-    private func shop(_ machine: Machine) throws -> ForwardedRetirementShop.Machine {
-        try #require(machine.snapshot.members.compactMap { $0.base as? ForwardedRetirementShop.Machine }.first)
+    private func shop(_ machine: Machine) throws -> ForwardedRetirementShop.Subject {
+        try #require(machine.snapshot.members.compactMap { $0.base as? ForwardedRetirementShop.Subject }.first)
     }
 
-    private func buyer(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Machine {
+    private func buyer(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Subject {
         let nested = try shop(machine)
         let copy = try #require(nested.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
-        return try #require(copy.machine as? Checkout.Machine)
+        return try #require(copy.machine as? Checkout.Subject)
     }
 
-    private func stock(_ machine: Machine) throws -> Inventory.Machine {
-        try #require(machine.snapshot.members.compactMap { $0.base as? Inventory.Machine }.first)
+    private func stock(_ machine: Machine) throws -> Inventory {
+        try #require(machine.snapshot.members.compactMap { $0.base as? Inventory }.first)
     }
 
     // Only the outer declaring owner has the service queues. Neither the forwarding

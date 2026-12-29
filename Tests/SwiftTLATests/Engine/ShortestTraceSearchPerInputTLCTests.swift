@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct ShortestTraceSearchPerInputTLCTests {
-    private typealias Machine = SwiftTLAEngineModels.ShortestTraceSearch.Machine
+    private typealias Machine = SwiftTLAEngineModels.ShortestTraceSearch
 
     private struct Input {
         let name: String

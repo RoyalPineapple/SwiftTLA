@@ -42,9 +42,9 @@ struct GeneratedGuardedChoiceProofTests {
 
     @Test("The checked guarded-choice TLA module is actual output, with two native successors")
     func generatedMachineChoice() throws {
-        _ = try CheckedTurn(machine: GeneratedGuardedChoiceProofModel.Machine.self, in: "GeneratedGuardedChoiceProofFixtures.swift").bundle.tla
+        _ = try CheckedTurn(machine: GeneratedGuardedChoiceProofModel.self, in: "GeneratedGuardedChoiceProofFixtures.swift").bundle.tla
 
-        let machine = try GeneratedGuardedChoiceProofModel.Machine.makeMachine()
+        let machine = try GeneratedGuardedChoiceProofModel.makeMachine()
         #expect(try machine.formalCall(for: .choose).name == "choose")
         #expect(machine.state.selected == 0)
         let successors = try machine.successors(for: .choose)

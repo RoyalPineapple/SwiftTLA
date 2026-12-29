@@ -33,14 +33,14 @@ private final class DeviceLinks {
 // a device's `requestLink` arrives here as `linkRequested`, and `connectionsLost` reaches every device.
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    private let session: MachineSession<BluetoothLink.Central.Machine>
+    private let session: MachineSession<BluetoothLink.Central>
     private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
     private let central: CBCentralManager
     private let links: DeviceLinks
 
-    private init(machine: BluetoothLink.Central.Machine) {
+    private init(machine: BluetoothLink.Central) {
         let manager = CBCentralManager(delegate: nil, queue: .main)
         let links = DeviceLinks()
         self.links = links
@@ -61,7 +61,7 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public static func open() throws -> Bluetooth {
-        try Bluetooth(machine: BluetoothLink.Central.Machine.live())
+        try Bluetooth(machine: BluetoothLink.Central.live())
     }
 
     public var phase: BluetoothLink.Central.Phase { session.machine.state.phase }

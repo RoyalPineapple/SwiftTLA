@@ -20,14 +20,14 @@ struct OwnedFamilySiteTests {
     }
 
     @Test func direct() throws {
-        try check(DirectFamilyRoom.Machine.makeMachine(), name: "family_record",
+        try check(DirectFamilyRoom.Subject.makeMachine(), name: "family_record",
                   record: { ._inside_family(.record(process: $0)) }, finish: ._inside_sibling(.finish), input: .accept) {
             State($0.family.order, $0.sibling.done, $0.accepted)
         }
     }
 
     @Test func nested() throws {
-        try check(NestedFamilyRoom.Machine.makeMachine(), name: "shelf_family_record",
+        try check(NestedFamilyRoom.Subject.makeMachine(), name: "shelf_family_record",
                   record: { ._inside_shelf(._inside_family(.record(process: $0))) }, finish: ._inside_sibling(.finish), input: .accept) {
             State($0.shelf.family.order, $0.sibling.done, $0.accepted)
         }
@@ -104,13 +104,13 @@ struct OwnedFamilySiteTests {
     }
 
     @Test func directEmpty() throws {
-        try checkEmpty(DirectEmptyFamilyRoom.Machine.makeMachine(), finish: ._inside_sibling(.finish)) {
+        try checkEmpty(DirectEmptyFamilyRoom.Subject.makeMachine(), finish: ._inside_sibling(.finish)) {
             $0.sibling.done && $0.family.seen.isEmpty
         }
     }
 
     @Test func nestedEmpty() throws {
-        try checkEmpty(NestedEmptyFamilyRoom.Machine.makeMachine(), finish: ._inside_sibling(.finish)) {
+        try checkEmpty(NestedEmptyFamilyRoom.Subject.makeMachine(), finish: ._inside_sibling(.finish)) {
             $0.sibling.done && $0.shelf.family.seen.isEmpty
         }
     }

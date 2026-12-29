@@ -152,7 +152,7 @@ struct TotalMapReadingTests {
     func nestedMapSteps() throws {
         typealias Model = TotalMapGrid
         let columns = [1: 0, 2: 0]
-        var machine = try Model.Machine.makeMachine()
+        var machine = try Model.Subject.makeMachine()
         #expect(machine.state.marks.keys == [.top, .bottom])
         #expect(machine.state.marks.values.allSatisfy { $0.tlaValue == columns.tlaValue })
         #expect(machine.state.filled.values.allSatisfy { $0.isEmpty })
@@ -171,7 +171,7 @@ struct TotalMapReadingTests {
 
     @Test("Every order of marks is reached once: five states for each row, twenty-five in all")
     func nestedMapExploration() throws {
-        let report = try TotalMapGrid.Machine.makeMachine().checkReport(
+        let report = try TotalMapGrid.makeMachine().checkReport(
             properties: [.FilledAgree], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -182,7 +182,7 @@ struct TotalMapReadingTests {
 
     @Test("The nested write exports as one EXCEPT on the outer map")
     func nestedMapExport() throws {
-        let request = CheckRequest<TotalMapGrid.Machine>("grid", checking: [.FilledAgree], deadlock: nil)
+        let request = CheckRequest<TotalMapGrid>("grid", checking: [.FilledAgree], deadlock: nil)
         let rendered = try checkedScenario(request, in: "TotalMapFixtures.swift")
         #expect(rendered.checkNames == ["FilledAgree"])
         #expect(!rendered.checksDeadlock)
@@ -192,7 +192,7 @@ struct TotalMapReadingTests {
 
     @Test("A closure whose whole body is another collection still reads its own parameter")
     func nestedCollectionBodies() throws {
-        let state = try NestedCollectionBodies.Machine.makeMachine().state
+        let state = try NestedCollectionBodies.makeMachine().state
         #expect(state.smaller == TotalMap(keys: 1...3) { node in Set(1..<node) })
         #expect(state.rows.keys == [1, 2, 3])
         #expect(state.rows.keys.allSatisfy { row in state.rows[row] == TotalMap(keys: 5...6, repeating: row) })

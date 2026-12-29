@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum CheckpointCoordinationChecks {
-    package typealias Run = PortCheck<CheckpointCoordinationModel.Machine>
+    package typealias Run = PortCheck<CheckpointCoordinationModel>
 
     package static var upstream: Run {
         get throws {

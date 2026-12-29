@@ -2,7 +2,7 @@
 import Testing
 
 struct CallRoutingTests {
-    private typealias Engine = CallRouting.Machine
+    private typealias Engine = CallRouting.Subject
 
     /// The router, stepped one action at a time; a refused action leaves it as it was.
     private struct Router {
@@ -113,7 +113,7 @@ struct CallRoutingTests {
 
     @Test("A slot refuses the wrong service, wrong site, and duplicate delivery without changing its state")
     func exactSlotDelivery() throws {
-        var engine = try CallSlot.Machine.makeMachine()
+        var engine = try CallSlot.makeMachine()
         try engine.step(.begin(at: 1))
         let waiting = engine.snapshot
         #expect(engine.state.site == 1 && !engine.state.answered)

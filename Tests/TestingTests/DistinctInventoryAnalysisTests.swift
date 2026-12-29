@@ -5,11 +5,11 @@ import SwiftTLATesting
 import Testing
 
 struct DistinctInventoryAnalysisTests {
-    private typealias Machine = DistinctInventoryAnalysisStore.Machine
+    private typealias Machine = DistinctInventoryAnalysisStore.Subject
 
-    private func inventory(_ machine: Machine, role: String) throws -> ReducedInventory.Machine {
+    private func inventory(_ machine: Machine, role: String) throws -> ReducedInventory {
         let index = try #require(DistinctInventoryAnalysisStore._SwiftTLASystem.members.firstIndex { $0.role == role })
-        return try #require(machine.snapshot.members[index].base as? ReducedInventory.Machine)
+        return try #require(machine.snapshot.members[index].base as? ReducedInventory)
     }
 
     @Test("Build one complete graph for equivalent leaves and charge each different configuration once", arguments: [false, true])

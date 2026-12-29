@@ -48,16 +48,16 @@ struct ConfiguredSequenceTests {
 
     @Test("sequence elements retain nominal enum types through generated initial states")
     func preservesNominalElements() throws {
-        let scenario = CheckRequest<NominalSequenceMachine.Machine>(
+        let scenario = CheckRequest<NominalSequenceMachine>(
             "nominal", label: "Nominal", configuration: .init(members: [.one, .two], limit: 2), checking: [.Bounded])
         let rows: Set<[NominalSequenceMachine.Choice]> = Set(try scenario.initialMachines().map { $0.state.row })
         #expect(rows == [[], [.one], [.two], [.one, .one], [.one, .two], [.two, .one], [.two, .two]])
         let reference = try checkedScenario(scenario, in: "ConfiguredSequenceFixtures.swift")
         for limit in 0...2 {
             let configuration = NominalSequenceMachine.Configuration(members: [.one, .two], limit: limit)
-            let initial = try NominalSequenceMachine.Machine.initialMachines(configuration: configuration)
+            let initial = try NominalSequenceMachine.initialMachines(configuration: configuration)
             #expect(Set(initial.map { $0.state.row }) == rows.filter { $0.count <= limit })
-            let request = CheckRequest<NominalSequenceMachine.Machine>("limited", configuration: configuration, checking: [.Bounded])
+            let request = CheckRequest<NominalSequenceMachine>("limited", configuration: configuration, checking: [.Bounded])
             let rendered = try checkedScenario(request, in: "ConfiguredSequenceFixtures.swift")
             #expect(rendered.tlaBundle.tla == reference.tlaBundle.tla)
             #expect(rendered.tlaBundle.cfg.contains("CONSTANT limit = \(limit)"))
@@ -68,9 +68,9 @@ struct ConfiguredSequenceTests {
     func validatesLengths() throws {
         for (members, lengths): (Set<Int>, Set<Int>) in [([1, 2], []), ([], [1, 2])] {
             let configuration = ConfiguredSequenceDomainMachine.Configuration(members: members, lengths: lengths)
-            #expect(try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: configuration).isEmpty)
+            #expect(try ConfiguredSequenceDomainMachine.initialMachines(configuration: configuration).isEmpty)
             #expect(throws: GeneratedMachineError.noInitialState) {
-                try ConfiguredSequenceDomainMachine.Machine.makeMachine(configuration: configuration)
+                try ConfiguredSequenceDomainMachine.makeMachine(configuration: configuration)
             }
         }
     }

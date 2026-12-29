@@ -16,9 +16,9 @@ struct FiniteDomainOperationsModelTests {
         let cardinality = FiniteDomainOperations.cardinality(dimensions: width, radix: radix, limit: Int.max)
         #expect(cardinality == expected.count)
         #expect(Set((0..<cardinality).map { FiniteDomainOperations.digits(rank: $0, dimensions: width, radix: radix) }) == expected)
-        let scenario = CheckRequest<FiniteDomainOperations.Machine>("product", configuration: .init(
+        let scenario = CheckRequest<FiniteDomainOperations>("product", configuration: .init(
             dimensions: width, radix: radix, bound: 100, requested: 0, sample: false),
-            checking: Set(FiniteDomainOperations.Machine.Property.allCases), deadlock: nil)
+            checking: Set(FiniteDomainOperations.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
         let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
@@ -27,9 +27,9 @@ struct FiniteDomainOperationsModelTests {
 
     @Test("sampling never exceeds the requested distinct support; all points are taken when fewer are available", arguments: 0...5)
     func checksSampling(requested: Int) throws {
-        let scenario = CheckRequest<FiniteDomainOperations.Machine>("sample", configuration: .init(
+        let scenario = CheckRequest<FiniteDomainOperations>("sample", configuration: .init(
             dimensions: 2, radix: 2, bound: 100, requested: requested, sample: true),
-            checking: Set(FiniteDomainOperations.Machine.Property.allCases), deadlock: nil)
+            checking: Set(FiniteDomainOperations.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
         let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
@@ -39,18 +39,18 @@ struct FiniteDomainOperationsModelTests {
     @Test("a premature enumeration or undersized completed sample violates its independent claim")
     func rejectsIncompleteSupport() throws {
         let configuration = FiniteDomainOperations.Configuration(dimensions: 2, radix: 2, bound: 100, requested: 0, sample: false)
-        var machine = try FiniteDomainOperations.Machine.makeMachine(configuration: configuration)
+        var machine = try FiniteDomainOperations.makeMachine(configuration: configuration)
         try machine.send(.begin)
         try machine.send(.enumerate)
         var state = machine.state
         state.phase = .done
-        let incomplete = FiniteDomainOperations.Machine._machineForRefinement(state, configuration: configuration)
+        let incomplete = FiniteDomainOperations._machineForRefinement(state, configuration: configuration)
         #expect(try incomplete.violatedInvariants(checking: [.completedEnumerationHasEveryPoint], atLevel: 1)
             == [.completedEnumerationHasEveryPoint])
         let sample = FiniteDomainOperations.Configuration(dimensions: 2, radix: 2, bound: 100, requested: 2, sample: true)
-        var empty = try FiniteDomainOperations.Machine.makeMachine(configuration: sample).state
+        var empty = try FiniteDomainOperations.makeMachine(configuration: sample).state
         empty.phase = .done
-        let undersized = FiniteDomainOperations.Machine._machineForRefinement(empty, configuration: sample)
+        let undersized = FiniteDomainOperations._machineForRefinement(empty, configuration: sample)
         #expect(try undersized.violatedInvariants(checking: [.sampleHasRequestedCardinality], atLevel: 1)
             == [.sampleHasRequestedCardinality])
     }

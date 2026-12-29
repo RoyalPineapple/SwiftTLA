@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum PaxosInductiveConsensusChecks {
-    package typealias Run = PortCheck<PaxosInductiveConsensusModel.Machine>
+    package typealias Run = PortCheck<PaxosInductiveConsensusModel>
 
     package static let published = Run("published", configuration: .init(values: [.a, .b, .c]),
                                            checking: [.Inv], deadlock: nil)

@@ -6,7 +6,7 @@ struct PublicDispatchAgreementTests {
 
     @Test("A recorded action consumes its exact typed argument list, including arity zero")
     func recordedArity() throws {
-        let start = try Choice.Machine.makeMachine(.init(mode: 3))
+        let start = try Choice.makeMachine(.init(mode: 3))
         for action in [Choice.Action.choose, .chooseExplicitly(branch: 1)] {
             let call = try start.formalCall(for: action)
             let selected = try start._recordedAction(call)
@@ -24,7 +24,7 @@ struct PublicDispatchAgreementTests {
     @Test("An authored payload resolves one choice without changing what the unrestricted action can yield",
           arguments: [0, 1, 2, 3])
     func explicitSelection(mode: Int) throws {
-        let entry = try Choice.Machine.makeMachine(.init(mode: mode))
+        let entry = try Choice.makeMachine(.init(mode: mode))
         let before = entry.snapshot
         #expect(entry.state == .init(mode: mode, receipt: 0, unchanged: 17))
 
@@ -39,9 +39,9 @@ struct PublicDispatchAgreementTests {
         let expectedEnabled = Set(outcomes.filter { !$0.receipts.isEmpty }.map(\.action))
         #expect(try Set(entry.enabledActions()) == expectedEnabled)
 
-        var permitted: [Choice.Action: [Choice.Machine.Snapshot]] = [:]
+        var permitted: [Choice.Action: [Choice.Identity]] = [:]
         for (action, receipts) in outcomes {
-            var visited: [Choice.Machine] = []
+            var visited: [Choice] = []
             var yields: [NativeBranchYield] = []
             try entry.visitOutcomes(for: action) { outcome in
                 guard case .step(let move) = outcome else { return true }
@@ -111,7 +111,7 @@ struct PublicDispatchAgreementTests {
             let receipt: Int
         }
 
-        let starts = try Choice.Machine.initialMachines()
+        let starts = try Choice.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 8,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: .exact))
         let expectations: [Set<Edge>] = [
@@ -140,7 +140,7 @@ struct PublicDispatchAgreementTests {
     @Test("A global-freeze exclusion leaves the same action available to live send")
     func globalFreezeDoesNotAuthorizeOrDisablePublicDispatch() throws {
         typealias Model = DispatchWithFrozenSearch
-        let start = try Model.Machine.makeMachine()
+        let start = try Model.Subject.makeMachine()
         var live = start
         let goal = try #require(try start.successors(for: .recordGoal).first)
         try live.send(.recordGoal)
@@ -151,7 +151,7 @@ struct PublicDispatchAgreementTests {
         let omitted = checked[0].snapshot
 
         let freeze = try FreezeOnFirstHit<Model.State>([\.bins], whenContaining: 1)
-        let scenario = CheckRequest<Model.Machine>("firstOnly", checking: [], deadlock: nil, freezing: freeze)
+        let scenario = CheckRequest<Model.Subject>("firstOnly", checking: [], deadlock: nil, freezing: freeze)
         let frozen = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         guard case .exhausted(let graph) = frozen.outcome else {
             Issue.record("Expected to exhaust the two retained states")
@@ -175,7 +175,7 @@ struct PublicDispatchAgreementTests {
         #expect(live.state == .init(stage: 2, bins: ["only": 2], unchanged: 17))
         #expect(!graph.contains(live.snapshot))
 
-        let ordinary = CheckRequest<Model.Machine>("ordinary", checking: [], deadlock: nil)
+        let ordinary = CheckRequest<Model.Subject>("ordinary", checking: [], deadlock: nil)
         let graphWithoutFreeze = try ordinary.explore(maximumStates: 3)
         #expect(graphWithoutFreeze.transitions[goal.snapshot, default: []].map(\.target) == [live.snapshot])
     }

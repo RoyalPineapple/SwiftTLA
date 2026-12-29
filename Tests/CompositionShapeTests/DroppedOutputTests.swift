@@ -16,7 +16,7 @@ struct DroppedOutputTests {
         #expect(listener.structuralIdentity == before)
         #expect(listener._said.isEmpty)
 
-        let machine = try LoopListener.Machine.makeMachine()._systemStored(listener)
+        let machine = try LoopListener.Subject.makeMachine()._systemStored(listener)
         #expect(try !machine.isIdle)
         #expect(try !machine._systemModel().isIdle)
         #expect(try machine.isEnabled(.accept))
@@ -34,7 +34,7 @@ struct DroppedOutputTests {
         for forward in [true, false] {
             var listener = LoopListener()
             listener.start(forward: forward, record: !forward)
-            let machine = try LoopListener.Machine.makeMachine()._systemStored(listener)
+            let machine = try LoopListener.Subject.makeMachine()._systemStored(listener)
             #expect(try !machine.isEnabled(.accept))
             let turn = try #require(listener._turnList.first)
             let moved = try listener._take(turn, includeStutters: false)

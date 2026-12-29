@@ -7,7 +7,7 @@ import Testing
 /// would try no input and pass on nothing, so it is refused, and so is the input sent to it alone.
 @Suite struct HolderSentCheckTests {
     @Test func aHoldersArgumentNeedsNoDomainCheck() {
-        #expect(HeldSummer.Machine._admits(.sum(values: [2, 5]), on: HeldSummer()))
+        #expect(HeldSummer._admits(.sum(values: [2, 5]), on: HeldSummer()))
     }
 
     @Test func theHoldersCheckRunsTheMemberWithWhatTheHolderSends() async throws {
@@ -33,7 +33,7 @@ import Testing
 
     /// Review case F3: the app cannot send it alone either, since no check covered it there.
     @Test func anInputOnlyAHolderSendsIsRefusedFromOutside() throws {
-        var machine = try HeldSummer.Machine.makeMachine()
+        var machine = try HeldSummer.makeMachine()
         #expect(throws: MachineRunError.sentByHolder) { try machine.send(.sum(values: [1])) }
     }
 

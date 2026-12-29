@@ -12,7 +12,7 @@ struct SearchAgreementTests {
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
-    private typealias Counter = HashCollisionCounter.Machine
+    private typealias Counter = HashCollisionCounter
 
     private func searchCounter<Identity: Hashable & Sendable>(
         _ comparison: NativeStateComparison?, generatedView: Bool = false, keepsEvidence: Bool = false,
@@ -75,7 +75,7 @@ struct SearchAgreementTests {
     @Test("Fingerprints of a generated VIEW tell 2,048 values apart, as exact comparison does",
           arguments: [NativeStateComparison.exact, .fingerprint64])
     func fingerprintWidth(_ comparison: NativeStateComparison) throws {
-        let start = try WideCounter.Machine.makeMachine()
+        let start = try WideCounter.makeMachine()
         let summary = try CheckerRun.run(
             initialMachines: [start], maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
@@ -88,8 +88,8 @@ struct SearchAgreementTests {
 
     @Test("The retained graph has exactly the states and edges the search reports")
     func ordinaryModelHasTheSameStatesAndEdges() throws {
-        let initial = try SearchAgreementDiamond.Machine.makeMachine()
-        let checks = ModelChecks<SearchAgreementDiamond.Machine.Property>(properties: [], checkDeadlock: false)
+        let initial = try SearchAgreementDiamond.makeMachine()
+        let checks = ModelChecks<SearchAgreementDiamond.Property>(properties: [], checkDeadlock: false)
 
         var stateEvents = 0
         var edgeEvents = 0
@@ -117,7 +117,7 @@ struct SearchAgreementTests {
     // violating second successor is generated.
     @Test("A successor over the state limit ends the check before a later violating successor")
     func limitBeforeViolationAmongOneStatesSuccessors() throws {
-        typealias Machine = SearchAgreementLimitBeforeViolation.Machine
+        typealias Machine = SearchAgreementLimitBeforeViolation
         let initial = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [.BelowTwo], checkDeadlock: false)
         #expect(try initial.successors().map(\.action) == [.stepToOne, .stepToTwo])
@@ -191,7 +191,7 @@ struct SearchAgreementTests {
     // The graph keeps every state that matches a goal; the result names the first one found.
     @Test("The graph keeps every goal state and names the first one found")
     func reachabilityGoalMatchedByTwoStates() throws {
-        typealias Machine = SearchAgreementRepeatedGoal.Machine
+        typealias Machine = SearchAgreementRepeatedGoal
         let initial = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [.Positive], checkDeadlock: false)
 
@@ -249,7 +249,7 @@ struct SearchAgreementTests {
 
     @Test("check and checkReport find a violation in a viewed state and none in a merged one")
     func viewedInvariants() throws {
-        typealias Machine = SearchAgreementViewedInvariants.Machine
+        typealias Machine = SearchAgreementViewedInvariants
         func expectViewScope(_ report: CheckReport<Machine>) {
             #expect(report.searchIdentity == .view)
             var scope = report.description.split(separator: "\n").dropFirst().prefix(5).map(String.init)

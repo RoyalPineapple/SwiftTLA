@@ -10,7 +10,7 @@ private let fixtures = "AssertionPathFixtures.swift"
 struct AssertionPathTests {
     @Test("A false assertion removes only the choice path it is on")
     func choicePathKeepsTheOtherChoice() throws {
-        let machine = try #require(try ChoicePathAssertion.Machine.initialMachines().first)
+        let machine = try #require(try ChoicePathAssertion.initialMachines().first)
         #expect(try machine.successors(for: .pick).map(\.state.value) == [2])
     }
 
@@ -19,7 +19,7 @@ struct AssertionPathTests {
     @Test("A single endless step with no program counter is guarded by its assertion")
     func endlessStepIsGuarded() async {
         await #expect(processExitsWith: .success) {
-            let result = try ReachabilityGraph.check(initialMachines: EndlessAssertion.Machine.initialMachines(), maximumStates: 8)
+            let result = try ReachabilityGraph.check(initialMachines: EndlessAssertion.initialMachines(), maximumStates: 8)
             guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
             precondition(witness.violations == [.invariant(.__pcal_assert_0)])
             precondition(witness.trace.map(\.action) == [nil, .bump, .bump])
@@ -29,7 +29,7 @@ struct AssertionPathTests {
     @Test("A run to completion takes an asserting step in place and stops the program at the false assertion")
     func runToCompletionStopsAtTheAssertion() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try InPlaceAssertion.Machine.makeMachine()
+            var machine = try InPlaceAssertion.makeMachine()
             _ = try? machine.runToCompletion(maximumSteps: 4)
         }
         let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
@@ -40,7 +40,7 @@ struct AssertionPathTests {
 
     @Test("A run to completion takes an asserting step whose assertion holds in place, to its end")
     func runToCompletionPassesATrueAssertion() async throws {
-        var machine = try TrueAssertion.Machine.makeMachine()
+        var machine = try TrueAssertion.makeMachine()
         _ = try machine.runToCompletion(maximumSteps: 4)
         #expect(machine.state.log == [1])
     }
@@ -49,7 +49,7 @@ struct AssertionPathTests {
     @Test("The ordinary export reports the failing third bump before the refused transition",
           .enabled(if: pinnedTLCIsInstalled))
     func ordinaryActionSafetyChecksAssertions() throws {
-        let request = CheckRequest<EndlessAssertion.Machine>("endless", checking: [], deadlock: nil)
+        let request = CheckRequest<EndlessAssertion>("endless", checking: [], deadlock: nil)
         let ordinary = try checkedScenario(request, in: fixtures, captureFailures: false)
         let bundle = try ordinary.tlaBundle(checking: [], checkDeadlock: false)
         try #require(bundle.cfg.contains("INVARIANT bump_defined\n"), "\(bundle.cfg)")
@@ -68,19 +68,19 @@ struct AssertionPathTests {
     /// `CheckedOutputTLCTests.assertionPathsHaveTheMachinesEdges` holds TLC's graph of the export to these edges.
     @Test("The machine takes TLC's labelled edges past a false assertion")
     func edgesPastAFalseAssertion() throws {
-        var endless = try #require(try EndlessAssertion.Machine.initialMachines().first)
+        var endless = try #require(try EndlessAssertion.initialMachines().first)
         #expect(try endless.successors(for: .bump).map(\.state.value) == [1])
         try endless.step(.bump)
         #expect(try endless.successors(for: .bump).map(\.state.value) == [2])
         try endless.step(.bump)
         #expect(try endless.successors(for: .bump).isEmpty)
-        let written = try #require(try InPlaceAssertion.Machine.initialMachines().first)
+        let written = try #require(try InPlaceAssertion.initialMachines().first)
         #expect(try written.successors(for: .write).isEmpty)
     }
 
     @Test("TLC takes the machine's labelled edges where `break` ends a case", .enabled(if: pinnedTLCIsInstalled))
     func tailBreakMatchesTLC() throws {
-        try expectSameEdges(TailBreak.Machine.self, "TailBreak", id: "tail-break", states: 8)
+        try expectSameEdges(TailBreak.self, "TailBreak", id: "tail-break", states: 8)
     }
 
     private func expectSameEdges<Machine: GeneratedModelMachine>(

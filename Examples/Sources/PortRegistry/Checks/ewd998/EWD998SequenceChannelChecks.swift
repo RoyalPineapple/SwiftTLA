@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum EWD998SequenceChannelChecks {
-    package typealias Run = PortCheck<EWD998SequenceChannel.Machine>
+    package typealias Run = PortCheck<EWD998SequenceChannel>
 
     package static var upstream: Run {
         get throws {

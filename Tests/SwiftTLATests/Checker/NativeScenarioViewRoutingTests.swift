@@ -5,7 +5,7 @@ import UpstreamParity
 struct NativeScenarioViewRoutingTests {
     @Test("A Swift view named like another view’s operator still selects its own identity")
     func resolvesViewBySwiftName() throws {
-        let run = CheckRequest<SearchAgreementViewedInvariants.Machine>("history",
+        let run = CheckRequest<SearchAgreementViewedInvariants>("history",
             checking: [.historyBelowTwo], deadlock: nil, view: "fullHistory")
         let rendered = try checkedScenario(run, in: "SearchAgreementFixtures.swift")
         #expect(run.selectedViewName == "fullHistory")
@@ -20,7 +20,7 @@ struct NativeScenarioViewRoutingTests {
 
     @Test("The corpus runner uses the chosen VIEW for its state count and invariant result")
     func respectsSelectedView() throws {
-        typealias Machine = SearchAgreementViewedInvariants.Machine
+        typealias Machine = SearchAgreementViewedInvariants
         let scenarios = try SearchAgreementViewedInvariants.scenarios()
         let viewed = try #require(scenarios.first { $0.name == "merged" })
         let concrete = CheckRequest<Machine>("concrete", checking: viewed.checking.properties,

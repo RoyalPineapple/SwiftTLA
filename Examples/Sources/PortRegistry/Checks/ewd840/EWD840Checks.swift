@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum EWD840Checks {
-    package typealias Run = PortCheck<EWD840Model.Machine>
+    package typealias Run = PortCheck<EWD840Model>
 
     package static var ewd840: Run {
         .init("EWD840",

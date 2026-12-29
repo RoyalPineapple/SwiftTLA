@@ -47,14 +47,14 @@ struct PropertyDeclarationNamesTests {
         #expect(lasso.steps.first?.state == violation.steps.first?.state)
         #expect(selected.native.checks.properties["always"] == .satisfied)
         #expect(Set(selected.native.checks.properties.keys) == ["reachable", "always"])
-        #expect(LabelledPropertyClaims.Machine.formalPropertyNames.count == 7)
-        #expect(Set(LabelledPropertyClaims.Machine.formalPropertyNames.values).count == 7)
-        #expect(Set(LabelledPropertyClaims.Machine.propertyDisplayNames.values) == ["Safety / progress"])
+        #expect(LabelledPropertyClaims.formalPropertyNames.count == 7)
+        #expect(Set(LabelledPropertyClaims.formalPropertyNames.values).count == 7)
+        #expect(Set(LabelledPropertyClaims.propertyDisplayNames.values) == ["Safety / progress"])
         #expect(all.coverage.propertyDisplayNames.count == 7)
         #expect(scenarios[1].checking.properties == [.reachable, .always])
         let rendered = try renderCorpusValidation(scenarios[0])
         #expect(!rendered.tlaBundle.tla.contains("Safety / progress"))
-        #expect(QualifiedPropertyClaims.Machine.propertyDisplayNames == QualifiedPropertyClaims.Machine.formalPropertyNames)
+        #expect(QualifiedPropertyClaims.propertyDisplayNames == QualifiedPropertyClaims.formalPropertyNames)
     }
 
     @Test("property binding names preserve selections independently of labels",

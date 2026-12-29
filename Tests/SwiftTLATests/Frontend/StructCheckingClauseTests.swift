@@ -10,7 +10,7 @@ struct StructCheckingClauseTests {
     @Test("A symmetry pair permutes its configured sets independently")
     func independentSymmetry() throws {
         let configuration = IndependentSymmetryCounter.Configuration(clients: [1, 2], keys: ["a", "b"])
-        let request = CheckRequest<IndependentSymmetryCounter.Machine>("both", configuration: configuration, checking: [], deadlock: nil)
+        let request = CheckRequest<IndependentSymmetryCounter>("both", configuration: configuration, checking: [], deadlock: nil)
         let bundle = try checkedScenario(request, in: fixture).tlaBundle
         #expect(bundle.tla.contains("individual == Permutations(clients) \\union Permutations(keys)"))
         #expect(!bundle.cfg.contains("SYMMETRY"))
@@ -19,7 +19,7 @@ struct StructCheckingClauseTests {
     @Test("An invalid configuration fails either assumption before exploration")
     func invalidConfiguration() throws {
         for (lower, upper) in [(-1, 1), (2, 1)] {
-            let scenario = CheckRequest<BoundedClauseCounter.Machine>("Invalid",
+            let scenario = CheckRequest<BoundedClauseCounter>("Invalid",
                 configuration: .init(lower: lower, upper: upper), checking: [], deadlock: nil)
             #expect(throws: ExplorationError.assumptionViolated) {
                 try scenario.explore(maximumStates: 6)
@@ -31,14 +31,14 @@ struct StructCheckingClauseTests {
     func explorationBoundary() throws {
         for (limit, states) in [(1, 2), (6, 4)] {
             let configuration = BoundedClauseCounter.Configuration(lower: 0, upper: limit)
-            let scenario = CheckRequest<BoundedClauseCounter.Machine>("Boundary",
+            let scenario = CheckRequest<BoundedClauseCounter>("Boundary",
                 configuration: configuration, checking: [], deadlock: nil)
             let report = try scenario.checkReport(maximumStates: 10)
             #expect(report.context.hasStateConstraint == true)
             #expect(report.context.traversal?.distinctStates == states)
             #expect(report.context.traversal?.retainedTransitions == states - 1)
             #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
-            var machine = try BoundedClauseCounter.Machine.makeMachine(configuration: configuration)
+            var machine = try BoundedClauseCounter.makeMachine(configuration: configuration)
             for _ in 0..<states { try machine.send(.advance) }
             #expect(machine.state.value == states)
             #expect(try !machine.satisfiesStateConstraint())

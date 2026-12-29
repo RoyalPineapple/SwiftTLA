@@ -15,7 +15,7 @@ import Testing
 
 // BEGIN save-badge-regression
 @Test func finishingAnOlderSaveLeavesNewEditsUnsaved() throws {
-    var editor = try SaveBadge.Machine.makeMachine()
+    var editor = try SaveBadge.makeMachine()
 
     try editor.send(.edit)
     try editor.send(.save)
@@ -50,7 +50,7 @@ struct SaveBadgeEvidenceTests {
             "edited": "2", "sent": "1", "saved": "1", "saving": "false", "clean": "true"
         ])
 
-        var editor = try GeneratedMachineDocumentation.SaveBadge.Machine.makeMachine()
+        var editor = try GeneratedMachineDocumentation.SaveBadge.makeMachine()
         for action: GeneratedMachineDocumentation.SaveBadge.Action in [.edit, .save, .edit, .finished] {
             try editor.send(action)
         }

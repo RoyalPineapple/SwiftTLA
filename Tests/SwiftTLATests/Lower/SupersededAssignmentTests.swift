@@ -10,7 +10,7 @@ struct SupersededAssignmentTests {
     // export (below) checks that outcome.
     @Test("A superseded assignment keeps only its last write, and earlier writes to other fields stand")
     func supersededOverflowRollsBack() throws {
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.Subject.initialMachines()
         #expect(starts.map(\.state.limit).sorted() == [Int.max - 1, Int.max])
         let success = try #require(starts.first { $0.state.limit == Int.max - 1 })
         let failure = try #require(starts.first { $0.state.limit == Int.max })
@@ -28,7 +28,7 @@ struct SupersededAssignmentTests {
     @Test("From a limit of Int.max the superseded write overflows and stops the process")
     func supersededOverflowStopsTheProcess() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard var failure = try SupersededAssignmentModel.Machine.initialMachines()
+            guard var failure = try SupersededAssignmentModel.initialMachines()
                 .first(where: { $0.state.limit == Int.max }) else { return }
             guard failure.state.count == 0 else { return }
             try atTrap { try failure.step(.advance) }
@@ -39,7 +39,7 @@ struct SupersededAssignmentTests {
     @Test("Pinned TLC checks the actual action and its ordered overflow history", .enabled(if: pinnedTLCIsInstalled),
           arguments: [Int.max - 1, Int.max])
     func emittedSupersededAssignmentOutcome(limit: Int) throws {
-        let turn = try CheckedTurn(machine: Model.Machine.self, in: "SupersededAssignmentFixtures.swift")
+        let turn = try CheckedTurn(machine: Model.Subject.self, in: "SupersededAssignmentFixtures.swift")
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         // The probe extends the unmodified export. It supplies the expected result without regenerating the action.

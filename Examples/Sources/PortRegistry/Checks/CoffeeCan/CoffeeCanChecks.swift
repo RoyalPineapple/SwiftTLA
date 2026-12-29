@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum CoffeeCanChecks {
-    package typealias Run = PortCheck<CoffeeCanModel.Machine>
+    package typealias Run = PortCheck<CoffeeCanModel>
 
     private static func fair(maximumBeans: Int) -> Run {
         .init("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),

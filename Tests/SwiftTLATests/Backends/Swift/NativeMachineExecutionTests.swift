@@ -124,8 +124,8 @@ struct NativeMachineExecutionTests {
         #expect(Rank.low.tlaValue == .int(1))
         #expect(Rank(formalValue: Rank.low.tlaValue) == .low)
         let rank = try #require(TLAStateProjection.Token(validating: "rank"))
-        #expect(try DescribedIntegerState.Machine.initialMachines().count == 1)
-        var machine = try DescribedIntegerState.Machine.makeMachine()
+        #expect(try DescribedIntegerState.initialMachines().count == 1)
+        var machine = try DescribedIntegerState.makeMachine()
         let initialLiteral: Swift.Int = machine.state.literal
         #expect(initialLiteral == 1)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: rank) == .int(1))
@@ -138,7 +138,7 @@ struct NativeMachineExecutionTests {
 
     @Test("Bounded counter preserves exact steps and complete checking")
     func counterStepsAndChecking() throws {
-        var machine = try BoundedExecutionCounter.Machine.makeMachine()
+        var machine = try BoundedExecutionCounter.makeMachine()
         var observed = Set<Int>()
 
         for expected in 0...3 {
@@ -161,7 +161,7 @@ struct NativeMachineExecutionTests {
         #expect(machine.state == before)
         var checked: Set<Int> = []
         let result = try CheckerRun.run(
-            initialMachines: BoundedExecutionCounter.Machine.initialMachines(), maximumStates: 16,
+            initialMachines: BoundedExecutionCounter.initialMachines(), maximumStates: 16,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false
         ) { event in
             if case .state(_, let snapshot, _, _, _) = event {
@@ -179,7 +179,7 @@ struct NativeMachineExecutionTests {
     func swapsSavedValues() throws {
         let value = SavedValueExecutionSwap.Swift.swap
         #expect(Set([value, value]).count == 1)
-        var machine = try SavedValueExecutionSwap.Machine.makeMachine()
+        var machine = try SavedValueExecutionSwap.makeMachine()
         for _ in 0..<2 {
             let before = machine.state
             try machine.step(.swap)
@@ -192,7 +192,7 @@ struct NativeMachineExecutionTests {
 
     @Test("State constraints do not resolve executable choice ambiguity")
     func constrainedChoiceRemainsAmbiguous() throws {
-        var machine = try ConstrainedExecutionChoice.Machine.makeMachine()
+        var machine = try ConstrainedExecutionChoice.makeMachine()
         #expect(try machine.enabledActions() == [.select])
         #expect(try Set(machine.successors(for: .select).map { $0.state.selected }) == [1, 2, 3])
         do {
@@ -202,7 +202,7 @@ struct NativeMachineExecutionTests {
         let prior = machine.snapshot
         #expect(throws: GeneratedMachineError.ambiguousAction) { try machine._step(.select) }
         #expect(machine.snapshot == prior && machine.state.selected == 0)
-        let graph = try ReachabilityGraph(initialMachines: ConstrainedExecutionChoice.Machine.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: ConstrainedExecutionChoice.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map { $0.state.selected }) == [0, 1])
         #expect(graph.transitions.values.flatMap { $0 }.allSatisfy { $0.target.state.selected == 1 })
         #expect(graph.transitions.values.flatMap { $0 }.count == 2)
@@ -211,11 +211,11 @@ struct NativeMachineExecutionTests {
 
     @Test("Every initial state and executable branch retains disabled actions and invariant failures")
     func completeChoiceGraph() throws {
-        let nativeInitial = try AmbiguousExecutionChoice.Machine.initialMachines()
+        let nativeInitial = try AmbiguousExecutionChoice.initialMachines()
         #expect(nativeInitial.count == 2)
         #expect(Set(nativeInitial.map { $0.state.selected }) == [0, 1])
         var pending = nativeInitial
-        var visited: Set<AmbiguousExecutionChoice.Machine.Snapshot> = []
+        var visited: Set<AmbiguousExecutionChoice.Identity> = []
         var edges: Set<[Int]> = []
         var violations: Set<Int> = []
         var disabled: Set<Int> = []

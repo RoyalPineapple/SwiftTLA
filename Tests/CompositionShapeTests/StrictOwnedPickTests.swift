@@ -8,7 +8,7 @@ struct StrictOwnedPickTests {
     }
 
     @Test func aGuardBeforeTheChoiceCanRefuseWithoutAmbiguity() throws {
-        var machine = try StrictPickRoom.Machine.makeMachine()
+        var machine = try StrictPickRoom.Subject.makeMachine()
         #expect(try machine.isIdle)
         _ = try machine.sendTakingOnlyOutcome(.accept)
         let result = try machine._liveState
@@ -20,7 +20,7 @@ struct StrictOwnedPickTests {
     @Test func strictRunStopsBeforeTheHandlerOrTheWaitingInputCanWrite() throws {
         var ready = StrictPickRoom()
         ready.start()
-        var machine = try StrictPickRoom.Machine.makeMachine()._systemStored(ready)
+        var machine = try StrictPickRoom.Subject.makeMachine()._systemStored(ready)
         let before = machine.snapshot
         let row = try machine.siteBindings(1)
         try #require(row.count == 2)
@@ -40,7 +40,7 @@ struct StrictOwnedPickTests {
     @Test(arguments: [UInt64(3), 0])
     func aLivePickerRetriesTheDroppedOfferAndSettles(_ seed: UInt64) throws {
         var random = Seed(value: seed)
-        var machine = try StrictPickRoom.Machine.makeMachine()
+        var machine = try StrictPickRoom.Subject.makeMachine()
         let outputs = try machine.send(.start, using: &random)
         #expect(outputs.isEmpty)
         let result = try machine._liveState

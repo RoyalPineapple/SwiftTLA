@@ -3,7 +3,7 @@
 import Testing
 
 struct LinkedCopiesTests {
-    typealias Machine = LinkedHub.Machine
+    typealias Machine = LinkedHub.Subject
 
     @Test("One absent state or two light states times two inbox and two outbox states per id")
     func independentQueues() throws {
@@ -58,7 +58,7 @@ struct LinkedCopiesTests {
 extension LinkedCopiesTests {
     @Test("A refused front fails even when a sibling can take its message")
     func refusedFront() throws {
-        var machine = try LinkedLamps.Machine.makeMachine()
+        var machine = try LinkedLamps.Subject.makeMachine()
         let first = MemberID<Lamp>(), second = MemberID<Lamp>()
         try machine.send(.light(id: second))
         try machine.step(.light(id: second))

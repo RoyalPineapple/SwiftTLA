@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum KeyValueStoreChecks {
-    package typealias Run = PortCheck<KeyValueStoreModel.Machine>
+    package typealias Run = PortCheck<KeyValueStoreModel>
 
     package static let published = Run("published",
         configuration: .init(keys: [.a, .b, .c], values: [.x, .y, .z], noResult: .nilValue, missingValue: .missing),

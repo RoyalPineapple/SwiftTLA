@@ -37,10 +37,10 @@ enum ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = ExecutableTwins
-                let starts = try Model.Machine.initialMachines()
+                let starts = try Model.Subject.initialMachines()
                 precondition(starts.map(\.state.second).sorted() == [0, 8])
                 for entry in [0, 8] {
-                    let start = try Model.Machine.makeMachine(.init(second: entry))
+                    let start = try Model.Subject.makeMachine(.init(second: entry))
                     precondition(start.state == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
                     let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
@@ -93,11 +93,11 @@ extension ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Counter = FieldIdentityCounter
-                let entry = try Counter.Machine.makeMachine()
+                let entry = try Counter.Subject.makeMachine()
                 let before = entry.snapshot
                 precondition(entry.state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let expected = Counter.State(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
-                var visited: [Counter.Machine.Snapshot] = []
+                var visited: [Counter.Subject.Identity] = []
                 let found = try entry.visitSuccessors { label, next in
                     precondition(label == .tick)
                     visited.append(next.snapshot)
@@ -167,19 +167,19 @@ extension ExecutableFieldIdentityFixtures {
                 ordinaryFlags.insert(true)
                 print("host", ordinary.sorted(), ordinaryFlags.contains(true))
 
-                let counter = try FieldIdentityCounter.Machine.initialMachines()
+                let counter = try FieldIdentityCounter.initialMachines()
                 precondition(counter.count == 1)
                 precondition(counter[0].state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let incremented = try execute(counter[0], .tick)
                 precondition(incremented.state == .init(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false))
 
-                let reordered = try FieldIdentityReordered.Machine.initialMachines()
+                let reordered = try FieldIdentityReordered.initialMachines()
                 precondition(reordered.count == 1)
                 precondition(reordered[0].state == .init(count: 0, spare: 2, seen: [0], ready: true))
                 let beforeIncrement = try execute(reordered[0], .tick)
                 precondition(beforeIncrement.state == .init(count: 2, spare: 2, seen: [0], ready: false))
 
-                let flagSet = try FieldIdentityFlagSet.Machine.initialMachines()
+                let flagSet = try FieldIdentityFlagSet.initialMachines()
                 precondition(flagSet.count == 1)
                 precondition(flagSet[0].state == .init(flags: [false], ready: true, decoy: false))
                 let flagged = try execute(flagSet[0], .tick)

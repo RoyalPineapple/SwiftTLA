@@ -102,7 +102,7 @@ struct NativeReportCommandTests {
 
     @Test("The retained VIEW search uses fingerprints unless exact equality is requested")
     func viewComparisonPolicy() throws {
-        let scenario = CheckRequest<ReportCommandHistory.Machine>(
+        let scenario = CheckRequest<ReportCommandHistory>(
             "view", checking: [.historyBelowTwo], deadlock: nil, view: "phaseKey")
         try expectReportedSearch(scenario, override: .fingerprint64, identity: .view, comparison: .fingerprint64)
         try expectReportedSearch(scenario, override: .exact, identity: .view, comparison: .exact)

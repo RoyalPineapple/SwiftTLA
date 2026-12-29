@@ -4,7 +4,7 @@ import UpstreamParity
 
 private let diagnosticModels: [PortModel] = [
     .init(id: "report-history", file: "ValidationModels/ReportCommandModels.swift", scenarios: {
-        typealias Scenario = CheckRequest<ReportCommandHistory.Machine>
+        typealias Scenario = CheckRequest<ReportCommandHistory>
         return [
             Scenario("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: "phaseKey"),
             Scenario("full", checking: [.historyBelowTwo], deadlock: nil),
@@ -39,7 +39,7 @@ extension ReportCommandClock {
 }
 
 struct ExactReportCommandScenario: ModelValidationScenario {
-    typealias Machine = ReportCommandHistory.Machine
+    typealias Machine = ReportCommandHistory
     typealias Property = Machine.Property
 
     let base: CheckRequest<Machine>

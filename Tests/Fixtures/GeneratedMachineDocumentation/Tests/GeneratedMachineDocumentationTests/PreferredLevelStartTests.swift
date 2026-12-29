@@ -18,26 +18,26 @@ struct PreferredLevelStartTests {
         #expect(edited == .init(level: 3, enabled: false))
         #expect(Model.State.fieldIdentities[level]?.formalName == "Level")
 
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.Subject.initialMachines()
         #expect(starts.map { $0.state[keyPath: level] }.sorted() == [0, 1, 2])
         #expect(starts.allSatisfy { !$0.state.enabled })
-        let preferred = try Model.Machine.makeMachine()
+        let preferred = try Model.Subject.makeMachine()
         #expect(preferred.state == preferredState)
-        #expect(try Model.Machine.makeMachine(preferredState).snapshot == preferred.snapshot)
+        #expect(try Model.Subject.makeMachine(preferredState).snapshot == preferred.snapshot)
 
         let formalLevel = try #require(TLAStateProjection.Token(validating: "Level"))
         let formalEnabled = try #require(TLAStateProjection.Token(validating: "enabled"))
         for start in starts {
             let selection = Model.State(level: start.state[keyPath: level], enabled: false)
-            let selected = try Model.Machine.makeMachine(selection)
+            let selected = try Model.Subject.makeMachine(selection)
             #expect(selected.snapshot == start.snapshot)
             let projection = try selected.formalProjection(of: selected.snapshot)
             #expect(projection.value(for: formalLevel) == .int(selection.level))
             #expect(projection.value(for: formalEnabled) == .bool(false))
         }
-        #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.Machine.makeMachine(stored) }
+        #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.Subject.makeMachine(stored) }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try Model.Machine.makeMachine(edited)
+            try Model.Subject.makeMachine(edited)
         }
     }
 }

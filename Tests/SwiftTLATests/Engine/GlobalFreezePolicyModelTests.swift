@@ -13,7 +13,7 @@ struct GlobalFreezePolicyModelTests {
                         let hits = [goals & 1 != 0, goals & 2 != 0]
                         let config = GlobalFreezePolicy.Configuration(firstHits: levels, successorLevel: 2,
                             changed: changed, containsGoal: hits)
-                        var model = try GlobalFreezePolicy.Machine.makeMachine(configuration: config)
+                        var model = try GlobalFreezePolicy.makeMachine(configuration: config)
                         try model.step(.decide)
                         var expected = levels
                         let admissible = !(0..<2).contains { levels[$0] == 1 && changed[$0] }
@@ -33,12 +33,12 @@ struct GlobalFreezePolicyModelTests {
     func detectsARollbackViolation() throws {
         let config = GlobalFreezePolicy.Configuration(firstHits: [0, 1], successorLevel: 2,
             changed: [true, true], containsGoal: [true, false])
-        var model = try GlobalFreezePolicy.Machine.makeMachine(configuration: config)
+        var model = try GlobalFreezePolicy.makeMachine(configuration: config)
         try model.step(.decide)
         #expect(!model.state.admitted && model.state.result == [0, 1])
         var corrupted = model.state
         corrupted.result = [2, 1]
-        let mutant = GlobalFreezePolicy.Machine._machineForRefinement(corrupted, configuration: config)
+        let mutant = GlobalFreezePolicy._machineForRefinement(corrupted, configuration: config)
         #expect(try mutant.violatedInvariants(checking: [.rejectedMoveRecordsNoHits], atLevel: 1) == [.rejectedMoveRecordsNoHits])
     }
 
@@ -46,11 +46,11 @@ struct GlobalFreezePolicyModelTests {
     func detectsInventedField() throws {
         let config = GlobalFreezePolicy.Configuration(firstHits: [0], successorLevel: 2,
             changed: [true], containsGoal: [true])
-        var model = try GlobalFreezePolicy.Machine.makeMachine(configuration: config)
+        var model = try GlobalFreezePolicy.makeMachine(configuration: config)
         try model.step(.decide)
         var corrupted = model.state
         corrupted.result.append(0)
-        let mutant = GlobalFreezePolicy.Machine._machineForRefinement(corrupted, configuration: config)
+        let mutant = GlobalFreezePolicy._machineForRefinement(corrupted, configuration: config)
         #expect(try mutant.violatedInvariants(checking: [.eachFieldRetainsOneHitLevel], atLevel: 1) == [.eachFieldRetainsOneHitLevel])
     }
 
@@ -61,12 +61,12 @@ extension GlobalFreezePolicyModelTests {
     func heldFreezeDecision() throws {
         let config = GlobalFreezePolicy.Configuration(firstHits: [0, 1], successorLevel: 2,
             changed: [true, false], containsGoal: [true, true])
-        let machine = try GlobalFreezePolicy.Machine.makeMachine(configuration: config)
+        let machine = try GlobalFreezePolicy.makeMachine(configuration: config)
         var value = try machine._systemModel()
-        let ran = GlobalFreezePolicy.Machine._heldApply(.decide, on: &value)
+        let ran = GlobalFreezePolicy._heldApply(.decide, on: &value)
         #expect(ran)
         #expect(value.result == [2, 1])
-        let repeated = GlobalFreezePolicy.Machine._heldApply(.decide, on: &value)
+        let repeated = GlobalFreezePolicy._heldApply(.decide, on: &value)
         #expect(!repeated)
         #expect(value.result == [2, 1])
     }

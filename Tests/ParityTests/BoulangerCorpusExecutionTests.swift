@@ -6,7 +6,7 @@ import Testing
 import UpstreamParity
 
 struct BoulangerCorpusExecutionTests {
-    private typealias Machine = BoulangerModel.Machine
+    private typealias Machine = BoulangerModel
 
     @Test("configured Boulanger dispatch retains all process and ambiguous successors")
     func nativeProcessControl() throws {
@@ -17,7 +17,7 @@ struct BoulangerCorpusExecutionTests {
         #expect(machine.state.numbers == TotalMap([1: 0, 2: 0, 3: 0]))
         #expect(machine.state.choosing == TotalMap([1: false, 2: false, 3: false]))
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(Set(BoulangerModel.Machine.Property.allCases) == [.TypeOK, .Inv, .MutualExclusion])
+        #expect(Set(BoulangerModel.Property.allCases) == [.TypeOK, .Inv, .MutualExclusion])
         #expect(try Set(machine.enabledActions()) == [
             .outside(process: 1), .outside(process: 2), .outside(process: 3)
         ])
@@ -37,7 +37,7 @@ struct BoulangerCorpusExecutionTests {
         #expect(try machine.formalCall(for: begin) == FormalActionCall(name: "e1", arguments: [.int(1)]))
         let choices = try machine.successors().filter { $0.action == begin }
         #expect(Set(choices.map { $0.machine.snapshot }).count == 2)
-        var streamed: [BoulangerModel.Machine.Snapshot] = []
+        var streamed: [BoulangerModel.Identity] = []
         let found = try machine.visitSuccessors { action, successor in
             if action == begin { streamed.append(successor.snapshot) }
             return true

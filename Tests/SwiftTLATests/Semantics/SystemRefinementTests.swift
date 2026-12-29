@@ -5,9 +5,9 @@ import Testing
 
 struct SystemRefinementTests {
     @Test func anOwnedLampMovesInTheSameStepAsItsPanel() throws {
-        let run = CheckRequest<DetailedPanel.Machine>("panel", checking: [.panel], deadlock: nil)
+        let run = CheckRequest<DetailedPanel.Subject>("panel", checking: [.panel], deadlock: nil)
         let graph = try run.explore(maximumStates: 3)
-        #expect(DetailedPanel.Machine.refinementProperties == [.panel])
+        #expect(DetailedPanel.Subject.refinementProperties == [.panel])
         #expect(graph.transitions.count == 2)
         guard case .satisfied = graph.refinementVerdict(for: .panel) else {
             Issue.record("The abstract lamp must light with the concrete lamp")
@@ -16,7 +16,7 @@ struct SystemRefinementTests {
     }
 
     @Test func aConfiguredTargetMatchesMembersByRoleInDifferentDeclarationOrders() throws {
-        let run = CheckRequest<ReorderedTicks.Machine>("ticks", checking: [.counter], deadlock: nil)
+        let run = CheckRequest<ReorderedTicks.Subject>("ticks", checking: [.counter], deadlock: nil)
         let graph = try run.explore(maximumStates: 4)
         #expect(graph.transitions.count == 3)
         guard case .satisfied = graph.refinementVerdict(for: .counter) else {
@@ -26,10 +26,10 @@ struct SystemRefinementTests {
     }
 
     @Test func theMappingKeepsAQueuedInputAndTheWorkersHiddenPosition() throws {
-        let run = CheckRequest<DetailedDispatch.Machine>("dispatch", checking: [.Deliver], expectingViolations: [.wrong], deadlock: nil)
+        let run = CheckRequest<DetailedDispatch.Subject>("dispatch", checking: [.Deliver], expectingViolations: [.wrong], deadlock: nil)
         let graph = try run.explore(maximumStates: 6)
-        #expect(DetailedDispatch.Machine.claimSwiftNames[.Deliver] == "deliver")
-        #expect(DetailedDispatch.Machine.formalPropertyNames[.Deliver] == "Deliver")
+        #expect(DetailedDispatch.Subject.claimSwiftNames[.Deliver] == "deliver")
+        #expect(DetailedDispatch.Subject.formalPropertyNames[.Deliver] == "Deliver")
         // Idle, posted, delivered, started, finished. The last two worker turns are distinct.
         #expect(graph.transitions.count == 5)
         guard case .satisfied = graph.refinementVerdict(for: .Deliver),
@@ -44,7 +44,7 @@ struct SystemRefinementTests {
 
 extension SystemRefinementTests {
     @Test func eachPairedLampKeepsItsOwnQueue() throws {
-        typealias Machine = PairedLamps.Machine
+        typealias Machine = PairedLamps.Subject
         let request = CheckRequest<Machine>("paired", checking: [.lighting], deadlock: nil,
             starts: { _ in try Machine.initialMachines(copies: ["lamps": 2]) })
         let graph = try request.explore(maximumStates: 10)
@@ -59,7 +59,7 @@ extension SystemRefinementTests {
 
 extension SystemRefinementTests {
     @Test func aRenamedMemberSuppliesItsPositionAsWellAsItsVisibleState() throws {
-        let request = CheckRequest<PairedJobs.Machine>("jobs", checking: [.second], deadlock: nil)
+        let request = CheckRequest<PairedJobs.Subject>("jobs", checking: [.second], deadlock: nil)
         let graph = try request.explore(maximumStates: 5)
         #expect(graph.transitions.count == 4)
         guard case .satisfied = graph.refinementVerdict(for: .second) else {

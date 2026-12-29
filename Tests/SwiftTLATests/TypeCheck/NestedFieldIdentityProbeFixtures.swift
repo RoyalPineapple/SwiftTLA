@@ -117,7 +117,7 @@ enum NestedFieldIdentityProbeFixtures {
             }
 
             static func signed() throws {
-                let starts = try SignedNestedIdentity.Machine.initialMachines()
+                let starts = try SignedNestedIdentity.initialMachines()
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
                     let y = entry.state.y
@@ -152,7 +152,7 @@ enum NestedFieldIdentityProbeFixtures {
             }
 
             static func wide() throws {
-                let starts = try WideNestedIdentity.Machine.initialMachines()
+                let starts = try WideNestedIdentity.initialMachines()
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
                     let initial = WideNestedIdentity.State(x: 6, y: entry.state.y, unread: 17, maximum: Int.max,

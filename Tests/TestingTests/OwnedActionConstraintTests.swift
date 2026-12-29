@@ -6,8 +6,8 @@ struct OwnedActionConstraintTests {
     @Test("An unchanged child can reject a sibling step at either depth and in either probe order",
           arguments: [false, true])
     func admission(peerFirst: Bool) throws {
-        try probe(AdmissionPair.Machine.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0 }
-        try probe(AdmissionCabinet.Machine.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0.pair }
+        try probe(AdmissionPair.Subject.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0 }
+        try probe(AdmissionCabinet.Subject.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0.pair }
     }
 
     private func probe<Spec: SystemSpecification>(
@@ -39,7 +39,7 @@ struct OwnedActionConstraintTests {
 
     @Test("Only the rising edge is retained. The other three occurrences cost no state slots")
     func retainedRelation() throws {
-        let start = try AdmissionCabinet.Machine.makeMachine()
+        let start = try AdmissionCabinet.Subject.makeMachine()
         let report = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 2)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected only the initial and raised states: \(report)")
@@ -60,7 +60,7 @@ struct OwnedActionConstraintTests {
 
     @Test("The excluded sibling arrival can still witness the pair's lifted invariant")
     func excludedArrival() throws {
-        typealias Machine = AdmissionCabinet.Machine
+        typealias Machine = AdmissionCabinet.Subject
         var live = try Machine.makeMachine()
         let matches = Machine.claimSwiftNames.filter { $0.value == "pair.untouched" }
         let untouched = try #require(matches.first?.key)

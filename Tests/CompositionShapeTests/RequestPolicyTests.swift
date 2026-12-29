@@ -11,7 +11,7 @@ struct RequestPolicyTests {
         var filters: Bool { self == .both || self == .admission }
     }
 
-    private typealias Machine = PendingSettlement.Machine
+    private typealias Machine = PendingSettlement.Subject
 
     // A directed request has already been offered a slot. Stop the regular
     // input visitor at that physical attempt and call the generated receiving
@@ -168,7 +168,7 @@ struct RequestPolicyTests {
 
     @Test func reservedReturnHasItsOwnSlot() throws {
         typealias Holder = WaitingWithRoom
-        let machine = try Holder.Machine.makeMachine()
+        let machine = try Holder.makeMachine()
         var caller = try machine._liveState
         let site = try #require(caller._turnList.first { !Holder._holdsActions($0) })
         let started = caller._take(site)

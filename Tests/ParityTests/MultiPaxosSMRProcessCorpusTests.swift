@@ -64,7 +64,7 @@ struct MultiPaxosSMRProcessCorpusTests {
     }
 
     private func advance(
-        _ machine: inout MultiPaxosSMRModel.Machine,
+        _ machine: inout MultiPaxosSMRModel,
         _ replica: MultiPaxosSMRModel.Atom,
         matching predicate: (MultiPaxosSMRModel.State) -> Bool
     ) throws {

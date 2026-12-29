@@ -135,7 +135,7 @@ struct SwappedValuesTests {
 
     /// Every state of the till without swaps, by its formal value.
     private static func projections(menu: Set<SwapTill.Filling>) throws -> [[TLAValue]] {
-        let initial = try SwapTill.Machine.initialMachines(configuration: .init(menu: menu))
+        let initial = try SwapTill.initialMachines(configuration: .init(menu: menu))
         let machine = try #require(initial.first)
         var states: [[TLAValue]] = []
         _ = try CheckerRun.run(initialMachines: initial, maximumStates: 1_000_000,

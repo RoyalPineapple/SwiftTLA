@@ -50,7 +50,7 @@ struct InsideRunTests {
     @Test("The literal bound decisions follow the configured native and pinned TLC graphs",
           .enabled(if: pinnedTLCIsInstalled), arguments: cases.indices)
     func parity(index: Int) throws {
-        typealias Machine = SwiftTLAEngineModels.InsideRun.Machine
+        typealias Machine = SwiftTLAEngineModels.InsideRun
         let input = Self.cases[index]
         let configuration = Machine.Configuration(count: input.offsets.count - 1, offsets: input.offsets,
             targets: input.targets, keeping: input.keeping, limit: input.limit)

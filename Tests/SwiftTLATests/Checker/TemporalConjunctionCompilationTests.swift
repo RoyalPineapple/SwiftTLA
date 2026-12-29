@@ -71,7 +71,7 @@ struct TemporalConjunctionCompilationTests {
         // getter supplies their truth values together at each observation.
         #expect(tokens.contains(".bind(.all([.alwaysEventually(.state),.all([.alwaysEventually(.state)])]))"))
         #expect(tokens.components(separatedBy: "_model.`claim`").count == 2)
-        let start = try RecurringConjunction.Machine.makeMachine()
+        let start = try RecurringConjunction.makeMachine()
         let next = try #require(start.successors().first).machine
         let properties = try start.temporalProperties()
         guard case .all(let outer) = try #require(properties[.recurring]), outer.count == 2,
@@ -98,7 +98,7 @@ struct TemporalConjunctionCompilationTests {
         #expect(SwiftTLAExport.TLA.conjunction([]).text == "TRUE")
         let declarations = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
         #expect(declarations.filter { !$0.isWhitespace }.contains(".all([])"))
-        let properties = try RecurringConjunction.Machine.makeMachine().temporalProperties()
+        let properties = try RecurringConjunction.makeMachine().temporalProperties()
         guard case .all(let conditions) = try #require(properties[.empty]) else {
             Issue.record("The empty conjunction was lost")
             return

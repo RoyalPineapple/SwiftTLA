@@ -3,8 +3,8 @@ import Testing
 import UpstreamParity
 
 struct RetryFairnessTests {
-    private typealias Family = RetryFairnessFamily.Machine
-    private typealias Toggle = IntermittentRetryFairness.Machine
+    private typealias Family = RetryFairnessFamily
+    private typealias Toggle = IntermittentRetryFairness
 
     private enum Member: CaseIterable, Hashable {
         case quiet, pulsing, done
@@ -244,8 +244,8 @@ struct RetryFairnessTests {
 
     // Return the concrete loop including its repeated endpoint, after checking every edge.
     private func replay<Machine: StateMachine>(
-        _ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>, from initial: Machine,
-        using step: (Machine, Machine.Action, Machine.Snapshot) throws -> Machine?
+        _ witness: FairLassoWitness<Machine.Identity, Machine.Action?>, from initial: Machine,
+        using step: (Machine, Machine.Action, Machine.Identity) throws -> Machine?
     ) throws -> [Machine] {
         try #require(witness.prefix.first == initial.snapshot)
         try #require(witness.prefixActions.count + 1 == witness.prefix.count)
@@ -254,7 +254,7 @@ struct RetryFairnessTests {
         try #require(witness.cycleActions.count + 1 == witness.cycle.count)
         try #require(witness.cycle.first == witness.cycle.last)
         var current = initial
-        func advance(_ action: Machine.Action?, to target: Machine.Snapshot) throws {
+        func advance(_ action: Machine.Action?, to target: Machine.Identity) throws {
             if let action {
                 current = try #require(try step(current, action, target))
             }
@@ -272,11 +272,11 @@ struct RetryFairnessTests {
     }
 
     private func unmetScopes<Machine: StateMachine>(
-        _ scopes: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        _ scopes: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         loop: [Machine], actions: [Machine.Action?]
     ) throws -> [String] {
         try scopes.compactMap { scope in
-            func changes(_ before: Machine.Snapshot, _ after: Machine.Snapshot) throws -> Bool {
+            func changes(_ before: Machine.Identity, _ after: Machine.Identity) throws -> Bool {
                 try scope.changes?(before, after) ?? (before != after)
             }
             var enabledAt = [Bool]()

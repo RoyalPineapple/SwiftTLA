@@ -6,7 +6,7 @@ struct QualifiedProcessPositionTests {
 
     @Test("Qualified position reads distinguish local bindings, authored step labels and termination")
     func qualifiedSingleProcess() throws {
-        typealias Machine = QualifiedProcessPosition.Machine
+        typealias Machine = QualifiedProcessPosition
         var machine = try Machine.makeMachine()
         let turns: [Machine.Action] = [.advance, .finish]
         for (index, turn) in turns.enumerated() {
@@ -42,7 +42,7 @@ struct QualifiedProcessPositionTests {
 
     @Test("A qualified family position reads the addressed member in either execution order")
     func qualifiedPopulation() throws {
-        typealias Machine = QualifiedFamilyPosition.Machine
+        typealias Machine = QualifiedFamilyPosition
         func check(_ machine: Machine, _ level: Int) throws {
             let model = try machine._systemModel()
             #expect(model.position[2] == nil)

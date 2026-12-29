@@ -9,7 +9,7 @@ struct StructQuantifiedTemporalTests {
     func configuredPopulation() throws {
         let populations: [Set<Int>] = [[], [1], [1, 2]]
         for members in populations {
-            let scenario = CheckRequest<TemporalMembers.Machine>("Members",
+            let scenario = CheckRequest<TemporalMembers>("Members",
                 configuration: .init(members: members), checking: [.EveryMember], deadlock: nil)
             let graph = try scenario.explore(maximumStates: 2)
             let result = try #require(graph.temporalResults[.EveryMember])
@@ -24,7 +24,7 @@ struct StructQuantifiedTemporalTests {
     @Test("Two temporal parameters cover the Cartesian product, including distinct pairs")
     func configuredPairs() throws {
         for members: Set<Int> in [[], [1], [1, 2]] {
-            let scenario = CheckRequest<TemporalMembers.Machine>("Pairs",
+            let scenario = CheckRequest<TemporalMembers>("Pairs",
                 configuration: .init(members: members), checking: [.everyPair], deadlock: nil)
             let machine = try #require(try scenario.initialMachines().first)
             let pairs = try #require(try machine.temporalProperties(checking: [.everyPair])[.everyPair])

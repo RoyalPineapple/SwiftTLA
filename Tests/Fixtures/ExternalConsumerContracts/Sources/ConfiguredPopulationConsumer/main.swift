@@ -1,8 +1,8 @@
 import SwiftTLA
 
-private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M.Machine
-    where M.Effects == Never, M.Machine: ConfiguredGeneratedModel {
-    guard let machine = try M.Machine.initialMachines(configuration: configuration).first else {
+private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M.Subject
+    where M.Effects == Never, M.Subject: ConfiguredGeneratedModel {
+    guard let machine = try M.Subject.initialMachines(configuration: configuration).first else {
         throw FixtureError.invalidInitialState
     }
     return machine
@@ -36,13 +36,13 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
 // The devices' processes never wait, so the model never becomes quiet: the actor's startup run takes the step
 // budget and stops, and the actor is never handed out.
 do {
-    _ = try await DeviceContract.Machine.Actor(configuration: configuration)
+    _ = try await DeviceContract.Actor(configuration: configuration)
     throw FixtureError.invalidActorTransition
 } catch MachineActorError.stopped(.stillRunning) {
 }
 let singletonConfiguration = try DeviceContract.Configuration(devices: [.east])
-var singleton = try DeviceContract.Machine.makeMachine(configuration: singletonConfiguration)
-let otherSingleton = try DeviceContract.Machine.makeMachine(
+var singleton = try DeviceContract.makeMachine(configuration: singletonConfiguration)
+let otherSingleton = try DeviceContract.makeMachine(
     configuration: .init(devices: [.west]))
 guard singleton.state.phase != otherSingleton.state.phase,
       !singleton.hasSameConfiguration(as: otherSingleton) else {

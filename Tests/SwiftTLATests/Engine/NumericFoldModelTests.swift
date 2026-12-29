@@ -6,9 +6,9 @@ struct NumericFoldModelTests {
     func checksCancellation() throws {
         let values = [[0], [-4, -4, 4], [4, 4, -4], [-4, -4, 1], [4, 4, -1], [], [-2, 1, 1]]
         for operands in values {
-            let scenario = CheckRequest<NumericFold.Machine>("sum", configuration: .init(
+            let scenario = CheckRequest<NumericFold>("sum", configuration: .init(
                 operands: operands, minimum: -5, maximum: 5),
-                checking: Set(NumericFold.Machine.Property.allCases), deadlock: nil)
+                checking: Set(NumericFold.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
             let done = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }.map(\.key.state)
@@ -26,8 +26,8 @@ struct NumericFoldModelTests {
         let expected: [Int?] = [Int.max, Int.min, Int.max - 1, 0, nil, nil]
         for (values, result) in zip(operands, expected) {
             let configuration = NumericFold.Configuration(operands: values, minimum: Int.min, maximum: Int.max)
-            let scenario = CheckRequest<NumericFold.Machine>("full-width sum", configuration: configuration,
-                checking: Set(NumericFold.Machine.Property.allCases), deadlock: nil)
+            let scenario = CheckRequest<NumericFold>("full-width sum", configuration: configuration,
+                checking: Set(NumericFold.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
             let end = try #require(graph.transitions.first { $0.value.contains { $0.action == .Terminating } }?.key)
@@ -36,15 +36,15 @@ struct NumericFoldModelTests {
             if let result { #expect(finished.total == result) }
             var wrong = finished
             wrong.overflow.toggle()
-            let corrupted = try NumericFold.Machine._machineForRefinement(
+            let corrupted = try NumericFold._machineForRefinement(
                 wrong, carrying: end._swiftTLACarried, configuration: configuration)
             #expect(try corrupted.violatedInvariants(checking: [.resultMatchesMathematicalSum], atLevel: 1) == [.resultMatchesMathematicalSum])
         }
         let configuration = NumericFold.Configuration(operands: [Int.max, Int.min, 5], minimum: Int.min, maximum: Int.max)
-        let start = try NumericFold.Machine.makeMachine(configuration: configuration)
+        let start = try NumericFold.makeMachine(configuration: configuration)
         var state = start.state
         state.negative.removeAll()
-        let lost = try NumericFold.Machine._machineForRefinement(
+        let lost = try NumericFold._machineForRefinement(
             state, carrying: start.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try lost.violatedInvariants(checking: [.cancellationConservesExactSum], atLevel: 1) == [.cancellationConservesExactSum])
     }

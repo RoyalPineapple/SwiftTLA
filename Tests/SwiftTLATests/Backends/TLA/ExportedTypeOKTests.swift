@@ -98,7 +98,7 @@ struct ExportedTypeOKTests {
 
     @Test("The export checks each stored record, dictionary and enumeration")
     func authoredStorageTypeOK() throws {
-        let turn = try CheckedTurn(machine: AuthoredStorageModel.Machine.self, in: "AuthoredStorageFixtures.swift")
+        let turn = try CheckedTurn(machine: AuthoredStorageModel.self, in: "AuthoredStorageFixtures.swift")
         let ordinary = try turn.checked.exported()
         #expect(ordinary.tla.contains(#"""
             TypeOK ==
@@ -112,7 +112,7 @@ struct ExportedTypeOKTests {
 
     @Test("TypeOK of a model generic over its keys states membership in the key set")
     func keyedVisitTypeOK() throws {
-        let request = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
+        let request = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Subject>(
             "type", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(3))), checking: [], deadlock: nil)
         let module = try checkedScenario(request, in: "KeyTypeParameterFixtures.swift").tlaBundle
         #expect(module.tla.contains(#"""
@@ -126,7 +126,7 @@ struct ExportedTypeOKTests {
 
     @Test("Every scenario selects TypeOK, including one that selects no other check")
     func everyScenarioSelectsTypeOK() throws {
-        let scenario = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
+        let scenario = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Subject>(
             "none", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(2))), checking: [], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
         #expect(rendered.tlaBundle.cfg.contains("INVARIANT TypeOK"), "\(rendered.tlaBundle.cfg)")

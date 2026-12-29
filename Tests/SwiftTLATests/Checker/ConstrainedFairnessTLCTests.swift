@@ -6,10 +6,10 @@ struct ConstrainedFairnessTLCTests {
     @Test("Pinned TLC distinguishes state safety from a temporal property with no fair behavior",
           .enabled(if: pinnedTLCIsInstalled))
     func selectedPropertiesKeepTheirClassification() throws {
-        typealias Machine = ConstrainedFairIncrement.Machine
+        typealias Machine = ConstrainedFairIncrement
         let scenario = CheckRequest<Machine>("both", checking: [.negative, .eventuallyHundred], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "ConstrainedFairnessFixtures.swift")
-        let names = ConstrainedFairIncrement.Machine.formalPropertyNames
+        let names = ConstrainedFairIncrement.formalPropertyNames
         let negative = try #require(names[.negative])
         let eventual = try #require(names[.eventuallyHundred])
         try #require(negative != eventual)

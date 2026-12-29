@@ -29,7 +29,7 @@ struct NQueensCorpusStateGraphTests {
     @Test("FourQueens preserves its complete graph, generated transitions, and selected properties")
     func completeConfiguredGraph() throws {
         let scenario = NQueensChecks.fourQueens.request
-        let machine = try NQueensModel.Machine.makeMachine(configuration: scenario.configuration)
+        let machine = try NQueensModel.makeMachine(configuration: scenario.configuration)
         let native = try scenario.explore(maximumStates: 5_000)
         #expect(!native.safetyViolations.isEmpty)
         for (snapshot, violations) in native.safetyViolations {
@@ -44,15 +44,15 @@ struct NQueensCorpusStateGraphTests {
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
         struct Edge: Hashable {
-            let source: NQueensModel.Machine.Snapshot
-            let action: NQueensModel.Machine.Action
-            let target: NQueensModel.Machine.Snapshot
+            let source: NQueensModel.Identity
+            let action: NQueensModel.Action
+            let target: NQueensModel.Identity
         }
         let checkedEdges = Set(native.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = try scenario.initialMachines()
-        var states: Set<NQueensModel.Machine.Snapshot> = []
+        var states: Set<NQueensModel.Identity> = []
         var edges: Set<Edge> = []
         while let current = pending.popLast() {
             guard states.insert(current.snapshot).inserted else { continue }

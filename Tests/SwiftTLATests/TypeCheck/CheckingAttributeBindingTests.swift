@@ -15,7 +15,7 @@ struct CheckingAttributeBindingTests {
         swift.advance()
         #expect(!swift.atMostZero)
 
-        var generated = try QualifiedCheckingAttributeControl.Machine.makeMachine()
+        var generated = try QualifiedCheckingAttributeControl.makeMachine()
         try generated.send(.advance)
         #expect(try generated.violatedInvariants(atLevel: 1) == [.AtMostZero])
 

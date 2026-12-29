@@ -76,7 +76,7 @@ struct ChoiceEnumerationModelTests {
     @Test("claims reject a repeated combination and premature exhaustion")
     func rejectsCorruptedEnumeration() throws {
         let configuration = ChoiceEnumeration.Configuration(offered: [2, 0, 0], first: [2, 0, 0])
-        var machine = try ChoiceEnumeration.Machine.makeMachine(configuration: configuration)
+        var machine = try ChoiceEnumeration.makeMachine(configuration: configuration)
         let actions: [ChoiceEnumeration.Action] = [.ask, .endRun, .ask, .endRun]
         for action in actions {
             try machine.send(action)
@@ -85,13 +85,13 @@ struct ChoiceEnumerationModelTests {
 
         var repeated = machine.state
         repeated.ended[1] = 2
-        let duplicate = ChoiceEnumeration.Machine._machineForRefinement(repeated, configuration: configuration)
+        let duplicate = ChoiceEnumeration._machineForRefinement(repeated, configuration: configuration)
         #expect(try duplicate.violatedInvariants(checking: [.noCombinationRunsTwice], atLevel: 1)
             == [.noCombinationRunsTwice])
 
         var skipped = machine.state
         skipped.ended[2] = 0
-        let premature = ChoiceEnumeration.Machine._machineForRefinement(skipped, configuration: configuration)
+        let premature = ChoiceEnumeration._machineForRefinement(skipped, configuration: configuration)
         #expect(try premature.violatedInvariants(checking: [.everyCombinationRuns], atLevel: 1)
             == [.everyCombinationRuns])
     }
@@ -99,19 +99,19 @@ struct ChoiceEnumerationModelTests {
     @Test("a stale cache entry or dropped valid prefix violates cache ownership")
     func rejectsWrongCachedPrefix() throws {
         let configuration = ChoiceEnumeration.Configuration(offered: [2, 1, 1, 0, 0], first: [2, 4, 5, 0, 0])
-        var machine = try ChoiceEnumeration.Machine.makeMachine(configuration: configuration)
+        var machine = try ChoiceEnumeration.makeMachine(configuration: configuration)
         try machine.send(.ask)
         try machine.send(.ask)
         try machine.send(.endRun)
         #expect(machine.state.script == [1] && machine.state.orderNodes == [1])
         var stale = machine.state
         stale.orderNodes[0] = 2
-        let staleCache = ChoiceEnumeration.Machine._machineForRefinement(stale, configuration: configuration)
+        let staleCache = ChoiceEnumeration._machineForRefinement(stale, configuration: configuration)
         #expect(try staleCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
         var missing = machine.state
         missing.orderCount = 0
         missing.orderNodes = []
-        let droppedCache = ChoiceEnumeration.Machine._machineForRefinement(missing, configuration: configuration)
+        let droppedCache = ChoiceEnumeration._machineForRefinement(missing, configuration: configuration)
         #expect(try droppedCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
     }
 
@@ -120,9 +120,9 @@ struct ChoiceEnumerationModelTests {
         var generator = SeededGenerator(state: 0x0D0_4E7E6)
         for _ in 0..<60 {
             let tree = randomTree(nodes: 9, using: &generator)
-            let report = try CheckRequest<ChoiceEnumeration.Machine>(
+            let report = try CheckRequest<ChoiceEnumeration>(
                 "choices", configuration: tree,
-                checking: Set(ChoiceEnumeration.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
+                checking: Set(ChoiceEnumeration.Property.allCases)).checkReport(maximumStates: 100_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("\(tree): \(report.description)")
                 continue

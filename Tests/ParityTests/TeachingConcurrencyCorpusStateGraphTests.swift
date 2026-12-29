@@ -68,7 +68,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
 
     @Test("SimpleRegular keeps both reads during a write and terminates only after both processes finish")
     func interleavedRead() throws {
-        let machine = try TeachingSimpleRegularModel.Machine.makeMachine(configuration: .init(processCount: 2))
+        let machine = try TeachingSimpleRegularModel.makeMachine(configuration: .init(processCount: 2))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         var writing = machine
         let readFirst = TeachingSimpleRegularModel.Action.readPredecessor(process: 0)

@@ -5,7 +5,7 @@
 #endif
 
 public enum DraftSaveWalkthrough {
-    private static let properties: Set<DraftSave.Machine.Property> = [.truthfulBadge]
+    private static let properties: Set<DraftSave.Property> = [.truthfulBadge]
     private static let maximumStates = 2_048
 
     public static func run(repaired: Bool) throws -> String {
@@ -26,11 +26,11 @@ public enum DraftSaveWalkthrough {
     }
     #endif
 
-    private static func makeStart(repaired: Bool) throws -> DraftSave.Machine {
-        try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
+    private static func makeStart(repaired: Bool) throws -> DraftSave {
+        try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
     }
 
-    private static func render(_ report: CheckReport<DraftSave.Machine>, from start: DraftSave.Machine,
+    private static func render(_ report: CheckReport<DraftSave>, from start: DraftSave,
                                repaired: Bool) throws -> String {
         try Task.checkCancellation()
         let scope = report.coverage.oneLineSummary

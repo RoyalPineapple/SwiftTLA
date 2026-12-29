@@ -6,7 +6,7 @@ import SwiftTLAMacros
 import Testing
 
 struct LinkedSiteClaimTests {
-    private typealias Machine = LinkedSiteClaimOwner.Machine
+    private typealias Machine = LinkedSiteClaimOwner.Subject
 
     private func property(_ name: String) throws -> Machine.Property {
         let matches = Machine.claimSwiftNames.filter { $0.value == name }
@@ -14,9 +14,9 @@ struct LinkedSiteClaimTests {
         return try #require(matches.first?.key)
     }
 
-    private func leaf(_ state: SystemSnapshot, role: String) throws -> LinkedSiteClaimLeaf.Machine {
+    private func leaf(_ state: SystemSnapshot, role: String) throws -> LinkedSiteClaimLeaf {
         let index = try #require(LinkedSiteClaimOwner._SwiftTLASystem.members.firstIndex { $0.role == role })
-        return try #require(state.members[index].base as? LinkedSiteClaimLeaf.Machine)
+        return try #require(state.members[index].base as? LinkedSiteClaimLeaf)
     }
 
     @Test("One exploration of both sites’ claims gives each declaration its own reachable partition",

@@ -27,7 +27,7 @@ struct HelperFunctionContractTests {
 
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Warehouse.Machine.makeMachine()
+        var machine = try Warehouse.Subject.makeMachine()
         try machine.send(.audit)
         #expect(machine.state.counted == 12)
         #expect(machine.state.counted == Warehouse.digits(machine.state.shelves))
@@ -46,15 +46,15 @@ struct HelperFunctionContractTests {
     /// level 1 (eleven), at level 0 (nine: the first shipment comes first) or at level 2 (nine).
     @Test("the checked graph has the hand-counted states and keeps both invariants")
     func checkedGraphKeepsTheInvariants() throws {
-        let graph = try CheckRequest<Warehouse.Machine>(
-            "warehouse", checking: Set(Warehouse.Machine.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<Warehouse.Subject>(
+            "warehouse", checking: Set(Warehouse.Subject.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 40)
     }
 
     @Test("each total call binds its own closure and state to one specialized definition")
     func exportBindsEachClosure() throws {
-        let source = try CheckedTurn(machine: Warehouse.Machine.self, in: Self.fixture).bundle.tla
+        let source = try CheckedTurn(machine: Warehouse.Subject.self, in: Self.fixture).bundle.tla
         let lines = source.split(separator: "\n")
         for (helper, arguments) in [("total", "0"), ("total_2", "0, shipped"), ("total_3", "0")] {
             let definitions = lines.filter { $0.hasPrefix("\(helper)(items) == ") }
@@ -79,11 +79,11 @@ struct HelperFunctionContractTests {
 
     @Test("annotated and inferred concatenated helper arrays translate Swift subscripts from zero to one")
     func exportsLocalArraySubscripts() throws {
-        let source = try CheckedTurn(machine: HelperArrayLocals.Machine.self, in: Self.fixture).bundle.tla
+        let source = try CheckedTurn(machine: HelperArrayLocals.self, in: Self.fixture).bundle.tla
         let definition = try #require(source.split(separator: "\n").first { $0.hasPrefix("score(input, index) ==") })
         #expect(definition.contains("annotated[index + 1]"))
         #expect(definition.contains("inferred[index + 1 + 1]"))
-        var machine = try HelperArrayLocals.Machine.makeMachine()
+        var machine = try HelperArrayLocals.makeMachine()
         try machine.send(.record)
         #expect(machine.state.stage == 3)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)

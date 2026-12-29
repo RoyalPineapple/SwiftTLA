@@ -4,11 +4,11 @@ import SwiftTLA
 @Suite struct NativeSupportBindingTests {
     @Test("Generated initialization retains library behavior under caller overloads")
     func retainsLibraryInitialMeaningUnderCallerOverloads() throws {
-        #expect(try NativeSupportBindingModel.Machine.initialMachines().count == 1)
-        var machine = try NativeSupportBindingModel.Machine.makeMachine()
+        #expect(try NativeSupportBindingModel.initialMachines().count == 1)
+        var machine = try NativeSupportBindingModel.makeMachine()
         #expect(machine.state.seed == 0 && machine.state.count == 1)
         #expect(machine.state.minimum == Int.min)
-        let selected = try NativeSupportBindingModel.Machine.makeMachine(machine.state)
+        let selected = try NativeSupportBindingModel.makeMachine(machine.state)
         #expect(selected.snapshot == machine.snapshot)
         let recorded = try #require(try machine._recordedConfiguration())
         #expect(recorded.entries.isEmpty)
@@ -19,7 +19,7 @@ import SwiftTLA
         #expect(machine.state.count == 2)
         let invalid = machine.state
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            _ = try NativeSupportBindingModel.Machine.makeMachine(invalid)
+            _ = try NativeSupportBindingModel.makeMachine(invalid)
         }
     }
 }

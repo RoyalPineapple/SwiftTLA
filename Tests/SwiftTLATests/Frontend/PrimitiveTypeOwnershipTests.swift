@@ -164,7 +164,7 @@ struct PrimitiveTypeOwnershipTests {
         let client = """
             @main struct Probe {
                 static func main() throws {
-                    var value = try ShadowedSwiftQualifier.Machine.makeMachine()
+                    var value = try ShadowedSwiftQualifier.makeMachine()
                     print(value.state.payload)
                     try value.send(.advance)
                     print(value.state.payload)

@@ -80,7 +80,7 @@ extension FullModelInitializerTests {
         let model = FixedStride(limit: 4, value: 2)
         #expect(model.stride == 2)
         let configuration = FixedStride.Configuration(limit: 4)
-        let start = try #require(FixedStride.Machine.initialMachines(configuration: configuration).first)
+        let start = try #require(FixedStride.initialMachines(configuration: configuration).first)
         let next = try #require(start.successors(for: .advance).first)
         #expect(next.state == FixedStride.State(value: 2))
     }

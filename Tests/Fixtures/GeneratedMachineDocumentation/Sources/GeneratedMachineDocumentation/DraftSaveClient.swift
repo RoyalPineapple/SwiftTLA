@@ -32,17 +32,17 @@ public final class DraftSaveClient {
     }
 
     @ObservationIgnored private var journal: Journal
-    private var machine: DraftSave.Machine
+    private var machine: DraftSave
     private let persist: (Data) throws -> Void
     private let issue: (DraftSave.Output) -> Void
 
     public var state: DraftSave.State { machine.state }
-    public var snapshot: DraftSave.Machine.Snapshot { machine.snapshot }
+    public var snapshot: DraftSave.Identity { machine.snapshot }
 
     public init(restoring data: Data? = nil, persist: @escaping (Data) throws -> Void,
                 issue: @escaping (DraftSave.Output) -> Void) throws {
         journal = try Self.readJournal(data)
-        machine = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        machine = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         self.persist = persist
         self.issue = issue
         // Sending the journal again rebuilds decision state; its requests were issued before.

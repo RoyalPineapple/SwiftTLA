@@ -27,7 +27,7 @@ struct NativeCodeGenerationTests {
         @main struct App {
             static func main() throws {
                 try FileManager.default.removeItem(atPath: #filePath)
-                var machine = try Counter.Machine.makeMachine()
+                var machine = try Counter.Subject.makeMachine()
                 try machine.step(.tick)
                 print(machine.state.count)
             }

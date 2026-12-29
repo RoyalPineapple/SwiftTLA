@@ -4,7 +4,7 @@ import Testing
 struct StateConstructionIdentityTests {
     @Test("The general successor publishes every unchanged field, including optional nil")
     func preservesCompleteState() throws {
-        let starts = try StateConstructionIdentityModel.Machine.initialMachines()
+        let starts = try StateConstructionIdentityModel.initialMachines()
         var machine = try #require(starts.first)
         try #require(starts.count == 1)
         #expect(machine.state.status == .ready)

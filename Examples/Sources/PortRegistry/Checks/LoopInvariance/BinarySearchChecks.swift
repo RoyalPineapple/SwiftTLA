@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BinarySearchChecks {
-    package typealias Run = PortCheck<BinarySearchModel.Machine>
+    package typealias Run = PortCheck<BinarySearchModel>
 
     package static let mcBinarySearch = run("MCBinarySearch", .init(values: [1, 2, 3, 4, 5], maximumSequenceLength: 8))
     package static let shortSequences = run("ShortSequences", .init(values: [0, 2, 5], maximumSequenceLength: 3))

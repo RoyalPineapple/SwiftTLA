@@ -1,7 +1,7 @@
 import SwiftTLA
 
 struct NativeReportScopeScenario: ModelValidationScenario {
-    typealias Machine = SearchAgreementLimitBeforeViolation.Machine
+    typealias Machine = SearchAgreementLimitBeforeViolation
     typealias Property = Machine.Property
 
     enum Failure: Error { case fairnessUnavailable }
@@ -20,7 +20,7 @@ struct NativeReportScopeScenario: ModelValidationScenario {
 
     func initialMachines() throws -> [Machine] { [try Machine.makeMachine()] }
 
-    func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
+    func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>] {
         throw Failure.fairnessUnavailable
     }
 }

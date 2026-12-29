@@ -206,7 +206,7 @@ private struct PlainArraySteps: Equatable {
 struct InPlaceCollectionStepTests {
     @Test("a one-member set insert or remove steps like plain Swift, through send and through successors")
     func setSteps() throws {
-        typealias Machine = InPlaceSetSteps.Machine
+        typealias Machine = InPlaceSetSteps
         let witness = StepWitness<Machine, PlainSetSteps>(
             actions: InPlaceSetSteps.Action.allCases, plain: PlainSetSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -216,7 +216,7 @@ struct InPlaceCollectionStepTests {
 
     @Test("a key update on a dictionary without Int keys or values steps like plain Swift")
     func dictionarySteps() throws {
-        typealias Machine = InPlaceDictionarySteps.Machine
+        typealias Machine = InPlaceDictionarySteps
         let witness = StepWitness<Machine, PlainDictionarySteps>(
             actions: InPlaceDictionarySteps.Action.allCases, plain: PlainDictionarySteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -225,7 +225,7 @@ struct InPlaceCollectionStepTests {
 
     @Test("two collection writes in one step both change in place and step like plain Swift")
     func pairedSteps() throws {
-        typealias Machine = InPlacePairedSteps.Machine
+        typealias Machine = InPlacePairedSteps
         let witness = StepWitness<Machine, PlainPairedSteps>(
             actions: InPlacePairedSteps.Action.allCases, plain: PlainPairedSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -234,7 +234,7 @@ struct InPlaceCollectionStepTests {
 
     @Test("a step with a payload changes its collection in place and steps like plain Swift")
     func payloadSteps() throws {
-        typealias Machine = InPlacePayloadSteps.Machine
+        typealias Machine = InPlacePayloadSteps
         let witness = StepWitness<Machine, PlainPayloadSteps>(
             actions: PlainPayloadSteps.actions, plain: PlainPayloadSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -243,7 +243,7 @@ struct InPlaceCollectionStepTests {
 
     @Test("an array element replacement or swap steps like plain Swift")
     func arraySteps() throws {
-        typealias Machine = InPlaceArraySteps.Machine
+        typealias Machine = InPlaceArraySteps
         let witness = StepWitness<Machine, PlainArraySteps>(
             actions: InPlaceArraySteps.Action.allCases, plain: PlainArraySteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -256,7 +256,7 @@ extension InPlaceCollectionStepTests {
     @Test("a set insert whose sum overflows stops the process")
     func overflowingInsertSumStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard var machine = try InPlaceSetSteps.Machine.initialMachines()
+            guard var machine = try InPlaceSetSteps.initialMachines()
                 .first(where: { $0.state.cursor == 1 && $0.state.stride == .max }) else { return }
             try atTrap { try machine.send(.insertSum) }
         })

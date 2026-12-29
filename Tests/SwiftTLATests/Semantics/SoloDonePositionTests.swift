@@ -6,7 +6,7 @@ import Testing
 struct SoloDonePositionTests {
     @Test("A step labelled done stays a step, and the finished position exports as Done")
     func finishedExportsAsDone() throws {
-        typealias Machine = SoloDoneWorker.Machine
+        typealias Machine = SoloDoneWorker
         var machine = try Machine.makeMachine()
         let token = try #require(TLAStateProjection.Token(validating: "pc"))
         let start = try machine.formalProjection(of: machine.snapshot)

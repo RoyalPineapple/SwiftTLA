@@ -6,7 +6,7 @@ struct SymmetricBoundaryTests {
     @Test("Actor exchange preserves checked and rejected arrivals and leaves VIEW refinement inconclusive")
     func preservesConstraintsAndRefinementAcrossActors() throws {
         typealias Model = SymmetricBoundary
-        typealias Run = CheckRequest<Model.Machine>
+        typealias Run = CheckRequest<Model.Subject>
         let checking: Set<Run.Property> = [.Nonnegative, .Reached, .ProgressMapping]
         let full = try Run("complete", checking: checking, deadlock: nil).checkReport(maximumStates: 4)
         let reduced = try Run("stageOnly", checking: checking, deadlock: nil, view: "stageOnly")
@@ -25,7 +25,7 @@ struct SymmetricBoundaryTests {
             Issue.record("Expected complete coverage of the four executable snapshots")
             return
         }
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.Subject.initialMachines()
         #expect(Set(starts.map(\.state.owner)) == [.a, .b])
         #expect(graph.initialStates == Set(starts.map(\.snapshot)))
         #expect(graph.transitions.count == 4)

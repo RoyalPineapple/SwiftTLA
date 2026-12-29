@@ -32,9 +32,9 @@ struct SeveralProcessTests {
 
     @Test("Running the machine takes every process to its end")
     func runFinishesEveryProcess() throws {
-        var machine = try Commit.Machine.makeMachine()
+        var machine = try Commit.makeMachine()
         var committed = 0
-        try MachineRun<Commit.Machine>.run(&machine, input: nil, committed: &committed) { _, _ in }
+        try MachineRun<Commit>.run(&machine, input: nil, committed: &committed) { _, _ in }
         // Two prepares, the decision and two learns.
         #expect(committed == 5)
         let model = try machine._systemModel()
@@ -122,10 +122,10 @@ struct SeveralProcessCombinationTests {
 
     @Test("Outputs from the steps of two processes all reach the app")
     func outputsFromTwoProcesses() throws {
-        var machine = try TwoDoors.Machine.makeMachine()
+        var machine = try TwoDoors.makeMachine()
         var committed = 0
         var doors: [Int] = []
-        try MachineRun<TwoDoors.Machine>.run(&machine, input: nil, committed: &committed) { outputs, _ in
+        try MachineRun<TwoDoors>.run(&machine, input: nil, committed: &committed) { outputs, _ in
             for case .rang(let door) in outputs { doors.append(door) }
         }
         #expect(committed == 2)
@@ -134,7 +134,7 @@ struct SeveralProcessCombinationTests {
 
     @Test func aFamilyBindsEachMemberAtTheSameTurnSite() throws {
         #expect(CommitHolder._holdsTurnState)
-        let holder = try CommitHolder.Machine.makeMachine()._systemModel()
+        let holder = try CommitHolder.Subject.makeMachine()._systemModel()
         let turns = holder._turnList
         // Both prepare(id:) offers share one scheduling site, as do the two learns.
         try #require(turns.map(\.number) == [1, 1, 2, 2, 3])

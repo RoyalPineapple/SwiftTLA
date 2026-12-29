@@ -11,8 +11,8 @@ struct MachineActorContractTests {
     /// The step budget of one run, as the running model counts it.
     private let budget = SystemScheduling.maximumInsideSteps()
 
-    private func countdown(_ start: Int, _ outputs: HandlerLog<[BudgetCountdown.Output]>) async throws -> BudgetCountdown.Machine.Actor {
-        try await BudgetCountdown.Machine.Actor(configuration: .init(start: start)) { output, _, _ in
+    private func countdown(_ start: Int, _ outputs: HandlerLog<[BudgetCountdown.Output]>) async throws -> BudgetCountdown.Actor {
+        try await BudgetCountdown.Actor(configuration: .init(start: start)) { output, _, _ in
             outputs.withLock { $0.append(output) }
         }
     }
@@ -48,7 +48,7 @@ struct MachineActorContractTests {
     @Test("A refused input changes nothing, makes no output, and does not stop the actor")
     func refusalChangesNothing() async throws {
         let seen = HandlerLog<[StartupWriter.Output]>([])
-        let actor = try await StartupWriter.Machine.Actor { output, _, _ in seen.withLock { $0.append(output) } }
+        let actor = try await StartupWriter.Actor { output, _, _ in seen.withLock { $0.append(output) } }
         try await actor.send(.writerStarted)
         let before = await actor.state
         await #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "ready && !started does not hold")) {
@@ -61,7 +61,7 @@ struct MachineActorContractTests {
 
     @Test("An input outside its domain is refused before any step")
     func outOfDomainIsRefused() async throws {
-        let actor = try await DomainCounter.Machine.Actor()
+        let actor = try await DomainCounter.Actor()
         await #expect(throws: MachineActorError.outOfDomain) {
             try await actor.send(.add(amount: 5))
         }
@@ -75,7 +75,7 @@ struct MachineActorContractTests {
     func startupReplyWaitsForStartup() async throws {
         let seen = HandlerLog<[(StartupWriter.Output, Bool)]>([])
         let replied = HandlerLog<Task<Void, any Error>?>(nil)
-        let actor = try await StartupWriter.Machine.Actor { output, state, inbox in
+        let actor = try await StartupWriter.Actor { output, state, inbox in
             seen.withLock { $0.append((output, state.ready)) }
             // The service answers at once, with no sleep: the reply is queued while startup is still running.
             replied.withLock { $0 = Task { try await inbox.send(.writerStarted) } }
@@ -100,7 +100,7 @@ struct MachineActorContractTests {
         let seen = HandlerLog<[StartupCountdown.Output]>([])
         let replied = HandlerLog<Task<Void, any Error>?>(nil)
         await #expect(throws: MachineActorError.stopped(.stillRunning(steps: budget))) {
-            _ = try await StartupCountdown.Machine.Actor(configuration: .init(start: budget + 1)) { output, _, inbox in
+            _ = try await StartupCountdown.Actor(configuration: .init(start: budget + 1)) { output, _, inbox in
                 seen.withLock { $0.append(output) }
                 replied.withLock { $0 = Task { try await inbox.send(.writerStarted) } }
             }

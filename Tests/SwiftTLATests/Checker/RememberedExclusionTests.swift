@@ -2,7 +2,7 @@ import SwiftTLA
 import Testing
 
 struct RememberedExclusionTests {
-    private typealias Machine = RememberedExclusionGrid.Machine
+    private typealias Machine = RememberedExclusionGrid
 
     private func run(_ comparison: NativeStateComparison, capturingIdentityEvidence: Bool = false) throws
         -> MachineValidationSummary<Machine.Property> {

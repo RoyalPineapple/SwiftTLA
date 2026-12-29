@@ -9,7 +9,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("authored field copies read preceding writes in the same action")
     func copiesUseTheWorkingState() throws {
-        var machine = try OrderedFieldCopyModel.Machine.makeMachine()
+        var machine = try OrderedFieldCopyModel.makeMachine()
         try machine.step(.copy)
         let after = machine.state
         #expect(after == .init(x: 4, y: 2, z: 2))
@@ -23,7 +23,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("integer += updates once before the process ends")
     func integerAdditionAssignment() throws {
-        var machine = try SequentialCounter.Machine.makeMachine()
+        var machine = try SequentialCounter.makeMachine()
         try machine.step(.advance)
         #expect(machine.state.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try machine.step(.advance) }
@@ -31,19 +31,19 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("integer += reads preceding writes")
     func additionAssignmentEvaluatesTheWholeRightOperand() throws {
-        var successful = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 0))
+        var successful = try AdditionAssignmentModel.makeMachine(.init(value: 0))
         try successful.step(.advance)
         #expect(successful.state.value == Int.max)
     }
 
     @Test func clockPropertyIdentity() {
-        #expect(ClockModel.Machine.Property.allCases == [.validTime])
-        #expect(ClockModel.Machine.formalPropertyNames == [.validTime: "validTime"])
+        #expect(ClockModel.Property.allCases == [.validTime])
+        #expect(ClockModel.formalPropertyNames == [.validTime: "validTime"])
     }
 
     @Test("the authored clock exposes a complete labeled tick from every initial time")
     func authoredClockGraph() throws {
-        let initials = try ClockModel.Machine.initialMachines()
+        let initials = try ClockModel.initialMachines()
         let snapshots = Set(initials.map(\.snapshot))
         try #require(initials.count == 86_400 && snapshots.count == initials.count)
         var rows = ""
@@ -67,7 +67,7 @@ struct GeneratedMachineDocumentationTests {
                       (12, 59, 59, 13, 0, 0)])
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
         let initial = ClockModel.State(hour: time.0, minute: time.1, second: time.2)
-        var machine = try ClockModel.Machine.makeMachine(initial)
+        var machine = try ClockModel.makeMachine(initial)
         let transitionBefore = machine.state
         try machine.step(.tick)
         #expect(transitionBefore == initial)
@@ -77,7 +77,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("an inclusive hour range preserves the explicit bounds and their midnight failure")
     func hourRangePreservesBounds() throws {
-        var clock = try HourRangeFixture.Machine.makeMachine()
+        var clock = try HourRangeFixture.makeMachine()
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])
         for hour in 0...23 {
             try clock.step(.tick)
@@ -129,7 +129,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("two tick sends cross midnight and advance one more second")
     func ticksAcrossMidnight() throws {
-        var clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
+        var clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
         try clock.step(.tick)
         let midnightAfter = clock.state
         #expect(midnightAfter == .init(hour: 0, minute: 0, second: 0))
@@ -142,7 +142,7 @@ struct GeneratedMachineDocumentationTests {
     @Test("guarded alternatives retain overlapping successors and skip later guards of a disabled alternative")
     func overlappingAlternatives() throws {
         for (input, expected) in [(0, [3, 4]), (1, [4, 5]), (2, [])] {
-            var machine = try OverlappingGuards.Machine.makeMachine(.init(value: input))
+            var machine = try OverlappingGuards.makeMachine(.init(value: input))
             let before = machine.snapshot
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.state.value).sorted() == expected)
@@ -157,7 +157,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("bounded machine preserves state when a disabled action is rejected")
     func disabledActionRetainsSnapshot() throws {
-        var machine = try BoundedCounter.Machine.makeMachine()
+        var machine = try BoundedCounter.makeMachine()
         let transitionBefore = machine.state
         try machine.step(.advance)
         let beforeFailure = machine.state
@@ -174,8 +174,8 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("The same advance repeats independently and stops at its sequential control boundary")
     func independentAndSequentialAdvance() throws {
-        var independent = try IndependentCounter.Machine.makeMachine()
-        var sequential = try SequentialCounter.Machine.makeMachine()
+        var independent = try IndependentCounter.makeMachine()
+        var sequential = try SequentialCounter.makeMachine()
         let atStart = sequential.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "advance is a step inside the model, not an input")) { try sequential.send(.advance) }
         #expect(sequential.snapshot == atStart)
@@ -208,12 +208,12 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("generated actor owns the generated machine")
     func generatedActorExposesDocumentedBehavior() async throws {
-        let actor = try await IndependentCounter.Machine.Actor()
+        let actor = try await IndependentCounter.Actor()
         try await actor.send(.advance)
         #expect(await actor.state.value == 1)
 
         // A process runs until it is quiet before the actor accepts any input.
-        let process = try await BoundedCounter.Machine.Actor()
+        let process = try await BoundedCounter.Actor()
         #expect(await process.state.value == 1)
     }
 }

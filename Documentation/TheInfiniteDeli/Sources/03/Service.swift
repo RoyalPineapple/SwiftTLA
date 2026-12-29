@@ -9,7 +9,7 @@ import Testing
     var restocked = 0
     for _ in 1...100 {
         let events = Mutex([Deli.Output]())
-        let deli = try await Deli.Machine.Actor(configuration: .init(menu: [.reuben])) {
+        let deli = try await Deli.Subject.Actor(configuration: .init(menu: [.reuben])) {
             output, _, _ in events.withLock { $0.append(output) }
         }
         for _ in 1...2 { try await deli.send(.order(item: .reuben)) }

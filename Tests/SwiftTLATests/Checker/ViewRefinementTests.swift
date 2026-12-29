@@ -4,7 +4,7 @@ import Testing
 import UpstreamParity
 
 struct ViewRefinementTests {
-    private typealias Machine = RefinementViewWalk.Machine
+    private typealias Machine = RefinementViewWalk
     private typealias Run = CheckRequest<Machine>
 
     @Test("a redirected edge cannot establish refinement of the omitted concrete step")
@@ -117,7 +117,7 @@ struct ViewRefinementTests {
     func directQueryRejectsOmittedBehavior() throws {
         var graph = try scenario(view: "phaseOnly").explore(maximumStates: 4)
         let configuration = FairRefinementTarget.Configuration(N: 1)
-        let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
+        let initial = try FairRefinementTarget.initialMachines(configuration: configuration)
         let abstractStart = try #require(initial.first)
         var abstractNext = abstractStart
         try abstractNext.send(.advance)

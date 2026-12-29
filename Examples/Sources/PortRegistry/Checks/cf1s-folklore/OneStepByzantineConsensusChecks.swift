@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum OneStepByzantineConsensusChecks {
-    package typealias Run = PortCheck<OneStepByzantineConsensusModel.Machine>
+    package typealias Run = PortCheck<OneStepByzantineConsensusModel>
 
     package static var upstream: Run {
         get throws {

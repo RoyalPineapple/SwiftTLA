@@ -6,7 +6,7 @@ struct ProcedureCaseCollisionTests {
     @Test("Declared inputs reserve their Swift names before procedure and termination cases are generated")
     func collisionPreservesActions() throws {
         typealias Worker = ProcedureCaseCollisionWorker
-        typealias Machine = Worker.Machine
+        typealias Machine = Worker
         typealias Action = Worker.Action
         var machine = try Machine.makeMachine()
         let actions: [Action] = [.begin, .procedure_Measure_done_2, .finish,

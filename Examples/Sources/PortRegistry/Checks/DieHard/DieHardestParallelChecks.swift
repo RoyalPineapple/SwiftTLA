@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum DieHardestParallelChecks {
-    package typealias Run = PortCheck<DieHardestParallelModel.Machine>
+    package typealias Run = PortCheck<DieHardestParallelModel>
 
     private static let ordinary = DieHardestParallelModel.Configuration(
         capacities: [TotalMap([.j1: 9, .j2: 10]), TotalMap([.j1: 1, .j2: 3])], goal: 2, freeze: false)

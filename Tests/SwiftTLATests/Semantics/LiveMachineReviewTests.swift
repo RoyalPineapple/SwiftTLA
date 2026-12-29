@@ -5,8 +5,8 @@ import Testing
 /// Cases from soundness reviews of the app's entry points: what `send` leaves must be a state the check reaches.
 struct LiveMachineReviewTests {
     /// Every state the check reaches from the model's start.
-    func reachable<Machine: StateMachine>(from start: Machine) throws -> Set<Machine.Snapshot> {
-        var seen: Set<Machine.Snapshot> = [start.snapshot]
+    func reachable<Machine: StateMachine>(from start: Machine) throws -> Set<Machine.Identity> {
+        var seen: Set<Machine.Identity> = [start.snapshot]
         var frontier = [start]
         while let machine = frontier.popLast() {
             for next in try machine.successors().map(\.machine) where seen.insert(next.snapshot).inserted {
@@ -18,7 +18,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input that picks and calls a picking member neither traps nor leaves the check's states")
     func holderPicksAndCallsPickingMember() throws {
-        let start = try ReviewDiceTable.Machine.makeMachine()
+        let start = try ReviewDiceTable.Subject.makeMachine()
         let states = try reachable(from: start)
         for seed in 0..<40 {
             var generator = ReviewSeededGenerator(state: UInt64(seed))
@@ -32,7 +32,7 @@ struct LiveMachineReviewTests {
 
     @Test("A held member's process turn that picks neither traps nor leaves the check's states")
     func heldMemberTurnPicks() throws {
-        let start = try ReviewDiceDesk.Machine.makeMachine()
+        let start = try ReviewDiceDesk.Subject.makeMachine()
         let states = try reachable(from: start)
         for seed in 0..<40 {
             var generator = ReviewSeededGenerator(state: UInt64(seed))
@@ -45,7 +45,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input waits while a member cycles without saying anything, as the check does")
     func silentMemberCycleIsNotQuiet() throws {
-        let start = try ReviewPanel.Machine.makeMachine()
+        let start = try ReviewPanel.Subject.makeMachine()
         let states = try reachable(from: start)
         var machine = start
         #expect(throws: MachineRunError.stillRunning(steps: SystemScheduling.maximumInsideSteps())) {
@@ -57,7 +57,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input refused after silent member turns is refused once, at the state after the turns")
     func refusedAfterSilentTurns() throws {
-        let start = try ReviewWalkHall.Machine.makeMachine()
+        let start = try ReviewWalkHall.Subject.makeMachine()
         let states = try reachable(from: start)
         // The input's own guard already refuses at startup. No turn may be committed here.
         var early = start

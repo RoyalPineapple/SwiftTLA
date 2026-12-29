@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct PublishedRowsSelfCheckTests {
-    private typealias Machine = PublishedRowsSelfCheck.Machine
+    private typealias Machine = PublishedRowsSelfCheck.Subject
 
     private func request(_ forge: Bool, _ lie: Bool) -> CheckRequest<Machine> {
         CheckRequest<Machine>("rows", configuration: .init(forge: forge, lie: lie),

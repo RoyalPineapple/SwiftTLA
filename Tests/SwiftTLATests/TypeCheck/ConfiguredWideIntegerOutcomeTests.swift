@@ -8,12 +8,12 @@ import UpstreamParity
 struct ConfiguredWideIntegerOutcomeTests {
     @Test("Configured output retains successful wide additions")
     func wideValuesCommit() throws {
-        var machine = try ConfiguredWideIntegerSuccessModel.Machine.makeMachine()
+        var machine = try ConfiguredWideIntegerSuccessModel.makeMachine()
         try machine.send(.add)
         #expect(machine.state.small == 2_147_483_648)
         #expect(machine.state.maximum == Int.max)
         #expect(machine.state.committed)
-        typealias Machine = ConfiguredWideIntegerSuccessModel.Machine
+        typealias Machine = ConfiguredWideIntegerSuccessModel
         let request = CheckRequest<Machine>("wideSuccess", checking: Set(Machine.Property.allCases))
         let rendered = try checkedScenario(request, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         try retainConfiguredOutput(rendered.tlaBundle)
@@ -22,7 +22,7 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Configured output selects checking for a reached wide addition overflow")
     func wideOverflowSelectsEvaluationChecking() throws {
-        let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
+        let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         try retainConfiguredOutput(turn.bundle)
         let checks = turn.bundle.cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") }
         #expect(Set(checks) == ["INVARIANT TypeOK", "INVARIANT choose_defined"])
@@ -44,7 +44,7 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Linked integer refinements keep the same words for each substituted value")
     func integerRefinementSubstitutions() throws {
-        typealias Machine = ConfiguredWideIntegerRefinementSource.Machine
+        typealias Machine = ConfiguredWideIntegerRefinementSource
         let request = CheckRequest<Machine>("projection", checking: Set(Machine.Property.allCases))
         let linked = try checkedScenario(request, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         let abstract = try #require(linked.tlaBundle.imports.first { $0.name == "ConfiguredWideIntegerSuccess" })
@@ -61,12 +61,12 @@ struct ConfiguredWideIntegerOutcomeTests {
     // The armed `copy` overflows in the author's Swift method, where it stops the process, so it is not sent.
     @Test("Shared conditional arithmetic evaluates only its selected arm")
     func selectedArmDeterminesTheFailure() throws {
-        var machine = try ConditionalArithmeticModel.Machine.makeMachine()
+        var machine = try ConditionalArithmeticModel.makeMachine()
         try machine.send(.copy)
         #expect(machine.state.first == 2 && machine.state.second == 2)
         try machine.send(.arm)
         #expect(machine.state.armed)
-        let turn = try CheckedTurn(machine: ConditionalArithmeticModel.Machine.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
+        let turn = try CheckedTurn(machine: ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         let program = try compiledFixture(ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift").program
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })

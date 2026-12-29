@@ -12,8 +12,8 @@ struct StructFairnessTests {
 
     @Test("The SwiftTLAMacros qualifier preserves weak fairness of Next")
     func qualifiedFairness() throws {
-        let plain = try StructNextFairCountdown.Machine.makeMachine(configuration: .init(start: 0))
-        let qualified = try QualifiedNextFairCountdown.Machine.makeMachine(configuration: .init(start: 0))
+        let plain = try StructNextFairCountdown.makeMachine(configuration: .init(start: 0))
+        let qualified = try QualifiedNextFairCountdown.makeMachine(configuration: .init(start: 0))
         let expected = try plain.fairnessConditions()
         let actual = try qualified.fairnessConditions()
         #expect(expected.count == 1)
@@ -21,9 +21,9 @@ struct StructFairnessTests {
         #expect(actual.map(\.isStrong) == [false])
         #expect(actual.first?.matches(.tick) == true)
 
-        let plainRun = CheckRequest<StructNextFairCountdown.Machine>("Countdown",
+        let plainRun = CheckRequest<StructNextFairCountdown>("Countdown",
             configuration: .init(start: 3), checking: [.Done], deadlock: nil)
-        let qualifiedRun = CheckRequest<QualifiedNextFairCountdown.Machine>("Countdown",
+        let qualifiedRun = CheckRequest<QualifiedNextFairCountdown>("Countdown",
             configuration: .init(start: 3), checking: [.Done], deadlock: nil)
         let plainGraph = try plainRun.explore(maximumStates: 10)
         let qualifiedGraph = try qualifiedRun.explore(maximumStates: 10)
@@ -73,7 +73,7 @@ struct StructFairnessTests {
         #expect(each.actions == combinedGroup.actions)
         #expect(each.actions.map { model.actions[$0].name.tla } == ["Take", "Drop"])
         let configuration = FairGroup.Configuration(seats: [1, 2])
-        let machine = try FairGroup.Machine.makeMachine(configuration: configuration)
+        let machine = try FairGroup.makeMachine(configuration: configuration)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)
         let first = try #require(conditions.first { $0.isStrong && $0.matches(.drop(seat: 1)) })
@@ -90,7 +90,7 @@ struct StructFairnessTests {
 
     @Test("A process family can explicitly group its steps without losing its default fairness")
     func processStepGroup() throws {
-        let machine = try FairStep.Machine.makeMachine()
+        let machine = try FairStep.makeMachine()
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 4)
         for id in 1...2 {
@@ -142,8 +142,8 @@ struct StructFairnessTests {
     @Test("Selecting an exclusion changes the per-seat group and keeps the global obligation")
     func selectedProfile() throws {
         let config = FairGroup.Configuration(seats: [1, 2])
-        let machine = try FairGroup.Machine.makeMachine(configuration: config)
-        let run = CheckRequest<FairGroup.Machine>("Reduced", configuration: config,
+        let machine = try FairGroup.makeMachine(configuration: config)
+        let run = CheckRequest<FairGroup>("Reduced", configuration: config,
             checking: [], fairness: "onlyTake")
         let selected = try run.fairnessConditions(on: machine)
         #expect(selected.count == 3)
@@ -154,7 +154,7 @@ struct StructFairnessTests {
 
     @Test("A return progresses one client, a crash changes the projection without preserving the guard")
     func projectedProgress() throws {
-        let machine = try FairProjection.Machine.makeMachine()
+        let machine = try FairProjection.makeMachine()
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)
         let returns = conditions.filter { !$0.matches(.crash) }

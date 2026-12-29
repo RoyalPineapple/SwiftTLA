@@ -8,7 +8,7 @@ struct ElevatorBoardingTests {
     func independentDoors() throws {
         let configuration = MultiCarElevator.Configuration(
             people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
-        let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
+        let initial = try MultiCarElevator.initialMachines(configuration: configuration)
         var machine = try #require(initial.first { machine in
             machine.state.riders[.p1].location == .floor(1)
                 && machine.state.riders[.p1].destination == 2
@@ -36,7 +36,7 @@ struct ElevatorBoardingTests {
     func boardsBothRiders() throws {
         let configuration = MultiCarElevator.Configuration(
             people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
-        let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
+        let initial = try MultiCarElevator.initialMachines(configuration: configuration)
         #expect(initial.count == 64)
         var machine = try #require(initial.first { machine in
             machine.state.riders.values.allSatisfy { $0.location == .floor(1) && $0.destination == 2 }

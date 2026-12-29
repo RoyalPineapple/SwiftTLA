@@ -8,11 +8,11 @@ import SwiftTLAExport
 struct StructNamedHelperTests {
     @Test("The formal operator has its authored parameter and reads the action's entry input")
     func capturesInput() throws {
-        var machine = try NamedStateHelperCounter.Machine.makeMachine()
+        var machine = try NamedStateHelperCounter.makeMachine()
         try machine.send(.run)
         #expect(machine.state == .init(input: 7, output: 5, toggled: true))
 
-        let scenario = CheckRequest<NamedStateHelperCounter.Machine>("Named", checking: [])
+        let scenario = CheckRequest<NamedStateHelperCounter>("Named", checking: [])
         let source = try checkedScenario(scenario, in: "StructNamedHelperFixtures.swift").tlaBundle.root.tla
         #expect(source.contains("\nReadInput(delta) =="))
         #expect(source.contains("ReadInput(3)"))
@@ -20,21 +20,21 @@ struct StructNamedHelperTests {
 
     @Test("A transitively captured field reads the current value on each action branch")
     func readsCurrentInput() throws {
-        let initial = try ReadCurrent.Machine.makeMachine()
+        let initial = try ReadCurrent.makeMachine()
         let successors = try initial.successors(for: .run)
         let expected: Set<ReadCurrent.State> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
         #expect(Set(successors.map(\.state)) == expected)
         #expect(try successors.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
 
-        let turn = try CheckedTurn(machine: ReadCurrent.Machine.self, in: "StructNamedHelperFixtures.swift")
+        let turn = try CheckedTurn(machine: ReadCurrent.self, in: "StructNamedHelperFixtures.swift")
         let tla = try turn.checked.exported().tla
         #expect(tla.contains("Run == \\E change \\in {TRUE, FALSE} : IF change THEN input' = 7 /\\ output' = 7 + 3 ELSE output' = relay(3) /\\ UNCHANGED input"))
     }
 
     @Test("A named step reads the same current helper input before completing its turn")
     func stepReadsCurrentInput() throws {
-        let initial = try ReadCurrentStep.Machine.makeMachine()
+        let initial = try ReadCurrentStep.makeMachine()
         #expect(initial._hasUnfinishedProcess)
         let successors = try initial.successors(for: .update)
         let expected: Set<ReadCurrentStep.State> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
@@ -43,7 +43,7 @@ struct StructNamedHelperTests {
         #expect(successors.allSatisfy { !$0._hasUnfinishedProcess })
         #expect(try successors.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
 
-        let turn = try CheckedTurn(machine: ReadCurrentStep.Machine.self, in: "StructNamedHelperFixtures.swift")
+        let turn = try CheckedTurn(machine: ReadCurrentStep.self, in: "StructNamedHelperFixtures.swift")
         #expect(try turn.action("update") == "Run")
         let tla = try turn.checked.exported().tla
         #expect(tla.contains("output' = 7 + 3"))

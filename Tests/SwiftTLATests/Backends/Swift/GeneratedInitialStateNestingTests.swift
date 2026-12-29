@@ -32,7 +32,7 @@ struct GeneratedInitialStateNestingTests {
 
     @Test("Initial states of a sixteen-variable model come in candidate order")
     func initialStatesKeepCandidateOrder() throws {
-        let machines = try Model.Machine.initialMachines()
+        let machines = try Model.Subject.initialMachines()
         let starts = machines.map { [$0.state.c0, $0.state.c1, $0.state.c2] }
         #expect(starts == [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]])
         #expect(machines.allSatisfy { $0.state.v12 == 0 && $0.state.v5 == 0 })
@@ -41,14 +41,14 @@ struct GeneratedInitialStateNestingTests {
     @Test("A selected start of a sixteen-variable model is checked against every initializer")
     func selectedStartIsChecked() throws {
         let start = Self.state(c0: 1, c1: 0, c2: 1)
-        #expect(try Model.Machine.makeMachine(start).state == start)
+        #expect(try Model.Subject.makeMachine(start).state == start)
         for invalid in [
             Self.state(c0: 1, c1: 0, c2: 0),
             Self.state(c0: 0, c1: 2, c2: 0),
             Self.state(c0: 0, c1: 0, c2: 0, v5: 1),
             Self.state(c0: 0, c1: 0, c2: 0, v12: 1)
         ] {
-            #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.Machine.makeMachine(invalid) }
+            #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.Subject.makeMachine(invalid) }
         }
     }
 

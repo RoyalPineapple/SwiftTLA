@@ -8,7 +8,7 @@ struct AuthoredStateLoadingTests {
     @Test("The first checked domain failure stops the traversal and retains only its own prefix",
           arguments: [[1, 0], [0, 1], [1, 0, 2]])
     func firstOfferFault(order: [Int]) throws {
-        typealias Machine = CheckedOfferStart.Machine
+        typealias Machine = CheckedOfferStart
         let config = CheckedOfferStart.Configuration(order: order)
         let selected = try Machine.makeMachine(.init(prefix: 0, value: Int.max), configuration: config)
         #expect(selected.state == .init(prefix: 0, value: Int.max))
@@ -47,7 +47,7 @@ struct AuthoredStateLoadingTests {
             for value in [17, -4] {
                 let state = MissingStartPair.MissingStartElement.State(value: value)
                 precondition(state.satisfies(.nonnegative) == (value >= 0))
-                var restored = MissingStartPair.MissingStartElement.Machine._ownedModel(state)
+                var restored = MissingStartPair.MissingStartElement._ownedModel(state)
                 precondition(restored.value == value && restored.nonnegative == (value >= 0))
                 restored.clear()
                 precondition(restored.value == 0 && restored.nonnegative)
@@ -59,9 +59,9 @@ struct AuthoredStateLoadingTests {
     func ownedValuesSkipDefaults() async {
         await #expect(processExitsWith: .success) {
             let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
-            let restored = MissingStartPair.Machine._ownedModel(state)
+            let restored = MissingStartPair.Subject._ownedModel(state)
             precondition(restored.first.value == 17 && restored.second.value == -4)
-            let saved = MissingStartPair.Machine._ownedState(restored)
+            let saved = MissingStartPair.Subject._ownedState(restored)
             precondition(saved.first.value == 17 && saved.second.value == -4)
         }
     }
@@ -88,7 +88,7 @@ struct AuthoredStateLoadingTests {
     /// Steps from the good start and reads its claims. Any thrown error or wrong value stops the process.
     fileprivate static func stepFromDividingStart() {
         do {
-            let machineStart = try DividingStartModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+            let machineStart = try DividingStartModel.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
             precondition(machineStart.state == .init(divisor: 1, quotient: 1, steps: 0))
             var machine = machineStart
             let initial = try machine.violatedInvariants(atLevel: 1)
@@ -105,7 +105,7 @@ struct AuthoredStateLoadingTests {
     /// Runs the process from the good start to its end and reads its claims at each state.
     fileprivate static func stepProcessFromDividingStart() {
         do {
-            let machineStart = try DividingStartProcessModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
+            let machineStart = try DividingStartProcessModel.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
             precondition(machineStart.state == .init(divisor: 1, quotient: 1, visits: 0))
             var machine = machineStart
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {

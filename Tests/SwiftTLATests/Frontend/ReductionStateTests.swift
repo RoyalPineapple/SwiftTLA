@@ -29,7 +29,7 @@ struct ReductionConfiguredLeaf {
 
 struct ReductionStateTests {
     @Test func scalarRestoresANoninitialSnapshot() throws {
-        typealias Machine = ReductionScalar.Machine
+        typealias Machine = ReductionScalar
         let start = try Machine.makeMachine()
         let projectedConfiguration = try start._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
@@ -52,7 +52,7 @@ struct ReductionStateTests {
     }
 
     @Test func configuredLeafRestoresStateWithItsOwnConfiguration() throws {
-        typealias Machine = ReductionConfiguredLeaf.Machine
+        typealias Machine = ReductionConfiguredLeaf
         let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
         let differentAmount = try Machine.makeMachine(configuration: .init(amount: 5, permitsAdvance: true))
         let differentPermission = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: false))
@@ -108,7 +108,7 @@ struct ReductionStateTests {
     }
 
     @Test func configurationProjectionRetainsFalseAndZero() throws {
-        typealias Machine = ReductionConfiguredLeaf.Machine
+        typealias Machine = ReductionConfiguredLeaf
         let machine = try Machine.makeMachine(configuration: .init(amount: 0, permitsAdvance: false))
         let projectedConfiguration = try machine._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
@@ -126,7 +126,7 @@ struct ReductionStateTests {
     }
 
     @Test func rejectsInvalidRestoredFieldSetsAndTypes() throws {
-        typealias Machine = ReductionConfiguredLeaf.Machine
+        typealias Machine = ReductionConfiguredLeaf
         let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
         let count = try #require(TLAStateProjection.Token(validating: "count"))
         let advanced = try #require(TLAStateProjection.Token(validating: "advanced"))

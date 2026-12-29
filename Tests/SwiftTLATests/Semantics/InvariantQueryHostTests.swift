@@ -17,7 +17,7 @@ private struct RequestedSeats {
 
 struct InvariantQueryHostTests {
     @Test func valuesBypassStartSelectionAndConstraints() throws {
-        let starts = try RequestedSeats.Machine.initialMachines()
+        let starts = try RequestedSeats.initialMachines()
         #expect(Set(starts.map { $0.state.chosen }) == [1, 2])
         #expect(RequestedSeats.State(chosen: 1).satisfies(.one))
         #expect(!RequestedSeats.State(chosen: 0).satisfiesAll)

@@ -11,7 +11,7 @@ struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {
         let configuration = CoffeeCanModel.Configuration(maximumBeans: 5)
-        let initial = try CoffeeCanModel.Machine.initialMachines(configuration: configuration)
+        let initial = try CoffeeCanModel.initialMachines(configuration: configuration)
         #expect(initial.count == 20)
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         #expect(graph.transitions.count == 20)

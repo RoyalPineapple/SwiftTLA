@@ -9,7 +9,7 @@ import UpstreamParity
 @Suite(.serialized, PublishedPortsScope()) struct ReachableGraphContractTests {
   @Test("DieHard canonical model has its declared reachable graph")
   func dieHardCanonicalGraph() throws {
-    let graph = try ReachabilityGraph(initialMachines: DieHardModel.Machine.initialMachines(), maximumStates: 100)
+    let graph = try ReachabilityGraph(initialMachines: DieHardModel.initialMachines(), maximumStates: 100)
     #expect(graph.transitions.count == 16)
   }
 
@@ -26,7 +26,7 @@ import UpstreamParity
     #expect(rendered.tlaBundle.cfg.contains("Faded = Faded"))
     #expect(rendered.tlaBundle.cfg.contains("MeetingPlaceEmpty = MeetingPlaceEmpty"))
     #expect(try scenario.initialMachines().count == 81)
-    let started = try ChameneosModel.Machine.makeMachine(configuration: configuration).snapshot
+    let started = try ChameneosModel.makeMachine(configuration: configuration).snapshot
     #expect(try scenario.initialMachines().contains { $0.snapshot == started })
     // A creature state is built only inside the ports module, so take the blue, red, yellow, blue colors from a starting state.
     let colors: [ChameneosModel.Color] = [.colored(.blue), .colored(.red), .colored(.yellow), .colored(.blue)]
@@ -34,7 +34,7 @@ import UpstreamParity
       (1...4).map { machine.state.chameneoses[$0].color } == colors
         && (1...4).allSatisfy { machine.state.chameneoses[$0].meetings == 0 }
     })
-    let native = try ChameneosModel.Machine.makeMachine(.init(chameneoses: start.state.chameneoses,
+    let native = try ChameneosModel.makeMachine(.init(chameneoses: start.state.chameneoses,
       meetingPlace: .vacant, numMeetings: 0), configuration: configuration)
     #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
     #expect(try native.enabledActions().count == 1)

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ByzantineBroadcastChecks {
-    package typealias Run = PortCheck<ByzantineBroadcastModel.Machine>
+    package typealias Run = PortCheck<ByzantineBroadcastModel>
 
     package static let broadcast = broadcast("Broadcast", processCount: 4, threshold: 1, faultLimit: 1)
     package static let noBroadcast = noBroadcast("NoBroadcast", processCount: 10, threshold: 3, faultLimit: 2)

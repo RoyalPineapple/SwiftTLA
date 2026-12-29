@@ -5,7 +5,7 @@ struct SafetyCounterexampleDebugTests {
     @Test("Explicit reflection summarizes the recorded arrival without displaying snapshots",
           arguments: [false, true])
     func summarizesRecordedAdmission(excludeAction: Bool) throws {
-        typealias Machine = FirstStepBoundary.Machine
+        typealias Machine = FirstStepBoundary
         let configuration = FirstStepBoundary.Configuration(excludeAction: excludeAction)
         let run = CheckRequest<Machine>("boundary", configuration: configuration,
             checking: [.AtZero], deadlock: nil)

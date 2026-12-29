@@ -4,14 +4,14 @@ import Testing
 
 struct InjectedOneWayTests {
     private typealias Owner = InjectedOneWayOwner
-    private typealias Machine = Owner.Machine
+    private typealias Machine = Owner.Subject
 
     private func take(_ action: Machine.Action, on machine: inout Machine) throws -> RecordedTurn {
         try machine.takeObserved(action)
     }
 
-    private func service(_ machine: Machine) throws -> MixedService.Machine {
-        let member = machine.snapshot.members.compactMap { $0.base as? MixedService.Machine }.first
+    private func service(_ machine: Machine) throws -> MixedService {
+        let member = machine.snapshot.members.compactMap { $0.base as? MixedService }.first
         return try #require(member)
     }
 
@@ -23,11 +23,11 @@ struct InjectedOneWayTests {
         #expect(route.role == "service")
         #expect(route.receives)
         #expect(!route.returns)
-        #expect(MixedService.Machine._hasReplies)
+        #expect(MixedService._hasReplies)
         #expect(Owner._SwiftTLASystem.wires.count == 1)
         #expect(Machine.capacities == [2])
-        #expect(InjectedOneWayClient.Machine.capacities.isEmpty)
-        #expect(InjectedOneWayForwarder.Machine.capacities.isEmpty)
+        #expect(InjectedOneWayClient.Subject.capacities.isEmpty)
+        #expect(InjectedOneWayForwarder.Subject.capacities.isEmpty)
         try Machine.validateRoutes(routes)
 
         var machine = try Machine.makeMachine()

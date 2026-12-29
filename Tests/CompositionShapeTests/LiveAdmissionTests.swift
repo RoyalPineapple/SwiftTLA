@@ -3,7 +3,7 @@ import Testing
 
 struct LiveAdmissionTests {
     @Test func ordinaryStepsNeverReadCheckerPredicates() throws {
-        var machine = try LiveClaimTripwire.Machine.makeMachine()
+        var machine = try LiveClaimTripwire.makeMachine()
         try machine.send(.write(value: 1))
         #expect(machine.state.slot == 2)
         try machine.step(.write(value: 0))

@@ -12,7 +12,7 @@ struct ChoiceArmLocationTests {
             lines.firstIndex { $0.hasSuffix("// arm: \(arm)") }.map { $0 + 1 }
         }
         try #require(expected.count == 4)
-        let locations = ChoiceArmLocationModel.Machine.authoredBranchLocations
+        let locations = ChoiceArmLocationModel.authoredBranchLocations
         #expect(locations.keys.sorted() == Array(0..<locations.count))
         #expect(locations.sorted { $0.key < $1.key }.map(\.value.line) == expected)
     }

@@ -10,7 +10,7 @@ import SwiftTLA
 struct SyncTerminationDetectionCorpusExecutionTests {
     @Test("termination may detect quiescence using the updated active state")
     func terminateUsesUpdatedState() throws {
-        let initial = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: .init(nodeCount: 2))
+        let initial = try SyncTerminationDetectionModel.initialMachines(configuration: .init(nodeCount: 2))
         let source = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false
                 && $0.state.terminationDetected == false
@@ -28,7 +28,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
 
     @Test("wakeup retains both source and destination as action parameters")
     func wakeupActionIdentity() throws {
-        let initial = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: .init(nodeCount: 2))
+        let initial = try SyncTerminationDetectionModel.initialMachines(configuration: .init(nodeCount: 2))
         let source = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false
         })
@@ -38,7 +38,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(outcomes.count == 1)
         #expect(outcomes[0].target.state.active[1] == true)
 
-        let rendered = try renderCorpusValidation(CheckRequest<SyncTerminationDetectionModel.Machine>(
+        let rendered = try renderCorpusValidation(CheckRequest<SyncTerminationDetectionModel>(
             "TwoNodes", configuration: .init(nodeCount: 2), checking: [.TypeOK]))
         #expect(rendered.tlaBundle.root.tla.contains("Wakeup(node, destination) =="))
     }

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum OrderedGraphCheckerChecks {
-    package typealias Run = PortCheck<OrderedGraphChecker.Machine>
+    package typealias Run = PortCheck<OrderedGraphChecker>
 
     package static var graph1: Run {
         get throws {

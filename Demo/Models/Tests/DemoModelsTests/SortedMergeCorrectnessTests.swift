@@ -3,8 +3,8 @@ import SwiftTLA
 import XCTest
 
 final class SortedMergeCorrectnessTests: XCTestCase {
-    private func start(_ left: [Int], _ right: [Int]) throws -> SortedMerge.Machine {
-        try SortedMerge.Machine.makeMachine(configuration: .init(left: left, right: right))
+    private func start(_ left: [Int], _ right: [Int]) throws -> SortedMerge {
+        try SortedMerge.makeMachine(configuration: .init(left: left, right: right))
     }
 
     /// Runs the generated merge to its end and compares it with plain Swift.
@@ -90,7 +90,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
 
     func testCancelledTaskTakesNoStep() async throws {
         let initial = try start([1, 2, 3], [2, 4])
-        let after = await Task { () -> SortedMerge.Machine.Snapshot? in
+        let after = await Task { () -> SortedMerge.Identity? in
             withUnsafeCurrentTask { $0?.cancel() }
             var machine = initial
             do {
@@ -112,7 +112,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
     }
 
     func testMergeThatDropsTheRestOfTheLongerInputStopsShortOfTheEnd() throws {
-        typealias Machine = TailDroppingMerge.Machine
+        typealias Machine = TailDroppingMerge
         // 1 is merged, the left input is used up, and the defective loop stops before 2. The check of this defect is
         // in `SortedMergeChecks`; this takes the same steps by hand.
         let configuration = TailDroppingMerge.Configuration(left: [1], right: [2])

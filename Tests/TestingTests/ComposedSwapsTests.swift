@@ -6,7 +6,7 @@ import Testing
 struct ComposedSwapsTests {
     @Test("The checker keeps one concrete state per family, including the claim's fixed fillings")
     func families() throws {
-        typealias Machine = SwapFavouringTill.Machine
+        typealias Machine = SwapFavouringTill
         let initial = try Machine.initialMachines(configuration: .init(menu: Set(SwapFavouringTill.Filling.allCases)))
         let first = try #require(initial.first)
         let safety = Set(Machine.invariantProperties)
@@ -38,7 +38,7 @@ struct ComposedSwapsTests {
     func separateClaims() throws {
         let report = try checkReport(named: "SwapTill", claims: ["rightSandwich", "bothReady"],
                                              failing: [], fairness: nil, maximumStates: 10_000) {
-            try SwapTill.Machine.initialMachines(configuration: .init(menu: [.blt, .grilledCheese, .reuben, .hotDog]))
+            try SwapTill.initialMachines(configuration: .init(menu: [.blt, .grilledCheese, .reuben, .hotDog]))
         }
         let searches = try #require(report.swappedSearches)
         #expect(searches.count == 2)
@@ -54,7 +54,7 @@ struct ComposedSwapsTests {
     func temporalClaim() throws {
         let report = try checkReport(named: "SwapShortRackTill", claims: ["windowClears"],
                                              failing: ["rackNeverEmpty"], fairness: nil, maximumStates: 1_000) {
-            try SwapShortRackTill.Machine.initialMachines(configuration: .init(menu: [.blt, .grilledCheese]))
+            try SwapShortRackTill.initialMachines(configuration: .init(menu: [.blt, .grilledCheese]))
         }
         #expect(report.outcome == .violated("rackNeverEmpty"))
         #expect(report.swappedSearches == nil)
@@ -65,7 +65,7 @@ struct ComposedSwapsTests {
     func ambiguousChoice() throws {
         let report = try checkReport(named: "SwapGrabbingTill", claims: [], failing: [], fairness: nil,
                                              maximumStates: 1_000) {
-            try SwapGrabbingTill.Machine.initialMachines(configuration: .init(menu: [.blt, .grilledCheese]))
+            try SwapGrabbingTill.initialMachines(configuration: .init(menu: [.blt, .grilledCheese]))
         }
         #expect(report.outcome == .held)
         #expect(report.swappedSearches == nil)

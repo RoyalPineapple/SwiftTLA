@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum FolkloreBroadcastChecks {
-    package typealias Run = PortCheck<FolkloreBroadcastModel.Machine>
+    package typealias Run = PortCheck<FolkloreBroadcastModel>
 
     package static let apalache: Run = .init("Apalache", configuration: .init(processCount: 4, threshold: 1, faultLimit: 1),
                                             checking: [.TypeOK])

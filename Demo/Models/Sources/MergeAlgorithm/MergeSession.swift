@@ -30,11 +30,11 @@ public final class MergeSession {
     }
 
     private struct Completed: Sendable {
-        let machine: SortedMerge.Machine
+        let machine: SortedMerge
         let status: Status
     }
 
-    public private(set) var machine: SortedMerge.Machine?
+    public private(set) var machine: SortedMerge?
     public private(set) var status: Status?
     public private(set) var steps: [Step] = []
     private var running: Task<Completed, Never>?
@@ -62,7 +62,7 @@ public final class MergeSession {
         running = nil
         steps = []
         do {
-            let loaded = try SortedMerge.Machine.makeMachine(configuration: .init(left: left, right: right))
+            let loaded = try SortedMerge.makeMachine(configuration: .init(left: left, right: right))
             machine = loaded
             status = try loaded.assumptionsHold()
                 ? .ready
@@ -115,7 +115,7 @@ public final class MergeSession {
     }
 
     private nonisolated static func complete(
-        _ start: SortedMerge.Machine, maximumSteps: Int, after taken: Int
+        _ start: SortedMerge, maximumSteps: Int, after taken: Int
     ) -> Completed {
         var machine = start
         do {

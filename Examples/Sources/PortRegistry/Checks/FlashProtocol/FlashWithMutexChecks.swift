@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum FlashWithMutexChecks {
-    package typealias Run = PortCheck<FlashWithMutexModel.Machine>
+    package typealias Run = PortCheck<FlashWithMutexModel>
 
     package static var apFlashWithMutex: Run {
         get throws {

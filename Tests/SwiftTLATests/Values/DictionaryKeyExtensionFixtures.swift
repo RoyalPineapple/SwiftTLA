@@ -110,12 +110,12 @@ enum DictionaryKeyExtensionFixture {
                 let initial: TLAValue = .function([record1: .int(11)])
                 let expected: TLAValue = .function([record1: .int(11), record2: .int(22)])
                 let token = TLAStateProjection.Token(validating: "\#(variable)")!
-                func formalEntries(of machine: Model.Machine) throws -> TLAValue? {
+                func formalEntries(of machine: Model.Subject) throws -> TLAValue? {
                     let projected = try machine.formalProjection(of: machine.snapshot).value(for: token)
                     \#(projectedDictionary)
                 }
 
-                var machine = try Model.Machine.makeMachine()
+                var machine = try Model.Subject.makeMachine()
                 let before = machine.snapshot
                 let initialValue = try formalEntries(of: machine)
                 print("Model initial exact=\(initialValue == initial)")

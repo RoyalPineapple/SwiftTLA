@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BufferedRandomAccessFileChecks {
-    package typealias Run = PortCheck<BufferedRandomAccessFileModel.Machine>
+    package typealias Run = PortCheck<BufferedRandomAccessFileModel>
 
     package static var bufferedFile: Run {
         get throws {

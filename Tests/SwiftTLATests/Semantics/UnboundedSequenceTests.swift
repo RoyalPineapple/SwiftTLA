@@ -8,19 +8,19 @@ struct UnboundedSequenceTests {
     @Test("Selected sequence inputs have no artificial length bound")
     func selectedInputAndExport() throws {
         for input in [[], [1, 2], Array(repeating: 2, count: 10_000)] {
-            var machine = try UnboundedSequenceModel.Machine.makeMachine(.init(sequence: input))
+            var machine = try UnboundedSequenceModel.makeMachine(.init(sequence: input))
             #expect(machine.state.sequence == input)
             try machine.step(.append)
             #expect(machine.state.sequence == input + [1])
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try UnboundedSequenceModel.Machine.makeMachine(.init(sequence: [1, 3]))
+            try UnboundedSequenceModel.makeMachine(.init(sequence: [1, 3]))
         }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
-            try UnboundedSequenceModel.Machine.makeMachine()
+            try UnboundedSequenceModel.makeMachine()
         }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
-            try UnboundedSequenceModel.Machine.initialMachines()
+            try UnboundedSequenceModel.initialMachines()
         }
         let source = try String(contentsOf: testSourceFile("UnboundedSequenceFixtures.swift"), encoding: .utf8)
         let bundle = try checkedModel(source: source, declaration: "UnboundedSequenceModel").exported()

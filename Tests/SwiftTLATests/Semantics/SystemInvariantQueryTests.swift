@@ -57,7 +57,7 @@ struct SystemInvariantQueryTests {
 
     @Test("The parent learns about a reply only on delivery")
     func inFlight() throws {
-        var machine = try ReplyOwner.Machine.makeMachine()
+        var machine = try ReplyOwner.Subject.makeMachine()
         #expect(try !machine.satisfies(.awaitingReply))
         try machine.step(.send)
         for _ in 0..<2 {
@@ -90,8 +90,8 @@ struct SystemInvariantQueryTests {
 
             @main struct Client {
                 static func main() throws {
-                    let owner = try ReviewOwner.Machine.makeMachine()
-                    let linked = try ReplyOwner.Machine.makeMachine()
+                    let owner = try ReviewOwner.Subject.makeMachine()
+                    let linked = try ReplyOwner.Subject.makeMachine()
                     let state = try linked.ownedState
             """
         let lines = setup.components(separatedBy: "\n")
@@ -107,7 +107,7 @@ struct SystemInvariantQueryTests {
 
     @Test("A dictionary of owned processes preserves its actual IDs")
     func copies() throws {
-        var machine = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        var machine = try #require(OwnedShift.Subject.initialMachines(copies: ["workers": 2]).first)
         let ids = MemberID<ShiftWorker>.pool(2)
         try machine.step(.hire(id: ids[1]))
         let projected = try machine.ownedState
@@ -118,7 +118,7 @@ struct SystemInvariantQueryTests {
 
     @Test("A second level of ownership keeps the role path")
     func recursiveProjection() throws {
-        var machine = try House.Machine.makeMachine()
+        var machine = try House.Subject.makeMachine()
         try machine.step(.tap)
         let state = try machine.ownedState
         #expect(state.remote.button.presses == 1)

@@ -23,13 +23,13 @@ struct StoredReplayCorruptionTests {
         ]
     }
 
-    private func writer(_ graph: StateGraph) throws -> PathSearch.Machine {
+    private func writer(_ graph: StateGraph) throws -> PathSearch {
         let states = 1...graph.count
         var model = PathSearch()
         model.find(graph: graph, from: .init(members: states.map { graph.initial.contains($0) }),
                    to: .init(members: states.map { $0 == graph.count }), within: .init(members: states.map { _ in true }),
                    keeping: graph.targets.map { _ in true })
-        var machine = PathSearch.Machine._heldMachine(model)
+        var machine = PathSearch._heldMachine(model)
         // The first row contains the destination in each fixture. Stop on
         // the complete path, while the writer still owes its output.
         for _ in 0...graph.initial.count { try machine.step(.start) }
@@ -40,10 +40,10 @@ struct StoredReplayCorruptionTests {
         return machine
     }
 
-    private func reject(_ machine: PathSearch.Machine, changing edit: (inout PathSearch.State) -> Void) throws {
+    private func reject(_ machine: PathSearch, changing edit: (inout PathSearch.State) -> Void) throws {
         var state = machine.state
         edit(&state)
-        let forged = try PathSearch.Machine._machineForRefinement(state, carrying: machine.snapshot._swiftTLACarried)
+        let forged = try PathSearch._machineForRefinement(state, carrying: machine.snapshot._swiftTLACarried)
         let failures = try forged.violatedInvariants(checking: [.pathFollowsMoves], atLevel: 1)
         #expect(failures == [.pathFollowsMoves])
     }
@@ -158,7 +158,7 @@ struct StoredReplayCorruptionTests {
             let owner = try pending(item)
             #expect(owner.replay.asksOnlyMoves)
             #expect(owner.confirmationMatchesGraph)
-            var state = Replay.Machine._heldMachine(owner.replay).state
+            var state = Replay._heldMachine(owner.replay).state
             let trace = state.trace
             var slots = trace.edges
             slots[state.step] = item.forged
@@ -174,7 +174,7 @@ struct StoredReplayCorruptionTests {
     @Test func aQuestionMustUseTheAdjacentPairInTheSuppliedTrace() throws {
         let item = try #require(cases.first)
         let owner = try pending(item)
-        var state = Replay.Machine._heldMachine(owner.replay).state
+        var state = Replay._heldMachine(owner.replay).state
         let trace = state.trace
         try #require(trace == Trace(path: [1, 2], loop: [2], edges: [1, 0]))
         // Change just the last prefix state. The requested head no longer names slot 1,

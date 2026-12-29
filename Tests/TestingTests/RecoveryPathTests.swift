@@ -13,7 +13,7 @@ struct RecoveryPathTests {
         let site = CheckSite(directory: directory)
         defer { site.remove() }
         let file = directory.appendingPathComponent(CheckSite.file)
-        let child = try #require(ChildSite<CyclingCounter.Machine>(site: site))
+        let child = try #require(ChildSite<CyclingCounter>(site: site))
         _ = try #require(child.beginSearch(retaining: true))
         child.site("action east")
         child.source(1)
@@ -69,7 +69,7 @@ struct RecoveryPathTests {
                                                 attributes: [.posixPermissions: 0o700])
         let site = CheckSite(directory: directory)
         defer { site.remove() }
-        let child = try #require(ChildSite<CyclingCounter.Machine>(site: site))
+        let child = try #require(ChildSite<CyclingCounter>(site: site))
         child.site("before")
         #expect(site.read()?.phase == "before")
         child.site(String(repeating: "é", count: CheckSite.size))
@@ -85,7 +85,7 @@ struct RecoveryPathTests {
                                                 attributes: [.posixPermissions: 0o700])
         let site = CheckSite(directory: directory)
         defer { site.remove() }
-        typealias Counter = CyclingCounter.Machine
+        typealias Counter = CyclingCounter
         let child = try #require(ChildSite<Counter>(site: site))
         func publish(_ folder: URL, occurrence: Int) throws -> SharedDiscovery.Frozen {
             guard var writer = SharedDiscovery(writing: folder, capacity: 2) else {
@@ -138,7 +138,7 @@ struct RecoveryPathTests {
 
     @Test("A crash recovers the second start and the admitted nested choice, ending before the overflow")
     func selectedStartAndChoice() async throws {
-        let starts = try RecoveryPath.Machine.initialMachines()
+        let starts = try RecoveryPath.initialMachines()
         try #require(starts.map { $0.state.origin } == [7, 13, 19])
 
         var report: SwiftTLATesting.CheckReport?
