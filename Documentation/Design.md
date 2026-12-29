@@ -31,8 +31,8 @@ successors and evaluates the claims. Both run the author's own compiled
 method, with its guards, ordered assignments, choices and arithmetic. The checker runs in a child process, so a Swift trap in
 the author's code is a finding. There is no expression interpreter beside it.
 
-Decisions the runtime makes, such as which step of a model with members runs
-next, are engine models (below). The hand-written runtime only carries them out.
+The runtime binds the live members and their delivery sites. Engine models
+supply the scheduling, capacity and lifetime rules described below.
 
 An exploration key includes the complete execution state, including control
 locations. Two values with the same visible fields can have different
@@ -48,11 +48,16 @@ never reads it.
 ## Engine models
 
 The runtime's decisions and some algorithms inside the compiler are SwiftTLA
-models. `SystemScheduling` decides every step of a model with members: which
-inside step may run, whether a message fits its wire, when the model is idle.
-`SystemMachine` keeps the members' states and the queues and carries out its
-answers. Other algorithms inside the compiler are SwiftTLA models too, and the compiler runs
-the Swift generated from them. Each model is in `Sources/EngineModels`;
+models. Each linked recipient holds a `Driver` with typed `Mailbox` values
+for requests and publications. Clients sharing that recipient share its
+queues. `ReplyEndpoint` keeps the caller's lease and continuation until
+the corresponding reply is consumed.
+
+`SystemMachine` binds the live role and copy IDs to the delivery sites.
+`SystemScheduling` supplies the route precedence, turn order and idle rule.
+`LiveExecution` coordinates input and settlement. Applications and checks
+use the same authored operations. The compiler also runs Swift generated
+from engine models. Each model is in `Sources/EngineModels` and
 `scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Engine`,
 where the runtime and the compiler call it.
 

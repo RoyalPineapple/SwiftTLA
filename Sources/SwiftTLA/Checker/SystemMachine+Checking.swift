@@ -821,10 +821,10 @@ extension SystemMachine: SystemMemberMachine {
     public func _systemAbsorbing(_ made: [_AuthoredRequest],
                                  _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws {
         let models = snapshot.models
-        let wires = snapshot.owned == nil ? shape(for: models.members).wires : []
+        let routes = snapshot.owned == nil ? shape(for: models.members).routes : SystemRoutes<Spec>([])
         try Spec.absorb(made, into: models.members) { step in
             guard let step else { return try visit(nil, [], []) }
-            try sending(step, from: models, on: wires, leases: snapshot.leases) { result, _ in
+            try sending(step, from: models, on: routes, leases: snapshot.leases) { result, _ in
                 try visit(result?.member, result?.outputs ?? [], result?.posts ?? [])
             }
         }

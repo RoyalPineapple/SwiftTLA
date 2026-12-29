@@ -66,7 +66,8 @@ struct SystemFollowsSchedulingModelTests {
                                               queues: empty)
             let cleared = SystemMachine<Spec>(members: system.snapshot.members, configuration: system.snapshot.configuration, owner: owner)
             var members = cleared.snapshot.members
-            _ = try Spec.route(taken.first?.requests ?? [], into: &members, wires: Spec.wires, leases: &leases)
+            let routes = cleared.shape(for: members).routes
+            _ = try Spec.route(taken.first?.requests ?? [], into: &members, routes: routes, leases: &leases)
             var sent = Spec.queues(members).map(\.count)
             if let step = taken.first, !step.published.isEmpty {
                 let wire = Spec.wires[number - 1]

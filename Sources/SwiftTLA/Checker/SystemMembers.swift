@@ -469,24 +469,23 @@ extension SystemSpecification {
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
     static func route(_ requests: [SystemBoxRequest], into states: inout [SystemMemberState],
-                      wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
+                      routes: SystemRoutes<Self>, leases: inout LinkedLeases) throws
         -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
         guard !requests.isEmpty else { return ([], []) }
         let members = Self.members
         var posts: [_WirePost] = []
         var outputs: [TransitionEffectObservation] = []
-        let passthroughs = Self.passthroughs
+        let wires = routes.wires
         for made in requests {
             var request = made.request
             var sender = made.box
-            if LinkedDoorSend.isDoorMessage(request) {
+            let door = LinkedDoorSend.isDoorMessage(request)
+            if door {
                 if request.arguments.isEmpty, request.retirement == nil {
                     try retireCopy(request, wires: wires, states: &states, leases: &leases, outputs: &outputs)
                     continue
                 }
-                if made.box != members.count, let binding = _bindings.first(where: {
-                    $0.box == made.box && request.baseName == LinkedDoorSend.effectName($0.requirement)
-                }) {
+                if made.box != members.count, let binding = routes.binding(from: made.box, effect: request.baseName) {
                     request = request.renamed(LinkedDoorSend.effectName(binding.target))
                     let hop = LinkedReturnAddress.Hop(role: members[made.box].role,
                                                       requirement: binding.requirement, copy: request.copyNumber)
@@ -495,23 +494,20 @@ extension SystemSpecification {
                     request.copyNumber = nil
                     sender = members.count
                 }
-                if _requirements.contains(where: { request.baseName == LinkedDoorSend.effectName($0) }) {
+                if routes.forwards(request.baseName) {
                     outputs.append(request)
                     continue
                 }
             }
-            if made.box == members.count && !LinkedDoorSend.isDoorMessage(request) {
+            if made.box == members.count && !door {
                 outputs.append(request)
                 continue
             }
-            let effect = request.baseName
             if let path = request.retirement {
                 leases.retire(path)
                 continue
             }
-            let destination = SystemScheduling.requestRoute(
-                wireMatches: wires.map { $0.sender == sender && $0.copyNumber == request.copyNumber && $0.carries(effect) },
-                passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
+            let destination = routes.destination(of: request, from: made.box, sender: sender, owner: members.count)
             if destination > 0 {
                 let index = destination - 1
                 let wire = wires[index]
@@ -538,8 +534,7 @@ extension SystemSpecification {
                 }
                 if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
             } else if destination < 0 {
-                let passthrough = passthroughs[-destination - 1]
-                outputs.append(request.renamed(passthrough.name))
+                outputs.append(request.renamed(routes.output(destination)))
             } else if request.address != nil {
                 throw SystemMachineError.memberMismatch
             }
@@ -1751,6 +1746,68 @@ enum ReceiverDemand {
     func accepted() throws {
         if case .acceptance = self { throw Accepted.front }
     }
+}
+
+/// The wire slot is an index into the same mounted roster that delivery
+/// visits. The checked declaration has at most one FIFO in each direction
+/// per role and copy. A supplied port names its owner's existing inbox.
+struct SystemRoutes<Spec: SystemSpecification>: Sendable {
+    private enum Port: Hashable {
+        case inbox(String, Int?)
+        case outbox(Int, Int?)
+    }
+
+    private struct Origin: Hashable {
+        let box: Int
+        let effect: String
+    }
+
+    private var slots: [Port: Int] = [:]
+    private var references: [Int: [String: SystemLinkReference]] = [:]
+    private var outputs: [Origin: Int] = [:]
+    private let passthroughs = Spec.passthroughs
+    private let forwarded = Set(Spec._requirements.map(LinkedDoorSend.effectName))
+    private(set) var wires: [SystemWire<Spec>] = []
+
+    init(_ members: [SystemMemberState]) {
+        for binding in Spec._bindings {
+            let key = LinkedDoorSend.effectName(binding.requirement)
+            if references[binding.box]?[key] == nil { references[binding.box, default: [:]][key] = binding }
+        }
+        for (index, line) in passthroughs.enumerated() {
+            guard let effect = line.effect else { continue }
+            let key = Origin(box: line.member, effect: effect)
+            if outputs[key] == nil { outputs[key] = index + 1 }
+        }
+        bind(members)
+    }
+
+    mutating func bind(_ members: [SystemMemberState]) {
+        slots = [:]
+        wires = SystemMachine<Spec>.wires(for: members) { index, wire in
+            let port = wire.carried.map { Port.inbox($0, wire.copyNumber) } ?? .outbox(wire.sender, wire.copyNumber)
+            if slots[port] == nil { slots[port] = index }
+        }
+    }
+
+    func binding(from box: Int, effect: String) -> SystemLinkReference? {
+        references[box]?[effect]
+    }
+
+    func hasBindings(for box: Int) -> Bool { references[box] != nil }
+
+    func forwards(_ effect: String) -> Bool { forwarded.contains(effect) }
+
+    func outbox(for box: Int, copy: Int?) -> Int? { slots[.outbox(box, copy)] }
+
+    func destination(of request: TransitionEffectObservation, from box: Int, sender: Int, owner: Int) -> Int {
+        let effect = request.baseName
+        let port: Port = sender == owner ? .inbox(effect, request.copyNumber) : .outbox(sender, request.copyNumber)
+        let slot = slots[port].flatMap { wires[$0].carries(effect) ? $0 + 1 : nil }
+        return SystemScheduling.requestRoute(wire: slot ?? 0, passthrough: outputs[Origin(box: box, effect: effect)] ?? 0)
+    }
+
+    func output(_ destination: Int) -> String { passthroughs[-destination - 1].name }
 }
 
 /// One wire of a system: an effect of one member arrives as an action of a member.

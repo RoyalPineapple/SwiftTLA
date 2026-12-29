@@ -1,20 +1,11 @@
-// A system of wired models: its boxes (the members), the messages waiting on each wire, and the steps between them.
+// SystemMachine binds the authored owner to its live member IDs, directed
+// routes and delivery sites. Every physical receiver holds one Driver with
+// its typed Mailboxes. The owner and its children commit their effects in
+// order. A check visits each legal binding. A live run uses LiveExecution
+// and SystemScheduling to select from the same operations.
 //
-// Every decision is the engine model `SystemScheduling`'s (Sources/EngineModels/SystemScheduling.swift),
-// which our checker and TLC check alone, with boxes and wires as numbers. This file carries out what the model
-// answers and nothing else: it calls a box's own generated step, pushes a request onto the end of its wire's queue,
-// pops the front of a queue. A step of the model's own action is a step of the whole model: it may change the own
-// part and the members it calls at once, and each request goes where the box that made it is wired. A check takes
-// every step from every state; a running system (`LiveMachine`) takes an outside input, then the inside steps the
-// model picks until it answers that the system is quiet. Both take the same steps.
-//
-// A system is a member of other systems, to any depth. Its inside steps are numbered: first one for each wire, then
-// each member's own inside steps, member by member: the turns of its process, or the deliveries inside a wired member.
-// A member's inside step is a step of the system too: the requests it makes cross the member's wall in the same step,
-// and are queued (as each wire's capacity admits), passed through or dropped like the requests of an outside input.
-//
-// SystemMembers.swift holds the plumbing that lets one machine hold boxes of different types;
-// SystemMachine+Checking.swift gives the checker its view (claims, fairness, reports).
+// SystemMembers supplies the typed member and wire dispatch. The checking
+// extension exposes claims, fairness and report projections.
 
 /// Keep the concrete root once. Identity visits its fields directly, even
 /// when the client supplies a different Equatable or Hashable conformance.
@@ -272,7 +263,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The system's wires and step numbering in this state. A system without copies has one shape in every state, so
     /// it is built once and kept, not rebuilt on every step.
-    typealias Shape = (wires: [SystemWire<Spec>], layout: SystemStepLayout)
+    struct Shape: Sendable {
+        let routes: SystemRoutes<Spec>
+        let layout: SystemStepLayout
+        var wires: [SystemWire<Spec>] { routes.wires }
+    }
+
     func shape(for members: @autoclosure () -> [SystemMemberState]) -> Shape {
         let key = ObjectIdentifier(Self.self)
         switch fixedSystemShapes.withLock({ $0[key] }) {
@@ -289,8 +285,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     private static func shape(of members: [SystemMemberState]) -> Shape {
-        let wires = Self.wires(for: members)
-        return (wires, Self.layout(members, wires))
+        let routes = SystemRoutes<Spec>(members)
+        return Shape(routes: routes, layout: Self.layout(members, routes.wires))
     }
 
     init(snapshot: SystemSnapshot) {
@@ -377,7 +373,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             try withIDPools {
                 try Spec.visitInputs(at: models, selected: selected, supplied: supplied, services: services,
                                      admits: { try admits(demand: Spec._sends($0), on: shape.wires, queues: models.queues) }) { action, event in
-                    try publish(event, from: models, on: shape.wires, as: action, site: nil,
+                    try publish(event, from: models, on: shape.routes, as: action, site: nil,
                                 services: services, visit)
                 }
             }
@@ -404,7 +400,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     }
                     if blocked == true {
                         reception(site - 1, .waiting)
-                    } else if let result = try delivery(on: site - 1, from: models, wires: shape.wires, visit) {
+                    } else if let result = try delivery(on: site - 1, from: models, routes: shape.routes, visit) {
                         reception(site - 1, result)
                     }
                     continue
@@ -519,7 +515,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return result
     }
 
-    static func wires(for members: [SystemMemberState]) -> [SystemWire<Spec>] {
+    static func wires(for members: [SystemMemberState], binding: (Int, SystemWire<Spec>) -> Void = { _, _ in })
+        -> [SystemWire<Spec>] {
         // A declaration has at most one inbox and one outbox. Both expand
         // over the same ordered live copies, even when other roles intervene.
         var first: [Int: Int] = [:]
@@ -540,6 +537,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     wires[slot].counterpart = paired
                     wires[paired].counterpart = slot
                 }
+                binding(slot, wires[slot])
             }
         }
         return wires
@@ -558,12 +556,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
                      inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        let (wires, layout) = shape
+        let wires = shape.wires
         guard number > wires.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
             if models.queues[number - 1].count > 0, try waiting(number - 1, from: models, on: shape) { return }
-            _ = try delivery(on: number - 1, from: models, wires: wires, services: services, visit)
+            _ = try delivery(on: number - 1, from: models, routes: shape.routes, services: services, visit)
             return
         }
         var rest = number - wires.count
@@ -578,7 +576,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     try Spec.visitOwn(models, services: services, {
                         try Spec.takeOwnerTurn(turn, on: &$0, services: services)
                     }) {
-                        try publish($0, from: models, on: wires, as: action, site: number,
+                        try publish($0, from: models, on: shape.routes, as: action, site: number,
                                 services: services, visit)
                     }
                 }
@@ -586,14 +584,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return
         }
         rest -= Spec._ownerTurnCount
-        let counts = layout.memberCounts
+        let counts = shape.layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             if rest > counts[box] { rest -= counts[box]; continue }
             let position = try memberSite(box: box, offset: rest, in: models.members)
             // A carried send can leave through a supplied door or an owned
             // output handler. Its owner has already resolved shared destinations.
-            let publishing = member.isLinked ? outputWire(for: box, copy: position.copy, in: wires) : nil
-            let checksLinks = !member.isLinked || Spec._bindings.contains { $0.box == box }
+            let publishing = member.isLinked ? shape.routes.outbox(for: box, copy: position.copy) : nil
+            let checksLinks = !member.isLinked || shape.routes.hasBindings(for: box)
             if publishing != nil || checksLinks && wires.contains(where: { $0.port != nil }) {
                 guard let site = try position.address(number, box: box),
                       try admits(demand: Spec._sends(site), on: wires, queues: models.queues, publishing: publishing) else { return }
@@ -601,7 +599,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             var successful = false
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
                 if case .step = event { successful = true }
-                try publish(event, from: models, on: wires, as: action, site: number,
+                try publish(event, from: models, on: shape.routes, as: action, site: number,
                             services: services, visit)
             }
             inspected?(box, successful)
@@ -670,12 +668,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return true
     }
 
-    private func outputWire(for box: Int, copy: Int?, in wires: [SystemWire<Spec>]) -> Int? {
-        wires.firstIndex { $0.sender == box && $0.carried == nil && $0.copyNumber == copy }
-    }
-
-    private func delivery(on index: Int, from models: SystemModels, wires: [SystemWire<Spec>], services: ServiceCalls? = nil,
+    private func delivery(on index: Int, from models: SystemModels, routes: SystemRoutes<Spec>, services: ServiceCalls? = nil,
                           _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
+        let wires = routes.wires
         let wire = wires[index]
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         let queue = models.queues[index]
@@ -697,14 +692,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
                 if case .step = event { front = .accepted }
-                try publish(event, from: models, on: wires, as: wire.delivery, site: index + 1,
+                try publish(event, from: models, on: routes, as: wire.delivery, site: index + 1,
                             outbox: target, services: services, visit)
             }
         }
         return front
     }
 
-    private func publish(_ event: SystemBoxEvent, from models: SystemModels, on wires: [SystemWire<Spec>],
+    private func publish(_ event: SystemBoxEvent, from models: SystemModels, on routes: SystemRoutes<Spec>,
                          as action: Action,
                          site: Int?, outbox: Int? = nil, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
@@ -715,12 +710,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case .capacityRejected: try yield(.capacityRejected(action))
         case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
+                let wires = routes.wires
                 let leases = step.acknowledged ?? snapshot.leases
                 let delivered = try step.driver.map { driver -> (SystemWire<Spec>, any PhysicalDriver) in
                     guard let site, wires.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
                     return (wires[site - 1], driver)
                 }
-                try sending(step, from: models, on: wires, delivered: delivered, leases: leases, services: services) { routed, consumed in
+                try sending(step, from: models, on: routes, delivered: delivered, leases: leases, services: services) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
@@ -744,7 +740,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     typealias Routed = (member: Self, outputs: [TransitionEffectObservation], posts: [_WirePost])
 
     /// Settle each handler binding and admit its complete batch before asking for the next binding.
-    func sending(_ step: SystemBoxStep, from models: SystemModels, on wires: [SystemWire<Spec>],
+    func sending(_ step: SystemBoxStep, from models: SystemModels, on routes: SystemRoutes<Spec>,
                  delivered: (SystemWire<Spec>, any PhysicalDriver)? = nil, leases: LinkedLeases,
                  services: ServiceCalls? = nil,
                  _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
@@ -753,17 +749,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             case .attempt: break
             case .capacityRejected: try visit(nil, [])
             case .step(let settled, _, let taken, _):
-                try visit(routing(settled, from: models, on: wires, delivered: delivered, leases: leases), taken)
+                try visit(routing(settled, from: models, on: routes, delivered: delivered, leases: leases), taken)
             }
         }
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
-    private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: [SystemWire<Spec>],
+    private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: SystemRoutes<Spec>,
                          delivered: (SystemWire<Spec>, any PhysicalDriver)?, leases: LinkedLeases) throws -> Routed {
         var members = models.members
         for box in settled.members { members[box.box] = box.member }
-        let wires = Self.hasFixedShape ? original : Self.wires(for: members)
+        var routes = original
+        if !Self.hasFixedShape { routes.bind(members) }
+        let wires = routes.wires
         // An output handler may retire its sender as part of this same turn.
         if let (wire, driver) = delivered, Self.hasFixedShape || wires.contains(where: { $0.delivery == wire.delivery }) {
             try members[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, _ in driver }
@@ -773,7 +771,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             try members[box].installDrivers(at: box, from: models.members[box], on: wires)
         }
         var leases = leases
-        var routed = try Spec.route(settled.requests, into: &members, wires: wires, leases: &leases)
+        var routed = try Spec.route(settled.requests, into: &members, routes: routes, leases: &leases)
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }
@@ -896,9 +894,8 @@ extension SystemMachine: LiveMachine {
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
     ///
-    /// Every outcome is worked out, in the check's order, even in an application's run: a wire refuses a run only after
-    /// the author's step, so a pick made inside the step could land on a run the wire then refuses. The caller picks
-    /// among the outcomes.
+    /// A live pick ranges over legal outcomes in the same order as checking.
+    /// A choice made before the receiver guards could select a refused binding.
     func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true, services: ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, quiet: quiet, services: services) }
@@ -1066,12 +1063,13 @@ extension SystemMachine {
             return selected
         }
         let parts = snapshot.members
-        let (wires, layout) = shape(for: parts)
+        let shape = shape(for: parts)
+        let wires = shape.wires
         if site <= wires.count { return wires[site - 1].address(site) }
         var rest = site - wires.count
         if rest <= Spec._ownerTurnCount { return .init(number: site, box: 0, turn: rest) }
         rest -= Spec._ownerTurnCount
-        for (box, width) in layout.memberCounts.enumerated() {
+        for (box, width) in shape.layout.memberCounts.enumerated() {
             if rest > width { rest -= width; continue }
             return try memberSite(box: box, offset: rest, in: parts).address(site, box: box)
         }
