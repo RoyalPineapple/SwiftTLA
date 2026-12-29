@@ -37,6 +37,11 @@ struct QuietMemberTests {
         let queued = customer.snapshot.queues
         #expect(queued.map(\.pending.count) == [1])
         for level in 1...2 {
+            let models = customer.snapshot.models
+            let plan = customer.shape(for: models.members)
+            var seen: [Machine.Front] = []
+            let idle = try customer.idle(models, on: plan) { _, front in seen.append(front) }
+            #expect(!idle && seen == [.waiting])
             #expect(try customer.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: level).isEmpty)
             #expect(try !customer.isEnabled(take))
             let successors = try customer.successors()

@@ -1011,6 +1011,14 @@ struct Explore {
     /// refuses a gateway that leaves out a request.
     typealias Services = ExplorationControl.Services & ArrivalReview.Services & Sendable
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        { _model, _calls in
+            try ExplorationControl._bindServices?(&_model._exploration, _calls)
+            try ArrivalReview._bindServices?(&_model._arrival, _calls)
+        }
+    }
+
     public typealias StepInput = Action
 
     fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
@@ -2806,9 +2814,6 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(ExplorationControl.self) && SwiftTLA._holdsOwnedTurnState(ArrivalReview.self)
-
-    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -2961,13 +2966,8 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 1:
@@ -3299,7 +3299,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("e340e5aaefec060157bcb321660f10b41548b5c0133a1e029a9a6aedf63b5222", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("44a1e52ca6cd65f217f240234591b224152c582f51638c370ab4967c319f26d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

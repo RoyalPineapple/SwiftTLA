@@ -42,7 +42,14 @@ struct EveryInputLeadsToIdleTests {
             issue.comments.contains { $0.rawValue.hasPrefix("CoinFlipper never goes idle") }
         }
         #expect(report?.outcome == .neverIdle)
-        #expect(report?.trace?.cycleStart != nil)
+        let trace = try #require(report?.trace)
+        let anchor = try #require(trace.cycleStart)
+        let cycle = trace.steps.dropFirst(anchor + 1)
+        // The tick has fired. Only the two false tosses can return to
+        // this state without exiting the run and taking another input.
+        #expect(cycle.compactMap { $0.choice?.values } == [[.bool(false)], [.bool(false)]])
+        #expect(cycle.count == 2)
+        #expect(cycle.last?.state == trace.steps[anchor].state)
     }
 
     @Test("A model with members and no input is not judged, and the report says so rather than claiming it stops")

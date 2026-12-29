@@ -1202,6 +1202,16 @@ struct Checker {
     /// refuses a gateway that leaves out a request.
     typealias Services = Explore.Services & PathSearch.Services & Replay.Services & TemporalJudge.Services & Sendable
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        { _model, _calls in
+            try Explore._bindServices?(&_model._explore, _calls)
+            try PathSearch._bindServices?(&_model._paths, _calls)
+            try Replay._bindServices?(&_model._replay, _calls)
+            try TemporalJudge._bindServices?(&_model._judge, _calls)
+        }
+    }
+
     public typealias StepInput = Action
 
     fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
@@ -4150,9 +4160,6 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(Explore.self) && SwiftTLA._holdsOwnedTurnState(PathSearch.self) && SwiftTLA._holdsOwnedTurnState(Replay.self) && SwiftTLA._holdsOwnedTurnState(TemporalJudge.self)
-
-    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -4438,13 +4445,8 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 1:
@@ -4908,7 +4910,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("23fd33c571b1dc088737d83927e91cbf03a40a93d27ae0b13f72916d9b6ac9e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("b95c4dd081cb22f3c932d219c8af8fcd28a0b48b00400ac4e455d2226914e558", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

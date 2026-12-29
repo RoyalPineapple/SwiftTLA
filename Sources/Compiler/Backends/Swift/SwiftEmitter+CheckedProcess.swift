@@ -10,6 +10,7 @@ extension SwiftEmitter {
         let destination: String
         /// The method returns `Progress` into `_turn`: a pending result that changes nothing is no successor.
         let pends: Bool
+        let canStay: Bool
     }
 
     /// The model's processes in reading order.
@@ -30,7 +31,7 @@ extension SwiftEmitter {
     }
 
     /// The ordinary machine and the in-place loop select the same physical label.
-    func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> String {
+    private func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> ControlLocationID {
         guard let plan = authoredProcesses[process].plan, case .enumCase(let index, _) = value.kind else {
             throw unsupported("a process destination")
         }
@@ -38,9 +39,9 @@ extension SwiftEmitter {
             guard let done = model.finishedLocations[process] else {
                 throw unsupported("a process return without a finished position")
             }
-            return "_ControlLocation.location\(done.id.ordinal)"
+            return done.id
         }
-        return "_ControlLocation.location\(try location(ofTurn: .init(process: process, index: index)).ordinal)"
+        return try location(ofTurn: .init(process: process, index: index))
     }
 
     /// One family member indexes every per-process field. A position can
@@ -118,20 +119,6 @@ extension SwiftEmitter {
             }
         }
         guard let arguments else { throw unsupported("a process turn missing a checked argument") }
-        return arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }.joined(separator: ", ")
-    }
-
-    /// The arguments of a turn taken on the author's struct `_model` in place, read from the kept values the struct
-    /// stores (`keptFields`). Nil when one is not stored there.
-    func keptArguments(_ call: SwiftTLACheckedModel.Model.Process.Plan.Turn) -> String? {
-        guard let kept = keptFields(), let plan = authoredProcesses.first?.plan, let slots = try? processSlots(plan) else { return nil }
-        let arguments = try? call.arguments { value, bound in
-            try processValue(value, bound: bound, slots: slots, binding: nil) { field in
-                guard let stored = kept.first(where: { $0.field == field }) else { throw unsupported("a value the struct does not keep") }
-                return "_model." + stored.property
-            }
-        }
-        guard let arguments else { return nil }
         return arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }.joined(separator: ", ")
     }
 
@@ -240,11 +227,13 @@ extension SwiftEmitter {
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
-        binding: BinderID?, here: String, receiving: Bool = false, on receiver: String = "$0",
-        storage: [VariableID: String]? = nil, kept: inout [VariableID: String]
+        binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "$0",
+        storage: [VariableID: String]? = nil, services: String = "nil", kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
+        let here = "_ControlLocation.location\(location.ordinal)"
+        var returnsToEntry = false
         var written: Set<FieldID> = []
         let locals = plan.locals
         let slots = try processSlots(plan)
@@ -273,7 +262,9 @@ extension SwiftEmitter {
                 case .assign(let field, var value, _):
                     if case .apply(.dictSetting, let operands) = value.kind { value = operands[2] }
                     if field != process.position { return try write(field, read(value)) }
-                    return "_to = \(try checkedDestination(value, process: ordinal))"
+                    let next = try checkedDestination(value, process: ordinal)
+                    if next == location { returnsToEntry = true }
+                    return "_to = _ControlLocation.location\(next.ordinal)"
                 case .branch(let test, let yes, let no, _):
                     return "if \(try read(test)) {\n\(try move(yes))\n} else {\n\(try move(no))\n}"
                 default: throw unsupported("a process continuation")
@@ -282,7 +273,12 @@ extension SwiftEmitter {
         }
         var invoke = ""
         if !receiving {
-            invoke = "\(receiver).`\(call.name)`(\(try turnArguments(call, slots: slots, binding: binding, read: initial)))"
+            var arguments = try turnArguments(call, slots: slots, binding: binding, read: initial)
+            if call.isServiceReply {
+                if !arguments.isEmpty { arguments += ", " }
+                arguments += "_swiftTLACalls: " + services
+            }
+            invoke = "\(receiver).`\(call.name)`(\(arguments))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty
@@ -385,7 +381,8 @@ extension SwiftEmitter {
 
                 """ + opening
         }
-        return CheckedTurn(entry: opening, call: method, destination: destination + body, pends: progresses)
+        return CheckedTurn(entry: opening, call: method, destination: destination + body, pends: progresses,
+                           canStay: returnsToEntry || progresses || (call.call != nil && !receiving))
     }
 
     /// Delivery transfers only the checked return value and continuation. The
@@ -397,7 +394,7 @@ extension SwiftEmitter {
         guard let waiting = program.layout.variables.first(where: {
                   $0.declaration.name == waitingName
               }) else { throw unsupported("a linked process without its continuation storage") }
-        guard usesCheckedHeldTurns, let fields = keptFields() else {
+        guard let fields = keptFields() else {
             throw unsupported("a linked process without its held continuation")
         }
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + $0.property) })
@@ -424,7 +421,7 @@ extension SwiftEmitter {
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 """
             }
-            let here = "_ControlLocation.location\(try location(ofTurn: .init(process: 0, index: index)).ordinal)"
+            let here = try location(ofTurn: .init(process: 0, index: index))
             let position = "_model._swiftTLAPosition" + suffix + (binding.map { "[\(binder($0))]" } ?? "")
             let waitingKey = try processKey(binding, for: waiting.id)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
@@ -444,7 +441,7 @@ extension SwiftEmitter {
                 \(family)
                 guard address.service == \(String(reflecting: invocation.role)),
                       address.operation == \(operation),
-                      \(position) == \(positionOwner)._authoredPosition\(suffix)(\(here)), \(pending)
+                      \(position) == \(positionOwner)._authoredPosition\(suffix)(_ControlLocation.location\(here.ordinal)), \(pending)
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 let _received = try response.value(as: \(resultType).self)
                 \(decision.destination)

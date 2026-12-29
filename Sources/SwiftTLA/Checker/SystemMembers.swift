@@ -214,7 +214,7 @@ extension UnconfiguredSystemMemberMachine {
 /// A process binding that must execute on the holder to reach its members.
 @_documentation(visibility: internal)
 public typealias SystemWholeTurn<Spec: SystemSpecification> = (
-    binding: _BoundTurn<Spec.Action>, take: @Sendable (inout Spec.Model) throws -> Bool?
+    binding: _BoundTurn<Spec.Action>, take: @Sendable (inout Spec.Model, ServiceCalls?) throws -> Bool?
 )
 
 /// A configuration predicate of the holder itself. The checked declaration
@@ -374,14 +374,14 @@ extension SystemSpecification {
     public static func _said(_ model: inout Model) -> [TransitionEffectObservation] { [] }
     public static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { nil }
 
-    static func takeWholeTurn(_ turn: SystemWholeTurn<Self>, on model: inout Model) throws {
+    static func takeWholeTurn(_ turn: SystemWholeTurn<Self>, on model: inout Model, services: ServiceCalls? = nil) throws {
         let take = turn.take
         var result: Bool?
         if _AuthoredAssertions.live {
-            result = try take(&model)
+            result = try take(&model, services)
         } else {
             // Report the first failing assertion at its authored line, including during handler replay.
-            try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model) }
+            try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model, services) }
         }
         guard let moved = result else { throw SystemMachineError.memberMismatch }
         if !moved { throw Refusal(reason: "The process cannot take this turn") }

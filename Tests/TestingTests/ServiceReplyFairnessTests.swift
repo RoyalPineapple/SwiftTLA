@@ -144,14 +144,9 @@ struct ServiceReplyFairnessTests {
             let slot = index + 1
             let row = ChoiceReceipt(slot: slot, visit: slot, ordinal: slot, script: script)
             var cursor = try ConcreteReplay(start)
-            let app = ServiceCalls()
-            let accepted = try ServiceCalls.$current.withValue(app) {
-                try cursor.confirm(from: start.snapshot, action: call, target: start.snapshot,
-                                   ordinal: slot, choice: row, at: (slot, slot))
-            }
+            let accepted = try cursor.confirm(from: start.snapshot, action: call, target: start.snapshot,
+                                               ordinal: slot, choice: row, at: (slot, slot))
             #expect(accepted)
-            #expect(app.takeQuestions().isEmpty)
-            #expect(app.answersRead == 0)
             // Exchanging two otherwise indistinguishable edges must fail at the receipt boundary.
             var swapped = try ConcreteReplay(start)
             let other = 3 - slot

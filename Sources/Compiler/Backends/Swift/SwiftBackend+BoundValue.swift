@@ -7,12 +7,28 @@ extension SwiftBackend {
     /// value has one Swift conformance per receiver role in this module.
     static func boundValue(_ binding: Gate.Result.Binding, identity: String) throws -> String {
         try validateBoundInputs(binding)
+        let services: String
+        if binding.receivers.isEmpty {
+            services = "nil"
+        } else {
+            let (role, child) = try binding.boundReceiver
+            services = """
+                { _model, _calls in
+                    if let _bind = \(child)._bindServices {
+                        try _model._swiftTLAWith_\(role) { try _bind(&$0, _calls) }
+                    }
+                }
+                """
+        }
         return """
             \(identity)
             public typealias _Input = Interleaving.Action
             public typealias _Turn = SwiftTLA._OwnedTurn
             public typealias _Said = Swift.Never
 
+            public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+                \(services)
+            }
             public static var _hasLinkedMembers: Swift.Bool { false }
             public static func _initialValues(configuration: Configuration, checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
                 try _SwiftTLASystem._ownedInitialValues(configuration: configuration, checking: &checking)
@@ -30,10 +46,7 @@ extension SwiftBackend {
             public func _visitLinkedInputs(_ visit: (_Input) throws -> Void) throws {
                 try _SwiftTLASystem._inputs(self, visit)
             }
-            public mutating func _take(_ turn: _Turn) -> Swift.Bool {
-                SwiftTLA._stepInPlace { try _take(turn, includeStutters: false) } == true
-            }
-            public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool) throws -> Swift.Bool {
+            public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool, services _: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {
                 try _SwiftTLASystem._take(turn, on: &self, includeStutters: includeStutters)
             }
             public mutating func _apply(_ input: _Input, admitted: Swift.Bool) -> Swift.Bool {

@@ -97,6 +97,7 @@ package struct OperationEffects: Sendable {
         }
     }
 
+    package let destinations: Set<String>
     package let operations: [String: Ports]
     package let turns: [Turn: Ports]
     /// Action identity survives carrying even when the child owns a queue.
@@ -106,10 +107,14 @@ package struct OperationEffects: Sendable {
     package let hasMembers: Bool
 
     package init?(_ model: Model, outputs: FieldID?, routes: [MessageDestination: String],
-                  messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
+                  withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
                   roles members: [(String, OperationEffects?)] = [], own: Bool = true, pending: [Int: String] = [:]) {
         guard messages.count == model.actions.count else { return nil }
-        let empty = Dictionary(routes.values.map { ($0, 0) }, uniquingKeysWith: max)
+        // A linked sender with no incoming route still occupies a port in the
+        // typed declaration. Only a resolved absence proves zero demand.
+        let ports = withoutInbox.union(routes.values)
+        destinations = ports
+        let empty = Dictionary(uniqueKeysWithValues: ports.map { ($0, 0) })
         let rows = messages.enumerated().map { index, most in
             var links = empty
             for (destination, count) in most {

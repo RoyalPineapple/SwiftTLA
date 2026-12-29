@@ -1351,35 +1351,59 @@ package struct VisibleSymbols {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextModule")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextModule") {
-            _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextSymbol")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "nextSymbol") {
-            _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "nextSymbol") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location0
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "qualify")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
-            _turn = try SwiftTLA._authoredResult(_model.`qualify`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "insert")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
-            _turn = try SwiftTLA._authoredResult(_model.`insert`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`insert`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location4:
                 return steps
@@ -1430,7 +1454,7 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1716,69 +1740,8 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
-        case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-            return false
-        }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                return false
-            }
-            var _at = _ControlLocation.location3
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`insert`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
@@ -1789,7 +1752,7 @@ package struct VisibleSymbols {
         self.pairAtoms = []
         self.pairSymbols = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
+                                     committed: &_committed, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1802,10 +1765,80 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location0
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 3:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            return false
+        }
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        case 4:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`insert`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        default:
+            return false
+        }
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -1982,6 +2015,11 @@ package struct VisibleSymbols {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
     public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2016,14 +2054,9 @@ package struct VisibleSymbols {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2214,7 +2247,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("b0075ceb35660755cadd709e0084a969b33fbb702bae0873ed2ee92aa82a9ec2", _build, [])
+        return ("e75f22612095a131b890ebaef6f865b6ebb9c43e84fae3b9ee9d1dcb5911eb45", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2268,7 +2301,7 @@ extension VisibleSymbols.Configuration {
 extension VisibleSymbols.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension VisibleSymbols: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension VisibleSymbols: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

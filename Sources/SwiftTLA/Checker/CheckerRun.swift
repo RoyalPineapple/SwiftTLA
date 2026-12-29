@@ -947,7 +947,7 @@ extension CheckerRun {
             }
         }
 
-        var runs = checking.collectRuns ? RunEvidence<Machine>() : nil
+        var runs = checking.collectRuns ? RunEvidence<Machine>(retaining: retaining && checking.globalFreeze == nil) : nil
 
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
@@ -1052,16 +1052,18 @@ extension CheckerRun {
             return error
         }
 
-        func finishEvidence() throws -> CheckedGraph<Machine>? {
+        func finishEvidence(sharingActorRows: Bool = false) throws -> CheckedGraph<Machine>? {
             guard let writer = evidence.take() else { return nil }
             let question: ClaimID? = if case .temporalClaim(let claim)? = next { claim } else { nil }
             guard let records = discovery.take() else { throw ExplorationError.configurationMismatch }
-            return try writer.finish(engine, discovery: records.finish(), redirects: identityEvidence?.redirectedEdges ?? [], question: question)
+            return try writer.finish(engine, discovery: records.finish(), redirects: identityEvidence?.redirectedEdges ?? [],
+                                     question: question, sharingActorRows: sharingActorRows)
         }
 
         func settle(_ completion: MachineValidationSummary<Machine.Property>.Completion) throws -> Validation<Machine> {
             breadcrumbs?.site("finishing exploration")
-            let graph = try finishEvidence()
+            let graph = try finishEvidence(sharingActorRows: runs?.collecting == true && completion == .exhausted)
+            if let rows = graph?.actorRows { try runs?.attach(rows) }
             return (summary(completion), graph)
         }
         func constraintHolds(_ machine: Machine, initial: Bool, predecessor: Int?) throws -> Bool {
@@ -1070,7 +1072,7 @@ extension CheckerRun {
             if let predecessor { breadcrumbs?.source(predecessor) }
             let result = try machine.satisfiesStateConstraint()
             constraintTime.finish(started)
-            runs?.checked(machine, holds: result)
+            runs?.checked(machine, holds: result, initial: initial)
             if !result {
                 if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
             }
@@ -1231,6 +1233,7 @@ extension CheckerRun {
                                              on: parent ?? candidate, action: action, choice: choice)
                 }
                 edgeCount += 1
+                runs?.retained(edgeCount, redirect: redirected ? candidate : nil)
                 try emitEvent(.edge(source: predecessor, action: action, target: target))
             }
             let question = try engine.review(changed: changed, containsGoal: goals, permitted: permitted, frozen: {
@@ -1320,6 +1323,7 @@ extension CheckerRun {
                 let id = seen.insert(value, at: lookup)
                 seenInsertTime.finish(started)
                 try evidence?.admit(snapshot, id: id, predecessor: predecessor)
+                try runs?.admitted(candidate, as: id, initial: initial)
                 waiting.append(pending)
                 identityRepresentatives?.append(snapshot)
                 representativeIdentities?.append(value)
@@ -1363,12 +1367,12 @@ extension CheckerRun {
                 }
                 return (true, nil)
             }
-            let vertex = runs?.begin(pending.machine)
+            let vertex = runs?.begin(pending.machine, at: source)
             var stopped = false
             do {
                 try pending.visit { outcome in
                     let (proceed, permission) = try deliver(outcome)
-                    if let vertex { try runs?.observe(outcome, at: vertex, permitted: permission) }
+                    if let vertex { try runs?.observe(outcome, at: vertex, from: pending.machine, permitted: permission) }
                     stopped = !proceed
                     return proceed
                 }

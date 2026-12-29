@@ -387,6 +387,14 @@ struct FairLoopSearch {
     /// refuses a gateway that leaves out a request.
     typealias Services = TarjanSplitter.Services & GroupJudge.Services & Sendable
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        { _model, _calls in
+            try TarjanSplitter._bindServices?(&_model._splitter, _calls)
+            try GroupJudge._bindServices?(&_model._judge, _calls)
+        }
+    }
+
     public enum StepInput: Sendable {
         case search(graph: StateGraph, fairness: Fairness, within: StateSet, meeting: StateSet)
     }
@@ -685,43 +693,35 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairLoopSearch,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
-        case 1:
-        guard _model._swiftTLAPosition == FairLoopSearch._authoredPosition(.location0) else {
-            return false
-        }
-        var _at = _ControlLocation.location0
-        let _wasHolder = SwiftTLA._HeldKey<FairLoopSearch>(_model)
-        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`judgeNext`())
-            }) else {
-            return false
-        }
-        _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<FairLoopSearch>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
-            return false
-        }
-        _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_at)
-        return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairLoopSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == FairLoopSearch._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<FairLoopSearch>(_model)
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+
+        try SwiftTLA._authoredStep(_model.`judgeNext`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<FairLoopSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+            return false
+        }
+        return true
+        default:
+            return false
+        }
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -1356,9 +1356,6 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(TarjanSplitter.self) && SwiftTLA._holdsOwnedTurnState(GroupJudge.self)
-
-    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -1485,17 +1482,12 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 0:
-            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)
+            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)
         case 1:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
                 try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`splitter`, includeStutters: true)
@@ -1650,7 +1642,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("b3b7b471b3167835f8ef54e26f2b7dc392f851f8afcddc6e41fbefede8e3c48d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("e15a986268257c2a0051b5de947939fd1d79ae85ae3aae0fc642ad0e43c4f34b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

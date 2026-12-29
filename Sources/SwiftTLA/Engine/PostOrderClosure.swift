@@ -1223,27 +1223,45 @@ package struct PostOrderClosure {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
-            _turn = try SwiftTLA._authoredResult(_model.`walk`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "stoppedAtCycle")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
-            _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
-            _turn = try SwiftTLA._authoredResult(_model.`copy`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`copy`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
                 return steps
@@ -1294,7 +1312,7 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1590,56 +1608,8 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
-        case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-            return false
-        }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
@@ -1655,7 +1625,7 @@ package struct PostOrderClosure {
         self.edges = []
         self.cycle = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
+                                     committed: &_committed, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1668,10 +1638,67 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 3:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            return false
+        }
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`copy`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        default:
+            return false
+        }
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -1846,6 +1873,11 @@ package struct PostOrderClosure {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
     public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1880,14 +1912,9 @@ package struct PostOrderClosure {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2040,7 +2067,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("845682ca447d3534722766124d40a19157752edab8046c13fc2d4c61763a419b", _build, [])
+        return ("a8258769e366f37a482b2fb665e2f7c738c80fe5fa323a6366d2727710626616", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2068,7 +2095,7 @@ extension PostOrderClosure.Configuration {
 extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension PostOrderClosure: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension PostOrderClosure: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

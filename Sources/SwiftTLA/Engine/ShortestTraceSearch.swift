@@ -1452,43 +1452,73 @@ package struct ShortestTraceSearch {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
-            _turn = try SwiftTLA._authoredResult(_model.`admit`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`admit`()))
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "take")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
-            _turn = try SwiftTLA._authoredResult(_model.`take`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`take`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-            _turn = try SwiftTLA._authoredResult(_model.`scan`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location1
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startTrace")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "startTrace") {
-            _turn = try SwiftTLA._authoredResult(_model.`startTrace`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "startTrace") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`startTrace`()))
         }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location4
+        } else {
+            _to = _ControlLocation.location5
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location4:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendTrace")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "extendTrace") {
-            _turn = try SwiftTLA._authoredResult(_model.`extendTrace`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "extendTrace") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`extendTrace`()))
         }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location4
+        } else {
+            _to = _ControlLocation.location5
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location5:
                 return steps
@@ -1539,7 +1569,7 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1943,82 +1973,8 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ShortestTraceSearch,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
-        case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-            return false
-        }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`admit`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-        return true
-        case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                return false
-            }
-            var _at = _ControlLocation.location3
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startTrace`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        case 5:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location4) else {
-                return false
-            }
-            var _at = _ControlLocation.location4
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendTrace`())
-            }) else {
-            return false
-        }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
@@ -2031,7 +1987,7 @@ package struct ShortestTraceSearch {
         self.trace = []
         self.traceEdges = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
+                                     committed: &_committed, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -2044,10 +2000,102 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ShortestTraceSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`admit`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`take`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 3:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            return false
+        }
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        case 4:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startTrace`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location4
+        } else {
+            _to = _ControlLocation.location5
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 5:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location4) else {
+            return false
+        }
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`extendTrace`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location4
+        } else {
+            _to = _ControlLocation.location5
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location4, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        default:
+            return false
+        }
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -2275,6 +2323,11 @@ package struct ShortestTraceSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
     public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2309,14 +2362,9 @@ package struct ShortestTraceSearch {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2491,7 +2539,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("5ce4de64f6ec6f4962c48345227890364b4a0373c7fd838e879b41f027f768be", _build, [])
+        return ("c8f11baccef71db3b8a16a2c23e47caf28d2ceb91c95d5c3003d6bc3e0962d9b", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2510,7 +2558,7 @@ extension ShortestTraceSearch.Configuration {
 extension ShortestTraceSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ShortestTraceSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension ShortestTraceSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

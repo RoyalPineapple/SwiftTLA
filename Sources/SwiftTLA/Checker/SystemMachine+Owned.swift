@@ -22,9 +22,6 @@ extension SystemMachine {
     static func ownedStarts(configuration: Spec.Configuration, pools: MemberIDPools,
                             checking: inout _FixedConfiguration?) throws -> [Self]? {
         guard !Spec._hasLinkedMembers else { return nil }
-        guard let author = Spec.Model.self as? any _LinkedComposable.Type, author._holdsTurnState else {
-            throw SystemMachineError.memberMismatch
-        }
         let starts = try Spec._ownedInitialValues(configuration: configuration, checking: &checking)
         let carried = SystemConfiguration(value: configuration, pools: pools)
         return try starts.map { start in
@@ -57,9 +54,7 @@ extension SystemMachine {
 extension SystemMemberMachine where SystemModel == Self {
     public func _systemModel() throws -> Self { self }
     public func _systemStored(_ model: Self) throws -> Self { model }
-}
 
-extension SystemMemberMachine where Self: _HeldMachine, SystemModel == Self {
     // Leaf values already carry their process controls. The emitter supplies the
     // witnesses that additionally capture or drain a step's ordered outputs.
     public static func _ownedProjection(_ model: Self) throws -> Self { model }

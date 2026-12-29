@@ -13,6 +13,10 @@ public protocol _LinkedModel: Sendable {
     /// One thing a step emits: an output, a send on a link, an awaited request, or an answer to one.
     associatedtype _Said: Sendable
 
+    /// Connect synchronous services on the running value. Passing nil restores
+    /// its checked answers before a snapshot leaves the run.
+    static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { get }
+
     /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
     static var _fixedTurns: [_Turn]? { get }
     /// The value's turns now, in reading order. They can differ from state to state (a holder of copies has the turns
@@ -20,20 +24,15 @@ public protocol _LinkedModel: Sendable {
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E)
     /// The width includes an empty family site. All its bindings share its position.
     func _turnSites<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) -> Int
-    /// False when a descendant needs an extra program counter or a procedure
-    /// frame that only its machine carries. Decide this before accepting an input.
-    static var _holdsTurnState: Bool { get }
     /// Admission checks each destination against its bound demand before running the operation.
     static func _sends(_ turn: _Turn) -> LinkSlots
     static func _sends(_ input: _Input) -> LinkSlots
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
     var _said: [_Said] { get set }
-    /// Takes `turn` in place. False: the turn can't run (the process is elsewhere, or `#when` refused before any
-    /// write), and nothing was written, `_said` included.
-    mutating func _take(_ turn: _Turn) -> Bool
-    /// Checking retains a legal silent self-loop as an outcome of its binding.
-    mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool
+    /// One dispatch for checking and application turns. Checking includes legal
+    /// silent occurrences. Only the running root receives a gateway capability.
+    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?) throws -> Bool
     /// The actor has checked the domain on this same state before entering the run.
     mutating func _apply(_ input: _Input, admitted: Bool) -> Bool
     /// Whether a silent turn left every stored field, including nested members, unchanged.
@@ -47,10 +46,13 @@ extension _LinkedModel {
     @_documentation(visibility: internal)
     public static var _fixedTurns: [_Turn]? { nil }
 
-    @inlinable public static var _holdsTurnState: Bool { true }
+    public mutating func _take(_ turn: _Turn) -> Bool {
+        _stepInPlace { try _take(turn, includeStutters: false, services: nil) } == true
+    }
 
-    /// Linked-only and hand-written conformances have no separate outcome filter.
-    public mutating func _take(_ turn: _Turn, includeStutters _: Bool) -> Bool { _take(turn) }
+    public mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
+        try _take(turn, includeStutters: includeStutters, services: nil)
+    }
 
     public mutating func _apply(_ input: _Input) -> Bool { _apply(input, admitted: false) }
 
@@ -74,11 +76,6 @@ extension _LinkedModel {
         _turns { turns.append($0) }
         return turns
     }
-}
-
-extension _LinkedModel {
-    /// A model without a field walk cannot establish that an enabled turn stutters.
-    public func _sameTurnState(as _: Self) -> Bool { false }
 }
 
 extension _LinkedModel where Self: _HeldFields {

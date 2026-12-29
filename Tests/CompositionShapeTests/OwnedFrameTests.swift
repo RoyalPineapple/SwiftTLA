@@ -29,6 +29,22 @@ struct FamilyCounterProjectionTests {
 }
 
 struct OwnedFrameTests {
+    @Test func aPassiveMemberAddsNoSitesBeforeTheSavedProcedure() throws {
+        var model = try StampedReader.Interleaving.makeMachine()._systemModel()
+        let turns = model._turnList
+        #expect(model.stamp._turnList.isEmpty)
+        #expect(turns.map(\.number) == [1, 2, 3])
+        #expect(turns.map { StampedReader._linkedName($0) } == ["reader_sample", "reader_write", "reader_record"])
+        for turn in turns {
+            let ran = try model._take(turn, includeStutters: true)
+            try #require(ran)
+            #expect(model.stamp.version == 7)
+        }
+        #expect(model.reader.value == 9)
+        #expect(model.reader.observed == 2)
+        #expect(model._finished)
+    }
+
     @Test func procedureActionsUseTheCompiledCaseAndKeepTheExportedLabel() {
         let turns = OwnedFrameReader()._turnList
         #expect(turns.compactMap { OwnedFrameReader._ownedAction($0) } == [.sample, .procedure_replace_write, .record])
@@ -74,7 +90,6 @@ struct OwnedFrameTests {
     }
 
     @Test func aProcedureKeepsItsArgumentAcrossAnOwnedTurn() throws {
-        #expect(OwnedFrameHolder._holdsTurnState)
         var machine = try OwnedFrameHolder.Interleaving.makeMachine()
         let start = try machine._systemModel()
         try machine.send(.acknowledge)
@@ -157,7 +172,7 @@ struct OwnedFrameTests {
         }
         let start = try projection(reader)
         #expect(start.value(for: stack) == .tuple([]))
-        let entered = try OwnedFrameCounter._authoredTurn(1, on: &reader)
+        let entered = try OwnedFrameCounter._heldTake(1, on: &reader)
         try #require(entered == true)
         let waiting = try projection(reader)
         guard case .tuple(let frames)? = waiting.value(for: stack) else {
@@ -177,11 +192,11 @@ struct OwnedFrameTests {
         let applied = reader._apply(.setOffset(offset: 1))
         try #require(applied)
         #expect(try projection(reader).value(for: stack) == waiting.value(for: stack))
-        let wrote = try OwnedFrameCounter._authoredTurn(2, on: &reader)
+        let wrote = try OwnedFrameCounter._heldTake(2, on: &reader)
         try #require(wrote == true)
         #expect(reader.recorded == 8)
         #expect(try projection(reader).value(for: stack) == .tuple([]))
-        let recorded = try OwnedFrameCounter._authoredTurn(3, on: &reader)
+        let recorded = try OwnedFrameCounter._heldTake(3, on: &reader)
         try #require(recorded == true)
         #expect(reader.recorded == 9)
     }

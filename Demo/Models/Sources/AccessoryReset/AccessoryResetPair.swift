@@ -13,7 +13,7 @@ import SwiftTLAMacros
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
-          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
+          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
 macro PortModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")

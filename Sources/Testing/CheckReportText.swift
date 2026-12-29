@@ -23,7 +23,9 @@ enum CheckReportText {
                 if !role.dependencies.isEmpty { scope += " · using " + list(role.dependencies) }
                 if !role.producers.isEmpty { scope += " · from " + list(role.producers) }
                 if let handler = role.handler { scope += " · to " + handler }
-                scope += " · capacity \(role.capacity)"
+                scope += role.capacity == role.outboxCapacity
+                    ? " · capacity \(role.capacity)"
+                    : " · inbox \(role.capacity), outbox \(role.outboxCapacity)"
                 if let reason = role.fallback { return "\(scope) · concrete (\(reason))" }
                 let cached = role.reduction?.loaded == true ? ", loaded from cache" : ""
                 return "\(scope) · \(role.classes) validated classes\(cached)"

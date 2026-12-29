@@ -27,10 +27,8 @@ package enum WiredSystemSyntax {
             /// Whether the member is a `@Linked`: it runs on its own, and a wire touching it is in flight. A `@Owned` runs
             /// inside the run of the input that caused its steps.
             package let isLinked: Bool
-            /// For a `@Linked` member, the number of messages each of its two queues holds: its inbox (what the model
-            /// sends through the door) and its outbox (its outputs on their way to the `@Outputs` method). The
-            /// `@Linked(capacity:)` literal, or 1. An `@Owned` member has no queue: 1, unused.
-            package let capacity: Int
+            /// Only a physical linked endpoint creates queues. Required links inherit both widths.
+            package var widths = Gate.LinkWidths()
             /// Whether the member is a dictionary of copies of the model, `[MemberID<Device>: Device]`, keyed by ids
             /// the app makes.
             package var isCopies = false
@@ -644,7 +642,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "Use @Owned private(set) var \(name): \(supplied.trimmedDescription).", source: variable)
             }
             return .init(handle: name, typeName: supplied.trimmedDescription, site: Syntax(variable), configuration: nil,
-                         isLinked: false, capacity: 1, supplied: true)
+                         isLinked: false, supplied: true)
         }
         // The member's type is the type its initial value is built with. Swift checks that the type is a model.
         if built != nil, binding.initializer != nil {
@@ -656,7 +654,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "Set capacity at the @Linked constructor, not on a required link.", source: variable)
             }
             return .init(handle: name, typeName: type.trimmedDescription, site: Syntax(variable), configuration: nil,
-                         isLinked: true, capacity: 1, requiresLink: true)
+                         isLinked: true, requiresLink: true)
         }
         guard let call = built ?? binding.initializer?.value.as(FunctionCallExprSyntax.self),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -712,7 +710,7 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isLinked: role.isLinked, capacity: role.capacity,
+            isLinked: role.isLinked, widths: role.bound ?? .init(),
             bindings: links)
     }
 
@@ -730,7 +728,7 @@ package enum WiredSystemSyntax {
                 source: variable)
         }
         var member = System.Member(handle: name, typeName: model, site: Syntax(variable), configuration: nil,
-            isLinked: role.isLinked, capacity: role.capacity)
+            isLinked: role.isLinked, widths: role.bound ?? .init())
         member.isCopies = true
         return member
     }

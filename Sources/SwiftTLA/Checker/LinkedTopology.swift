@@ -34,18 +34,20 @@ public struct SystemLink: Equatable, Sendable {
     var handler: String?
     var dropped: Set<String>
     var capacity: Int
+    var outboxCapacity: Int
     var returns: Bool
     /// Complete formal inputs for this physical service, or nil if any producer is unresolved.
     var operations: _Operations?
 
     public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int,
-                returns: Bool = false, operations: Set<String>? = nil) {
+                outboxCapacity: Int? = nil, returns: Bool = false, operations: Set<String>? = nil) {
         self.role = role
         self.producers = producers
         self.receives = receives
         self.handler = handler
         self.dropped = dropped
         self.capacity = capacity
+        self.outboxCapacity = outboxCapacity ?? capacity
         self.returns = returns
         self.operations = operations
     }
@@ -80,7 +82,8 @@ extension SystemMachine {
             let wires = declared.filter { $0.linkedMember == index }
             let inputs = wires.filter { $0.carried != nil }
             let replies = wires.filter { $0.carried == nil }
-            guard wires.allSatisfy({ $0.capacity == route.capacity }),
+            guard inputs.allSatisfy({ $0.capacity == route.capacity }),
+                  replies.allSatisfy({ $0.capacity == route.outboxCapacity }),
                   inputs.count == (route.receives ? 1 : 0),
                   inputs.allSatisfy({ $0.sender == members.count && $0.carried == LinkedDoorSend.effectName(route.role) }),
                   replies.count == (route.handler == nil && !route.returns ? 0 : 1),

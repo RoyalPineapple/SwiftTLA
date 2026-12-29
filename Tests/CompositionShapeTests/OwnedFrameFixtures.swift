@@ -104,3 +104,14 @@ struct EmbeddedFrameHolder {
     private(set) var accepted = false
     @Action mutating func acknowledge() { accepted = true }
 }
+
+@TLAModel
+struct PassiveStamp {
+    private(set) var version = 7
+}
+
+@TLAModel
+struct StampedReader {
+    @Owned private(set) var stamp = PassiveStamp()
+    @Owned private(set) var reader = OwnedFrameReader()
+}

@@ -19,18 +19,18 @@
 // leaves the claim undecided.
 
 /// What the check of "every input leads to idle" found.
-@_documentation(visibility: internal)
-public enum _SettleVerdict<Machine: LiveMachine> {
+package enum _SettleVerdict<Machine: LiveMachine> {
+    package typealias Path = [(action: Machine.Action?, machine: Machine, receipt: TurnReceipt?)]
     /// Every run stops. `longestRun` is the most inside steps any run takes after its input, or after the start.
     case settles(longestRun: Int)
     /// From the start, the steps of `path` (its first entry a starting state, with no action) reach a state from which
     /// the inside steps after `cycleStart` repeat for ever: the last entry is the state at `cycleStart` again. An
     /// action is nil for a starting state; an inside step names the action the checker gives the same step, or nil
     /// when it has none.
-    case runsForever(path: [(action: Machine.Action?, machine: Machine)], cycleStart: Int)
+    case runsForever(path: Path, cycleStart: Int)
     /// Every run stops, but from the last state of `path` one run can take `steps` inside steps: more than the guard
     /// a running application's model stops at (`SystemScheduling.maximumInsideSteps`), `guard`.
-    case runsPastGuard(path: [(action: Machine.Action?, machine: Machine)], steps: Int, guard: Int)
+    case runsPastGuard(path: Path, steps: Int, guard: Int)
     /// The running model reaches more than `maximumStates` states, so the check did not finish.
     case stateLimitReached
     /// The check cannot decide: the inside steps have a cycle that the round robin leaves, so there is no bound to
@@ -44,14 +44,14 @@ public enum _SettleVerdict<Machine: LiveMachine> {
 extension LiveMachine {
     /// Checks that every run of the model stops, from each of `starts`. Linked members' inside steps count as the
     /// model's: their actors would run for ever too.
-    @_documentation(visibility: internal)
-    public static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
+    package static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
         var evidence = RunEvidence<Self>()
         return try _checkSettling(from: starts, maximumStates: maximumStates, evidence: &evidence)
     }
 
     package static func _checkSettling(from starts: [Self], maximumStates: Int,
                                        evidence: inout RunEvidence<Self>) throws -> _SettleVerdict<Self> {
+        guard !evidence.incomplete else { return .noBound }
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
         guard try declaresInput(starts, evidence: evidence) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
@@ -86,8 +86,8 @@ extension LiveMachine {
 struct SettlingGraph<Machine: LiveMachine> {
     let graph: StateGraph
     let evidence: RunEvidence<Machine>
-    let sources: [Int]
-    let slots: [Int]
+    /// Renumbering is required only when the actor's discovery scope differs.
+    let selection: (sources: [Int], slots: [Int])?
     let turns: [Int]
     let discovery: Discovery
     let counts: [Int]
@@ -98,8 +98,7 @@ struct SettlingGraph<Machine: LiveMachine> {
     /// every reached state (a point where the app stops sending), with each turn weakly fair, as the run's round robin
     /// keeps it. The checker's own liveness search decides it and builds the cycle.
     func verdict() throws -> _SettleVerdict<Machine> {
-        guard counts.count == graph.count, sources.count == graph.count, slots.count == graph.targets.count,
-              turns.count == slots.count else { throw SettleCheckError.noWitness }
+        guard counts.count == graph.count, turns.count == graph.targets.count else { throw SettleCheckError.noWitness }
         let keeping = InsideRun.inside(turns)
         // A finite longest run also proves eventual idleness, with or without
         // fairness. Only a physical cycle needs the fair-behavior reduction.
@@ -111,7 +110,7 @@ struct SettlingGraph<Machine: LiveMachine> {
         case .longest(let steps, _):
             return leavesScope ? .noBound : .settles(longestRun: steps)
         }
-        let states = Array(sources.indices)
+        let states = Array(0..<graph.count)
         let obligations = InsideRun.obligations(graph: graph, keeping: keeping, counts: counts, turns: turnCount)
         let idle = InsideRun.idle(graph: graph, keeping: keeping)
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
@@ -142,28 +141,32 @@ struct SettlingGraph<Machine: LiveMachine> {
             edge: { EngineGraphs.connects($1, from: $0 + 1, to: $2 + 1, in: graph) })
     }
 
-    private func steps(_ trace: Trace) throws -> [(action: Machine.Action?, machine: Machine)] {
+    private func steps(_ trace: Trace) throws -> _SettleVerdict<Machine>.Path {
         let path = trace.path + trace.loop
         guard let first = trace.path.first, graph.initial.contains(first), path.count == trace.edges.count + 1,
               trace.loop.isEmpty || trace.loop.last == trace.path.last else { throw SettleCheckError.noWitness }
         return try path.enumerated().map { index, id in
-            guard id > 0, id <= sources.count else { throw SettleCheckError.noWitness }
-            let raw = sources[id - 1]
-            let state = evidence.sources[raw].machine
-            guard index > 0 else { return (nil, state) }
+            guard id > 0, id <= graph.count else { throw SettleCheckError.noWitness }
+            let raw = selection?.sources[id - 1] ?? id - 1
+            let state = evidence.machine(at: raw)
+            guard index > 0 else { return (nil, state, nil) }
             let slot = trace.edges[index - 1]
             if slot == 0 {
                 guard path[index - 1] == id,
                       EngineGraphs.implicitStep(at: index - 1, pathCount: trace.path.count, loopCount: trace.loop.count)
                 else { throw SettleCheckError.noWitness }
-                return (nil, state)
+                return (nil, state, nil)
             }
             let from = path[index - 1]
             guard EngineGraphs.connects(slot, from: from, to: id, in: graph) else { throw SettleCheckError.noWitness }
-            let position = slots[slot - 1]
-            guard evidence.sources[sources[from - 1]].turns.contains(position),
-                  evidence.turns[position].target == raw else { throw SettleCheckError.noWitness }
-            return (evidence.turns[position].action, state)
+            if let selection {
+                let position = selection.slots[slot - 1]
+                guard evidence.sources[selection.sources[from - 1]].turns.contains(position),
+                      let move = evidence.move(at: position), move.target == raw else { throw SettleCheckError.noWitness }
+                return (move.action, state, evidence.receipt(at: position))
+            }
+            guard let rows = evidence.rows, turns[slot - 1] != -2 else { throw SettleCheckError.noWitness }
+            return (rows.actions[slot - 1], state, rows.receipts[slot])
         }
     }
 }

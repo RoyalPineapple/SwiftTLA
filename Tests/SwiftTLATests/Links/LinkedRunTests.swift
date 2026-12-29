@@ -34,6 +34,13 @@ struct LinkedRunTests {
             return true
         }
         #expect(rejected == 1)
+        let models = hub.snapshot.models
+        let plan = hub.shape(for: models.members)
+        let head = try #require(plan.wires.firstIndex { $0.delivery == receive })
+        var observed: [Int: Hub.Front] = [:]
+        let idle = try hub.idle(models, on: plan) { observed[$0] = $1 }
+        #expect(!idle && observed[head] == .noRoom)
+        #expect(try !hub.refusesAFront(from: models, on: plan, checked: observed))
         #expect(try hub.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0).isEmpty)
         #expect(hub.snapshot == blocked)
         try hub.step(publish)

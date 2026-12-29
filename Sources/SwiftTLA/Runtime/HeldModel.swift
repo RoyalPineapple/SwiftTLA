@@ -3,20 +3,27 @@
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
-    loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
+    services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Author._Said], Machine) throws -> Void
 ) throws {
-    func kept(_ model: Author) throws -> Machine { try unmoved?(model) ?? store(model) }
+    let bind = services?.gateway == nil ? nil : Author._bindServices
+    func publish(_ value: Author, moved: Bool) throws -> Machine {
+        var model = value
+        try bind?(&model, nil)
+        if !moved, let unmoved { return try unmoved(model) }
+        return try store(model)
+    }
     var run = _ModelRun(model: loaded)
-    if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
-        machine = try kept(run.model)
+    if Machine.self is any ServiceMachine.Type, services == nil, ChoicePicker.current != nil {
+        machine = try publish(run.model, moved: false)
         throw ServiceWithoutGateway(call: "\(Author.self)")
     }
     do {
+        try bind?(&run.model, services)
         try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep, guarded: guarded,
-                    committed: &committed, store: store, unmoved: kept, deliver: deliver)
+                    committed: &committed, services: services, store: publish, deliver: deliver)
     } catch {
-        if !run.stored { machine = try run.moved ? store(run.model) : kept(run.model) }
+        if !run.stored { machine = try publish(run.model, moved: run.moved) }
         throw error
     }
 }
@@ -31,14 +38,13 @@ struct _ModelRun<Model: _LinkedModel> {
     /// Whether the run has taken a step.
     var moved = false
 
-    /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
-    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
-    /// something or the stored state differs.
-    func isQuiet(_ turns: [Model._Turn], taking take: (inout Model, Model._Turn) throws -> Bool = {
+    /// Judge the settled root after routing. A child can move and have its
+    /// output consumed without changing the enclosing model. Reading a
+    /// service reply still counts even when the value is unchanged.
+    func isQuiet(_ turns: [Model._Turn], services: ServiceCalls? = nil, taking take: (inout Model, Model._Turn) throws -> Bool = {
         try $0._take($1, includeStutters: false)
     }) throws -> Bool {
         // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
-        let services = ServiceCalls.current
         services?.reading(0)
         for turn in turns {
             let moves = try firstBinding {
@@ -54,7 +60,7 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 
     mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
-                                            store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
+                                            services: ServiceCalls?, store: (Model, Bool) throws -> Machine,
                                             deliver: ([Model._Said], Machine) throws -> Void) throws {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
@@ -72,22 +78,24 @@ struct _ModelRun<Model: _LinkedModel> {
                 return ran
             }
         }
-        let accepted = try drive(guarded: guarded, committed: &committed, apply: apply, publish: { model in
+        let accepted = try drive(guarded: guarded, committed: &committed, services: services, apply: apply, take: {
+            try $0._take($1, includeStutters: false, services: services)
+        }, publish: { model in
             let said = !model._said.isEmpty
-            let after = said || everyStep ? try store(model) : nil
+            let after = said || everyStep ? try store(model, true) : nil
             last = said ? after : nil
             let outputs = model._said
             model._said.removeAll(keepingCapacity: true)
             if let after { try deliver(outputs, after) }
         }, settle: { model, moved in
-            machine = try last ?? (moved ? store(model) : unmoved(model))
+            machine = try last ?? store(model, moved)
         })
         guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
     /// Only the quietness probe compares states, and only after a silent turn could have moved.
-    mutating func drive(guarded: Bool, committed: inout Int,
+    mutating func drive(guarded: Bool, committed: inout Int, services: ServiceCalls? = nil,
                         apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
@@ -123,12 +131,11 @@ struct _ModelRun<Model: _LinkedModel> {
             return ran
         }
         // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
-        // so itself: `_take` is false for it, in place (`_authoredTurn` compares what it wrote) and on a copy (which
+        // so itself: `_take` is false for it, in place (`_heldTake` compares what it wrote) and on a copy (which
         // keeps only the outcomes that move). So `taken` counts steps, and at the guard the run stops only when a turn
         // could still move.
         // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
         // taking it uses the reply up: its process asks again (`MachineRun.moves`).
-        let services = ServiceCalls.current
         func turn(_ position: Int) throws -> Bool {
             guard let services else { return try taking { try roster.take(position, on: &$0, using: take) } }
             services.reading(position)
@@ -141,7 +148,7 @@ struct _ModelRun<Model: _LinkedModel> {
             if demand == .offer || demand == .retry {
                 guard let apply else { throw ExplorationError.configurationMismatch }
                 if demand == .offer, roster.count != 0,
-                   try !isQuiet(roster.turns.filter(Model._holdsActions), taking: take) {
+                   try !isQuiet(roster.turns.filter(Model._holdsActions), services: services, taking: take) {
                     let possible = try firstBinding {
                         var trial = model
                         return try apply(&trial)
@@ -151,7 +158,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 guard try taking(apply) else { return .quiet }
             } else {
                 if execution.committed == execution.stepLimit {
-                    if try isQuiet(roster.turns, taking: take) { return .quiet }
+                    if try isQuiet(roster.turns, services: services, taking: take) { return .quiet }
                     try settled()
                     throw MachineRunError.stillRunning(steps: execution.committed)
                 }

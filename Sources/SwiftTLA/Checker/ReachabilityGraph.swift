@@ -510,7 +510,15 @@ public enum NativeCheckResult<Machine: StateMachine>: Sendable {
 package final class CheckedGraph<Machine: StateMachine> {
     private let evidence: CheckedEvidence<Machine>
 
-    fileprivate init(_ evidence: consuming CheckedEvidence<Machine>) {
+    let actorRows: RunEvidence<Machine>.Rows?
+
+    fileprivate init(_ evidence: consuming CheckedEvidence<Machine>, sharingActorRows: Bool) throws {
+        if sharingActorRows {
+            actorRows = try .init(graph: evidence.topology, discovery: evidence.discovery, values: evidence.snapshots,
+                                  ids: evidence.indexedStates(), actions: evidence.actions, receipts: evidence.turnReceipts)
+        } else {
+            actorRows = nil
+        }
         self.evidence = evidence
     }
 
@@ -595,7 +603,8 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         }
     }
 
-    consuming func finish(_ engine: borrowing CheckerRun, discovery: Discovery, redirects: Set<Int>, question: ClaimID?) throws -> CheckedGraph<Machine> {
+    consuming func finish(_ engine: borrowing CheckerRun, discovery: Discovery, redirects: Set<Int>,
+                          question: ClaimID?, sharingActorRows: Bool) throws -> CheckedGraph<Machine> {
         if rows != nil { try seal(complete: false) }
         let graph = topology
         guard columns.redirects.count == redirects.count, redirects.allSatisfy({ columns.redirects[$0] != nil }),
@@ -624,7 +633,16 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             continuation = (copy engine, question)
         }
         self.discovery = discovery
-        return CheckedGraph(self)
+        return try CheckedGraph(self, sharingActorRows: sharingActorRows)
+    }
+
+    fileprivate func indexedStates() throws -> [Machine.Identity: Int] {
+        var index: [Machine.Identity: Int] = [:]
+        index.reserveCapacity(snapshots.count)
+        for (number, state) in snapshots.enumerated() {
+            guard index.updateValue(number, forKey: state) == nil else { throw ExplorationError.configurationMismatch }
+        }
+        return index
     }
 
     fileprivate var snapshots: [Machine.Identity] { columns.states }
@@ -1194,12 +1212,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         self.machine = machine
         let snapshots = capture.facts.snapshots
         self.snapshots = snapshots
-        var index: [Machine.Identity: Int] = [:]
-        index.reserveCapacity(snapshots.count)
-        for (number, state) in snapshots.enumerated() {
-            guard index.updateValue(number, forKey: state) == nil else { throw ExplorationError.configurationMismatch }
-        }
-        ids = index
+        ids = try capture.actorRows?.ids ?? capture.facts.indexedStates()
         topology = capture.facts.topology
         actions = capture.facts.actions
         redirects = identityEvidence?.redirectedEdges ?? []

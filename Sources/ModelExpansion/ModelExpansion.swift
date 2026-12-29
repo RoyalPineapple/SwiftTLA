@@ -492,6 +492,46 @@ extension ModelExpansion {
         return ["private static func _swiftTLAMembersMakeNoServiceCalls() {\n\(raw: calls)}"]
     }
 
+    /// Bind only the actual owned values. Avoid their modifying accessors,
+    /// which would deliver outputs during setup or publication.
+    private static func serviceBinding(in host: StructDeclSyntax, owning roles: [WiredSystemSyntax.System.Member]) -> String {
+        var body: [String] = []
+        let properties = Gate.ServiceProperty.all(in: host)
+        if !properties.isEmpty {
+            body.append("""
+                if let _calls {
+                    guard let _gateway = _calls.gateway(as: (any Services).self) else {
+                        throw SwiftTLA.SystemMachineError.memberMismatch
+                    }
+                    \(properties.map { "_model._swiftTLAGateway_\($0.name) = _gateway" }.joined(separator: "\n"))
+                } else {
+                    \(properties.map { "_model._swiftTLAGateway_\($0.name) = _SwiftTLAChoices_\($0.name)()" }.joined(separator: "\n"))
+                }
+                """)
+        }
+        for role in roles where !role.isLinked {
+            let value = "_model._" + role.handle
+            if role.isCopies {
+                body.append("""
+                    if let _bind = \(role.typeName)._bindServices {
+                        for _position in \(value).indices {
+                            try _bind(&\(value).values[_position], _calls)
+                        }
+                    }
+                    """)
+            } else {
+                body.append("try \(role.typeName)._bindServices?(&\(value), _calls)")
+            }
+        }
+        let bind = body.isEmpty ? "nil" : "{ _model, _calls in\n\(body.joined(separator: "\n"))\n}"
+        return """
+            @_documentation(visibility: internal)
+            public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+                \(bind)
+            }
+            """
+    }
+
     /// The services a model with members asks: its own `@Service` properties' protocols and each member's `Services`.
     /// The app's one gateway conforms to it, and every member's requests go to that gateway.
     private static func services(of host: StructDeclSyntax, system: WiredSystemSyntax.System) -> [DeclSyntax] {
@@ -504,7 +544,7 @@ extension ModelExpansion {
             /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
             /// refuses a gateway that leaves out a request.
             \(raw: access)typealias Services = \(raw: (needs + ["Sendable"]).joined(separator: " & "))
-            """]
+            """, DeclSyntax(stringLiteral: serviceBinding(in: host, owning: system.members))]
     }
 
     private static func outputSites(_ system: WiredSystemSyntax.System, in context: any MacroExpansionContext) -> [String: String] {
@@ -912,7 +952,6 @@ extension ModelExpansion {
             if !configured { roles.append("SwiftTLA.UnconfiguredSystemMemberMachine") }
             roles.append("SwiftTLA.SystemMemberModel")
             roles.append("SwiftTLA._HeldFields")
-            if checked.loadsFromStruct { roles.append("SwiftTLA._HeldMachine") }
         }
         return [try ExtensionDeclSyntax("extension \(type): \(raw: roles.joined(separator: ", ")) {}")] + extensions
     }
@@ -949,6 +988,7 @@ extension ModelExpansion {
         let site = families ? "_turn.site" : "_turn"
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        let hasActions = !formal.actions.isEmpty || !compiled.surface.actionCases.isEmpty
         let inputSends = says && !inputs.isEmpty ? """
             if let _request = Self._stepInput(_input) {
                 return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
@@ -978,6 +1018,7 @@ extension ModelExpansion {
         if says, !model.memberBlock.members.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == "Output" }) {
             members.append("public typealias Output = _Said")
         }
+        if let host = model.as(StructDeclSyntax.self) { members.append(serviceBinding(in: host, owning: [])) }
         if says { members.append(try capacity.plan(inputs.map { $0.name.unescapedSwift })) }
         members += [
             "public typealias _Input = Action",
@@ -999,25 +1040,21 @@ extension ModelExpansion {
             """
             public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
                 \(inputSends)
-                return SwiftTLA.LinkSlots([0])
+                \(hasActions ? "return SwiftTLA.LinkSlots([0])" : "")
             }
             """,
             """
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                SwiftTLA._stepInPlace { try _take(_turn, includeStutters: false) } == true
-            }
-            """,
-            """
-            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag)) throws -> \(flag) {
-                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag),
+                                       services _services: SwiftTLA.ServiceCalls?) throws -> \(flag) {
+                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
             }
             """,
             projection,
-            """
+            hasActions ? """
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
                 (try? Self._systemFormalCall(for: _input).name) ?? "\\(_input)"
             }
-            """,
+            """ : "public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {}",
             families ? "public static func _ownedAction(_ _turn: _Turn) -> Action? { _turn.action }" : """
             public static func _ownedAction(_ _turn: _Turn) -> Action? {
                 switch _turn {

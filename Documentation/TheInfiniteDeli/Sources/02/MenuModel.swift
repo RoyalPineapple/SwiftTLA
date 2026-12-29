@@ -6,7 +6,7 @@ import SwiftTLA
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
-          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
+          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
 macro TLAModel(outputs: Any.Type? = nil) = #externalMacro(module: "MenuPlugin", type: "MenuPlugin.ModelMacro")

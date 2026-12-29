@@ -241,6 +241,7 @@ struct OwnedReadinessReuseTests {
 /// Log actual turn entries on the generated tree. Setup supplies its fields.
 /// The checked run has no further inputs. The log stays outside state identity.
 private struct CountedTree: _LinkedComposable {
+    static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { nil }
     static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {
         try ReadinessTree._heldFields(left.tree, right.tree, into: &visitor)
         try visitor.setting(left.excluded, right.excluded)
@@ -282,19 +283,15 @@ private struct CountedTree: _LinkedComposable {
     static func _ownedAction(_ turn: _Turn) -> Int? { turn.number }
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try tree._turns(visit) }
     mutating func _observeOwned(_ enabled: _OwnedReadiness) { tree._observeOwned(enabled) }
-    mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
+    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?) throws -> Bool {
         calls.withLock { $0.append(turn.number) }
-        let accepted = try tree._take(turn, includeStutters: includeStutters)
+        let accepted = try tree._take(turn, includeStutters: includeStutters, services: services)
         if accepted {
             witness.withLock { value in
                 if value == nil { value = recordedChoice(inside: turn.number) }
             }
         }
         return accepted
-    }
-    mutating func _take(_ turn: _Turn) -> Bool {
-        calls.withLock { $0.append(turn.number) }
-        return tree._take(turn)
     }
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }

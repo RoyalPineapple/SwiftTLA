@@ -221,8 +221,6 @@ package struct SpecTypeHeader {
     package let effects: String?
     /// The protocols of the model's `@Service` properties: what it needs from outside.
     package var serviceNeeds: [String] = []
-    /// Whether the services answer every request inside the step that asks it (`Gate.answersEveryRequestInPlace`).
-    package var servicesAnswerInPlace = false
 }
 
 extension AuthoredStateField {
