@@ -1731,6 +1731,7 @@ extension SwiftBackend {
         func ownMarks() -> [String]? {
             guard let own = system.own else { return [] }
             let ownChecked = own.checked
+            if ownChecked.header?.hasNoLocalFairness == true { return [] }
             guard let formal = ownChecked.model else { return nil }
             let turns = ownChecked.turnActions
             guard turns.count == (compiled?.insideTurnActions.count ?? 0), own.hasProcess == !turns.isEmpty else { return nil }
