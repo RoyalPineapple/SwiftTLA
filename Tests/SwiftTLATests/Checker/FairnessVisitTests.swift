@@ -219,6 +219,36 @@ struct FairnessVisitTests {
         #expect(changes.withLock { $0 } == [2, 0, 0, 1, 2, 0, 0, 1])
     }
 
+    @Test("Independent promises consume the same unsampled slot once and reuse the sampled slot")
+    func sharedSampledDemand() throws {
+        let producers = Locked<[Int]>([])
+        let observed = Locked<[Int]>([])
+        let omitted: Scope = ("excluded", false, { $0 == 4 }, { _, target in
+            observed.withLock { $0.append(10 + target) }
+            return true
+        })
+        let other: Scope = ("also excluded", true, { $0 == 4 }, { _, target in
+            observed.withLock { $0.append(20 + target) }
+            return true
+        })
+        let chosen: Scope = ("chosen", false, { $0 == 1 }, { _, target in
+            observed.withLock { $0.append(30 + target) }
+            return target == 1
+        })
+        var generator = Draws()
+        let outcome = try Sampling.run(initialMachines: [FairVisit(snapshot: 0, produced: producers)],
+            maximumDepth: 1, checking: .init(properties: [.reachesOne], checkDeadlock: false),
+            behavior: .specification, fairness: [omitted, other, chosen], using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = outcome else {
+            Issue.record("The missing actions rule out a fair cycle")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 0])
+        #expect(producers.withLock { $0 } == [1, 4, 4, 1])
+        #expect(observed.withLock { $0 } == [12, 22, 32, 30, 30, 31, 12, 22, 32, 30, 30, 31])
+        #expect(generator.count == 3)
+    }
+
     @Test("Raw prefix errors precede the selected suffix, in declaration order")
     func sampledFaults() throws {
         for raw in [true, false] {

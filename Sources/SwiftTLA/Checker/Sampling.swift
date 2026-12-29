@@ -186,8 +186,47 @@ package enum Sampling {
     private struct SampledVisit<Machine: StateMachine> {
         let machine: Machine
         let actions: [Machine.Action]
-        var observed: [Int: [Machine.Snapshot]] = [:]
+        private var observed: [Int: [Machine.Snapshot]] = [:]
         var chosen: (slot: Int, ordinal: Int)?
+
+        init(_ machine: Machine) throws {
+            self.machine = machine
+            actions = try machine.actionCandidates()
+        }
+
+        /// A slot, including a refusal, is produced at most once in this visit.
+        /// Equal actions at different positions remain distinct demands.
+        private func produce(_ slot: Int, _ visit: (MachineStep<Machine>) throws -> Bool) throws -> Bool {
+            guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
+            return try machine.visitVisible(for: actions[slot], visit)
+        }
+
+        mutating func inspect(_ slot: Int, retain: Bool,
+                              _ visitor: (MachineStep<Machine>, Int) throws -> Bool) throws -> Bool {
+            var raw: [Machine.Snapshot] = []
+            let found = try produce(slot) { step in
+                if retain { raw.append(step.successor.snapshot) }
+                return try visitor(step, raw.count)
+            }
+            if retain { observed[slot] = raw }
+            return found
+        }
+
+        /// The last consumer needs only the raw endpoints, never their admission or a draw.
+        func endpoints(_ slot: Int, configurationSource: Machine, _ visitor: (Machine.Snapshot) throws -> Bool) throws {
+            if let row = observed[slot] {
+                for state in row {
+                    if try !visitor(state) { break }
+                }
+            } else {
+                _ = try produce(slot) { step in
+                    guard step.successor.hasSameConfiguration(as: configurationSource) else {
+                        throw ExplorationError.configurationMismatch
+                    }
+                    return try visitor(step.successor.snapshot)
+                }
+            }
+        }
     }
 
     struct FairnessFacts: Sendable {
@@ -198,22 +237,21 @@ package enum Sampling {
 
     /// Inspect one action in yield order. Raw failures take precedence over constraint admission.
     private static func inspectAction<Machine: StateMachine>(
-        _ action: Machine.Action, from machine: Machine, configurationSource: Machine,
+        _ slot: Int, at visit: inout SampledVisit<Machine>, retain: Bool, configurationSource: Machine,
         checking properties: Set<Machine.Property>, successorLevel: Int, temporalSafety: TemporalSafety<Machine>,
-        exclusions: inout NativeConstraintExclusions?,
-        raw: inout [Machine.Snapshot]?
+        exclusions: inout NativeConstraintExclusions?
     ) throws -> (hasRawSuccessor: Bool, eligible: [Arrival<Machine>], failure: (Machine.Snapshot, [Machine.Property])?) {
         var eligible: [Arrival<Machine>] = []
         var failure: (Machine.Snapshot, [Machine.Property])?
         var admitted = Set<MachineStepKey<Machine>>()
-        let hasRawSuccessor = try machine.visitVisible(for: action) { step in
+        let machine = visit.machine
+        let hasRawSuccessor = try visit.inspect(slot, retain: retain) { step, ordinal in
             let successor = step.successor
             let permitted = try machine.satisfiesActionConstraint(to: successor)
             if !permitted { exclusions?.actionCandidates += 1 }
             guard successor.hasSameConfiguration(as: configurationSource) else {
                 throw ExplorationError.configurationMismatch
             }
-            raw?.append(successor.snapshot)
             var readings: [Machine.Property: TemporalReadings] = [:]
             let failures = try candidateFailures(from: machine, to: successor, checking: properties,
                 level: successorLevel, temporalSafety: temporalSafety, readings: &readings)
@@ -224,7 +262,7 @@ package enum Sampling {
             case .stateConstraint:
                 if try successor.satisfiesStateConstraint() {
                     // Each binding gets its own observations, but only distinct steps get a draw.
-                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((successor, raw?.count ?? 0, readings)) }
+                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((successor, ordinal, readings)) }
                 } else {
                     exclusions?.successorStateCandidates += 1
                 }
@@ -249,24 +287,21 @@ package enum Sampling {
             try Task.checkCancellation()
             let (nextLevel, overflow) = control.state.depth.addingReportingOverflow(2)
             guard !overflow else { throw ExplorationError.levelOverflow }
-            let actions = try machine.actionCandidates()
-            var visit = !claims.needsAnalysis || claims.fairness.isEmpty ? nil : SampledVisit(machine: machine, actions: actions)
-            let order = actions.indices.shuffled(using: &generator)
+            let retain = claims.needsAnalysis && !claims.fairness.isEmpty
+            var visit = try SampledVisit(machine)
+            let order = visit.actions.indices.shuffled(using: &generator)
             var selected: (slot: Int, successors: [Arrival<Machine>])?
             for slot in order {
-                let action = actions[slot]
-                var raw: [Machine.Snapshot]? = visit == nil ? nil : []
-                let observed = try inspectAction(action, from: machine, configurationSource: first,
+                let observed = try inspectAction(slot, at: &visit, retain: retain, configurationSource: first,
                     checking: checking.properties, successorLevel: nextLevel, temporalSafety: claims.safety,
-                    exclusions: &exclusions, raw: &raw)
-                if let raw { visit?.observed[slot] = raw }
+                    exclusions: &exclusions)
                 try control.step(.inspectAction(raw: observed.hasRawSuccessor,
                     violation: observed.failure != nil, hasEligible: !observed.eligible.isEmpty))
                 if control.state.inspection == .violation {
                     guard let (boundary, failures) = observed.failure else { throw ExplorationError.configurationMismatch }
                     try control.step(.successorViolation)
                     return .counterexample(.init(violations: failures.map(SafetyViolation.invariant),
-                        trace: path.trace + [(action, boundary)], checking: checking, configurationSource: first))
+                        trace: path.trace + [(visit.actions[slot], boundary)], checking: checking, configurationSource: first))
                 }
                 if control.state.inspection == .selected {
                     selected = (slot, observed.eligible)
@@ -274,7 +309,7 @@ package enum Sampling {
                 }
             }
             guard let selected else {
-                if let visit { path.visits.append(visit) }
+                if retain { path.visits.append(visit) }
                 let stopped = checking.checkDeadlock ? try machine._isStopped(hasSuccessor: control.state.rawSuccessorSeen) : false
                 if SimulationControl.exhausted(checkDeadlock: checking.checkDeadlock, stopped: stopped) == .deadlock {
                     try control.step(.deadlock)
@@ -287,12 +322,12 @@ package enum Sampling {
             let successorIndex = SimulationControl.sampleIndex(count: selected.successors.count,
                 rank: Int.random(in: 0..<selected.successors.count, using: &generator))
             let picked = selected.successors[successorIndex]
-            if var visit {
+            if retain {
                 visit.chosen = (selected.slot, picked.ordinal)
                 path.visits.append(visit)
             }
             machine = picked.machine
-            path.append(actions[selected.slot], machine.snapshot, readings: picked.readings)
+            path.append(visit.actions[selected.slot], machine.snapshot, readings: picked.readings)
             try control.step(.step)
         }
         if control.state.phase == .walking { try control.step(.reachMaximumDepth) }
@@ -454,19 +489,7 @@ package enum Sampling {
                     }
                     return !enabled.allSatisfy { $0 }
                 }
-                if let observed = visit.observed[slot] {
-                    for successor in observed {
-                        if try !inspect(successor) { break }
-                    }
-                } else {
-                    _ = try machine.visitVisible(for: action) { step in
-                        let successor = step.successor
-                        guard successor.hasSameConfiguration(as: first) else {
-                            throw ExplorationError.configurationMismatch
-                        }
-                        return try inspect(successor.snapshot)
-                    }
-                }
+                try visit.endpoints(slot, configurationSource: first, inspect)
                 if enabled.allSatisfy({ $0 }) { break }
             }
             if visit.chosen != nil { facts.selected.append(progress) }
@@ -489,7 +512,7 @@ package enum Sampling {
             guard try record(visit, at: index) else { return nil }
         }
         if let terminal {
-            let last = SampledVisit(machine: terminal, actions: try terminal.actionCandidates())
+            let last = try SampledVisit(terminal)
             guard try record(last, at: path.visits.count) else { return nil }
         }
         return facts
