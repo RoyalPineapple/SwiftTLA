@@ -91,33 +91,14 @@ struct CopyReplacementRefusalTests {
         #expect(found.map(\.message) == [Self.helper], "\(found)")
     }
 
-    static let ownedCallerHall = """
-        @TLAModel struct HallDesk {
-            private(set) var issued = 0
-            @Action mutating func issue() -> Int { issued = 1; return 1 }
-        }
-        @Fair @TLAModel struct HallCaller {
-            @Linked var desk: HallDesk
-            private(set) var got = 0
-            @Process private mutating func ask() async throws { got = try await desk.issue() }
-        }
-        @TLAModel struct OwnedCallerHall {
-            @Linked var desk = HallDesk()
-            @Owned private(set) var callers: [MemberID<HallCaller>: HallCaller] = [:]
-            @Action mutating func open(_ id: MemberID<HallCaller>) throws {
-                try #when(callers[id] == nil)
-                callers[id] = HallCaller(desk: \\Self.$desk)
-            }
-            @Action mutating func close(_ id: MemberID<HallCaller>) throws {
-                try #when(callers[id] != nil)
-                callers[id] = nil
-            }
-        }
-        """
+    static func ownedCallerHall() throws -> String {
+        let source = CompositionShapeTLCTests.tests.appendingPathComponent("CompositionShapeTests/OwnedCallerHall.swift")
+        return try String(contentsOf: source, encoding: .utf8)
+    }
 
     @Test("An owned copy with a linked service is read, and taking it out retires its calls")
     func ownedCopyWithLinkedCallsRetires() throws {
-        let result = Gate.check(source: Self.ownedCallerHall, file: "Hall.swift", copies: ["callers": 1])
+        let result = Gate.check(source: try Self.ownedCallerHall(), file: "Hall.swift", copies: ["callers": 1])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let hall = try #require(result.models.first { $0.name.swift == "OwnedCallerHall" })
         // Closing marks the caller's queued call and answer retired, so the answer goes to nobody.
@@ -303,7 +284,7 @@ struct CopyRemovalElsewhereTests {
 extension CheckedOutputTLCTests {
     @Test("A pending reply cannot cross into a reopened caller with the same key")
     func ownedCallerCopiesRetireTheirCalls() throws {
-        let result = Gate.check(source: CopyReplacementRefusalTests.ownedCallerHall, file: "Hall.swift", copies: ["callers": 2])
+        let result = Gate.check(source: try CopyReplacementRefusalTests.ownedCallerHall(), file: "Hall.swift", copies: ["callers": 2])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let hall = try #require(result.models.first { $0.name.swift == "OwnedCallerHall" })
         let found = try graph(hall, count: 117)

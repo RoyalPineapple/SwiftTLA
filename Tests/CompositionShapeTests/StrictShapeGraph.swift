@@ -59,7 +59,7 @@ struct StrictShapeGraph {
 
     /// A shape's native formal projection stores one field per wire, including a function of IDs for copies.
     /// The held export uses one inbox and outbox per role. Keep the FIFO contents and every address.
-    init<Spec: SystemSpecification>(_ graph: ReachabilityGraph<SystemMachine<Spec>>) throws {
+    init<Spec: SystemSpecification>(_ graph: ReachabilityGraph<SystemMachine<Spec>>, callerType: String? = nil) throws {
         let snapshots = graph.states
         let indices = Dictionary(uniqueKeysWithValues: snapshots.enumerated().map { ($1, $0) })
         var foundIDs: Set<String> = []
@@ -68,7 +68,7 @@ struct StrictShapeGraph {
             let machine = SystemMachine<Spec>(snapshot: state)
             let entries = try machine.exportedProjection(of: state).entries
             let root = TLARecord(entries.map { .init($0.token.description, $0.value) })
-            let copyType = String(describing: Spec.Model.self).split(separator: "_").last.map { "M_" + $0 }
+            let copyType = callerType ?? String(describing: Spec.Model.self).split(separator: "_").last.map { "M_" + $0 }
             let record = try Self.canonical(root, rootWaits: root.value(named: "process_waiting") != nil, copyType: copyType)
             for field in record.fields {
                 Self.collect(HeldValue(field.value), named: field.name, in: [], .contents, &fields, &foundIDs)
@@ -97,7 +97,7 @@ struct StrictShapeGraph {
         guard let range = label.range(of: "deliver_"), label.hasSuffix("_outputs") else { return label }
         let role = String(label[range.upperBound...].dropLast("_outputs".count))
         let handlers = ["m": "memberSaid", "ms": "memberSaid", "inner": "innerSaid",
-                        "svc": "svcSaid", "p": "parentSaid"]
+                        "svc": "svcSaid", "p": "parentSaid", "desk": "desk_outputs"]
         guard let handler = handlers[role] else { throw Unfinished(description: "Unknown delivery \(label)") }
         return String(label[..<range.lowerBound]) + handler
     }
