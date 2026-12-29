@@ -629,7 +629,7 @@ extension SystemSpecification {
         guard !handler.dropped.contains(String(request.baseName)) else {
             var remaining = step
             remaining.requests = requests
-            return try settle(remaining, from: models, handlers, taken, visit)
+            return try settle(remaining, from: models, services: services, handlers, taken, visit)
         }
         var current = models.members
         for box in step.members { current[box.box] = box.member }
@@ -1845,7 +1845,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         (make, transfer, label) = Self.publications(of: receiver, reply: reply)
-        deliver = { _, _, _, _, _ in throw SystemMachineError.memberMismatch }
+        deliver = { _, _, _, _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
