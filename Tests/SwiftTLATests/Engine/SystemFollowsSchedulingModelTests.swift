@@ -118,7 +118,8 @@ struct SystemFollowsSchedulingModelTests {
             #expect(taken.indices.filter { !taken[$0].isEmpty }.map { $0 + 1 } == enabled, "\(state)")
             // A receiver refuses the message at the front exactly when the model calls it unaccepted.
             let lengths = snapshot.queues.map(\.pending.count)
-            #expect(try system.refusesAFront() == (1..<wires + 1).contains {
+            let models = snapshot.models
+            #expect(try system.refusesAFront(from: models, on: system.shape(for: models.members)) == (1..<wires + 1).contains {
                 Model.isUnaccepted(queued: lengths[$0 - 1], accepted: accepting.contains($0))
             }, "\(state)")
             // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.

@@ -366,12 +366,16 @@ extension SystemMachine {
         for (index, member) in Spec.members.enumerated() {
             violated += try member.violated(parts[index], checking, level)
         }
-        if let overfill = Spec.queueOverfill, checking.contains(overfill),
-           !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.count), capacities: wires.map(\.capacity)) {
-            violated.append(overfill)
-        }
-        if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
-            violated.append(unaccepted)
+        if !snapshot.physicalQueues.isEmpty {
+            let plan = shape(for: parts)
+            if let overfill = Spec.queueOverfill, checking.contains(overfill),
+               !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.count), capacities: plan.wires.map(\.capacity)) {
+                violated.append(overfill)
+            }
+            if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted) {
+                let models = SystemModels(members: parts, configuration: snapshot.configuration, owner: snapshot.owner, leases: snapshot.leases)
+                if try refusesAFront(from: models, on: plan) { violated.append(unaccepted) }
+            }
         }
         return violated
     }

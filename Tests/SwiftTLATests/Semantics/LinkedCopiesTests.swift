@@ -70,7 +70,7 @@ extension LinkedCopiesTests {
         #expect(try machine.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0) == [.NoUnacceptedMessage])
         try machine.step(.replace(id: second))
         #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0])
-        #expect(try !machine.refusesAFront())
+        #expect(try machine.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0).isEmpty)
     }
 
     @Test("A reassigned dictionary keeps the sending owner separate from the destination copy")

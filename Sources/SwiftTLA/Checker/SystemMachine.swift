@@ -489,20 +489,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             if rest > counts[box] { rest -= counts[box]; continue }
-            if !SystemRoom.ignored {
-                let position = try memberSite(box: box, offset: rest, in: models.members)
-                // A carried send can leave through a supplied door or an owned
-                // output handler. Its owner has already resolved shared destinations.
-                if !member.isLinked || Spec._bindings.contains(where: { $0.box == box }),
-                   wires.contains(where: { $0.port != nil }) {
-                    guard let site = try position.address(number, box: box), try admits(demand: Spec._sends(site), on: wires) else { return }
-                }
-                if member.isLinked, let outbox = outputWire(for: box, copy: position.copy, in: wires),
-                   let outputs = wires[outbox].turnOutputs {
-                    let count = try outputs(position.machine, position.turn)
-                    guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                    guard snapshot.physicalQueues[outbox].hasRoom(for: count) else { return }
-                }
+            let position = try memberSite(box: box, offset: rest, in: models.members)
+            // A carried send can leave through a supplied door or an owned
+            // output handler. Its owner has already resolved shared destinations.
+            if !member.isLinked || Spec._bindings.contains(where: { $0.box == box }),
+               wires.contains(where: { $0.port != nil }) {
+                guard let site = try position.address(number, box: box), try admits(demand: Spec._sends(site), on: wires) else { return }
+            }
+            if member.isLinked, let outbox = outputWire(for: box, copy: position.copy, in: wires),
+               let outputs = wires[outbox].turnOutputs {
+                let count = try outputs(position.machine, position.turn)
+                guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+                guard snapshot.physicalQueues[outbox].hasRoom(for: count) else { return }
             }
             try member.inside(models.members[box], box, rest, selected) { action, event in
                 try publish(event, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number, visit)
@@ -548,7 +546,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Reserve against the pre-state. All branches of an operation share the same
     /// bound, including a handler that happens to say nothing on this occurrence.
     private func admits(_ action: Action, on wires: [SystemWire<Spec>]) throws -> Bool {
-        try SystemRoom.ignored || admits(demand: Spec._sends(action), on: wires)
+        try admits(demand: Spec._sends(action), on: wires)
     }
 
     func admits(demand: LinkSlots, on wires: [SystemWire<Spec>]) throws -> Bool {
@@ -582,10 +580,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return
         }
         let other = wire.counterpart(in: wires)
-        let target = wire.carried == nil || SystemRoom.ignored ? nil : other
+        let target = wire.carried == nil ? nil : other
         try evaluating(wire.delivery) {
-            try wire.visitReceiver(models, from: queue, publishingTo: target.map { snapshot.physicalQueues[$0] },
-                                   dropping: target.map { wires[$0].dropped } ?? []) { event in
+            let demand = ReceiverDemand.delivery(to: target.map { snapshot.physicalQueues[$0] },
+                                                 dropping: target.map { wires[$0].dropped } ?? [])
+            try wire.visitReceiver(models, from: queue, demand: demand) { event in
                 if case .attempt = event { return }
                 var rest = snapshot.physicalQueues
                 if case .step(let step, _, _, _) = event {
@@ -714,20 +713,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
     /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
-    func refusesAFront() throws -> Bool {
-        guard snapshot.owned == nil else { return false }
-        let models = snapshot.models
-        let wires = shape(for: models.members).wires
-        return try wires.indices.contains { index in
+    func refusesAFront(from models: SystemModels, on shape: Shape) throws -> Bool {
+        try shape.wires.indices.contains { index in
             let queue = snapshot.physicalQueues[index]
-            guard queue.count > 0 else { return false }
-            // This claim asks about refusal, irrespective of available room. Probe under
-            // that policy directly instead of executing a disabled delivery twice.
-            var accepted = false
-            try SystemRoom.$ignored.withValue(true) {
-                try wires[index].visitReceiver(models, from: queue, publishingTo: nil, dropping: []) { event in
-                    if case .step = event { accepted = true }
-                }
+            guard queue.count > 0, try !waiting(index, from: models, on: shape) else { return false }
+            let accepted: Bool
+            do {
+                try shape.wires[index].visitReceiver(models, from: queue, demand: .acceptance) { _ in }
+                accepted = false
+            } catch ReceiverDemand.Accepted.front {
+                accepted = true
             }
             return SystemScheduling.isUnaccepted(queued: queue.count, accepted: accepted)
         }
@@ -869,12 +864,6 @@ private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {
     static var declaresInput: Bool { !Spec._ownerInputs.isEmpty || Spec.passthroughs.contains { $0.input != nil } }
-}
-
-/// Whether a step that waits for room on its links counts as taking a message: while `ignored`, the system machine
-/// does not wait for that room, so a receiver that only waits is told apart from one that refuses (`NoUnacceptedMessage`).
-enum SystemRoom {
-    @TaskLocal static var ignored = false
 }
 
 /// A live copy selects the actual value at its physical site. The checked

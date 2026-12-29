@@ -22,14 +22,22 @@ extension Driver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, outbox: Mailbox<Publication>,
-        dropping omitted: Set<String>, binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
+        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, demand: ReceiverDemand,
+        binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
         var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
+        let outbox: Mailbox<Publication>
+        if case .delivery(let publications?, _) = demand {
+            guard let typed = publications as? Mailbox<Publication> else { throw SystemMachineError.memberMismatch }
+            outbox = typed
+        } else {
+            // Reception ignores space. A recipient with no publication port has no physical limit either.
+            outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
+        }
         let receiver = try machine._systemModelForStep()
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
@@ -58,6 +66,7 @@ extension Driver {
                 throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in
+            guard case .delivery(_, let omitted) = demand else { throw ReceiverDemand.Accepted.front }
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)

@@ -34,7 +34,7 @@ struct LinkedRunTests {
             return true
         }
         #expect(rejected == 1)
-        #expect(try !hub.refusesAFront())
+        #expect(try hub.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0).isEmpty)
         #expect(hub.snapshot == blocked)
         try hub.step(publish)
         #expect(try hub._liveState.lit == [id])
@@ -55,8 +55,9 @@ struct LinkedRunTests {
         inbox.append(.init(ticket: nil, input: input))
         let second = HeldSummer.Action.sum(values: [7])
         inbox.append(.init(ticket: nil, input: try HeldSummer._deliveryInput(second)))
-        try Driver<HeldSummer>.visitDelivery(summer, box: 0, inbox: inbox, outbox: .init(capacity: 1),
-            dropping: [], binding: (sent, HeldSummer._deliveryAdmits),
+        let outbox = SwiftTLA.Mailbox<Driver<HeldSummer>.Publication>(capacity: 1)
+        try Driver<HeldSummer>.visitDelivery(summer, box: 0, inbox: inbox,
+            demand: .delivery(to: outbox, dropping: []), binding: (sent, HeldSummer._deliveryAdmits),
             reply: HeldSummer._stepResponse, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
                 guard case .step(let step, _, _, _) = event else {
                     Issue.record("Unexpected delivery event")

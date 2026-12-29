@@ -198,11 +198,16 @@ private func checkQueuedCopy<Spec: SystemSpecification>(
         let request = machine.wires[inbox].delivery
         #expect(!edges.contains { $0.action == request })
         #expect(try machine.successors(for: request).isEmpty)
-        #expect(try !machine.refusesAFront())
+        let unaccepted = try #require(Spec.unacceptedMessage)
+        #expect(try machine.violatedInvariants(checking: [unaccepted], atLevel: 0).isEmpty)
         let finishes = try edges.filter { try !observed($0.target).contains("heard={}") }
         try #require(finishes.count == 1)
         let next = finishes[0].target
         #expect(state.queues[inbox] == next.queues[inbox])
+        // The nested service inbox still has no room in two cases. That
+        // prevents delivery without turning the queued request into refusal.
+        let settled = SystemMachine<Spec>(snapshot: next)
+        #expect(try settled.violatedInvariants(checking: [unaccepted], atLevel: 0).isEmpty)
         if graph.actions(leaving: next).contains(request) { ready += 1 }
     }
     #expect(waiting == 6)

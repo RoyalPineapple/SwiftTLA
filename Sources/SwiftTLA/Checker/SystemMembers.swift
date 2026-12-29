@@ -490,8 +490,6 @@ extension SystemSpecification {
             if destination > 0 {
                 let index = destination - 1
                 guard queues[index].hasRoom(for: 1) else {
-                    // A refusal probe observes acceptance alone and publishes no successor.
-                    if SystemRoom.ignored { continue }
                     // A dynamically selected inbox is resolved by the send. For a fixed
                     // destination the producer has already promised this space.
                     if wires[index].copyNumber != nil { return nil }
@@ -536,7 +534,7 @@ extension SystemSpecification {
 
     /// One run per choice on the whole authored value, with sends from the
     /// checked door that issued them. A refusal discards the entire attempt.
-    static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false,
+    static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil,
                          _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
@@ -547,6 +545,7 @@ extension SystemSpecification {
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try _TakenOutputs.capture(in: taken) { try body(&model) }
         }, said: _said, requests: { next, made in
+            try receiving?.accepted()
             try visitStored(next, made, models) { event in
                 guard let taken, case .step(let step, let branch, _, let nested) = event else { return try visit(event) }
                 try visit(.step(step, branch: branch, taken: taken.withLock { $0.taken }, nested: nested))
@@ -1653,6 +1652,19 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     }
 }
 
+/// A refusal check asks only for the first successful authored binding.
+/// Stop after assertions and synchronous handlers, before storing or routing.
+enum ReceiverDemand {
+    case acceptance
+    case delivery(to: (any WireMailbox)?, dropping: Set<String>)
+
+    enum Accepted: Error { case front }
+
+    func accepted() throws {
+        if case .acceptance = self { throw Accepted.front }
+    }
+}
+
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
@@ -1774,7 +1786,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let delivery: Spec.Action
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
     private let deliver: @Sendable (SystemModels, any WireMailbox, TransitionEffectObservation,
-                                    (any WireMailbox)?, Set<String>, SystemBoxVisitor) throws -> Void
+                                    ReceiverDemand, SystemBoxVisitor) throws -> Void
 
     /// A reply follows the exact path reserved by its caller. The receiver
     /// might have been removed while the request was waiting to be served.
@@ -1792,12 +1804,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return step
     }
 
-    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, publishingTo outbox: (any WireMailbox)?,
-                       dropping omitted: Set<String>, _ visit: SystemBoxVisitor) throws {
+    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, demand: ReceiverDemand, _ visit: SystemBoxVisitor) throws {
         guard queue.count > 0 else { return }
         let front = try read(queue, 0, models.leases)
-        if carried == nil, front.address != nil { return try visit(.step(answer(models, front: front))) }
-        try deliver(models, queue, front, outbox, omitted) { event in
+        if carried == nil, front.address != nil {
+            let step = try answer(models, front: front)
+            try demand.accepted()
+            return try visit(.step(step))
+        }
+        try deliver(models, queue, front, demand) { event in
             guard let address = front.address, case .step(var result, let branch, let taken, let nested) = event else {
                 return try visit(event)
             }
@@ -1820,7 +1835,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         (make, transfer, label) = Self.publications(of: receiver, reply: reply)
-        deliver = { _, _, _, _, _, _ in throw SystemMachineError.memberMismatch }
+        deliver = { _, _, _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
@@ -1863,28 +1878,19 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, queue, message, publications, omitted, visit in
+        deliver = { models, queue, message, demand, visit in
             let states = models.members
             guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
-            let outbox: Mailbox<Driver<M>.Publication>
-            if let publications {
-                guard let typed = publications as? Mailbox<Driver<M>.Publication> else { throw SystemMachineError.memberMismatch }
-                outbox = typed
-            } else {
-                // Refusal-only probes and recipients without a publication port
-                // have no physical room constraint at this boundary.
-                outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
-            }
             let selected = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             if let copy {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, outbox: outbox, dropping: omitted,
+                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand,
                     binding: (selected, admits), reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, outbox: outbox, dropping: omitted,
+            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand,
                 binding: (selected, admits), reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }
@@ -1912,9 +1918,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, _, message, _, _, visit in
+        deliver = { models, _, message, demand, visit in
             let output = try Sender._liveOutput(message)
-            try Spec.visitOwn(models, {
+            try Spec.visitOwn(models, receiving: demand, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location)
                 try handler(&$0, output)
