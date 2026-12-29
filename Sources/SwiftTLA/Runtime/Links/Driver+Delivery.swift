@@ -31,16 +31,15 @@ extension Driver {
         var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
         let outbox: Mailbox<Publication>
-        let retained: Mailbox<Publication>?
+        let retainedCapacity: Int?
         if case .delivery(let publications?, let dropped) = demand {
             guard let typed = publications as? Mailbox<Publication> else { throw SystemMachineError.memberMismatch }
-            // The owner admitted this filtered batch before delivery. Only the
-            // retained events occupy the destination. The driver evaluates all
-            // payloads and delivers any addressed reply after the final event.
-            retained = dropped.isEmpty ? nil : typed
-            outbox = dropped.isEmpty ? typed : Mailbox(capacity: LinkSlots.uncountable - 1)
+            // The owner reserves the filtered demand. Keep the actual prefix
+            // while the driver emits all payloads, including omitted events.
+            retainedCapacity = dropped.isEmpty ? nil : typed.capacity
+            outbox = dropped.isEmpty ? typed : Mailbox(capacity: LinkSlots.uncountable - 1, pending: typed.pending)
         } else {
-            retained = nil
+            retainedCapacity = nil
             // Reception ignores space. A recipient with no publication port has no physical limit either.
             outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
         }
@@ -91,18 +90,27 @@ extension Driver {
                 return try reply(value)
             }
             var labels: [TransitionEffectObservation] = []
-            var published = retained
-            if retained != nil || capture != nil {
-                for item in additions {
-                    guard case .event(let event) = item else { throw SystemMachineError.memberMismatch }
+            var published = after.outbox
+            if retainedCapacity != nil || capture != nil {
+                // Compact only this turn's events. A final addressed reply is
+                // outside this range and follows the last retained event.
+                var pending = published.pending
+                var write = additions.startIndex
+                for read in additions.indices {
+                    guard case .event(let event) = additions[read] else { throw SystemMachineError.memberMismatch }
                     let label = M._Outputs._observation(event)
                     if omitted.contains(label.baseName) { continue }
                     if capture != nil { labels.append(label) }
-                    published?.append(item)
+                    if write != read { pending[write] = additions[read] }
+                    write += 1
                 }
-                if let answer {
-                    if capture != nil { labels.append(answer.label) }
-                    if let item = after.outbox.pending.last { published?.append(item) }
+                if let answer, capture != nil { labels.append(answer.label) }
+                if let retainedCapacity {
+                    if write != additions.endIndex { pending.removeSubrange(write..<additions.endIndex) }
+                    // An underestimated bound is a compiler fault, never a
+                    // post-delivery refusal of the already admitted operation.
+                    guard pending.count <= retainedCapacity else { throw SystemMachineError.exceededQueueBound }
+                    published = Mailbox(capacity: retainedCapacity, pending: pending)
                 }
             }
             var installed = after.receiver
@@ -120,7 +128,7 @@ extension Driver {
                 guard let accepted else { return try visit(.capacityRejected) }
                 var step = SystemBoxStep(box: box, replacing(accepted, routed))
                 step.consumed = after.inbox
-                step.outbox = published ?? after.outbox
+                step.outbox = published
                 step.published = labels
                 step.acknowledged = answer?.leases
                 let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(

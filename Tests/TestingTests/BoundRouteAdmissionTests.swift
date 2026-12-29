@@ -41,6 +41,36 @@ struct BoundRouteAdmissionTests {
         #expect(try both._systemModelForStep().count == 22)
     }
 
+    @Test("A filtered delivery preserves the preceding event and its caller's directed reply")
+    func filteredReplies() throws {
+        var machine = try FilteredBatch.Interleaving.makeMachine()
+        try machine.step(._inside_left(._inside_self(.takeOfDesk)))
+        try machine.step(._inside_right(._inside_self(.takeOfDesk)))
+        try machine.step(.deliver_self__send_desk)
+        var recorded = machine
+        try machine.step(.deliver_self__send_desk)
+        let turn = try recorded.takeObserved(.deliver_self__send_desk)
+        #expect(recorded.snapshot == machine.snapshot)
+        #expect(turn.events.queued.map(\.effect) == ["issued", "_return_take"])
+        let queue = try #require(machine.snapshot.physicalQueues.compactMap {
+            $0 as? Mailbox<Driver<FilteredDesk>.Publication>
+        }.first)
+        try #require(queue.capacity == 4 && queue.pending.count == 4)
+        guard case .event(.issued(1)) = queue.pending[0],
+              case .reply(let first, .take(1)) = queue.pending[1],
+              case .event(.issued(2)) = queue.pending[2],
+              case .reply(let second, .take(2)) = queue.pending[3] else {
+            Issue.record("Each retained event must be followed by its own reply")
+            return
+        }
+        #expect(first != second)
+        for _ in 0..<4 { try machine.step(.deliver_desk_outputs) }
+        let completed = try #require(try machine.steps().first?.machine.steps().first?.machine)
+        let owner = try completed._systemModelForStep()
+        #expect(owner.issued == [1, 2])
+        #expect(owner.left.number == 1 && owner.right.number == 2)
+    }
+
     @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
     func wholeHandler() throws {
         typealias Machine = RoomDoor.Interleaving

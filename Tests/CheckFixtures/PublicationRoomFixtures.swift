@@ -77,3 +77,50 @@ struct SelectBoth {
 
     @Invariant var bounded: Bool { count <= 22 }
 }
+
+@TLAModel
+struct FilteredDesk {
+    @Outputs enum Output: Hashable, Sendable {
+        case notice
+        case issued(number: Int)
+    }
+
+    private(set) var next = 0
+
+    @Action mutating func take() -> Int {
+        next += 1
+        outputs.notice()
+        outputs.issued(number: next)
+        return next
+    }
+}
+
+@TLAModel
+struct TicketHolder {
+    @Linked var desk: FilteredDesk
+    private(set) var number = 0
+
+    @Process private mutating func order() async throws {
+        number = try await desk.take()
+    }
+}
+
+@TLAModel
+struct FilteredBatch {
+    @Linked(capacity: 2, outboxCapacity: 4) var desk = FilteredDesk()
+    @Owned private(set) var left = TicketHolder(desk: \Self.$desk)
+    @Owned private(set) var right = TicketHolder(desk: \Self.$desk)
+    private(set) var issued: [Int] = []
+
+    @Outputs(of: \Self.$desk)
+    private mutating func receive(_ event: FilteredDesk.Output) {
+        switch event {
+        case .notice: break
+        case .issued(let number): issued.append(number)
+        }
+    }
+
+    @Invariant var announcedFirst: Bool {
+        left.number <= issued.count && right.number <= issued.count
+    }
+}
