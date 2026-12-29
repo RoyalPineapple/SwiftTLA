@@ -14,7 +14,7 @@ import enum SwiftTLAGateCore.Gate
 /// checks it, and the model's step of an own action runs the author's method on the whole struct. The reader reads
 /// only the model's own syntax. What a member declares reaches the model through the member's generated types.
 package enum WiredSystemSyntax {
-    package struct System {
+    package struct System: Sendable {
         /// A dependency-bound extension lives in a separate file of the same module.
         /// Access private roles and output handlers through their declaring type.
         package var targetBinding = false

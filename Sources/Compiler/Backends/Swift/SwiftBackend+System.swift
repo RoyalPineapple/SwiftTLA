@@ -29,6 +29,15 @@ extension SwiftBackend {
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, effects: OperationEffects?,
         receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: [String: String] = [:]
     ) throws -> [DeclSyntax] {
+        try AuthoredSwiftSource.withCompilerStack {
+            try emitSystemMembers(system, host: host, model: model, effects: effects, receipt: receipt, own: own, sites: sites)
+        }
+    }
+
+    private static func emitSystemMembers(
+        _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, effects: OperationEffects?,
+        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: [String: String]
+    ) throws -> [DeclSyntax] {
         let links = system.members.filter(\.isLinked) + system.requirements
         let capacity = Capacity(effects: effects, receipt: receipt, links: links.map(\.handle),
                                 outputs: saysOwnOutputs(system), source: host.name,
