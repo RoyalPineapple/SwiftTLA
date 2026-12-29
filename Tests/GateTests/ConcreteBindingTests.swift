@@ -48,6 +48,46 @@ struct ConcreteBindingTests {
         typealias Exchange = ExchangeOnce<Chime>
         """
 
+    @Test func payloadHolderRequiresBothMemberDeclarationsBeforeBinding() throws {
+        func source(tally: String = "Tally", records: String = "Records<Value>") -> String {
+            """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel struct Tally {
+                private(set) var posted = false
+                @Action mutating func record() { posted = true }
+            }
+
+            @TLAModel struct Records<Value: Sendable> {
+                private(set) var items: [Value] = []
+                @Action mutating func append(_ item: Value) { items.append(item) }
+            }
+
+            @TLAModel struct Archive<Value: Sendable> {
+                @Owned private(set) var tally: \(tally)
+                @Owned private(set) var records: \(records)
+                @Action mutating func append(_ item: Value) {
+                    tally.record()
+                    records.append(item)
+                }
+            }
+            """
+        }
+        let open = Gate.check(source: source(), file: "Owner.swift")
+        try #require(open.diagnostics.isEmpty, "\(open.diagnostics)")
+        #expect(Set(open.templateRecords.map(\.name)) == ["Archive", "Records"])
+        #expect(open.bindings.isEmpty)
+        #expect(!open.models.contains { $0.name.swift == "Archive" })
+        for (input, message) in [(source(tally: "Unknown"), "Supply a checked model"),
+                                 (source(records: "Records<Value, Value>"), "Supply the payload types")] {
+            let refused = Gate.check(source: input, file: "Owner.swift")
+            #expect(refused.diagnostics.contains { $0.message.hasPrefix(message) })
+            #expect(!refused.templateRecords.contains { $0.name == "Archive" })
+            #expect(refused.bindings.isEmpty)
+        }
+    }
+
     @Test func onlyTheClientResolvesThePrivateTurn() throws {
         let open = Gate.check(source: exchange, file: "ExchangeOnce.swift")
         try #require(open.diagnostics.isEmpty, "\(open.diagnostics)")
