@@ -68,7 +68,9 @@ extension SwiftBackend {
             guard name == method.action.name.unescapedSwift, input.parameters.count == method.action.parameters.count else {
                 throw SourceParseDiagnostic(message: "Resolve this action's checked input.", source: method.method)
             }
-            if receiver != nil { surface.input("OwnAction", operation: name, as: name) }
+            if receiver != nil {
+                surface.input("OwnAction", operation: name, ownArguments: !input.parameters.isEmpty)
+            }
             let fields = try method.action.parameters.map { ($0.label, try binding.boundType($0.type)) }
             return .init(name: method.method.name.trimmedDescription, fields: fields)
         }

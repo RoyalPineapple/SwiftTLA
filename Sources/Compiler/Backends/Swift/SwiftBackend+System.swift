@@ -884,69 +884,18 @@ extension SwiftBackend {
             : "[\(wireList)]"
         let observed = observedMembers(typeName: typeName, wires: wires, targetBinding: system.targetBinding)
 
-        // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
-        // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
-        // them) or neither (an effect). The system's own `SystemActions` lift each entry into the system's `Action`, so
-        // the name means the same to a model holding the system, and the system's `Action` declares the entry's value.
         // The inside steps of a box, under its role. A box of `@Action` steps has none.
         for box in actions {
             surface.inside(box.handle, machine: box.machine, index: box.handle == ownRole ? nil : try position(box.handle),
                            copies: copies.contains(box.handle))
         }
-        var passthroughs: [String] = []
-        // The system's own effect family, from the same lines: `_systemOutput` gives an `Effect` only for a name that is
-        // no action of the member, and `_Payload` gives its values only for an effect. A probe of each line tells the
-        // family's `_EveryEffect` whether the name is an effect, which a model holding the system must name.
-        var effects: [String] = [], payloads: [String] = [], probes: [String] = [], everyName: [String] = []
-        var outputProbes: [String] = [], outputCases: [String] = [], outputReads: [String] = [], outputEquals: [String] = []
-        for (line, passthrough) in system.passthroughs.enumerated() {
-            let member = machineOf[passthrough.memberHandle] ?? passthrough.memberHandle
-            let publicName = name(passthrough.publicName), probe = "_Probe_\(line)_\(passthrough.publicName)"
-            let operation = passthrough.memberHandle == ownRole
-                ? compiled?.inputActions.first { $0.method.name == passthrough.name } : nil
-            let (entry, input, unwrap) = surface.input(member, operation: passthrough.name, as: passthrough.publicName,
-                ownArguments: operation.map { $0.action.bindings.contains(where: \.isPublic) })
-            if operation != nil { continue }
-            if passthrough.memberHandle != ownRole {
-                passthroughs.append("""
-                SwiftTLA.SystemPassthrough(member: \(try position(passthrough.memberHandle)), \(member).self, \(entry),
-                    written: \(String(reflecting: passthrough.name)), name: \(String(reflecting: passthrough.publicName)),
-                    action: Action.\(name(input)), memberAction: \(unwrap))
-                """)
-            }
-            effects.append("public static let \(publicName) = SwiftTLA._systemOutput(Effect(), \(entry))")
-            payloads.append("""
-            public let \(publicName) = \(member).SystemEffects._Payload().\(name(passthrough.name))
-            """)
-            probes.append("public enum \(probe): SwiftTLA._SystemOutputProbe { public static let value = Effect.\(publicName) }")
-            // The line's case of `Output`, whose value type Swift finds from the member: an effect's values, or `Never`
-            // for an action, which no output carries.
-            let payload = "_OutputPayload_\(line)"
-            outputProbes.append("""
-            nonisolated public enum \(payload): SwiftTLA._SystemOutputPayloadProbe {
-                public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().\(publicName))
-            }
-            """)
-            outputCases.append("case \(publicName)(\(payload).Value)")
-            outputReads.append("case \(String(reflecting: passthrough.publicName)): "
-                + "return try \(payload).payload.output(_request.arguments, Output.\(publicName))")
-            outputEquals.append("if case .\(publicName)(let _left) = lhs, case .\(publicName)(let _right) = rhs { "
-                + "return \(payload).payload.isEqual(_left, _right) }")
-            everyName.append("associatedtype \(publicName): SwiftTLA.SystemNameMark = \(probe).Kind._Unnamed")
+        for (api, method) in compiled?.inputActions ?? [] {
+            surface.input(typeName, operation: method.name, ownArguments: api.bindings.contains(where: \.isPublic))
         }
-        // Every effect of every member is named once: a type of the member's `_EveryEffect` protocol with a type alias
-        // for each name the wiring gives the member. Swift names an effect that it leaves out. A passed-through action
-        // is one more alias, which the protocol does not ask for or has a default for.
+        // An @Outputs handler must cover every case. A member without one must have no effects.
         let handled = Set(system.handlers.map(\.memberHandle))
-        // A member with an `@Outputs` method names its outputs there: Swift checks that its switch covers them.
-        let everyEffect = actions.filter { !handled.contains($0.handle) }.map { member in
-            let names = system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
-            return """
-            /// Every effect of `\(member.handle)` is taken: by a method that handles its outputs, or as an output of the model's own.
-            private enum \(name("_EveryEffectOf_" + member.handle)): \(member.machine).SystemEffects._EveryEffect {
-                \(names.map { "typealias \(name($0)) = SwiftTLA.SystemNamed" }.joined(separator: "\n"))
-            }
-            """
+        let everyEffect = boxes.filter { !handled.contains($0.handle) }.map { member in
+            "private enum \(name("_EveryEffectOf_" + member.handle)): \(member.machine).SystemEffects._EveryEffect {}"
         }
 
         var ownProperties = system.claims.compactMap { claim -> String? in
@@ -1105,60 +1054,13 @@ extension SwiftBackend {
                 + ".\(name(storage(member.handle))))"
         }
         let ownAction = system.own == nil ? "Never" : "OwnAction"
-        // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
-        let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
-            + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
-        // A model whose outputs are all its own leaves them as its own `@Outputs` enum, as a model without members
-        // does: a model holding it switches over that enum in its `@Outputs` method.
-        let ownOutputsOnly = system.own != nil && system.passthroughs.allSatisfy { $0.memberHandle == ownRole }
-        let effectFamily = ownOutputsOnly ? "public typealias SystemEffects = Model.SystemEffects" : """
-            /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
-            /// effects, by their public names.
-            public enum SystemEffects: SwiftTLA.WiredEffects {
-                public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
-                    public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
-                    private init() {}
-                    \(effects.joined(separator: "\n"))
-                }
-
-                \(probes.joined(separator: "\n"))
-
-                /// Every passthrough of the system, for the check that a model holding it names each effect: a
-                /// passed-through action has a default, a passed-through effect none that a model holding it can use.
-                public protocol _EveryEffect {
-                    \(everyName.joined(separator: "\n"))
-                }
-
-                /// The values each passed-through effect carries, as the member's own family gives them.
-                @dynamicMemberLookup
-                nonisolated public struct _Payload {
-                    public init() {}
-                    \(payloads.joined(separator: "\n"))
-                    public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
-                }
-            }
-
-            \(outputProbes.joined(separator: "\n\n"))
-            """
-        let outputDeclaration = ownOutputsOnly ? """
+        let effectFamily = system.own == nil ? "SwiftTLA.NoWiredEffects" : "Model.SystemEffects"
+        let outputDeclaration = """
             public typealias Output = \(compiled?.effectsType.map { $0 + ".Declaration" } ?? "Never")
             public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
                 \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
             }
-            """ : """
-            public enum Output: Equatable, Sendable {
-                \(outputCases.joined(separator: "\n"))
-                \(outputEquality)
-            }
-
-            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-                switch SwiftTLA._systemOutputName(_request) {
-                \(outputReads.joined(separator: "\n"))
-                default: throw SwiftTLA.TransitionEffectError.invalidRequest
-                }
-            }
             """
-
         let ownedTakes = system.targetBinding ? "" : ownedTakes(system, sites: sites)
 
         let loading = """
@@ -1200,12 +1102,9 @@ extension SwiftBackend {
             \(ownTypes)
             \(owner)
 
-            \(effectFamily)
+            public typealias SystemEffects = \(effectFamily)
 
-            /// What leaves the model, as an application receives it: one case for each own output and each
-            /// passed-through output, by its public name, with the output's values (one value is itself, more are a
-            /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
-            /// leaves it out.
+            /// A holder publishes its own authored outputs. Its handlers consume member outputs.
             \(outputDeclaration)
 
             \(surface.source(propertyCases: propertyCases, ownProperties: ownProperties,
@@ -1237,7 +1136,7 @@ extension SwiftBackend {
             \(table("handlers", "[SwiftTLA.SystemHandler<\(specification)>]", "[\(list(handlers))]"))
             public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(typeName)._swiftTLAValueSymmetry }
 
-            \(table("passthroughs", "[SwiftTLA.SystemPassthrough<\(specification)>]", "[\(list(passthroughs))]"))
+            \(table("passthroughs", "[SwiftTLA.SystemPassthrough<\(specification)>]", "[]"))
 
             \(everyEffect.joined(separator: "\n\n"))
 
@@ -1878,31 +1777,19 @@ struct WiredActionSurface {
         insideActions.append("if case .\(inside)(\(copy)let value) = action { return (\(position), value) }")
     }
 
-    @discardableResult
-    mutating func input(
-        _ member: String, operation: String, as visible: String, ownArguments: Bool? = nil
-    ) -> (entry: String, input: String, unwrap: String) {
-        let input = WiredSystemSyntax.inputCaseName(visible)
+    mutating func input(_ member: String, operation: String, ownArguments: Bool) {
+        let input = WiredSystemSyntax.inputCaseName(operation)
         let entry = "\(member).SystemActions().\(escaped(operation))"
         let unwrap = "{ if case .\(escaped(input))(let action) = $0 { action } else { nil } }"
-        let publicName = escaped(visible)
+        let publicName = escaped(operation)
         actionCases.append("case \(escaped(input))(\(member).Action)")
         descriptions.append("""
-        case .\(escaped(input))(let action): SwiftTLA._systemPassthroughDescription(\(String(reflecting: visible)), action)
+        case .\(escaped(input))(let action): SwiftTLA._systemPassthroughDescription(\(String(reflecting: operation)), action)
         """)
-        if let ownArguments {
-            let result = ownArguments ? "\(member)._SystemCall_\(operation)<Action>" : "Action"
-            actionCases.append("public static var \(publicName): \(result) { SystemActions().\(publicName)._value }")
-            entries.append("public let \(publicName) = \(entry)._lifted(Action.\(escaped(input)), \(unwrap))")
-            if ownArguments { entries.append("public static var \(publicName): Self { Self() }") }
-            return (entry, input, unwrap)
-        }
-        actionCases.append("public static let \(publicName) = SystemActions().\(publicName)._value")
-        entries.append("""
-        public let \(publicName) = \(entry)._lifted(Action.\(escaped(input)), \(unwrap))
-        public static let \(publicName) = SwiftTLA._systemActionName(Self(), \(entry))
-        """)
-        return (entry, input, unwrap)
+        let result = ownArguments ? "\(member)._SystemCall_\(operation)<Action>" : "Action"
+        actionCases.append("public static var \(publicName): \(result) { SystemActions().\(publicName)._value }")
+        entries.append("public let \(publicName) = \(entry)._lifted(Action.\(escaped(input)), \(unwrap))")
+        if ownArguments { entries.append("public static var \(publicName): Self { Self() }") }
     }
 
     private func escaped(_ name: String) -> String { "`" + name + "`" }
