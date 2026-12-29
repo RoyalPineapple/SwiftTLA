@@ -342,6 +342,7 @@ extension Scheduler {
         case .`leave`: return true
         case .`offer`: return true
         case .`withdraw`: return true
+        case .`park`: return true
         case .`pick`: return true
         }
     }
