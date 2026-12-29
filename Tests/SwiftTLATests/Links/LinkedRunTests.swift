@@ -70,7 +70,7 @@ struct LinkedRunTests {
             decoded.append(action)
             return action
         }
-        try driver.visitDelivery(summer, box: 0, demand: .delivery(dropping: []), services: nil,
+        try driver.visitDelivery(summer, box: 0, demand: .delivery, services: nil,
             action: decode, returnPath: ({ 0 }, LinkedLeases()), reply: { _, _, _ in
                 Issue.record("An unticketed request must not publish a directed result")
                 throw SystemMachineError.memberMismatch

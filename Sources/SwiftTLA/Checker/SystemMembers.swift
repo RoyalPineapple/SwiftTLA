@@ -1634,8 +1634,23 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// Stop after assertions and synchronous handlers, before storing or routing.
 enum ReceiverDemand {
     case acceptance
-    /// Nil means this receiver has no publication wire.
-    case delivery(dropping: Set<String>?)
+    /// The unfiltered plan belongs to the receiver. A handler that drops
+    /// cases supplies its own checked bound for the same physical FIFO.
+    case delivery
+    case retained(dropping: Set<String>, count: Int)
+    case unpublished
+
+    init<Spec: SystemSpecification>(publishing target: SystemWire<Spec>?, bounds: LinkSlots) throws {
+        guard let target else { self = .unpublished; return }
+        guard !target.dropped.isEmpty else { self = .delivery; return }
+        guard let port = target.outputPort, port >= 0,
+              bounds.counts.isEmpty || bounds.counts.indices.contains(port) else {
+            throw SystemMachineError.memberMismatch
+        }
+        let count = bounds[port]
+        guard count >= 0 && count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+        self = .retained(dropping: target.dropped, count: count)
+    }
 
     enum Accepted: Error { case front }
 
@@ -1757,7 +1772,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             case .acceptance:
                 guard let first = driver.outbox.pending.first else { throw SystemMachineError.memberMismatch }
                 publication = first
-            case .delivery:
+            case .delivery, .retained, .unpublished:
                 // Only the candidate drains. Every handler still reserves
                 // against the pre-state and refusal leaves the FIFO intact.
                 publication = try driver.drain()

@@ -47,7 +47,8 @@ struct SystemFollowsSchedulingModelTests {
                                              owner: owner, leases: models.leases).snapshot.models
             }
             var results: [SystemBoxStep] = []
-            let demand = ReceiverDemand.delivery(dropping: target.map { Spec.wires[$0].dropped })
+            let site = _OwnedTurn(number: number, box: -1, turn: number)
+            let demand = try ReceiverDemand(publishing: target.map { Spec.wires[$0] }, bounds: Spec._sends(site))
             try wire.visitReceiver(models, demand: demand) { event in
                 if case .step(let step, _, _, _) = event { results.append(step) }
             }

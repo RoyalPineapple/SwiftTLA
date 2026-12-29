@@ -43,6 +43,39 @@ struct LocalDeliveryTests {
         #expect(result.outbox.pending.isEmpty)
     }
 
+    @Test("The driver reserves one retained event and one directed reply before taking the head")
+    func retainedBatchWaitsForBothSlots() throws {
+        var driver = Driver<FilteredDesk>(
+            receiver: FilteredDesk(), inbox: .init(capacity: 2), outbox: .init(capacity: 2),
+            offers: [], tickets: [], closed: false, publicationPlan: .retained(dropping: ["notice"], count: 2))
+        try driver.post(.take, ticket: 7)
+        try driver.post(.take, ticket: 9)
+        try driver._swiftTLAStep_deliver()
+        guard case .event(.issued(1)) = try driver.drain() else {
+            Issue.record("Only the retained case can precede the reply")
+            return
+        }
+        do {
+            try driver._swiftTLAStep_deliver()
+            Issue.record("A single free slot cannot admit the second request")
+        } catch {
+            #expect(error.rejectedDemand == 2)
+        }
+        #expect(driver.receiver.next == 1)
+        #expect(driver.inbox.pending.map(\.ticket) == [9])
+        guard case .reply(ticket: 7, value: .take(1)) = try driver.drain() else {
+            Issue.record("The first reply must remain at the head")
+            return
+        }
+        try driver._swiftTLAStep_deliver()
+        guard case .event(.issued(2)) = try driver.drain(),
+              case .reply(ticket: 9, value: .take(2)) = try driver.drain() else {
+            Issue.record("The second request must publish once to its own ticket")
+            return
+        }
+        #expect(driver.inbox.pending.isEmpty && driver.outbox.pending.isEmpty)
+    }
+
     @Test func refusedHeadBlocksItsFollower() throws {
         var driver = try start(stock: 1, room: 3)._systemModelForStep()
         let delivery = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })

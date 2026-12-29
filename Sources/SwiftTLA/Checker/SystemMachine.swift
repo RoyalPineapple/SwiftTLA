@@ -561,17 +561,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard queue.count > 0 else { return nil }
         let other = wire.counterpart
         let target = wire.carried == nil ? nil : other
-        // Driver can reserve the raw batch when every event is retained.
-        // A filtering handler instead needs its checked, post-filter row.
-        let filtered = target.flatMap { wires[$0].dropped.isEmpty ? nil : $0 }
         let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
-        guard try admits(demand: Spec._sends(site), on: wires, from: models, publishing: filtered) else {
+        let bounds = Spec._sends(site)
+        // The driver reserves its own outbox. The owner checks only sends
+        // through supplied doors and nested handlers in this same binding.
+        guard try admits(demand: bounds, on: wires, from: models) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfRow.stop }
             return .noRoom
         }
+        let demand = try ReceiverDemand(publishing: target.map { wires[$0] }, bounds: bounds)
         var front = Front.refused
         try evaluating(wire.delivery) {
-            let demand = ReceiverDemand.delivery(dropping: target.map { wires[$0].dropped })
             try wire.visitReceiver(models, demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }

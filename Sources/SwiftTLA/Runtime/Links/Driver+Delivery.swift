@@ -26,7 +26,7 @@ extension Driver: PhysicalDriver {
 
     func replacingReceiver(_ subject: any SystemMemberMachine) throws -> any PhysicalDriver {
         try Self(receiver: Self.stored(subject), inbox: inbox, outbox: outbox,
-                 offers: offers, tickets: tickets, closed: closed)
+                 offers: offers, tickets: tickets, closed: closed, publicationPlan: .all)
     }
 
     /// Bind one physical recipient. A missing direction has zero capacity.
@@ -54,23 +54,17 @@ extension Driver: PhysicalDriver {
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
         let selected = try action(request.input)
         let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
-        let outbox: Mailbox<Publication>
-        let retainedCapacity: Int?
-        if case .delivery(let dropped?) = demand {
-            // The owner reserves the filtered demand. Keep the actual prefix
-            // while the driver emits all payloads, including omitted events.
-            retainedCapacity = dropped.isEmpty ? nil : self.outbox.capacity
-            outbox = dropped.isEmpty ? self.outbox : Mailbox(capacity: LinkSlots.uncountable - 1, pending: self.outbox.pending)
-        } else {
-            retainedCapacity = nil
-            // Reception ignores space. A recipient with no publication port has no physical limit either.
-            outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
+        let plan: PublicationPlan
+        switch demand {
+        case .delivery: plan = .all
+        case .retained(let dropped, let count): plan = .retained(dropping: dropped, count: count)
+        case .acceptance, .unpublished: plan = .discard
         }
         var receiver: M
         switch demand {
         case .acceptance:
             receiver = self.receiver
-        case .delivery:
+        case .delivery, .retained, .unpublished:
             guard let admitted = try machine._systemModelForDelivery(selected) else {
                 return try visit(.capacityRejected)
             }
@@ -79,7 +73,7 @@ extension Driver: PhysicalDriver {
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
-                         outbox: outbox, offers: offers, tickets: tickets, closed: closed)
+                         outbox: outbox, offers: offers, tickets: tickets, closed: closed, publicationPlan: plan)
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, receiving: demand, { driver in
@@ -100,7 +94,7 @@ extension Driver: PhysicalDriver {
                 throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in
-            guard case .delivery(let omitted) = demand else { throw ReceiverDemand.Accepted.front }
+            try demand.accepted()
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
@@ -122,28 +116,12 @@ extension Driver: PhysicalDriver {
                 return (next, result)
             }
             var labels: [TransitionEffectObservation] = []
-            var published = after.outbox
-            if retainedCapacity != nil || capture != nil {
-                // Compact only this turn's events. A final addressed reply is
-                // outside this range and follows the last retained event.
-                var pending = published.pending
-                var write = additions.startIndex
-                for read in additions.indices {
-                    guard case .event(let event) = additions[read] else { throw SystemMachineError.memberMismatch }
-                    let label = M._Outputs._observation(event)
-                    if omitted?.contains(label.baseName) == true { continue }
-                    if capture != nil { labels.append(label) }
-                    if write != read { pending[write] = additions[read] }
-                    write += 1
+            if capture != nil {
+                for publication in additions {
+                    guard case .event(let event) = publication else { throw SystemMachineError.memberMismatch }
+                    labels.append(M._Outputs._observation(event))
                 }
                 if let label = answer?.label { labels.append(label) }
-                if let retainedCapacity {
-                    if write != additions.endIndex { pending.removeSubrange(write..<additions.endIndex) }
-                    // An underestimated bound is a compiler fault, never a
-                    // post-delivery refusal of the already admitted operation.
-                    guard pending.count <= retainedCapacity else { throw SystemMachineError.exceededQueueBound }
-                    published = Mailbox(capacity: retainedCapacity, pending: pending)
-                }
             }
             var installed = after.receiver
             try bind?(&installed, nil)
@@ -169,8 +147,8 @@ extension Driver: PhysicalDriver {
             }
             var step = SystemBoxStep(box: box, replacing(accepted, routed))
             step.driver = try Self(receiver: Self.stored(accepted), inbox: after.inbox,
-                                   outbox: omitted == nil ? self.outbox : published,
-                                   offers: after.offers, tickets: after.tickets, closed: after.closed)
+                                   outbox: after.outbox, offers: after.offers, tickets: after.tickets,
+                                   closed: after.closed, publicationPlan: .all)
             step.published = labels
             step.acknowledged = answer?.leases
             let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
