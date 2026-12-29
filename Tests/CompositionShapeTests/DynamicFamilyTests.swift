@@ -54,3 +54,37 @@ struct DynamicFamilyTests {
         #expect(try desk.isIdle)
     }
 }
+
+extension DynamicFamilyTests {
+    @Test(arguments: [false, true])
+    func linkedFamilyStartsOnlyOnInsertion(first: Bool) throws {
+        typealias Family = DynamicLinkedFamily.Interleaving
+        let starts = try Family.initialMachines(copies: ["workers": 2])
+        let id = MemberID<Worker>(number: 2)
+        var desk = try #require(starts.first)
+        try desk.step(.hire(id: id))
+        let hired = try #require(try desk._liveState.$workers[id]?.member)
+        #expect(hired.position == [false: .record, true: .record])
+        try desk.step(._inside_workers(id, .record(process: first)))
+        let paused = try #require(try desk._liveState.$workers[id]?.member)
+        #expect(paused.position == [first: .finished, !first: .record])
+        #expect(paused.order == [first])
+
+        var replacement = desk
+        try replacement.step(.remove(id: id))
+        try replacement.step(.hire(id: id))
+        #expect(try replacement._liveState.$workers[id]?.member == hired)
+
+        // Resume enqueues a message and tries to insert under the same live ID.
+        try desk.step(.resume(id: id))
+        let restored = try desk._systemStored(desk._systemModelForStep())
+        #expect(restored.snapshot == desk.snapshot)
+        #expect(try restored._liveState.$workers[id]?.member == paused)
+        desk = restored
+        try desk.step(.deliver_self__send_workers(id))
+        try desk.step(._inside_workers(id, .record(process: !first)))
+        let done = try #require(try desk._liveState.$workers[id]?.member)
+        #expect(done.order == [first, !first])
+        #expect(done.position == [false: .finished, true: .finished])
+    }
+}
