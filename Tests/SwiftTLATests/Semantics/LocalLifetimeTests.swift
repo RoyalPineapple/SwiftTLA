@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct LocalLifetimeTests {
@@ -173,29 +173,53 @@ struct LocalLifetimeTests {
         #expect(parent.outstanding.isEmpty)
     }
 
+    @Test func retiredCompletionCannotWakeTheNextLifetime() throws {
+        let prior = caller(1)
+        let next = caller(1, lifetime: 2)
+        var endpoint = ReplyEndpoint<Int>(calls: LeasePool(endpoint: 2, tickets: [1, 2], callers: [prior, next]),
+                                          replies: Continuations(capacity: 2))
+        let original = try endpoint.reserve(1, for: prior, route: 17)
+        endpoint.retire(prior)
+        let current = try endpoint.reserve(2, for: next, route: 23)
+        #expect(throws: Refusal(reason: "no completed call")) { try endpoint.consume(original) }
+        #expect(endpoint.requests == [1: 17, 2: 23])
+        try endpoint.complete(current)
+        try endpoint.complete(original)
+        #expect(throws: Refusal(reason: "not an outstanding call")) { try endpoint.complete(current) }
+        #expect(endpoint.replies.ready.map(\.value) == [23, 17])
+        #expect(try endpoint.consume(original) == .retire)
+        #expect(endpoint.replies.ready.map(\.value) == [23])
+        #expect(try endpoint.consume(current) == .resume)
+        #expect(endpoint.calls.pending.isEmpty && endpoint.replies.ready.isEmpty)
+    }
+
     @Test func closingTheReceiverDrainsTwoAcceptedCallsBeforeReuse() throws {
         let first = caller(7, process: 1)
         let second = caller(7, process: 2)
-        var server = LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second])
+        var server = ReplyEndpoint<Int>(
+            calls: LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second]),
+            replies: Continuations(capacity: 3))
         var driver = StockDriver(receiver: UnitStock(), inbox: .init(capacity: 2),
                                  outbox: .init(capacity: 1), offers: [.take], tickets: [1, 2, 3])
         let deliver = try #require(driver._turnList.first { StockDriver._linkedName($0) == "deliver" })
-        let a = try server.reserve(1, for: first)
-        let b = try server.reserve(2, for: second)
+        let a = try server.reserve(1, for: first, route: 7)
+        let b = try server.reserve(2, for: second, route: 8)
         try driver.post(.take, ticket: a.address.ticket)
         try driver.post(.take, ticket: b.address.ticket)
         let held = try driver.inbox.current()
         server.close()
         driver.close()
-        #expect(!server.reusable && !driver.reusable)
-        #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first) }
+        #expect(!server.calls.reusable && !driver.reusable)
+        #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first, route: 9) }
         #expect(held.ticket == a.address.ticket)
         #expect(driver.inbox.pending.map(\.ticket) == [1, 2])
         for expected in [a, b] {
             let delivered = driver._take(deliver)
             try #require(delivered)
+            try server.complete(expected)
+            #expect(server.replies.ready.map(\.value) == [expected == a ? 7 : 8])
             #expect(throws: Refusal(reason: "receiver closed")) { try driver.post(.take, ticket: 3) }
-            #expect(!server.reusable && !driver.reusable)
+            #expect(!server.calls.reusable && !driver.reusable)
             if expected == a {
                 let declined = driver._take(deliver)
                 #expect(!declined)
@@ -208,10 +232,10 @@ struct LocalLifetimeTests {
             #expect(ticket == expected.address.ticket)
             #expect(result == (expected == a ? 1 : 0))
             #expect(try server.consume(expected) == .resume)
-            #expect(server.reusable == (expected == b))
+            #expect(server.calls.reusable == (expected == b))
             #expect(driver.reusable == (expected == b))
         }
-        #expect(server.pending.isEmpty)
+        #expect(server.calls.pending.isEmpty)
         #expect(driver.inbox.pending.isEmpty && driver.outbox.pending.isEmpty)
     }
 }
