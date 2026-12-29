@@ -307,12 +307,18 @@ struct LoweringTests {
         let labels = (module.identifiers.orderedActions.map(\.text) + [end]).map {
             RenderedAction(sourceName: $0, arguments: [], renderedName: $0)
         }
+        let root = try #require(graph.initialStates.first)
+        let start = try mapping.state(M(snapshot: root).exportedProjection(of: root))
+        let positions = try PositionProjection(model: declaration, names: module.identifiers, nativeStart: { start })
         var keys: [M.Identity: CanonicalState] = [:]
         var finished: Set<CanonicalEdge> = []
         var physical: Set<CanonicalEdge> = []
         for state in graph.states {
             let at = M(snapshot: state)
-            let key = try CanonicalState(mapping.state(at.exportedProjection(of: state)))
+            let projection = try state == root ? start : mapping.state(at.exportedProjection(of: state))
+            var values = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
+            try positions?.restore(in: &values)
+            let key = try CanonicalState(bindings: values.mapValues { try CanonicalValue($0) })
             keys[state] = key
             if try !at._hasUnfinishedProcess {
                 finished.insert(.init(source: key.key, action: end, target: key.key))
