@@ -31,7 +31,11 @@ struct ServicePickerCommitTests {
     @Test(arguments: [false, true])
     func aTrialPublishesItsDrawExactlyWhenTheRunConsumesAnAnswer(_ answered: Bool) throws {
         let calls = ServiceCalls()
-        if answered { calls.give((), at: "reply") }
+        if answered {
+            #expect(throws: Refusal.self) { try calls.answer(site: "reply") { _ in () } }
+            let question = try #require(calls.takeQuestions().first)
+            try #require(calls.give((), for: question))
+        }
         var seed = Seed()
         let live = ChoicePicker(using: &seed)
         let reference = ChoicePicker(using: &seed)

@@ -153,13 +153,16 @@ public protocol ServiceMachine: ActorMachine {}
 final class ServiceCalls: Sendable {
     struct Question: Sendable {
         let site: String
+        fileprivate let owner: ObjectIdentifier
+        fileprivate let request: LeasePool.Call
+        fileprivate let accepts: @Sendable (any Sendable) -> Bool
         let ask: @Sendable (any Sendable) async -> any Sendable
     }
 
     private struct State: Sendable {
-        var answers: [String: any Sendable] = [:]
-        /// Sites with a question asked or answered, so a step that runs again asks once.
-        var asked: Set<String> = []
+        /// One completion reserved before each invocation, consumed on commit.
+        var slots: [String: Continuations<any Sendable>] = [:]
+        var nextTicket = 1
         var questions: [Question] = []
         /// The inside step whose outcomes are being worked out, and the answers each step read.
         var reading = 0
@@ -180,14 +183,26 @@ final class ServiceCalls: Sendable {
 
     func answer<Answer: Sendable>(site: String, _ call: @escaping @Sendable (any Sendable) async -> Answer) throws -> Answer {
         try state.withLock { state in
-            if let answer = state.answers[site] {
+            if let answer = state.slots[site]?.ready.first?.value {
                 state.read[state.reading, default: []].insert(site)
                 state.answersRead += 1
                 guard let answer = answer as? Answer else { preconditionFailure("A service call's answer has another type.") }
                 return answer
             }
-            if state.asked.insert(site).inserted {
-                state.questions.append(Question(site: site) { await call($0) })
+            if state.slots[site] == nil {
+                let ticket = state.nextTicket
+                state.nextTicket += 1
+                let request = LeasePool.Call(
+                    address: .init(endpoint: state.reading, ticket: ticket),
+                    caller: .init(path: [], key: state.reading, lifetime: ticket, process: state.reading, site: ticket)
+                )
+                var slot = Continuations<any Sendable>(capacity: 1)
+                try slot.suspend(request, awaiting: request)
+                state.slots[site] = slot
+                state.questions.append(Question(
+                    site: site, owner: ObjectIdentifier(self), request: request,
+                    accepts: { $0 is Answer }, ask: { await call($0) }
+                ))
             }
             throw Refusal(reason: "The process waits for the service's reply")
         }
@@ -210,8 +225,11 @@ final class ServiceCalls: Sendable {
     func taken(_ number: Int) {
         state.withLock { state in
             for site in state.read[number] ?? [] {
-                state.answers[site] = nil
-                state.asked.remove(site)
+                guard let request = state.slots[site]?.ready.first?.request,
+                      (try? state.slots[site]?.resume(request)) != nil else {
+                    preconditionFailure("Missing completion for a committed service turn")
+                }
+                state.slots[site] = nil
             }
             state.read = [:]
         }
@@ -234,8 +252,13 @@ final class ServiceCalls: Sendable {
         }
     }
 
-    func give(_ answer: any Sendable, at site: String) {
-        state.withLock { $0.answers[site] = answer }
+    func give(_ answer: any Sendable, for question: Question) -> Bool {
+        guard question.owner == ObjectIdentifier(self), question.accepts(answer) else { return false }
+        return state.withLock { state in
+            guard state.slots[question.site]?.waiting.first?.downstream == question.request else { return false }
+            state.slots[question.site]?.receive(question.request, value: answer)
+            return true
+        }
     }
 }
 

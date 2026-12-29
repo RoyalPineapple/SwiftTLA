@@ -61,7 +61,8 @@ struct ServiceCallTests {
         #expect(questions.count == 1 && committed == 2, "\(committed)")
         let site = try #require(questions.first?.site)
         #expect(try !machine._systemModel().locked)
-        services.give((), at: site)
+        let question = try #require(questions.first)
+        try #require(services.give((), for: question))
         #expect(try run(nil))
         #expect(try machine._systemModel().locked)
         // The answer was used up: the next unlock asks again.

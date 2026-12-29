@@ -32,7 +32,11 @@ struct HeldRequestTests {
         #expect(calls.takeQuestions().isEmpty)
         #expect(events.isEmpty)
 
-        calls.give(receipt, at: site)
+        let question = try #require(questions.first)
+        #expect(!calls.give(42, for: question))
+        #expect(!ServiceCalls().give(receipt, for: question))
+        try #require(calls.give(receipt, for: question))
+        #expect(!calls.give(receipt, for: question))
         #expect(try drive(nil))
         #expect(events == [receipt == .approved ? .paid : .declined])
         let settled = try payment._systemModel()
@@ -42,7 +46,13 @@ struct HeldRequestTests {
         #expect(settled.declined == (receipt == .declined))
         #expect(calls.takeQuestions().isEmpty)
         #expect(try drive(.pay))
-        #expect(calls.takeQuestions().map(\.site) == [site])
+        let next = calls.takeQuestions()
+        #expect(next.map(\.site) == [site])
+        #expect(!calls.give(receipt, for: question))
+        let replacement = try #require(next.first)
+        try #require(calls.give(receipt, for: replacement))
+        #expect(try drive(nil))
+        #expect(events.count == 2)
     }
 
     @Test(arguments: [true, false])

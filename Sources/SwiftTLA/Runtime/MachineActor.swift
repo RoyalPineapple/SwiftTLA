@@ -235,14 +235,13 @@ public actor MachineActor<Machine: ActorMachine> {
         for question in services.takeQuestions() {
             Task {
                 let answer = await question.ask(gateway)
-                self.answered(answer, at: question.site)
+                self.answered(answer, for: question)
             }
         }
     }
 
-    private func answered(_ answer: any Sendable, at site: String) {
-        guard stopReason == nil else { return }
-        services.give(answer, at: site)
+    private func answered(_ answer: any Sendable, for question: ServiceCalls.Question) {
+        guard stopReason == nil, services.give(answer, for: question) else { return }
         // A step after the first that fails stops the actor; `run` records it. A reply the check never tried stops it
         // even before any step is taken: the step that reads it can never be taken.
         do {
