@@ -14,8 +14,8 @@ import Testing
     @Test("a function read outside its domain stops the process when the machine takes the step")
     func missingFunctionKeyStops() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(MissingFunctionKey())
-            guard machine.state.table[machine.state.key] == nil else { return }
+            var machine = MissingFunctionKey()
+            guard machine.table[machine.key] == nil else { return }
             try atTrap { try machine.send(.read) }
         })
     }

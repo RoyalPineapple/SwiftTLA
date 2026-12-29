@@ -1146,11 +1146,6 @@ extension ModelExpansion {
             }
             """,
             projection,
-            hasActions ? """
-            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-                (try? Self._systemFormalCall(for: _input).name) ?? "\\(_input)"
-            }
-            """ : "public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {}",
             families ? "public static func _ownedAction(_ _turn: _Turn) -> Action? { _turn.action }" : """
             public static func _ownedAction(_ _turn: _Turn) -> Action? {
                 switch _turn {

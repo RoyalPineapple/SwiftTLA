@@ -1,6 +1,5 @@
 @testable import SwiftTLAModelExpansion
 import Foundation
-import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -12,8 +11,8 @@ struct GeneratedSequentialMachineTests {
     @Test("a sequential Algorithm advances its typed state")
     func generatedSequentialAlgorithmAdvancesTypedState() throws {
 
-        var machine = ModelRun(GeneratedSequentialCounter())
+        var machine = GeneratedSequentialCounter()
         try machine.step(.increment)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 }

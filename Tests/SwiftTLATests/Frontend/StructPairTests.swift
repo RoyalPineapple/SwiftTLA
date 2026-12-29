@@ -1,4 +1,3 @@
-import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 
@@ -6,10 +5,10 @@ import Testing
 struct StructPairTests {
     @Test("Inferred and explicit Pair construction keep tuple shape and member order")
     func preservesPairMembers() throws {
-        var machine = ModelRun(OrderedPairModel())
-        #expect(machine.state.coordinates == [Pair(first: 2, second: 7)])
+        var machine = OrderedPairModel()
+        #expect(machine.coordinates == [Pair(first: 2, second: 7)])
         try machine.send(.encode)
-        #expect(machine.state.encoded == 72)
+        #expect(machine.encoded == 72)
 
         let model = try CheckedTurn(model: OrderedPairModel.self, in: "StructPairFixtures.swift")
         let source = model.bundle.root.tla

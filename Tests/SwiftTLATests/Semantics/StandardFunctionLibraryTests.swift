@@ -7,23 +7,23 @@ import Testing
 struct StandardFunctionLibraryTests {
     @Test("pointwise maps the first domain with the typed callback")
     func pointwiseUsesFirstDomainAndCallback() throws {
-        var machine = ModelRun(PointwiseFunctionModel())
+        var machine = PointwiseFunctionModel()
         try machine.send(.combine)
-        #expect(machine.state.result == [1: 8, 3: 26])
+        #expect(machine.result == [1: 8, 3: 26])
     }
 
     @Test("range retains only values and restrict returns exactly the requested keys")
     func restrictAndRange() throws {
-        var machine = ModelRun(PointwiseFunctionModel())
+        var machine = PointwiseFunctionModel()
         try machine.send(.range)
-        #expect(machine.state.image.isEmpty)
+        #expect(machine.image.isEmpty)
         try machine.send(.combine)
         try machine.send(.range)
-        #expect(machine.state.image == [8, 26])
+        #expect(machine.image == [8, 26])
         try machine.send(.restrict)
-        #expect(machine.state.result == [3: 30])
+        #expect(machine.result == [3: 30])
         try machine.send(.range)
-        #expect(machine.state.image == [30])
+        #expect(machine.image == [30])
 
         #expect(FunctionOperators.range([1: 9, 2: 9, 3: 4]) == [9, 4])
     }
@@ -59,21 +59,21 @@ struct StandardFunctionLibraryTests {
 extension StandardFunctionLibraryTests {
     @Test("typed collection utilities preserve duplicate and empty behavior")
     func collectionUtilities() throws {
-        var machine = ModelRun(StandardUtilityModel())
+        var machine = StandardUtilityModel()
         try machine.send(.inspect)
-        #expect(machine.state.image == [1, 2])
-        #expect(!machine.state.empty)
+        #expect(machine.image == [1, 2])
+        #expect(!machine.empty)
         try machine.send(.inspect)
-        #expect(machine.state.overlaps)
+        #expect(machine.overlaps)
         try machine.send(.last)
-        #expect(machine.state.lastItem == 2)
+        #expect(machine.lastItem == 2)
 
         try machine.send(.clear)
         try machine.send(.inspect)
-        #expect(machine.state.image.isEmpty)
-        #expect(machine.state.empty)
+        #expect(machine.image.isEmpty)
+        #expect(machine.empty)
         try machine.send(.inspect)
-        #expect(!machine.state.overlaps)
+        #expect(!machine.overlaps)
 
         let checked = try CheckedTurn(model: StandardUtilityModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let tla = checked.bundle.tla
@@ -86,21 +86,21 @@ extension StandardFunctionLibraryTests {
 extension StandardFunctionLibraryTests {
     @Test("linked recursive lexicographic order decides first differences, equal values and prefixes")
     func recursiveZeroBasedOrder() throws {
-        var machine = ModelRun(LinkedLexicographicOrderModel())
+        var machine = LinkedLexicographicOrderModel()
         try machine.send(.compare)
-        #expect(machine.state.ordered)
+        #expect(machine.ordered)
         try machine.send(.exchange)
         try machine.send(.compare)
-        #expect(!machine.state.ordered)
+        #expect(!machine.ordered)
         try machine.send(.properPrefix)
         try machine.send(.compare)
-        #expect(machine.state.ordered)
+        #expect(machine.ordered)
         try machine.send(.empty)
         try machine.send(.compare)
-        #expect(machine.state.ordered)
+        #expect(machine.ordered)
         try machine.send(.equal)
         try machine.send(.compare)
-        #expect(machine.state.ordered)
+        #expect(machine.ordered)
 
         let checked = try CheckedTurn(model: LinkedLexicographicOrderModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let lines = checked.bundle.tla.split(separator: "\n")
@@ -124,9 +124,9 @@ extension StandardFunctionLibraryTests {
     @Test("the last element of an empty array stops the process")
     func missingLastStops() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(StandardUtilityModel())
+            var machine = StandardUtilityModel()
             _ = try machine.send(.clear)
-            guard machine.state.items.isEmpty else { return }
+            guard machine.items.isEmpty else { return }
             try atTrap { try machine.send(.last) }
         })
     }

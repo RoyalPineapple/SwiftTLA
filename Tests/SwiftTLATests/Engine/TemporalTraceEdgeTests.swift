@@ -55,7 +55,7 @@ struct TemporalTraceEdgeTests {
             let row = try #require(rows[state])
             for transition in row where inputs.contains(transition.action) {
                 let target = try #require(states.firstIndex(of: transition.target))
-                edges.append((index, Machine._linkedName(transition.action), target))
+                edges.append((index, try Machine._systemFormalCall(for: transition.action).name, target))
             }
         }
         return (states, edges)
@@ -64,7 +64,7 @@ struct TemporalTraceEdgeTests {
     private func violation(_ run: Selection) throws -> Trace {
         let states = run.states
         let labels = run.edges.map(\.step)
-        let promised = Machine._linkedName(Machine.Action.promised)
+        let promised = try Machine._systemFormalCall(for: .promised).name
         let condition = try #require(Machine.makeMachine().fairnessConditions().first)
         let scope = condition.name
         #expect(condition.isStrong)

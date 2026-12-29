@@ -177,10 +177,10 @@ extension SequenceFoldExportTests {
         ]
         // The other fold reaches `x % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
         for (prepare, succeeds, _) in cases {
-            var machine = ModelRun(Model())
+            var machine = Model()
             try machine.send(prepare)
             try machine.send(succeeds)
-            #expect(machine.state.result == 0)
+            #expect(machine.result == 0)
         }
         let turn = try foldTurn(SequenceModuloDirectionMachine.self)
         let leftSafe = try turn.safety("foldLeft")
@@ -230,11 +230,11 @@ extension SequenceFoldExportTests {
     @Test("The two traversals of [true, false] differ in both the generated machine and TLC",
           .enabled(if: pinnedTLCIsInstalled))
     func flagFoldDirections() throws {
-        var machine = ModelRun(FlagFoldMachine())
+        var machine = FlagFoldMachine()
         try machine.send(.scan)
-        #expect(machine.state.finished)
-        #expect(!machine.state.forward)
-        #expect(machine.state.backward)
+        #expect(machine.finished)
+        #expect(!machine.forward)
+        #expect(machine.backward)
 
         let turn = try foldTurn(FlagFoldMachine.self)
         let name = try #require(TLAName("Directions"))
@@ -314,9 +314,9 @@ extension SequenceFoldExportTests {
           .enabled(if: pinnedTLCIsInstalled))
     func checkedFoldSuccessAndFailure() throws {
         for action in [CheckedSequenceFoldMachine._Input.direct, .captured] {
-            var success = ModelRun(CheckedSequenceFoldMachine(input: [11, 8]))
+            var success = CheckedSequenceFoldMachine(input: [11, 8])
             try success.send(action)
-            #expect(success.state.result == 1) // 11 % (8 % 3)
+            #expect(success.result == 1) // 11 % (8 % 3)
         }
         // Input [11, 9] reaches `11 % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
         let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]).bundle, id: "checked-fold-success")
@@ -363,23 +363,23 @@ struct SequenceFoldExportTrapTests {
     @Test("a remainder fold that reaches a zero accumulator stops the process")
     func remainderFoldStops() async {
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(SequenceModuloDirectionMachine())
+            var machine = SequenceModuloDirectionMachine()
             _ = try machine.send(.prepareForward)
-            guard machine.state.values == [2, 3, 4] else { return }
+            guard machine.values == [2, 3, 4] else { return }
             try atTrap { try machine.send(.foldRight) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(SequenceModuloDirectionMachine())
+            var machine = SequenceModuloDirectionMachine()
             _ = try machine.send(.prepareBackward)
-            guard machine.state.values == [4, 3, 2] else { return }
+            guard machine.values == [4, 3, 2] else { return }
             try atTrap { try machine.send(.foldLeft) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(CheckedSequenceFoldMachine(input: [11, 9]))
+            var machine = CheckedSequenceFoldMachine(input: [11, 9])
             try atTrap { try machine.send(.direct) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(CheckedSequenceFoldMachine(input: [11, 9]))
+            var machine = CheckedSequenceFoldMachine(input: [11, 9])
             try atTrap { try machine.send(.captured) }
         })
     }

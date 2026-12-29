@@ -1,5 +1,4 @@
 import SwiftTLA
-import ModelRunSupport
 import Testing
 
 struct QualifiedStoredFieldBindingTests {
@@ -9,9 +8,9 @@ struct QualifiedStoredFieldBindingTests {
         #expect(swift.value == 3)
         #expect(swift.total == 13)
 
-        var machine = ModelRun(QualifiedStoredFieldBindingModel())
+        var machine = QualifiedStoredFieldBindingModel()
         try machine.send(.update)
-        #expect(machine.state.value == swift.value)
-        #expect(machine.state.total == swift.total)
+        #expect(machine.value == swift.value)
+        #expect(machine.total == swift.total)
     }
 }

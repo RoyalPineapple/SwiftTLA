@@ -6,8 +6,6 @@ public typealias _NoOutput = Never
 public protocol _LinkedComposable: _LinkedModel, _HeldFields {
     /// The model's own state as the export writes it: a record of its fields, without its linked members.
     var _linkedFormal: TLAValue { get }
-    /// The export's name of a step that takes `input` from outside the system.
-    static func _linkedName(_ input: _Input) -> String
     /// The export's name of a turn.
     static func _linkedName(_ turn: _Turn) -> String
     /// One of the model's public actions, as its holder sends it.
@@ -26,14 +24,6 @@ extension _LinkedComposable {
     /// A turn's export name is its case, written as Swift writes it.
     @_documentation(visibility: internal)
     public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
-}
-
-extension _LinkedComposable where Self: SystemMemberModel, _Input == _SwiftTLACheckerSubject.Action {
-    /// A model that takes only its own actions: each is named as the export names the call.
-    @_documentation(visibility: internal)
-    public static func _linkedName(_ input: _Input) -> String {
-        (try? _SwiftTLACheckerSubject._systemFormalCall(for: input).name) ?? "\(input)"
-    }
 }
 
 /// The formal fields of an embedded model.

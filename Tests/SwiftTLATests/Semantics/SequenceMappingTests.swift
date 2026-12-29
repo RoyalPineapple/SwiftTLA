@@ -1,5 +1,4 @@
 import Foundation
-import ModelRunSupport
 import Testing
 import UpstreamParity
 import SwiftSyntax
@@ -23,10 +22,10 @@ struct SequenceMappingTests {
     @Test("an initial mapping over a configured length equals plain Swift's map over one through the length",
           arguments: [1, 2, 7])
     func configuredInitialArrays(length: Int) throws {
-        let machine = ModelRun(ConfiguredSequenceMapping(length: length, scale: 3))
+        let machine = ConfiguredSequenceMapping(length: length, scale: 3)
         let indices = Array(1...length)
-        #expect(machine.state.scaled == indices.map { $0 * 3 })
-        #expect(machine.state.even == indices.map { $0 % 2 == 0 })
+        #expect(machine.scaled == indices.map { $0 * 3 })
+        #expect(machine.even == indices.map { $0 % 2 == 0 })
     }
 
     @Test("The authored initializer builds both mapped arrays once and the generated start uses that value directly")

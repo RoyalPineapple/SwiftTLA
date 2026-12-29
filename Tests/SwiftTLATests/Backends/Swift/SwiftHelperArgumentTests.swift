@@ -1,16 +1,15 @@
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
-import ModelRunSupport
 import Testing
 
 struct SwiftHelperArgumentTests {
     @Test("A skipped helper call remains unevaluated")
     func evaluatesOnlyReachedCalls() throws {
         for action: SwiftHelperArgumentsModel.Action in [.success, .skipped] {
-            var machine = ModelRun(SwiftHelperArgumentsModel())
+            var machine = SwiftHelperArgumentsModel()
             try machine.send(action)
-            #expect(machine.state.result == 7)
+            #expect(machine.result == 7)
         }
     }
 

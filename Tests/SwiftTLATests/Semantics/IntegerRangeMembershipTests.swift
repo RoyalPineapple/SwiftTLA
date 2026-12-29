@@ -44,9 +44,9 @@ struct IntegerRangeMembershipTests {
         for lower in -3...3 {
             for upper in (lower - 1)...3 {
                 for value in -4...4 {
-                    var machine = ModelRun(IntegerRangeMembershipModel(lower: lower, upper: upper, value: value))
+                    var machine = IntegerRangeMembershipModel(lower: lower, upper: upper, value: value)
                     try machine.send(.check)
-                    #expect(machine.state.result == (lower <= value && value <= upper))
+                    #expect(machine.result == (lower <= value && value <= upper))
                     let bindings = CompiledBindings().binding(.integer(lower), to: lowerBinder)
                         .binding(.integer(upper), to: upperBinder).binding(.integer(value), to: valueBinder)
                     let evaluator = IREvaluator(variableValues: [:], operators: model.specification.semantics.operators,
@@ -59,9 +59,9 @@ struct IntegerRangeMembershipTests {
 
     @Test("generated membership accepts a logical member beyond the enumeration width budget")
     func checksLargeRangeWithoutEnumeration() throws {
-        var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 4))
+        var machine = IntegerRangeMembershipModel(lower: 0, upper: 0, value: 4)
         try machine.send(.large)
-        #expect(machine.state.result)
+        #expect(machine.result)
         let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
         let program = model.program
         let query = try membershipQuery("large", in: program)
@@ -157,23 +157,23 @@ extension IntegerRangeMembershipTests {
     @Test("a range membership whose candidate or bound divides by zero stops the process")
     func failingMembershipStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            guard machine.state.zero == 0 else { return }
+            var machine = IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0)
+            guard machine.zero == 0 else { return }
             try atTrap { try machine.send(.overflow) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            guard machine.state.zero == 0 else { return }
+            var machine = IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0)
+            guard machine.zero == 0 else { return }
             try atTrap { try machine.send(.candidateFailure) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            guard machine.state.zero == 0 else { return }
+            var machine = IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0)
+            guard machine.zero == 0 else { return }
             try atTrap { try machine.send(.lowerFailure) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            guard machine.state.zero == 0 else { return }
+            var machine = IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0)
+            guard machine.zero == 0 else { return }
             try atTrap { try machine.send(.upperFailure) }
         })
     }

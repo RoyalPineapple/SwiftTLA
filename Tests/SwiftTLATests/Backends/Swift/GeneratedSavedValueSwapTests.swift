@@ -1,19 +1,18 @@
-import ModelRunSupport
 import Testing
 import SwiftTLA
 
 struct GeneratedSavedValueSwapTests {
     @Test("Saved values preserve a swap in an ordered atomic step")
     func generatedMachineSwapsValues() throws {
-        var machine = ModelRun(GeneratedSavedValueSwap())
+        var machine = GeneratedSavedValueSwap()
 
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.swap)
 
         #expect(transitionBefore.left == 1)
         #expect(transitionBefore.right == 2)
-        #expect(machine.state.left == 2)
-        #expect(machine.state.right == 1)
+        #expect(machine.left == 2)
+        #expect(machine.right == 1)
     }
 
 }

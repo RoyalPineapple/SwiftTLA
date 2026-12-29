@@ -2,7 +2,6 @@ import Foundation
 import SwiftTLAExport
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
-import ModelRunSupport
 import Testing
 
 /// The fixtures in FormalNameClashFixtures.swift: the export and the checked machine name them alike.
@@ -19,26 +18,38 @@ struct FormalNameClashTests {
     func exactAction() throws {
         let names = try exportedNames("ClashingExactAction")
         #expect(names.action == "number" && names.field == "number2")
-        let machine = ModelRun(ClashingExactAction())
+        let machine = ClashingExactAction()
         #expect(try ClashingExactAction._systemFormalCall(for: .numberIt) == FormalActionCall(name: "number", arguments: []))
-        #expect(machine.formal("number2") == .int(0))
+        guard case .record(let fields) = machine._linkedFormal else {
+            Issue.record("Expected a formal record")
+            return
+        }
+        #expect(fields.value(named: "number2") == .int(0))
     }
 
     @Test("an exact step name keeps it; the field yields")
     func exactStep() throws {
         let names = try exportedNames("ClashingExactStep")
         #expect(names.action == "number" && names.field == "number2")
-        let machine = ModelRun(ClashingExactStep())
+        let machine = ClashingExactStep()
         // A process step is a turn of the model, named as the export names it.
-        #expect(machine.state._turnList.map(ClashingExactStep._linkedName) == ["number"])
-        #expect(machine.formal("number2") == .int(0))
+        #expect(machine._turnList.map(ClashingExactStep._linkedName) == ["number"])
+        guard case .record(let fields) = machine._linkedFormal else {
+            Issue.record("Expected a formal record")
+            return
+        }
+        #expect(fields.value(named: "number2") == .int(0))
     }
 
     @Test("a plain action named like a field keeps its name; the field yields")
     func plainAction() throws {
         let names = try exportedNames("ClashingPlainAction")
         #expect(names.field == "number2")
-        let machine = ModelRun(ClashingPlainAction())
-        #expect(machine.formal("number2") == .int(0))
+        let machine = ClashingPlainAction()
+        guard case .record(let fields) = machine._linkedFormal else {
+            Issue.record("Expected a formal record")
+            return
+        }
+        #expect(fields.value(named: "number2") == .int(0))
     }
 }

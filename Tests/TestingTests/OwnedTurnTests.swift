@@ -51,8 +51,8 @@ struct OwnedTurnTests {
         #expect(source._said.isEmpty)
         #expect(turns.map { Outer._linkedName($0) } == ["middle_leaf_finish"])
         typealias Dispatch = (name: String, run: (inout Outer) -> Bool)
-        let requests: [Dispatch] = inputs.map { input in
-            (Outer._linkedName(input), { (model: inout Outer) in model._apply(input) })
+        let requests: [Dispatch] = try inputs.map { input in
+            (try Outer.Interleaving._systemFormalCall(for: input).name, { (model: inout Outer) in model._apply(input) })
         }
         let processes: [Dispatch] = turns.map { turn in
             (Outer._linkedName(turn), { (model: inout Outer) in model._take(turn) })

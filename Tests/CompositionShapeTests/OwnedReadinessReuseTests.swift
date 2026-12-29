@@ -380,7 +380,6 @@ private struct CountedTree: _LinkedComposable {
     }
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }
-    static func _linkedName(_ input: Int) -> String { String(input) }
     var admission: Locked<[Bool]>?
     mutating func _apply(_: Int, admitted: Bool) -> Bool {
         admission?.withLock { $0.append(admitted) }
