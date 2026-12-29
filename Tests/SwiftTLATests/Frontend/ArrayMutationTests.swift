@@ -30,7 +30,7 @@ struct ArrayMutationTests {
         let last = expected.count - 1
         expected.swapAt(0, last)
         let successors = try machine.successors(for: .swap(last: last))
-        #expect(successors.map(\.state.items) == [expected])
+        #expect(successors.map(\.items) == [expected])
         try machine.send(.swap(last: last))
         #expect(machine.items == expected)
     }

@@ -9,7 +9,7 @@ struct StructEnablednessTests {
     func enabledSteps() throws {
         let scenario = CheckRequest<EnablednessCounter>("Counter", checking: [.Available, .Progress], deadlock: nil)
         let graph = try scenario.explore(maximumStates: 4)
-        #expect(graph.states.map(\.state.value) == [0, 2, 3])
+        #expect(graph.states.map(\.value) == [0, 2, 3])
         #expect(graph.edgeCount == 2)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.Progress]?.status == .satisfied)

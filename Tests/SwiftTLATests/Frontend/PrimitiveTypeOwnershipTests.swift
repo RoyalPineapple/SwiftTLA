@@ -165,9 +165,9 @@ struct PrimitiveTypeOwnershipTests {
             @main struct Probe {
                 static func main() throws {
                     var value = try ShadowedSwiftQualifier.makeMachine()
-                    print(value.state.payload)
+                    print(value.payload)
                     try value.send(.advance)
-                    print(value.state.payload)
+                    print(value.payload)
                 }
             }
             """

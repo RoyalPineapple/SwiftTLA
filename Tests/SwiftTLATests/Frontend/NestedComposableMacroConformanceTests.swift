@@ -8,7 +8,7 @@ struct NestedComposableMacroConformanceTests {
     func parameterizedChoicesRetainRawAndConstrainedEdges() throws {
         let graph = try ReachabilityGraph(
             initialMachines: ConstrainedParameterizedChoice.initialMachines(), maximumStates: 4)
-        #expect(Set(graph.transitions.keys.map(\.state.value)) == [0, 1, 2])
+        #expect(Set(graph.transitions.keys.map(\.value)) == [0, 1, 2])
         #expect(graph.safetyViolations.isEmpty)
 
         var pending = try ConstrainedParameterizedChoice.initialMachines()

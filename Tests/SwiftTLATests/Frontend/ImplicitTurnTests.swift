@@ -11,11 +11,11 @@ struct ImplicitTurnTests {
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 3)
         #expect(graph.transitions.count == 2)
         for (source, edges) in graph.transitions {
-            #expect(source.state.reserved == source.state.answered)
+            #expect(source.reserved == source.answered)
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
             #expect(edge.target.reserved && edge.target.answered)
-            #expect((edge.target == source) == source.state.answered)
+            #expect((edge.target == source) == source.answered)
         }
         let live = try #require(try start._liveInsideOutcomes(1).first)
         #expect(live.machine.reserved && live.machine.answered)
@@ -41,21 +41,21 @@ extension ImplicitTurnTests {
     @Test func aResumedBranchCommitsItsSynchronousSuffixBeforePublication() throws {
         let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 4)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.first == $0.state.second })
-        #expect(graph.transitions.keys.contains { $0.state.second })
+        #expect(graph.transitions.keys.allSatisfy { $0.first == $0.second })
+        #expect(graph.transitions.keys.contains { $0.second })
     }
 
     @Test func aGuardDoesNotPublishTheTemporaryValue() throws {
         let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 3)
-        #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 2])
+        #expect(Set(graph.transitions.keys.map(\.count)) == [0, 2])
     }
 
     @Test func aLexicalValueStillShadowsAFieldAfterTheAwait() throws {
         let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 4)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.saved == 99 })
-        #expect(Set(graph.transitions.keys.map(\.state.observed)) == [0, 7, 8])
+        #expect(graph.transitions.keys.allSatisfy { $0.saved == 99 })
+        #expect(Set(graph.transitions.keys.map(\.observed)) == [0, 7, 8])
     }
 }
 
@@ -73,9 +73,9 @@ extension ImplicitTurnTests {
             return
         }
         #expect(witness.violations == [.invariant(.AlwaysPositive)])
-        #expect(witness.trace.map(\.state.state.accepted) == [true, true, false, false, false])
-        #expect(witness.trace.map(\.state.state.score) == [9, 9, 9, 9, 0])
-        #expect(witness.trace.map(\.state.state.answered) == [false, false, false, false, true])
+        #expect(witness.trace.map(\.state.accepted) == [true, true, false, false, false])
+        #expect(witness.trace.map(\.state.score) == [9, 9, 9, 9, 0])
+        #expect(witness.trace.map(\.state.answered) == [false, false, false, false, true])
     }
 }
 
@@ -92,13 +92,13 @@ extension ImplicitTurnTests {
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
             #expect(edge.target.count == 8 && edge.target.observed == 4)
-            #expect((source == edge.target) == (source.state.count == 8))
+            #expect((source == edge.target) == (source.count == 8))
         }
         for (source, edges) in second.transitions {
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
             #expect(edge.target.count == 8 && edge.target.observed == 4)
-            #expect((source == edge.target) == (source.state.count == 8))
+            #expect((source == edge.target) == (source.count == 8))
         }
         let implicitLive = try #require(try inferred._liveInsideOutcomes(1).first)
         let namedLive = try #require(try named._liveInsideOutcomes(1).first)

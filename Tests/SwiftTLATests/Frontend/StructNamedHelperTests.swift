@@ -24,7 +24,7 @@ struct StructNamedHelperTests {
         let successors = try initial.successors(for: .run)
         let expected: Set<ReadCurrent> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
-        #expect(Set(successors.map(\.state)) == expected)
+        #expect(Set(successors) == expected)
         #expect(try successors.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
 
         let turn = try CheckedTurn(machine: ReadCurrent.self, in: "StructNamedHelperFixtures.swift")
@@ -39,7 +39,7 @@ struct StructNamedHelperTests {
         let successors = try initial.successors(for: .update)
         let expected: Set<ReadCurrentStep> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
-        #expect(Set(successors.map(\.state)) == expected)
+        #expect(Set(successors) == expected)
         #expect(successors.allSatisfy { !$0._hasUnfinishedProcess })
         #expect(try successors.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
 

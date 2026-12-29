@@ -11,11 +11,11 @@ struct StructActionConstraintTests {
         try application.send(.advance)
         try application.send(.stay)
         try application.send(.advance)
-        #expect(application.state == .init(count: 2, flipped: false))
+        #expect(application == .init(count: 2, flipped: false))
 
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: true))
-        #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 1])
+        #expect(Set(graph.transitions.keys.map(\.count)) == [0, 1])
         #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.advance])
         #expect(graph.deadlockedStates.isEmpty)
 
@@ -33,13 +33,13 @@ struct StructActionConstraintTests {
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 8,
             checking: .init(properties: [], checkDeadlock: false))
         // `belowThree` stops the step to three; `Steady` stops the jump by two.
-        #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 1, 2])
+        #expect(Set(graph.transitions.keys.map(\.count)) == [0, 1, 2])
         #expect(Set(graph.transitions.values.flatMap { $0 }.map(\.action)) == [.step])
 
         var application = initial
         try application.send(.jump)
         try application.send(.step)
-        #expect(application.state.count == 3)
+        #expect(application.count == 3)
 
         let report = try CheckRequest<Model.Subject>("all", checking: [], deadlock: nil)
             .checkReport(maximumStates: 8)

@@ -20,12 +20,12 @@ import Testing
         #expect(try start.siteBindings(2).isEmpty)
         let first = try #require(try start.siteBindings(1).first)
         #expect(first.action == .first)
-        #expect(first.member.state.value == 1)
+        #expect(first.member.value == 1)
         #expect(try start._liveInsideOutcomes(1).map { $0.machine.snapshot } == [first.member.snapshot])
         #expect(try first.member.siteBindings(1).isEmpty)
         let second = try #require(try first.member.siteBindings(2).first)
         #expect(second.action == .second)
-        #expect(second.member.state.value == 2)
+        #expect(second.member.value == 2)
         #expect(try first.member._liveInsideOutcomes(2).map { $0.machine.snapshot } == [second.member.snapshot])
     }
 
@@ -50,7 +50,7 @@ import Testing
         let start = try CheckedBooleanFamily.makeMachine()
         #expect(Set(try start.enabledActions()) == [.record(process: false), .record(process: true)])
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 5)
-        let orders = Set(graph.transitions.keys.map(\.state.order))
+        let orders = Set(graph.transitions.keys.map(\.order))
         #expect(orders == [[], [false], [true], [false, true], [true, false]])
     }
 
@@ -68,21 +68,21 @@ import Testing
     @Test func nestedRangesAdvanceInOrderAndSkipAnEmptyRange() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedRounds.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 9)
-        let values = graph.transitions.keys.map(\.state.values)
+        let values = graph.transitions.keys.map(\.values)
         #expect(values.contains([10, 11, 20, 21]))
         #expect(values.allSatisfy { [10, 11, 20, 21].starts(with: $0) })
     }
 
     @Test func eachMemberAdvancesItsOwnRangeCounter() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedFamilyRounds.initialMachines(), maximumStates: 10)
-        let totals = Set(graph.transitions.keys.map { $0.state.totals })
+        let totals = Set(graph.transitions.keys.map { $0.totals })
         #expect(graph.transitions.count == 9)
         for first in [0, 1, 3] {
             for second in [0, 1, 3] { #expect(totals.contains([0: first, 1: second])) }
         }
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
         #expect(terminal.count == 1)
-        #expect(terminal.keys.first?.state.totals == [0: 3, 1: 3])
+        #expect(terminal.keys.first?.totals == [0: 3, 1: 3])
     }
 
     @Test func anEmptyRangeStartsFinished() throws {
@@ -110,26 +110,26 @@ import Testing
         #expect(machine.done == [0])
         let graph = try ReachabilityGraph(initialMachines: CheckedHandshake.initialMachines(), maximumStates: 20)
         #expect(graph.safetyViolations.isEmpty)
-        #expect(graph.transitions.keys.contains { $0.state.done == [0, 1] })
+        #expect(graph.transitions.keys.contains { $0.done == [0, 1] })
     }
 
     @Test func conditionalProgressKeepsTheReturnedNumberUntilItsConsumer() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedOptionalBranches.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 8)
-        #expect(graph.transitions.keys.contains { $0.state.value == 0 && $0.state.seen == [2, 5] })
-        #expect(graph.transitions.keys.allSatisfy { $0.state.value >= 0 })
+        #expect(graph.transitions.keys.contains { $0.value == 0 && $0.seen == [2, 5] })
+        #expect(graph.transitions.keys.allSatisfy { $0.value >= 0 })
     }
 
     @Test func eachMemberBindsOnlyItsOwnOptionalResults() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedSelection.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 80)
-        #expect(graph.transitions.keys.contains { $0.state.seen == [0: -1, 1: 0, 2: 3] })
+        #expect(graph.transitions.keys.contains { $0.seen == [0: -1, 1: 0, 2: 3] })
     }
 
     @Test func twoProcedureReturnsWriteOneBindingInEachCopy() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedAlternatives.initialMachines(), maximumStates: 20)
         #expect(graph.transitions.count == 16)
-        #expect(graph.transitions.keys.contains { $0.state.totals == [0: 2, 1: 5] })
+        #expect(graph.transitions.keys.contains { $0.totals == [0: 2, 1: 5] })
     }
 
     @Test func aSavedValueSurvivesAnInterveningAction() throws {
@@ -137,8 +137,8 @@ import Testing
         let saved = try #require(start.successors(for: .read).first)
         let cleared = try #require(saved.successors(for: .clear).first)
         let done = try #require(cleared.successors(for: .consume).first)
-        #expect(done.state.value == 0)
-        #expect(done.state.observed == 2)
+        #expect(done.value == 0)
+        #expect(done.observed == 2)
     }
 
     @Test func eachMemberCanReuseAnEntryThatOnlyItWrites() throws {
@@ -204,6 +204,6 @@ import Testing
         let graph = try ReachabilityGraph(initialMachines: CheckedKeptDecision.initialMachines(), maximumStates: 10)
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
         #expect(terminal.count == 1)
-        #expect(terminal.keys.first?.state.seen == [true, false])
+        #expect(terminal.keys.first?.seen == [true, false])
     }
 }

@@ -11,8 +11,8 @@ struct StructConditionalDomainTests {
 
         let restricted = Model.Configuration(restricted: true)
         let restrictedStarts = try Model.Subject.initialMachines(configuration: restricted)
-        #expect(restrictedStarts.map { $0.state.phases } == [[1: .idle, 2: .idle]])
-        #expect(restrictedStarts.map { $0.state.processes } == [[1, 2]])
+        #expect(restrictedStarts.map { $0.phases } == [[1: .idle, 2: .idle]])
+        #expect(restrictedStarts.map { $0.processes } == [[1, 2]])
 
         let open = Model.Configuration(restricted: false)
         let openStarts = try Model.Subject.initialMachines(configuration: open)
@@ -20,7 +20,7 @@ struct StructConditionalDomainTests {
             [1: .idle, 2: .idle], [1: .idle, 2: .active],
             [1: .active, 2: .idle], [1: .active, 2: .active]
         ]
-        #expect(Set(openStarts.map { $0.state.phases }) == expected)
+        #expect(Set(openStarts.map { $0.phases }) == expected)
 
         let scenario = CheckRequest<Model.Subject>("Open", configuration: open, checking: [])
         let source = try checkedScenario(scenario, in: "StructConditionalDomainFixtures.swift").tlaBundle.root.tla

@@ -192,7 +192,7 @@ struct TotalMapReadingTests {
 
     @Test("A closure whose whole body is another collection still reads its own parameter")
     func nestedCollectionBodies() throws {
-        let state = try NestedCollectionBodies.makeMachine().state
+        let state = try NestedCollectionBodies.makeMachine()
         #expect(state.smaller == TotalMap(keys: 1...3) { node in Set(1..<node) })
         #expect(state.rows.keys == [1, 2, 3])
         #expect(state.rows.keys.allSatisfy { row in state.rows[row] == TotalMap(keys: 5...6, repeating: row) })

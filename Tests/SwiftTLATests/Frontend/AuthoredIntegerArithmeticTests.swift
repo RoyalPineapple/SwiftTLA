@@ -110,7 +110,7 @@ import Testing
 
         let starts = try scenario.initialMachines()
         try #require(starts.count == 6)
-        try #require(starts.contains { $0.state.dividend == -7 && $0.state.divisor == 3 })
+        try #require(starts.contains { $0.dividend == -7 && $0.divisor == 3 })
         for var start in starts {
             let lhs = start.dividend
             let rhs = start.divisor

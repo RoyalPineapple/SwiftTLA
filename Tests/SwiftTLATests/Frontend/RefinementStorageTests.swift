@@ -63,7 +63,7 @@ import Testing
 
     @Test func aProcedureReturnsToTheSameStepInTheTarget() throws {
         let graph = try ReachabilityGraph(initialMachines: CopySource.initialMachines(), maximumStates: 10)
-        #expect(graph.transitions.keys.contains { $0.state.value == 8 })
+        #expect(graph.transitions.keys.contains { $0.value == 8 })
         guard case .satisfied = graph.refinementVerdict(for: .simpler) else {
             Issue.record("The mapping must preserve the procedure argument and return address.")
             return

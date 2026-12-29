@@ -8,7 +8,7 @@ struct NestedProcedureArgumentsTests {
         let successors = try start.successors(for: .put)
         try #require(successors.count == 1)
         let checked = try #require(successors.first)
-        #expect(checked.state.number == 16)
+        #expect(checked.number == 16)
 
         var machine = start
         try machine.step(.put)

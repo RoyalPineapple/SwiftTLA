@@ -14,11 +14,11 @@ struct StructUnionShapeTests {
     func helperResultContext() throws {
         let symbolic = try UnionResultInitialization.makeMachine(configuration: .init(useString: false))
         let textual = try UnionResultInitialization.makeMachine(configuration: .init(useString: true))
-        #expect(symbolic.state.participants[1]?.tag.tlaValue == .constant("reference"))
-        let tag = try #require(textual.state.participants[1]?.tag)
+        #expect(symbolic.participants[1]?.tag.tlaValue == .constant("reference"))
+        let tag = try #require(textual.participants[1]?.tag)
         #expect(tag.secondValue?.value == "reference")
         #expect(tag.tlaValue == .record(["value": .string("reference")]))
-        #expect(symbolic.state.participants[1]?.tag.tlaValue != tag.tlaValue)
+        #expect(symbolic.participants[1]?.tag.tlaValue != tag.tlaValue)
     }
 
     @Test("An assigned sequence selects its union alternative before typing its elements")

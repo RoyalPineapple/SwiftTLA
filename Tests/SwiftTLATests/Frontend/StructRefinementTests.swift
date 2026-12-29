@@ -21,7 +21,7 @@ struct StructRefinementTests {
             Issue.record("Expected an unfair stutter and a distinct invalid mapped transition")
             return
         }
-        #expect(from.state.count == 0 && action == .write && to.state.count == 1)
+        #expect(from.count == 0 && action == .write && to.count == 1)
         let file = "../CheckFixtures/StructRefinementFixtures.swift"
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         let declaration = try CompiledModel.sourceDeclaration(in: source, named: "DelayedCounter")

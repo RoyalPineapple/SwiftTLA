@@ -14,7 +14,7 @@ struct AuthoredInvariantWitnessTests {
         let initial = try Machine.makeMachine()
         var safe = initial
         try safe.step(.choose(selection: 1))
-        #expect(safe.state.result == 1)
+        #expect(safe.result == 1)
 
         let report = try initial.checkReport(properties: [.Safe, .Nonnegative], checkDeadlock: false, maximumStates: 4)
         guard case .counterexample(let witness) = report.outcome else {
@@ -23,7 +23,7 @@ struct AuthoredInvariantWitnessTests {
         }
         #expect(witness.violations == [.invariant(.Safe)])
         #expect(Machine.propertyDisplayNames[.Safe] == "Below two")
-        #expect(witness.trace.map(\.state.state.result) == [0, 2])
+        #expect(witness.trace.map(\.state.result) == [0, 2])
         let action = try #require(witness.transitions.last?.action)
         #expect(action == .choose(selection: 2))
         #expect(try initial.formalCall(for: action) == FormalActionCall(name: "choose", arguments: [.int(2)]))

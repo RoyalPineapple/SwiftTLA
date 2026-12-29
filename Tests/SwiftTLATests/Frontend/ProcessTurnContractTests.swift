@@ -73,7 +73,7 @@ struct ProcessTurnContractTests {
     @Test("An early return inside a branch must not fall through to a later write")
     func preventsFallthrough() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedEarlyExit.initialMachines(), maximumStates: 4)
-        #expect(Set(graph.initialStates.map(\.state.count)) == [0, 1])
+        #expect(Set(graph.initialStates.map(\.count)) == [0, 1])
         try #require(graph.transitions.count == 3)
         for (start, edges) in graph.transitions {
             // At zero the step waits for ever: a pending turn that changes nothing is no edge.
@@ -242,7 +242,7 @@ struct ProcessTurnContractTests {
         let graph = try ReachabilityGraph(initialMachines: CheckedSharedSource.initialMachines(), maximumStates: 20)
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
         // Member 2 always contributes zero. Member 1 contributes its own reservation number.
-        #expect(Set(terminal.keys.map { $0.state.total }) == [1, 2])
+        #expect(Set(terminal.keys.map { $0.total }) == [1, 2])
         var machine = try CheckedSharedSource.makeMachine()
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))

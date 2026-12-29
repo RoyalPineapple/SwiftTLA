@@ -91,7 +91,7 @@ struct ReductionStateTests {
         // The restored machine retains its configuration for future action execution.
         let nextSteps = try restored.inputBindings(for: .advance)
         let next = try #require(nextSteps.first)
-        #expect(next.member.state.count == 6)
+        #expect(next.member.count == 6)
         let nextReply = try #require(next.requests.first)
         let nextResult = try nextReply.value(as: Int.self)
         #expect(nextResult == 6)
@@ -101,8 +101,8 @@ struct ReductionStateTests {
         let resetMachine = try next.member._restoringReductionState(original)
         let reset = try #require(resetMachine)
         #expect(reset.snapshot == start.snapshot)
-        #expect(reset.state.count == 0)
-        #expect(!reset.state.advanced)
+        #expect(reset.count == 0)
+        #expect(!reset.advanced)
         #expect(reset.configuration == start.configuration)
         try expectDigest(Machine._compiledSwiftDigest)
     }

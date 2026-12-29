@@ -9,7 +9,7 @@ struct StructQualifiedHelperTests {
     func qualifiedCalls() throws {
         let configuration = QualifiedHelperCounter.Configuration(limit: 3)
         let initialMachines = try QualifiedHelperCounter.initialMachines(configuration: configuration)
-        #expect(Set(initialMachines.map { $0.state.value }) == [1, 3])
+        #expect(Set(initialMachines.map { $0.value }) == [1, 3])
         for var machine in initialMachines {
             let before = machine.value
             try machine.send(.advance)

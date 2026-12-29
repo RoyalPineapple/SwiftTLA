@@ -9,7 +9,7 @@ struct StructInitialSelectionTests {
     func preferredValuesFollowFields() throws {
         typealias Model = PreferredSelectionFields
         let preferred = try Model.Subject.makeMachine()
-        #expect(preferred.state == .init(right: 1, left: 0))
+        #expect(preferred == .init(right: 1, left: 0))
         let projection = try preferred.formalProjection(of: preferred.snapshot)
         let renamedToken = try #require(TLAStateProjection.Token(validating: "RightFormal"))
         let leftToken = try #require(TLAStateProjection.Token(validating: "left"))
@@ -17,7 +17,7 @@ struct StructInitialSelectionTests {
         #expect(projection.value(for: leftToken) == .int(0))
         var afterCopy = preferred
         try afterCopy.send(.copyRight)
-        #expect(afterCopy.state == .init(right: 1, left: 1))
+        #expect(afterCopy == .init(right: 1, left: 1))
         let swapped = try Model.Subject.makeMachine(.init(right: 0, left: 1))
         #expect(swapped.snapshot != preferred.snapshot)
         let starts = try Model.Subject.initialMachines()

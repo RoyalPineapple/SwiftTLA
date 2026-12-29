@@ -9,8 +9,8 @@ struct ProcessInputBoundaryTests {
         let outcomes = try start._liveInputOutcomes(.post)
         try #require(outcomes.count == 1)
         let posted = try #require(outcomes.first?.machine)
-        #expect(posted.state.posted == 1)
-        #expect(!posted.state.done)
+        #expect(posted.posted == 1)
+        #expect(!posted.done)
 
         let internalActions: [Machine.Action] = [.finish, .Terminating]
         for action in internalActions {

@@ -41,7 +41,7 @@ struct SwiftActionSpellingTests {
             }
             #expect(witness.violations == [.invariant(property)])
             #expect(witness.trace.map(\.action) == [nil, action])
-            #expect(witness.trace.map(\.state.state.value) == [0, value])
+            #expect(witness.trace.map(\.state.value) == [0, value])
         }
     }
 }

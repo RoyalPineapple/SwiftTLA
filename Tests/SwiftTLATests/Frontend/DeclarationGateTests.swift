@@ -471,7 +471,7 @@ extension DeclarationGateTests {
             let surface = try #require(expansion.model.surface.authoredStruct)
             #expect(surface.invariants.mapValues(\.query?.context) == ["DirectBound": .value, "DerivedBound": .value])
         }
-        // Both expansion hosts must emit the same State receiver for both claims.
+        // Both expansion hosts must emit the same authored receiver for both claims.
         let inferred = try sourceDriver.model.stateQueries().map(\.trimmedDescription)
         let supplied = try explicit.model.stateQueries().map(\.trimmedDescription)
         #expect(!supplied.isEmpty)

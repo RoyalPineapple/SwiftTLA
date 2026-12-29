@@ -15,7 +15,7 @@ struct StructActionHelperTests {
         let machine = try ActionHelperMachine.makeMachine()
         let successors = try machine.successors(for: .sample)
         let expected: Set<ActionHelperMachine> = [.init(input: 1, output: 1), .init(input: 1, output: 2)]
-        #expect(Set(successors.map(\.state)) == expected)
+        #expect(Set(successors) == expected)
     }
 
     @Test("Nested helpers retain distinct arguments captured after preceding writes and before helper writes")

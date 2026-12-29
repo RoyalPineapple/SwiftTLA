@@ -117,7 +117,7 @@ struct AuthoredBranchWitnessTests {
                     var sent = start
                     if route == 2 {
                         precondition(yields.count == 2 && successors.count == 2)
-                        precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
+                        precondition(selected[0] == selected[1] && selected[0].value == 1)
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
                             try sent._step(.advance)
@@ -136,7 +136,7 @@ struct AuthoredBranchWitnessTests {
                     let machine = try Duplicate.makeMachine(.init(value: initial, route: 0))
                     let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
-                    precondition(witness.trace.map { $0.state.state.value } == Array(initial...2))
+                    precondition(witness.trace.map { $0.state.value } == Array(initial...2))
                 }
                 print("one yield, equal yields and distinct hidden destinations verified")
             }

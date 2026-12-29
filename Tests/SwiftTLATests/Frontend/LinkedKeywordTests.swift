@@ -13,7 +13,7 @@ struct LinkedKeywordTests {
         #expect(formal.name == "RecordSample")
         #expect(formal.arguments == [.int(2), .int(4)])
         let outcome = try #require(try machine.inputBindings(for: action).first)
-        #expect(outcome.member.state.consumed == 6)
+        #expect(outcome.member.consumed == 6)
         #expect(outcome.requests.count == 1)
         let reply = try #require(outcome.requests.first)
         #expect(reply.baseName == "_return_RecordSample")
@@ -46,7 +46,7 @@ struct LinkedKeywordTests {
         #expect(reply.address == address)
         #expect(try reply.value(as: LinkedKeywordService._LinkedResult_switch.self) == 6)
         let service = try #require(served.snapshot.members.compactMap { $0.base as? LinkedKeywordService }.first)
-        #expect(service.state.consumed == 6)
+        #expect(service.consumed == 6)
         let waiting = try served._systemModel()
         #expect(!waiting.answered && waiting.recorded == 0)
 
