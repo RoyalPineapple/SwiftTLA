@@ -2002,6 +2002,28 @@ struct TarjanSplitter {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        let own = action
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+        switch input {
+        case .split(let _v0, let _v1):
+            return .split(graph: _v0, nodes: _v1)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2382,7 +2404,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("5c4ca43b2ab13584f44f3371af6b50ee9e914d642475704c91e5287215b7ab3d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1817194496c2ee03f75395a813cdfb28614aa6f5bed568b84dfe870c91662d43", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

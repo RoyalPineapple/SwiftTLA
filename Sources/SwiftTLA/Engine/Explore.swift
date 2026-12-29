@@ -1103,6 +1103,52 @@ struct Explore {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .start:
+            return .`_input_start`(.start)
+        case .arrive(let _v0, let _v1, let _v2):
+            return .`_input_arrive`(.arrive(changed: _v0, containsGoal: _v1, permitted: _v2))
+        case .constraint(let _v0):
+            return .`_input_constraint`(.constraint(holds: _v0))
+        case .identity(let _v0, let _v1):
+            return .`_input_identity`(.identity(seen: _v0, moved: _v1))
+        case .reviewMove(let _v0):
+            return .`_input_reviewMove`(.reviewMove(seen: _v0))
+        case .probed:
+            return .`_input_probed`(.probed)
+        case .observedGoals(let _v0):
+            return .`_input_observedGoals`(.observedGoals(found: _v0))
+        case .safety(let _v0):
+            return .`_input_safety`(.safety(broken: _v0))
+        case .checkedStop(let _v0):
+            return .`_input_checkedStop`(.checkedStop(stopped: _v0))
+        case .evaluationFailed:
+            return .`_input_evaluationFailed`(.evaluationFailed)
+        case .initialsDone:
+            return .`_input_initialsDone`(.initialsDone)
+        case .expanded(let _v0, let _v1):
+            return .`_input_expanded`(.expanded(stoppedWithMoves: _v0, stoppedWithout: _v1))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -2702,6 +2748,12 @@ struct Explore {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout Explore, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_exploration`._swiftTLAStartCopy()
+        ExplorationControl.Subject._bindCaller(&_model.`_exploration`, id: _id)
+        _model.`_arrival`._swiftTLAStartCopy()
+        ArrivalReview.Subject._bindCaller(&_model.`_arrival`, id: _id)
+        }
 
         public static func _said(_ _model: inout Explore) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -3288,7 +3340,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("353a62bf3eeabeda0825d038faa705f8d75769fc77c40abcac364e2ad1056f51", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("764e4579386adcfb7fb689bdbe15f84590abc541b9caa32b343f5633a7654dcf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

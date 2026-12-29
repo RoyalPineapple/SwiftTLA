@@ -1397,6 +1397,11 @@ struct ClaimInspection {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1688,7 +1693,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("7d7e17a601ec1eee25698ee94492abaaba96222b5f9789995708134be34578f0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ed7c1fe9e553312ac5427d5339002f174f2064a851af8f48c49efc28d2046b05", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

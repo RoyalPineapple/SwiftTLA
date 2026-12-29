@@ -1424,6 +1424,11 @@ package struct LiveExecution {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1695,7 +1700,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("3e04eb3d161ea274aaa66c06aa99f797005dbe19643dde3448d4af21cd3799fd", _build, [])
+        return ("f60ece93eb565dc57f32d8b340331c922bf6c5f84910cb52c09edc5174032742", _build, [])
     }
 
     @_documentation(visibility: internal)

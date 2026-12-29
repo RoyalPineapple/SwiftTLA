@@ -1077,6 +1077,11 @@ struct GroupJudge {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1269,7 +1274,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("a299306ea273b2dd3b516e3e855ced78f0db6474c2867544e73ce81fce501174", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e13d3b0818e0d41727af06b114073720efdb1be19def0a75c9b9d60a48a8bc0b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

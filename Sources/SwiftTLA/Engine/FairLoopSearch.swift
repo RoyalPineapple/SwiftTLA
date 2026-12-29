@@ -422,6 +422,30 @@ struct FairLoopSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .search(let _v0, let _v1, let _v2, let _v3):
+            return .`_input_search`(.search(graph: _v0, fairness: _v1, within: _v2, meeting: _v3))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -1261,6 +1285,12 @@ struct FairLoopSearch {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout FairLoopSearch, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_splitter`._swiftTLAStartCopy()
+        TarjanSplitter.Subject._bindCaller(&_model.`_splitter`, id: _id)
+        _model.`_judge`._swiftTLAStartCopy()
+        GroupJudge.Subject._bindCaller(&_model.`_judge`, id: _id)
+        }
 
         public static func _said(_ _model: inout FairLoopSearch) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -1654,7 +1684,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("0c61d803e521fce3509eacde55e6f6380f7cf75f02e605c5d419dece32277701", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("faf120e34d4ba9b61900cced056cef32ee7333f2805bb11fbedb0c601f724615", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -949,6 +949,11 @@ package struct OrderedSelection {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1164,7 +1169,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("13557eb4d6815362b3a0dc1e5720284cdc4af6cd10d875711231e761c36be55d", _build, [])
+        return ("74425893aaf3c3e1a718785150992614ec7fa52946dd0d50f6fa4371cf4d1392", _build, [])
     }
 
     @_documentation(visibility: internal)

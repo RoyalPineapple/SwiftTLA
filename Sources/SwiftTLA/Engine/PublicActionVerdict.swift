@@ -1196,6 +1196,11 @@ package struct PublicActionVerdict {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1450,7 +1455,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("520fe6ab932c24a2b074de8da952fa5ae6514e0928c98189d6630fa168d9c0f9", _build, [])
+        return ("52c925f53bf3a364d84a41cc66adc062fc5d87fc2a93363ba7a148fc40750f81", _build, [])
     }
 
     @_documentation(visibility: internal)

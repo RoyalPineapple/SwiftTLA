@@ -1325,6 +1325,11 @@ package struct ChoiceEnumeration {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1592,7 +1597,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("4ac9af7a6ed9e9544aee076d7eecb5e2cf60623cbe050ae951abdc59a1525b1d", _build, [])
+        return ("272584f01e3fe37db832369dc3ac0031e7d782129611876c064c9bfb5ae0f2f7", _build, [])
     }
 
     @_documentation(visibility: internal)

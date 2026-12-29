@@ -1727,6 +1727,11 @@ package struct AdmissionPolicy {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2084,7 +2089,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("0ce705ff28fd7d8dc93f855975058c02fdca453162402c9169d2e61f313c2f92", _build, [])
+        return ("ea64b0c3b25249ba9741d53fb292ea03b1257beae34d6addf54919e15614848f", _build, [])
     }
 
     @_documentation(visibility: internal)

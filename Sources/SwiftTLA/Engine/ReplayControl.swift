@@ -1972,6 +1972,11 @@ package struct ReplayControl {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2349,7 +2354,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("eadb1b21e1c43c7d865ec412131d4c20a19e40aebe4f90c061c80c94093d9e6b", _build, [])
+        return ("427b16499e3b1cdf2636d21fdcee1679857f79ae4c0766fe88b1e7e0e80336bd", _build, [])
     }
 
     @_documentation(visibility: internal)

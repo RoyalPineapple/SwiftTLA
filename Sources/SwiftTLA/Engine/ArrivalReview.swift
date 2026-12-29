@@ -709,6 +709,44 @@ struct ArrivalReview {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .beginInitial:
+            return .`_input_beginInitial`(.beginInitial)
+        case .arrive(let _v0, let _v1):
+            return .`_input_arrive`(.arrive(frozen: _v0, permitted: _v1))
+        case .constraint(let _v0):
+            return .`_input_constraint`(.constraint(holds: _v0))
+        case .identity(let _v0, let _v1):
+            return .`_input_identity`(.identity(state: _v0, moved: _v1))
+        case .reviewMove(let _v0):
+            return .`_input_reviewMove`(.reviewMove(state: _v0))
+        case .probed:
+            return .`_input_probed`(.probed)
+        case .observedGoal(let _v0):
+            return .`_input_observedGoal`(.observedGoal(found: _v0))
+        case .safety(let _v0):
+            return .`_input_safety`(.safety(violation: _v0))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -1932,6 +1970,10 @@ struct ArrivalReview {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout ArrivalReview, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_review`._swiftTLAStartCopy()
+        ClaimReview.Subject._bindCaller(&_model.`_review`, id: _id)
+        }
 
         public static func _said(_ _model: inout ArrivalReview) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -2352,7 +2394,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("6b5404bda6307ecbcf07db5e02031a988ec433323bdbb0ad35dc81ae31c18817", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("0cbea21549f6b3fc85c599c5351fdedf16ff083d802619c15cdaf308f8c2a2a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

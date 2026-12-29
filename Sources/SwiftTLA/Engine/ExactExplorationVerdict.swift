@@ -1157,6 +1157,11 @@ package struct ExactExplorationVerdict {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1410,7 +1415,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4273efed9d40f2e6325ae53bcad084ba963d2e22250710d6e3bf56fea88977ff", _build, [])
+        return ("b3e25d78a02831e3c5d55f719690abc6fb732ea191d8afe5f6cec35ebe1616c2", _build, [])
     }
 
     @_documentation(visibility: internal)

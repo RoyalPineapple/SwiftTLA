@@ -1208,6 +1208,11 @@ package struct LinkedPartition {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1431,7 +1436,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("7f98b4c23faebcdae64b653b087bc2adfb705ec9e44a92970884b09418c2eb93", _build, [])
+        return ("ae46363015a55471f161aa2595b125a71f85d4581cd3f5c450f3371f7b5970df", _build, [])
     }
 
     @_documentation(visibility: internal)

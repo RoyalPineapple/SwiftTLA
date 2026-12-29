@@ -812,6 +812,32 @@ struct LassoSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .find(let _v0, let _v1, let _v2):
+            return .`_input_find`(.find(input: _v0, groups: _v1, region: _v2))
+        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5, let _v6):
+            return .`_input_reuse`(.reuse(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -1895,6 +1921,12 @@ struct LassoSearch {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout LassoSearch, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_cycles`._swiftTLAStartCopy()
+        FairCycleSearch.Subject._bindCaller(&_model.`_cycles`, id: _id)
+        _model.`_paths`._swiftTLAStartCopy()
+        PathSearch.Subject._bindCaller(&_model.`_paths`, id: _id)
+        }
 
         public static func _said(_ _model: inout LassoSearch) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -2458,7 +2490,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("8ee358c6c54c2b9e0b867d6b7eb56989137d7ceb86c2e0af9230ef17abcbd0af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("0cde882a0fb0777b2e243868beef1ffa7263c37b8a68e15608cff0df4736d252", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

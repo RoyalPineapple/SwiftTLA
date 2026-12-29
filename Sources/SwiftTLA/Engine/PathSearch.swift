@@ -2812,6 +2812,36 @@ struct PathSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        let own = action
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+        switch input {
+        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
+            return .find(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4)
+        case .reach(let _v0, let _v1, let _v2):
+            return .reach(graph: _v0, from: _v1, within: _v2)
+        case .nearest(let _v0, let _v1, let _v2):
+            return .nearest(graph: _v0, source: _v1, eligible: _v2)
+        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5):
+            return .reuse(graph: _v0, source: _v1, queue: _v2, ends: _v3, parent: _v4, via: _v5)
+        case .prefix(let _v0):
+            return .prefix(destination: _v0)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -3191,7 +3221,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("3f8d38d5a4528b8750f07ca852c25c3fcf48d74c82a5c35c062975877cf3c340", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("dc1a15658d8e20e4a38165f64f1e2c70dd46f5fc055e954127ad62e7411a3dfd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

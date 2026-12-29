@@ -2322,6 +2322,11 @@ package struct ProjectionReview {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2774,7 +2779,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("4fedf23dc4539e19cb18af5e7ba5fa73ab809ed7a6369753ee2f9ed3e3f80763", _build, [])
+        return ("615a56d68b7c855ca02e13b9520ca5baf32bbced441fe672a0f93ea8c2f48049", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2909,6 +2909,11 @@ struct SimulationControl {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -3342,7 +3347,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("27c550f119e558a9d1751696bc5240bd6351adc9002d1b5a8be939a1e3e0ed10", _build, [])
+        return ("aa6190f1eae500a8fa6d0ea5d5d47f1c3b86f239a338123eadfcbf8aed29bca1", _build, [])
     }
 
     @_documentation(visibility: internal)

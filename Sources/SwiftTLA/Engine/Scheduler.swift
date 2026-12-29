@@ -1281,6 +1281,11 @@ struct Scheduler {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1552,7 +1557,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("ebf3ab0efb0d0ccb768b7ec4d2aad89a32e121a867ee5a3f698e7d47a3baf521", _build, [])
+        return ("21d4459c4400e23afa95d329ed09947f125253a40172a33b13b1a28cb8e3e284", _build, [])
     }
 
     @_documentation(visibility: internal)

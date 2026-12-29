@@ -1540,6 +1540,11 @@ package struct FiniteDomainOperations {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1811,7 +1816,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("acd6cf83e7d4318f83ba77245b28c863fb3a4a426530252fa8f01a52918d02a5", _build, [])
+        return ("68c6f11427ba9c18c7b6c0b6de26299fd5bb06949be9f4d16891ef4a8093bb71", _build, [])
     }
 
     @_documentation(visibility: internal)

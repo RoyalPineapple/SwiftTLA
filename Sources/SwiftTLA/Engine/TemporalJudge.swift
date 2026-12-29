@@ -1179,6 +1179,34 @@ struct TemporalJudge {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .judge(let _v0, let _v1, let _v2, let _v3):
+            return .`_input_judge`(.judge(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3))
+        case .collected(let _v0):
+            return .`_input_collected`(.collected(prefix: _v0))
+        case .evaluated(let _v0):
+            return .`_input_evaluated`(.evaluated(node: _v0))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -2667,6 +2695,14 @@ struct TemporalJudge {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout TemporalJudge, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_paths`._swiftTLAStartCopy()
+        PathSearch.Subject._bindCaller(&_model.`_paths`, id: _id)
+        _model.`_loops`._swiftTLAStartCopy()
+        FairLoopSearch.Subject._bindCaller(&_model.`_loops`, id: _id)
+        _model.`_lassos`._swiftTLAStartCopy()
+        LassoSearch.Subject._bindCaller(&_model.`_lassos`, id: _id)
+        }
 
         public static func _said(_ _model: inout TemporalJudge) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -3314,7 +3350,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("6704465f13c95631667acc12411c2b56d94c50e3f8f60185f8012008c3663751", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("6c945e39c942de15fe505f61a950b1e344d7189d08bdd11a4b1cd6f5dec53082", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

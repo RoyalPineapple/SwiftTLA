@@ -2961,6 +2961,28 @@ struct FairCycleSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        let own = action
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+        switch input {
+        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
+            return .find(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -3457,7 +3479,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("ed545335122f247cfcf003e5e8dd4e6d75c7619513fdb82e95d93cbbed9a2ee1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fa31994ab9e24105aa4693be89a997a61c924f67c8563562d9d782dc2640e2e0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

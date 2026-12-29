@@ -980,6 +980,11 @@ package struct GlobalFreezePolicy {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1235,7 +1240,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("53c268c9ed9d48937b447c2ae9ff515be374b8c579f0695c688b8b731f4ad523", _build, [])
+        return ("a123a25227d0473b26e9e27d826b508eb97f5769c08e16ca38d89f295ff4cddd", _build, [])
     }
 
     @_documentation(visibility: internal)

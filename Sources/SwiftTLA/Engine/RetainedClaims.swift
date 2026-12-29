@@ -356,6 +356,34 @@ struct RetainedClaims {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .answerTransition(let _v0):
+            return .`_input_answerTransition`(.answerTransition(allowed: _v0))
+        case .answerCondition(let _v0):
+            return .`_input_answerCondition`(.answerCondition(holds: _v0))
+        case .answerBehavior(let _v0):
+            return .`_input_answerBehavior`(.answerBehavior(exists: _v0))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -1180,6 +1208,10 @@ struct RetainedClaims {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout RetainedClaims, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_review`._swiftTLAStartCopy()
+        ProjectionReview.Subject._bindCaller(&_model.`_review`, id: _id)
+        }
 
         public static func _said(_ _model: inout RetainedClaims) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -1500,7 +1532,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("778e9cecfb110736b7ded29f652fa87c288590c49f28b2e2dafc99cdc130272b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("5ddb1c61b6bbfd26fb92fea30bf80de3b5bb31e9e4ca5ba8d46d03d3eb2887c0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -315,6 +315,36 @@ struct ClaimReview {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .begin(let _v0, let _v1, let _v2, let _v3):
+            return .`_input_begin`(.begin(excluded: _v0, redirected: _v1, violations: _v2, goals: _v3))
+        case .observedGoal(let _v0):
+            return .`_input_observedGoal`(.observedGoal(found: _v0))
+        case .safety(let _v0):
+            return .`_input_safety`(.safety(violation: _v0))
+        case .probed:
+            return .`_input_probed`(.probed)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -1088,6 +1118,10 @@ struct ClaimReview {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout ClaimReview, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_inspection`._swiftTLAStartCopy()
+        ClaimInspection.Subject._bindCaller(&_model.`_inspection`, id: _id)
+        }
 
         public static func _said(_ _model: inout ClaimReview) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -1435,7 +1469,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("c91145c653bf87d0cd0b01691414c4e4ab730162bff927bcce6c6090b8194f1b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("6e88b471b51f5562e375be1a47fba21ccc39b35a2cc009702f50f4608591e078", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

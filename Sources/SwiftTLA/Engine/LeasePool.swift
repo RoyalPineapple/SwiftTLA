@@ -1257,7 +1257,8 @@ public struct LeasePool {
         }
     }
 
-    fileprivate static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         switch reply {
         case .reserve(let _value):
             return try SwiftTLA._linkedResult(_value, operation: Self._LinkedOperation_reserve)
@@ -1266,16 +1267,6 @@ public struct LeasePool {
         default:
             return nil
         }
-    }
-
-    public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
-        guard Self._hasReply(_input), let request = Self._stepInput(_input) else {
-            return nil
-        }
-        guard let reply = try? step(request) else {
-            return nil
-        }
-        return try? Self._stepResponse(reply)
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1564,7 +1555,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("6dc4bf95dec01572e8e012e82981e0117e6211e2abf927dc81ad25ea01ad3a68", _build, [])
+        return ("f5c9c37aa50eecc0a66f641876df12d8b5750b30b626c02a60312803c114b748", _build, [])
     }
 
     @_documentation(visibility: internal)

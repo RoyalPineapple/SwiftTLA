@@ -1565,6 +1565,11 @@ package struct CandidateIndex {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1848,7 +1853,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("96091bdf303d3477fca13d2a0f439bd20186aad91ab0a355a6796108e45103da", _build, [])
+        return ("59836dbe7983b2a772a3b2cb642fef4f501741088730a82d5dc12523c8023510", _build, [])
     }
 
     @_documentation(visibility: internal)

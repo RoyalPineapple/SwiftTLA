@@ -1344,6 +1344,68 @@ struct Checker {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        guard let input = Self._stepInput(own) else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        return input
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+        switch input {
+        case .scopes(let _v0, let _v1):
+            return .`_input_scopes`(.scopes(finite: _v0, moves: _v1))
+        case .start:
+            return .`_input_start`(.start)
+        case .arrive(let _v0, let _v1, let _v2):
+            return .`_input_arrive`(.arrive(changed: _v0, containsGoal: _v1, permitted: _v2))
+        case .constraint(let _v0):
+            return .`_input_constraint`(.constraint(holds: _v0))
+        case .identity(let _v0, let _v1):
+            return .`_input_identity`(.identity(seen: _v0, moved: _v1))
+        case .probed:
+            return .`_input_probed`(.probed)
+        case .observedBoundary(let _v0):
+            return .`_input_observedBoundary`(.observedBoundary(failed: _v0))
+        case .observedGoals(let _v0):
+            return .`_input_observedGoals`(.observedGoals(found: _v0))
+        case .safety(let _v0):
+            return .`_input_safety`(.safety(broken: _v0))
+        case .evaluationFailed:
+            return .`_input_evaluationFailed`(.evaluationFailed)
+        case .checkedStop(let _v0):
+            return .`_input_checkedStop`(.checkedStop(stopped: _v0))
+        case .initialsDone:
+            return .`_input_initialsDone`(.initialsDone)
+        case .expanded(let _v0, let _v1):
+            return .`_input_expanded`(.expanded(stoppedWithMoves: _v0, stoppedWithout: _v1))
+        case .stepped(let _v0):
+            return .`_input_stepped`(.stepped(taken: _v0))
+        case .analyze(let _v0, let _v1, let _v2, let _v3):
+            return .`_input_analyze`(.analyze(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3))
+        case .observedLeaf(let _v0):
+            return .`_input_observedLeaf`(.observedLeaf(node: _v0))
+        case .observedPrefix(let _v0):
+            return .`_input_observedPrefix`(.observedPrefix(prefix: _v0))
+        case .checkedPrefix(let _v0, let _v1):
+            return .`_input_checkedPrefix`(.checkedPrefix(trace: _v0, boundary: _v1))
+        case .judged(let _v0, let _v1):
+            return .`_input_judged`(.judged(status: _v0, trace: _v1))
+        case .sealed(let _v0, let _v1):
+            return .`_input_sealed`(.sealed(graph: _v0, projected: _v1))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
@@ -3953,6 +4015,16 @@ struct Checker {
         return _system
         }
 
+        public static func bindCaller<Caller>(_ _model: inout Checker, id _id: SwiftTLA.MemberID<Caller>) {
+        _model.`_explore`._swiftTLAStartCopy()
+        Explore.Subject._bindCaller(&_model.`_explore`, id: _id)
+        _model.`_paths`._swiftTLAStartCopy()
+        PathSearch.Subject._bindCaller(&_model.`_paths`, id: _id)
+        _model.`_replay`._swiftTLAStartCopy()
+        Replay.Subject._bindCaller(&_model.`_replay`, id: _id)
+        _model.`_judge`._swiftTLAStartCopy()
+        TemporalJudge.Subject._bindCaller(&_model.`_judge`, id: _id)
+        }
 
         public static func _said(_ _model: inout Checker) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
@@ -4810,7 +4882,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("1cccf8b637fc3bbeabd8a9c219afa64867cab81204c24fe27ed5b9f77e348b98", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("d064263735557eff8e6fa012a897148d1ad0448c4899d714b9271ce20174959a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

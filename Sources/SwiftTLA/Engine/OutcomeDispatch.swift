@@ -1299,6 +1299,11 @@ package struct OutcomeDispatch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+        return nil
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -1554,7 +1559,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("6af90c3a3bc12736bb397fa0d2b422341cf1a5ca15c1611cc7d35f810917f9d6", _build, [])
+        return ("ee97d1eb6699a6f332934143c5c82b3dd4fa82c935104c0e8044654129cd571f", _build, [])
     }
 
     @_documentation(visibility: internal)
