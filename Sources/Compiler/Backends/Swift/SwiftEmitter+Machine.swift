@@ -2214,7 +2214,16 @@ extension SwiftEmitter {
             }
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action\(checking)))
+            \(admitCases.isEmpty ? "" : "guard \(admits) else { return false }")
+            return try _hasOutcome(for: action)
+        }
+        private func _hasOutcome(for action: Action) throws -> \(nativeBoolType) {
+            do {
+                try _visitOutcomes(for: action\(checking)) { _, _ in throw _StopSuccessorTraversal() }
+                return false
+            } catch is _StopSuccessorTraversal {
+                return true
+            }
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2251,9 +2260,7 @@ extension SwiftEmitter {
         public func enabledActions() throws -> [Action] {
             var result: [Action] = []
             try \(admissionOwner)._visitActionCandidates(\(routedModel.isEmpty ? "" : "model: self")) { action in
-                var accepted = false
-                try _visitOutcomes(for: action\(checking)) { _, _ in accepted = true }
-                if accepted { SwiftTLA._appendNativeOutcome(&result, action) }
+                if try _hasOutcome(for: action) { SwiftTLA._appendNativeOutcome(&result, action) }
             }
             return result
         }
