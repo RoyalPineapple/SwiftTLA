@@ -73,3 +73,23 @@ struct ComposedSwapsTests {
         #expect(report.distinctStates != nil)
     }
 }
+
+extension ComposedSwapsTests {
+    @Test("An owned shelf keeps the case distinguished by its holder's invariant")
+    func ownedShelf() async throws {
+        let report = try await #check(SwapCounter.self, claims: \.bltOnShelf)
+        #expect(report.outcome == .held)
+        #expect(report.claims == ["bltOnShelf": .held])
+        let searches = try #require(report.swappedSearches)
+        #expect(searches.count == 1)
+        let search = try #require(searches.first)
+        #expect(search.fixed == ["blt"])
+        #expect(Set(search.swapped) == ["grilledCheese", "reuben"])
+        // Empty shelf, a BLT and one representative of the other two sandwiches.
+        #expect(search.states == 3)
+        let full = try ReachabilityGraph(initialMachines: SwapCounter.Interleaving.initialMachines(),
+                                         maximumStates: 10,
+                                         checking: ModelChecks(properties: [], checkDeadlock: false))
+        #expect(full.stateCount == 4)
+    }
+}

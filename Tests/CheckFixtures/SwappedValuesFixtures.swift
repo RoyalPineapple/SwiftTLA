@@ -241,3 +241,27 @@ struct SwapLeastMapTill {
 
     @Invariant var ownerLeftOut: Bool { !started || !pick[owner] }
 }
+
+/// Only the holder knows that a BLT matters. The owned shelf records every
+/// delivery without distinguishing fillings.
+@TLAModel
+struct SwapCounter {
+    enum Filling: String, CaseIterable, Hashable, Sendable { case blt, grilledCheese, reuben }
+
+    @TLAModel
+    struct Shelf {
+        private(set) var stocked = false
+
+        @Action mutating func fill() { stocked = true }
+    }
+
+    @Owned private(set) var shelf = Shelf()
+    private(set) var order: [Filling] = []
+
+    @Action mutating func place(_ filling: Filling) {
+        shelf.fill()
+        order = [filling]
+    }
+
+    @Invariant var bltOnShelf: Bool { !order.contains(.blt) || shelf.stocked }
+}
