@@ -2,18 +2,6 @@ import AccessoryPolicy
 import SwiftTLA
 import SwiftTLAMacros
 
-// This target links ResetPolicy into the model compiler.
-@attached(member, names: arbitrary)
-@attached(memberAttribute)
-@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
-          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
-          _PublicActionChecking,
-          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
-          names: named(init), named(_heldFields))
-macro TLAModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
-
 /// A hub and an accessory, checked together: one model that holds both as members.
 ///
 /// A hub reset can leave the accessory connected to a hub that has no power. The fix is the reset notice: once it is

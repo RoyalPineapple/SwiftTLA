@@ -828,6 +828,12 @@ public enum AdmissionPolicy {
 }
 ```
 
+A holder can use a policy from a direct library dependency in its claims.
+The [accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift)
+imports `AccessoryPolicy` and uses the ordinary `@TLAModel` macro.
+The [target](../Demo/Models/Package.swift) applies `SwiftTLAGate` so the checker
+and TLA+ exporter can use the declaration of `ResetPolicy.accepts`.
+
 Add a `.macro` target that depends on the library, `SwiftTLA`,
 `SwiftTLAModelExpansion`, and the `SwiftCompilerPlugin` and `SwiftSyntaxMacros`
 products from `swift-syntax`. List the library's type in the plugin.
@@ -865,9 +871,7 @@ macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyM
 ```
 
 The extension role names the same conformances as `@TLAModel`. A model with
-members (`@Owned`, `@Linked`) gets its `SystemMemberModel` conformance from it. The
-[accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift)
-declares its plugin's macro that way.
+members (`@Owned`, `@Linked`) gets its `SystemMemberModel` conformance from it.
 
 Attach `@PolicyModel` to the model. Call the helper from an action or predicate using its Swift name, for example
 `admitted = AdmissionPolicy.permits(ready, locked)`.

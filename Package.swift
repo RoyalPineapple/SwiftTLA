@@ -272,14 +272,9 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
    Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1",
    Context.environment["SWIFTTLA_TEMPORAL_TESTS_ONLY"] != "1" {
     // Shared declarations in their own module, for the tests of models that name them.
-    // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
+    // Check the Apple app's actual policy library on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Demo/Models/Sources/AccessoryPolicy", swiftSettings: settings))
-    package.targets.append(.macro(name: "AccessoryModelPlugin", dependencies: [
-        "AccessoryPolicy", "SwiftTLA", "SwiftTLAModelExpansion",
-        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-        .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-    ], path: "Demo/Models/Sources/AccessoryModelPlugin", swiftSettings: settings))
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
@@ -296,7 +291,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLA", "SwiftTLATesting",
             "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
-            "SharedTypeFixtures", "LinkedLibraryFixtures", "AccessoryPolicy", "AccessoryModelPlugin",
+            "SharedTypeFixtures", "LinkedLibraryFixtures", "AccessoryPolicy",
             // Holders of owned members, checked with the gate plugin's record.
             "CheckFixtures",
             "SwiftTLACompiler",

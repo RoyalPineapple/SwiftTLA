@@ -14,7 +14,6 @@ FIXTURES = {"isolation": "IsolationClients", "export": "GeneratedMachineDocument
 SWIFTTLA_URL = "https://github.com/RoyalPineapple/SwiftTLA.git"
 SOURCE_FILES = {
     "Sources/AccessoryPolicy/ResetPolicy.swift": "Sources/AccessoryPolicy/ResetPolicy.swift",
-    "Sources/AccessoryModelPlugin/AccessoryModelPlugin.swift": "Sources/AccessoryModelPlugin/AccessoryModelPlugin.swift",
     "Sources/AccessoryReset/AccessoryResetPair.swift": "Sources/AccessoryReset/AccessoryResetPair.swift",
     "Tests/DemoModelsTests/AccessoryResetPairTests.swift": "Tests/AccessoryResetClientTests/AccessoryResetPairTests.swift",
 }
@@ -31,33 +30,24 @@ TICKET_OFFICE_TESTS = ("Tests/Fixtures/TicketOfficeWalkthrough/DoubleBookingWalk
 def manifest(revision):
     return f"""// swift-tools-version: 5.9
 
-import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(
     name: "AccessoryResetClient",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(url: "{SWIFTTLA_URL}", revision: "{revision}"),
-        .package(url: "https://github.com/swiftlang/swift-syntax", exact: "602.0.0")
+        .package(url: "{SWIFTTLA_URL}", revision: "{revision}")
     ],
     targets: [
         .target(name: "AccessoryPolicy", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
         ]),
-        .macro(name: "AccessoryModelPlugin", dependencies: [
+        .target(name: "AccessoryReset", dependencies: [
             "AccessoryPolicy",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"),
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ]),
-        .target(name: "AccessoryReset", dependencies: [
-            "AccessoryPolicy", "AccessoryModelPlugin",
-            .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-        ]),
+        ], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]),
         .testTarget(name: "AccessoryResetClientTests", dependencies: [
             "AccessoryReset",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
