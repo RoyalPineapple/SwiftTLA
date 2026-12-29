@@ -363,3 +363,22 @@ public struct Model: Hashable, Sendable, Codable {
         try checkAgreement()
     }
 }
+
+extension Model {
+    /// Importing a compiled model goes through the same structural checks as
+    /// building one. Synthesis alone would bypass the checked initializer.
+    public init(from decoder: any Decoder) throws {
+        let data = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            name: data.decode(Name.self, forKey: .name), span: data.decode(SourceSpan.self, forKey: .span),
+            constants: data.decode([Constant].self, forKey: .constants), fields: data.decode([Field].self, forKey: .fields),
+            locals: data.decode([Local].self, forKey: .locals), helpers: data.decode([Helper].self, forKey: .helpers),
+            actions: data.decode([Action].self, forKey: .actions), claims: data.decode([Claim].self, forKey: .claims),
+            temporals: data.decode([Temporal].self, forKey: .temporals), settings: data.decode([Setting].self, forKey: .settings),
+            takes: data.decode([Take].self, forKey: .takes), processes: data.decode([Process].self, forKey: .processes),
+            refinements: data.decode([Refinement].self, forKey: .refinements), symmetries: data.decode([Symmetry].self, forKey: .symmetries),
+            nextFairness: data.decode(Fairness.self, forKey: .nextFairness),
+            fairnessGroups: data.decode([FairnessGroup].self, forKey: .fairnessGroups),
+            pools: data.decode([Pool].self, forKey: .pools), keyParameters: data.decode([String].self, forKey: .keyParameters))
+    }
+}

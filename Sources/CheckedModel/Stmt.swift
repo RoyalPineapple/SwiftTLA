@@ -329,3 +329,33 @@ extension Expr {
         }
     }
 }
+
+extension MessageDemand {
+    /// Codable writes non-string-keyed dictionaries as alternating entries.
+    /// Sort them here so repeated builds hash exactly the same bytes.
+    package func encode(to encoder: any Encoder) throws {
+        var data = encoder.unkeyedContainer()
+        try data.encode(copies)
+        let destinations = queues.keys.sorted { a, b in
+            switch (a, b) {
+            case (.requirement(let x), .requirement(let y)): x < y
+            case (.requirement, .queue): true
+            case (.queue, .requirement): false
+            case (.queue(let x, let p), .queue(let y, let q)): x == y ? p.lexicographicallyPrecedes(q) : x < y
+            }
+        }
+        for destination in destinations {
+            try data.encode(destination)
+            try data.encode(queues[destination])
+        }
+    }
+
+    package init(from decoder: any Decoder) throws {
+        var data = try decoder.unkeyedContainer()
+        self.init(copies: try data.decode(Int.self))
+        while !data.isAtEnd {
+            let destination = try data.decode(MessageDestination.self)
+            queues[destination] = try data.decode(Int.self)
+        }
+    }
+}
