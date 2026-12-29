@@ -17,7 +17,7 @@ enum ContractError: Error { case failed }
 
 // Type-check the public contract from a client that knows only the model.
 enum CheckTypes<M: ModelDefinition> {
-    static func state(of machine: _CheckedSubject<M>, action: M.Action, configuration: M.Configuration,
+    static func state(of machine: M, action: M.Action, configuration: M.Configuration,
                       effects: M.Effects.Type) throws -> M {
         _ = try machine.formalCall(for: action)
         return machine

@@ -194,16 +194,6 @@ extension Gate.Result.Binding {
     }
 
     fileprivate func specialization(clientModule: String, role: String, argument: String, access: String, members: String) -> String {
-        // A payload leaf's owned snapshot projects the authored value itself.
-        let projection = payloads.isEmpty ? "" : """
-            extension SwiftTLA.SystemMachine where Spec == \(machineScope)._SwiftTLASystem {
-                public var state: Spec.Model {
-                    do { return try _systemModel() }
-                    catch { Swift.preconditionFailure("An owned snapshot must contain its checked root.") }
-                }
-            }
-            """
-        // The projection type-checks the alias against this exact application.
         // Compare only declarations compiled independently of the specialization.
         let holder = "\(module).\(template.name)<\(argument)>"
         var checks = ["\(holder)._swiftTLADeclaration?.digest == \(String(reflecting: template.digest))"]
@@ -216,7 +206,6 @@ extension Gate.Result.Binding {
             \(access)enum \(machineScope) {
                 \(members)
             }
-            \(projection)
             extension \(argument): \(role) {
                 \(access)typealias \(role)Plan = \(machineScope)._SwiftTLASystem
                 \(access)nonisolated static var \(role)Symmetry: SwiftTLA.ValueSymmetryRecord? {

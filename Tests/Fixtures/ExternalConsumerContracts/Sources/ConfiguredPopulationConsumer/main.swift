@@ -1,8 +1,8 @@
 import SwiftTLA
 
-private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> _CheckedSubject<M>
-    where M.Effects == Never, _CheckedSubject<M>: ConfiguredGeneratedModel {
-    guard let machine = try _CheckedSubject<M>.initialMachines(configuration: configuration).first else {
+private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M
+    where M.Effects == Never, M: ConfiguredGeneratedModel {
+    guard let machine = try M.initialMachines(configuration: configuration).first else {
         throw FixtureError.invalidInitialState
     }
     return machine
