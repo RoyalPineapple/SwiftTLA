@@ -116,10 +116,14 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         sources[id].permitted = holds
     }
 
-    mutating func holds(_ machine: M) throws -> Bool {
+    mutating func permitted(_ machine: M) throws -> Int? {
         let id = intern(machine)
+        return try holds(id) ? id : nil
+    }
+
+    mutating func holds(_ id: Int) throws -> Bool {
         if let answer = sources[id].permitted { return answer }
-        let answer = try machine.satisfiesStateConstraint()
+        let answer = try sources[id].machine.satisfiesStateConstraint()
         sources[id].permitted = answer
         return answer
     }
@@ -127,6 +131,11 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     @discardableResult
     mutating func begin(_ source: M) -> Int {
         let id = intern(source)
+        return begin(id)
+    }
+
+    @discardableResult
+    mutating func begin(_ id: Int) -> Int {
         sources[id].started = true
         sources[id].turns = turns.count..<turns.count
         return id
@@ -151,46 +160,51 @@ package struct RunEvidence<M: StateMachine>: Sendable {
 extension CheckerRun {
     /// Extend actor coverage only at an unvisited concrete source. A stopped
     /// prefix cannot establish settling and must never be attempted again.
-    static func complete<M: LiveMachine>(_ machine: M, evidence: inout RunEvidence<M>) throws -> Int {
-        let id = evidence.intern(machine)
-        if evidence.sources[id].started { return id }
-        evidence.begin(machine)
-        try PendingSource(machine).visit { outcome in
+    static func complete<M: LiveMachine>(_ id: Int, evidence: inout RunEvidence<M>) throws {
+        if evidence.sources[id].started { return }
+        evidence.begin(id)
+        try PendingSource(evidence.sources[id].machine).visit { outcome in
             if case .step(let step) = outcome {
                 try evidence.observe(step, at: id, permitted: nil)
             }
             return true
         }
         evidence.close(id)
-        return id
     }
 
     static func actor<M: LiveMachine>(
-        from permitted: [M], maximumStates: Int, evidence: inout RunEvidence<M>
+        from permitted: [Int], maximumStates: Int, evidence: inout RunEvidence<M>
     ) throws -> SettlingGraph<M> {
         var topology = PhysicalRows()
         var discovery = Discovery.Writer(maximumStates: maximumStates, directory: nil)
-        var columns = CheckedColumns<M, RunMove<M.Action>>()
-        var index: [M.Snapshot: Int] = [:]
+        // The actor scope can start at different roots or omit a busy input. Renumber
+        // only its references. The subject producer owns all machines and actions.
+        var sources: [Int] = []
+        var slots: [Int] = []
+        var index: [Int: Int] = [:]
+        var labels: [Int] = []
         var turns = ActorTurns<M>()
         var collector = try CheckerRun(concreteLimit: maximumStates)
         func collect(_ topology: inout PhysicalRows, _ discovery: inout Discovery.Writer) throws -> Checker.Output {
-            try CheckerRun.collect(permitted, ask: { try collector.ask($0) }, initial: { start in
-                let before = columns.states.count
-                let id = try collector.admit(start, key: start.snapshot, states: &columns.states, index: &index)
+            try CheckerRun.collect(permitted, ask: { try collector.ask($0) }, initial: { raw in
+                let before = sources.count
+                let id = try collector.admit(raw, key: raw, states: &sources, index: &index)
                 if id == before {
                     try topology.root(id + 1)
-                    try discovery.append(id: id, source: nil, slot: 0, occurrence: id, machine: start, action: nil)
+                    try discovery.append(id: id, source: nil, slot: 0, occurrence: id,
+                                         machine: evidence.sources[raw].machine, action: nil)
                 }
                 return nil
             }, expand: { source, probe in
-                guard !probe, columns.states.indices.contains(source) else { throw ExplorationError.configurationMismatch }
-                let state = columns.states[source]
-                try turns.observe(state, evidence: &evidence) { move, target in
-                    let before = columns.states.count
-                    let id = try collector.admit(target, key: target.snapshot, states: &columns.states, index: &index)
-                    columns.moves.append(move)
-                    let slot = columns.moves.count
+                guard !probe, sources.indices.contains(source) else { throw ExplorationError.configurationMismatch }
+                let raw = sources[source]
+                let state = evidence.sources[raw].machine
+                try turns.observe(raw, evidence: &evidence) { position, turn, move in
+                    let before = sources.count
+                    let id = try collector.admit(move.target, key: move.target, states: &sources, index: &index)
+                    slots.append(position)
+                    labels.append(turn ?? -1)
+                    let slot = slots.count
                     try topology.append(from: source + 1, to: id + 1, slot: slot)
                     if id == before {
                         try discovery.append(id: id, source: source, slot: slot, occurrence: slot, machine: state, action: move.action)
@@ -205,10 +219,10 @@ extension CheckerRun {
             if case .finished(.stateLimit) = end { throw ExplorationError.stateLimitExceeded(maximumStates) }
             throw SettleCheckError.noWitness
         }
-        let graph = try topology.finish(count: columns.states.count, complete: true)
-        try columns.verify(graph)
-        return SettlingGraph(graph: graph, columns: columns, discovery: try discovery.finish(),
-                                 counts: turns.turnCounts, turnCount: turns.turns.count, leavesScope: turns.leavesScope)
+        let graph = try topology.finish(count: sources.count, complete: true)
+        return SettlingGraph(graph: graph, evidence: evidence, sources: sources, slots: slots, turns: labels,
+                             discovery: try discovery.finish(), counts: turns.turnCounts,
+                             turnCount: turns.turns.count, leavesScope: turns.leavesScope)
     }
 }
 
@@ -224,12 +238,11 @@ private struct ActorTurns<Machine: LiveMachine> {
     var turnCounts: [Int] = []
     var leavesScope = false
 
-    typealias Move = RunMove<Machine.Action>
-
-    mutating func observe(_ state: Machine, evidence: inout RunEvidence<Machine>,
-                          _ accept: (Move, Machine) throws -> Void) throws {
-        let id = try CheckerRun.complete(state, evidence: &evidence)
+    mutating func observe(_ id: Int, evidence: inout RunEvidence<Machine>,
+                          _ accept: (Int, Int?, RunEvidence<Machine>.Turn) throws -> Void) throws {
+        try CheckerRun.complete(id, evidence: &evidence)
         guard evidence.sources[id].complete else { throw SettleCheckError.incomplete }
+        let state = evidence.sources[id].machine
         let scheduled = state as? any ScheduledSystem
         let layout = scheduled?.layout
         let elsewhere = layout?.exempt ?? Machine._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
@@ -270,7 +283,6 @@ private struct ActorTurns<Machine: LiveMachine> {
         for edge in ordered {
             if ownBusy && edge.turn == nil { continue }
             let physical = evidence.turns[edge.slot]
-            let target = evidence.sources[physical.target].machine
             let allowed: Bool
             if !Machine.hasActionConstraint {
                 allowed = true
@@ -278,13 +290,13 @@ private struct ActorTurns<Machine: LiveMachine> {
                 allowed = seen
             } else {
                 // A supplemental source has no admission observation in the primary scope.
-                allowed = try state.satisfiesActionConstraint(to: target)
+                allowed = try state.satisfiesActionConstraint(to: evidence.sources[physical.target].machine)
             }
-            guard allowed, try evidence.holds(target) else {
+            guard allowed, try evidence.holds(physical.target) else {
                 if edge.turn != nil { leavesScope = true }
                 continue
             }
-            try accept(Move(action: physical.action, turn: edge.turn), target)
+            try accept(edge.slot, edge.turn, physical)
         }
     }
 }

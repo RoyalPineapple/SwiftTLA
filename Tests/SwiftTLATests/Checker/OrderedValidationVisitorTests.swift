@@ -341,7 +341,7 @@ struct OrderedValidationVisitorTests {
         #expect(result.edges == 1)
         var evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
         #expect(!evidence.incomplete)
-        let first = try evidence.holds(root)
+        let first = try evidence.permitted(root) != nil
         #expect(first)
         #expect(root.stateReads.withLock { $0 } == [0])
         #expect(root.decisions.withLock { $0 } == [false, true, false])

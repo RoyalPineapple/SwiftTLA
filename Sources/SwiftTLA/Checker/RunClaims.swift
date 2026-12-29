@@ -55,7 +55,7 @@ extension LiveMachine {
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
         guard try declaresInput(starts) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
-        let permitted = try starts.filter { try evidence.holds($0) }
+        let permitted = try starts.compactMap { try evidence.permitted($0) }
         guard !permitted.isEmpty else { return .settles(longestRun: 0) }
         do {
             let graph = try CheckerRun.actor(from: permitted, maximumStates: maximumStates, evidence: &evidence)
@@ -82,15 +82,12 @@ extension LiveMachine {
     }
 }
 
-/// A turn's real action and its fairness number. An outside input has no fairness number.
-struct RunMove<Action: Hashable>: Equatable {
-    let action: Action
-    let turn: Int?
-}
-
 struct SettlingGraph<Machine: LiveMachine> {
     let graph: StateGraph
-    let columns: CheckedColumns<Machine, RunMove<Machine.Action>>
+    let evidence: RunEvidence<Machine>
+    let sources: [Int]
+    let slots: [Int]
+    let turns: [Int]
     let discovery: Discovery
     let counts: [Int]
     let turnCount: Int
@@ -100,13 +97,13 @@ struct SettlingGraph<Machine: LiveMachine> {
     /// every reached state (a point where the app stops sending), with each turn weakly fair, as the run's round robin
     /// keeps it. The checker's own liveness search decides it and builds the cycle.
     func verdict() throws -> _SettleVerdict<Machine> {
-        let states = Array(columns.states.indices)
-        guard counts.count == states.count else { throw SettleCheckError.noWitness }
-        let inputs = Set(columns.moves.indices.filter { columns.moves[$0].turn == nil })
+        guard counts.count == graph.count, sources.count == graph.count, slots.count == graph.targets.count,
+              turns.count == slots.count else { throw SettleCheckError.noWitness }
+        let keeping = turns.map { $0 >= 0 }
         // A finite longest run also proves eventual idleness, with or without
         // fairness. Only a physical cycle needs the fair-behavior reduction.
         let limit = SystemScheduling.maximumInsideSteps()
-        switch try InsideRun.measure(graph: graph, keeping: columns.moves.indices.map { !inputs.contains($0) }, limit: limit) {
+        switch try InsideRun.measure(graph: graph, keeping: keeping, limit: limit) {
         case .cycle: break
         case .pastGuard(let steps, let from):
             return .runsPastGuard(path: try self.steps(prefix(to: from - 1)), steps: steps, guard: limit)
@@ -117,6 +114,8 @@ struct SettlingGraph<Machine: LiveMachine> {
         // the turns keep their places, each is weakly fair; once their number changes during a run, the run only
         // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
         // starts a new run, which starts the round robin again.
+        let states = Array(sources.indices)
+        let inputs = Set(keeping.indices.filter { !keeping[$0] })
         let steady = states.allSatisfy { source in
             (graph.offsets[source]..<graph.offsets[source + 1]).allSatisfy { slot in
                 inputs.contains(slot) || counts[source] == counts[graph.targets[slot] - 1]
@@ -124,7 +123,6 @@ struct SettlingGraph<Machine: LiveMachine> {
         }
         // The adapter masks outside inputs from this claim. Trace.edges still addresses
         // physical slots of the complete row, including parallel equal turns.
-        let turns = columns.moves.map { $0.turn ?? -1 }
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
             graph: graph, actions: turns, redirects: inputs,
             fairness: steady ? (0..<turnCount).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
@@ -161,8 +159,9 @@ struct SettlingGraph<Machine: LiveMachine> {
         guard let first = trace.path.first, graph.initial.contains(first), path.count == trace.edges.count + 1,
               trace.loop.isEmpty || trace.loop.last == trace.path.last else { throw SettleCheckError.noWitness }
         return try path.enumerated().map { index, id in
-            guard id > 0, id <= columns.states.count else { throw SettleCheckError.noWitness }
-            let state = columns.states[id - 1]
+            guard id > 0, id <= sources.count else { throw SettleCheckError.noWitness }
+            let raw = sources[id - 1]
+            let state = evidence.sources[raw].machine
             guard index > 0 else { return (nil, state) }
             let slot = trace.edges[index - 1]
             if slot == 0 {
@@ -171,8 +170,12 @@ struct SettlingGraph<Machine: LiveMachine> {
                 else { throw SettleCheckError.noWitness }
                 return (nil, state)
             }
-            let step = try columns.receipt(slot, from: path[index - 1], to: id, in: graph)
-            return (step.move.action, state)
+            let from = path[index - 1]
+            guard EngineGraphs.connects(slot, from: from, to: id, in: graph) else { throw SettleCheckError.noWitness }
+            let position = slots[slot - 1]
+            guard evidence.sources[sources[from - 1]].turns.contains(position),
+                  evidence.turns[position].target == raw else { throw SettleCheckError.noWitness }
+            return (evidence.turns[position].action, state)
         }
     }
 }

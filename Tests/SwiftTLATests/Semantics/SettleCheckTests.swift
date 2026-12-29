@@ -219,12 +219,25 @@ struct SettleCheckTests {
         let retained = try #require(result.graph)
         let graph = try retained.project(machine: start, starts: [start], checking: checking,
             behavior: .initialAndNext, fairness: [], summary: result.summary)
-        var evidence = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
-        #expect(!evidence.incomplete)
+        let collected = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
+        #expect(!collected.incomplete)
+        // Swapped groups can visit the same machine in a different order. A scoped
+        // witness must still name each original action and concrete endpoint.
+        var evidence = RunEvidence<Machine>()
+        let other = try #require(collected.sources.last?.machine)
+        #expect(other.snapshot != start.snapshot)
+        evidence.intern(other)
+        evidence.include(collected)
+        let roots = try #require(evidence.permitted(start))
+        #expect(roots != 0)
         guard case .runsForever(let path, let anchor) = try Machine._checkSettling(
             from: [start], maximumStates: 100, evidence: &evidence)
         else { Issue.record("The physical cycle did not replay"); return }
         #expect(anchor > 0)
+        #expect(path.first?.machine.snapshot == start.snapshot)
+        #expect(path.map(\.machine.state.turn) == [0, 0, 1, 2, 0])
+        #expect(evidence.sources.count == collected.sources.count)
+        #expect(evidence.turns.count == collected.turns.count)
         #expect(path.last?.machine.snapshot == path[anchor].machine.snapshot)
         #expect(path.first?.action == nil)
         #expect(path.count - anchor - 1 == 3)
