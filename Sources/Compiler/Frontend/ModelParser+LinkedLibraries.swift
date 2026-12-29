@@ -57,7 +57,7 @@ extension ParserSession {
         return true
     }
 
-    /// Resolve a qualified library call only when the plugin links its declaration and its namespace is in scope.
+    /// Resolve a qualified library call only when the target supplies its declaration and its namespace is in scope.
     func linkedLibraryFunction(
         _ call: FunctionCallExprSyntax, scope: TypedFacadeScope
     ) -> (String, FunctionDeclSyntax)? {

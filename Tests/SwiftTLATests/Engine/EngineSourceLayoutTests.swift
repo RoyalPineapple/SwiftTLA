@@ -110,9 +110,8 @@ struct EngineSourceLayoutTests {
         let outputs = try round.expand()
         #expect(parsed == names)
         #expect(outputs.map(\.name) == ["Data.swift", "Operations.swift", "AAConsumer.swift"])
-        #expect(round.registry.contains("[Sample.self, Samples.self]"))
         let model = try #require(outputs.last)
-        #expect(model.source.contains("func visitOutcomes("))
+        #expect(model.source.contains("case .`clear`: return true"))
         // A single input uses the same census, even for declarations in a later file.
         let next = try MacroExpansionHost.EngineTarget(names: names) { name in
             try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
@@ -425,7 +424,7 @@ struct EngineSourceLayoutTests {
         #expect(!file.hasError)
     }
 
-    @Test("a shared type and a library in one file become plain Swift that a plugin can link")
+    @Test("a shared type and a library in one file expand to plain Swift")
     func sharedDeclarations() throws {
         let expanded = try Self.expand("""
             import SwiftTLA

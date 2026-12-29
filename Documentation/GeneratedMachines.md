@@ -179,7 +179,7 @@ See [authored collection types](ModelAuthoring.md#authored-collection-types) and
 [folding sequences](ModelAuthoring.md#folding-sequences) for examples. To reuse a
 modeled helper across files, follow the external [shared-library client](../Tests/Fixtures/SharedLibraryClient/README.md).
 It defines `AdmissionPolicy` in one library source and calls it from `PolicyGate`
-in the model source. The plugin links the library once. The client exercises
+in the model source through an ordinary Swift import. The client exercises
 all four Boolean inputs.
 
 **Example ID:** `generated-machine-direct-action`
