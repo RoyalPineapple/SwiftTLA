@@ -47,9 +47,10 @@ struct RequestPolicyTests {
         let wire = try #require(start.wires.first { $0.carried != nil })
         func deliver(_ input: Desk.Action, from desk: Desk) throws -> Desk? {
             let posted = try desk.successors(for: input)
-            try #require(posted.count == 1)
-            let accepted = try posted[0].successors(for: wire.delivery)
-            try #require(accepted.count < 2)
+            #expect(posted.count == 1)
+            let receiver = try #require(posted.first)
+            let accepted = try receiver.successors(for: wire.delivery)
+            #expect(accepted.count < 2)
             return accepted.first
         }
         let entry = room ? try #require(try deliver(.begin, from: start)) : start
@@ -58,13 +59,14 @@ struct RequestPolicyTests {
             next["T"] = try deliver(.reserve, from: desk)
             if !prefix.contains("I") { next["I"] = try deliver(.submit(item: 5), from: desk) }
             let settle = try desk.successors().filter { !Desk._isInput($0.action) }
-            try #require(settle.count < 2)
+            #expect(settle.count < 2)
             next["S"] = settle.first?.machine
             return next
         }
         var frontier = ["": entry]
         for (prefix, expected) in rows {
-            let desk = try #require(frontier.removeValue(forKey: prefix))
+            let removed = frontier.removeValue(forKey: prefix)
+            let desk = try #require(removed)
             let next = try moves(from: desk, prefix: prefix)
             #expect(String(next.keys.sorted()) == expected, "After \(prefix)")
             for (move, destination) in next {
