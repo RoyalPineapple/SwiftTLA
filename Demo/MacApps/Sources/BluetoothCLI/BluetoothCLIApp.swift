@@ -20,8 +20,8 @@ struct BluetoothCLI {
             }
             // The two machines together. What one says to the other happens inside the same send; only the calls on
             // CoreBluetooth leave the model. Connect is enabled again once the device is disconnected.
-            var link = try BluetoothLink.Subject.makeMachine()
-            let steps: [(String, BluetoothLink.Subject.Action)] = [
+            var link = try BluetoothLink.Interleaving.makeMachine()
+            let steps: [(String, BluetoothLink.Interleaving.Action)] = [
                 ("central poweredOn", .poweredOn), ("device connect", .connect),
                 ("device connected", .connected), ("central poweredOff", .poweredOff)
             ]
@@ -57,7 +57,7 @@ struct BluetoothCLI {
     }
 
     /// The outputs that leave `BluetoothLink`: the calls on CoreBluetooth that its members ask for.
-    private static func name(_ output: BluetoothLink.Subject.Output) -> String {
+    private static func name(_ output: BluetoothLink.Interleaving.Output) -> String {
         switch output {
         case .startScanning: "startScanning"
         case .stopScanning: "stopScanning"

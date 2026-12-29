@@ -90,7 +90,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
 
     func testCancelledTaskTakesNoStep() async throws {
         let initial = try start([1, 2, 3], [2, 4])
-        let after = await Task { () -> SortedMerge.Identity? in
+        let after = await Task { () -> SortedMerge? in
             withUnsafeCurrentTask { $0?.cancel() }
             var machine = initial
             do {

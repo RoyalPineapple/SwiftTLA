@@ -185,7 +185,7 @@ public struct TicketOfficeView: View {
         }
     }
 
-    private func traceRow(label: String, snapshot: TicketOffice.Identity) -> some View {
+    private func traceRow(label: String, snapshot: TicketOffice) -> some View {
         GridRow {
             Text(label)
             Text(names(snapshot.pending))

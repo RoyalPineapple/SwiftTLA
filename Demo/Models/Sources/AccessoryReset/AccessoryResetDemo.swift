@@ -5,7 +5,7 @@ import SwiftTLA
 /// The app's hub and accessory: the machine of `AccessoryResetPair`. Each button sends one input; what the hub and
 /// the accessory say to each other happens inside the same step. The checking is in `AccessoryResetPairTests`.
 struct AccessoryResetDemo {
-    typealias Machine = AccessoryResetPair.Subject
+    typealias Machine = AccessoryResetPair.Interleaving
 
     private(set) var machine: Machine
 

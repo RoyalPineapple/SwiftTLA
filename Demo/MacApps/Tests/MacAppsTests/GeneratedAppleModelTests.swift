@@ -8,9 +8,9 @@ import XCTest
 final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testTheLiveModelDeliversTheMessagesBetweenItsTwoMembers() throws {
-        var outputs: [BluetoothLink.Subject.Output] = []
+        var outputs: [BluetoothLink.Interleaving.Output] = []
         var devicePhases: [BluetoothLink.Device.Phase] = []
-        let session = try BluetoothLink.Subject.makeMachine().connect { output, state in
+        let session = try BluetoothLink.Interleaving.makeMachine().connect { output, state in
             outputs.append(output)
             devicePhases.append(state.device.phase)
         }

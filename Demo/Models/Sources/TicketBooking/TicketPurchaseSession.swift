@@ -2,7 +2,7 @@
 // authorization, and then approves or declines it; a failed or cancelled authorization releases the hold.
 
 extension TicketOffice {
-    /// Application-side ownership of an asynchronous authorization. The generated machine owns the seat and holds.
+    /// Application-side ownership of an asynchronous authorization. The ticket office owns the seat and holds.
     public actor PurchaseSession {
         /// Both failures are available if the machine refuses to release the request's own hold.
         public struct CleanupFailure: Error {
@@ -12,17 +12,17 @@ extension TicketOffice {
 
         private final class Authorization: Sendable {}
 
-        private var machine: Subject
+        private var machine: TicketOffice
         private var authorizations: [Int: Authorization] = [:]
 
         public init(configuration: Configuration) throws {
-            machine = try Subject.makeMachine(configuration: configuration)
+            machine = try TicketOffice.makeMachine(configuration: configuration)
         }
 
-        public var state: State { machine }
+        public var state: TicketOffice { machine }
 
         func display() throws -> Display {
-            .init(snapshot: machine.snapshot, enabled: try machine.enabledActions())
+            .init(state: machine, enabled: try machine.enabledActions())
         }
 
         public func send(_ action: Action) throws {

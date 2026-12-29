@@ -50,8 +50,7 @@ final class TicketOfficeDemo {
 extension TicketOffice {
     /// A read-only view of one actor turn, including which buttons are available.
     struct Display: Sendable {
-        let snapshot: Machine.Identity
-        var state: State { snapshot }
+        let state: TicketOffice
         let enabled: [Action]
     }
 }
