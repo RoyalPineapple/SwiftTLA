@@ -1248,12 +1248,6 @@ struct RetainedClaims {
             -> [SwiftTLA.SystemMemberState] {
             [try _models.stored(0, as: ProjectionReview.Subject.self, _model.`_review`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ProjectionReview.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -1510,7 +1504,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("9ebeb51444033bfc7e8eabd3f7f6cc085f581e1dbf40766eff3e005ac2910eeb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("6feb92f739fa006328ca6d227a78391504b4a20db184909597afd5185bd2d46e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

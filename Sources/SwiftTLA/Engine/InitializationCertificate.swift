@@ -1614,28 +1614,16 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> InitializationCertificate {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: InitializationCertificate) throws -> Self {
-        Self._binding(_value: _model, _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.initializedBy = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.initializedBy = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1654,11 +1642,6 @@ package struct InitializationCertificate {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: InitializationCertificate) -> Self {
-        Self._binding(_value: _model, _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2015,7 +1998,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("60132d5bc53f915726202c55ab9c4bbe7cfd298e84e118d46164d161d9d656a2", _build, [])
+        return ("52ebc5a9089ea36f02db69793542fbca01be054be31d0966acb5fa4626e44a98", _build, [])
     }
 
     @_documentation(visibility: internal)

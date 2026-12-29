@@ -1765,33 +1765,21 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> BipartiteMatching {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: BipartiteMatching) throws -> Self {
-        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.partner = []
-        _released.owner = []
-        _released.seen = []
-        _released.from = []
-        _released.via = []
-        _released.cursor = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.partner = []
+        self.owner = []
+        self.seen = []
+        self.from = []
+        self.via = []
+        self.cursor = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1810,11 +1798,6 @@ struct BipartiteMatching {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: BipartiteMatching) -> Self {
-        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2189,7 +2172,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("df42216c28bdee205ba90e4172a0237088b7c7db16021d383ec8579c61cf8d48", _build, [])
+        return ("bbc809a3a6870240807924029c7183c0763e29ade4763ebbc352beca32af9a5c", _build, [])
     }
 
     @_documentation(visibility: internal)

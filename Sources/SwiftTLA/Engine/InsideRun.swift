@@ -1261,31 +1261,19 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> InsideRun {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: InsideRun) throws -> Self {
-        Self._binding(_value: _model, _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.cursor = []
-        _released.parent = []
-        _released.finished = []
-        _released.length = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.cursor = []
+        self.parent = []
+        self.finished = []
+        self.length = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1304,11 +1292,6 @@ package struct InsideRun {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: InsideRun) -> Self {
-        Self._binding(_value: _model, _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -1662,7 +1645,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("ba0190d20475331f7c86837dbfe2e03b7cc309fb977f8e1e3c1e00bf13fbe2e6", _build, [])
+        return ("042c7d47c27dcb3d8890c5c04e91118665504ef632bd8385792ec17c2c51d57e", _build, [])
     }
 
     @_documentation(visibility: internal)

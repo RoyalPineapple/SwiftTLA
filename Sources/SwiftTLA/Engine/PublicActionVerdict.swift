@@ -966,25 +966,15 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> PublicActionVerdict {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: PublicActionVerdict) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                  deliver: _deliver)
     }
@@ -999,11 +989,6 @@ package struct PublicActionVerdict {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: PublicActionVerdict) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1424,7 +1409,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f63043690bda8763c1f698bc755a3c79baec587e2e635e9ef2bf6beb931f891f", _build, [])
+        return ("7c0fb914bb29ef7d16ef16a9a496da0b43612fb5b5250fabe9dc486170132f02", _build, [])
     }
 
     @_documentation(visibility: internal)

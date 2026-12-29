@@ -2640,12 +2640,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> FairCycleSearch {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: FairCycleSearch) throws -> Self {
+    public func _systemStored(_ _model: Self) throws -> Self {
         Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
@@ -2655,31 +2650,33 @@ struct FairCycleSearch {
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.ranks = []
-        _released.required = []
-        _released.node = []
-        _released.visited = []
-        _released.status = []
-        _released.level = []
-        _released.parent = []
-        _released.parentEdge = []
-        _released.numbered = [:]
-        _released.cycle = []
-        _released.cycleEdges = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.ranks = []
+        self.required = []
+        self.node = []
+        self.visited = []
+        self.status = []
+        self.level = []
+        self.parent = []
+        self.parentEdge = []
+        self.numbered = [:]
+        self.cycle = []
+        self.cycleEdges = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                try Self._ownedProjection($0)
             },
                                      unmoved: {
-                Self._heldUnmoved($0)
+                $0
             }, deliver: _deliver)
     }
 
-    private static func _heldUnmoved(_ _model: FairCycleSearch) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_22: _model._swiftTLAArriving ?? [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+
+        return value
     }
 
     @_documentation(visibility: internal)
@@ -2696,11 +2693,6 @@ struct FairCycleSearch {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: FairCycleSearch) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -3427,7 +3419,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("1cac7722eb38760c622972857f9bdc26f52ce46d0836d0fe8b4602b1c3060d3d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0cd9f3a774e38c4072637de4713d2023ba4e60ed7d210b9051e162dbba2158ed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

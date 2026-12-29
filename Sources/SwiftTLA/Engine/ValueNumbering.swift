@@ -2171,35 +2171,23 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> ValueNumbering {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: ValueNumbering) throws -> Self {
-        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.visited = []
-        _released.value = []
-        _released.frames = []
-        _released.cursors = []
-        _released.classes = [:]
-        _released.counts = []
-        _released.costs = []
-        _released.order = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.visited = []
+        self.value = []
+        self.frames = []
+        self.cursors = []
+        self.classes = [:]
+        self.counts = []
+        self.costs = []
+        self.order = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -2218,11 +2206,6 @@ package struct ValueNumbering {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: ValueNumbering) -> Self {
-        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2682,7 +2665,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("997185d9319d452895ef612b1c3ae2e36dc7e6f50f4c351cd656c0b9763efa51", _build, [])
+        return ("3e2be4bca541f8838e88b73c5bd5dfba2676e11d882082160a667b8a4395573f", _build, [])
     }
 
     @_documentation(visibility: internal)

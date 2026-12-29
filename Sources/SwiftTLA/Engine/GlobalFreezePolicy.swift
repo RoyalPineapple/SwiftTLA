@@ -828,28 +828,16 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> GlobalFreezePolicy {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: GlobalFreezePolicy) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.result = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.result = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -864,11 +852,6 @@ package struct GlobalFreezePolicy {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: GlobalFreezePolicy) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1183,7 +1166,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("adeb9110db8facbabdc6eac0b886eae1df46db38ee81b5f299531843e5c843b2", _build, [])
+        return ("b48d9dedbbc25af79f3debafbd2c879b81dd357bc567b323a2197aaa16201b37", _build, [])
     }
 
     @_documentation(visibility: internal)

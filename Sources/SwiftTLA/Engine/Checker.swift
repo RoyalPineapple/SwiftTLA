@@ -4136,12 +4136,6 @@ struct Checker {
                 try _models.stored(2, as: Replay.Subject.self, _model.`_replay`),
                 try _models.stored(3, as: TemporalJudge.Subject.self, _model.`_judge`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        Explore.Subject._takesMemberTurns || PathSearch.Subject._takesMemberTurns || Replay.Subject._takesMemberTurns || TemporalJudge.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -4936,7 +4930,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("16af37f5435925dd2f5253bf63b70cee00cd0876e3058801896fea4aa711d324", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("e37e9ea8a69c9502dc07855e5f78f6ad8957a90fdf2af7ab647bee79afecb0d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

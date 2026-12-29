@@ -1142,32 +1142,20 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> ChoiceEnumeration {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: ChoiceEnumeration) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.script = []
-        _released.taken = []
-        _released.sizes = []
-        _released.orderNodes = []
-        _released.ended = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.script = []
+        self.taken = []
+        self.sizes = []
+        self.orderNodes = []
+        self.ended = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1182,11 +1170,6 @@ package struct ChoiceEnumeration {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: ChoiceEnumeration) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1543,7 +1526,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("37917125a5b1aeea6759671c66522e6d8f25161e9ff0e340f3c84fc66181e541", _build, [])
+        return ("16adbdd5fbfe0ddf639635e9a80c9dcaf0a70eb4f6371c87f35ab82b01185738", _build, [])
     }
 
     @_documentation(visibility: internal)

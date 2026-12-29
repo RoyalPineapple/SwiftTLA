@@ -997,29 +997,17 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> LeasePool {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: LeasePool) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.pending = [:]
-        _released.retired = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.pending = [:]
+        self.retired = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1034,11 +1022,6 @@ public struct LeasePool {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: LeasePool) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1510,7 +1493,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("f665c4f9a3ac1118ce19a4ddb0b34e1619926051c22c504bf8cb55a4a36e71a6", _build, [])
+        return ("07a821c038fccacd8e0c8efcd85f0366801f58739ac8cdd055627163d7c9a7c2", _build, [])
     }
 
     @_documentation(visibility: internal)

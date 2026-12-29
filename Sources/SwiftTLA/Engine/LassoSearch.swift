@@ -1994,12 +1994,6 @@ struct LassoSearch {
             [try _models.stored(0, as: FairCycleSearch.Subject.self, _model.`_cycles`),
                 try _models.stored(1, as: PathSearch.Subject.self, _model.`_paths`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        FairCycleSearch.Subject._takesMemberTurns || PathSearch.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -2498,7 +2492,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("04a3cfbcd05c00e78817205858bff3868249eb20573b684f9e76a53db167d080", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("4cdfca297ea78d6dc5e581b7c43b28db268d28ce677bd6a42ac28a077fb77346", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

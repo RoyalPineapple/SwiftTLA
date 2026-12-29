@@ -2788,12 +2788,6 @@ struct Explore {
             [try _models.stored(0, as: ExplorationControl.Subject.self, _model.`_exploration`),
                 try _models.stored(1, as: ArrivalReview.Subject.self, _model.`_arrival`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ExplorationControl.Subject._takesMemberTurns || ArrivalReview.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -3321,7 +3315,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("3c493fef0e063264345e7266fa2c4bfa56f7aa39fcf176aae53d800411dbbce7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("0b6a87ca02f030b696fb50d8fcaabf139e2bfa4c0b830c911d4540395fdbfdc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

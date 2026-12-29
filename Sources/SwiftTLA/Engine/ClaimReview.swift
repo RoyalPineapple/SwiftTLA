@@ -1155,12 +1155,6 @@ struct ClaimReview {
             -> [SwiftTLA.SystemMemberState] {
             [try _models.stored(0, as: ClaimInspection.Subject.self, _model.`_inspection`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ClaimInspection.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -1451,7 +1445,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("270f7447433550e094201f7009c051bc7a9320506fe94e36678d2a4bfe4652e4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("5febb4431eaf84614db4a24bfb4c2a563a1d8c84c66e51448ae1559f57d4a22b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

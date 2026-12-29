@@ -1711,32 +1711,20 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> DependencyOrder {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: DependencyOrder) throws -> Self {
-        Self._binding(_value: _model, _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.rank = []
-        _released.onPath = []
-        _released.order = []
-        _released.path = []
-        _released.cycle = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.rank = []
+        self.onPath = []
+        self.order = []
+        self.path = []
+        self.cycle = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1755,11 +1743,6 @@ package struct DependencyOrder {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: DependencyOrder) -> Self {
-        Self._binding(_value: _model, _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2133,7 +2116,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("3c7512156747a1ea071e23a3eb1621532efe9b469fddb6b59f277ad0609448f5", _build, [])
+        return ("fcca7126f95f88acd761943ca3a3f7da5ba37f0ece835a74e12cc19904967620", _build, [])
     }
 
     @_documentation(visibility: internal)

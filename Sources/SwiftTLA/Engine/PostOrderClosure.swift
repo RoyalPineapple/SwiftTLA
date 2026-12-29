@@ -1741,36 +1741,24 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> PostOrderClosure {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: PostOrderClosure) throws -> Self {
-        Self._binding(_value: _model, _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.discovered = []
-        _released.onStack = []
-        _released.cursor = []
-        _released.foundBy = []
-        _released.stack = []
-        _released.preorder = []
-        _released.order = []
-        _released.edges = []
-        _released.cycle = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.discovered = []
+        self.onStack = []
+        self.cursor = []
+        self.foundBy = []
+        self.stack = []
+        self.preorder = []
+        self.order = []
+        self.edges = []
+        self.cycle = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1789,11 +1777,6 @@ package struct PostOrderClosure {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: PostOrderClosure) -> Self {
-        Self._binding(_value: _model, _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2171,7 +2154,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("f586edd1e5e64a7eb39a40b150e3788629a535ed97f146d8898f878fd094a05a", _build, [])
+        return ("2085b37abf58f17c3ccae78763749e16cf10b2103b976358f01d48ba7bc1bbd3", _build, [])
     }
 
     @_documentation(visibility: internal)

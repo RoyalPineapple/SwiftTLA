@@ -1065,28 +1065,16 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> OutcomeDispatch {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: OutcomeDispatch) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.observations = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.observations = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1101,11 +1089,6 @@ package struct OutcomeDispatch {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: OutcomeDispatch) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1502,7 +1485,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("f6415170b99c5d0b080a3685b3f04fbaeea460d010da0404f03b254806f1ca03", _build, [])
+        return ("dcdec3a36e49bb6d2817e2eaabca601e407db140d57d89c863f68b983b7a98cc", _build, [])
     }
 
     @_documentation(visibility: internal)

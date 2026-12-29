@@ -941,25 +941,15 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> ExactExplorationVerdict {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: ExactExplorationVerdict) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                  deliver: _deliver)
     }
@@ -974,11 +964,6 @@ package struct ExactExplorationVerdict {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: ExactExplorationVerdict) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1370,7 +1355,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ca19ae1efe53cf15d77e1bce5861e632d9cd84e85d58e82a6c5c4d85576aefa0", _build, [])
+        return ("11972d176613640d7fe024198fadadd51e21ce593e735a256001c498e1efa1ee", _build, [])
     }
 
     @_documentation(visibility: internal)

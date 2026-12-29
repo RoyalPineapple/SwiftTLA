@@ -1803,25 +1803,15 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> ExplorationControl {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: ExplorationControl) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                  deliver: _deliver)
     }
@@ -1836,11 +1826,6 @@ struct ExplorationControl {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: ExplorationControl) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -2459,7 +2444,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("ea50c53ca726a55a6be953454fb43d009bc918c10036b1422342a6036d28d6db", _build, [])
+        return ("20de313a5c2abcc9f8549a900d66395c19e8323be3996af4ee27c87290f462c5", _build, [])
     }
 
     @_documentation(visibility: internal)

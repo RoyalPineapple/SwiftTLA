@@ -1434,28 +1434,16 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> AdmissionPolicy {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: AdmissionPolicy) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.claims = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.claims = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1470,11 +1458,6 @@ package struct AdmissionPolicy {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -2023,7 +2006,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("252698828feff2fc8537ad0a0ed132cd5bf253e8f149a112445b0570022e59b6", _build, [])
+        return ("3215edf8e7f6886192a41d937a4104bdf0e1b5b757b81d471a2b0cd374f94de0", _build, [])
     }
 
     @_documentation(visibility: internal)

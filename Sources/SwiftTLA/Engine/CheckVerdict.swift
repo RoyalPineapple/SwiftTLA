@@ -1619,25 +1619,15 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> CheckVerdict {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: CheckVerdict) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                  deliver: _deliver)
     }
@@ -1652,11 +1642,6 @@ package struct CheckVerdict {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: CheckVerdict) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -2287,7 +2272,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3b07c8fc15bf55e6637ec55402305e86ccd6cdbea19ed5daf1cb96705b217c47", _build, [])
+        return ("727eaccd72181cb2873a78b40f4ca18023d81c2e76f5849b8c2000f6045936c9", _build, [])
     }
 
     @_documentation(visibility: internal)

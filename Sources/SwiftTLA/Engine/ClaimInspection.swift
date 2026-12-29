@@ -1197,12 +1197,7 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> ClaimInspection {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: ClaimInspection) throws -> Self {
+    public func _systemStored(_ _model: Self) throws -> Self {
         Self._binding(_value: _model, _value__swiftTLA_effects_5: [])
     }
 
@@ -1212,18 +1207,22 @@ struct ClaimInspection {
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                try Self._ownedProjection($0)
             },
                                  unmoved: {
-                Self._heldUnmoved($0)
+                $0
             }, deliver: _deliver)
     }
 
-    private static func _heldUnmoved(_ _model: ClaimInspection) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_5: _model._swiftTLAArriving ?? [])
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+
+        return value
     }
 
     @_documentation(visibility: internal)
@@ -1236,11 +1235,6 @@ struct ClaimInspection {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: ClaimInspection) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_5: SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
     }
 
     @_documentation(visibility: internal)
@@ -1664,7 +1658,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("423c9775b5a81cba828ba36f9100d73dfccb46f7af9c8d9cc26d93b2a5330298", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1d57633653633ba774f5c3941ff269a1bc1d1741e87a1e7cde6e6d0b7cde3c1b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -965,30 +965,18 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> LinkedPartition {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: LinkedPartition) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.blocks = []
-        _released.next = []
-        _released.representatives = [:]
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.blocks = []
+        self.next = []
+        self.representatives = [:]
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1003,11 +991,6 @@ package struct LinkedPartition {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: LinkedPartition) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1388,7 +1371,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("58ee2857b7fa45beaa33440e4fcd7aa9a2033eae250aeec1b889f752faae0dc2", _build, [])
+        return ("0ea14b78dbc0f47ab41a8123b9c888484968dba4e29990fed1d1876eb4833222", _build, [])
     }
 
     @_documentation(visibility: internal)

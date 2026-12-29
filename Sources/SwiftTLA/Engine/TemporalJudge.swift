@@ -2801,12 +2801,6 @@ struct TemporalJudge {
                 try _models.stored(1, as: FairLoopSearch.Subject.self, _model.`_loops`),
                 try _models.stored(2, as: LassoSearch.Subject.self, _model.`_lassos`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        PathSearch.Subject._takesMemberTurns || FairLoopSearch.Subject._takesMemberTurns || LassoSearch.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -3387,7 +3381,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("6912a327b8a6fdc5ffd68d66e92c07694cbc9750145d4909b28692a9db60a2a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("fe20b9db7c51c46e3291ef95fbe9dcc4c0a67418e98631d0fb0f1c6d565af59d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

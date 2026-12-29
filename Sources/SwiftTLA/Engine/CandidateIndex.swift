@@ -1314,29 +1314,17 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> CandidateIndex {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: CandidateIndex) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.kept = []
-        _released.slots = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.kept = []
+        self.slots = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1351,11 +1339,6 @@ package struct CandidateIndex {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: CandidateIndex) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1790,7 +1773,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("11c46a30c8645d3ce1593878fb20adede24d996097f570b74781f599429036e8", _build, [])
+        return ("185b6f3b27f33c1afa7fd85a50031493be1d3e1d2cb7992e351c75981f09d616", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1762,12 +1762,7 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> TarjanSplitter {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: TarjanSplitter) throws -> Self {
+    public func _systemStored(_ _model: Self) throws -> Self {
         Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
@@ -1777,29 +1772,31 @@ struct TarjanSplitter {
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.nodes = []
-        _released.index = []
-        _released.lowlink = []
-        _released.next = []
-        _released.slot = []
-        _released.order = []
-        _released.stack = []
-        _released.path = []
-        _released.groups = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.nodes = []
+        self.index = []
+        self.lowlink = []
+        self.next = []
+        self.slot = []
+        self.order = []
+        self.stack = []
+        self.path = []
+        self.groups = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                try Self._ownedProjection($0)
             },
                                      unmoved: {
-                Self._heldUnmoved($0)
+                $0
             }, deliver: _deliver)
     }
 
-    private static func _heldUnmoved(_ _model: TarjanSplitter) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_15: _model._swiftTLAArriving ?? [], _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition))
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+
+        return value
     }
 
     @_documentation(visibility: internal)
@@ -1816,11 +1813,6 @@ struct TarjanSplitter {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_15: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2369,7 +2361,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b6bdae69a18e22047828d8d99d4d71240a147e6874fdf84d3dbe5b020a7c1e10", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c9c73b66bd801c7b33b4d706d2f6eb792dd674871d9d5908968575e3a2b334f3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

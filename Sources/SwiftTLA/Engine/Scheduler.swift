@@ -1061,31 +1061,19 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> Scheduler {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: Scheduler) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.order = []
-        _released.present = []
-        _released.ready = []
-        _released.overtaken = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.order = []
+        self.present = []
+        self.ready = []
+        self.overtaken = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1100,11 +1088,6 @@ struct Scheduler {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: Scheduler) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1500,7 +1483,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("8577d4c3474bda08bfe8a6a69dab984c5b41538c934a9aa7b7d64ca6e8f2ffce", _build, [])
+        return ("f447009e662168422e4ba7f72d05ca2313b267923d4b7cd70a1debb0850fed26", _build, [])
     }
 
     @_documentation(visibility: internal)

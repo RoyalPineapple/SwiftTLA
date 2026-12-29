@@ -2399,12 +2399,7 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> PathSearch {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: PathSearch) throws -> Self {
+    public func _systemStored(_ _model: Self) throws -> Self {
         Self._binding(_value: _model, _value__swiftTLA_effects_18: [], _value_pc_19: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
@@ -2414,29 +2409,31 @@ struct PathSearch {
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.from = []
-        _released.to = []
-        _released.within = []
-        _released.keeping = []
-        _released.parent = []
-        _released.via = []
-        _released.queue = []
-        _released.ends = []
-        _released.path = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.from = []
+        self.to = []
+        self.within = []
+        self.keeping = []
+        self.parent = []
+        self.via = []
+        self.queue = []
+        self.ends = []
+        self.path = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                try Self._ownedProjection($0)
             },
                                      unmoved: {
-                Self._heldUnmoved($0)
+                $0
             }, deliver: _deliver)
     }
 
-    private static func _heldUnmoved(_ _model: PathSearch) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_18: _model._swiftTLAArriving ?? [], _value_pc_19: Self._authoredLocation(_model._swiftTLAPosition))
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+
+        return value
     }
 
     @_documentation(visibility: internal)
@@ -2453,11 +2450,6 @@ struct PathSearch {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: PathSearch) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_18: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_19: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -3187,7 +3179,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("2ba146590fb5aa83c469511e38bed6402f0309406919c2614efe5d6716b75d37", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("748a26c1dc5d28cf5d54c757a6e53142f6b6f067eec5688a69e7bbb1cbf0a842", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1282,29 +1282,17 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> NumericFold {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: NumericFold) throws -> Self {
-        Self._binding(_value: _model, _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.negative = []
-        _released.nonnegative = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.negative = []
+        self.nonnegative = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1323,11 +1311,6 @@ package struct NumericFold {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: NumericFold) -> Self {
-        Self._binding(_value: _model, _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -1637,7 +1620,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("6cebe1c0948be941c39d502c912d818e955495fbce801fddc3309867542d375f", _build, [])
+        return ("9f2c6a6261e6ac9ac255bd36d71d9f5a26e9f9cc5427509d33b71c662105ecbc", _build, [])
     }
 
     @_documentation(visibility: internal)

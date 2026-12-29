@@ -2155,33 +2155,21 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> ShortestTraceSearch {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: ShortestTraceSearch) throws -> Self {
-        Self._binding(_value: _model, _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.level = []
-        _released.parent = []
-        _released.parentEdge = []
-        _released.queue = []
-        _released.trace = []
-        _released.traceEdges = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.level = []
+        self.parent = []
+        self.parentEdge = []
+        self.queue = []
+        self.trace = []
+        self.traceEdges = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -2200,11 +2188,6 @@ package struct ShortestTraceSearch {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: ShortestTraceSearch) -> Self {
-        Self._binding(_value: _model, _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2657,7 +2640,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("dc6acc0520a2e10ee67b06e73d29616467c34e15a90935931706e2dd91cbf6f8", _build, [])
+        return ("bcda72a45966cdada0775c5bfe9dfb3e3efea23394cdbee2143d6b9b99382129", _build, [])
     }
 
     @_documentation(visibility: internal)

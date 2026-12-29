@@ -1737,33 +1737,21 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> StronglyConnectedComponents {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: StronglyConnectedComponents) throws -> Self {
-        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.index = []
-        _released.lowlink = []
-        _released.component = []
-        _released.parent = []
-        _released.cursor = []
-        _released.stack = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.index = []
+        self.lowlink = []
+        self.component = []
+        self.parent = []
+        self.cursor = []
+        self.stack = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1782,11 +1770,6 @@ package struct StronglyConnectedComponents {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: StronglyConnectedComponents) -> Self {
-        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2163,7 +2146,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("244047275ceb86d6e568d67cf7a6eac4bf811040954266fcc782feaf268f5233", _build, [])
+        return ("736f8555f732c5b8e72c5764e98fbdc848fd90272657feec0812b3a609029e3e", _build, [])
     }
 
     @_documentation(visibility: internal)

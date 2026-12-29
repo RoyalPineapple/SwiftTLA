@@ -2389,25 +2389,15 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> SimulationControl {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: SimulationControl) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                  deliver: _deliver)
     }
@@ -2422,11 +2412,6 @@ struct SimulationControl {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: SimulationControl) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -3236,7 +3221,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("9e98398f8a7c34c51cc29a85d812998ce79601b115bda02f2c0fa4b6d0d56751", _build, [])
+        return ("e5ca613994a07b6c0eabdf9c688adda3cec05fe7150dd66dc3e411a2ce6bc4e2", _build, [])
     }
 
     @_documentation(visibility: internal)

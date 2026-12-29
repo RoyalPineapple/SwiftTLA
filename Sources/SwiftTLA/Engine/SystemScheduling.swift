@@ -2551,37 +2551,25 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> SystemScheduling {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: SystemScheduling) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.length = []
-        _released.sent = []
-        _released.removed = []
-        _released.queueIDs = []
-        _released.accepting = []
-        _released.replies = []
-        _released.ready = []
-        _released.order = []
-        _released.progress = []
-        _released.overtaken = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.length = []
+        self.sent = []
+        self.removed = []
+        self.queueIDs = []
+        self.accepting = []
+        self.replies = []
+        self.ready = []
+        self.order = []
+        self.progress = []
+        self.overtaken = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -2596,11 +2584,6 @@ struct SystemScheduling {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: SystemScheduling) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -3482,7 +3465,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("cb10d968ed483a6302720a7edfa7648b453b53c9344a077a20d8079c09bd6303", _build, [])
+        return ("85f071666b3c794e6d8a564f51ac1b412c30bc02bb29f92dea8a285ff04e1e36", _build, [])
     }
 
     @_documentation(visibility: internal)

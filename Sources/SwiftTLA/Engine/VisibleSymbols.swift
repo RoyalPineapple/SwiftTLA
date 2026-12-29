@@ -1885,31 +1885,19 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> VisibleSymbols {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: VisibleSymbols) throws -> Self {
-        Self._binding(_value: _model, _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.start = []
-        _released.members = []
-        _released.pairAtoms = []
-        _released.pairSymbols = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.start = []
+        self.members = []
+        self.pairAtoms = []
+        self.pairSymbols = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1928,11 +1916,6 @@ package struct VisibleSymbols {
         } catch is SwiftTLA.Refusal {
         return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: VisibleSymbols) -> Self {
-        Self._binding(_value: _model, _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition))
     }
 
     @_documentation(visibility: internal)
@@ -2350,7 +2333,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("0191e7e7100446aed376a19e18c26579c83afa8c460ca0029c8480eaab22e17b", _build, [])
+        return ("5297b518340e8a1fb5ccf3b3ae775b62de7b8ce3a39ab5f25053bb6511dbad3b", _build, [])
     }
 
     @_documentation(visibility: internal)

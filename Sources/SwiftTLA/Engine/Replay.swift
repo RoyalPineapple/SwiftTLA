@@ -1023,12 +1023,7 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> Replay {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: Replay) throws -> Self {
+    public func _systemStored(_ _model: Self) throws -> Self {
         Self._binding(_value: _model, _value__swiftTLA_effects_3: [])
     }
 
@@ -1038,18 +1033,22 @@ struct Replay {
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                try Self._ownedProjection($0)
             },
                                  unmoved: {
-                Self._heldUnmoved($0)
+                $0
             }, deliver: _deliver)
     }
 
-    private static func _heldUnmoved(_ _model: Replay) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_3: _model._swiftTLAArriving ?? [])
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+
+        return value
     }
 
     @_documentation(visibility: internal)
@@ -1062,11 +1061,6 @@ struct Replay {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: Replay) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_3: SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
     }
 
     @_documentation(visibility: internal)
@@ -1408,7 +1402,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("8ce46e576a352aa3c30b55913334cb23467925e232eddd1eed02a8d39ebf0d5b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("75c3687441894eb32e553e4008c9b66dd65a599cc4ece7ac9b33455a56809d24", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

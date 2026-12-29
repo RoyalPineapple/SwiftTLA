@@ -879,12 +879,7 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> GroupJudge {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: GroupJudge) throws -> Self {
+    public func _systemStored(_ _model: Self) throws -> Self {
         Self._binding(_value: _model, _value__swiftTLA_effects_2: [])
     }
 
@@ -894,18 +889,22 @@ struct GroupJudge {
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
+        let _loaded = self
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                try Self._ownedProjection($0)
             },
                                  unmoved: {
-                Self._heldUnmoved($0)
+                $0
             }, deliver: _deliver)
     }
 
-    private static func _heldUnmoved(_ _model: GroupJudge) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_2: _model._swiftTLAArriving ?? [])
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+
+        return value
     }
 
     @_documentation(visibility: internal)
@@ -918,11 +917,6 @@ struct GroupJudge {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: GroupJudge) -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_2: SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
     }
 
     @_documentation(visibility: internal)
@@ -1247,7 +1241,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("b003543dfc369f13d097a0a7a6d9c6ceb116b8cf83561e9f1644975a1fe3e202", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("50728595ca22123f3c0b118a9a93f6890b0ea05499456d66f38aab62651d7999", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

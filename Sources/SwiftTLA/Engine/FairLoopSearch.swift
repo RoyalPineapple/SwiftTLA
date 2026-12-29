@@ -1340,12 +1340,6 @@ struct FairLoopSearch {
             [try _models.stored(0, as: TarjanSplitter.Subject.self, _model.`_splitter`),
                 try _models.stored(1, as: GroupJudge.Subject.self, _model.`_judge`)]
         }
-
-        @_documentation(visibility: internal)
-        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        TarjanSplitter.Subject._takesMemberTurns || GroupJudge.Subject._takesMemberTurns || false
-        }
-
     }
 
     @_documentation(visibility: internal)
@@ -1674,7 +1668,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("7366771db9718057c5adeee902de073f533d4523c063f69ee988744caacab0de", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("ae3455c5c08e4410638f70a8d3a747f188cc54fe44bb514544c2818b8ccbcdc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

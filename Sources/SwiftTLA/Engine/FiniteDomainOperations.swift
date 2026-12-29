@@ -1286,29 +1286,17 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public func _systemModel() throws -> FiniteDomainOperations {
-        self
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: FiniteDomainOperations) throws -> Self {
-        Self._binding(_value: _model)
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _loaded = try _systemModel()
-        var _released = _loaded
-        _released.points = []
-        _released.picked = []
-        self = Self._heldMachine(_released)
+        let _loaded = self
+        self.points = []
+        self.picked = []
         return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
-                Self._heldMachine($0)
+                $0
             },
                                      deliver: _deliver)
     }
@@ -1323,11 +1311,6 @@ package struct FiniteDomainOperations {
                            includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldMachine(_ _model: FiniteDomainOperations) -> Self {
-        Self._binding(_value: _model)
     }
 
     @_documentation(visibility: internal)
@@ -1756,7 +1739,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("b884af25dc82146b48cdd70c3706bcb88ee47b6a0ec4ebef9321ab04d979bf53", _build, [])
+        return ("c2febb9beefc261146db024f7f1411918197581a813dff5fe2b2890299ad5727", _build, [])
     }
 
     @_documentation(visibility: internal)
