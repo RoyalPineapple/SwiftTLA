@@ -579,7 +579,7 @@ extension ModelExpansion {
     private static func structModelDeclarations(
         _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
-        try declarations.compactMap { generated in
+        declarations.compactMap { generated in
             // The system declares Configuration once. Its process consumes the same type.
             if ownPart, let record = generated.as(StructDeclSyntax.self),
                record.name.text == model.surface.authoredHeader?.configuration { return nil }
