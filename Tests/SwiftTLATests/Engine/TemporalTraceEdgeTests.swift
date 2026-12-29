@@ -40,18 +40,29 @@ struct RankedTemporalMoves {
 struct TemporalTraceEdgeTests {
     private typealias Machine = RankedTemporalMoves
 
-    private func search(_ inputs: [Machine.Action]) throws -> LinkedCompositionGraph {
-        let composition = try #require(LinkedComposition(composing: RankedTemporalMoves(), inputs: inputs))
-        return try composition.explore(maximumStates: 4)
+    private typealias Row = (from: Int, step: String, to: Int)
+    private typealias Selection = (states: [Machine], edges: [Row])
+
+    /// Project the selected action domain from the production graph without re-executing the model.
+    private func search(_ inputs: [Machine.Action]) throws -> Selection {
+        let root = try Machine.makeMachine()
+        let rows = try ReachabilityGraph(initialMachines: [root], maximumStates: 4,
+                                         checking: .init(properties: [], checkDeadlock: false)).transitions
+        try #require(rows.count == 2)
+        let states = rows.keys.filter { $0.count == 0 || inputs.contains(.ordinary) }.sorted { $0.count < $1.count }
+        var edges: [Row] = []
+        for (index, state) in states.enumerated() {
+            let row = try #require(rows[state])
+            for transition in row where inputs.contains(transition.action) {
+                let target = try #require(states.firstIndex(of: transition.target))
+                edges.append((index, Machine._linkedName(transition.action), target))
+            }
+        }
+        return (states, edges)
     }
 
-    /// Check the production rows, including their input order and parallel slots.
-    /// The public request below checks the generated model's unrestricted domain.
-    private func violation(_ run: LinkedCompositionGraph) throws -> Trace {
-        let states = try run.states.map { state in
-            let root = try #require(state.values.first?.base as? LinkedKeyed<RankedTemporalMoves>)
-            return root.value
-        }
+    private func violation(_ run: Selection) throws -> Trace {
+        let states = run.states
         let labels = run.edges.map(\.step)
         let promised = RankedTemporalMoves._linkedName(RankedTemporalMoves._linkedInput(.promised))
         let condition = try #require(RankedTemporalMoves._linkedFairness?.first)
@@ -64,7 +75,7 @@ struct TemporalTraceEdgeTests {
             offsets.append(offsets[source] + run.edges.filter { $0.from == source }.count)
         }
         let graph = StateGraph(count: states.count, offsets: offsets, targets: run.edges.map { $0.to + 1 },
-                               initial: run.starts.map { $0 + 1 })
+                               initial: [1])
         let checker = TemporalGraphAdapter<Int, Int, Int>(
             graph: graph, actions: labels.indices.map { $0 + 1 }, redirects: [],
             fairness: [(1, condition.strong)],

@@ -1,7 +1,7 @@
 @testable import SwiftTLA
 import Testing
 
-/// The composer tells states apart by the author's struct itself: every stored field, whatever the author's `==` says,
+/// The checker tells states apart by the author's struct itself: every stored field, whatever the author's `==` says,
 /// and the export it writes is read from the struct.
 struct StructStateKeyTests {
     typealias Model = HalfComparedLamps
@@ -16,10 +16,10 @@ struct StructStateKeyTests {
 
     @Test("a model whose == ignores a field still has every state")
     func everyStoredFieldTellsStatesApart() throws {
-        let composition = try #require(LinkedComposition(composing: Model(), inputs: [.flipHall, .flipPorch]))
-        let explored = try composition.explore()
-        #expect(explored.states.count == 4)
-        #expect(explored.edges.count == 8)
+        let graph = try ReachabilityGraph(initialMachines: [Model.makeMachine()], maximumStates: 4)
+        let rows = graph.transitions
+        #expect(rows.count == 4)
+        #expect(rows.values.reduce(0) { $0 + $1.count } == 8)
         // The author's `==` would merge states that differ only in `porch`.
         #expect(Model() == { var lamps = Model(); _ = lamps._apply(.flipPorch); return lamps }())
     }

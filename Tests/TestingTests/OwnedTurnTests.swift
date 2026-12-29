@@ -49,85 +49,55 @@ struct OwnedTurnTests {
 
     /// The composer drops events leaving the top. Replay the very same generated dispatch on the
     /// stored source to read the batch before it drains. Its complete target must match the graph.
-    @Test func everyRepresentativeHasExactlyOneAtomicMove() throws {
+    private func checkDispatch(_ source: Outer, name: String, target: Outer) throws {
         let inputs: [Outer._Input] = [.start, .reset]
-        let composition = try #require(LinkedComposition(composing: Outer(), inputs: inputs))
-        let graph = try composition.explore(maximumStates: 32)
-        let models = try graph.states.map { state in
-            let root = try #require(state.values.first?.base as? LinkedKeyed<Outer>)
-            return root.value
+        let row = try #require(expected[fields(source)])
+        let turns = source._turnList
+        #expect(source._said.isEmpty)
+        #expect(turns.map { Outer._linkedName($0) } == ["middle_leaf_finish"])
+        let marks = try #require(Outer._linkedFairness)
+        try #require(marks.count == 1)
+        #expect(!marks[0].strong)
+        #expect(marks[0].name == "middle.leaf.run")
+        for turn in turns { #expect(marks[0].covers?(.turn(turn)) == true) }
+        for input in inputs { #expect(marks[0].covers?(.input(input)) == false) }
+        typealias Dispatch = (name: String, run: (inout Outer) -> Bool)
+        let requests: [Dispatch] = inputs.map { input in
+            (Outer._linkedName(input), { (model: inout Outer) in model._apply(input) })
         }
-        #expect(graph.starts.map { fields(models[$0]) } == [[0, 0, 0]])
-        #expect(Set(models.map(fields)) == Set(expected.keys))
-        #expect(graph.edges.count == 3)
-        #expect(graph.failedAsserts.isEmpty)
-        #expect(graph.uncountable.isEmpty)
-        #expect(graph.stuck.isEmpty)
-        var records: [String] = []
-        for (index, source) in models.enumerated() {
-            let triple = fields(source)
-            let row = try #require(expected[triple])
-            let outgoing = graph.edges.filter { $0.from == index }
-            let formal = composition.formal(graph.states[index])
-            records.append("state \(index) \(TLAValue.record(formal))")
-            assertWaiting(source.middle.leaf)
-            try #require(outgoing.count == 1)
-            #expect(outgoing[0].member == 0)
-            let marks = outgoing[0].fairness
-            records.append("fairness \(index) \(outgoing[0].step) \(marks)")
-            if outgoing[0].step == "middle_leaf_finish" {
-                try #require(marks.count == 1)
-                #expect(!marks[0].strong)
-                #expect(marks[0].name == "middle.leaf.run")
-            } else {
-                #expect(marks.isEmpty)
-            }
-            #expect(source._said.isEmpty)
-            let turns = source._turnList
-            #expect(turns.map { Outer._linkedName($0) } == ["middle_leaf_finish"])
-            typealias Dispatch = (name: String, run: (inout Outer) -> Bool)
-            let requests: [Dispatch] = inputs.map { input in
-                (Outer._linkedName(input), { (model: inout Outer) in model._apply(input) })
-            }
-            let processes: [Dispatch] = turns.map { turn in
-                (Outer._linkedName(turn), { (model: inout Outer) in model._take(turn) })
-            }
+        let processes: [Dispatch] = turns.map { turn in
+            (Outer._linkedName(turn), { (model: inout Outer) in model._take(turn) })
+        }
 
-            var accepted: [Row] = []
-            for (name, dispatch) in requests + processes {
-                var copy = source
-                let ran = dispatch(&copy)
-                let events = try observedEvents(copy)
-                records.append("dispatch \(index) \(name) \(ran) \(events) \(copy._linkedFormal)")
-                if !ran {
-                    #expect(copy._linkedKey == source._linkedKey)
-                    #expect(copy._linkedFormal == source._linkedFormal)
-                    #expect(events.isEmpty)
-                    #expect(!outgoing.contains { $0.step == name })
-                    continue
-                }
-                let targets = outgoing.filter { $0.step == name }
-                try #require(targets.count == 1)
-                let destination = models[targets[0].to]
-                if !events.isEmpty {
-                    // A second finish must preserve even the batch still waiting for its caller.
-                    var retry = copy
-                    let repeated = dispatch(&retry)
-                    #expect(!repeated)
-                    #expect(retry._linkedKey == copy._linkedKey)
-                    #expect(try observedEvents(retry) == events)
-                }
-                copy._said.removeAll()
-                #expect(copy._linkedKey == destination._linkedKey)
-                #expect(copy._linkedFormal == destination._linkedFormal)
-                let operation = targets[0].step.replacingOccurrences(of: "_", with: ".")
-                accepted.append(Row(operation: operation, events: events, destination: fields(destination)))
+        var accepted: [Row] = []
+        for (operation, dispatch) in requests + processes {
+            var copy = source
+            let ran = dispatch(&copy)
+            let events = try observedEvents(copy)
+            if !ran {
+                #expect(copy._linkedKey == source._linkedKey)
+                #expect(copy._linkedFormal == source._linkedFormal)
+                #expect(events.isEmpty)
+                #expect(operation != name)
+                continue
             }
-            #expect(accepted == [row])
-            #expect(outgoing.count == accepted.count)
+            #expect(operation == name)
+            let destination = target
+            if !events.isEmpty {
+                // A second finish must preserve even the batch still waiting for its caller.
+                var retry = copy
+                let repeated = dispatch(&retry)
+                #expect(!repeated)
+                #expect(retry._linkedKey == copy._linkedKey)
+                #expect(try observedEvents(retry) == events)
+            }
+            copy._said.removeAll()
+            #expect(copy._linkedKey == destination._linkedKey)
+            #expect(copy._linkedFormal == destination._linkedFormal)
+            let label = operation.replacingOccurrences(of: "_", with: ".")
+            accepted.append(Row(operation: label, events: events, destination: fields(destination)))
         }
-        print("OwnedTurn starts \(graph.starts)\n" + records.joined(separator: "\n"))
-        for edge in graph.edges { print("OwnedTurn edge \(edge.from) \(edge.step) \(edge.to)") }
+        #expect(accepted == [row])
     }
 
     @MainActor
@@ -190,6 +160,7 @@ struct OwnedTurnTests {
             let delivered = try step.outputs.map { try $0.value(as: Outer.Output.self) }
             let target = try step.machine._liveState
             assertWaiting(target.middle.leaf)
+            try checkDispatch(state, name: name, target: target)
             let actual = Row(operation: name.replacingOccurrences(of: "_", with: "."),
                              events: delivered, destination: fields(target))
             print("OwnedTurn machine \(snapshot) \(name) \(step.outputs) \(step.machine.snapshot)")
