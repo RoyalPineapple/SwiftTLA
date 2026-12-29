@@ -294,7 +294,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Only a capacity rejection leaves receiver acceptance unresolved.
-    enum Front { case waiting, noRoom, refused, accepted }
+    enum Front: Sendable { case waiting, noRoom, refused, accepted }
 
     /// The actor can accept outside actions between its own turns. A linked
     /// runner and a return handler also leave input admission alone. Evaluate
@@ -302,6 +302,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func visitNetwork(for selected: Action?, quiet: Bool = true, supplied: Bool = false,
                       scope: Visit = .all, qualified: Bool = false, services: ServiceCalls? = nil,
                       reception: (Int, Front) -> Void = { _, _ in },
+                      inspected: ((Int, Bool) -> Void)? = nil, offerBoundary: (() -> Void)? = nil,
                       _ receive: (MachineOutcome<Self>) throws -> Bool) throws {
         let replay = (qualified || ChoiceScript.current != nil) ? nil : ChoiceScript.selected
         replay?.settlingOutputs()
@@ -325,7 +326,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         let layout = shape.layout
         let sites = 1..<(layout.count + 1)
-        var holdingSites = quiet && offer ? layout.holding[...] : []
+        var holdingSites = quiet && (offer || offerBoundary != nil) ? layout.holding[...] : []
         let last = holdingSites.last
         // Pull forward only the receiver turns needed by a queued request.
         // Consume their occurrences here, in order, and skip their later slots.
@@ -333,7 +334,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let full = selected == nil && replay == nil && !inputOnly
         var busy = false
         func outside() throws {
-            guard offer && !busy else { return }
+            guard !busy else { return }
+            if let offerBoundary { offerBoundary(); return }
+            guard offer else { return }
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
                 try Spec.visitInputs(at: forSending(models, on: shape.wires), selected: selected, supplied: supplied, services: services,
@@ -344,6 +347,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
         }
         do {
+            if full, case .all = scope, quiet, !supplied, services == nil,
+               var prior = linkedSource?.take() {
+                try prior.consume(inputs: outside, visit: visit)
+                return
+            }
             if last == nil {
                 try outside()
                 if inputOnly { return }
@@ -353,7 +361,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 if full, site <= shape.wires.count, snapshot.physicalQueues[site - 1].count > 0 {
                     let blocked = try layout.dependencies[site]?.contains { turn in
                         if let moved = visited[turn] { return moved }
-                        let moved = try visitHoldingTurn(turn, from: models, on: shape, stopOnMove: false, visit)
+                        let moved = try visitHoldingTurn(turn, from: models, on: shape, stopOnMove: false,
+                                                         inspected: inspected, visit)
                         visited[turn] = moved
                         return moved
                     }
@@ -377,7 +386,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         return try !requested || visit(event)
                     }
                     if requested {
-                        try visitInside(site, from: models, on: shape, for: selected, services: services, take)
+                        try visitInside(site, from: models, on: shape, for: selected, services: services,
+                                        inspected: inspected, take)
                     } else {
                         // A quietness probe is not part of the selected input's choice script.
                         try ChoiceScript.$selected.withValue(nil) {
@@ -491,7 +501,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
-                     _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                     inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let (wires, layout) = shape
         guard number > snapshot.physicalQueues.count else {
             let wire = wires[number - 1]
@@ -547,10 +557,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     private func visitHoldingTurn(_ site: Int, from models: SystemModels, on shape: Shape, stopOnMove: Bool,
-                                  _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Bool {
+                                  inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Bool {
         var moved = false
         do {
-            try visitInside(site, from: models, on: shape, for: nil) { event in
+            try visitInside(site, from: models, on: shape, for: nil, inspected: inspected) { event in
                 if !moved, case .step(let step) = event {
                     moved = SystemScheduling.isMove(changed: step.successor.snapshot != snapshot, said: !step.outputs.isEmpty)
                 }
@@ -733,9 +743,24 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // A live read needs only one witness. In particular it must never deliver
         // a queued request to determine whether that same queue is empty.
         if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return false }
+        let source = exhaustive ? linkedSource : nil
+        if let prior = source?.demand.withLock({ $0 }), prior.recording == _TakenOutputs.recording {
+            for (index, front) in prior.fronts { reception(index, front) }
+            return prior.idle
+        }
+        var demand = source.map { _ in LinkedSource<Spec>.Demand() }
+        var seen = Array(repeating: 0, count: models.members.count)
+        var ready = Set<Int>()
         var enabled: [Int] = []
         do {
-            try visitNetwork(for: nil, scope: .inside(models, shape), qualified: true, reception: reception) { event in
+            try visitNetwork(for: nil, scope: .inside(models, shape), qualified: true, reception: { index, front in
+                demand?.fronts.append((index, front))
+                reception(index, front)
+            }, inspected: { box, successful in
+                seen[box] += 1
+                if successful { ready.insert(box) }
+            }, offerBoundary: source.map { _ in { demand?.entries.append(.inputs) } }) { event in
+                demand?.record(event)
                 if case .step(let step) = event, let site = step.inside, enabled.last != site {
                     enabled.append(site)
                     return exhaustive
@@ -746,8 +771,21 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return false
         }
         let members = Spec.members
-        let membersIdle = try members.indices.allSatisfy { try members[$0].idle(models.members[$0]) }
-        return SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
+        let membersIdle = try members.indices.allSatisfy { box in
+            let state = models.members[box]
+            // A whole scalar member with no network answered every raw site
+            // above, including silent successes. Local queues and sites skipped
+            // by the holder's admission policy have distinct idle obligations.
+            if let child = state.base, seen[box] == shape.layout.memberCounts[box],
+               child is any ModelDefinition || (child.snapshot as? SystemSnapshot)?.owned != nil {
+                return !ready.contains(box)
+            }
+            return try members[box].idle(state)
+        }
+        let idle = SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
+        demand?.idle = idle
+        if let source, let complete = demand { source.demand.withLock { $0 = complete } }
+        return idle
     }
 
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the

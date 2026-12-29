@@ -38,9 +38,54 @@ struct OwnedSource<Spec: SystemSpecification>: CollectedEnabledness {
     }
 }
 
+/// An exhaustive idle query has demanded the inside sites, but not the outside
+/// inputs. Keep each demanded occurrence with its script until the source expands.
+struct LinkedSource<Spec: SystemSpecification>: CollectedEnabledness {
+    typealias Machine = SystemMachine<Spec>
+    let machine: Machine
+    let demand = Locked<Demand?>(nil)
+
+    struct Demand: Sendable {
+        enum Entry: Sendable {
+            case inputs
+            case result(MachineOutcome<Machine>, ChoiceScript.Run?)
+        }
+        let recording = _TakenOutputs.recording
+        var entries: [Entry?] = []
+        var fronts: [(Int, Machine.Front)] = []
+        var idle = false
+
+        mutating func record(_ event: MachineOutcome<Machine>) {
+            entries.append(.result(event, ChoiceScript.current?.run.withLock { $0 }))
+        }
+
+        mutating func consume(inputs: () throws -> Void, visit: (MachineOutcome<Machine>) throws -> Bool) throws {
+            let script = ChoiceScript()
+            for index in entries.indices {
+                guard let entry = entries[index] else { throw SystemMachineError.memberMismatch }
+                entries[index] = nil
+                switch entry {
+                case .inputs: try inputs()
+                case .result(let event, let run):
+                    if let run { script.run.withLock { $0 = run } }
+                    let more = try ChoiceScript.$current.withValue(run == nil ? nil : script) { try visit(event) }
+                    if !more { return }
+                }
+            }
+        }
+    }
+
+    func take() -> Demand? {
+        demand.withLock { prior in
+            defer { prior = nil }
+            return prior?.recording == _TakenOutputs.recording ? prior : nil
+        }
+    }
+}
+
 extension SystemMachine: CollectingOwner {
     fileprivate var enablednessBinding: _AuthoredEnabledness.Binding? {
-        guard snapshot.owned != nil else { return nil }
+        guard snapshot.owned != nil else { return .owned(LinkedSource(machine: self)) }
         return .owned(OwnedSource(machine: self))
     }
 
@@ -70,6 +115,14 @@ extension SystemMachine: CollectingOwner {
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason
         }
+    }
+
+    var linkedSource: LinkedSource<Spec>? {
+        guard case .owned(let binding) = _AuthoredEnabledness.current,
+              let source = binding as? LinkedSource<Spec>, ChoiceScript.selected == nil,
+              ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil,
+              source.machine.snapshot == snapshot, source.machine.hasSameConfiguration(as: self) else { return nil }
+        return source
     }
 
     var collectedTurns: OwnedReadinessReuse<Spec>? {

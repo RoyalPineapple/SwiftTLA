@@ -92,6 +92,44 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers.isEmpty)
     }
 
+    @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion", arguments: [false, true])
+    func expandLinkedPolls(record: Bool) throws {
+        typealias Owner = SystemMachine<LinkedPolling>
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = Owner(members: parts, queues: [], configuration: child.snapshot.configuration,
+                          owner: NetworkOwner(SerialSites(parts)))
+        let source = PendingSource(owner)
+        func check() throws {
+            for _ in 0..<2 {
+                let idle = try source.collect { try owner.isIdle }
+                #expect(!idle)
+                #expect(root.attempts == [1, 1, 2])
+            }
+            var yields: [RecordedChoice] = []
+            try source.visit { event in
+                if case .step(let step) = event {
+                    #expect(step.action == 1 && step.successor.snapshot == owner.snapshot)
+                    let script = try #require(recordedChoice(inside: step.inside))
+                    #expect(step.receipt?.nested[0]?.choice == (record ? binding(yields.count) : nil))
+                    yields.append(script)
+                }
+                return true
+            }
+            #expect(yields == [binding(0), binding(1)])
+            #expect(root.attempts == [1, 1, 2])
+        }
+        if record { try TurnReceipt.recording(check) } else { try check() }
+        // A different concrete frontier cannot borrow the previous one's observations.
+        let next = PendingSource(owner)
+        try next.visit { event in
+            if case .step = event { return false }
+            return true
+        }
+        #expect(root.attempts == [1, 1, 2, 1])
+    }
+
     @Test("A linked report projects each member once and never retries a disabled site")
     func renderLinkedPolls() throws {
         typealias Owner = SystemMachine<LinkedPolling>

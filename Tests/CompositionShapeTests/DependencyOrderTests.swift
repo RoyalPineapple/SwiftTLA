@@ -257,7 +257,17 @@ extension DependencyOrderTests {
         #expect(row.allSatisfy { $0.successor.snapshot == source.snapshot })
         #expect(try raw(source, for: .arm(failAt: 2)).map(\.inside) == [nil])
         for length in 1...order.count {
-            #expect(try raw(source, limit: length).map(\.inside) == Array(order.prefix(length)))
+            let prefix = Array(order.prefix(length))
+            #expect(try raw(source, limit: length).map(\.inside) == prefix)
+            let pending = PendingSource(source)
+            let idle = try pending.collect { try source.isIdle }
+            #expect(!idle)
+            var seen: [Int?] = []
+            try pending.visit { event in
+                if case .step(let step) = event { seen.append(step.inside) }
+                return seen.count < length
+            }
+            #expect(seen == prefix)
         }
         let visible = try source.successors()
         #expect(visible.first?.action == .arm(failAt: 2))
