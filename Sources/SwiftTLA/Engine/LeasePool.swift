@@ -1228,14 +1228,14 @@ public struct LeasePool {
         case .reserve(let _value):
             let operation = Self._LinkedOperation_reserve
             guard requested == nil || requested == operation else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
-        }
+                throw SwiftTLA.SystemMachineError.memberMismatch
+            }
             return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
         case .consume(let _value):
             let operation = Self._LinkedOperation_consume
             guard requested == nil || requested == operation else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
-        }
+                throw SwiftTLA.SystemMachineError.memberMismatch
+            }
             return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
         default:
             guard requested == nil else {
