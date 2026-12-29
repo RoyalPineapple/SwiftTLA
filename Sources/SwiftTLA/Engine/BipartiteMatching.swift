@@ -1818,12 +1818,12 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2082,7 +2082,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("ec5e911d36b614a4653a775b9e617341672b8372796baa1704c40f359cb8da7d", _build, [])
+        return ("62382fd4a2c0e61f33b39ab17bc51dcfc5818d14bdeff4d3c017e029d6c0fcf2", _build, [])
     }
 
     @_documentation(visibility: internal)

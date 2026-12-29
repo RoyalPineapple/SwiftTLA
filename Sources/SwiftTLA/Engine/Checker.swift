@@ -1412,7 +1412,7 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -1420,7 +1420,7 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -3071,7 +3071,7 @@ struct Checker {
         public static var _ownerTurnCount: Int {
             0
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -3195,7 +3195,7 @@ struct Checker {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "acceptsFinite", value: SwiftTLA._reportValue(_model.acceptsFinite)), (name: "boundarySource", value: SwiftTLA._reportValue(_model.boundarySource)), (name: "boundaryVisit", value: SwiftTLA._reportValue(_model.boundaryVisit)), (name: "checksMoves", value: SwiftTLA._reportValue(_model.checksMoves)), (name: "claim", value: SwiftTLA._reportValue(_model.claim)), (name: "graph", value: SwiftTLA._reportValue(_model.graph)), (name: "leadTrace", value: SwiftTLA._reportValue(_model.leadTrace)), (name: "projected", value: SwiftTLA._reportValue(_model.projected)), (name: "temporalStatus", value: SwiftTLA._reportValue(_model.temporalStatus)), (name: "temporalTrace", value: SwiftTLA._reportValue(_model.temporalTrace)), (name: "tracing", value: SwiftTLA._reportValue(_model.tracing)), (name: "visits", value: SwiftTLA._reportValue(_model.visits))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -4906,7 +4906,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("c1167804f2b23e64fe7e9a6bfeb702da146732a77bfe7e530b55d99154f0d018", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("a7184bcddfc5e0b7aefbe61062b10a1924516c18affd3b49102135475b5f7d64", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

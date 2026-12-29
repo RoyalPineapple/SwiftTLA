@@ -1486,12 +1486,12 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1739,7 +1739,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("0b080486e0eb05ab204477bc4d3b2077d22d44263fb38f72dbf01de8dda1f222", _build, [])
+        return ("07c6ae5ea879123b97ff37fa3089fd943e48f0fc1037c65ac948c6bb2c141e07", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -632,11 +632,11 @@ public struct LeasePool {
         }
     }
 
-    public static var _hasReplies: Bool {
+    public static var _hasReplies: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public static func _hasReply(_ action: Action) -> Bool {
+    public static func _hasReply(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
         if case .reserve = action {
             return true
         }
@@ -1217,12 +1217,12 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         switch reply {
         case .reserve(let _value):
@@ -1488,7 +1488,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("62d05955952c760fa79720612c48e34b94196a5b2a1c9e97bd6c05d2cd6d82b5", _build, [])
+        return ("db17d75b79401e21a57ceee8467a34659368a67cb4a45e2ee8ed4a2167de6d53", _build, [])
     }
 
     @_documentation(visibility: internal)

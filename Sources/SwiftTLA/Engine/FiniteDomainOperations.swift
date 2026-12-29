@@ -1461,12 +1461,12 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1702,7 +1702,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("bd98ec19b47f220a3a3dbdfb9dd821aeb5b2d871244fb882d054c18b61c2465e", _build, [])
+        return ("d8294d2d5ccb1fee3bbf23d18febf5e162eb6e8d69dd7f0deda7d0886c8f6b68", _build, [])
     }
 
     @_documentation(visibility: internal)

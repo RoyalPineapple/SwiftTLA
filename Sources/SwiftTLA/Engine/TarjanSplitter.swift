@@ -1906,12 +1906,12 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -2247,7 +2247,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b8418e0b15b8cc48b71ad6a8e02a6b64935d0ec371f4b6f88d5297e9c006e65e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6e9f236c32ef5e43ff9c61f7af86bc2cc2940555d3d80ea469c0b8af5f9ac369", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

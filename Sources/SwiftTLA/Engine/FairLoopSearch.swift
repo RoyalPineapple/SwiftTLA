@@ -450,7 +450,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -458,7 +458,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1052,7 +1052,7 @@ struct FairLoopSearch {
             }
         }
         }
-        public static func _ownerFinished(_ model: Model) -> Bool {
+        public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model._swiftTLAPosition == .finished
         }
         public static var _ownerInputs: [String: String] {
@@ -1061,7 +1061,7 @@ struct FairLoopSearch {
         public static var _ownerTurnCount: Int {
             1
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -1100,7 +1100,7 @@ struct FairLoopSearch {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "fair", value: SwiftTLA._reportValue(_model.fair)), (name: "fairness", value: SwiftTLA._reportValue(_model.fairness)), (name: "graph", value: SwiftTLA._reportValue(_model.graph)), (name: "meeting", value: SwiftTLA._reportValue(_model.meeting)), (name: "rejected", value: SwiftTLA._reportValue(_model.rejected)), (name: "retry", value: SwiftTLA._reportValue(_model.retry)), (name: "searching", value: SwiftTLA._reportValue(_model.searching)), (name: "waiting", value: SwiftTLA._reportValue(_model.waiting))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -1642,7 +1642,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("7a786c039fff4e8f9ccf82f094282c14efa33141211a2014ebfe5304efeac351", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("330ac882114a707d8d3116eb4a6e1e61f9fbffcb5e8a9e68cebef9e658328549", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -890,12 +890,12 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1075,7 +1075,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("b6f514c834cd3f5e013aee8efcb8cd266ec6bb427f25575d096991bcd9086f5b", _build, [])
+        return ("eb58f4d24258b0c4c6a59e420ba726cfdaff76f74e0cd52b0c4e5e8f600f4834", _build, [])
     }
 
     @_documentation(visibility: internal)

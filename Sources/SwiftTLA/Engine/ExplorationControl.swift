@@ -2081,12 +2081,12 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -2402,7 +2402,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("03cba2e2996051c28ec120f77f08a7ffcdcadef032e9fb1b67641a16588f8dfc", _build, [])
+        return ("5771d66673f4aa520f01200fc40947715089ab1d8c82591ce9866017f75e76a3", _build, [])
     }
 
     @_documentation(visibility: internal)

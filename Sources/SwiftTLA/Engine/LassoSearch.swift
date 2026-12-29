@@ -842,7 +842,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -850,7 +850,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1688,7 +1688,7 @@ struct LassoSearch {
             }
         }
         }
-        public static func _ownerFinished(_ model: Model) -> Bool {
+        public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model._swiftTLAPosition == .finished
         }
         public static var _ownerInputs: [String: String] {
@@ -1697,7 +1697,7 @@ struct LassoSearch {
         public static var _ownerTurnCount: Int {
             1
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -1741,7 +1741,7 @@ struct LassoSearch {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "actionRanks", value: SwiftTLA._reportValue(_model.actionRanks)), (name: "best", value: SwiftTLA._reportValue(_model.best)), (name: "eligible", value: SwiftTLA._reportValue(_model.eligible)), (name: "fairness", value: SwiftTLA._reportValue(_model.fairness)), (name: "first", value: SwiftTLA._reportValue(_model.first)), (name: "graph", value: SwiftTLA._reportValue(_model.graph)), (name: "group", value: SwiftTLA._reportValue(_model.group)), (name: "groups", value: SwiftTLA._reportValue(_model.groups)), (name: "layer", value: SwiftTLA._reportValue(_model.layer)), (name: "loop", value: SwiftTLA._reportValue(_model.loop)), (name: "loopMoves", value: SwiftTLA._reportValue(_model.loopMoves)), (name: "moves", value: SwiftTLA._reportValue(_model.moves)), (name: "nearest", value: SwiftTLA._reportValue(_model.nearest)), (name: "offsets", value: SwiftTLA._reportValue(_model.offsets)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "region", value: SwiftTLA._reportValue(_model.region)), (name: "required", value: SwiftTLA._reportValue(_model.required)), (name: "root", value: SwiftTLA._reportValue(_model.root)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "start", value: SwiftTLA._reportValue(_model.start)), (name: "starts", value: SwiftTLA._reportValue(_model.starts)), (name: "stateRanks", value: SwiftTLA._reportValue(_model.stateRanks)), (name: "takes", value: SwiftTLA._reportValue(_model.takes)), (name: "targets", value: SwiftTLA._reportValue(_model.targets)), (name: "trigger", value: SwiftTLA._reportValue(_model.trigger)), (name: "triggers", value: SwiftTLA._reportValue(_model.triggers))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -2466,7 +2466,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("b2aaa2dd7cd38b8d5734d16db9dc1ac06ed846965ad46bfa63c24a97bd47ebda", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("7b108be31b0b7a3ca75a66ce0a183cc4e16626f7e6b88749a83b913eb2d394ba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

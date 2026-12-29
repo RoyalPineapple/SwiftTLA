@@ -1389,12 +1389,12 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1648,7 +1648,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("b343f022d91caebb6e917ca8fae4e78dce7004041c6806e0bbcd6f0434bd40ad", _build, [])
+        return ("a9acf3cbb0514b1ba730f826c94524f3183a0430d0a42616811efc458be14c1c", _build, [])
     }
 
     @_documentation(visibility: internal)

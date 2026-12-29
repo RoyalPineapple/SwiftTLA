@@ -1212,7 +1212,7 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -1220,7 +1220,7 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -2419,7 +2419,7 @@ struct TemporalJudge {
             }
         }
         }
-        public static func _ownerFinished(_ model: Model) -> Bool {
+        public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model._swiftTLAPosition == .finished
         }
         public static var _ownerInputs: [String: String] {
@@ -2428,7 +2428,7 @@ struct TemporalJudge {
         public static var _ownerTurnCount: Int {
             1
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -2477,7 +2477,7 @@ struct TemporalJudge {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "asking", value: SwiftTLA._reportValue(_model.asking)), (name: "available", value: SwiftTLA._reportValue(_model.available)), (name: "best", value: SwiftTLA._reportValue(_model.best)), (name: "current", value: SwiftTLA._reportValue(_model.current)), (name: "cursor", value: SwiftTLA._reportValue(_model.cursor)), (name: "cycleRegion", value: SwiftTLA._reportValue(_model.cycleRegion)), (name: "edge", value: SwiftTLA._reportValue(_model.edge)), (name: "fair", value: SwiftTLA._reportValue(_model.fair)), (name: "formula", value: SwiftTLA._reportValue(_model.formula)), (name: "inhabited", value: SwiftTLA._reportValue(_model.inhabited)), (name: "input", value: SwiftTLA._reportValue(_model.input)), (name: "negative", value: SwiftTLA._reportValue(_model.negative)), (name: "node", value: SwiftTLA._reportValue(_model.node)), (name: "offsets", value: SwiftTLA._reportValue(_model.offsets)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "reachable", value: SwiftTLA._reportValue(_model.reachable)), (name: "rejected", value: SwiftTLA._reportValue(_model.rejected)), (name: "result", value: SwiftTLA._reportValue(_model.result)), (name: "returning", value: SwiftTLA._reportValue(_model.returning)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "safety", value: SwiftTLA._reportValue(_model.safety)), (name: "skipping", value: SwiftTLA._reportValue(_model.skipping)), (name: "source", value: SwiftTLA._reportValue(_model.source)), (name: "stack", value: SwiftTLA._reportValue(_model.stack)), (name: "start", value: SwiftTLA._reportValue(_model.start)), (name: "suffix", value: SwiftTLA._reportValue(_model.suffix)), (name: "takes", value: SwiftTLA._reportValue(_model.takes)), (name: "targets", value: SwiftTLA._reportValue(_model.targets)), (name: "triggers", value: SwiftTLA._reportValue(_model.triggers))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -3352,7 +3352,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("5fc71b79f08d0b27c6fce2b05f376615ba2bfd3d24754ff5defd51c8252112ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("daf51938bf433ab07c01d010786eb26c826f780c2d4881e3ced744c51014ef72", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

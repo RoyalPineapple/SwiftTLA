@@ -387,7 +387,7 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -395,7 +395,7 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -912,7 +912,7 @@ struct RetainedClaims {
             }
         }
         }
-        public static func _ownerFinished(_ model: Model) -> Bool {
+        public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model._swiftTLAPosition == .finished
         }
         public static var _ownerInputs: [String: String] {
@@ -921,7 +921,7 @@ struct RetainedClaims {
         public static var _ownerTurnCount: Int {
             1
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -970,7 +970,7 @@ struct RetainedClaims {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "published", value: SwiftTLA._reportValue(_model.published))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -1484,7 +1484,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("6ddea09d4632c8e339b0fcbe937c8363be268cac7c66fc5cd6ed423675479708", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("026c97a5ed069c263d8e709314a1d29ebc56de57f6b5c62850735c3203ad9f48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

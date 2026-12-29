@@ -348,7 +348,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -356,7 +356,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -817,7 +817,7 @@ struct ClaimReview {
         public static var _ownerTurnCount: Int {
             0
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -861,7 +861,7 @@ struct ClaimReview {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "stopOnReachability", value: SwiftTLA._reportValue(_model.stopOnReachability)), (name: "stopOnViolation", value: SwiftTLA._reportValue(_model.stopOnViolation))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -1430,7 +1430,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("964da3ad5452398f6a3665de734332871e9898f32d8261315bfbb5c2dfc26b2b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("fecee969492285872975a13a303ec98765cef8823d55e249f1d2e4e7c5f2a2d7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

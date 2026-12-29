@@ -1146,12 +1146,12 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1339,7 +1339,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("e510642105fec1bc98d96008f7c82137a016fdf7fc96761ee8178165fe6fed06", _build, [])
+        return ("b8708a14a84b7515fa3b3fc5cc203b19c737d7c77292fc5ac2acd094ab286fff", _build, [])
     }
 
     @_documentation(visibility: internal)

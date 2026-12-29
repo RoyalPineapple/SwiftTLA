@@ -1940,12 +1940,12 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2247,7 +2247,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("69a7c2d5943281e7d3087849127054272e0737952393a6b094b458d49c5e3647", _build, [])
+        return ("ed161d5a7fc73abc2e4161e477823e8284df1d666f15b11339be116b25863b55", _build, [])
     }
 
     @_documentation(visibility: internal)

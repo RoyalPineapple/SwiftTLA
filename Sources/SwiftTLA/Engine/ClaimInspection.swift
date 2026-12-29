@@ -1367,12 +1367,12 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1625,7 +1625,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("b406f52b8b1966245cb557ead7198fa4972c2149af4a19c5c7ea31152b9b8b7e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3b0d2fd9eab093b620644640d9bb38cc263c983d22fe55ae3156f776898ecf98", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

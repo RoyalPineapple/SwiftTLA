@@ -1483,12 +1483,12 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1732,7 +1732,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("2bec30bee648809aca92bfee17649d5e6f82b24e4a52461786ce755bb2958e27", _build, [])
+        return ("9a1aa53496ecd4ff3b9b243f35118430135966a5896cb57aac741292a101e7f2", _build, [])
     }
 
     @_documentation(visibility: internal)

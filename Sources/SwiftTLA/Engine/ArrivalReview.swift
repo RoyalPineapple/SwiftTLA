@@ -750,7 +750,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -758,7 +758,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -1507,7 +1507,7 @@ struct ArrivalReview {
         public static var _ownerTurnCount: Int {
             0
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -1571,7 +1571,7 @@ struct ArrivalReview {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "decision", value: SwiftTLA._reportValue(_model.decision)), (name: "excluded", value: SwiftTLA._reportValue(_model.excluded)), (name: "initial", value: SwiftTLA._reportValue(_model.initial)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "redirected", value: SwiftTLA._reportValue(_model.redirected)), (name: "seenState", value: SwiftTLA._reportValue(_model.seenState))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -2355,7 +2355,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("90fb322880bfa8fde85a9e56d58cbf933aec556741a4ec0450fbae9964a5db24", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("ad7dfc9f1c5cbcdf3659389a97f27e711505efa80d70ceee63b985fe0f141558", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

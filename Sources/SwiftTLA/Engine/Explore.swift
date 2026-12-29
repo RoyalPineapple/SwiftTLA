@@ -1153,7 +1153,7 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             return false
         }
@@ -1161,7 +1161,7 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -2103,7 +2103,7 @@ struct Explore {
         public static var _ownerTurnCount: Int {
             0
         }
-        public static var _ownerChecksDeadlock: Bool {
+        public static var _ownerChecksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -2187,7 +2187,7 @@ struct Explore {
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
             [(name: "firstBreaks", value: SwiftTLA._reportValue(_model.firstBreaks)), (name: "firstHits", value: SwiftTLA._reportValue(_model.firstHits)), (name: "full", value: SwiftTLA._reportValue(_model.full)), (name: "limited", value: SwiftTLA._reportValue(_model.limited)), (name: "moved", value: SwiftTLA._reportValue(_model.moved)), (name: "occurrences", value: SwiftTLA._reportValue(_model.occurrences)), (name: "overBudget", value: SwiftTLA._reportValue(_model.overBudget)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "reached", value: SwiftTLA._reportValue(_model.reached)), (name: "redirects", value: SwiftTLA._reportValue(_model.redirects)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "shorterStop", value: SwiftTLA._reportValue(_model.shorterStop)), (name: "sources", value: SwiftTLA._reportValue(_model.sources)), (name: "stop", value: SwiftTLA._reportValue(_model.stop)), (name: "stopLeads", value: SwiftTLA._reportValue(_model.stopLeads)), (name: "unfrozenMove", value: SwiftTLA._reportValue(_model.unfrozenMove)), (name: "window", value: SwiftTLA._reportValue(_model.window))]
         }
-        public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+        public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
@@ -3299,7 +3299,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("84f286f0f0875c07193eaba526d0c3608fe705d965049e2227ce6a3a3c2d2441", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("4d33ddfc4e458446f469c2d1d955b55b72a6c8ec82a8b44f408b22ad64c7d6fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

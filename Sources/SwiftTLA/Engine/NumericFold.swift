@@ -1346,12 +1346,12 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -1561,7 +1561,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("379092d12e2382c6001ea08451768b50a41ccc9920c2afd0ec073576f5956744", _build, [])
+        return ("2318abf35542a51e3160b864aaccac77030e080146f9ee5b67f547dc9a412524", _build, [])
     }
 
     @_documentation(visibility: internal)

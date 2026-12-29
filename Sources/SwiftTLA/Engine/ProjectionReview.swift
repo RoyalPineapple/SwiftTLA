@@ -2191,12 +2191,12 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -2613,7 +2613,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("02a630f76121f1e0a47e33d715bd53cb9dc4d9bdd20d520ae6617c81e19e2e60", _build, [])
+        return ("a3a6ce9291e500206f4f87dcfa2a6a3ee79a4705a2053ad5deb533b06c863019", _build, [])
     }
 
     @_documentation(visibility: internal)

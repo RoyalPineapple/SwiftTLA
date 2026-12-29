@@ -1676,12 +1676,12 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -1920,7 +1920,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("63aaee2fb310fb31ad3f7e76c894d8603c285f74ba537b7b7f866c8a3a3cb5ad", _build, [])
+        return ("6e87b922531c668aa348e40f62eb7e7b617e7b8e91a9ba39cdcf9efe4d4a2d4f", _build, [])
     }
 
     @_documentation(visibility: internal)

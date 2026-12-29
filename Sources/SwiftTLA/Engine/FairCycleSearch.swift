@@ -2786,12 +2786,12 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -3248,7 +3248,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("23a088f21d21d5c7bb83bb4c76c73993705fb2677777e783768db8f697c4af4d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("34f20a7621af62153217fc29e69391be79b71cc69718094f54795fbf8deb12cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

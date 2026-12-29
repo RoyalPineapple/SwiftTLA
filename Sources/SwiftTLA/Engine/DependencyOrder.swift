@@ -1769,12 +1769,12 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2036,7 +2036,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("651e7b4ea18c0d381d550c3d1cb9c51b20861d8a70d009f167d3f031561a5b0a", _build, [])
+        return ("6429da67e2ebc3a9e3d83b0d80ed2359b176d66cbf57ca551f5243657fb349f4", _build, [])
     }
 
     @_documentation(visibility: internal)

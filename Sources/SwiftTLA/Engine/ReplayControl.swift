@@ -1876,12 +1876,12 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Self._admits(action, on: receiver)
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
             throw SwiftTLA.SystemMachineError.memberMismatch
@@ -2223,7 +2223,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c02fafc138e5c4aa76e2046f1c72f620f01b609f7d4bd0fb822e45422cc27aa2", _build, [])
+        return ("2388ebab999ceba0a123cdef32b8be503d4981dbcf01cba7a287d22d7bdf23cd", _build, [])
     }
 
     @_documentation(visibility: internal)
