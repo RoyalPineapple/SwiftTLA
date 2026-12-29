@@ -502,17 +502,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var rest = number - snapshot.physicalQueues.count
         if rest <= Spec._ownerTurnCount {
-            guard let turns = Spec._wholeTurns else { throw SystemMachineError.memberMismatch }
-            for turn in turns(try _systemModelForStep()) where turn.binding.site == rest {
-                let action = turn.binding.action
-                guard selected == nil || selected == action else { continue }
+            try Spec.visitOwnerTurns(_systemModelForStep(), at: rest) { turn, action in
+                guard selected == nil || selected == action else { return }
                 guard try admits(action, on: wires) else {
                     if try !visit(.capacityRejected(action)) { throw EndOfNetwork.stop }
-                    continue
+                    return
                 }
                 try evaluating(action) {
                     try Spec.visitOwn(forSending(models, on: wires), services: services, {
-                        try Spec.takeWholeTurn(turn, on: &$0, services: services)
+                        try Spec.takeOwnerTurn(turn, on: &$0, services: services)
                     }) {
                         try publish($0, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
                                 services: services, visit)

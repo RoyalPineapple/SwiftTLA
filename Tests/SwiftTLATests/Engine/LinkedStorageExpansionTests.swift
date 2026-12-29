@@ -273,8 +273,10 @@ extension LinkedStorageExpansionTests {
         let inputs = try #require(functions.first { $0.name.text == "_visitOwnerInputs" })
         let offered = inputs.tokens(viewMode: .sourceAccurate).map(\.text).joined()
         #expect(offered.contains("ifcase.poke=_own{try_visit(.`_input_poke`(_own))}"))
-        let turns = try field("_wholeTurns", in: specification.memberBlock)
-        #expect(turns.trimmedDescription.contains("Owner._heldTake("))
+        let take = try #require(owner.memberBlock.members.compactMap {
+            $0.decl.as(FunctionDeclSyntax.self)
+        }.first { $0.name.text == "_take" })
+        #expect(take.trimmedDescription.contains("Self._heldTake("))
     }
 
     @Test("An input that writes before it picks still runs with a choice script")

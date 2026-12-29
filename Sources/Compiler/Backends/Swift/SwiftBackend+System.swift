@@ -1206,7 +1206,13 @@ extension SwiftBackend {
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
             \(ownerFairnessSource(system, compiled: compiled))
-            \(!system.holdsOnlyOwned && !turns.isEmpty ? wholeTurns(on: typeName, turns: turns, hasTurnBindings: hasTurnBindings) : "")
+            \(hasTurnBindings ? """
+                public static func _visitOwnerBindings<_E: Error>(_ _model: Model, _ _visit: (SwiftTLA._OwnedTurn) throws(_E) -> Void) throws(_E) {
+                    for _turn in Model._boundTurns(on: _model) {
+                        try _visit(_turn.owned(number: 1, box: 0))
+                    }
+                }
+                """ : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, links: links, layout: layout)))]
@@ -1418,38 +1424,6 @@ extension SwiftBackend {
         return (take, apply)
     }
 
-    /// One scheduling site can have several bindings. Keep the concrete action
-    /// that selected the process instance with its in-place call for replay.
-    private static func wholeTurns(on owner: String, turns: [GeneratedMachineAPI.Action],
-                                   hasTurnBindings: Bool) -> String {
-        let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
-        let type = "(@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<\(systemSpecificationName)>])?"
-        if hasTurnBindings {
-            return """
-                public static var _wholeTurns: \(type) { { _model in
-                    \(owner)._boundTurns(on: _model).map { _turn in
-                        (.init(site: _turn.site, action: .\(inside)(_turn.action)),
-                         { @Sendable _value, _services in
-                             try \(owner)._heldTake(_turn, on: &_value, includeStutters: false, services: _services)
-                         })
-                    }
-                } }
-                """
-        }
-        let entries = turns.enumerated().map { index, turn in
-            let site = index + 1
-            return "(.init(site: \(site), action: .\(inside)(.\(turn.swiftIdentifier))), "
-                + "{ try \(owner)._heldTake(\(site), on: &$0, includeStutters: false, services: $1) })"
-        }
-        return """
-            public static var _wholeTurns: \(type) { { _ in
-                [
-                    \(entries.joined(separator: ",\n"))
-                ]
-            } }
-            """
-    }
-
     /// Settings affect identity. Only the owner's fields and each child's state under its role
     /// appear in the formal record.
     static func ownedFormal(_ system: WiredSystemSyntax.System) -> String {
@@ -1550,9 +1524,7 @@ extension SwiftBackend {
             """] : []
         if hasTurnBindings {
             visits = ["""
-                for _turn in Self._boundTurns(on: self) {
-                    try _visit(_turn.owned(number: _number, box: 0))
-                }
+                try \(systemSpecificationName)._visitOwnerBindings(self, _visit)
                 _number += Self._heldTurns.count
                 """]
         }

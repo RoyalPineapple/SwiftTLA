@@ -184,8 +184,10 @@ extension SystemMachine {
         for wire in wires {
             result.append(wire.delivery)
         }
-        if Spec._ownerTurnCount > 0, let turns = Spec._wholeTurns {
-            result += try withIDPools { try turns(snapshot._model(as: Spec.Model.self)).map { $0.binding.action } }
+        if Spec._ownerTurnCount > 0 {
+            try withIDPools {
+                try Spec.visitOwnerTurns(snapshot._model(as: Spec.Model.self)) { _, action in result.append(action) }
+            }
         }
         let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {

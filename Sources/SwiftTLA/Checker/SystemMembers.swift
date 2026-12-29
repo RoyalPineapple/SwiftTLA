@@ -211,12 +211,6 @@ extension UnconfiguredSystemMemberMachine {
     }
 }
 
-/// A process binding that must execute on the holder to reach its members.
-@_documentation(visibility: internal)
-public typealias SystemWholeTurn<Spec: SystemSpecification> = (
-    binding: _BoundTurn<Spec.Action>, take: @Sendable (inout Spec.Model, ServiceCalls?) throws -> Bool?
-)
-
 /// A configuration predicate of the holder itself. The checked declaration
 /// binds its getter to the holder, never to the box storing its own fields.
 @_documentation(visibility: internal)
@@ -294,7 +288,9 @@ public protocol SystemSpecification: Sendable {
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
     /// An empty family has a site but no binding.
-    static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { get }
+    static func _visitOwnerBindings<E: Error>(_ model: Model, _ visit: (_OwnedTurn) throws(E) -> Void) throws(E)
+    static func _ownerAction(_ turn: _OwnedTurn) -> Action?
+    static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws -> Bool
     static var _links: [SystemLink] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
@@ -336,6 +332,13 @@ public protocol SystemSpecification: Sendable {
     static func _said(_ model: inout Model) -> [TransitionEffectObservation]
 }
 
+extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _OwnedTurn, Model._Action == Action {
+    public static func _ownerAction(_ turn: _OwnedTurn) -> Action? { Model._ownedAction(turn) }
+    public static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws -> Bool {
+        try model._take(turn, includeStutters: false, services: services)
+    }
+}
+
 extension SystemSpecification {
     public static func _networkRoots(_: SystemModels) throws -> [Model] { throw SystemMachineError.memberMismatch }
     public static func _receive(_: TransitionEffectObservation, address _: LinkedReturnAddress, on _: inout Model) throws {
@@ -372,19 +375,37 @@ extension SystemSpecification {
     }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> [TransitionEffectObservation] { [] }
-    public static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { nil }
+    public static func _visitOwnerBindings<E: Error>(_: Model, _ visit: (_OwnedTurn) throws(E) -> Void) throws(E) {
+        for index in 0..<_ownerTurnCount {
+            try visit(_OwnedTurn(number: index + 1, box: 0, turn: index + 1))
+        }
+    }
 
-    static func takeWholeTurn(_ turn: SystemWholeTurn<Self>, on model: inout Model, services: ServiceCalls? = nil) throws {
-        let take = turn.take
-        var result: Bool?
+    public static func _ownerAction(_: _OwnedTurn) -> Action? { nil }
+    public static func _takeOwnerTurn(_: _OwnedTurn, on _: inout Model, services _: ServiceCalls?) throws -> Bool {
+        throw SystemMachineError.memberMismatch
+    }
+
+    /// The network schedules only the owner's prefix. Members have their own physical sites.
+    static func visitOwnerTurns(_ model: Model, at site: Int? = nil, _ visit: (_OwnedTurn, Action) throws -> Void) throws {
+        try _visitOwnerBindings(model) { turn in
+            guard site == nil || turn.turn == site else { return }
+            guard let action = _ownerAction(turn) else { throw SystemMachineError.memberMismatch }
+            try visit(turn, action)
+        }
+    }
+
+    static func takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws {
+        var moved = false
         if _AuthoredAssertions.live {
-            result = try take(&model, services)
+            moved = try _takeOwnerTurn(turn, on: &model, services: services)
         } else {
             // Report the first failing assertion at its authored line, including during handler replay.
-            try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model, services) }
+            try _checkingAssertions(_AuthoredAssertions(sites: [])) {
+                moved = try _takeOwnerTurn(turn, on: &model, services: services)
+            }
         }
-        guard let moved = result else { throw SystemMachineError.memberMismatch }
-        if !moved { throw Refusal(reason: "The process cannot take this turn") }
+        guard moved else { throw Refusal(reason: "The process cannot take this turn") }
     }
 
     public static var _bindings: [SystemLinkReference] { [] }
