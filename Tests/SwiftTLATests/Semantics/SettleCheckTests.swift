@@ -72,6 +72,20 @@ struct SettleCheckTests {
         #expect(InsideRun.progresses(turn: 1, obligation: -1))
     }
 
+    @Test("A finite guard requires a complete scope, but a cycle still needs the fair judge")
+    func guardScope() throws {
+        // ActorSettling's chain has two inside slots. It runs past guard 1, exactly to guard 2.
+        for limit in 1...2 {
+            let chain = try InsideRun.run(.init(count: 3, offsets: [0, 1, 2, 2], targets: [2, 3],
+                                               keeping: [true, true], limit: limit, leavesScope: false))
+            #expect(chain.decision == (limit == 1 ? .pastGuard : .longest))
+            #expect(chain.steps == 2 && chain.origin == 1)
+        }
+        let cycle = try InsideRun.run(.init(count: 1, offsets: [0, 1], targets: [1],
+                                           keeping: [true], limit: 1, leavesScope: true))
+        #expect(cycle.decision == .cycle)
+    }
+
     @Test("The settling lasso keeps both fair turns that have the same endpoints")
     func parallelTurns() throws {
         let start = try ParallelTurns.makeMachine()
@@ -260,6 +274,12 @@ struct SettleCheckTests {
         #expect(selected.sources.map { evidence.machine(at: $0).pokes } == [0, 0, 0])
         #expect(selected.sources.allSatisfy { evidence.sources[$0].activity == .busy })
         #expect(actor.leavesScope)
+        // The two visible increments exceed guard 1. The next one leaves
+        // the checked scope, so their length alone cannot establish a bound.
+        let run = try InsideRun.run(.init(count: actor.graph.count, offsets: actor.graph.offsets,
+            targets: actor.graph.targets, keeping: InsideRun.inside(actor.turns), limit: 1, leavesScope: actor.leavesScope))
+        #expect(run.steps == 2 && run.origin == 1)
+        #expect(run.decision == .noBound)
         guard case .noBound = try actor.verdict() else {
             Issue.record("A constrained-out inside step must not establish settling")
             return
