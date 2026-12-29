@@ -1164,14 +1164,14 @@ struct LassoSearch {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<LassoSearch>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
 
         try SwiftTLA._authoredStep(_model.`advance`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = LassoSearch._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
             return false
         }
         return true
@@ -2466,7 +2466,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("63c6f8cab027fe3899e568067638e66eff3f0138f5b757f6ba5f492ae31ee4cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("fb4f2177c599642df8b72d218af1666296ed8fbefc1cd19dde08170dddd85da7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

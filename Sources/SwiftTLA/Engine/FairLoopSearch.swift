@@ -708,14 +708,14 @@ struct FairLoopSearch {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<FairLoopSearch>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
 
         try SwiftTLA._authoredStep(_model.`judgeNext`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<FairLoopSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<FairLoopSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
             return false
         }
         return true
@@ -1642,7 +1642,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("e15a986268257c2a0051b5de947939fd1d79ae85ae3aae0fc642ad0e43c4f34b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("412fe828ce0bab2171fcc9d8394433071692774733e0a7b09be01b21c247aeca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

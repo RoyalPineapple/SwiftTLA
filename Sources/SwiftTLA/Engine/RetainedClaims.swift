@@ -717,14 +717,14 @@ struct RetainedClaims {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<RetainedClaims>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
 
         try SwiftTLA._authoredStep(_model.`advance`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = RetainedClaims._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
             return false
         }
         return true
@@ -1482,7 +1482,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("e735d1060f030c94b2b62b16ed3fec0d24cfab4b5122369a00b7de93c55a075e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("462ec8d9aa7be892a8e7062eb23456645c6d1927c4443a1ea11f55715a100122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1592,14 +1592,14 @@ struct TemporalJudge {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<TemporalJudge>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
 
         try SwiftTLA._authoredStep(_model.`advance`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = TemporalJudge._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
             return false
         }
         return true
@@ -3354,7 +3354,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("6cad41bf4396e428123f24ef2bdffef70567f7fdf9fee879444d6b953fc855e7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("46f60f0d53a4128383d333e3af93a7a3475d1aa28050c47281b0ea2dc9dbfb9a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)
