@@ -1,0 +1,61 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+struct RoutedRequestTests {
+    typealias Desk = SettlementDesk.Interleaving
+
+    @Test func legacyRequests() throws {
+        try check(priority: true, internalDomain: true)
+    }
+
+    func check(priority: Bool, internalDomain: Bool) throws {
+        let start = try Desk.makeMachine()
+        let inbox = try #require(start.wires.firstIndex { $0.carried != nil })
+        let wire = start.wires[inbox]
+        func receiver(_ machine: Desk) throws -> PendingSettlement {
+            try machine.snapshot.models.model(wire.linkedMember, as: PendingSettlement.Interleaving.self)
+        }
+        func following(_ machine: Desk, _ action: Desk.Action) throws -> Desk {
+            let next = try machine.successors(for: action)
+            try #require(next.count == 1)
+            return next[0]
+        }
+        let direct = try PendingSettlement.Interleaving.makeMachine()
+        #expect(try direct.successors(for: .record(item: 5)).isEmpty)
+        #expect(try start.successors(for: .submit(item: 6)).isEmpty)
+        let preparing = try following(start, .begin)
+        let busy = try following(preparing, wire.delivery)
+        #expect(try receiver(busy).search.pending)
+        for room in [false, true] {
+            for item in [1, 2, 3, 5] {
+                let request: Desk.Action = item == 1 ? .reserve : .submit(item: item)
+                let queued = try following(room ? busy : start, request)
+                #expect(queued.snapshot.queues[inbox].pending.count == 1)
+                #expect(try queued.successors(for: .reserve).isEmpty)
+                let row = try queued.successors()
+                let admitted = item != 3 && (item != 5 || !internalDomain)
+                let immediate = admitted && !(room && priority)
+                let delivered = row.filter { $0.action == wire.delivery }
+                #expect(delivered.count == (immediate ? 1 : 0))
+                #expect(try queued.successors(for: wire.delivery).map(\.snapshot) == delivered.map(\.machine.snapshot))
+                if let result = delivered.first?.machine {
+                    let child = try receiver(result)
+                    #expect(child.search.pending == room)
+                    #expect(child.grants == (item == 1 ? 2 : 1))
+                    #expect(child.observed == (item == 1 ? 0 : item))
+                    #expect(result.snapshot.queues[inbox].pending.isEmpty)
+                }
+                let settles = row.filter { $0.action != wire.delivery }
+                try #require(settles.count == (room ? 1 : 0))
+                if let next = settles.first?.machine {
+                    #expect(queued.snapshot.queues[inbox] == next.snapshot.queues[inbox])
+                    let child = try receiver(next)
+                    #expect(!child.search.pending && child.stock == 0 && child.grants == 1)
+                    let late = try next.successors(for: wire.delivery)
+                    #expect(late.count == (admitted && item != 1 ? 1 : 0))
+                    if let result = late.first { #expect(try receiver(result).observed == item) }
+                }
+            }
+        }
+    }
+}

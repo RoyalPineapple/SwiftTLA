@@ -1,6 +1,21 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@TLAModel
+struct DelayedSearch {
+    @Outputs enum Output: Hashable, Sendable { case found }
+    private(set) var pending = false
+    @Action mutating func find() { pending = true }
+    @Process private static func run() async throws {
+        while true { try await finish() }
+    }
+    @Step private mutating func finish() throws {
+        try #when(pending)
+        pending = false
+        outputs.found()
+    }
+}
+
 /// One unit is already promised. Without room the owned turn refuses before
 /// writing. The unguarded stock promise is the R7 negative control.
 @TLAModel
@@ -30,35 +45,25 @@ struct PendingSettlement {
     }
 }
 
-/// One return is addressed to the root process while another physical site
-/// can hold requests. Use the generated caller's address and saved site.
+/// The sender's domain deliberately contains an item the receiver never
+/// accepts from outside. Both endpoints still refuse their own invalid inputs.
 @TLAModel
-struct WaitingWithRoom {
-    @Owned private(set) var search = DelayedSearch()
-    @Linked var svc = Svc()
-    private(set) var settled = false
-    private(set) var returned = false
+struct SettlementDesk {
+    @Linked(capacity: 1) var receiver = PendingSettlement()
+    private(set) var posted = 0
 
-    @Action mutating func makeRoom() { search.find() }
-
-    @Process private static func run() async throws {
-        let answer = try await svc.ask()
-        try await finish(answer)
+    @Action mutating func reserve() throws {
+        try $receiver.send(.take)
+        posted = 1
     }
 
-    @Step private mutating func finish(_ answer: Bool) { returned = answer }
-
-    @Outputs(of: \Self.search)
-    private mutating func clear(_ output: DelayedSearch.Output) {
-        switch output {
-        case .found: settled = true
-        }
+    @Action mutating func begin() throws {
+        try $receiver.send(.makeRoom)
+        posted = 0
     }
 
-    @Outputs(of: \Self.$svc)
-    private mutating func receive(_ output: Svc.Output) {
-        switch output {
-        case .pong: break
-        }
+    @Action mutating func submit(@In(2...5) item: Int) throws {
+        try $receiver.send(.record(item: item))
+        posted = item
     }
 }
