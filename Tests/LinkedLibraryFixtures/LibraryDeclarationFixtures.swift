@@ -25,6 +25,8 @@ struct NestedLibraryModel {
         try #when(!flag)
         flag = NestedOuterLibrary.outer(flag)
     }
+
+    @Reachable var canAdvance: Bool { isEnabled(.action(.advance)) }
 }
 
 @TLAModel

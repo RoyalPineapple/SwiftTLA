@@ -177,8 +177,10 @@ struct LibraryDeclarationTests {
     func nestedLibraryInstancePrecedesConsumers() throws {
         var machine = try NestedLibraryModel.makeMachine()
         #expect(!machine.flag)
+        #expect(try machine.matchedReachabilityProperties(checking: [.canAdvance]) == [.canAdvance])
         try machine.send(.advance)
         #expect(machine.flag)
+        #expect(try machine.matchedReachabilityProperties(checking: [.canAdvance]).isEmpty)
 
         let bundle = try LinkedModel("NestedLibraryModel").bundle()
         try bundle.validateDeclaredClosure()
