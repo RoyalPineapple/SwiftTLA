@@ -94,7 +94,58 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     typealias Machine = SystemMachine<Spec>
     let machine: Machine
     let order: PendingOrder
-    let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none))
+    let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none, fronts: [Int: Receipt]()))
+
+    /// NoUnacceptedMessage asks only about the receiver. Its successful
+    /// occurrence still owes settlement, publication and any later choices.
+    struct Receipt: Sendable {
+        let recording = _TakenOutputs.recording
+        let plan: ReceiverDemand
+        let first: SystemBoxEvent?
+        let choices: ChoiceScript?
+    }
+
+    func observed(_ index: Int) -> Machine.Front? {
+        demand.withLock { state in
+            if let prior = state.prior, prior.recording == _TakenOutputs.recording {
+                return prior.fronts.first { $0.0 == index }?.1
+            }
+            guard let receipt = state.fronts[index], receipt.recording == _TakenOutputs.recording else { return nil }
+            return receipt.first == nil ? .refused : .accepted
+        }
+    }
+
+    func probe(_ index: Int, on wire: SystemWire<Spec>, from models: SystemModels,
+               receiving plan: ReceiverDemand) throws -> Machine.Front {
+        let outer = ChoiceScript.current
+        var receipt = Receipt(plan: plan, first: nil, choices: nil)
+        do {
+            try wire.visitReceiver(models, demand: plan) { event in
+                switch event {
+                case .attempt: return
+                case .capacityRejected: throw EndOfRow.stop
+                case .step:
+                    let choices = ChoiceScript.current
+                    receipt = Receipt(plan: plan, first: event, choices: choices === outer ? nil : choices)
+                    throw ReceiverDemand.Accepted.front
+                }
+            }
+        } catch EndOfRow.stop {
+            // A blocked delivery needs a separate, guard-only acceptance read.
+            return .noRoom
+        } catch ReceiverDemand.Accepted.front {}
+        demand.withLock { $0.fronts[index] = receipt }
+        return receipt.first == nil ? .refused : .accepted
+    }
+
+    func takeFront(_ index: Int) -> Receipt? {
+        demand.withLock { state in
+            guard let receipt = state.fronts.removeValue(forKey: index), receipt.recording == _TakenOutputs.recording else {
+                return nil
+            }
+            return receipt
+        }
+    }
 
     func requestIdle() { demand.withLock { $0.requested = true } }
     var completedIdle: RowIdle? { demand.withLock { $0.idle } }

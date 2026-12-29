@@ -43,7 +43,7 @@ extension Driver: PhysicalDriver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, demand: ReceiverDemand, services: ServiceCalls?,
+        _ machine: Receiver, box: Int, demand: ReceiverDemand, resuming cursor: _AuthoredCursor? = nil, services: ServiceCalls?,
         action: (M.StepInput) throws -> Receiver.Action,
         returnPath: (endpoint: () throws -> Int, leases: LinkedLeases),
         reply: (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
@@ -74,7 +74,7 @@ extension Driver: PhysicalDriver {
                          outbox: outbox, offers: offers, tickets: tickets, closed: closed, publicationPlan: plan)
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
-        try _forEachAuthoredSuccessor(of: start, receiving: demand, { driver in
+        try _forEachAuthoredSuccessor(of: start, receiving: demand, resuming: cursor, { driver in
             capture?.withLock { $0 = _TakenOutputs.Capture() }
             do {
                 try _TakenOutputs.capture(in: capture) {

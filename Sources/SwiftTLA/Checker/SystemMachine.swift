@@ -443,13 +443,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
-                     inspected: ((Int, Bool) -> Void)? = nil, reception: (Int, Front) -> Void = { _, _ in },
+                     fronts: LinkedSource<Spec>? = nil, inspected: ((Int, Bool) -> Void)? = nil,
+                     reception: (Int, Front) -> Void = { _, _ in },
                      _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let wires = shape.wires
         guard number > wires.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
-            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, services: services, visit) {
+            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, services: services, fronts: fronts, visit) {
                 reception(number - 1, front)
             }
             return
@@ -543,33 +544,45 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return true
     }
 
-    private func delivery(on index: Int, from models: SystemModels, routes: SystemRoutes<Spec>, services: ServiceCalls? = nil,
-                          _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
-        let wires = routes.wires
+    private func receiverPlan(_ index: Int, from models: SystemModels, on wires: [SystemWire<Spec>]) throws -> ReceiverDemand? {
         let wire = wires[index]
-        guard try visit(.attempt(wire.delivery)) else { throw EndOfRow.stop }
-        let queue = models.queues[index]
-        guard queue.count > 0 else { return nil }
-        let other = wire.counterpart
-        let target = wire.carried == nil ? nil : other
         let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
         let bounds = Spec._sends(site)
         // The driver reserves its own outbox. The owner checks only sends
         // through supplied doors and nested handlers in this same binding.
-        guard try admits(demand: bounds, on: wires, from: models) else {
+        guard try admits(demand: bounds, on: wires, from: models) else { return nil }
+        let target = wire.carried == nil ? nil : wire.counterpart
+        return try ReceiverDemand(publishing: target.map { wires[$0] }, bounds: bounds)
+    }
+
+    private func delivery(on index: Int, from models: SystemModels, routes: SystemRoutes<Spec>, services: ServiceCalls?,
+                          fronts: LinkedSource<Spec>?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
+        let wire = routes.wires[index]
+        guard try visit(.attempt(wire.delivery)) else { throw EndOfRow.stop }
+        guard models.queues[index].count > 0 else { return nil }
+        let prior = fronts?.takeFront(index)
+        guard let demand = try prior?.plan ?? receiverPlan(index, from: models, on: routes.wires) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfRow.stop }
             return .noRoom
         }
-        let demand = try ReceiverDemand(publishing: target.map { wires[$0] }, bounds: bounds)
+        let target = wire.carried == nil ? nil : wire.counterpart
         var front = Front.refused
+        func accept(_ event: SystemBoxEvent) throws {
+            if case .attempt = event { return }
+            if case .capacityRejected = event, front != .accepted { front = .noRoom }
+            if case .step = event { front = .accepted }
+            try publish(event, from: models, on: routes, as: wire.delivery, site: index + 1,
+                        outbox: target, services: services, visit)
+        }
         try evaluating(wire.delivery) {
-            try wire.visitReceiver(models, demand: demand, services: services) { event in
-                if case .attempt = event { return }
-                if case .capacityRejected = event, front != .accepted { front = .noRoom }
-                if case .step = event { front = .accepted }
-                try publish(event, from: models, on: routes, as: wire.delivery, site: index + 1,
-                            outbox: target, services: services, visit)
+            var cursor: _AuthoredCursor?
+            if let prior {
+                guard let first = prior.first else { return }
+                try ChoiceScript.$current.withValue(prior.choices) { try accept(first) }
+                guard let choices = prior.choices, choices.advance() else { return }
+                cursor = _AuthoredCursor(script: choices)
             }
+            try wire.visitReceiver(models, demand: demand, resuming: cursor, services: services, accept)
         }
         return front
     }
@@ -736,7 +749,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var demand = source.map { LinkedSource<Spec>.Demand(order: $0.order) }
         var readiness = RowReadiness(models)
-        try visitBindings(.linked(models, shape), selected: nil, inputs: false, qualified: true, reception: { index, front in
+        try visitBindings(.linked(models, shape), selected: nil, inputs: false, qualified: true, fronts: source, reception: { index, front in
             demand?.fronts.append((index, front))
             reception(index, front)
         }, inspected: { readiness.inspect($0, $1) }) { event in
@@ -757,10 +770,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
     /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
     func refusesAFront(from models: SystemModels, on shape: Shape, checked: [Int: Front] = [:]) throws -> Bool {
-        try shape.wires.indices.contains { index in
+        let source = linkedSource
+        return try shape.wires.indices.contains { index in
             let queue = models.queues[index]
             guard queue.count > 0 else { return false }
-            switch checked[index] {
+            var status = checked[index] ?? source?.observed(index)
+            if let source, status == nil, let plan = try receiverPlan(index, from: models, on: shape.wires) {
+                status = try source.probe(index, on: shape.wires[index], from: models, receiving: plan)
+            }
+            switch status {
             case .accepted: return false
             case .refused: return true
             case .noRoom, nil: break

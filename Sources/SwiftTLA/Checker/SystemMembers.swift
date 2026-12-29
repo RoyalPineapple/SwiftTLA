@@ -560,14 +560,14 @@ extension SystemSpecification {
     /// One run per choice on the whole authored value, with sends from the
     /// checked door that issued them. A refusal discards the entire attempt.
     static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil,
-                         services: ServiceCalls?,
+                         resuming cursor: _AuthoredCursor? = nil, services: ServiceCalls?,
                          _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
         // All other operations already start from the bound root.
         let root = try continuingOutput ? load(models) : models._root(as: Model.self)
         let bind = try services?.binding(for: Model.self)
-        try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, receiving: receiving, { model in
+        try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, receiving: receiving, resuming: cursor, { model in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try bind?(&model, services)
@@ -1129,7 +1129,7 @@ struct SystemBoxStep: Sendable {
     }
 }
 
-enum SystemBoxEvent {
+enum SystemBoxEvent: Sendable {
     case attempt, capacityRejected
     /// Provenance belongs to this occurrence, not the boxes that settlement routes.
     case step(SystemBoxStep, branch: NativeBranchYield? = nil,
@@ -1730,7 +1730,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     typealias Post = @Sendable (any PhysicalDriver, TransitionEffectObservation) throws -> any PhysicalDriver
     typealias Install = @Sendable (any SystemMemberMachine, Int, Int) throws -> any PhysicalDriver
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
-    private typealias Deliver = @Sendable (Self, SystemModels, ReceiverDemand,
+    private typealias Deliver = @Sendable (Self, SystemModels, ReceiverDemand, _AuthoredCursor?,
                                           ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     let post: Post
@@ -1742,7 +1742,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// Both paths use the same typed outbox, including directed results.
     private static func publications<M: Model>(
         of _: M.Type, reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
-        receive: (@Sendable (SystemModels, M.Output, ReceiverDemand, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
+        receive: (@Sendable (SystemModels, M.Output, ReceiverDemand, _AuthoredCursor?, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
     ) -> (Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
         let post: Post = { physical, message in
@@ -1765,7 +1765,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 return message
             }
         }
-        let deliver: Deliver = { wire, models, demand, services, visit in
+        let deliver: Deliver = { wire, models, demand, cursor, services, visit in
             guard var driver = models.members[wire.linkedMember].driver(for: wire.copyNumber) as? Driver<M> else {
                 throw SystemMachineError.memberMismatch
             }
@@ -1782,7 +1782,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             switch publication {
             case .event(let output):
                 guard let receive else { throw SystemMachineError.memberMismatch }
-                try receive(models, output, demand, services) { event in
+                try receive(models, output, demand, cursor, services) { event in
                     guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(event) }
                     step.driver = driver
                     try visit(.step(step, branch: branch, taken: taken, nested: nested))
@@ -1885,9 +1885,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return step
     }
 
-    func visitReceiver(_ models: SystemModels, demand: ReceiverDemand,
+    func visitReceiver(_ models: SystemModels, demand: ReceiverDemand, resuming cursor: _AuthoredCursor? = nil,
                        services: ServiceCalls? = nil, _ visit: SystemBoxVisitor) throws {
-        try deliver(self, models, demand, services, visit)
+        try deliver(self, models, demand, cursor, services, visit)
     }
 
     @_documentation(visibility: internal)
@@ -1946,7 +1946,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { wire, models, demand, services, visit in
+        deliver = { wire, models, demand, cursor, services, visit in
             // Bind the receiver and its FIFO at the same live roster index.
             let state = models.members[receiver]
             guard copy?.number == wire.copyNumber else { throw SystemMachineError.memberMismatch }
@@ -1960,7 +1960,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                   let driver = (index.map { state.copies[$0].driver } ?? state.driver) as? Driver<M> else {
                 throw SystemMachineError.memberMismatch
             }
-            try driver.visitDelivery(machine, box: receiver, demand: demand, services: services,
+            try driver.visitDelivery(machine, box: receiver, demand: demand, resuming: cursor, services: services,
                 action: action, returnPath: ({ try wire.endpoint }, models.leases), reply: reply,
                 replacing: { subject, requests in
                     if let index { return state.replacing(index, with: subject, requests: requests) }
@@ -1988,8 +1988,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
-        (post, label, deliver) = Self.publications(of: receiver, reply: reply) { models, output, demand, services, visit in
-            try Spec.visitOwn(models, receiving: demand, services: services, {
+        (post, label, deliver) = Self.publications(of: receiver, reply: reply) { models, output, demand, cursor, services, visit in
+            try Spec.visitOwn(models, receiving: demand, resuming: cursor, services: services, {
                 if _TakenOutputs.observer != nil {
                     _TakenOutputs.record(M._Outputs._observation(output), from: Spec.members[sender].role,
                                          handler: method, location: location)

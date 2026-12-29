@@ -102,6 +102,7 @@ extension SystemMachine {
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
+        fronts: LinkedSource<Spec>? = nil,
         reception: (Int, Front) -> Void = { _, _ in }, inspected: ((Int, Bool) -> Void)? = nil,
         _ receive: (MachineOutcome<Self>) throws -> Bool
     ) throws {
@@ -388,7 +389,7 @@ extension SystemMachine {
                     for action in try insideCandidates(from: models, on: shape) { try yield(.attempt(action)) }
                     return
                 }
-                let source = consuming && replay == nil ? linkedSource : nil
+                let source = consuming && replay == nil && services == nil ? linkedSource : nil
                 let demand = source?.take(for: selected)
                 if var prior = demand?.prior {
                     if try prior.consume(visit), demand?.requested == true {
@@ -403,7 +404,7 @@ extension SystemMachine {
                 }
                 func take(_ site: Int) throws {
                     try visitInside(site, from: models, on: shape, for: selected, services: services,
-                                    inspected: inspection, reception: reception) { event in
+                                    fronts: source ?? fronts, inspected: inspection, reception: reception) { event in
                         readiness?.observe(event)
                         return try visit(event)
                     }
