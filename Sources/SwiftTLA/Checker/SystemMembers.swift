@@ -108,6 +108,15 @@ public protocol SystemMemberMachine: StateMachine {
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
 extension SystemMemberMachine {
+    /// Both the generated owned start and a mounted link bind a single
+    /// level of copy IDs. Check the declaration even if no copy exists.
+    @_documentation(visibility: internal)
+    public static func _requireOwnedCopyStart(role: String) throws {
+        guard _systemCopyRoles.isEmpty else {
+            throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
+        }
+    }
+
     public static var _systemInsideStepCount: Int { 0 }
 
     public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
@@ -1354,9 +1363,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         initial = { _, binding, _ in
             // Validate the type without creating a copy. Its stored defaults,
             // choices and possible faults belong to the action that inserts it.
-            guard Machine._systemCopyRoles.isEmpty else {
-                throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
-            }
+            try Machine._requireOwnedCopyStart(role: role)
             guard binding.supplied == (Machine.self as? any LinkedProvider.Type)?.requiredLinks ?? [] else {
                 throw SystemMachineError.unresolvedLink(Machine._modelDeclarationName)
             }
