@@ -10,7 +10,7 @@ struct SwiftHelperArgumentTests {
         for action: SwiftHelperArgumentsModel.Action in [.success, .skipped] {
             var machine = ModelRun(SwiftHelperArgumentsModel())
             try machine.send(action)
-            #expect(machine.result == 7)
+            #expect(machine.state.result == 7)
         }
     }
 

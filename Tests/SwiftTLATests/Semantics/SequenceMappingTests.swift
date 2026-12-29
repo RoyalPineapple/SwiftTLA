@@ -25,8 +25,8 @@ struct SequenceMappingTests {
     func configuredInitialArrays(length: Int) throws {
         let machine = ModelRun(ConfiguredSequenceMapping(length: length, scale: 3))
         let indices = Array(1...length)
-        #expect(machine.scaled == indices.map { $0 * 3 })
-        #expect(machine.even == indices.map { $0 % 2 == 0 })
+        #expect(machine.state.scaled == indices.map { $0 * 3 })
+        #expect(machine.state.even == indices.map { $0 % 2 == 0 })
     }
 
     @Test("The authored initializer builds both mapped arrays once and the generated start uses that value directly")

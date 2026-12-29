@@ -7,13 +7,13 @@ struct GeneratedSavedValueSwapTests {
     func generatedMachineSwapsValues() throws {
         var machine = ModelRun(GeneratedSavedValueSwap())
 
-        let transitionBefore = machine
+        let transitionBefore = machine.state
         try machine.step(.swap)
 
         #expect(transitionBefore.left == 1)
         #expect(transitionBefore.right == 2)
-        #expect(machine.left == 2)
-        #expect(machine.right == 1)
+        #expect(machine.state.left == 2)
+        #expect(machine.state.right == 1)
     }
 
 }

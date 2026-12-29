@@ -15,7 +15,7 @@ import Testing
     func missingFunctionKeyStops() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(MissingFunctionKey())
-            guard machine.table[machine.key] == nil else { return }
+            guard machine.state.table[machine.state.key] == nil else { return }
             try atTrap { try machine.send(.read) }
         })
     }

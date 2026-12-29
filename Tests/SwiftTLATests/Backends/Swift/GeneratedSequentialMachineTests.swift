@@ -14,6 +14,6 @@ struct GeneratedSequentialMachineTests {
 
         var machine = ModelRun(GeneratedSequentialCounter())
         try machine.step(.increment)
-        #expect(machine.count == 1)
+        #expect(machine.state.count == 1)
     }
 }

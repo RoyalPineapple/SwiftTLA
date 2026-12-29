@@ -11,7 +11,7 @@ struct QualifiedStoredFieldBindingTests {
 
         var machine = ModelRun(QualifiedStoredFieldBindingModel())
         try machine.send(.update)
-        #expect(machine.value == swift.value)
-        #expect(machine.total == swift.total)
+        #expect(machine.state.value == swift.value)
+        #expect(machine.state.total == swift.total)
     }
 }

@@ -54,10 +54,10 @@ struct IntegerRangeDomainEqualityTests {
                 let model = IntegerRangeDomainEqualityModel(members: members, lower: lower, upper: upper)
                 var machine = ModelRun(model)
                 try machine.send(.check)
-                #expect(machine.result == expected)
+                #expect(machine.state.result == expected)
                 machine = ModelRun(model)
                 try machine.send(.reversed)
-                #expect(machine.result == expected)
+                #expect(machine.state.result == expected)
                 let compiled = try evaluator(program: program, members: members, lower: lower, upper: upper)
                 for query in queries {
                     #expect(try compiled.evaluate(query) == .boolean(expected))
