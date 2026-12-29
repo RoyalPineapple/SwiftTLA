@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct EntryBalanceTests {
@@ -11,15 +11,14 @@ struct EntryBalanceTests {
         .noMatchingSuccessor(reason: amount == 3 ? "amount refused" : "amount is not one of its @In values")
     }
 
-    // Returning false here asks the caller to run the same input again to find its refusal reason.
     @Test(arguments: 0...5)
     func quietInputFinishesInOneRun(_ amount: Int) throws {
         var machine = try EntryBalance.makeMachine()
         let input = EntryBalance.Action.debit(amount: amount)
         var committed = 0
         var balances: [Int] = []
-        func run() throws -> Bool {
-            try machine._liveRunOnModel(input, everyStep: true, guarded: true, committed: &committed) { _, after in
+        func run() throws {
+            try MachineRun.run(&machine, input: input, committed: &committed, everyStep: true) { _, after in
                 balances.append(after.balance)
             }
         }
@@ -28,8 +27,7 @@ struct EntryBalanceTests {
             #expect(committed == 0)
             #expect(balances.isEmpty)
         } else {
-            let handled = try run()
-            #expect(handled)
+            try run()
             #expect(committed == 1)
             #expect(balances == [external[amount]])
         }

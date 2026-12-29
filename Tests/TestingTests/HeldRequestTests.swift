@@ -9,15 +9,15 @@ struct HeldRequestTests {
         var payment = try ServicePayment.makeMachine()
         var commits = 0
         var events = [ServicePayment.Said]()
-        func drive(_ action: ServicePayment.Action?) throws -> Bool {
+        func drive(_ action: ServicePayment.Action?) throws {
             try ServiceCalls.$current.withValue(calls) {
-                try payment._liveRunOnModel(action, everyStep: true, guarded: true, committed: &commits) { batch, _ in
+                try MachineRun.run(&payment, input: action, committed: &commits, everyStep: true) { batch, _ in
                     events.append(contentsOf: batch)
                 }
             }
         }
 
-        #expect(try drive(.pay))
+        try drive(.pay)
         let questions = calls.takeQuestions()
         let site = try #require(questions.first?.site)
         #expect(questions.count == 1)
@@ -26,7 +26,7 @@ struct HeldRequestTests {
         #expect(started.paying && !started.paid && !started.declined)
         let waiting = payment.snapshot
         let sent = commits
-        #expect(try drive(nil))
+        try drive(nil)
         #expect(payment.snapshot == waiting)
         #expect(commits == sent)
         #expect(calls.takeQuestions().isEmpty)
@@ -37,7 +37,7 @@ struct HeldRequestTests {
         #expect(!ServiceCalls().give(receipt, for: question))
         try #require(calls.give(receipt, for: question))
         #expect(!calls.give(receipt, for: question))
-        #expect(try drive(nil))
+        try drive(nil)
         #expect(events == [receipt == .approved ? .paid : .declined])
         let settled = try payment._systemModel()
         #expect(commits > sent)
@@ -45,13 +45,13 @@ struct HeldRequestTests {
         #expect(settled.paid == (receipt == .approved))
         #expect(settled.declined == (receipt == .declined))
         #expect(calls.takeQuestions().isEmpty)
-        #expect(try drive(.pay))
+        try drive(.pay)
         let next = calls.takeQuestions()
         #expect(next.map(\.site) == [site])
         #expect(!calls.give(receipt, for: question))
         let replacement = try #require(next.first)
         try #require(calls.give(receipt, for: replacement))
-        #expect(try drive(nil))
+        try drive(nil)
         #expect(events.count == 2)
     }
 

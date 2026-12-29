@@ -87,12 +87,9 @@ struct OwnedFamilySiteTests {
             let picker = ChoicePicker(using: &source)
             var committed = 0
             var trace: [State] = []
-            let ran = try ChoicePicker.$current.withValue(picker) {
-                try machine._liveRunOnModel(input, everyStep: true, guarded: true, committed: &committed) { _, step in
-                    trace.append(read(try step._liveState))
-                }
+            try MachineRun.run(&machine, input: input, committed: &committed, picking: picker, everyStep: true) { _, step in
+                trace.append(read(try step._liveState))
             }
-            #expect(ran)
             #expect(committed == 4)
             #expect(trace == [State([first], false), State([first], true),
                               State([first, !first], true), State([first, !first], true, true)])

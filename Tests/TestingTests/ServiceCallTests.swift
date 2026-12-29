@@ -51,22 +51,22 @@ struct ServiceCallTests {
         let services = ServiceCalls()
         var machine = try ServiceLock.makeMachine()
         var committed = 0
-        func run(_ input: ServiceLock.Action?) throws -> Bool {
+        func run(_ input: ServiceLock.Action?) throws {
             try ServiceCalls.$current.withValue(services) {
-                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { _, _ in }
+                try MachineRun.run(&machine, input: input, committed: &committed) { _, _ in }
             }
         }
-        #expect(try run(.unlock))
+        try run(.unlock)
         let questions = services.takeQuestions()
         #expect(questions.count == 1 && committed == 2, "\(committed)")
         let site = try #require(questions.first?.site)
         #expect(try !machine._systemModel().locked)
         let question = try #require(questions.first)
         try #require(services.give((), for: question))
-        #expect(try run(nil))
+        try run(nil)
         #expect(try machine._systemModel().locked)
         // The answer was used up: the next unlock asks again.
-        #expect(try run(.unlock))
+        try run(.unlock)
         #expect(services.takeQuestions().map(\.site) == [site])
     }
 

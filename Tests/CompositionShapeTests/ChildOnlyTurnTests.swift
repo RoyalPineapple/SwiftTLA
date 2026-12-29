@@ -56,11 +56,10 @@ struct ChildOnlyTurnTests {
         var machine = try ChildOnlyRoom.Interleaving.makeMachine()
         var committed = 0
         var trace: [[Bool]] = []
-        let ran = try machine._liveRunOnModel(.accept, everyStep: true, guarded: true, committed: &committed) { _, step in
+        try MachineRun.run(&machine, input: .accept, committed: &committed, everyStep: true) { _, step in
             let model = try step._liveState
             trace.append([model.worker.lamp.on, model.accepted])
         }
-        #expect(ran)
         #expect(committed == 2)
         #expect(trace == [[true, false], [true, true]])
     }

@@ -189,38 +189,32 @@ struct FairLoopSearchTests {
     @Test("A send run on the author's struct takes the steps the checked machine takes")
     func directRunMatchesTheCheckedSteps() throws {
         typealias Machine = FairLoopSearchSelfCheck.Interleaving
-        typealias Delivery = (outputs: [Machine.Output], snapshot: SystemSnapshot)
-        /// Runs `action` and the inside steps after it, and lists each step's outputs with the machine after it.
-        func run(_ machine: inout Machine, _ action: Machine.Action, holding held: Set<Int>) throws -> (Int, [Delivery]) {
-            var committed = 0
-            var delivered: [Delivery] = []
-            try MachineRun.run(&machine, input: action, committed: &committed, holding: held) { outputs, after in
-                delivered.append((outputs, after.snapshot))
-            }
-            return (committed, delivered)
-        }
         var generator = SeededGenerator(state: 0xD1_4EC7)
-        var direct = 0
         for _ in 0..<300 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 7)
             var authored = try Machine.makeMachine(configuration: problem.configuration)
-            // Holding a step no member has keeps the run on the system machine, which copies or takes in place
-            // exactly what the checker explores.
             var checked = authored
-            var probe = authored
-            var ignored = 0
-            if try probe._liveRunOnModel(.begin, everyStep: false, guarded: false, committed: &ignored, deliver: { _, _ in }) {
-                direct += 1
+            var committed = 0
+            var matched = 0
+            // Check each live commit against an actual physical successor of the preceding checked value.
+            try MachineRun.run(&authored, input: .begin, committed: &committed, everyStep: true) { outputs, after in
+                var next: Machine?
+                _ = try checked.visitVisible(for: matched == 0 ? .begin : nil) { step in
+                    guard (matched == 0 ? step.action == .begin : !Machine._isInput(step.action)),
+                          step.successor.snapshot == after.snapshot,
+                          try step.outputs.map(Machine._liveOutput) == outputs else { return true }
+                    next = step.successor
+                    return false
+                }
+                checked = try #require(next, "commit \(matched + 1) of \(problem)")
+                matched += 1
             }
-            let ran = try run(&authored, .begin, holding: [])
-            let expected = try run(&checked, .begin, holding: [Int.max])
-            #expect(ran.0 == expected.0, "\(problem)")
-            #expect(ran.1.elementsEqual(expected.1) { $0.outputs == $1.outputs && $0.snapshot == $1.snapshot },
-                    "\(problem)")
+            #expect(committed > 1 && matched == committed, "\(problem)")
             #expect(authored.snapshot == checked.snapshot, "\(problem)")
             #expect(try authored._liveState.answered)
+            let more = try checked.visitVisible(for: nil) { _ in false }
+            #expect(!more, "\(problem)")
         }
-        #expect(direct == 300)
     }
 
     @Test("A search over 60 states finishes and returns the reference groups")

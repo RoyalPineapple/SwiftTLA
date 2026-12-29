@@ -195,12 +195,12 @@ struct LivenessRootSkipTests {
         var steps = 0
         var rows = 0
         var replies: [LassoSearch.Output] = []
-        let ran = try machine._liveRunOnModel(question, everyStep: true, guarded: false, committed: &steps) { outputs, after in
+        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false, everyStep: true) { outputs, after in
             let model = try after._systemModelForStep()
             if model.phase == .row { rows += 1 }
             replies.append(contentsOf: outputs)
         }
-        try #require(ran)
+        try #require(steps > 0)
         #expect(rows == 2)
         #expect(replies == [.answer(trace: Trace(path: [1, 3], loop: [7, 3], edges: [1, 4, 5]))])
         let answer = try machine._systemModelForStep()
@@ -471,14 +471,15 @@ struct LivenessRootSkipTests {
         var rows = 0
         var prior = 0
         func send(_ action: TemporalJudge.Interleaving.Action) throws {
-            let ran = try machine._liveRunOnModel(action, everyStep: true, guarded: false, committed: &steps) { outputs, after in
+            let before = steps
+            try MachineRun.run(&machine, input: action, committed: &steps, guarded: false, everyStep: true) { outputs, after in
                 let model = try after._systemModelForStep()
                 let head = model.paths.head
                 if head > prior { rows += head - prior }
                 prior = head
                 replies.append(contentsOf: outputs)
             }
-            try #require(ran)
+            try #require(steps > before)
         }
         try send(query)
         try #require(replies == [.evaluate(index: 1, on: StateSet(members: all), safety: true)])

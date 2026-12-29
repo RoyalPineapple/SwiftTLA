@@ -126,14 +126,13 @@ struct LiveReadinessTests {
         var machine = try ReadinessTree.Interleaving.makeMachine()
         var committed = 0
         var rows: [[Bool]] = []
-        let ran = try _pickingChoices {
-            try machine._liveRunOnModel(.arm(failAt: 2), everyStep: true,
-                                        guarded: true, committed: &committed) { _, step in
+        try _pickingChoices {
+            try MachineRun.run(&machine, input: .arm(failAt: 2), committed: &committed,
+                               picking: ChoicePicker.current, everyStep: true) { _, step in
                 let model = try step._liveState
                 rows.append([model.isIdle, model.left.isIdle, model.right.isIdle])
             }
         }
-        #expect(ran)
         #expect(committed == 1)
         #expect(rows == [[false, false, true]])
     }

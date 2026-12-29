@@ -11,8 +11,8 @@ struct BusyDomainTests {
         let input = ShrinkingDomain.Interleaving.Action.choose(item: item)
         var committed = 0
         var seen: [Int] = []
-        func send() throws -> Bool {
-            try machine._liveRunOnModel(input, admitted: true, everyStep: true, guarded: true, committed: &committed) { _, step in
+        func send() throws {
+            try MachineRun.run(&machine, input: input, committed: &committed, admitted: true, everyStep: true) { _, step in
                 let model = try step._systemModelForStep()
                 #expect(model.available == [1])
                 seen.append(model.selected)
@@ -21,8 +21,7 @@ struct BusyDomainTests {
         if item == 2 {
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")) { try send() }
         } else {
-            let ran = try send()
-            #expect(ran)
+            try send()
         }
         let final = try machine._systemModelForStep()
         #expect(!final.search.pending)
