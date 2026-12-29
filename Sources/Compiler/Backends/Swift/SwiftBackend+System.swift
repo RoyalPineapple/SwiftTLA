@@ -1416,9 +1416,10 @@ extension SwiftBackend {
         if system.own?.hasProcess == true {
             if hasTurnBindings {
                 take.insert("case 0: return try Self._heldTake(.init(site: _turn.turn, action: "
-                    + "SwiftTLA._boundAction(_turn, as: Self.Action.self)), on: &self, includeStutters: _includeStutters)", at: 0)
+                    + "SwiftTLA._boundAction(_turn, as: Self.Action.self)), on: &self, "
+                    + "includeStutters: _includeStutters, services: _services)", at: 0)
             } else {
-                take.insert("case 0: return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)", at: 0)
+                take.insert("case 0: return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)", at: 0)
             }
         }
 
@@ -1452,7 +1453,9 @@ extension SwiftBackend {
                 public static var _wholeTurns: \(type) { { _model in
                     \(owner)._boundTurns(on: _model).map { _turn in
                         (.init(site: _turn.site, action: .\(inside)(_turn.action)),
-                         { @Sendable _value in try \(owner)._heldTake(_turn, on: &_value, includeStutters: false) })
+                         { @Sendable _value, _services in
+                             try \(owner)._heldTake(_turn, on: &_value, includeStutters: false, services: _services)
+                         })
                     }
                 } }
                 """
@@ -1460,7 +1463,7 @@ extension SwiftBackend {
         let entries = turns.enumerated().map { index, turn in
             let site = index + 1
             return "(.init(site: \(site), action: .\(inside)(.\(turn.swiftIdentifier))), "
-                + "{ try \(owner)._heldTake(\(site), on: &$0, includeStutters: false) })"
+                + "{ try \(owner)._heldTake(\(site), on: &$0, includeStutters: false, services: $1) })"
         }
         return """
             public static var _wholeTurns: \(type) { { _ in
@@ -1839,10 +1842,8 @@ extension SwiftBackend {
                 _turn.box >= \(system.own == nil ? 0 : 1)
             }
             @_documentation(visibility: internal)
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                SwiftTLA._stepInPlace { try _take(_turn, includeStutters: false) } == true
-            }
-            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(nativeBoolType)) throws -> \(nativeBoolType) {
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(nativeBoolType),
+                                       services _services: SwiftTLA.ServiceCalls?) throws -> \(nativeBoolType) {
                 \(take)
             }
             @_documentation(visibility: internal)
@@ -1886,8 +1887,8 @@ extension SwiftBackend {
         var names: [String] = []
         for action in own.actions {
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
-                + "_ = try _SwiftTLASystem.perform(_own, on: &$0) }")
+            applies.append("case .\(input)(let _own): _sent = try SwiftTLA._LinkedHolding.step(&self) { "
+                + "_ = try _SwiftTLASystem.perform(_own, on: &$0); return true }")
         }
         for member in links {
             let role = name(member.handle), type = member.typeName
@@ -1905,8 +1906,8 @@ extension SwiftBackend {
                 func argument(_ index: Int, _ value: String) -> String {
                     index < labels.count && labels[index] != "_" ? "\(labels[index]): \(value)" : value
                 }
-                applies.append("case .\(role)(let _id, let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
-                    + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument(0, "_output")), \(argument(1, "_id")))) }")
+                applies.append("case .\(role)(let _id, let _output): _sent = try SwiftTLA._LinkedHolding.step(&self) { "
+                    + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument(0, "_output")), \(argument(1, "_id")))); return true }")
                 let delivery = name(SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs"))
                 sends.append("case .\(role)(let id, _): return _SwiftTLASystem._sends(.\(delivery)(id))")
                 names.append("case .\(role): \(String(reflecting: handler.method))")
@@ -1939,8 +1940,8 @@ extension SwiftBackend {
             inputCases.append("case \(role)(\(type)._Outputs.Output)")
             let label = handler.declaration.signature.parameterClause.parameters.first?.firstName.text
             let argument = label == nil || label == "_" ? "_output" : "\(label!): _output"
-            applies.append("case .\(role)(let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
-                + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument))) }")
+            applies.append("case .\(role)(let _output): _sent = try SwiftTLA._LinkedHolding.step(&self) { "
+                + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument))); return true }")
             let delivery = name(SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs"))
             sends.append("case .\(role): return _SwiftTLASystem._sends(.\(delivery))")
             names.append("case .\(role): \(String(reflecting: handler.method))")
@@ -2012,12 +2013,13 @@ extension SwiftBackend {
                 \(try capacity.turn("_turn", owned: false))
             }
             @_documentation(visibility: internal)
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _sent = SwiftTLA._LinkedHolding.step(&self) {
-                    guard try Self._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: Swift.Bool,
+                                       services _services: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {
+                let _sent = try SwiftTLA._LinkedHolding.step(&self) {
+                    try Self._heldTake(_turn, on: &$0, includeStutters: _includeStutters, services: _services)
                 }
                 guard let _sent else { return false }
-                \(record)
+                _swiftTLARecordSent(_sent)
                 return true
             }
             @_documentation(visibility: internal)
@@ -2034,7 +2036,8 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {}
             @_documentation(visibility: internal)
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {}
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: Swift.Bool,
+                                       services _services: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {}
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {}
             """)
@@ -2079,17 +2082,19 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public mutating func _apply(_ _input: _Input, admitted _: Swift.Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _sent: [SwiftTLA._LinkedHolding.Sent]?
-                switch _input {
-                case ._action(let _action):
-                    switch _action {
-                    \((applies.prefix(own.actions.count) + ["default: return false"]).joined(separator: "\n"))
+                SwiftTLA._stepInPlace {
+                    let _sent: [SwiftTLA._LinkedHolding.Sent]?
+                    switch _input {
+                    case ._action(let _action):
+                        switch _action {
+                        \((applies.prefix(own.actions.count) + ["default: return false"]).joined(separator: "\n"))
+                        }
+                    \(applies.dropFirst(own.actions.count).joined(separator: "\n"))
                     }
-                \(applies.dropFirst(own.actions.count).joined(separator: "\n"))
-                }
-                guard let _sent else { return false }
-                \(record)
-                return true
+                    guard let _sent else { return false }
+                    _swiftTLARecordSent(_sent)
+                    return true
+                } == true
             }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2110,15 +2115,15 @@ extension SwiftBackend {
     ) throws -> String {
         var takes = system.own?.hasProcess == true ? ["""
             case 0:
-                _sent = SwiftTLA._LinkedHolding.step(&self) {
-                    guard try Self._heldTake(_turn.turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
+                _sent = try SwiftTLA._LinkedHolding.step(&self) {
+                    try Self._heldTake(_turn.turn, on: &$0, includeStutters: _includeStutters, services: _services)
                 }
             """] : []
         for (offset, member) in owned.enumerated() {
             takes.append("""
                 case \(offset + 1):
-                    _sent = SwiftTLA._LinkedHolding.step(&self) {
-                        guard try SwiftTLA._takeOwnedTurn(_turn, on: &$0.`\(member.handle)`) else { throw SwiftTLA._LinkedHolding.Declined() }
+                    _sent = try SwiftTLA._LinkedHolding.step(&self) {
+                        try SwiftTLA._takeOwnedTurn(_turn, on: &$0.`\(member.handle)`, includeStutters: _includeStutters)
                     }
                 """)
         }
@@ -2136,7 +2141,8 @@ extension SwiftBackend {
                 \(try capacity.turn("_turn", owned: true))
             }
             @_documentation(visibility: internal)
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: Swift.Bool,
+                                       services _services: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {
                 let _sent: [SwiftTLA._LinkedHolding.Sent]?
                 switch _turn.box {
                 \(takes.joined(separator: "\n"))

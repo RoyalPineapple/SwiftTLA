@@ -371,7 +371,7 @@ extension SwiftEmitter {
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
             @_documentation(visibility: internal)
             public static func _heldTake(_ _turn: \(hasTurnBindings ? "SwiftTLA._BoundTurn<Action>" : nativeIntType), on _model: inout \(type),
-                                   includeStutters _includeStutters: \(flag) = false)
+                                   includeStutters _includeStutters: \(flag) = false, services _services: SwiftTLA.ServiceCalls? = nil)
                 throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 \(take)
             }
@@ -402,7 +402,7 @@ extension SwiftEmitter {
         let loaded = model.authoredHeader?.servicesAnswerInPlace == true ? """
             try { () throws -> \(type) in
                 var _model = self
-                if let _gateway = SwiftTLA._inPlaceGateway((any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
+                if let _gateway = _services?.gateway(as: (any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
                 return _model
             }()
             """ : "self"
@@ -427,14 +427,15 @@ extension SwiftEmitter {
         let unmoved = project ? "unmoved: { $0 }, " : ""
         let running = model.surface.emitsValueStep && !model.api.actions.isEmpty ? """
             @_documentation(visibility: internal)
-            public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+            public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+                                                 admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                                  everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                                  deliver _deliver: ([Output], Self) throws -> Void) throws {
                 let _loaded = \(loaded)
                 \(release)try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: { \(store) },
+                                         committed: &_committed, services: _services, loaded: _loaded, store: { \(store) },
                                          \(unmoved)deliver: _deliver)
             }
             """ : ""

@@ -4,11 +4,6 @@
 /// members onto the author's struct and calls these.
 @_documentation(visibility: internal)
 public enum _LinkedHolding {
-    /// A turn of the model's own process that cannot run from where the process stands.
-    public struct Declined: Error {
-        public init() {}
-    }
-
     /// One message a step sent through a door: the link's role, and the member's action it carries.
     public struct Sent: Sendable {
         public let role: String
@@ -49,12 +44,12 @@ public enum _LinkedHolding {
     /// Runs `body`, one step written by the author, on `model`: the messages it sent through doors, in order, or nil,
     /// with `model` unchanged, when a `#when` refused it. The step runs on a copy only so that a refusal leaves the
     /// model as it was.
-    public static func step<Model>(_ model: inout Model, _ body: (inout Model) throws -> Void) -> [Sent]? {
+    public static func step<Model>(_ model: inout Model, _ body: (inout Model) throws -> Bool) throws -> [Sent]? {
         var after = model
         let log = _AuthoredEffectLog()
         do {
-            try _AuthoredEffectLog.$current.withValue(log) { try body(&after) }
-        } catch {
+            guard try _AuthoredEffectLog.$current.withValue(log, operation: { try body(&after) }) else { return nil }
+        } catch is Refusal {
             return nil
         }
         model = after

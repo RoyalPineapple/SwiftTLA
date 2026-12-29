@@ -1003,13 +1003,9 @@ extension ModelExpansion {
             }
             """,
             """
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                SwiftTLA._stepInPlace { try _take(_turn, includeStutters: false) } == true
-            }
-            """,
-            """
-            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag)) throws -> \(flag) {
-                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag),
+                                       services _services: SwiftTLA.ServiceCalls?) throws -> \(flag) {
+                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
             }
             """,
             projection,

@@ -30,10 +30,7 @@ extension SwiftBackend {
             public func _visitLinkedInputs(_ visit: (_Input) throws -> Void) throws {
                 try _SwiftTLASystem._inputs(self, visit)
             }
-            public mutating func _take(_ turn: _Turn) -> Swift.Bool {
-                SwiftTLA._stepInPlace { try _take(turn, includeStutters: false) } == true
-            }
-            public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool) throws -> Swift.Bool {
+            public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool, services _: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {
                 try _SwiftTLASystem._take(turn, on: &self, includeStutters: includeStutters)
             }
             public mutating func _apply(_ input: _Input, admitted: Swift.Bool) -> Swift.Bool {
