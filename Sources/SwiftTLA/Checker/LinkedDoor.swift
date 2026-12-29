@@ -15,7 +15,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         self.role = role
     }
     private(set) var role: String
-    /// The address of a dictionary client on its supplied link. Independent
+    /// The address of an owned copy on a local or supplied link. Independent
     /// of the destination of a message sent to a linked dictionary.
     private var callerCopy: Int?
     var copyNumber: Int?
@@ -65,7 +65,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     @_documentation(visibility: internal)
     public mutating func _bindCaller<Caller>(_ id: MemberID<Caller>) {
-        precondition(instance == nil, "Only a supplied door can be called from an owned copy")
+        precondition(copyNumber == nil, "Only stored doors bind their owning copy")
         callerCopy = id.number
     }
 }

@@ -1083,15 +1083,17 @@ extension SwiftBackend {
             public typealias OwnAction = \(typeName).Action
             public typealias OwnEffect = \(typeName).SystemEffects.Effect
             """
-        // A dictionary client can only use supplied links. The actual key
-        // belongs to the caller, even when the target is itself a copy.
-        let callers = system.requirements.map { "_model._\($0.handle)._bindCaller(_id)" }
-        let supplied = Set(system.requirements.map(\.handle))
-        let forwardedCallers = system.members.compactMap { member -> String? in
-            // Only a scalar owned child acts for its enclosing caller. A copy binds its own ID.
-            guard !member.isLinked, !member.isCopies,
-                  member.bindings.contains(where: { supplied.contains($0.target) }) else { return nil }
-            return "\(member.typeName).Subject._bindCaller(&_model.\(name(storage(member.handle))), id: _id)"
+        // A send from an owned copy carries the caller id to its own box,
+        // whether that box consumes it locally or forwards a supplied link.
+        // A descendant dictionary binds its own ids at insertion.
+        let callers = (system.requirements + system.members).compactMap { member -> String? in
+            guard !member.isCopies else { return nil }
+            let field = "_model." + name(storage(member.handle))
+            if member.isLinked { return "\(field)._bindCaller(_id)" }
+            return """
+                \(field)._swiftTLAStartCopy()
+                \(member.typeName).Subject._bindCaller(&\(field), id: _id)
+                """
         }
         let requirements = system.requirements.map { String(reflecting: $0.handle) }
         let bindings = try layout.routes.bindings.map { link in
@@ -1244,7 +1246,7 @@ extension SwiftBackend {
 
             \(callers.isEmpty ? "" : """
             public static func bindCaller<Caller>(_ _model: inout \(typeName), id _id: SwiftTLA.MemberID<Caller>) {
-                \((callers + forwardedCallers).joined(separator: "\n"))
+                \(callers.joined(separator: "\n"))
             }
 
             """)

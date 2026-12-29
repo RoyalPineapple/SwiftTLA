@@ -1236,14 +1236,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         initial = { _, _ in
             // The empty dictionary still declares the type the holder can insert.
             try Machine._requireOwnedCopyStart(role: role)
-            if !linked {
-                if awaitsSuppliedLink {
-                    throw SystemMachineError.copiesNotBuilt(role,
-                        "owned copies whose process awaits an answer on a link their holder gives them")
-                }
-                if !Machine._systemLinkedRunners.isEmpty {
-                    throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
-                }
+            if !linked && awaitsSuppliedLink {
+                throw SystemMachineError.copiesNotBuilt(role,
+                    "owned copies whose process awaits an answer on a link their holder gives them")
             }
             if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
             return [SystemMemberState(copies: [])]
