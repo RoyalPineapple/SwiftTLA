@@ -39,7 +39,7 @@ extension SwiftBackend {
         if ownerQueries && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
         }
-        let queries = SystemQueries(system, host: host, model: model, own: own)
+        let queries = try SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
         let reaching = system.own?.memberActions ?? []
         // Use the same authored processes as the held turn's parameter type.
@@ -613,7 +613,9 @@ extension SwiftBackend {
                 }
             """)
         }
-        let fields = compiled.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
+        let fields = compiled.api.variables.sorted { $0.argumentLabel < $1.argumentLabel }.map {
+            "(name: \(String(reflecting: $0.argumentLabel)), value: SwiftTLA._reportValue(_model.\($0.swiftIdentifier)))"
+        }.joined(separator: ", ")
         let location = compiled.surface.actionLocations.isEmpty ? "" : """
             public static func _ownerLocation(_ name: String) -> SwiftTLA.AuthoredBranchLocation? {
                 Model._actionLocations[name]
@@ -667,7 +669,7 @@ extension SwiftBackend {
             \(emitter.embeddedPositionDeclaration(named: "_ownerPosition"))
             \(emitter.embeddedLocalDeclaration(named: "_ownerLocals"))
             public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-                Model.State(\(fields))._nativeReportFieldList
+                [\(fields)]
             }
             public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)

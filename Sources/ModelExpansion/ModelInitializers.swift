@@ -9,7 +9,7 @@ extension ModelExpansion {
     /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
     static func modelInitializers(
         _ model: StructDeclSyntax, system: WiredSystemSyntax.System?, syntax: StructModelSyntax? = nil,
-        projectsState: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
+        projectsState: Bool = false, executable: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
     ) throws -> [DeclSyntax] {
         let members = model.memberBlock.members
         let links = system?.requirements ?? []
@@ -31,7 +31,7 @@ extension ModelExpansion {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
         } || outsideAccess(model) != nil
-        let needsInitializer = needsExplicitStart || !defaults.isEmpty
+        let needsInitializer = needsExplicitStart || !defaults.isEmpty || executable
         guard needsInitializer || projectsState else { return [] }
 
         var projection: [DeclSyntax] = []
@@ -73,6 +73,16 @@ extension ModelExpansion {
             fields.append(InitializerField(name: name, type: input, setting: property.setting,
                 assignment: "self.\(storage) = \(value)"))
         }
+        if executable {
+            // A saved projection supplies every field, including values with
+            // authored defaults. Rehydration must not run a start or choose.
+            let state = fields.filter { !$0.setting }
+            let settings = fields.filter(\.setting)
+            var inputs = ["_swiftTLAFields _: ()"] + state.map { "\($0.name.text): \($0.type)" }
+            if !settings.isEmpty { inputs.append("configuration: Configuration") }
+            let assignments = state.map(\.assignment) + settings.map { "self.\($0.name.text) = configuration.\($0.name.text)" }
+            projection.append("private init(\(raw: inputs.joined(separator: ", "))) { \(raw: assignments.joined(separator: "\n")) }")
+        }
         if projectsState {
             projection.append(Self.projection(fields, carriesStorage: carriesStorage))
         }
@@ -101,7 +111,7 @@ extension ModelExpansion {
             let assignments = (starts + parameters.map(\.assignment)).joined(separator: "\n")
             // The settings-only start is the one another module builds the struct with (`outsideAccess`).
             let start = links.isEmpty && parameters.map(\.name.text) == settings.map(\.name.text)
-            let access = start ? outsideAccess(model).map { $0 + " " } ?? "" : ""
+            let access = start || executable ? outsideAccess(model).map { $0 + " " } ?? "" : ""
             return "\(raw: access)init(\(raw: inputs)) { \(raw: assignments) }"
         }
         // A separate settings-only start is necessary when the full initializer has no defaults.
@@ -162,6 +172,7 @@ extension ModelExpansion {
         let storage = carriesStorage ? "@escaping (_Source) -> Self._Carried" : "(_Source) -> _Storage"
         let generic = carriesStorage ? "" : ", _Storage"
         let attempt = fields.contains { !$0.setting } ? "try " : ""
+        let supplied = ["_swiftTLAFields: ()", arguments(settings: false), initial].filter { !$0.isEmpty }.joined(separator: ", ")
         return """
             static func _swiftTLAProject<_Source, _Result\(raw: generic)>(
                 _ _carry: \(raw: storage), \(raw: inputs)
@@ -169,7 +180,7 @@ extension ModelExpansion {
             ) throws -> _Result {
                 \(raw: setup)
                 return try check(Self.initialMachines(\(raw: initial))) { _snapshot in
-                    let state = \(raw: attempt)State(\(raw: arguments(settings: false)))
+                    let state = \(raw: attempt)Self(\(raw: supplied))
                     return \(raw: factory)
                 }
             }
@@ -182,26 +193,6 @@ private struct InitializerField {
     let type: String
     let setting: Bool
     let assignment: String
-}
-
-extension ModelExpansion {
-    /// Load a snapshot without running the authored initializer or choosing a new start.
-    /// The extension preserves Swift's memberwise initializer on the original struct.
-    static func loadingInitializer(_ storage: Gate.NativeStorage) -> String {
-        var parameters = ["_swiftTLALoading _swiftTLAState: State"]
-        var assignments = storage.state.map { "self.`\(storage.storedName($0))` = _swiftTLAState.`\($0)`" }
-        if !storage.settings.isEmpty {
-            parameters.append("configuration _swiftTLAConfiguration: Configuration")
-            assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
-        }
-        for position in storage.positions {
-            let loaded = "_swiftTLALoaded" + position.label.prefix(1).uppercased() + position.label.dropFirst()
-            parameters.append("\(position.label) \(loaded): \(position.storedType)? = nil")
-            assignments.append("if let \(loaded) { self.\(position.storage) = \(loaded) }")
-        }
-        let access = storage.positions.isEmpty ? "" : "private "
-        return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
-    }
 }
 
 extension ModelExpansion {

@@ -155,6 +155,7 @@ extension ModelExpansion {
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
         let initializers = try modelInitializers(model, system: system, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
+            executable: !ownPart && compiled.hasMachine,
             positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: compiled.carriesStorage)
         return initializers + operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
@@ -588,9 +589,6 @@ extension ModelExpansion {
             if generated.is(FunctionDeclSyntax.self) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
-            if let state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
-                return try stateRecord(state, model: model, ownPart: ownPart)
-            }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
             return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + generated.trimmedDescription)
         }
@@ -891,7 +889,7 @@ extension ModelExpansion {
         guard checked.diagnostics.isEmpty else { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
         guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
-        var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
+        var extensions: [ExtensionDeclSyntax] = []
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
         if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
             if linkedModel {
@@ -905,7 +903,7 @@ extension ModelExpansion {
         let refinement = ModelSourceCompiler.isParameterlessRefinementTarget(model)
         let configured = !storage.settings.isEmpty
         let hasActions = storage.hasActions
-        var roles = ["SwiftTLA.ModelDefinition", "Swift.Hashable", "Swift.Equatable",
+        var roles = ["SwiftTLA.ModelDefinition", "SwiftTLA.GeneratedModelFields", "Swift.Hashable", "Swift.Equatable",
                      hasActions ? "SwiftTLA.PublicDispatchMachine" : "SwiftTLA.GeneratedModelMachine"]
         if refinement {
             roles.append("SwiftTLA.ParameterlessGeneratedModel")

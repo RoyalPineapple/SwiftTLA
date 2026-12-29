@@ -347,7 +347,7 @@ package struct StructModelSyntax {
             + properties.map { Syntax($0.declaration) }
             + refinements.map { Syntax($0.variable) }
     }
-    package static let stateTypeName = "State"
+    package static let stateTypeName = "Self"
     package static let configurationTypeName = "Configuration"
     package static let actionTypeName = "Action"
 
@@ -605,8 +605,7 @@ package struct StructModelSyntax {
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
         }
-        let publicState = state.map(recordField)
-        var source = hasMachine ? "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n" : ""
+        var source = ""
         if !settings.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(settings.map(recordField)))\n}\n"
         }

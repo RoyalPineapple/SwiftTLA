@@ -24,17 +24,8 @@ extension StructModelSyntax.CheckingProperty {
     }
 }
 
-extension MacroCompilation {
-    /// State is emitted separately in both expansion hosts.
-    package func stateQueries() throws -> [DeclSyntax] {
-        let source = SwiftEmitter(model: self).queries.state
-        return source.isEmpty ? [] : try nativeDeclarations(source)
-    }
-}
-
 struct InvariantQueries {
     var owner = ""
-    var state = ""
     var snapshot = ""
     var machine = ""
 
@@ -139,8 +130,6 @@ extension SwiftEmitter {
         }
         if !simple.isEmpty {
             let name = selector("Invariant", for: simple)
-            let load = authoredLoad(owner, arguments: ["_swiftTLALoading: self"] + (configured ? ["configuration: configuration"] : []))
-            output.state = methods(name, simple, loading: load)
             output.owner += methods(name, simple, loading: "self", onModel: true) + "\n"
         }
         if configured, !stored.isEmpty {
@@ -148,8 +137,9 @@ extension SwiftEmitter {
             // The caller can explicitly choose settings other than the subject's.
             let controls = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
                 .map { ", \(variable($0.id)): self.\(variable($0.id))" }.joined()
+            let fields = model.api.variables.map { "\($0.argumentLabel): self.\($0.swiftIdentifier)" }.joined(separator: ", ")
             output.snapshot = methods(name, stored,
-                loading: "Self._restore(_stateFields\(controls), configuration: configuration)", throwing: true)
+                loading: "Self._binding(_value: \(restoredFields(fields))\(controls))", throwing: true)
         }
         let checked = entries.filter { $0.query.context != .value }
         guard !checked.isEmpty else { return output }

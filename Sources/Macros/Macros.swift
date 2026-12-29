@@ -11,7 +11,7 @@ import SwiftTLA
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          Hashable, Equatable, GeneratedModelMachine, PublicDispatchMachine,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, UnconfiguredActorMachine, ConfiguredActorMachine, _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
@@ -24,7 +24,7 @@ public macro TLAModel(refinementTarget: Bool = false) =
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          Hashable, Equatable, GeneratedModelMachine, PublicDispatchMachine,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, UnconfiguredActorMachine, ConfiguredActorMachine, _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
@@ -37,7 +37,7 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          Hashable, Equatable, GeneratedModelMachine, PublicDispatchMachine,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, UnconfiguredActorMachine, ConfiguredActorMachine, _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,

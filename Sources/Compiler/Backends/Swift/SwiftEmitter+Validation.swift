@@ -105,7 +105,7 @@ extension SwiftEmitter {
 
     private func viewAdmissionSource() -> String {
         let checks = model.api.variables.flatMap { field -> [String] in
-            let value = "machine._stateFields." + field.swiftIdentifier
+            let value = "machine." + field.swiftIdentifier
             let path = String(reflecting: "state." + field.argumentLabel)
             let sourceCheck = "try SwiftTLA._nativeValidateViewInitialValue(\(value), path: \(path))"
             let id = field.id
@@ -269,16 +269,16 @@ extension SwiftEmitter {
                 return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
             }.joined(separator: ",\n")
             hooks.append("""
-            private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
-            public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
                 try Self.__swifttlaInteractionProjection(state)
             }
             public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
                 try Self._formalCall(for: action)
             }
-            public static func _interactionMachine(_ state: State, configuration: \(configurationType)) throws -> Self {
+            public static func _interactionMachine(_ state: Self, configuration: \(configurationType)) throws -> Self {
                 try Self.makeMachine(state\(hasConfiguration ? ", configuration: configuration" : ""))
             }
             """)

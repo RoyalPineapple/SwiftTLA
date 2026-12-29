@@ -10,7 +10,7 @@ extension SwiftBackend {
         let specification: String
         let conformances: String
 
-        init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) {
+        init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) throws {
             let ownerName = host.name.text
             var readers: [String] = []
             var invariants: [InvariantQueries.Selection] = []
@@ -35,7 +35,7 @@ extension SwiftBackend {
                 model.settings.isEmpty && system.members.allSatisfy { $0.configuration == nil }
                     && model.fields.allSatisfy { Self.owned($0.storage) }
             } ?? false
-            let projection = Self.projection(system, owner: ownerName, own: own, complete: complete, queries: !accessible.isEmpty)
+            let projection = try Self.projection(system, owner: ownerName, own: own, complete: complete, queries: !accessible.isEmpty)
             var ownerParts = [projection.owner]
             var specParts = readers + [projection.specification]
             var protocols = [complete ? "SwiftTLA._OwnedSystemLoading" : "SwiftTLA._OwnedSystemProjection"]
@@ -92,18 +92,19 @@ extension SwiftBackend {
 
         private static func projection(
             _ system: WiredSystemSyntax.System, owner: String, own: MacroCompilation?, complete: Bool, queries: Bool
-        ) -> (owner: String, specification: String) {
+        ) throws -> (owner: String, specification: String) {
             var fields: [(name: String, type: String, value: String)] = []
             let roles = system.members.filter { !$0.isLinked }
-            var ownName = "own"
-            while roles.contains(where: { $0.handle == ownName }) { ownName += "_" }
-            let variables = own?.api.variables ?? []
             var loads: [String] = []
-            if let part = system.own, !variables.isEmpty {
+            if let part = system.own, let own {
                 let storage = Gate.NativeStorage(part.view, checked: part.storage)
-                let parts = variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }
-                fields.append((ownName, "\(owner).State", "\(owner).State(\(parts.joined(separator: ", ")))"))
-                loads += variables.map { "self.`\(storage.storedName($0.argumentLabel))` = _state.\(ownName).\($0.swiftIdentifier)" }
+                let emitter = SwiftEmitter(model: own)
+                for variable in own.api.variables {
+                    let name = variable.argumentLabel
+                    let type = try emitter.swiftType(own.program.variableTypes[variable.id]!)
+                    fields.append((name, type, "_model.\(variable.swiftIdentifier)"))
+                    loads.append("self.`\(storage.storedName(name))` = _state.\(variable.swiftIdentifier)")
+                }
             }
             for member in roles {
                 let machine = member.typeName + ".Subject", field = member.handle

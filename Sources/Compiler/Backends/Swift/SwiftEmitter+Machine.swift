@@ -41,17 +41,15 @@ extension SwiftEmitter {
         declarations += try validationDeclarations()
         let hiddenVariables = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
         let storage = try refinementStorage(parameters: appendedParameters, arguments: appendedArguments)
-        let owner = model.surface.typeName
         // Every public field and every uniquely represented control slot already
         // belongs to the authored value. Only a distinct lowered control location
         // with no corresponding Swift representation needs a separate slot.
-        var controls = "", arguments = "", fields = "", assignments = ""
+        var controls = "", fields = "", assignments = ""
         for field in hiddenVariables {
             let name = variable(field.id)
             let type = field.declaration.name == TransitionEffectCall.root
                 ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[field.id]!)
             controls += ", \(name): \(type)"
-            arguments += ", \(name): \(name)"
             if let read = heldControl(field, on: "self", arriving: true) {
                 fields += "var \(name): \(type) { \(read) }\n"
             } else {
@@ -68,8 +66,6 @@ extension SwiftEmitter {
             \(updates)
             return _subject
             """
-        let load = authoredLoad(owner, arguments: ["_swiftTLALoading: state"] + (machineArguments.isEmpty ? [] : [machineArguments]))
-        let publicFields = api.variables.map { "\($0.argumentLabel): self.\($0.swiftIdentifier)" }.joined(separator: ", ")
         let arrivalEvaluation = if checksArrivalEvaluation {
             """
             public func _checkArrivalEvaluation() throws {
@@ -97,9 +93,6 @@ extension SwiftEmitter {
         private static func _binding(_value: Self\(controls)) -> Self {
             \(binding)
         }
-        private static func _restore(_ state: State\(controls)\(appendedParameters)) -> Self {
-            Self._binding(_value: \(load)\(arguments))
-        }
         """)
         declarations += try structuralIdentityMembers(fields: hiddenVariables.map {
             (name: variable($0.id), type: program.variableTypes[$0.id]!)
@@ -108,15 +101,15 @@ extension SwiftEmitter {
         if hiddenVariables.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
-            public static func _machineForRefinement(_ state: State\(appendedParameters)) -> Self {
-                Self._restore(state\(appendedArguments))
+            public static func _machineForRefinement(_ state: Self\(appendedParameters)) -> Self {
+                state
             }
             """)
         }
         declarations += try nativeDeclarations("""
-        public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot._stateFields._nativeReportFields }
+        public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot._nativeReportFields }
         public func describeFieldsForReport(_ snapshot: Self) -> [(name: \(nativeStringType), value: \(nativeStringType))] {
-            snapshot._stateFields._nativeReportFieldList
+            snapshot._nativeReportFieldList
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
@@ -127,46 +120,29 @@ extension SwiftEmitter {
             \(configurationComparison)
         }
         """)
-        let stateFields = try api.variables.map { variable in
-            "public let \(variable.swiftIdentifier): \(try swiftType(program.variableTypes[variable.id]!))"
-        }.joined(separator: "\n")
-        let stateParameters = try api.variables.map { variable in
-            "\(variable.swiftIdentifier) _value\(variable.id.ordinal): \(try swiftType(program.variableTypes[variable.id]!))"
-        }.joined(separator: ", ")
-        let stateAssignments = api.variables.map { "self.\($0.swiftIdentifier) = _value\($0.id.ordinal)" }.joined(separator: "\n")
         let stateDisplayNames = api.variables.map { variable in
             let declaration = program.layout.variables[variable.id.ordinal]
-            return "\\State.\(variable.swiftIdentifier): \(String(reflecting: declaration.displayLabel ?? declaration.declaration.name))"
+            return "\\Self.\(variable.swiftIdentifier): \(String(reflecting: declaration.displayLabel ?? declaration.declaration.name))"
         }.joined(separator: ",\n")
         let stateFormalNames = api.variables.map { variable in
             let declaration = program.layout.variables[variable.id.ordinal]
-            return "\\State.\(variable.swiftIdentifier): .init(swiftName: \(String(reflecting: variable.swiftIdentifier)), formalName: \(String(reflecting: declaration.formalName)))"
+            return "\\Self.\(variable.swiftIdentifier): .init(swiftName: \(String(reflecting: variable.argumentLabel)), "
+                + "formalName: \(String(reflecting: declaration.formalName)))"
         }.joined(separator: ",\n")
-        var stateDeclarations = try nativeDeclarations("""
-        public struct State: Hashable, GeneratedModelFields {
-            \(stateFields)
-            public static var displayNames: [PartialKeyPath<State>: \(nativeStringType)] {
-                [\(stateDisplayNames.isEmpty ? ":" : stateDisplayNames)]
-            }
-            public static var fieldIdentities: [PartialKeyPath<State>: GeneratedModelFieldIdentity] {
-                [\(stateFormalNames.isEmpty ? ":" : stateFormalNames)]
-            }
-            public init(\(stateParameters)) {
-                \(stateAssignments)
-            }
+        let equality = IdentityMembers.structBodies(publicIdentity).equality
+        declarations += try nativeDeclarations("""
+        public static var displayNames: [PartialKeyPath<Self>: \(nativeStringType)] {
+            [\(stateDisplayNames.isEmpty ? ":" : stateDisplayNames)]
         }
-        public var _stateFields: State { State(\(publicFields)) }
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\(stateFormalNames.isEmpty ? ":" : stateFormalNames)]
+        }
         public var snapshot: Self { self }
-        """)
-        if let state = model.authoredHeader?.state {
-            if state != "State" { declarations += try nativeDeclarations("public typealias State = \(state)") }
-            declarations += stateDeclarations.dropFirst()
-        } else {
-            try addStructuralIdentity(to: &stateDeclarations, fields: api.variables.map {
-                (name: $0.swiftIdentifier, type: program.variableTypes[$0.id]!)
-            })
-            declarations += stateDeclarations
+        @_documentation(visibility: internal)
+        public static func _sameFields(_ lhs: Self, _ rhs: Self) -> \(nativeBoolType) {
+            \(equality)
         }
+        """)
         return declarations
     }
 
@@ -252,25 +228,6 @@ extension SwiftEmitter {
         return turns
     }
 
-    /// The parent projects the very same fields that storing a member writes.
-    private func ownedProjection() -> String {
-        guard !model.surface.isOwnPart else { return "" }
-        let projection = authoredLoad("SystemModel", arguments: ["_swiftTLALoading: state"])
-        let load = program.layout.parameters.isEmpty ? """
-            @_documentation(visibility: internal)
-            public static func _ownedModel(_ state: State) -> SystemModel {
-                \(projection)
-            }
-            """ : ""
-        return """
-            @_documentation(visibility: internal)
-            public typealias _OwnedState = State
-            @_documentation(visibility: internal)
-            public static func _ownedState(_ machine: Self) -> State { machine._stateFields }
-            \(load)
-            """
-    }
-
     /// What a system needs to run this machine as a member: its step without the requests it made, which the system
     /// routes, its process turns, which are its inside steps, and the author's struct at its state, which the system's
     /// claims read.
@@ -352,7 +309,6 @@ extension SwiftEmitter {
         public static var _inputNames: [\(nativeStringType): \(nativeStringType)] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
         \(embeddedPositionDeclaration())
         \(embeddedLocalDeclaration())
-        \(ownedProjection())
         \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)
         \(try systemActionsSource())
@@ -665,7 +621,7 @@ extension SwiftEmitter {
             """)
         }
         if model.supportsPublicActions {
-            declarations.append("public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
+            declarations.append("public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>")
         }
     }
 
@@ -713,7 +669,7 @@ extension SwiftEmitter {
             """
         return try outputDeclarations() + nativeDeclarations("""
         @_documentation(visibility: internal)
-        public var _liveState: State { _stateFields }
+        public var _liveState: Self { self }
         \(inputAdmission)@_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
         @_documentation(visibility: internal)
@@ -768,8 +724,12 @@ extension SwiftEmitter {
         }
     }
 
-    /// The snapshot compares its public state with the State's own Swift `==`.
-    private func snapshotPublicFields() -> [(name: String, formal: Bool)] { [] }
+    /// Selection compares authored fields alone. Search identity also includes
+    /// control positions, suspended frames and the exact arriving effects.
+    private var publicIdentity: [(path: String, comparison: IdentityMembers.Comparison)] {
+        let formal = Set(model.authoredStateIdentityFields)
+        return model.api.variables.map { ($0.swiftIdentifier, formal.contains($0.argumentLabel) ? .formal : .swift) }
+    }
 
     private func structuralIdentityMembers(
         fields: [(name: String, type: CompiledValueType)],
@@ -818,10 +778,7 @@ extension SwiftEmitter {
                 .init(equal: { equal(type, $0, $1) }, hash: { hash(type, $0, into: "hasher") })
             }
             if cases.isEmpty {
-                let publicFields = includingPublicState ? snapshotPublicFields() : []
-                let state: [(path: String, comparison: IdentityMembers.Comparison)] = publicFields.isEmpty
-                    ? (includingPublicState ? [("_stateFields", .swift)] : [])
-                    : publicFields.map { ("_stateFields." + member($0.name), $0.formal ? .formal : .swift) }
+                let state = includingPublicState ? publicIdentity : []
                 (equality, hashing) = IdentityMembers.structBodies(state + fields.map { (member($0.name), typed($0.type)) })
             } else {
                 (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
@@ -1128,11 +1085,16 @@ extension SwiftEmitter {
         return declarations
     }
 
+    func restoredFields(_ fields: String) -> String {
+        let arguments = ["_swiftTLAFields: ()", fields, machineArguments].filter { !$0.isEmpty }
+        return "Self(\(arguments.joined(separator: ", ")))"
+    }
+
     func executionPublicState(values: (VariableID) throws -> String) rethrows -> String {
         let fields = try model.api.variables.map {
             "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values($0.id)))"
         }.joined(separator: ", ")
-        return "State(\(fields))"
+        return restoredFields(fields)
     }
 
     private func branchLocationDeclarations() throws -> [DeclSyntax] {
@@ -1214,7 +1176,6 @@ extension SwiftEmitter {
         // all other user expressions, including those whose faults have no throwing override.
         var code = ""
         let holding = roles != nil
-        let bindingOwner = holding ? "Self" : "State"
         var prefix = Array(starts.prefix(0))
         func binding(_ id: VariableID) -> String { "_choice\(id.ordinal)" }
         var pending = starts.filter { entry in
@@ -1253,7 +1214,7 @@ extension SwiftEmitter {
                 request = request.dropFirst()
                 code += try initialChoice(id, expression: expression, read: read, holding: holding)
                 code += """
-                let \(binding(id)) = _choices.binding(\(authoredStateValue(id, from: name)), for: \\\(bindingOwner).\(stateMemberNames[id]!))
+                let \(binding(id)) = _choices.binding(\(authoredStateValue(id, from: name)), for: \\Self.\(stateMemberNames[id]!))
 
                 """
             }
@@ -1286,11 +1247,9 @@ extension SwiftEmitter {
                 let value = "_model.\(field.swiftIdentifier)"
                 code += "\(value) = SwiftTLA._nativeSwiftString(\(value))\n"
             }
-            let fields = names.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
-            code += "let _start = State(\(fields))\n"
-            code += "guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else { continue }\n"
+            code += "if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) { continue }\n"
         }
-        let stored = holding ? "_model" : "_start"
+        let stored = "_model"
         for field in names where controlReads.contains(field.id) && !bound.contains(field.id) {
             code += "let \(variable(field.id)) = \(try nativeStateValue(field.id, from: "\(stored).\(field.swiftIdentifier)"))\n"
         }
@@ -1439,12 +1398,12 @@ extension SwiftEmitter {
         let appendedArguments = arguments.isEmpty ? "" : ", " + arguments
         let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType)" : ""
         let selection = hasRandomSubset ? ", _sampleRandomSubset: false" : ""
-        let unselectedArguments = "_selectedInitial: nil as State?, _checking: true\(selection)\(appendedArguments)"
+        let unselectedArguments = "_selectedInitial: nil as Self?, _checking: true\(selection)\(appendedArguments)"
         // Require an explicit selection and mode. With defaults, an exact caller overload
         // of _initialStates(_selectedInitial:) can intercept startup and selected replay.
         let checking = "_checking: \(nativeBoolType)\(samplingParameter)\(appendedParameters)"
         let initial = try FunctionDeclSyntax(
-            "private static func _initialStates(_selectedInitial: State?, \(raw: checking)) throws -> [Self]"
+            "private static func _initialStates(_selectedInitial: Self?, \(raw: checking)) throws -> [Self]"
         ) {
             fragments.statements("""
             var result: [Self] = []
@@ -1472,7 +1431,7 @@ extension SwiftEmitter {
             public static func makeMachine(\(parameters.isEmpty ? "" : parameters + ", ")using generator:
                 inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
                 return try SwiftTLA._randomNativeOutcome(
-                    Self._initialStates(_selectedInitial: nil as State?, _checking: false\(selection)\(appendedArguments)) as [Self],
+                    Self._initialStates(_selectedInitial: nil as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
                 missing: .noInitialState, using: &generator)
             }
             """
@@ -1486,16 +1445,16 @@ extension SwiftEmitter {
             \(makeDefault)
         }
         \(randomStart)
-        public static func makeMachine(_ initial: State\(appendedParameters)) throws -> Self {
+        public static func makeMachine(_ initial: Self\(appendedParameters)) throws -> Self {
             return try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false\(selection)\(appendedArguments)) as [Self],
+                Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
         }
         """)
         if hasRandomSubset {
             declarations += try nativeDeclarations("""
             public static func sampledInitialMachines(\(parameters)) throws -> [Self] {
-                try Self._initialStates(_selectedInitial: nil as State?, _checking: true, _sampleRandomSubset: true\(appendedArguments))
+                try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, _sampleRandomSubset: true\(appendedArguments))
             }
             """)
         }
@@ -2075,7 +2034,7 @@ extension SwiftEmitter {
         // Its outputs are a change; the requests the state kept from the step before are not.
         var waits = ""
         if pends {
-            var same = ["candidate._stateFields == state._stateFields"]
+            var same = ["Self._sameFields(candidate, state)"]
             for field in program.layout.variables where stateMemberNames[field.id] == nil {
                 if field.id == effects?.id {
                     same.append("_effects.isEmpty")
@@ -2589,7 +2548,7 @@ extension SwiftEmitter {
         if model.surface.authoredStruct != nil,
            let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
            stateMemberNames[effects.id] == nil {
-            var changed = ["before._stateFields != after._stateFields"]
+            var changed = ["!Self._sameFields(before, after)"]
             for field in program.layout.variables where stateMemberNames[field.id] == nil && field.id != effects.id {
                 changed.append("before.\(variable(field.id)) != after.\(variable(field.id))")
             }
