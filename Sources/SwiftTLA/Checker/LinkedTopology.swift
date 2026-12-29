@@ -13,13 +13,12 @@ public struct SystemLinkReference: Sendable {
 
     /// A root validates the ID pools once. Each child inherits those pools and only
     /// the links supplied at its own declaration. A live root has unbounded pools.
-    struct Start: Sendable {
+    public struct Start: Sendable {
         let supplied: Set<String>
         let pools: MemberIDPools
-    }
 
-    @TaskLocal static var enclosing: Start?
-    static var supplied: Set<String> { enclosing?.supplied ?? [] }
+        public static let root = Self(supplied: [], pools: MemberIDPools())
+    }
 }
 
 /// The declarations at one owner, before the Swift backend constructs the scheduler's

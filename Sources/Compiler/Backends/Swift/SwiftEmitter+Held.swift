@@ -412,7 +412,7 @@ extension SwiftEmitter {
         let project = capturesOutputs || startsOwnedFamilies
         let projection = project ? """
             @_documentation(visibility: internal)
-            public static func _ownedProjection(_ model: Self) throws -> Self {
+            public static func _ownedProjection(_ model: Self, binding _: SwiftTLA.SystemLinkReference.Start) throws -> Self {
                 var value = model
                 \(capturesOutputs ? "value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)" : "")
                 \(capturesOutputs ? "value._swiftTLAOutputs._said = []" : "")
@@ -420,7 +420,7 @@ extension SwiftEmitter {
                 return value
             }
             """ : ""
-        let store = project ? "try Self._ownedProjection($0)" : "$0"
+        let store = project ? "try Self._ownedProjection($0, binding: .root)" : "$0"
         let unmoved = project ? "unmoved: { $0 }, " : ""
         let running = model.surface.emitsValueStep && !model.api.actions.isEmpty ? """
             @_documentation(visibility: internal)

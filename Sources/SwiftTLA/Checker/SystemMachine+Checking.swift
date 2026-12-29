@@ -11,11 +11,7 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
-        if SystemLinkReference.enclosing != nil {
-            var validation: _FixedConfiguration?
-            return try _memberStarts(configuration: configuration, checking: &validation)
-        }
-        return try initialMachines(configuration: configuration, copies: [:])
+        try initialMachines(configuration: configuration, copies: [:])
     }
 
     /// The check's bound on each of the model's dictionary members, by its path from this model: `kitchen.cooks` for
@@ -48,25 +44,19 @@ extension SystemMachine {
             throw SystemMachineError.copiesUnbounded(unbounded.role)
         }
         var checking: _FixedConfiguration? = .init()
-        let rows = try starts(configuration: configuration, pools: pools, checking: &checking)
+        let rows = try _memberStarts(configuration: configuration, binding: .init(supplied: [], pools: pools), checking: &checking)
         if let error = checking?.unavailable { throw error }
         return rows
     }
 
     @_documentation(visibility: internal)
     public static func _memberStarts(
-        configuration: Spec.Configuration, checking: inout _FixedConfiguration?
+        configuration: Spec.Configuration, binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?
     ) throws -> [Self] {
-        guard let parent = SystemLinkReference.enclosing else { throw SystemMachineError.memberMismatch }
-        return try starts(configuration: configuration, pools: parent.pools, checking: &checking)
-    }
-
-    /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
-    static func starts(configuration: Spec.Configuration, pools: MemberIDPools,
-                       checking: inout _FixedConfiguration?) throws -> [Self] {
-        if let values = try ownedStarts(configuration: configuration, pools: pools, checking: &checking) { return values }
         let required = Set(Spec._requirements)
-        guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        guard required == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        let pools = binding.pools
+        if let values = try ownedStarts(configuration: configuration, pools: pools, checking: &checking) { return values }
         let targets = required.union(Spec._links.map(\.role))
         let starts = try Spec.members.enumerated().map { index, member in
             let bindings = Spec._bindings.filter { $0.box == index }
@@ -75,7 +65,7 @@ extension SystemMachine {
                 throw SystemMachineError.unresolvedLink(member.role)
             }
             let start = SystemLinkReference.Start(supplied: names, pools: pools)
-            return try SystemLinkReference.$enclosing.withValue(start) { try member.initial(configuration, &checking) }
+            return try member.initial(configuration, start, &checking)
         }
         let sizes = starts.map(\.count)
         var carried = SystemConfiguration(value: configuration)
@@ -108,7 +98,7 @@ extension SystemMachine {
     public static func makeMachine(configuration: Spec.Configuration,
                                    using generator: inout some RandomNumberGenerator) throws -> Self {
         var checking: _FixedConfiguration?
-        return try _randomNativeOutcome(starts(configuration: configuration, pools: MemberIDPools(), checking: &checking),
+        return try _randomNativeOutcome(_memberStarts(configuration: configuration, binding: .root, checking: &checking),
                                         missing: .noInitialState, using: &generator)
     }
 
@@ -716,8 +706,8 @@ extension SystemMachine: _ConfiguredStarts {
 }
 
 extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {
-    public static func _memberStarts(checking: inout _FixedConfiguration?) throws -> [Self] {
-        try _memberStarts(configuration: EmptyModelConfiguration(), checking: &checking)
+    public static func _memberStarts(binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?) throws -> [Self] {
+        try _memberStarts(configuration: EmptyModelConfiguration(), binding: binding, checking: &checking)
     }
 }
 

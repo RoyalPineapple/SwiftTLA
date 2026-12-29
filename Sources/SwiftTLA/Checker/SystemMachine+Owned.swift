@@ -30,9 +30,9 @@ extension SystemMachine {
         }
     }
 
-    public static func _ownedProjection(_ model: Spec.Model) throws -> Self {
-        let configuration = SystemConfiguration(value: Spec._refinementConfiguration(of: model),
-                                                pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools())
+    public static func _ownedProjection(_ model: Spec.Model, binding: SystemLinkReference.Start) throws -> Self {
+        guard Set(Spec._requirements) == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        let configuration = SystemConfiguration(value: Spec._refinementConfiguration(of: model), pools: binding.pools)
         if !Spec._hasLinkedMembers {
             guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
             return Self(owned: value, configuration: configuration)
@@ -40,9 +40,6 @@ extension SystemMachine {
 
         // A newly inserted copy has already run its own initializer. Bind
         // those exact values and empty endpoints without enumerating starts.
-        guard Set(Spec._requirements) == SystemLinkReference.supplied else {
-            throw SystemMachineError.unresolvedLink(Spec.name)
-        }
         let context = SystemModels(members: [], configuration: configuration, supplied: Spec._bindings)
         let members = try Spec.store(model, into: context)
         let queues = Self.wires(for: members).map { $0.empty() }
@@ -58,7 +55,7 @@ extension SystemMemberMachine where SystemModel == Self {
 
     // Leaf values already carry their process controls. The emitter supplies the
     // witnesses that additionally capture or drain a step's ordered outputs.
-    public static func _ownedProjection(_ model: Self) throws -> Self { model }
+    public static func _ownedProjection(_ model: Self, binding _: SystemLinkReference.Start) throws -> Self { model }
 }
 
 extension _LinkedComposable {

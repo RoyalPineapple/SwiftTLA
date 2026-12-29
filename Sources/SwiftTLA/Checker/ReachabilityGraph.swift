@@ -347,7 +347,7 @@ public protocol _PublicActionChecking: PublicDispatchMachine, Equatable {
 public protocol _ConfiguredStarts: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
     static func initialMachines(configuration: Configuration) throws -> [Self]
-    static func _memberStarts(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Self]
+    static func _memberStarts(configuration: Configuration, binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?) throws -> [Self]
 }
 
 public protocol ConfiguredGeneratedModel: _ConfiguredStarts, GeneratedModelMachine {
@@ -367,7 +367,7 @@ extension StateMachine {
 }
 
 extension _ConfiguredStarts {
-    public static func _memberStarts(configuration: Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
+    public static func _memberStarts(configuration: Configuration, binding _: SystemLinkReference.Start, checking _: inout _FixedConfiguration?) throws -> [Self] {
         try initialMachines(configuration: configuration)
     }
     @_documentation(visibility: internal)

@@ -433,16 +433,19 @@ struct LinkedPreparationTests {
         #expect(started.value - atCancellation <= 3, "\(started.value - atCancellation) jobs started after cancellation")
     }
 
-    @Test("Every lane runs its jobs with the caller's enclosing links")
-    func lanesKeepTheEnclosingLinks() throws {
-        let start = SystemLinkReference.Start(supplied: ["service"], pools: MemberIDPools.current)
-        let seen = try SystemLinkReference.$enclosing.withValue(start) {
-            try LinkedPreparation(workers: 4).map(Array(0..<64)) { _ in
-                Thread.sleep(forTimeInterval: 0.001)
-                return SystemLinkReference.supplied
+    @Test("Concurrent starts bind each caller to its service and its own copy bound")
+    func lanesBindTheirOwnMembers() throws {
+        let widths = (0..<16).map { $0 % 4 }
+        let seen = try LinkedPreparation(workers: 4).map(widths) { width in
+            let starts = try RetiredCallerStore.Interleaving.initialMachines(copies: ["buyers": width])
+            let owner = try #require(starts.first)
+            #expect(owner.copyBounds == ["buyers": width])
+            #expect(throws: SystemMachineError.unresolvedLink("Checkout")) {
+                try Checkout.Interleaving.initialMachines()
             }
+            return try owner.successors().count
         }
-        #expect(seen.allSatisfy { $0 == ["service"] })
+        #expect(seen == widths)
     }
 
     @Test("Cancellation before a discovery or partition join publishes no partial wave",

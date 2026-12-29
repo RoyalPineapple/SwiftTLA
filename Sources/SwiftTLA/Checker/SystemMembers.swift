@@ -75,7 +75,7 @@ public protocol SystemMemberMachine: StateMachine {
     @_documentation(visibility: internal)
     func _systemStored(_ model: SystemModel) throws -> Self
     /// Reconstructs a report view from a complete value, with no machine template.
-    static func _ownedProjection(_ model: SystemModel) throws -> Self
+    static func _ownedProjection(_ model: SystemModel, binding: SystemLinkReference.Start) throws -> Self
     /// Bind supplied links to an existing dictionary caller during model materialization.
     @_documentation(visibility: internal)
     static func _bindCaller<Caller>(_ model: inout SystemModel, id: MemberID<Caller>)
@@ -113,7 +113,7 @@ extension SystemMemberMachine {
     public static var _systemInsideStepCount: Int { 0 }
 
     public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
-    public static func _ownedProjection(_: SystemModel) throws -> Self { throw SystemMachineError.memberMismatch }
+    public static func _ownedProjection(_: SystemModel, binding _: SystemLinkReference.Start) throws -> Self { throw SystemMachineError.memberMismatch }
 
     public static var _inputNames: [String: String] { [:] }
     public static var _embeddedPosition: (field: String, constant: String?)? { nil }
@@ -191,11 +191,11 @@ extension SystemMemberMachine {
 /// a Configuration supplies `_ConfiguredStarts`, and the model holding it builds that Configuration from its own.
 public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
     static func initialMachines() throws -> [Self]
-    static func _memberStarts(checking: inout _FixedConfiguration?) throws -> [Self]
+    static func _memberStarts(binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?) throws -> [Self]
 }
 
 extension UnconfiguredSystemMemberMachine {
-    public static func _memberStarts(checking _: inout _FixedConfiguration?) throws -> [Self] {
+    public static func _memberStarts(binding _: SystemLinkReference.Start, checking _: inout _FixedConfiguration?) throws -> [Self] {
         try initialMachines()
     }
 }
@@ -994,8 +994,7 @@ public struct SystemModels: Sendable {
         _ model: Machine.SystemModel, as _: Machine.Type, at index: Int, bindings: [SystemLinkReference]
     ) throws -> Machine {
         let names = Set(bindings.filter { $0.box == index }.map(\.requirement))
-        let context = SystemLinkReference.Start(supplied: names, pools: configuration.pools)
-        return try SystemLinkReference.$enclosing.withValue(context) { try Machine._ownedProjection(model) }
+        return try Machine._ownedProjection(model, binding: .init(supplied: names, pools: configuration.pools))
     }
 
     private func project<Machine: SystemMemberMachine>(
@@ -1003,8 +1002,7 @@ public struct SystemModels: Sendable {
     ) throws -> Machine {
         let role = WireStorage.Role(index: index, copy: copy)
         guard let storage = child[role] else {
-            guard let supplied else { return try Machine._ownedProjection(model) }
-            return try install(model, as: Machine.self, at: index, bindings: supplied)
+            return try install(model, as: Machine.self, at: index, bindings: supplied ?? [])
         }
         guard let provider = Machine.self as? any LinkedProvider.Type,
               let restored = try provider.mounting(model, on: storage) as? Machine else {
@@ -1238,7 +1236,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member's claims by their Swift names under its role: `phone.paired`.
     let claimSwiftNames: [Spec.Property: String]
     /// The member's starts, for the Configuration of the model holding it.
-    let initial: @Sendable (Spec.Configuration, inout _FixedConfiguration?) throws -> [SystemMemberState]
+    let initial: @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [SystemMemberState]
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
@@ -1307,16 +1305,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         isCopies = true
         hasFixedShape = false
         provider = Machine.self as? any LinkedProvider.Type
-        // Defer the lookup until after Spec.members has finished initialization.
-        // Each use site supplies exactly this role's required links, independent of
-        // any enclosing initialization or TaskLocal active during a query.
+        // A template for an empty family is requested after the owner has started.
+        // Resolve only the declared role's bindings and the current check's ID pools.
         @Sendable func starts() throws -> [Machine] {
             guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            let context = SystemLinkReference.Start(supplied: supplied, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
-            return try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
+            var checking: _FixedConfiguration?
+            return try Machine._memberStarts(binding: .init(supplied: supplied, pools: MemberIDPools.current), checking: &checking)
         }
         copyStarts = { try starts().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
@@ -1348,10 +1345,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
-        initial = { _, _ in
+        initial = { _, binding, _ in
             // The empty dictionary still declares the type the holder can insert.
             try Machine._requireOwnedCopyStart(role: role)
-            if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
+            if !binding.supplied.isEmpty {
+                var checking: _FixedConfiguration?
+                _ = try Machine._memberStarts(binding: binding, checking: &checking)
+            }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
@@ -1512,8 +1512,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { _, checking in try Machine._memberStarts(checking: &checking) }, linked: linked,
-            action: action, memberAction: memberAction, property: property)
+        self.init(Machine.self, role: role, starts: { _, binding, checking in
+            try Machine._memberStarts(binding: binding, checking: &checking)
+        }, linked: linked, action: action, memberAction: memberAction, property: property)
     }
 
     /// The box `role` of a member with a Configuration: `configuration` builds it from the Configuration of the model
@@ -1525,15 +1526,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { settings, checking in
-                try Machine._memberStarts(configuration: configuration(settings), checking: &checking)
+        self.init(Machine.self, role: role, starts: { settings, binding, checking in
+                try Machine._memberStarts(configuration: configuration(settings), binding: binding, checking: &checking)
             },
             linked: linked, action: action, memberAction: memberAction, property: property)
     }
 
     private init<Machine: SystemMemberMachine>(
         _: Machine.Type, role: String,
-        starts: @escaping @Sendable (Spec.Configuration, inout _FixedConfiguration?) throws -> [Machine], linked: Bool,
+        starts: @escaping @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [Machine], linked: Bool,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -1572,8 +1573,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
-        initial = { configuration, checking in
-            let alternatives = try starts(configuration, &checking)
+        initial = { configuration, binding, checking in
+            let alternatives = try starts(configuration, binding, &checking)
             try checking?.checkLeaf(alternatives)
             return try alternatives.map { SystemMemberState(try $0._systemStep().member) }
         }

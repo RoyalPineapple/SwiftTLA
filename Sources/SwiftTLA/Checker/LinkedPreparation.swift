@@ -31,7 +31,7 @@ package struct LinkedPreparation: Sendable {
     }
 
     /// Lanes run on dispatch threads, which see neither the caller's task locals nor its cancellation. Each lane
-    /// runs with the caller's pools and enclosing links, and asks the caller's task whether it is cancelled before it
+    /// runs with the caller's ID pools, and asks the caller's task whether it is cancelled before it
     /// starts a job. The caller only waits, so that task outlives every lane. A wave started on a lane has no task of
     /// its own and asks the task its lane asks.
     func map<Input: Sendable, Output: Sendable>(
@@ -46,7 +46,6 @@ package struct LinkedPreparation: Sendable {
             }
         }
         let pools = MemberIDPools.current
-        let enclosing = SystemLinkReference.enclosing
         let inherited = LaneCancellation.caller
         let initial = Jobs<Output>(results: Array(repeating: nil, count: inputs.count))
         #if canImport(os)
@@ -57,17 +56,15 @@ package struct LinkedPreparation: Sendable {
         @Sendable func run(until cancelled: @escaping @Sendable () -> Bool) {
             LaneCancellation.$caller.withValue(cancelled) {
                 MemberIDPools.$current.withValue(pools) {
-                    SystemLinkReference.$enclosing.withValue(enclosing) {
-                        while let index = jobs.withLock({ state -> Int? in
-                            guard !state.cancelled, !cancelled(), state.next < inputs.count else { return nil }
-                            defer { state.next += 1 }
-                            return state.next
-                        }) {
-                            let result = Result { try work(inputs[index]) }
-                            jobs.withLock { state in
-                                state.results[index] = result
-                                if case .failure(let error) = result, error is CancellationError { state.cancelled = true }
-                            }
+                    while let index = jobs.withLock({ state -> Int? in
+                        guard !state.cancelled, !cancelled(), state.next < inputs.count else { return nil }
+                        defer { state.next += 1 }
+                        return state.next
+                    }) {
+                        let result = Result { try work(inputs[index]) }
+                        jobs.withLock { state in
+                            state.results[index] = result
+                            if case .failure(let error) = result, error is CancellationError { state.cancelled = true }
                         }
                     }
                 }

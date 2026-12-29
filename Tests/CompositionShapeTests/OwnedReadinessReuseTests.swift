@@ -8,7 +8,7 @@ struct OwnedReadinessReuseTests {
     private func start(failAt: Int = 2, excluded: Bool = false) throws -> Machine {
         var tree = ReadinessTree()
         tree.arm(failAt: failAt)
-        return try Machine._ownedProjection(CountedTree(tree: tree, excluded: excluded))
+        return try Machine._ownedProjection(CountedTree(tree: tree, excluded: excluded), binding: .root)
     }
 
     private func binding(_ index: Int) -> RecordedChoice {
