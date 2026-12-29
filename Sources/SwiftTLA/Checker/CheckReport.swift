@@ -353,21 +353,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         /// A selected requirement has no established verdict and none is known to have failed.
         case undetermined
 
-        fileprivate mutating func record(_ observed: ValidationExpectation?, expecting expected: ValidationExpectation) {
-            let previous: CheckVerdict.Summary = switch self {
-            case .noRequirements: .noRequirements
-            case .metWithinScope: .metWithinScope
-            case .undetermined: .undetermined
-            case .failed: .failed
-            }
-            self = switch CheckVerdict.updateSummary(previous, observed: .init(observed), expecting: .init(expected)) {
-            case .noRequirements: .noRequirements
-            case .metWithinScope: .metWithinScope
-            case .undetermined: .undetermined
-            case .failed: .failed
-            }
-        }
-
         fileprivate var label: String {
             switch self {
             case .noRequirements: "NONE"
@@ -659,7 +644,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         var goalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
-        var summary = SelectionSummary.noRequirements
+        var summary = CheckVerdict.Summary.noRequirements
         var propertyResults: [Machine.Property: SelectionResult] = [:]
         let deadlockIntent = requirements.deadlock == .violated ? " · expected deadlock" : " · expected no deadlock"
         let deadlockVerdict: ValidationExpectation?
@@ -668,10 +653,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                           refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
             let explicitExpectation = requirements.properties[property]
             let isGoal = selectedGoals.contains(property)
-            let expected = CheckVerdict.expectedObservation(goal: isGoal, explicit: .init(explicitExpectation)).validationExpectation
-            propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason,
+            let expected = CheckVerdict.expectedObservation(goal: isGoal, explicit: .init(explicitExpectation))
+            propertyResults[property] = .init(observed: observed, expected: expected.validationExpectation, temporalReason: temporalReason,
                 refinementUnavailableReason: refinementUnavailableReason)
-            if let expected { summary.record(observed, expecting: expected) }
+            if expected != .undetermined {
+                summary = CheckVerdict.updateSummary(summary, observed: .init(observed), expecting: expected)
+            }
             let intent = switch (isGoal, explicitExpectation) {
             case (true, .some(.satisfied)): " · expected reachable"
             case (true, .some(.violated)): " · expected unreachable"
@@ -834,7 +821,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         if checking.checkDeadlock {
             let expected = requirements.deadlock ?? .satisfied
             deadlockResult = .init(observed: deadlockVerdict, expected: expected)
-            summary.record(deadlockVerdict, expecting: expected)
+            summary = CheckVerdict.updateSummary(summary, observed: .init(deadlockVerdict), expecting: .init(expected))
             if deadlockVerdict == .satisfied { lines.append("Deadlock  ABSENT" + deadlockIntent) }
             if deadlockVerdict == nil { lines.append("Deadlock  UNDETERMINED" + deadlockIntent) }
         } else {
@@ -911,11 +898,17 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             deadlock: deadlockResult, publicActions: publicActions)
         if !omittedChecks.isEmpty { lines.append("Checks omitted · " + omittedChecks.joined(separator: ", ")) }
         for action in publicActions {
-            summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
+            summary = CheckVerdict.updateSummary(summary, observed: action.verdict == .passed ? .satisfied : .violated,
+                                                 expecting: .satisfied)
             lines.append("\(action.name)  \(action.verdict) · \(action.detail)")
         }
-        selectionSummary = summary
-        lines.append("Selected requirements · \(summary.label)")
+        selectionSummary = switch summary {
+        case .noRequirements: .noRequirements
+        case .metWithinScope: .metWithinScope
+        case .undetermined: .undetermined
+        case .failed: .failed
+        }
+        lines.append("Selected requirements · \(selectionSummary.label)")
         self.propertyResults = propertyResults
         self.goals = goals
         self.goalReceipts = goalReceipts
