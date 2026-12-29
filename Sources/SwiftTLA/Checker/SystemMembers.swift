@@ -1130,6 +1130,14 @@ enum SystemBoxEvent: Sendable {
 
 typealias SystemBoxVisitor = (SystemBoxEvent) throws -> Void
 
+extension MachineStep {
+    /// Local discovery and collection expose the same ordered batch to the holder.
+    var memberRequests: [TransitionEffectObservation] {
+        guard let reply else { return outputs }
+        return outputs + [reply]
+    }
+}
+
 /// Consume effects at the holder boundary once. An answer follows all emissions from the same binding.
 extension MachineStep where M: SystemMemberMachine {
     func boxResult(_ box: Int, unbinding bind: (@Sendable (inout M, ServiceCalls?) throws -> Void)?,
@@ -1141,9 +1149,7 @@ extension MachineStep where M: SystemMemberMachine {
     }
 
     func memberResult() throws -> (member: M, requests: [TransitionEffectObservation]) {
-        var requests = outputs
-        if let reply { requests.append(reply) }
-        return (try successor._systemStep().member, requests)
+        (try successor._systemStep().member, memberRequests)
     }
 }
 

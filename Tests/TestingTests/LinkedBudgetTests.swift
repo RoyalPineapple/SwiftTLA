@@ -37,6 +37,47 @@ struct LinkedBudgetTests {
         #expect(restored.discoveryStates == 0)
     }
 
+    @Test("An owner’s captured input retains its directed reply when independently rebound as a member")
+    func capturedOwnerReply() throws {
+        typealias Machine = OrderedPosts.Interleaving
+        let request = CheckRequest<Machine>("OrderedPosts", checking: [], deadlock: nil)
+        let starts = try Machine.initialMachines()
+        let limit = defaultCheckStateLimit
+        let preparation = LinkedCapture<Machine>.prepare(request, initial: starts, maximumStates: limit, plan: try LinkedSearch())
+        guard case .capture(let observer) = preparation else {
+            Issue.record("Expected an open graph for OrderedPosts: \(preparation)")
+            return
+        }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ReductionStorage(root: directory)
+        let collect = CheckerRun.recordingSearch(observer, initial: starts, maximumStates: limit)
+        var moves: [Machine.Action] = []
+        _ = try collect(request.checking, false, false, [], true) { item in
+            if case .edge(_, let action, _) = item.event { moves.append(action) }
+        }
+        #expect(moves.count == 9 && moves.filter { $0 == .post }.count == 2)
+        let capture = try #require(try observer.publish(storage: storage))
+        #expect(capture.operations == ["post"])
+        // The reduction compares distinct labelled results. Both physical
+        // post arms put the same messages in each FIFO and return true.
+        #expect(capture.states == 7 && capture.edges == 8)
+
+        // Rebinding checks both actual replies against the stored output batch.
+        let route = SystemLink(role: "owner", producers: [], receives: true, handler: nil,
+                               dropped: [], capacity: 1, returns: true, operations: ["post"])
+        let node = LinkedNode(path: "owner", index: 0, starts: starts.map { SystemMemberState($0) },
+                              route: route, copies: false, bounds: [:], selection: [], children: [], reason: nil) { state, _ in
+            let machine = try state.machine(as: Machine.self)
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle,
+                                     unfinished: try machine._hasUnfinishedProcess, queues: machine.snapshot.queues.map(\.pending))
+        }
+        let rebind = try LinkedSearch([node], limit: limit, storage: storage)
+        let result = try #require(rebind.roles.first?.reduction)
+        #expect(result.loaded && result.handle == capture.handle && result.behavior == capture.behavior)
+        #expect(rebind.discoveryStates == 0)
+    }
+
     @Test("The linked plan identifies concrete redirects with or without parent recording")
     func captureDoesNotDetermineRedirects() throws {
         typealias Machine = WideBudgetOwner.Interleaving

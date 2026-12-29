@@ -15,10 +15,9 @@ package final class LinkedCapture<Machine: StateMachine> {
     private var current: Int?
     private var row: LinkedGraph.Row?
     private let children: LinkedSearch
-    private let system: Bool
     private var source: Machine?
     private var actions: [FormalActionCall: Machine.Action] = [:]
-    private var attempted: Set<Machine.Action> = []
+    private var attempted: [Machine.Action: FormalActionCall?] = [:]
     private let properties = Array(Machine.Property.allCases)
     private var claims: [Int: (failed: Set<Int>, reached: Set<Int>)] = [:]
     private let input: (Machine.Action) throws -> FormalActionCall?
@@ -45,7 +44,7 @@ package final class LinkedCapture<Machine: StateMachine> {
 
     private init<M: SystemMemberMachine>(_ first: M, initial: [Machine], selection: Set<Int>, plan: LinkedSearch, limit: Int) throws {
         self.limit = limit
-        system = first is any LinkedProvider
+        let system = first is any LinkedProvider
         children = plan
         names = Set(M._inputNames.values)
         guard system || !names.isEmpty else { throw Refusal(reason: nil) }
@@ -159,9 +158,11 @@ package final class LinkedCapture<Machine: StateMachine> {
     /// Count a binding once even when later choices are refused. Room may
     /// reject it before the first physical attempt reaches the operation.
     func offered(_ action: Machine.Action) {
-        guard valid, row != nil, attempted.insert(action).inserted else { return }
+        guard valid, row != nil, attempted[action] == nil else { return }
         do {
-            guard let call = try input(action) else { return }
+            let offered = try input(action)
+            attempted.updateValue(offered, forKey: action)
+            guard let call = offered else { return }
             if let prior = actions[call], prior != action { throw LinkedPlanError.invalid }
             guard names.contains(call.name) else { throw LinkedPlanError.invalid }
             actions[call] = action
@@ -177,32 +178,20 @@ package final class LinkedCapture<Machine: StateMachine> {
             guard let member = successor as? any SystemMemberMachine else { throw LinkedPlanError.incomplete }
             let step = try member._systemStep()
             let move: LinkedInteraction.Move
-            var outputs = occurrence.outputs
-            if system {
-                guard let source else { throw LinkedPlanError.invalid }
-                if let number = occurrence.inside {
-                    row?.observation.idle = false
-                    move = .inside(number, try source.formalCall(for: action))
-                } else {
-                    move = try accepted(action)
-                }
+            if let number = occurrence.inside {
+                guard member is any LinkedProvider, let source else { throw LinkedPlanError.invalid }
+                row?.observation.idle = false
+                move = .inside(number, try source.formalCall(for: action))
             } else {
-                move = try accepted(action)
-                let result = occurrence.reply
-                guard try hasReply(action) == (result != nil) else { throw LinkedPlanError.invalid }
-                if let result { outputs.append(result) }
+                guard case .some(.some(let call)) = attempted[action], actions[call] == action,
+                      try hasReply(action) == (occurrence.reply != nil) else { throw LinkedPlanError.invalid }
+                row?.observation.refused.remove(call)
+                move = .input(call)
             }
             let target = try admit(SystemMemberState(step.member))
-            row?.edges.append(.init(label: .init(role: "", copy: nil, move: move, outputs: outputs), target: target))
+            let label = LinkedInteraction(role: "", copy: nil, move: move, outputs: occurrence.memberRequests)
+            row?.edges.append(.init(label: label, target: target))
         } catch { invalidate() }
-    }
-
-    private func accepted(_ action: Machine.Action) throws -> LinkedInteraction.Move {
-        guard attempted.contains(action), let call = try input(action), actions[call] == action else {
-            throw LinkedPlanError.invalid
-        }
-        row?.observation.refused.remove(call)
-        return .input(call)
     }
 
     func end(_ pending: PendingSource<Machine>) {
