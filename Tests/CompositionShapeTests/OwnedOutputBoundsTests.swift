@@ -66,7 +66,6 @@ struct OwnedOutputBoundsTests {
         top._turns { turns.append($0) }
         let finish = try #require(turns.first { T_O1_POS._linkedName($0) == "m_finish" })
         #expect(T_O1_POS._ownedAction(finish) == ._inside_m(._inside_self(.finish)))
-        #expect(T_O1_POS._holdsActions(finish))
         let missingChild = _OwnedTurn(number: finish.number, box: finish.box, turn: finish.turn)
         #expect(T_O1_POS._sends(missingChild)[0] == LinkSlots.uncountable)
         #expect(T_O1_POS._ownedAction(missingChild) == nil)

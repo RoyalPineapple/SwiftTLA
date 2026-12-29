@@ -36,8 +36,6 @@ public protocol _LinkedModel: Sendable, _TurnScheduling {
     mutating func _apply(_ input: _Input, admitted: Bool) -> Bool
     /// Whether a silent turn left every stored field, including nested members, unchanged.
     func _sameTurnState(as other: Self) -> Bool
-    /// A holding turn defers inputs and queued requests while it can change the owned state.
-    static func _holdsActions(_ turn: _Turn) -> Bool
 }
 
 extension _LinkedModel {
@@ -54,9 +52,6 @@ extension _LinkedModel {
     }
 
     public mutating func _apply(_ input: _Input) -> Bool { _apply(input, admitted: false) }
-
-    /// A model takes its actions between any of its turns unless it says otherwise.
-    @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
 
     /// The standalone roster keeps each member separate. Owned holders supply
     /// their site width as part of the same walk that binds their turns.

@@ -59,7 +59,6 @@ struct InitialValueTests {
         var root = roots[0]
         let turns = root._turnList
         try #require(turns.count == 3)
-        #expect(turns.allSatisfy(ReadOnlyStore._holdsActions))
         for turn in turns {
             let action = try #require(ReadOnlyStore._ownedAction(turn))
             let accepted = root._apply(action)

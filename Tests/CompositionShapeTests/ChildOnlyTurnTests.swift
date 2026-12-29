@@ -27,19 +27,22 @@ struct ChildOnlyTurnTests {
         #expect(live.structuralIdentity == raw.structuralIdentity)
     }
 
-    @Test func theRequestWaitsForTheOnlyMovingTurn() throws {
+    @Test func theInputAndTheChildWriteAreBothAvailable() throws {
         let machine = try ChildOnlyRoom.Interleaving.makeMachine()
         let start = try machine._liveState
-        let turns = start._turnList.filter(ChildOnlyRoom._holdsActions)
+        let turns = start._turnList
         try #require(turns.count == 2)
         let quiet = try _ModelRun(model: start).isQuiet(turns)
         #expect(!quiet)
         #expect(!start.worker.lamp.on)
-        #expect(try !machine.isEnabled(.accept))
+        #expect(try machine.isEnabled(.accept))
 
         let row = try machine.steps()
-        #expect(row.map(\.action) == [._inside_worker(._inside_self(.tick))])
-        let next = try #require(row.first?.machine)
+        #expect(row.map(\.action) == [.accept, ._inside_worker(._inside_self(.tick))])
+        let input = try #require(row.first?.machine)
+        let accepted = try input._liveState
+        #expect(accepted.accepted && !accepted.worker.lamp.on)
+        let next = try #require(row.last?.machine)
         let after = try next._liveState
         #expect(after.worker.lamp.on)
         #expect(!after.accepted)
@@ -52,7 +55,7 @@ struct ChildOnlyTurnTests {
         #expect(selected.structuralIdentity == after.structuralIdentity)
     }
 
-    @Test func childWriteGetsItsOwnCommitBeforeTheInput() throws {
+    @Test func childWriteGetsItsOwnCommitAfterTheInput() throws {
         var machine = try ChildOnlyRoom.Interleaving.makeMachine()
         var committed = 0
         var trace: [[Bool]] = []
@@ -61,13 +64,15 @@ struct ChildOnlyTurnTests {
             trace.append([model.worker.lamp.on, model.accepted])
         }
         #expect(committed == 2)
-        #expect(trace == [[true, false], [true, true]])
+        #expect(trace == [[false, true], [true, true]])
     }
 
     @Test func actorLabelsOnlyTheSecondCommitAsInput() async throws {
         let start = try ChildOnlyRoom.Interleaving.makeMachine()
         let log = StepLog<ChildOnlyRoom.Interleaving>()
         let actor = try await MachineActor(machine: start, observing: { log.append($0) }, handler: nil)
+        // Actor construction settles the existing model before any send.
+        #expect(log.all.count == 1)
         try await actor.send(.accept)
         let steps = log.all
         try #require(steps.count == 2)
