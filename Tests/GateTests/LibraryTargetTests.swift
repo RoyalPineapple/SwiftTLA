@@ -181,6 +181,47 @@ extension LibraryTargetTests {
             "A": [("A.swift", entry)], "B": [("B.swift", entry)]
         ])
         #expect(result.models.isEmpty)
+        #expect(result.importedLeaves.isEmpty)
         #expect(result.diagnostics.contains { $0.message.contains("Entry") })
+    }
+}
+
+extension LibraryTargetTests {
+    @Test func nativeLeafDependenciesFollowBoundUses() throws {
+        let input = """
+            import Palette
+            import Operations
+            @TLAModel struct Number {
+                private(set) var value = 1
+                @Action mutating func next() { value = Math.twice(value) }
+            }
+            @TLAModel struct Lamp {
+                private(set) var color: Color = .red
+                @Process private static func run() async throws { try await go() }
+                @Step private mutating func go() { color = .green }
+            }
+            @TLAModel struct Local {
+                enum Color: String { case red = "local" }
+                private(set) var color: Color = .red
+                @Action mutating func reset() { color = .red }
+            }
+            @TLAModel struct Unrelated {
+                private(set) var value = 1
+                @Action mutating func reset() { value = 0 }
+            }
+            """
+        let palette = #"@TLAShared enum Color: String { case red = "R", green = "G" }"#
+        let math = "@TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }"
+        let result = Gate.check(sources: [("Models.swift", input)], libraries: [
+            "Palette": [("Color.swift", palette)], "Operations": [("Math.swift", math)]
+        ])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        #expect(result.models.map(\.name.swift) == ["Number", "Lamp", "Local", "Unrelated"])
+        let leaves = result.importedLeaves
+        try #require(leaves.map(\.record.name) == ["Number", "Lamp"])
+        #expect(leaves.map(\.modules) == [["Operations"], ["Palette"]])
+        #expect(leaves[0].owner.authoredInputs?.map(\.name.swift) == ["next"])
+        #expect(leaves[0].owner.model?.helpers.map(\.name.swift) == ["Math.twice"])
+        #expect(leaves[1].owner.processes.count == 1)
     }
 }
