@@ -216,7 +216,7 @@ extension SwiftEmitter {
             let tentative = isolated ? "var _candidate = _model\n" : ""
             let commit = isolated ? "_model = _candidate\n" : ""
             let step = try checkedTurn(turn, process: place.process, binding: binding, here: location,
-                on: target, storage: storage, kept: &writes)
+                on: target, storage: storage, services: "_services", kept: &writes)
             let save = fields.compactMap { field in
                 writes[field.variable].map { "\(target).\(field.property) = \($0)" }
             }.joined(separator: "\n")
