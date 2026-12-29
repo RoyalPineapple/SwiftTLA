@@ -53,7 +53,7 @@ struct PublicActionExpectationTests {
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
                                                   from: start, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
         let observed = expectation._check(make: { try Model.makeMachine($0) }, send: { machine, action in
-            do { try machine.step(action) } catch {
+            do { try machine._step(action) } catch {
                 machine = advanced
                 throw error
             }
@@ -164,10 +164,8 @@ struct PublicActionExpectationTests {
         typealias Model = StandardFoldLibraryModel
         typealias Expectation = PublicActionExpectation<Model, Model.Action>
         let machine = try Model.makeMachine()
-        var empty = machine
-        empty.total = 5
-        var folded = machine
-        folded.total = -35
+        let empty = Model(elements: machine.elements, total: 5)
+        let folded = Model(elements: machine.elements, total: -35)
         let expectations: [Expectation] = [
             .init("first-mapping", sending: .overflow, from: machine,
                 toFailWith: .integerOverflow(.addition, operands: [.max, 3])),
@@ -275,12 +273,15 @@ struct PublicActionExpectationTests {
 
     private func configuredOverflowRows(in work: URL) throws -> [(key: String, check: RenderedPublicActionCheck)] {
         typealias Machine = ConfiguredOverflowAccumulator
-        let overflow = Machine.Expect("overflow", sending: .add, from: .init(value: Int.max),
-            toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
-        let reversed = Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
-            toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-        let scenarios = [(1, [overflow]), (2, [overflow, reversed])].map { increment, expectations in
-            let configuration = ConfiguredOverflowAccumulator.Configuration(increment: increment)
+        let scenarios = [1, 2].map { increment in
+            let configuration = Machine.Configuration(increment: increment)
+            let start = Machine(increment: increment, value: Int.max)
+            var expectations = [Machine.Expect("overflow", sending: .add, from: start,
+                toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))]
+            if increment == 2 {
+                expectations.append(.init("reversed", sending: .add, from: start,
+                    toFailWith: .integerOverflow(.addition, operands: [2, Int.max])))
+            }
             return CheckRequest<Machine>(increment == 1 ? "one" : "two", configuration: configuration, checking: [],
                 interactions: .init(expectations, configuration: configuration))
         }
@@ -383,21 +384,22 @@ struct PublicActionExpectationTests {
         let client = try runExternalGeneratedConsumer(camera + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let recordBeforeReady = CameraWorkflow.Expect("recordBeforeReady", sending: .record, from: .init(), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
+                let recordBeforeReady = CameraWorkflow.Expect("recordBeforeReady", sending: .record, from: .init(attemptLimit: 2, mediaLimit: 2), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
                 let results = CameraWorkflow.Expect._checkAll([recordBeforeReady]) {
                     try CameraWorkflow.makeMachine($0, configuration: .init(attemptLimit: 2, mediaLimit: 2))
                 }
                 precondition(results.map(\.verdict) == [.passed])
-                let valid = CameraWorkflow.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
-                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
-                var live = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+                let start = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+                let valid = CameraWorkflow.Expect("record", sending: .record, from: start, toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
+                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: start, toFailWith: .ambiguousAction)
+                var live = start
                 try live.step(.start)
                 try live.step(.ready)
                 var calls = 0
                 func observe(_ expectation: CameraWorkflow.Expect, changeAfterRejection: Bool) -> PublicActionResult {
                     expectation._check(make: { try CameraWorkflow.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
                         calls += 1
-                        do { try machine.step(action) } catch {
+                        do { try machine._step(action) } catch {
                             if changeAfterRejection { machine = live }
                             throw error
                         }
@@ -405,7 +407,7 @@ struct PublicActionExpectationTests {
                 }
                 precondition(observe(wrong, changeAfterRejection: false).verdict == .failed && calls == 1)
                 precondition(observe(valid, changeAfterRejection: true).verdict == .failed && calls == 2)
-                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: .init(phase: .live, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .invalidInitialState)
+                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: live, toFailWith: .invalidInitialState)
                 precondition(observe(invalid, changeAfterRejection: false).verdict == .invalidStart && calls == 2)
             }
         }
