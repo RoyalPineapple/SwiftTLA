@@ -171,7 +171,7 @@ struct FairLoopSearchTests {
                     } else {
                         #expect(copies.isEmpty)
                         #expect(held._said.isEmpty)
-                        #expect(held._linkedKey == source._linkedKey)
+                        #expect(_ownedIdentity(held) == _ownedIdentity(source))
                     }
                     if next == nil { next = copies.first?.machine }
                 }

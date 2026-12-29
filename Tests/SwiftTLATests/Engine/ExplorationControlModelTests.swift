@@ -78,7 +78,7 @@ struct ExplorationControlModelTests {
 }
 
 private extension SwiftTLAEngineModels.ExplorationControl {
-    func replacing(phase phaseValue: Phase? = nil, outcome outcomeValue: ExplorationOutcome? = nil,
+    func replacing(phase phaseValue: Phase? = nil, outcome outcomeValue: SwiftTLAEngineModels.ExplorationOutcome? = nil,
         discovered discoveredValue: Int? = nil, head headValue: Int? = nil,
         layerStart layerStartValue: Int? = nil, layerEnd layerEndValue: Int? = nil) -> Self {
         Self(budget: budget, phase: phaseValue ?? phase, outcome: outcomeValue ?? outcome,
