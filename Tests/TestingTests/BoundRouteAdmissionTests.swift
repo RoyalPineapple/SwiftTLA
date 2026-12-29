@@ -157,8 +157,10 @@ struct BoundRouteAdmissionTests {
         #expect(waiting.queues.map(\.pending.count) == [1, 0])
         let assertions = _AuthoredAssertions(sites: [])
         try _checkingAssertions(assertions) {
-            #expect(try !machine.isEnabled(.post(id: first)))
-            #expect(try machine._liveInputOutcomes(.post(id: first)).isEmpty)
+            let enabled = try machine.isEnabled(.post(id: first))
+            let outcomes = try machine._liveInputOutcomes(.post(id: first))
+            #expect(!enabled)
+            #expect(outcomes.isEmpty)
         }
         #expect(machine.snapshot == waiting)
         func reachesAssertion(_ id: MemberID<RoomSink>) throws {
