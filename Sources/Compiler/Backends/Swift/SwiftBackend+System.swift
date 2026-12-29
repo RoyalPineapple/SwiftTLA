@@ -791,8 +791,8 @@ extension SwiftBackend {
                 }
                 try addWire(wire, delivery) { box in
                     """
-                    SwiftTLA.SystemWire(from: \(box), \(member.typeName)._checkerSubject,
-                        receiver: \(member.typeName).self, reply: \(member.typeName)._stepResponse,
+                    SwiftTLA.SystemWire(from: \(box), receiver: \(member.typeName).self,
+                        reply: \(member.typeName)._stepResponse,
                         method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                         handler: { _model, _output in
                             try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))

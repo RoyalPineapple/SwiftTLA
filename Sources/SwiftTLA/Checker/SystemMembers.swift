@@ -1933,14 +1933,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     /// The wire from every output of the member at `sender` to the model's `@Outputs` method: `handler` runs the
     /// method on the whole model with the output as the member's typed `Output`, inside the same authored turn.
-    public init<Sender: SystemMemberMachine & LiveMachine, M: Model>(
-        from sender: Int, _: Sender.Type, receiver: M.Type,
+    public init<M: Model>(
+        from sender: Int, receiver: M.Type,
         reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?,
         method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, M.Output) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,
         outputPort: Int
-    ) where Sender.SystemModel == M {
+    ) {
         self.sender = sender
         handlerName = method
         self.outputPort = outputPort
