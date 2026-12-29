@@ -215,12 +215,17 @@ extension SwiftEmitter {
         receiving || turn.captures.isEmpty && (turn.call != nil || turn.resultKind == .unit)
     }
 
+    private func localTurnName(_ turn: SwiftTLACheckedModel.Model.Process.Plan.Turn) -> String {
+        let name = Name.unescaped(turn.name)
+        return model.surface.targetBinding && !turn.isImplicit ? Gate.Record.stepAccess(name) : name
+    }
+
     /// The author's method of turn `place`, called on `$0` with the turn's arguments.
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?, result: String) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
         let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
-        let step = "$0.`\(Name.unescaped(turn.name))`(\(arguments))"
+        let step = "$0.`\(localTurnName(turn))`(\(arguments))"
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
 
@@ -276,7 +281,7 @@ extension SwiftEmitter {
         var invoke = ""
         if !receiving {
             let arguments = try turnArguments(call, slots: slots, binding: binding, services: services, read: initial)
-            invoke = "\(receiver).`\(call.name)`(\(arguments))"
+            invoke = "\(receiver).`\(localTurnName(call))`(\(arguments))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty

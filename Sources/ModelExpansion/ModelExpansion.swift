@@ -7,6 +7,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.InPlaceStepSyntax
 import struct SwiftTLACheckedModel.Model
 import enum SwiftTLACheckedModel.Stmt
 
@@ -215,7 +216,30 @@ extension ModelExpansion {
         if system == nil, let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
            let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
             let storage = try modelInitializers(model, system: nil, projectsState: true, executable: true, targetBinding: true)
-            return storage + checkingMembers(of: model, header: header, checked: nil, in: context)
+            var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
+                + bindingAccess(in: model, header: header, withinModule: true)
+            if let output = header.output {
+                let requests = output.name + "Requests"
+                access.append("var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
+                access.append("var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?")
+                access.append("""
+                    private var outputs: \(raw: requests)._ModelBinding {
+                        get { _swiftTLAOutputs }
+                        _modify { yield &_swiftTLAOutputs }
+                    }
+                    """)
+            }
+            for position in Gate.NativeStorage(model, checked: checked).positions {
+                let initial = position.family == nil ? "Self._swiftTLAEntry" + position.suffix : "[:]"
+                access.append("var \(raw: position.storage): \(raw: position.storedType) = \(raw: initial)")
+            }
+            let fields = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting }
+            let buffers = InPlaceStepSyntax.emptyValues(of: fields.map(\.member))
+            if !buffers.isEmpty {
+                let clear = fields.compactMap { field in buffers[field.name].map { "self.\(field.identifier.text) = \($0)" } }
+                access.append("mutating func _swiftTLAReleaseBuffers() { \(raw: clear.joined(separator: "\n")) }")
+            }
+            return access + checkingMembers(of: model, header: header, checked: nil, in: context)
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
             separateSurface: separateSurface, in: context)
@@ -276,8 +300,11 @@ extension ModelExpansion {
 
     /// Keep the call in the private method's lexical scope. Only the client's
     /// generated binding imports this SPI and owns the process plan.
-    private static func bindingAccess(in model: StructDeclSyntax, header: Gate.ModelHeader) -> [DeclSyntax] {
-        guard model.modifiers.contains(where: { $0.name.text == "public" }) else { return [] }
+    private static func bindingAccess(
+        in model: StructDeclSyntax, header: Gate.ModelHeader, withinModule: Bool = false
+    ) -> [DeclSyntax] {
+        guard withinModule || model.modifiers.contains(where: { $0.name.text == "public" }) else { return [] }
+        let visibility = withinModule ? "" : "@_spi(SwiftTLABinding) public "
         var access = header.steps(in: model).map { method -> DeclSyntax in
             let arguments = method.signature.parameterClause.parameters.map { parameter in
                 let label = parameter.firstName.text == "_" ? "" : parameter.firstName.text + ": "
@@ -286,11 +313,12 @@ extension ModelExpansion {
             let attempt = method.signature.effectSpecifiers?.throwsClause == nil ? "" : "try "
             let name = Gate.Record.stepAccess(method.name.sourceIdentifierName)
             return """
-                @_spi(SwiftTLABinding) public mutating func \(raw: name)\(method.signature.trimmed) {
+                \(raw: visibility)mutating func \(raw: name)\(method.signature.trimmed) {
                     \(raw: attempt)self.\(method.name.trimmed)(\(raw: arguments))
                 }
                 """
         }
+        if withinModule { return access }
         // Selection and the role path belong to the checked client. The
         // declaring module only grants it access to the original getter.
         for (index, item) in model.memberBlock.members.enumerated() {
@@ -468,8 +496,17 @@ extension ModelExpansion {
                 return []
             }
         }
-        return try compiledMembers(declaration: declaration, separateSurface: separateSurface, checked: checked,
-            in: context) { compiled in
+        return try leafMembers(of: declaration, checked: checked, separateSurface: separateSurface,
+                               targetBinding: false, in: context)
+    }
+
+    static func leafMembers(
+        of declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
+        separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)? = nil,
+        targetBinding: Bool, in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        try compiledMembers(declaration: declaration, separateSurface: separateSurface, checked: checked,
+                            targetBinding: targetBinding, in: context) { compiled in
             let linked = try checked.flatMap {
                 try singleLinkedMembers(of: declaration, checked: $0, compiled: compiled)
             }
@@ -580,16 +617,6 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
-    static func boundMembers(
-        of model: StructDeclSyntax, checked: Gate.DeclarationResult, in context: some MacroExpansionContext
-    ) throws -> [DeclSyntax] {
-        try compiledMembers(declaration: model, separateSurface: nil, checked: checked, targetBinding: true,
-                            in: context) { compiled in
-            let linked = try singleLinkedMembers(of: model, checked: checked, compiled: compiled)
-            return try SwiftBackend.members(for: compiled) + (linked ?? []).map { DeclSyntax(stringLiteral: $0) }
-        }
-    }
-
     private static func compiledMembers(
         declaration: some DeclGroupSyntax, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
         system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
@@ -600,8 +627,25 @@ extension ModelExpansion {
             let ownPart = system?.own != nil
             let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(declaration, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
-                invariantLocation: { location(from: $0, through: $0, in: context) }, own: system?.own, checked: checked)
+                invariantLocation: { location(from: $0, through: $0, in: context) }, own: system?.own, checked: checked, targetBinding: targetBinding)
             var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
+            if targetBinding {
+                surface.removeAll { item in
+                    if let variable = item.as(VariableDeclSyntax.self) {
+                        return variable.bindings.first?.accessorBlock == nil
+                            || variable.bindings.first?.pattern.trimmedDescription == "outputs"
+                    }
+                    return item.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
+                }
+                guard let checked, let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+                let positions = Gate.NativeStorage(model, checked: checked).positions
+                guard positions.count == checked.processes.count else { throw ModelMacroError.invalidHost }
+                for (position, process) in zip(positions, checked.processes) where position.family == nil {
+                    guard let plan = process.plan else { throw ModelMacroError.invalidHost }
+                    let name = plan.entry.map { process.positions.cases[$0].name } ?? "finished"
+                    surface.append("static var _swiftTLAEntry\(raw: position.suffix): \(raw: position.type) { .\(raw: name) }")
+                }
+            }
             if let separateSurface {
                 separateSurface(surface, system?.own?.storage)
                 surface = []

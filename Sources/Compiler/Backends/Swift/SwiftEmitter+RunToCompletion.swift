@@ -304,14 +304,12 @@ extension SwiftEmitter {
         func picking(_ statement: String, _ step: InPlaceTurn) -> String {
             step.picks ? "try SwiftTLA._pickingChoices { \(statement) }" : statement
         }
-        guard let authored = model.surface.authoredStruct else { return [] }
+        guard model.surface.authoredStruct != nil else { return [] }
         let load = "_model = self"
         let hidden = stateMemberNames[plan.counter] == nil
         let position = try hidden ? stateValue(plan.counter, prefix: "self.") : ""
         let store = "self = " + bindingControls("_model", hidden ? ", \(variable(plan.counter)): _at" : "")
-        let release = model.api.variables.compactMap { field in
-            authored.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)" }
-        }.joined(separator: "\n")
+        let release = String(releaseBuffers.dropLast())
         var usesSend = false
         var cases: [String] = []
         for location in plan.locations {

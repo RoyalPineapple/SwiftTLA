@@ -44,13 +44,13 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil
+        own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
     ) throws -> (model: MacroCompilation, authored: StructModelSyntax, declarations: [DeclSyntax]) {
         // The layout and the checked facts are a pair. A view with its member calls
         // blanked out must never acquire facts by being checked as an independent leaf.
         guard let input = own?.view ?? declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let read = try verifiedModel(input, linked: LinkedDeclarations(linked), armLocation: armLocation,
-            invariantLocation: invariantLocation, ownPart: own != nil, checked: own?.storage ?? checked)
+            invariantLocation: invariantLocation, ownPart: own != nil, checked: own?.storage ?? checked, targetBinding: targetBinding)
         return (read.model, read.source.authored, read.source.declarations)
     }
 
@@ -153,7 +153,7 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil
+        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
     ) throws -> (model: MacroCompilation, source: ParsedModel, specification: LoweredModule) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
@@ -198,11 +198,12 @@ package enum ModelSourceCompiler {
             }
             let resolver = read.sourceTypeResolver
             let program = try Pipeline.typedIR(compilation, types: resolver)
-            return (try MacroCompilation(program: program,
-                surface: surface(of: read, declaration: normalized, resolver: resolver, checked: checked,
+            var generated = surface(of: read, declaration: normalized, resolver: resolver, checked: checked,
                                  locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
                                      locate: armLocation),
-                                 assertions: assertionLocations(checked.processes, in: model, locate: armLocation))), read, compilation)
+                                 assertions: assertionLocations(checked.processes, in: model, locate: armLocation))
+            generated.targetBinding = targetBinding
+            return (try MacroCompilation(program: program, surface: generated), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)

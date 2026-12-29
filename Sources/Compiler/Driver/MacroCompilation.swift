@@ -35,6 +35,8 @@ package struct GeneratedSurface: Sendable {
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
+    /// A separately emitted operation has to call through the declaring type for private access.
+    package var targetBinding = false
     package var emitsValueStep = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]

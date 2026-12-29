@@ -378,6 +378,16 @@ extension SwiftEmitter {
             """
     }
 
+    var releaseBuffers: String {
+        if model.surface.targetBinding {
+            return model.surface.authoredStruct?.emptyValues.isEmpty == false ? "_swiftTLAReleaseBuffers()\n" : ""
+        }
+        // A live run owns the collection buffers until it stores the result.
+        return model.api.variables.compactMap { field in
+            model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)\n" }
+        }.joined()
+    }
+
     func heldSource(capturesOutputs: Bool, turns: Int) throws -> String {
         let flag = nativeBoolType
         let type = model.typeName
@@ -396,10 +406,7 @@ extension SwiftEmitter {
                 } == true
                 """
         }
-        // A live run owns the collection buffers until it stores the result.
-        let release = model.api.variables.compactMap { field in
-            model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)\n" }
-        }.joined()
+        let release = releaseBuffers
         // The authored value keeps its process positions and suspended frames.
         // Capture the effects only on a commit, never on a refusal.
         let project = capturesOutputs || startsOwnedFamilies

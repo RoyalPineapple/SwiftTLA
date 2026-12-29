@@ -179,13 +179,16 @@ extension MacroExpansionHost {
             }
             let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: leaf.file)])
             let members = try withEngineDeclarations(declarations[leaf.modules]) {
-                try ModelMacro.Expansion.boundMembers(of: model, checked: leaf.owner, in: context)
+                try ModelMacro.Expansion.leafMembers(of: model, checked: leaf.owner, targetBinding: true, in: context)
             }
             if let error = context.diagnostics.first {
                 throw SourceParseDiagnostic(message: error.message, source: error.node)
             }
-            let conforms = ModelSourceCompiler.supportsValueStep(model, checked: leaf.owner)
-                ? ": SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA.Model" : ""
+            let emitsStep = ModelSourceCompiler.supportsValueStep(model, checked: leaf.owner)
+            let conforms = emitsStep ? ": SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA.Model" : ""
+            if emitsStep, leaf.owner.header?.output == nil {
+                output.append("extension \(leaf.record.name): SwiftTLA._SaysOutputs { public typealias _Outputs = SwiftTLA._SilentOutputs }")
+            }
             output.append("extension \(leaf.record.name)\(conforms) {\n"
                 + members.map(\.trimmedDescription).joined(separator: "\n") + "\n}")
         }
