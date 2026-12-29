@@ -2168,11 +2168,39 @@ struct ModelReader {
             // The held-turn descriptor numbers the holder's own box first, then its roles
             // in declaration order. The holding map itself has no iteration order.
             let hasOwnPart = !steps.isEmpty || !ownProcesses.isEmpty || !handlers.isEmpty
-            let roles = ownedHeld.sorted { $0.field.index < $1.field.index }.map { ($0.name, $0.member.effects) }
+            let ownedRoles = ownedHeld.sorted { $0.field.index < $1.field.index }.map { ($0.name, $0.member.effects) }
+            // The same layout drives generated wires and these local takes. Network
+            // sites distinguish owner turns (box 0), wires (box -1), and member
+            // positions in declaration order. Locate a carried operation by its
+            // original action index, before the enclosing owner resolves aliases.
+            var networkSites: [Int: OperationEffects.Turn]?
+            if !requirements.isEmpty || roles.contains(where: { $0.queues != nil || $0.member.effects?.network != nil }) {
+                var sites: [Int: OperationEffects.Turn] = [:]
+                for (offset, item) in wireSlots.enumerated() {
+                    sites[item.2] = .init(roles: [], boxes: [-1], number: offset + 1)
+                }
+                for (offset, site) in ownSites.joined().enumerated() {
+                    sites[site.action] = .init(roles: [], boxes: [0], number: offset + 1)
+                }
+                let positions = Dictionary(uniqueKeysWithValues: roles.enumerated().map { ($0.element.name, $0.offset + 1) })
+                func carry(_ held: Held, _ original: Int, _ action: Int) throws(Refusal) {
+                    guard let box = positions[held.name], let child = held.member.effects?.sites[original] else {
+                        throw Refusal(message: "A carried step has no checked delivery or turn site.", span: actions[action].span)
+                    }
+                    sites[action] = .init(roles: [held.name] + child.roles, boxes: [box] + child.boxes, number: child.number)
+                }
+                for (held, slots) in inheritedTakes {
+                    for (offset, slot) in slots.enumerated() { try carry(held, held.member.authored + offset, slot) }
+                }
+                for (held, process, slots) in carriedTurns {
+                    for (step, slot) in zip(process.steps, slots) { try carry(held, step, slot) }
+                }
+                networkSites = sites
+            }
             member.responses = responses
             if holding.requiredLinks.count > 1 { member.responseBodies = responseBodies }
             let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes,
-                messages: messages, roles: roles,
+                messages: messages, networkSites: networkSites, roles: ownedRoles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
             member.publicationCounts = publications

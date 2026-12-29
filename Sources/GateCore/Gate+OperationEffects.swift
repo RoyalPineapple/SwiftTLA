@@ -11,7 +11,8 @@ extension OperationEffects.Ports {
 extension OperationEffects {
     /// Select only the already bound turn site. A dictionary key or an earlier copy
     /// coming or going changes a turn's ordinal, never this path of physical roles.
-    package func turnSelector(site: String, link: String?, owned: Bool) -> String? {
+    package func turnSelector(site: String, link: String?, owned: Bool, physical: Bool = false) -> String? {
+        let turns = physical ? network ?? self.turns : self.turns
         let missing = "SwiftTLA.LinkSlots.uncountable"
         var cases: [String] = []
         let entries = turns.keys.sorted {
@@ -60,6 +61,15 @@ extension Gate.Result {
             }
             for link in destinations {
                 let field = record.demandName(module: module, operation: nil, link: link)
+                if table.hasMembers,
+                   let selection = table.turnSelector(site: "_site", link: link, owned: true, physical: true) {
+                    let routed = record.demandName(module: module, operation: "$network", link: link)
+                    declarations.append("""
+                        nonisolated func \(routed)(_ _site: SwiftTLA._OwnedTurn) -> Swift.Int {
+                            \(table.network == nil ? "return \(field)(_site)" : selection)
+                        }
+                        """)
+                }
                 for owned in [false, true] {
                     let site = owned ? "SwiftTLA._OwnedTurn" : "Swift.Int"
                     guard let selection = table.turnSelector(site: "_site", link: link, owned: owned) else { continue }

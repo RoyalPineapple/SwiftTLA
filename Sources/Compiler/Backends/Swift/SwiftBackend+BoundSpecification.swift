@@ -44,6 +44,7 @@ extension SwiftBackend {
                     public static func _ownedModel(_ state: Model) -> Model { state }
                     public static let name = \(String(reflecting: binding.alias.name))
                     public static func _sends(_: Action) -> SwiftTLA.LinkSlots { .none }
+                    public static func _sends(_: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots { .none }
                     \(settings.refinement)
                     \(try boundStarts(binding))
                     \(try boundActions(binding))

@@ -99,9 +99,14 @@ package struct OperationEffects: Sendable {
 
     package let operations: [String: Ports]
     package let turns: [Turn: Ports]
+    /// Action identity survives carrying even when the child owns a queue.
+    /// Copy IDs affect which instance runs, never its checked declaration.
+    package let sites: [Int: Turn]
+    package let network: [Turn: Ports]?
+    package let hasMembers: Bool
 
     package init?(_ model: Model, outputs: FieldID?, routes: [MessageDestination: String],
-                  messages: [[MessageDestination: Int]],
+                  messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
                   roles members: [(String, OperationEffects?)] = [], own: Bool = true, pending: [Int: String] = [:]) {
         guard messages.count == model.actions.count else { return nil }
         let empty = Dictionary(routes.values.map { ($0, 0) }, uniquingKeysWith: max)
@@ -132,6 +137,7 @@ package struct OperationEffects: Sendable {
             }
         }
         var steps: [Turn: Ports] = [:]
+        var indexed: [Int: Turn] = [:]
         var numbers: [[String]: Int] = [:]
         for process in model.processes where !process.linked {
             // A carried position uses the checked field path. The final component is the
@@ -156,9 +162,22 @@ package struct OperationEffects: Sendable {
                 numbers[roles, default: 0] += 1
                 let turn = Turn(roles: roles, boxes: boxes, number: numbers[roles, default: 0])
                 steps[turn] = rows[step]
+                indexed[step] = turn
             }
         }
         turns = steps
+        sites = networkSites ?? indexed
+        hasMembers = networkSites != nil || !members.isEmpty
+        if let networkSites {
+            var resolved: [Turn: Ports] = [:]
+            for (index, site) in networkSites {
+                guard rows.indices.contains(index), resolved[site] == nil else { return nil }
+                resolved[site] = rows[index]
+            }
+            network = resolved
+        } else {
+            network = nil
+        }
     }
 }
 

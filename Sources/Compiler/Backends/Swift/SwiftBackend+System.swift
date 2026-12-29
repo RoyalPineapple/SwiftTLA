@@ -1207,6 +1207,9 @@ extension SwiftBackend {
             public typealias Model = \(typeName)
             public static var _hasLinkedMembers: \(nativeBoolType) { Model._hasLinkedMembers }
             \(sendBoundsSource)
+            public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+                \(try capacity.turn("_site", owned: true, physical: true))
+            }
             public typealias Gateway = any \(typeName).Services
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
             \(refinementConfiguration)
@@ -1710,17 +1713,17 @@ extension SwiftBackend {
             return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))])"
         }
 
-        package func turn(_ site: String, owned: Bool) throws -> String {
+        package func turn(_ site: String, owned: Bool, physical: Bool = false) throws -> String {
             if silent { return "SwiftTLA.LinkSlots.none" }
             let values = try ([nil] + links.map(Optional.some)).map { link -> String in
                 if let effects {
-                    guard let body = effects.turnSelector(site: site, link: link, owned: owned) else {
+                    guard let body = effects.turnSelector(site: site, link: link, owned: owned, physical: physical) else {
                         throw missingDemand("a turn", link: link)
                     }
                     return "{ () -> Swift.Int in\n\(body)\n}()"
                 }
                 guard let receipt else { throw missingDemand("a turn", link: link) }
-                let name = receipt.record.demandName(module: receipt.module, operation: nil, link: link)
+                let name = receipt.record.demandName(module: receipt.module, operation: physical ? "$network" : nil, link: link)
                 return "\(name)(\(site))"
             }
             return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))])"
