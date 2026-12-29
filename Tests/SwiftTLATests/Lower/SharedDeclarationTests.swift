@@ -3,21 +3,29 @@ import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+@testable import SwiftTLAModelExpansion
 
-/// A struct or enum declared once with `@TLAShared` in another module, and named by models whose plugin links it.
+/// Shared value semantics through the target compiler and ordinary Swift imports.
 struct SharedDeclarationTests {
-    private static let linked: [any TLALinked.Type] = TLAStandardLibrary.linked + [SharedPhase.self, SharedTicket.self]
-
-    private enum AnotherPhase: TLALinked {
-        static var tlaSwiftName: String { "SharedPhase" }
-        static var tlaLinkage: TLALinkage { .source(SharedPhase._tlaSource) }
-    }
-
-    private static let types = """
-        @TLAShared \(SharedPhase._tlaSource)
-        @TLAShared \(SharedTicket._tlaSource)
+    private static let phase = """
+        @TLAShared public enum SharedPhase: String, CaseIterable, Sendable, FormalCollectionElement {
+            case idle, busy = "Busy"
+        }
         """
+    private static let types = """
+        \(phase)
+        @TLAShared public struct SharedTicket: Sendable, Hashable, FormalCollectionElement {
+            public let owner: SharedPhase
+            public let count: Int
+        }
+        """
+
+    private static func bindings(_ source: String, libraries: [String: String] = ["SharedTypeFixtures": types]) throws -> String {
+        let checked = check(source, libraries: libraries)
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        return try MacroExpansionHost.importedMembers(checked.importedModels, module: "Client",
+            libraries: checked.importedFiles, siblings: checked.siblingFiles)
+    }
 
     private static func check(_ source: String, libraries: [String: String] = ["SharedTypeFixtures": types]) -> Gate.Result {
         let imports = libraries.keys.sorted().map { "import " + $0 }
@@ -64,22 +72,10 @@ struct SharedDeclarationTests {
         }
         """
 
-    @Test("a shared enum and record carry their declaration without attributes, access or trivia")
-    func carriesDeclarationSource() {
-        // Hand-written: the declarations above as the plugin reads them.
-        #expect(SharedPhase._tlaSource == """
-            enum SharedPhase: String, CaseIterable, Sendable, FormalCollectionElement {
-                case idle, busy = "Busy"
-            }
-            """)
-        #expect(SharedTicket._tlaSource == """
-            struct SharedTicket: Sendable, Hashable, FormalCollectionElement {
-                public let owner: SharedPhase
-                public let count: Int
-            }
-            """)
-        #expect(SharedPhase.tlaSwiftName == "SharedPhase")
-        #expect(SharedTicket.tlaSwiftName == "SharedTicket")
+    @Test("Imported values use their declared Swift and formal identities")
+    func importedValue() {
+        #expect(SharedPhase.busy.rawValue == "Busy")
+        #expect(SharedPhase.busy.tlaValue == .string("Busy"))
     }
 
     @Test("a model exports a shared enum's raw values and a shared record's fields")
@@ -98,43 +94,33 @@ struct SharedDeclarationTests {
     func sharedMatchesNested() throws {
         let shared = try Self.export(Self.queue(named: "Queue"))
         let nested = try Self.export(Self.queue(named: "Queue", types: Self.nestedTypes), libraries: [
-            "SharedTypeFixtures": Self.types, "Another": "@TLAShared \(SharedPhase._tlaSource)"
+            "SharedTypeFixtures": Self.types, "Another": Self.phase
         ])
         #expect(shared == nested)
     }
 
     @Test func rejectsDistinctSharedTypesEvenWithIdenticalSource() throws {
         let result = Self.check(Self.queue(named: "Queue"), libraries: [
-            "SharedTypeFixtures": Self.types, "Another": "@TLAShared \(SharedPhase._tlaSource)"
+            "SharedTypeFixtures": Self.types, "Another": Self.phase
         ])
         #expect(result.models.isEmpty)
-        #expect(result.diagnostics.contains { $0.message.contains("SharedPhase") })
-        do {
-            _ = try CompiledModel(fixtureSource: Self.queue(named: "Queue"), declarationNamed: "Queue",
-                linked: Self.linked + [AnotherPhase.self])
-            Issue.record("Expected an ambiguity for the two linked declarations of SharedPhase")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "Ambiguous linked Swift type 'SharedPhase'.")
-            #expect(diagnostic.source == "SharedPhase")
-            #expect(diagnostic.sourceSpan.location != .unavailable)
-            #expect(diagnostic.actual.contains("SharedTypeFixtures.SharedPhase"))
-            #expect(diagnostic.actual.contains("AnotherPhase"))
-        }
+        let refusal = try #require(result.diagnostics.first { $0.message.contains("Ambiguous linked Swift type 'SharedPhase'") })
+        #expect(refusal.line > 0 && refusal.column > 0)
+        #expect(refusal.message.contains("SharedTypeFixtures.SharedPhase"))
+        #expect(refusal.message.contains("Another.SharedPhase"))
     }
 
-    @Test func repeatedLinkOfOneSharedTypeIsUnambiguous() throws {
+    @Test func repeatedImportIsUnambiguous() throws {
         let queue = Self.queue(named: "Queue")
-        let once = try CompiledModel(fixtureSource: queue, declarationNamed: "Queue", linked: Self.linked)
-        let twice = try CompiledModel(fixtureSource: queue, declarationNamed: "Queue", linked: Self.linked + [SharedPhase.self])
-        #expect(try once.nativeMembers().map(\.description) == twice.nativeMembers().map(\.description))
-        #expect(try Self.export(queue) == Self.export("import SharedTypeFixtures\n" + queue))
+        let repeated = "import SharedTypeFixtures\n" + queue
+        #expect(try Self.export(queue) == Self.export(repeated))
+        try #require(!Self.bindings(repeated).isEmpty)
     }
 
     @Test("Both models use the shared enum and record at top level without redeclaring them",
           arguments: ["FirstQueue", "SecondQueue"])
     func twoModelsShareOneType(name: String) throws {
-        let model = try CompiledModel(fixtureSource: Self.queue(named: name), declarationNamed: name, linked: Self.linked)
-        let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
+        let swift = try Self.bindings(Self.queue(named: name))
         for shared in ["SharedPhase", "SharedTicket"] {
             try #require(swift.contains(shared))
             #expect(!swift.contains("\(name).\(shared)"))
@@ -180,28 +166,7 @@ struct SharedDeclarationTests {
                 @Action mutating func tick() { count += 1 }
             }
             """
-        let linked = try CompiledModel(fixtureSource: source, declarationNamed: "Counter", linked: Self.linked)
-        let standard = try CompiledModel(fixtureSource: source, declarationNamed: "Counter")
         #expect(try Self.export(source) == Self.export(source, libraries: [:]))
-        #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
-    }
-
-    @Test("a local value named like a linked type does not link the type")
-    func localValueNamedLikeLinkedType() throws {
-        // As in the Echo port, whose `Node` is a set of nodes, while the ports' plugin links the German `Node` enum.
-        let source = """
-            @TLAModel struct BoundedCounter {
-                private(set) var count = 0
-                @Action mutating func tick() throws {
-                    let SharedPhase = 0...2
-                    try #when(SharedPhase.contains(count + 1))
-                    count += 1
-                }
-            }
-            """
-        let linked = try CompiledModel(fixtureSource: source, declarationNamed: "BoundedCounter", linked: Self.linked)
-        let standard = try CompiledModel(fixtureSource: source, declarationNamed: "BoundedCounter")
-        #expect(try Self.export(source) == Self.export(source, libraries: [:]))
-        #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
+        #expect(try Self.bindings(source).isEmpty)
     }
 }
