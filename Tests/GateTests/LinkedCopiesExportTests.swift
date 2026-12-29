@@ -120,3 +120,31 @@ extension CheckedOutputTLCTests {
         print("Semantic probe · linked-copy-capacity · TLC=19 states and 51 labeled edges with room for two")
     }
 }
+
+extension LinkedCopiesExportTests {
+    @Test("Every insertion of one copied role has the same declared start")
+    func oneDeclaredStart() throws {
+        func checked(_ start: String) -> Gate.Result {
+            Gate.check(source: """
+                @TLAModel struct ChosenReceiver {
+                    private(set) var chosen = \(start)
+                    @Action mutating func receive() { chosen += 1 }
+                }
+
+                @TLAModel struct ChosenServer {
+                    @Linked var copies: [MemberID<ChosenReceiver>: ChosenReceiver] = [:]
+                    @Action mutating func insert(_ id: MemberID<ChosenReceiver>) throws {
+                        try #when($copies[id] == nil)
+                        $copies.insert(ChosenReceiver(), forKey: id)
+                    }
+                }
+                """, file: "ChosenServer.swift", copies: ["copies": 2])
+        }
+        let fixed = checked("1")
+        #expect(fixed.diagnostics.isEmpty)
+        #expect(fixed.models.contains { $0.name.swift == "ChosenServer" })
+        let ambiguous = checked("#anyOf(1...2)")
+        #expect(ambiguous.diagnostics.map(\.message) == ["A member that starts with `#anyOf` is not exported to TLA+ yet."])
+        #expect(!ambiguous.models.contains { $0.name.swift == "ChosenServer" })
+    }
+}

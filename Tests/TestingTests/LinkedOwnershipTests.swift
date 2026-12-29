@@ -102,3 +102,15 @@ extension LinkedOwnershipTests {
         #expect(keys < states)
     }
 }
+
+extension LinkedOwnershipTests {
+    @Test("An unseen receiver input can stop the local proof without becoming a failure of the owner")
+    func delayedDiscoveryFault() async throws {
+        let report = try await #check(SafeReaderFamily.self, copies: [\.$readers: 1])
+        let full = try await #check(SafeReaderFamily.self, copies: [\.$readers: 1], maximumStates: 4)
+        #expect(report.recovery?.reason == .discoveryStopped)
+        #expect(report.claims == full.claims)
+        #expect(report.distinctStates == 3)
+        #expect(report.distinctStates == full.distinctStates)
+    }
+}
