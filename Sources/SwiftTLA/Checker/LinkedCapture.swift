@@ -143,13 +143,14 @@ package final class LinkedCapture<Machine: StateMachine> {
             current = try admit(state)
             let answers = claims.removeValue(forKey: id)
             let observation = LinkedObservation(refused: [], failed: answers?.failed ?? [], reached: answers?.reached ?? [],
-                idle: try pending.collect { try member.isIdle }, unfinished: try member._hasUnfinishedProcess,
+                idle: true, unfinished: try member._hasUnfinishedProcess,
                 queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
             // Clearing pending effects changes the state. Only that distinct
             // value needs a separate comparison with the admitted facts.
             if !step.requests.isEmpty, try node.observe(state) != observation {
                 throw LinkedPlanError.unsupported
             }
+            pending.linkedIdle?.requestIdle()
             source = machine
             row = .init(observation: observation, edges: [])
         } catch { invalidate() }
@@ -180,6 +181,7 @@ package final class LinkedCapture<Machine: StateMachine> {
             if system {
                 guard let source else { throw LinkedPlanError.invalid }
                 if let number = occurrence.inside {
+                    row?.observation.idle = false
                     move = .inside(number, try source.formalCall(for: action))
                 } else {
                     move = try accepted(action)
@@ -203,8 +205,15 @@ package final class LinkedCapture<Machine: StateMachine> {
         return .input(call)
     }
 
-    func end() {
-        guard valid, let current, let row else { return }
+    func end(_ pending: PendingSource<Machine>) {
+        guard valid, let current, var row else { return }
+        if let source = pending.linkedIdle {
+            guard let idle = source.observedIdle else {
+                invalidate()
+                return
+            }
+            row.observation.idle = idle
+        }
         if let prior = rows[current], prior.observation != row.observation || Set(prior.edges) != Set(row.edges) {
             invalidate()
             return

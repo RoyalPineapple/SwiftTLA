@@ -380,17 +380,33 @@ extension SystemMachine {
                     for action in try insideCandidates(from: models, on: shape) { try yield(.attempt(action)) }
                     return
                 }
-                if consuming, replay == nil, var prior = linkedSource?.take() {
-                    try prior.consume(visit)
+                let source = consuming && replay == nil ? linkedSource : nil
+                let demand = source?.take()
+                if var prior = demand?.prior {
+                    if try prior.consume(visit), demand?.requested == true {
+                        let idle = prior.idle
+                        source?.demand.withLock { $0.idle = idle }
+                    }
                     return
+                }
+                var readiness = demand?.requested == true ? RowReadiness(models) : nil
+                let inspection: ((Int, Bool) -> Void)? = readiness == nil ? inspected : { box, successful in
+                    readiness?.inspect(box, successful)
                 }
                 func take(_ site: Int) throws {
                     try visitInside(site, from: models, on: shape, for: selected, services: services,
-                                    inspected: inspected, reception: reception, visit)
+                                    inspected: inspection, reception: reception) { event in
+                        readiness?.observe(event)
+                        return try visit(event)
+                    }
                 }
                 if let inside { try take(inside) } else {
                     for site in 1..<(shape.layout.count + 1) where replay == nil || replay?.expectedSite == site {
                         try take(site)
+                    }
+                    if let readiness {
+                        let idle = readiness.observed(models, on: shape)
+                        source?.demand.withLock { $0.idle = idle }
                     }
                 }
             }

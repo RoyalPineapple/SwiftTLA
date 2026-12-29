@@ -132,6 +132,30 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2])
     }
 
+    @Test("A passive idle receipt neither probes ahead of a stop nor repeats the completed bindings",
+          arguments: [false, true])
+    func passiveLinkedIdle(stopping: Bool) throws {
+        typealias Owner = SystemMachine<LinkedPolling>
+        let child = try start(failAt: stopping ? 1 : 2)
+        let root = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
+                          owner: NetworkOwner(SerialSites(parts)))
+        let source = PendingSource(owner)
+        let capture = try #require(source.linkedIdle)
+        capture.requestIdle()
+        #expect(root.attempts.isEmpty)
+        var yielded = 0
+        try source.visit { event in
+            guard case .step = event else { return true }
+            yielded += 1
+            return !stopping
+        }
+        #expect(yielded == (stopping ? 1 : 2))
+        #expect(root.attempts == (stopping ? [1] : [1, 1, 2]))
+        #expect(capture.observedIdle == (stopping ? nil : false))
+    }
+
     @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion", arguments: [false, true])
     func expandLinkedPolls(record: Bool) throws {
         typealias Owner = SystemMachine<LinkedPolling>
@@ -142,6 +166,9 @@ struct OwnedReadinessReuseTests {
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         func check() throws {
+            let capture = try #require(source.linkedIdle)
+            capture.requestIdle()
+            #expect(root.attempts.isEmpty && capture.observedIdle == nil)
             for _ in 0..<2 {
                 let idle = try source.collect { try owner.isIdle }
                 #expect(!idle)
@@ -159,6 +186,7 @@ struct OwnedReadinessReuseTests {
             }
             #expect(yields == [binding(0), binding(1)])
             #expect(root.attempts == [1, 1, 2])
+            #expect(capture.observedIdle == false)
         }
         if record { try TurnReceipt.recording(check) } else { try check() }
         // A different concrete frontier cannot borrow the previous one's observations.

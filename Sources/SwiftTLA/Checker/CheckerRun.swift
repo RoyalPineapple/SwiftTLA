@@ -1479,8 +1479,8 @@ extension CheckerRun {
                 }
                 return (proceed, permitted)
             }
-            capture?.end()
             guard next == nil else { return }
+            capture?.end(pending)
             try releaseHeldFailures()
             let moved = freeze == nil ? hasSuccessor : engine.unfrozenMove
             let stopped = try machine._isStopped(hasSuccessor: moved)

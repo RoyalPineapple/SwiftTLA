@@ -181,6 +181,25 @@ public struct SystemSnapshot: Hashable, Sendable {
     }
 
     var physicalQueues: [any WireMailbox] { specification.queues(members) }
+
+    /// An enclosing roster accounts for own turns. A deeper process
+    /// may have been blocked at an intermediate owner.
+    fileprivate var afterObservedTurns: Bool? {
+        guard specification._hasLinkedMembers else { return true }
+        let parts = members
+        if !SystemScheduling.isIdle(length: specification.queues(parts).map(\.count), enabled: [], membersIdle: true) {
+            return false
+        }
+        for state in parts {
+            for member in state.machines {
+                guard !type(of: member).hasProcess else { return nil }
+                guard let child = member.snapshot as? SystemSnapshot else { continue }
+                let idle = child.afterObservedTurns
+                if idle != true { return idle }
+            }
+        }
+        return true
+    }
     var leases: LinkedLeases { transport.leases }
     var configuration: SystemConfiguration { transport.configuration }
 
@@ -662,6 +681,60 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
+    /// A claim can demand missing readiness. Optional capture may only
+    /// consume the complete roster and the already established results.
+    struct RowReadiness {
+        private var seen: [Int]
+        private var ready = Set<Int>()
+        private(set) var enabled: [Int] = []
+
+        init(_ models: SystemModels) { seen = Array(repeating: 0, count: models.members.count) }
+
+        mutating func inspect(_ box: Int, _ successful: Bool) {
+            seen[box] += 1
+            if successful { ready.insert(box) }
+        }
+
+        mutating func observe(_ event: MachineOutcome<SystemMachine<Spec>>) {
+            if case .step(let step) = event, let site = step.inside, enabled.last != site {
+                enabled.append(site)
+            }
+        }
+
+        func resolve(_ models: SystemModels, on shape: Shape, lengths: [Int],
+                     missing: (Int, SystemMemberState, Bool) throws -> Bool?) rethrows -> Bool? {
+            var membersIdle = true
+            for box in models.members.indices {
+                let state = models.members[box]
+                let complete = seen[box] == shape.layout.memberCounts[box]
+                if complete && state.turnsDecideIdleness {
+                    membersIdle = !ready.contains(box)
+                } else {
+                    guard let idle = try missing(box, state, complete) else { return nil }
+                    membersIdle = idle
+                }
+                if !membersIdle { break }
+            }
+            return SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
+        }
+
+        func observed(_ models: SystemModels, on shape: Shape) -> Bool? {
+            let lengths = models.queues.map(\.count)
+            if !SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: ready.isEmpty) { return false }
+            return resolve(models, on: shape, lengths: lengths) { box, state, complete in
+                // Capacity can suppress a local turn. Never run it solely
+                // to fill in a parent reduction.
+                guard complete || !Spec.members[box].hasProcess else { return nil }
+                for member in state.machines {
+                    guard let nested = member.snapshot as? SystemSnapshot else { continue }
+                    let idle = nested.afterObservedTurns
+                    if idle != true { return idle }
+                }
+                return true
+            }
+        }
+    }
+
     func idle(_ models: SystemModels, on shape: Shape, exhaustive: Bool = true,
               reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
         let lengths = models.queues.map(\.count)
@@ -669,42 +742,27 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // a queued request to determine whether that same queue is empty.
         if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return false }
         let source = exhaustive ? linkedSource : nil
-        if let prior = source?.demand.withLock({ $0 }), prior.recording == _TakenOutputs.recording {
+        if let prior = source?.demand.withLock({ $0.prior }), prior.recording == _TakenOutputs.recording {
             for (index, front) in prior.fronts { reception(index, front) }
             return prior.idle
         }
         var demand = source.map { _ in LinkedSource<Spec>.Demand() }
-        var seen = Array(repeating: 0, count: models.members.count)
-        var ready = Set<Int>()
-        var enabled: [Int] = []
+        var readiness = RowReadiness(models)
         try visitBindings(.linked(models, shape), selected: nil, inputs: false, qualified: true, reception: { index, front in
             demand?.fronts.append((index, front))
             reception(index, front)
-        }, inspected: { box, successful in
-            seen[box] += 1
-            if successful { ready.insert(box) }
-        }) { event in
+        }, inspected: { readiness.inspect($0, $1) }) { event in
             demand?.record(event)
-            if case .step(let step) = event, let site = step.inside, enabled.last != site {
-                enabled.append(site)
-                return exhaustive
-            }
-            return true
+            readiness.observe(event)
+            return exhaustive || readiness.enabled.isEmpty
         }
-        if !exhaustive && !enabled.isEmpty { return false }
+        if !exhaustive && !readiness.enabled.isEmpty { return false }
         let members = Spec.members
-        let membersIdle = try members.indices.allSatisfy { box in
-            let state = models.members[box]
-            // Every raw site must have returned, including refusals. An
-            // enclosing capacity check can skip a site's local evaluation.
-            if seen[box] == shape.layout.memberCounts[box], state.turnsDecideIdleness {
-                return !ready.contains(box)
-            }
-            return try members[box].idle(state)
-        }
-        let idle = SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
+        guard let idle = try readiness.resolve(models, on: shape, lengths: lengths, missing: { box, state, _ in
+            try members[box].idle(state)
+        }) else { throw SystemMachineError.memberMismatch }
         demand?.idle = idle
-        if let source, let complete = demand { source.demand.withLock { $0 = complete } }
+        if let source, let complete = demand { source.demand.withLock { $0.prior = complete } }
         return idle
     }
 

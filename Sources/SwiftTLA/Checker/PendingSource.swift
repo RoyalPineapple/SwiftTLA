@@ -10,6 +10,11 @@ struct PendingSource<Machine: StateMachine> {
         binding = (machine as? any CollectingOwner)?.enablednessBinding
     }
 
+    var linkedIdle: (any LinkedIdleSource)? {
+        guard case .owned(let owner) = binding else { return nil }
+        return owner as? any LinkedIdleSource
+    }
+
     func collect<T>(_ body: () throws -> T) rethrows -> T {
         guard let binding else { return try body() }
         return try _AuthoredEnabledness.$current.withValue(binding, operation: body)
@@ -37,12 +42,21 @@ struct OwnedSource<Spec: SystemSpecification>: CollectedEnabledness {
     }
 }
 
+/// Request a result from the source expansion without demanding any turn.
+protocol LinkedIdleSource: CollectedEnabledness {
+    func requestIdle()
+    var observedIdle: Bool? { get }
+}
+
 /// An exhaustive idle query has demanded the inside sites, but not the outside
 /// inputs. Keep each demanded occurrence with its script until the source expands.
-struct LinkedSource<Spec: SystemSpecification>: CollectedEnabledness {
+struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
     typealias Machine = SystemMachine<Spec>
     let machine: Machine
-    let demand = Locked<Demand?>(nil)
+    let demand = Locked((prior: Demand?.none, requested: false, idle: Bool?.none))
+
+    func requestIdle() { demand.withLock { $0.requested = true } }
+    var observedIdle: Bool? { demand.withLock { $0.idle } }
 
     struct Demand: Sendable {
         let recording = _TakenOutputs.recording
@@ -54,22 +68,23 @@ struct LinkedSource<Spec: SystemSpecification>: CollectedEnabledness {
             entries.append((event, ChoiceScript.current?.run.withLock { $0 }))
         }
 
-        mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws {
+        mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws -> Bool {
             let script = ChoiceScript()
             for index in entries.indices {
                 guard let (event, run) = entries[index] else { throw SystemMachineError.memberMismatch }
                 entries[index] = nil
                 if let run { script.run.withLock { $0 = run } }
                 let more = try ChoiceScript.$current.withValue(run == nil ? nil : script) { try visit(event) }
-                if !more { return }
+                if !more { return false }
             }
+            return true
         }
     }
 
-    func take() -> Demand? {
-        demand.withLock { prior in
-            defer { prior = nil }
-            return prior?.recording == _TakenOutputs.recording ? prior : nil
+    func take() -> (prior: Demand?, requested: Bool) {
+        demand.withLock { state in
+            defer { state.prior = nil }
+            return (state.prior?.recording == _TakenOutputs.recording ? state.prior : nil, state.requested)
         }
     }
 }
