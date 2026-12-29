@@ -926,7 +926,9 @@ extension ModelExpansion {
     /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult, compiled: MacroCompilation) throws -> [String]? {
-        guard compiled.surface.emitsValueStep || compiled.isSystemMember, let formal = checked.model else { return nil }
+        // Assumption-only declarations have settings to check, but no stored member to project.
+        guard compiled.hasMachine, compiled.surface.emitsValueStep || compiled.isSystemMember,
+              let formal = checked.model else { return nil }
         let says = declaresOutputs(model)
         let capacity = SwiftBackend.Capacity(effects: checked.effects, receipt: nil, links: [], outputs: says, source: model)
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
