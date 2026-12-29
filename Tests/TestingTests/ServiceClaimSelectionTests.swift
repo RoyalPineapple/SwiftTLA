@@ -109,7 +109,7 @@ private struct ReplyProbe: ServiceMachine {
     func _acceptsArguments(_ action: Action) throws -> Bool { false }
     func isEnabled(_ action: Action) throws -> Bool { true }
     func enabledActions() throws -> [Action] { [] }
-    func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])] { [] }
+    func _liveInputOutcomes(_ action: Action, services _: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])] { [] }
     func _liveInsideOutcomes(_ number: Int, services _: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         throw Fault.replayed
     }

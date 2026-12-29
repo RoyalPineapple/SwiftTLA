@@ -57,9 +57,9 @@ public protocol SystemMemberMachine: StateMachine {
     func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
     /// Deliveries bypass the app's quiet guard. Inside sites use the holder's selected binding.
     @_documentation(visibility: internal)
-    func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
+    func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     @_documentation(visibility: internal)
-    func _visitSystemInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
+    func _visitSystemInside(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -152,11 +152,11 @@ extension SystemMemberMachine {
         try visit(self, [], [])
     }
 
-    public func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         try visitOutcomes(for: action, visit)
     }
 
-    public func _visitSystemInside(_: Int, for _: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
+    public func _visitSystemInside(_: Int, for _: Action?, services _: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
 
     /// Parameterized turns keep domain order. Stop the domain walk as soon as the visitor stops.
     @_documentation(visibility: internal)
@@ -187,7 +187,7 @@ extension SystemMemberMachine {
         get throws {
             let enabled = try (1..<Self._systemInsideStepCount + 1).filter { number in
                 var found = false
-                try _visitSystemInside(number, for: nil) { event in
+                try _visitSystemInside(number, for: nil, services: nil) { event in
                     if case .step = event { found = true }
                     return true
                 }
@@ -396,14 +396,15 @@ extension SystemSpecification {
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
     /// Offer the holder's authored inputs before its members' passthroughs.
-    static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, admits: (Action) throws -> Bool,
+    static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, services: ServiceCalls?,
+                            admits: (Action) throws -> Bool,
                             _ visit: (Action, SystemBoxEvent) throws -> Void) throws {
         func offer(_ action: Action) throws {
             guard let own = _ownAction(action) else { throw SystemMachineError.memberMismatch }
             guard try admits(action) else { return try visit(action, .capacityRejected) }
             do {
                 var response: TransitionEffectObservation?
-                try visitOwn(models, { response = try perform(own, on: &$0) }) { event in
+                try visitOwn(models, services: services, { response = try perform(own, on: &$0) }) { event in
                     guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(action, event) }
                     step.reply = response
                     try visit(action, .step(step, branch: branch, taken: taken, nested: nested))
@@ -430,7 +431,7 @@ extension SystemSpecification {
             }
             for action in candidates where selected == nil || action == selected {
                 do {
-                    try input.send(models.members, action) { try visit(action, $0) }
+                    try input.send(models.members, action, services) { try visit(action, $0) }
                 } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
                     throw MachineActionEvaluationFailure(action: action, reason: reason)
                 }
@@ -535,15 +536,19 @@ extension SystemSpecification {
     /// One run per choice on the whole authored value, with sends from the
     /// checked door that issued them. A refusal discards the entire attempt.
     static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil,
+                         services: ServiceCalls?,
                          _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
         // All other operations already start from the bound root.
         let root = try continuingOutput ? load(models) : models._root(as: Model.self)
+        let bind = try services?.binding(for: Model.self)
         try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, { model in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
+            try bind?(&model, services)
             try _TakenOutputs.capture(in: taken) { try body(&model) }
+            try bind?(&model, nil)
         }, said: _said, requests: { next, made in
             try receiving?.accepted()
             try visitStored(next, made, models) { event in
@@ -605,14 +610,14 @@ extension SystemSpecification {
     /// `step` from `models` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
     /// oldest first, also those the methods make in turn, or dropped when the method's case only breaks. One step for
     /// each way the methods run; none when a method refuses. What is left is the step's requests to route.
-    static func settle(_ step: SystemBoxStep, from models: SystemModels,
+    static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?,
                        _ visit: SystemBoxVisitor) throws {
         let handlers = Self.handlers
         guard !handlers.isEmpty else { return try visit(.step(step)) }
-        try settle(step, from: models, handlers, [], visit)
+        try settle(step, from: models, services: services, handlers, [], visit)
     }
 
-    private static func settle(_ step: SystemBoxStep, from models: SystemModels,
+    private static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?,
                                _ handlers: [SystemHandler<Self>],
                                _ taken: [HandlerInvocation], _ visit: SystemBoxVisitor) throws {
         var requests = step.requests
@@ -629,7 +634,7 @@ extension SystemSpecification {
         var current = models.members
         for box in step.members { current[box.box] = box.member }
         let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
-        try handler.run(parts, request) { event in
+        try handler.run(parts, request, services) { event in
             guard case .step(let handled, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
                 return
@@ -640,7 +645,7 @@ extension SystemSpecification {
             next.requests = requests + handled.requests
             next.posts = step.posts + handled.posts
             let observed = consumed.isEmpty ? taken : taken + consumed
-            try settle(next, from: models, handlers, observed, visit)
+            try settle(next, from: models, services: services, handlers, observed, visit)
         }
     }
 }
@@ -651,7 +656,7 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let sender: Int
     /// The outputs whose case of the method only breaks: they are dropped.
     let dropped: Set<String>
-    let run: @Sendable (SystemModels, TransitionEffectObservation, SystemBoxVisitor) throws -> Void
+    let run: @Sendable (SystemModels, TransitionEffectObservation, ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
         copiesFrom sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
@@ -660,11 +665,11 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { models, message, visit in
+        run = { models, message, services, visit in
             guard let number = message.copyNumber else { throw SystemMachineError.memberMismatch }
             let output = try Sender._liveOutput(message)
             let id = MemberID<Sender.SystemModel>(number: number)
-            try Spec.visitOwn(models, continuingOutput: true, {
+            try Spec.visitOwn(models, continuingOutput: true, services: services, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location, copy: id.description)
                 try handler(&$0, output, id)
@@ -679,9 +684,9 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { models, message, visit in
+        run = { models, message, services, visit in
             let output = try Sender._liveOutput(message)
-            try Spec.visitOwn(models, continuingOutput: true, {
+            try Spec.visitOwn(models, continuingOutput: true, services: services, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location)
                 try handler(&$0, output)
@@ -1079,8 +1084,10 @@ typealias SystemBoxVisitor = (SystemBoxEvent) throws -> Void
 
 /// Consume effects at the holder boundary once. An answer follows all emissions from the same binding.
 extension MachineStep where M: SystemMemberMachine {
-    func boxResult(_ box: Int, replacing: (M, [TransitionEffectObservation]) -> SystemMemberStep) throws -> SystemBoxEvent {
-        let stripped = try memberResult()
+    func boxResult(_ box: Int, unbinding bind: (@Sendable (inout M, ServiceCalls?) throws -> Void)?,
+                   replacing: (M, [TransitionEffectObservation]) -> SystemMemberStep) throws -> SystemBoxEvent {
+        var stripped = try memberResult()
+        try bind?(&stripped.member, nil)
         let step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
         return .step(step, branch: branch, nested: receipt.map { [box: $0] } ?? [:])
     }
@@ -1093,15 +1100,18 @@ extension MachineStep where M: SystemMemberMachine {
 }
 
 extension SystemMemberMachine {
-    fileprivate func visitInputBox(_ action: Action, box: Int,
+    fileprivate func visitInputBox(_ action: Action, box: Int, services: ServiceCalls?,
                                    replacing: (Self, [TransitionEffectObservation]) -> SystemMemberStep,
                                    _ visit: SystemBoxVisitor) throws {
         do {
-            try _visitSystemInput(action) { event in
+            let bind = try services?.binding(for: Self.self)
+            var source = self
+            try bind?(&source, services)
+            try source._visitSystemInput(action, services: services) { event in
                 switch event {
                 case .attempt: try visit(.attempt)
                 case .capacityRejected: try visit(.capacityRejected)
-                case .step(let step): try visit(step.boxResult(box, replacing: replacing))
+                case .step(let step): try visit(step.boxResult(box, unbinding: bind, replacing: replacing))
                 }
                 return true
             }
@@ -1112,17 +1122,20 @@ extension SystemMemberMachine {
     }
 
     fileprivate func visitTurn<A: Hashable & Sendable>(
-        _ number: Int, box: Int, for selected: Action?, as lift: (Action) -> A,
+        _ number: Int, box: Int, for selected: Action?, services: ServiceCalls?, as lift: (Action) -> A,
         replacing: (Self, [TransitionEffectObservation]) -> SystemMemberStep,
         _ visit: (A, SystemBoxEvent) throws -> Void
     ) throws {
         do {
-            try _visitSystemInside(number, for: selected) { event in
+            let bind = try services?.binding(for: Self.self)
+            var source = self
+            try bind?(&source, services)
+            try source._visitSystemInside(number, for: selected, services: services) { event in
                 switch event {
                 case .attempt(let name): try visit(lift(name), .attempt)
                 case .capacityRejected(let name): try visit(lift(name), .capacityRejected)
                 case .step(let step):
-                    try visit(lift(step.action), step.boxResult(box, replacing: replacing))
+                    try visit(lift(step.action), step.boxResult(box, unbinding: bind, replacing: replacing))
                 }
                 return true
             }
@@ -1174,7 +1187,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     private let readInsideStepCount: @Sendable () -> Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
     let inside: @Sendable (
-        SystemMemberState, Int, Int, Spec.Action?, (Spec.Action, SystemBoxEvent) throws -> Void
+        SystemMemberState, Int, Int, Spec.Action?, ServiceCalls?, (Spec.Action, SystemBoxEvent) throws -> Void
     ) throws -> Void
 
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
@@ -1396,7 +1409,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
-        inside = { state, box, number, selected, visit in
+        inside = { state, box, number, selected, services, visit in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return }
             let index = (number - 1) / count
@@ -1404,7 +1417,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let id = MemberID<Machine.SystemModel>(number: state.copies[index].number)
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn?.0 == id else { return }
-            try machine.visitTurn((number - 1) % count + 1, box: box, for: turn?.1, as: { action(id, $0) },
+            try machine.visitTurn((number - 1) % count + 1, box: box, for: turn?.1, services: services, as: { action(id, $0) },
                                   replacing: { state.replacing(index, with: $0, requests: $1) }, visit)
         }
         candidates = { state in
@@ -1629,11 +1642,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let machine = try state.machine(as: Machine.self)
             return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
         }
-        inside = { state, box, number, selected, visit in
+        inside = { state, box, number, selected, services, visit in
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn != nil else { return }
             let machine = try state.machine(as: Machine.self)
-            try machine.visitTurn(number, box: box, for: turn, as: action, replacing: {
+            try machine.visitTurn(number, box: box, for: turn, services: services, as: action, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
             }, visit)
         }
@@ -1786,7 +1799,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let delivery: Spec.Action
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
     private let deliver: @Sendable (SystemModels, any WireMailbox, TransitionEffectObservation,
-                                    ReceiverDemand, SystemBoxVisitor) throws -> Void
+                                    ReceiverDemand, ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     /// A reply follows the exact path reserved by its caller. The receiver
     /// might have been removed while the request was waiting to be served.
@@ -1804,7 +1817,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return step
     }
 
-    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, demand: ReceiverDemand, _ visit: SystemBoxVisitor) throws {
+    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, demand: ReceiverDemand,
+                       services: ServiceCalls? = nil, _ visit: SystemBoxVisitor) throws {
         guard queue.count > 0 else { return }
         let front = try read(queue, 0, models.leases)
         if carried == nil, front.address != nil {
@@ -1812,7 +1826,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             try demand.accepted()
             return try visit(.step(step))
         }
-        try deliver(models, queue, front, demand) { event in
+        try deliver(models, queue, front, demand, services) { event in
             guard let address = front.address, case .step(var result, let branch, let taken, let nested) = event else {
                 return try visit(event)
             }
@@ -1878,7 +1892,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, queue, message, demand, visit in
+        deliver = { models, queue, message, demand, services, visit in
             let states = models.members
             guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
             let selected = try LinkedDoorSend.action(message, as: Receiver.Action.self)
@@ -1886,11 +1900,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand,
+                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand, services: services,
                     binding: (selected, admits), reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand,
+            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, demand: demand, services: services,
                 binding: (selected, admits), reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }
@@ -1918,9 +1932,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, _, message, demand, visit in
+        deliver = { models, _, message, demand, services, visit in
             let output = try Sender._liveOutput(message)
-            try Spec.visitOwn(models, receiving: demand, {
+            try Spec.visitOwn(models, receiving: demand, services: services, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location)
                 try handler(&$0, output)
@@ -1933,7 +1947,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 /// a member that leaves the system. Neither waits in a queue.
 public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
     struct Input: Sendable {
-        let send: @Sendable ([SystemMemberState], Spec.Action, SystemBoxVisitor) throws -> Void
+        let send: @Sendable ([SystemMemberState], Spec.Action, ServiceCalls?, SystemBoxVisitor) throws -> Void
         let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
         let memberAction: @Sendable (Spec.Action) -> (any Hashable & Sendable)?
         /// The member's arguments of the system's action, for its formal call. Nil for another action.
@@ -1966,9 +1980,9 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         effect = nil
         let own = entry.action, system = action(own)
         let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0) == own ? own : nil }
-        input = Input(send: { states, action, visit in
+        input = Input(send: { states, action, services, visit in
             guard selected(action) != nil else { throw SystemMachineError.memberMismatch }
-            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, replacing: {
+            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, services: services, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
             }, visit)
         }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
@@ -1992,9 +2006,9 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             try machine.actionCandidates().filter(matches)
         }
         let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0).flatMap { matches($0) ? $0 : nil } }
-        input = Input(send: { states, sent, visit in
+        input = Input(send: { states, sent, services, visit in
             guard let own = selected(sent) else { throw SystemMachineError.memberMismatch }
-            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, replacing: {
+            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, services: services, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
             }, visit)
         }, candidates: { state in

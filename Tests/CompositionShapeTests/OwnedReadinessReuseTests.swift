@@ -103,7 +103,7 @@ struct OwnedReadinessReuseTests {
         var steps: [MachineStep<Owner>] = []
         try TurnReceipt.recording {
             for site in [1, 2] {
-                try owner._visitSystemInside(site, for: site) { event in
+                try owner._visitSystemInside(site, for: site, services: nil) { event in
                     if case .step(let step) = event { steps.append(step) }
                     return true
                 }

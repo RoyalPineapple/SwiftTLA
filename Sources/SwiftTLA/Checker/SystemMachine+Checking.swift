@@ -770,12 +770,12 @@ extension SystemMachine: SystemMemberMachine {
 
     /// A message delivered to this system as a member, or a call from its holder: it does not wait for the system to be
     /// quiet, as a plain member takes a message between two of its process steps. Only the app's own input waits.
-    public func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
             try visitOwned(root, selected: action, inputs: true, quiet: false, supplied: true,
-                           qualified: true, inputsOnly: true, visit)
+                           qualified: true, inputsOnly: true, services: services, visit)
         } else {
-            try visitNetwork(for: action, quiet: false, supplied: true, scope: .inputs, qualified: true, visit)
+            try visitNetwork(for: action, quiet: false, supplied: true, scope: .inputs, qualified: true, services: services, visit)
         }
     }
 
@@ -785,13 +785,14 @@ extension SystemMachine: SystemMemberMachine {
         Spec.members.flatMap(\.copyRoles)
     }
 
-    public func _visitSystemInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitSite(number, for: selected, services: nil, visit)
+    public func _visitSystemInside(_ number: Int, for selected: Action?, services: ServiceCalls?,
+                                   _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try visitSite(number, for: selected, services: services, visit)
     }
 
     func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root, selected: selected, inside: number, inputs: false, qualified: true, visit)
+            try visitOwned(root, selected: selected, inside: number, inputs: false, qualified: true, services: services, visit)
         } else {
             let models = snapshot.models
             try visitInside(number, from: models, on: shape(for: models.members), for: selected, services: services, visit)

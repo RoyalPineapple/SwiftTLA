@@ -43,7 +43,7 @@ public protocol LiveMachine: StateMachine {
     static func _sentByHolder(_ action: Action) -> Bool
     /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
     @_documentation(visibility: internal)
-    func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    func _liveInputOutcomes(_ action: Action, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
     /// Whether the input `action` has an outcome from this state and only waits because the model is busy: one of its
     /// inside steps can still run (`SystemMachine`'s busy rule), such as a member's startup steps before any run.
     @_documentation(visibility: internal)
@@ -132,7 +132,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try live { try machine._liveInputOutcomes(action) }
+            try live { try machine._liveInputOutcomes(action, services: services) }
         }
         return try Self.pick(outcomes, using: picker, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -149,7 +149,7 @@ struct MachineRun<Machine: LiveMachine> {
             let read = services?.answersRead
             let before = machine.snapshot
             let outcomes = try Self.live(picking: nil) {
-                if let binding { return try machine._liveTurnOutcomes([binding]) }
+                if let binding { return try machine._liveTurnOutcomes([binding], services: services) }
                 return try machine._liveInsideOutcomes(number, services: services)
             }
             let heard = services?.answersRead != read
@@ -336,14 +336,20 @@ extension StateMachine {
     /// Distinct results are the live picker's domain. The checker receives
     /// every physical occurrence through the same producer.
     @_documentation(visibility: internal)
-    public func _liveTurnOutcomes(_ candidates: [Action]) throws
+    public func _liveTurnOutcomes(_ candidates: [Action], services: ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var seen: Set<Identity> = []
         var outcomes: [(machine: Self, requests: [TransitionEffectObservation])] = []
+        let bind = try services?.binding(for: Self.self)
+        var source = self
+        try bind?(&source, services)
         for action in candidates {
-            try visitOutcomes(for: action) { event in
-                if case .step(let step) = event, seen.insert(step.successor.snapshot).inserted {
-                    outcomes.append((step.successor, step.outputs))
+            try source.visitOutcomes(for: action) { event in
+                guard case .step(let step) = event else { return true }
+                var successor = step.successor
+                try bind?(&successor, nil)
+                if seen.insert(successor.snapshot).inserted {
+                    outcomes.append((successor, step.outputs))
                 }
                 return true
             }

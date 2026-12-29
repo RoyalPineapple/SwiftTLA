@@ -16,7 +16,7 @@ import SwiftTLA
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          _ServiceBinding, _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
 public macro TLAModel(refinementTarget: Bool = false) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
@@ -31,7 +31,7 @@ public macro TLAModel(refinementTarget: Bool = false) =
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          _ServiceBinding, _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
 public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
@@ -46,7 +46,7 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          _ServiceBinding, _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
 public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")

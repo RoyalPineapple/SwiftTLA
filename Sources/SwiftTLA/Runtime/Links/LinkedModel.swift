@@ -1,6 +1,15 @@
+/// A mixed network holder can ask a synchronous service without implementing
+/// the owned turn protocol. Only an executing value receives the gateway.
+@_documentation(visibility: internal)
+public protocol _ServiceBinding: Sendable {
+    /// Connect synchronous services on the running value. Passing nil restores
+    /// its checked answers before a snapshot leaves the run.
+    static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { get }
+}
+
 /// A model's bound inputs, internal turns and ordered emissions. The
 /// generated subject owns the value in both checking and execution.
-public protocol _LinkedModel: Sendable {
+public protocol _LinkedModel: _ServiceBinding {
     // The associated types start with `_`, so an author's own nested `Input`, `Turn` or `Said` never clashes with them
     // once the macro adds the conformance.
 
@@ -12,10 +21,6 @@ public protocol _LinkedModel: Sendable {
     associatedtype _Turn: Equatable & Sendable
     /// One thing a step emits: an output, a send on a link, an awaited request, or an answer to one.
     associatedtype _Said: Sendable
-
-    /// Connect synchronous services on the running value. Passing nil restores
-    /// its checked answers before a snapshot leaves the run.
-    static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { get }
 
     /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
     static var _fixedTurns: [_Turn]? { get }

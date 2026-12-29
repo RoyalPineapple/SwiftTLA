@@ -902,15 +902,19 @@ extension ModelExpansion {
                                                      storage: MacroExpansionHost.engineOwnCheck)
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                extensions.append(try ExtensionDeclSyntax(
+                    "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable, system != nil {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
+            if linkedModel, let system, !system.holdsOnlyOwned && !system.holdsOnlyLinked {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._ServiceBinding {}"))
+            }
             if linkedModel, system?.holdsOnlyLinked == true {
                 extensions.append(try ExtensionDeclSyntax(
-                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                    "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             return extensions
         }
@@ -925,7 +929,8 @@ extension ModelExpansion {
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
         if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
             if linkedModel {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                extensions.append(try ExtensionDeclSyntax(
+                    "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))

@@ -274,6 +274,7 @@ extension SwiftEmitter {
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
             @_documentation(visibility: internal)
             public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                             services _: SwiftTLA.ServiceCalls? = nil,
                                              _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
                 switch number {
                 \(insideCases.joined(separator: "\n"))
@@ -639,7 +640,7 @@ extension SwiftEmitter {
         let turns = model.insideTurnActions
         let insideCases = turns.enumerated().map { index, action in
             "case \(index + 1): return try _liveTurnOutcomes(actionCandidates().filter { "
-                + "if case .\(action.swiftIdentifier) = $0 { true } else { false } })"
+                + "if case .\(action.swiftIdentifier) = $0 { true } else { false } }, services: _services)"
         }
         let memberCases = turns.enumerated().map { index, action in
             "if case .\(action.swiftIdentifier) = candidate { sites[\(index)].append(candidate) }"
@@ -662,14 +663,14 @@ extension SwiftEmitter {
         \(inputAdmission)@_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
         @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
+        public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             \(inputGuard)var next = self
             try next._step(action)
             return [(machine: next, requests: \(requests))]
         }
         @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             \(insideCases.joined(separator: "\n"))

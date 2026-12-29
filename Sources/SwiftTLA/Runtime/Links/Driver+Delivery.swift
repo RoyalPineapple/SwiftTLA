@@ -22,7 +22,7 @@ extension Driver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, demand: ReceiverDemand,
+        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, demand: ReceiverDemand, services: ServiceCalls?,
         binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
@@ -38,11 +38,13 @@ extension Driver {
             // Reception ignores space. A recipient with no publication port has no physical limit either.
             outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
         }
-        let receiver = try machine._systemModelForStep()
+        var receiver = try machine._systemModelForStep()
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
         guard Receiver.withSuppliedIDs(binding.selected, bounded: !MemberIDPools.current.sizes.isEmpty,
                                        { binding.admits(binding.selected, receiver) }) else { return }
+        let bind = try services?.binding(for: M.self)
+        try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
                          outbox: outbox, offers: [], tickets: [])
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
@@ -92,7 +94,9 @@ extension Driver {
                 accepted?.append(item)
             }
             let published = accepted.map { Mailbox(capacity: outbox.capacity, pending: $0) } ?? after.outbox
-            let next = try machine._systemStored(after.receiver)
+            var installed = after.receiver
+            try bind?(&installed, nil)
+            let next = try machine._systemStored(installed)
             let taken = capture?.withLock { log in
                 log.taken.compactMap { handler -> HandlerInvocation? in
                     guard !handler.owner.isEmpty else { return nil }

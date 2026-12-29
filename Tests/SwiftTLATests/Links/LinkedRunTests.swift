@@ -64,7 +64,7 @@ struct LinkedRunTests {
         inbox.append(.init(ticket: nil, input: try HeldSummer._deliveryInput(second)))
         let outbox = SwiftTLA.Mailbox<Driver<HeldSummer>.Publication>(capacity: 1)
         try Driver<HeldSummer>.visitDelivery(summer, box: 0, inbox: inbox,
-            demand: .delivery(to: outbox, dropping: []), binding: (sent, HeldSummer._deliveryAdmits),
+            demand: .delivery(to: outbox, dropping: []), services: nil, binding: (sent, HeldSummer._deliveryAdmits),
             reply: HeldSummer._stepResponse, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
                 guard case .step(let step, _, _, _) = event else {
                     Issue.record("Unexpected delivery event")

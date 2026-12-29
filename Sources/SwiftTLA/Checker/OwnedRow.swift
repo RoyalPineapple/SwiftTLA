@@ -77,7 +77,7 @@ extension SystemMachine {
         quiet: Bool = true, supplied: Bool = false, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
-        exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil,
+        exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         _ visit: (MachineOutcome<Self>) throws -> Bool
     ) throws {
         let inputOnly = inputsOnly || (selected.map(Self._isInput) == true)
@@ -105,6 +105,7 @@ extension SystemMachine {
             let number = turn?.number
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
             let selectedScript = requested ? replay : nil
+            let bind = requested && services?.gateway != nil ? Root._bindServices : nil
             try selectedScript?.beginRecordedAttempt()
             let script = selectedScript ?? ChoiceScript()
             var ready = false
@@ -201,6 +202,7 @@ extension SystemMachine {
                             try attempt()
                             if collecting { prefix.attempts += 1 }
                             var next = root
+                            try bind?(&next, services)
                             var reply: TransitionEffectObservation?
                             let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
                             let took: Bool
@@ -233,6 +235,7 @@ extension SystemMachine {
                                 throw MachineActionEvaluationFailure(action: action, reason: reason)
                             }
                             guard took else { continue }
+                            try bind?(&next, nil)
                             if enabled != nil {
                                 if collecting {
                                     let run = script.run.withLock { $0 }

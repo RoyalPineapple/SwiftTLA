@@ -341,7 +341,7 @@ func visitMember<M: SystemMemberMachine>(
         names[call] = action
         try LaneCancellation.check()
         var accepted = false
-        try machine._visitSystemInput(action) { event in
+        try machine._visitSystemInput(action, services: nil) { event in
             guard case .step(let step) = event else { return true }
             try LaneCancellation.check()
             let outcome = try step.memberResult()
@@ -354,7 +354,7 @@ func visitMember<M: SystemMemberMachine>(
     }
     for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
         try LaneCancellation.check()
-        try machine._visitSystemInside(number, for: nil) { event in
+        try machine._visitSystemInside(number, for: nil, services: nil) { event in
             guard case .step(let step) = event else { return true }
             try LaneCancellation.check()
             let outcome = try step.memberResult()

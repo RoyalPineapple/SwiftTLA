@@ -300,7 +300,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// runner and a return handler also leave input admission alone. Evaluate
     /// each holding site once, before the point at which it can admit inputs.
     func visitNetwork(for selected: Action?, quiet: Bool = true, supplied: Bool = false,
-                      scope: Visit = .all, qualified: Bool = false,
+                      scope: Visit = .all, qualified: Bool = false, services: ServiceCalls? = nil,
                       reception: (Int, Front) -> Void = { _, _ in },
                       _ receive: (MachineOutcome<Self>) throws -> Bool) throws {
         let replay = (qualified || ChoiceScript.current != nil) ? nil : ChoiceScript.selected
@@ -336,9 +336,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard offer && !busy else { return }
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
-                try Spec.visitInputs(at: models, selected: selected, supplied: supplied,
+                try Spec.visitInputs(at: models, selected: selected, supplied: supplied, services: services,
                                      admits: { try admits($0, on: shape.wires) }) { action, event in
-                    try publish(event, from: models, on: shape.wires, onto: snapshot.physicalQueues, as: action, site: nil, visit)
+                    try publish(event, from: models, on: shape.wires, onto: snapshot.physicalQueues, as: action, site: nil,
+                                services: services, visit)
                 }
             }
         }
@@ -376,7 +377,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         return try !requested || visit(event)
                     }
                     if requested {
-                        try visitInside(site, from: models, on: shape, for: selected, take)
+                        try visitInside(site, from: models, on: shape, for: selected, services: services, take)
                     } else {
                         // A quietness probe is not part of the selected input's choice script.
                         try ChoiceScript.$selected.withValue(nil) {
@@ -482,7 +483,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
             if snapshot.physicalQueues[number - 1].count > 0, try waiting(number - 1, from: models, on: shape) { return }
-            _ = try delivery(on: number - 1, from: models, wires: wires, visit)
+            _ = try delivery(on: number - 1, from: models, wires: wires, services: services, visit)
             return
         }
         var rest = number - snapshot.physicalQueues.count
@@ -496,8 +497,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     continue
                 }
                 try evaluating(action) {
-                    try Spec.visitOwn(models, { try Spec.takeWholeTurn(turn, on: &$0, services: services) }) {
-                        try publish($0, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number, visit)
+                    try Spec.visitOwn(models, services: services, { try Spec.takeWholeTurn(turn, on: &$0, services: services) }) {
+                        try publish($0, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
+                                services: services, visit)
                     }
                 }
             }
@@ -520,8 +522,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
                 guard snapshot.physicalQueues[outbox].hasRoom(for: count) else { return }
             }
-            try member.inside(models.members[box], box, rest, selected) { action, event in
-                try publish(event, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number, visit)
+            try member.inside(models.members[box], box, rest, selected, services) { action, event in
+                try publish(event, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
+                                services: services, visit)
             }
             return
         }
@@ -587,7 +590,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         wires.firstIndex { $0.sender == box && $0.carried == nil && $0.copyNumber == copy }
     }
 
-    private func delivery(on index: Int, from models: SystemModels, wires: [SystemWire<Spec>],
+    private func delivery(on index: Int, from models: SystemModels, wires: [SystemWire<Spec>], services: ServiceCalls? = nil,
                           _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
         let wire = wires[index]
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
@@ -603,7 +606,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         try evaluating(wire.delivery) {
             let demand = ReceiverDemand.delivery(to: target.map { snapshot.physicalQueues[$0] },
                                                  dropping: target.map { wires[$0].dropped } ?? [])
-            try wire.visitReceiver(models, from: queue, demand: demand) { event in
+            try wire.visitReceiver(models, from: queue, demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
                 var rest = snapshot.physicalQueues
@@ -621,7 +624,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         }
                     }
                 }
-                try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1, outbox: target, visit)
+                try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1,
+                            outbox: target, services: services, visit)
             }
         }
         return front
@@ -629,7 +633,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     private func publish(_ event: SystemBoxEvent, from models: SystemModels, on wires: [SystemWire<Spec>],
                          onto queues: [any WireMailbox], as action: Action,
-                         site: Int?, outbox: Int? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                         site: Int?, outbox: Int? = nil, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfNetwork.stop }
         }
@@ -646,7 +650,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 if let (call, address) = step.acknowledging {
                     try leases.consume(call, at: address)
                 }
-                try sending(step, from: models, on: wires, onto: queues, leases: leases) { routed, consumed in
+                try sending(step, from: models, on: wires, onto: queues, leases: leases, services: services) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
@@ -671,9 +675,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Settle each handler binding and admit its complete batch before asking for the next binding.
     func sending(_ step: SystemBoxStep, from models: SystemModels, on wires: [SystemWire<Spec>],
-                 onto queues: [any WireMailbox], leases: LinkedLeases,
+                 onto queues: [any WireMailbox], leases: LinkedLeases, services: ServiceCalls? = nil,
                  _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
-        try Spec.settle(step, from: models) { event in
+        try Spec.settle(step, from: models, services: services) { event in
             switch event {
             case .attempt: break
             case .capacityRejected: try visit(nil, [])
@@ -769,9 +773,9 @@ extension SystemMachine: LiveMachine {
 
     public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
 
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services: ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try turnOutcomes(action, inputOnly: true)
+        try turnOutcomes(action, inputOnly: true, services: services)
     }
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
@@ -779,22 +783,22 @@ extension SystemMachine: LiveMachine {
     /// Every outcome is worked out, in the check's order, even in an application's run: a wire refuses a run only after
     /// the author's step, so a pick made inside the step could land on a run the wire then refuses. The caller picks
     /// among the outcomes.
-    func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true) throws
+    func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true, services: ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, quiet: quiet) }
+        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, quiet: quiet, services: services) }
     }
 
-    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool) throws
+    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool, services: ServiceCalls?) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
-        try visitLive(action, inputOnly: inputOnly, quiet: quiet) { step in
+        try visitLive(action, inputOnly: inputOnly, quiet: quiet, services: services) { step in
             result.append((step.successor, step.outputs))
             return true
         }
         return result
     }
 
-    func visitLive(_ action: Action, inputOnly: Bool, quiet: Bool,
+    func visitLive(_ action: Action, inputOnly: Bool, quiet: Bool, services: ServiceCalls? = nil,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws {
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
             guard case .step(let step) = event, step.visible else { return true }
@@ -803,11 +807,11 @@ extension SystemMachine: LiveMachine {
         do {
             if let root = snapshot.owned {
                 guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-                try visitOwned(root, selected: action, quiet: quiet, supplied: true, visit)
+                try visitOwned(root, selected: action, quiet: quiet, supplied: true, services: services, visit)
             } else {
                 let external = Self._isInput(action)
                 guard !inputOnly || external else { throw Self._notAnInput(action) }
-                try visitNetwork(for: action, quiet: quiet, supplied: external, scope: inputOnly ? .inputs : .all, visit)
+                try visitNetwork(for: action, quiet: quiet, supplied: external, scope: inputOnly ? .inputs : .all, services: services, visit)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }

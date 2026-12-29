@@ -40,7 +40,7 @@ struct SystemFollowsSchedulingModelTests {
         for (box, member) in Spec.members.enumerated() {
             if rest <= member.insideStepCount {
                 var steps: [SystemBoxStep] = []
-                try member.inside(system.snapshot.members[box], box, rest, nil) { _, event in
+                try member.inside(system.snapshot.members[box], box, rest, nil, nil) { _, event in
                     if case .step(let step, _, _, _) = event { steps.append(step) }
                 }
                 return steps
