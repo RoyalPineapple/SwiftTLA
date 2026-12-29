@@ -6,13 +6,9 @@ import SwiftTLA
 extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_AliasedUnionActionDomain: Bool { true }
     static var _judged_SwiftTLATests_AnnotatedVertexSet: Bool { true }
-    static var _judged_SwiftTLATests_CheckedViewInvariantMachine: Bool { true }
     static var _judged_SwiftTLATests_DescribedIntegerState: Bool { true }
-    static var _judged_SwiftTLATests_GeneratedSwiftRecord: Bool { true }
     static var _judged_SwiftTLATests_NativeSupportBindingModel: Bool { true }
     static var _judged_SwiftTLATests_NestedUnionSequenceAssignment: Bool { true }
     static var _judged_SwiftTLATests_ProgressAliasBindingModel: Bool { true }
-    static var _judged_SwiftTLATests_RecordUnionFieldModel: Bool { true }
-    static var _judged_SwiftTLATests_SharedIdentityStateModel: Bool { true }
     static var _judged_SwiftTLATests_UnionResultInitialization: Bool { true }
 }

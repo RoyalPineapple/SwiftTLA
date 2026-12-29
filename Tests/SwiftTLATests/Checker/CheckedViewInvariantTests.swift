@@ -26,7 +26,7 @@ struct CheckedViewInvariantTests {
         })
     }
 
-    @Test("A predicate that reads the record of a slot holding an Int stops the process")
+    @Test("A predicate that reads the record of a slot holding the sentinel stops the process")
     func missingRecordStopsTheProcess() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedViewInvariantMachine.makeMachine()
@@ -41,7 +41,7 @@ struct CheckedViewInvariantTests {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedViewInvariantMachine.makeMachine()
             try machine.step(.replace)
-            guard machine.state.slot.firstValue == 0 else { return }
+            guard machine.state.slot.firstValue == .absent else { return }
             try atTrap { try machine.violatedInvariants(checking: [.RequiredView], atLevel: 1) }
         })
     }
@@ -52,17 +52,24 @@ struct CheckedViewInvariantTests {
         var machine = try CheckedViewInvariantMachine.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.SkippedView, .RequiredView], atLevel: 0).isEmpty)
         try machine.step(.replace)
-        #expect(machine.state.slot.firstValue == 0)
+        #expect(machine.state.slot.firstValue == .absent)
         #expect(try machine.violatedInvariants(checking: [.SkippedView], atLevel: 1).isEmpty)
     }
 
     @Test("The formal view is checked again after a skipped read")
     func formalSkippedView() throws {
-        // TLC cannot compare an untagged integer with a record. Retain the
-        // native case above and exercise the same mutation with a model value.
-        let file = "CheckedViewInvariantFixtures.swift"
-        let original = try String(contentsOf: testSourceFile(file), encoding: .utf8)
-        let result = Gate.check(source: original, file: file)
+        // A primitive and a record cannot be distinguished under the formal view.
+        let original = """
+            @TLAModel struct InvalidSlot {
+                struct Entry: Hashable, Sendable { let id: Int; let limit: Int }
+                typealias Slot = OneOf<Int, Entry>
+                private(set) var slot: Slot = OneOf<Int, Entry>.second(Entry(id: 1, limit: 2))
+                @Action mutating func replace() { slot = OneOf<Int, Entry>.first(0) }
+                @Invariant var shortCircuit: Bool { slot == OneOf<Int, Entry>.first(0) || slot.secondValue!.limit == 2 }
+            }
+            """
+        let result = Gate.check(source: original, file: "InvalidSlot.swift")
+        #expect(result.models.isEmpty)
         #expect(result.diagnostics.contains { $0.message.contains("records and plain enum cases") })
 
         let alternative = """

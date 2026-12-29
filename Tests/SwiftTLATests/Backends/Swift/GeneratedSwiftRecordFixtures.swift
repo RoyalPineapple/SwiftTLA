@@ -1,22 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A Swift type the model never stores. The model's aliases `Swift` and `Array` name it, so generated code that
-/// spells a standard type without its module qualification, or the `Array` initializer, fails to compile.
-struct GeneratedSwiftRecordUnusedHelper {
-    let value: Int
-    init(value: Int) { self.value = value + 1 }
-}
-
 @TLAModel
 struct GeneratedSwiftRecord {
     struct Packet: Hashable, FormalCollectionElement {
         let count: Int
         let ready: Bool
     }
-
-    typealias Swift = GeneratedSwiftRecordUnusedHelper
-    typealias Array = GeneratedSwiftRecordUnusedHelper
 
     private(set) var packet: Packet = Packet(count: 0, ready: false)
     private(set) var previousCount = -1

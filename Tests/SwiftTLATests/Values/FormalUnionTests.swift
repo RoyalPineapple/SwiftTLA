@@ -31,12 +31,12 @@ struct RecordUnionFieldModel {
     }
 
     private(set) var message: OneOf<Token, Payload> = OneOf<Token, Payload>.first(Token(type: "tok", q: 1))
-    private(set) var queue: [Pair<Int, OneOf<Token, Int>>] = []
+    private(set) var queue: [Pair<Int, OneOf<Token, Count>>] = []
 
     @Action mutating func consume() throws {
         try #when(message.firstValue != nil)
         let token = message.firstValue!
-        queue.append(Pair(first: 1, second: OneOf<Token, Int>.first(token)))
+        queue.append(Pair(first: 1, second: OneOf<Token, Count>.first(token)))
         message = OneOf<Token, Payload>.second(Payload(type: "pl", src: OneOf<Token, Count>.first(Token(type: "original", q: 2))))
     }
 
