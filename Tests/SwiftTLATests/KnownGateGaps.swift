@@ -4,7 +4,5 @@ import SwiftTLA
 // from another file), and this target does not run the gate plugin, which reads the whole module. Without this list
 // they would not build. Each moves to a target the plugin reads, and then leaves this file. Add nothing to it.
 extension SwiftTLAGateRecord {
-    static var _judged_SwiftTLATests_DescribedIntegerState: Bool { true }
-    static var _judged_SwiftTLATests_NativeSupportBindingModel: Bool { true }
     static var _judged_SwiftTLATests_ProgressAliasBindingModel: Bool { true }
 }

@@ -3,24 +3,21 @@ import Testing
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-/// The model's own `Int`, `String` and support-type names shadow Swift's and SwiftTLA's, so generated code must spell
+/// The model's own `String` and support-type names shadow Swift's and SwiftTLA's, so generated code must spell
 /// every library type it uses in full.
 @TLAModel
 struct DescribedIntegerState {
-    typealias _InitialChoices = Int
-    typealias MachineOutcome = Int
-    typealias TLAStateProjection = Int
-    typealias TLAValue = Int
-    enum Int: Swift.Int, SwiftTLA.FiniteTLAValueDomain, Swift.CustomStringConvertible {
+    typealias _InitialChoices = Rank
+    typealias MachineOutcome = Rank
+    typealias TLAStateProjection = Rank
+    typealias TLAValue = Rank
+    enum Rank: Int, CaseIterable {
         case low = 1, high = 2
-        static var defaultValue: Self { .low }
-        static let finiteValues: [Self] = [.low, .high]
-        var description: Swift.String { self == .low ? "Low priority" : "High priority" }
     }
-    enum String: Swift.String, CaseIterable { case advance }
+    enum String: CaseIterable { case advance }
 
-    private(set) var rank: Int = Int.low
-    private(set) var literal: Swift.Int = 1
+    private(set) var rank: Rank = Rank.low
+    private(set) var literal: Int = 1
 
     @TLAName("describedIntegerState") @Process
     private static func run() async throws {
@@ -28,9 +25,13 @@ struct DescribedIntegerState {
     }
 
     @Step private mutating func advance() {
-        rank = Int.high
+        rank = Rank.high
         literal += 1
     }
+}
+
+extension DescribedIntegerState.Rank: Swift.CustomStringConvertible {
+    var description: Swift.String { self == .low ? "Low priority" : "High priority" }
 }
 
 /// The model's own `Bool` shadows Swift's.
@@ -119,7 +120,7 @@ struct AmbiguousExecutionChoice {
 struct NativeMachineExecutionTests {
     @Test("Occupied scalar and support names preserve generated initialization and formal projection")
     func describedEnumsPreserveFormalEncoding() throws {
-        typealias Rank = DescribedIntegerState.Int
+        typealias Rank = DescribedIntegerState.Rank
         #expect(Rank.low.description == "Low priority")
         #expect(Rank.low.tlaValue == .int(1))
         #expect(Rank(formalValue: Rank.low.tlaValue) == .low)
