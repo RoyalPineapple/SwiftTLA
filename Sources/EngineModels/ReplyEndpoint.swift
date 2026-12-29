@@ -33,9 +33,17 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         requests.removeValue(forKey: ticket)
     }
 
-    @Action mutating func consume(_ call: LeasePool.Call) throws(Refusal) -> LeasePool.Disposition {
-        _ = try replies.resume(call)
-        return try calls.consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
+    /// Deliver the saved answer and its lifetime decision together. A
+    /// caller never selects or reconstructs the value from another queue.
+    struct Receipt: Sendable {
+        let value: Answer
+        let disposition: LeasePool.Disposition
+    }
+
+    @Action mutating func consume(_ call: LeasePool.Call) throws(Refusal) -> Receipt {
+        let completion = try replies.resume(call)
+        let result = try calls.consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
+        return Receipt(value: completion.value, disposition: result)
     }
 
     @Invariant var accounted: Bool {
