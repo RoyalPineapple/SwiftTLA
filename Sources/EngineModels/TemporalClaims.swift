@@ -6,7 +6,7 @@ import SwiftTLADeclarations
 @TLAShared
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver
-    case all, conditional, fairBehavior, weakPromise, strongPromise
+    case all, conditional, collected, fairBehavior, weakPromise, strongPromise
 }
 
 /// The truth table of one node. State predicates include the implicit stutter.
@@ -76,6 +76,14 @@ package enum TemporalOrder {
                     ? Self.earlier(candidate.edges.map { edge in actions[edge] }, best.edges.map { edge in actions[edge] })
                     : Self.earlier((candidate.path + candidate.loop).map { node in states[node - 1] },
                                    (best.path + best.loop).map { node in states[node - 1] }))))
+    }
+
+    /// Arrival review has already seen the other candidates in this breadth-first layer.
+    /// Declaration order takes priority over length, then the judge's source and move order.
+    package static func prefersArrival(leaf: Int, level: Int, source: Int, overLeaf: Int, overLevel: Int,
+                                       overSource: Int, earlierMove: Bool) -> Bool {
+        leaf != overLeaf ? leaf < overLeaf : (level != overLevel ? level < overLevel
+            : (source != overSource ? source < overSource : earlierMove))
     }
 
     /// Report traces break equal lengths by their rendered text.
