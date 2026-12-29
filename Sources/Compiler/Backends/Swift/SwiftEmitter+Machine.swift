@@ -112,9 +112,9 @@ extension SwiftEmitter {
             """)
         }
         declarations += try nativeDeclarations("""
-        public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot.state._nativeReportFields }
+        public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot._stateFields._nativeReportFields }
         public func describeFieldsForReport(_ snapshot: Self) -> [(name: \(nativeStringType), value: \(nativeStringType))] {
-            snapshot.state._nativeReportFieldList
+            snapshot._stateFields._nativeReportFieldList
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
@@ -153,7 +153,7 @@ extension SwiftEmitter {
                 \(stateAssignments)
             }
         }
-        public var state: State { State(\(publicFields)) }
+        public var _stateFields: State { State(\(publicFields)) }
         public var snapshot: Self { self }
         """)
         if let state = model.authoredHeader?.state {
@@ -264,7 +264,7 @@ extension SwiftEmitter {
             @_documentation(visibility: internal)
             public typealias _OwnedState = State
             @_documentation(visibility: internal)
-            public static func _ownedState(_ machine: Self) -> State { machine.state }
+            public static func _ownedState(_ machine: Self) -> State { machine._stateFields }
             @_documentation(visibility: internal)
             public static func _ownedState(_ _model: SystemModel) -> State { State(\(fields)) }
             \(load)
@@ -713,7 +713,7 @@ extension SwiftEmitter {
             """
         return try outputDeclarations() + nativeDeclarations("""
         @_documentation(visibility: internal)
-        public var _liveState: State { state }
+        public var _liveState: State { _stateFields }
         \(inputAdmission)@_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
         @_documentation(visibility: internal)
@@ -820,8 +820,8 @@ extension SwiftEmitter {
             if cases.isEmpty {
                 let publicFields = includingPublicState ? snapshotPublicFields() : []
                 let state: [(path: String, comparison: IdentityMembers.Comparison)] = publicFields.isEmpty
-                    ? (includingPublicState ? [("state", .swift)] : [])
-                    : publicFields.map { ("state." + member($0.name), $0.formal ? .formal : .swift) }
+                    ? (includingPublicState ? [("_stateFields", .swift)] : [])
+                    : publicFields.map { ("_stateFields." + member($0.name), $0.formal ? .formal : .swift) }
                 (equality, hashing) = IdentityMembers.structBodies(state + fields.map { (member($0.name), typed($0.type)) })
             } else {
                 (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
@@ -2076,7 +2076,7 @@ extension SwiftEmitter {
         // Its outputs are a change; the requests the state kept from the step before are not.
         var waits = ""
         if pends {
-            var same = ["candidate.state == state.state"]
+            var same = ["candidate._stateFields == state._stateFields"]
             for field in program.layout.variables where stateMemberNames[field.id] == nil {
                 if field.id == effects?.id {
                     same.append("_effects.isEmpty")
@@ -2590,7 +2590,7 @@ extension SwiftEmitter {
         if model.surface.authoredStruct != nil,
            let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
            stateMemberNames[effects.id] == nil {
-            var changed = ["before.state != after.state"]
+            var changed = ["before._stateFields != after._stateFields"]
             for field in program.layout.variables where stateMemberNames[field.id] == nil && field.id != effects.id {
                 changed.append("before.\(variable(field.id)) != after.\(variable(field.id))")
             }

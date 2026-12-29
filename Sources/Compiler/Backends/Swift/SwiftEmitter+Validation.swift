@@ -105,7 +105,7 @@ extension SwiftEmitter {
 
     private func viewAdmissionSource() -> String {
         let checks = model.api.variables.flatMap { field -> [String] in
-            let value = "machine.state." + field.swiftIdentifier
+            let value = "machine._stateFields." + field.swiftIdentifier
             let path = String(reflecting: "state." + field.argumentLabel)
             let sourceCheck = "try SwiftTLA._nativeValidateViewInitialValue(\(value), path: \(path))"
             let id = field.id

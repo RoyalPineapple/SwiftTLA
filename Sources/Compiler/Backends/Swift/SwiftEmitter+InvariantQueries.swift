@@ -148,7 +148,8 @@ extension SwiftEmitter {
             // The caller can explicitly choose settings other than the subject's.
             let controls = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
                 .map { ", \(variable($0.id)): self.\(variable($0.id))" }.joined()
-            output.snapshot = methods(name, stored, loading: "Self(state: state\(controls), configuration: configuration)._value", throwing: true)
+            output.snapshot = methods(name, stored,
+                loading: "Self(state: _stateFields\(controls), configuration: configuration)._value", throwing: true)
         }
         let name = selector("MachineInvariant", for: entries)
         output.machine = """

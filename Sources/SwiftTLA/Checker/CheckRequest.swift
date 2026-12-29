@@ -144,7 +144,7 @@ extension CheckRequest where Machine: GeneratedModelMachine {
                  expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
                  checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification,
                  symmetry: String? = nil, view: String? = nil, fairness: String? = nil,
-                 freezing: FreezeOnFirstHit<Machine.State>? = nil, interactions: Interactions = .none) {
+                 freezing: FreezeOnFirstHit<Machine.Fields>? = nil, interactions: Interactions = .none) {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
                   checkingMode: checkingMode, behavior: behavior, symmetry: symmetry, view: view, fairness: fairness,
                   globalFreeze: freezing?.policy, interactions: interactions, samplesStarts: Machine._samplesStarts,
@@ -168,7 +168,7 @@ extension CheckRequest where Machine: GeneratedModelMachine, Machine.Configurati
                  expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
                  checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification,
                  symmetry: String? = nil, view: String? = nil, fairness: String? = nil,
-                 freezing: FreezeOnFirstHit<Machine.State>? = nil, interactions: Interactions = .none) {
+                 freezing: FreezeOnFirstHit<Machine.Fields>? = nil, interactions: Interactions = .none) {
         self.init(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
                   expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
                   behavior: behavior, symmetry: symmetry, view: view, fairness: fairness, freezing: freezing,
@@ -178,7 +178,7 @@ extension CheckRequest where Machine: GeneratedModelMachine, Machine.Configurati
 
 extension CheckRequest.Interactions where Machine: _PublicActionChecking {
     /// The public-action expectations of a generated machine, checked from the starts of `configuration`.
-    package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>],
+    package init(_ expectations: [PublicActionExpectation<Machine.Fields, Machine.Action>],
                  configuration: Machine.Configuration) {
         self.init(formal: {
             try PublicActionExpectation._formalContracts(expectations, project: Machine._interactionProjection,
@@ -215,7 +215,7 @@ extension CheckRequest {
 }
 
 extension CheckRequest.Interactions where Machine: _PublicActionChecking, Machine.Configuration == EmptyModelConfiguration {
-    package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>]) {
+    package init(_ expectations: [PublicActionExpectation<Machine.Fields, Machine.Action>]) {
         self.init(expectations, configuration: EmptyModelConfiguration())
     }
 }

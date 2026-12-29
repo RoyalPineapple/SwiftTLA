@@ -14,7 +14,7 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
 
     let machine: Machine
     static var readsCheckingLevel: Bool { true }
-    var state: Machine.State { machine.state }
+    var _stateFields: Machine.Fields { machine._stateFields }
     var snapshot: Snapshot { machine.snapshot }
     func hasSameConfiguration(as other: Self) -> Bool { machine.hasSameConfiguration(as: other.machine) }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { try machine.formalProjection(of: snapshot) }

@@ -16,7 +16,7 @@ enum ExpectedStep<Plain: Equatable> {
 struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
     let actions: [Machine.Action]
     /// Must build new collections, so a write through a shared buffer cannot change the copy too.
-    let plain: (Machine.State) -> Plain
+    let plain: (Machine.Fields) -> Plain
     let expected: (Plain, Machine.Action) -> ExpectedStep<Plain>
     let successors: (Machine, Machine.Action) throws -> [Machine]
     let send: (inout Machine, Machine.Action) throws -> Void

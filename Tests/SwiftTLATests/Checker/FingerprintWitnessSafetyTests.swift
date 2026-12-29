@@ -95,7 +95,7 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     }
 
     let generated: Generated
-    var state: Generated.State { generated.state }
+    var _stateFields: Generated.Fields { generated._stateFields }
     var snapshot: Snapshot { .init(complete: generated.snapshot) }
     static var formalPropertyNames: [Property: String] { Generated.formalPropertyNames }
     static var propertyDisplayNames: [Property: String] { Generated.propertyDisplayNames }

@@ -17,17 +17,17 @@ public protocol StepBoundedConfiguration {
 
 extension TerminatingAlgorithm {
     /// Runs the machine from `configuration` to its end and returns its final state.
-    public static func run(_ configuration: Configuration) throws -> State {
+    public static func run(_ configuration: Configuration) throws -> Fields {
         var machine = try makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        return machine.state
+        return machine._stateFields
     }
 }
 
 extension ModelDefinition where Subject: TerminatingAlgorithm {
     /// Runs the model's algorithm from `configuration` to its end and returns its final state:
     /// `try SortedMerge.run(.init(left: left, right: right)).output`.
-    public static func run(_ configuration: Configuration) throws -> State {
+    public static func run(_ configuration: Configuration) throws -> Subject.Fields {
         try Subject.run(configuration)
     }
 }

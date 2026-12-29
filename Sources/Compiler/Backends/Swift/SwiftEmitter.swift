@@ -426,7 +426,7 @@ struct SwiftEmitter {
     }
 
     private func projectedField(_ id: VariableID, field: String, prefix: String) throws -> String {
-        let enclosingState = readsOwnedValue ? prefix : prefix + "state."
+        let enclosingState = readsOwnedValue ? prefix : prefix + "_stateFields."
         return try nativeStateValue(id, from: enclosingState + field)
     }
 

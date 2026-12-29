@@ -53,9 +53,9 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
     public static func _checkAll<Machine: PublicDispatchMachine>(
         _ expectations: [Self], make: (State) throws -> Machine
     ) -> [PublicActionResult]
-    where Machine.State == State, Machine.Action == Action, State: Equatable {
+    where Machine.Fields == State, Machine.Action == Action, State: Equatable {
         expectations.map {
-            $0._check(make: make, send: { try $0._step($1) }, state: { $0.state })
+            $0._check(make: make, send: { try $0._step($1) }, state: { $0._stateFields })
         }
     }
 
