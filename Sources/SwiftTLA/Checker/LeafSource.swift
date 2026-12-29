@@ -59,30 +59,32 @@ public struct _AuthoredCursor {
         _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void,
         _ visit: (Machine, TransitionEffectObservation?) throws -> Void
     ) throws {
-        guard let source = LeafSource.collecting(machine), !selected || source.order == .sampled else {
-            return try produce(nil, visit)
-        }
-        if let demand = source.bindings.withLock({ $0[action] }) {
-            switch demand {
-            case .answered(false): return
-            case .answered(true): throw ExplorationError.configurationMismatch
-            case .first(let next, let reply, let run):
-                source.bindings.withLock { $0[action] = .answered(true) }
-                let script = ChoiceScript()
-                script.run.withLock { $0 = run }
-                try ChoiceScript.$current.withValue(script) { try visit(next, reply) }
-                if script.advance() { try produce(Self(script: script), visit) }
+        try withoutActuallyEscaping(visit) { visit in
+            guard let source = LeafSource.collecting(machine), !selected || source.order == .sampled else {
+                return try produce(nil, visit)
             }
-        } else {
-            var enabled = false
-            try produce(nil) { next, reply in
-                if !enabled {
-                    enabled = true
+            if let demand = source.bindings.withLock({ $0[action] }) {
+                switch demand {
+                case .answered(false): return
+                case .answered(true): throw ExplorationError.configurationMismatch
+                case .first(let next, let reply, let run):
                     source.bindings.withLock { $0[action] = .answered(true) }
+                    let script = ChoiceScript()
+                    script.run.withLock { $0 = run }
+                    try ChoiceScript.$current.withValue(script) { try visit(next, reply) }
+                    if script.advance() { try produce(Self(script: script), visit) }
                 }
-                try visit(next, reply)
+            } else {
+                var enabled = false
+                try produce(nil) { next, reply in
+                    if !enabled {
+                        enabled = true
+                        source.bindings.withLock { $0[action] = .answered(true) }
+                    }
+                    try visit(next, reply)
+                }
+                if !enabled { source.bindings.withLock { $0[action] = .answered(false) } }
             }
-            if !enabled { source.bindings.withLock { $0[action] = .answered(false) } }
         }
     }
 }
