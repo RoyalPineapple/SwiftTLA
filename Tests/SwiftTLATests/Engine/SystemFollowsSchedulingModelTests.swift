@@ -62,9 +62,12 @@ struct SystemFollowsSchedulingModelTests {
             let taken = try insideSteps(system, number)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
             var leases = system.snapshot.leases
-            let routed = try #require(try Spec.route(taken.first?.requests ?? [], onto: empty,
-                                                      states: system.snapshot.members, wires: Spec.wires, leases: &leases))
-            var sent = routed.queues.map(\.count)
+            let owner = try Spec.updatedOwner(system.snapshot.owner, system.snapshot.members, system.snapshot.configuration,
+                                              queues: empty)
+            let cleared = SystemMachine<Spec>(members: system.snapshot.members, configuration: system.snapshot.configuration, owner: owner)
+            var members = cleared.snapshot.members
+            _ = try Spec.route(taken.first?.requests ?? [], into: &members, wires: Spec.wires, leases: &leases)
+            var sent = Spec.queues(members).map(\.count)
             if let step = taken.first, !step.published.isEmpty {
                 let wire = Spec.wires[number - 1]
                 let index = try #require(Spec.wires.firstIndex {

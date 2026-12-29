@@ -832,7 +832,7 @@ extension SystemMachine: SystemMemberMachine {
         let wires = snapshot.owned == nil ? shape(for: models.members).wires : []
         try Spec.absorb(made, into: models.members) { step in
             guard let step else { return try visit(nil, [], []) }
-            try sending(step, from: models, on: wires, onto: models.queues, leases: snapshot.leases) { result, _ in
+            try sending(step, from: models, on: wires, leases: snapshot.leases) { result, _ in
                 try visit(result?.member, result?.outputs ?? [], result?.posts ?? [])
             }
         }

@@ -366,7 +366,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             try withIDPools {
                 try Spec.visitInputs(at: forSending(models, on: shape.wires), selected: selected, supplied: supplied, services: services,
                                      admits: { try admits(demand: Spec._sends($0), on: shape.wires, queues: models.queues) }) { action, event in
-                    try publish(event, from: models, on: shape.wires, onto: models.queues, as: action, site: nil,
+                    try publish(event, from: models, on: shape.wires, as: action, site: nil,
                                 services: services, visit)
                 }
             }
@@ -579,7 +579,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     try Spec.visitOwn(forSending(models, on: wires), services: services, {
                         try Spec.takeOwnerTurn(turn, on: &$0, services: services)
                     }) {
-                        try publish($0, from: models, on: wires, onto: models.queues, as: action, site: number,
+                        try publish($0, from: models, on: wires, as: action, site: number,
                                 services: services, visit)
                     }
                 }
@@ -602,7 +602,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             var successful = false
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
                 if case .step = event { successful = true }
-                try publish(event, from: models, on: wires, onto: models.queues, as: action, site: number,
+                try publish(event, from: models, on: wires, as: action, site: number,
                             services: services, visit)
             }
             inspected?(box, successful)
@@ -697,17 +697,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             try wire.visitReceiver(forSending(models, on: wires), demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
-                var rest = models.queues
-                if case .step(let step, _, _, _) = event {
-                    front = .accepted
-                    guard let remaining = step.consumed else { throw SystemMachineError.memberMismatch }
-                    rest[index] = remaining
-                    if let target {
-                        guard let published = step.outbox else { throw SystemMachineError.memberMismatch }
-                        rest[target] = published
-                    }
-                }
-                try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1,
+                if case .step = event { front = .accepted }
+                try publish(event, from: models, on: wires, as: wire.delivery, site: index + 1,
                             outbox: target, services: services, visit)
             }
         }
@@ -715,7 +706,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     private func publish(_ event: SystemBoxEvent, from models: SystemModels, on wires: [SystemWire<Spec>],
-                         onto queues: [any WireMailbox], as action: Action,
+                         as action: Action,
                          site: Int?, outbox: Int? = nil, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfNetwork.stop }
@@ -726,7 +717,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
                 let leases = step.acknowledged ?? snapshot.leases
-                try sending(step, from: models, on: wires, onto: queues, leases: leases, services: services) { routed, consumed in
+                let delivered = try step.driver.map { driver -> (SystemWire<Spec>, any PhysicalDriver) in
+                    guard let site, wires.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
+                    return (wires[site - 1], driver)
+                }
+                try sending(step, from: models, on: wires, delivered: delivered, leases: leases, services: services) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
@@ -751,31 +746,50 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Settle each handler binding and admit its complete batch before asking for the next binding.
     func sending(_ step: SystemBoxStep, from models: SystemModels, on wires: [SystemWire<Spec>],
-                 onto queues: [any WireMailbox], leases: LinkedLeases, services: ServiceCalls? = nil,
+                 delivered: (SystemWire<Spec>, any PhysicalDriver)? = nil, leases: LinkedLeases,
+                 services: ServiceCalls? = nil,
                  _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
         try Spec.settle(step, from: forSending(models, on: wires), services: services) { event in
             switch event {
             case .attempt: break
             case .capacityRejected: try visit(nil, [])
             case .step(let settled, _, let taken, _):
-                try visit(routing(settled, from: models, on: wires, onto: queues, leases: leases), taken)
+                try visit(routing(settled, from: models, on: wires, delivered: delivered, leases: leases), taken)
             }
         }
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
     private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: [SystemWire<Spec>],
-                         onto queues: [any WireMailbox], leases: LinkedLeases) throws -> Routed {
+                         delivered: (SystemWire<Spec>, any PhysicalDriver)?, leases: LinkedLeases) throws -> Routed {
         var members = models.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.hasFixedShape ? original : Self.wires(for: members)
-        let before = Self.aligned(queues, from: original, to: wires)
+        // Preserve untouched drivers. A member's own process can change its
+        // receiver without consuming either FIFO. A new copy starts empty.
+        for change in settled.members where Spec.members[change.box].isLinked {
+            let box = change.box
+            for wire in wires where wire.linkedMember == box && members[box].driver(for: wire.copyNumber) == nil {
+                if let delivered, delivered.0.linkedMember == box, delivered.0.copyNumber == wire.copyNumber { continue }
+                try members[box].updateDriver(for: wire.copyNumber) { subject, _ in
+                    if let current = models.members[box].driver(for: wire.copyNumber) {
+                        return try current.replacingReceiver(subject)
+                    }
+                    return try wire.start(subject, with: wires)
+                }
+            }
+        }
+        // An output handler may retire its sender as part of this same turn.
+        if let (wire, driver) = delivered, Self.hasFixedShape || wires.contains(where: { $0.delivery == wire.delivery }) {
+            try members[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, _ in driver }
+        }
         var leases = leases
-        var routed = try Spec.route(settled.requests, onto: before, states: members, wires: wires, leases: &leases)
+        var routed = try Spec.route(settled.requests, into: &members, wires: wires, leases: &leases)
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }
-        let owner = try Spec.updatedOwner(settled.owner ?? snapshot.owner, members, snapshot.configuration, queues: routed.queues)
+        let candidate = SystemModels(members: members, configuration: snapshot.configuration, owner: settled.owner ?? snapshot.owner)
+        let owner = try NetworkOwner(Spec.load(candidate))
         let next = Self(members: members, configuration: snapshot.configuration, owner: owner, leases: leases)
         return (next, routed.outputs, settled.posts + routed.posts)
     }

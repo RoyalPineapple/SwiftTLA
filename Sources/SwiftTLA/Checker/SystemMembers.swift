@@ -464,24 +464,24 @@ extension SystemSpecification {
         }
     }
 
-    /// `queues` with each of `requests` at the end of its wire's queue, as the box that made it is wired, and the
+    /// Route each request into the actual receiver's driver. Return the
     /// passed-through requests, under their public names, as the step's outputs. A request no line carries is an
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
-    static func route(_ requests: [SystemBoxRequest], onto queues: [any WireMailbox],
-                      states: [SystemMemberState], wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
-        -> (queues: [any WireMailbox], outputs: [TransitionEffectObservation], posts: [_WirePost]) {
-        guard !requests.isEmpty else { return (queues, [], []) }
+    static func route(_ requests: [SystemBoxRequest], into states: inout [SystemMemberState],
+                      wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
+        -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
+        guard !requests.isEmpty else { return ([], []) }
         let members = Self.members
         var posts: [_WirePost] = []
-        var queues = queues, outputs: [TransitionEffectObservation] = []
+        var outputs: [TransitionEffectObservation] = []
         let passthroughs = Self.passthroughs
         for made in requests {
             var request = made.request
             var sender = made.box
             if LinkedDoorSend.isDoorMessage(request) {
                 if request.arguments.isEmpty, request.retirement == nil {
-                    try retireCopy(request, wires: wires, queues: &queues, leases: &leases, outputs: &outputs)
+                    try retireCopy(request, wires: wires, states: &states, leases: &leases, outputs: &outputs)
                     continue
                 }
                 if made.box != members.count, let binding = _bindings.first(where: {
@@ -532,8 +532,10 @@ extension SystemSpecification {
                     }
                 }
                 request.copyNumber = nil
-                queues[index] = try wire.post(states[wire.linkedMember], wire.copyNumber, queues[index],
-                                              other.map { queues[$0] }, request)
+                try states[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, driver in
+                    guard let driver else { throw SystemMachineError.memberMismatch }
+                    return try wire.post(driver, request)
+                }
                 if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
@@ -542,7 +544,7 @@ extension SystemSpecification {
                 throw SystemMachineError.memberMismatch
             }
         }
-        return (queues, outputs, posts)
+        return (outputs, posts)
     }
 
     /// Rebind child storage on the holder that committed, including changes to child copies.
@@ -756,9 +758,9 @@ public enum SystemMachineError: Error, Equatable, Sendable {
 public struct SystemMemberState: Hashable, Sendable {
     /// The member's machine, or nil for a dictionary of copies.
     let base: (any SystemMemberMachine)?
-    let driver: (any PhysicalDriver)?
+    var driver: (any PhysicalDriver)?
     /// The copies of a dictionary member, by id number in increasing order. Empty for a member that is one model.
-    let copies: [SystemMemberCopy]
+    private(set) var copies: [SystemMemberCopy]
 
     init(_ base: any SystemMemberMachine, driver: (any PhysicalDriver)? = nil) {
         self.base = base
@@ -819,6 +821,22 @@ public struct SystemMemberState: Hashable, Sendable {
             output.copyNumber = number
             return output
         })
+    }
+
+    func driver(for copy: Int?) -> (any PhysicalDriver)? {
+        guard let copy else { return driver }
+        return copies.first { $0.number == copy }?.driver
+    }
+
+    mutating func updateDriver(for copy: Int?,
+                               _ transform: (any SystemMemberMachine, (any PhysicalDriver)?) throws -> any PhysicalDriver) throws {
+        if let copy, let index = copies.firstIndex(where: { $0.number == copy }) {
+            copies[index].driver = try transform(copies[index].machine, copies[index].driver)
+        } else if copy == nil, let base {
+            driver = try transform(base, driver)
+        } else {
+            throw SystemMachineError.memberMismatch
+        }
     }
 
     var machines: [any SystemMemberMachine] { base.map { [$0] } ?? copies.map(\.machine) }
@@ -1111,9 +1129,8 @@ struct SystemBoxRequest: Sendable {
 struct SystemBoxStep: Sendable {
     /// Physical publications made inside a member before the holder routes its requests.
     var posts: [_WirePost] = []
-    /// The driver's remaining FIFO is committed with the accepted occurrence.
-    var consumed: (any WireMailbox)?
-    var outbox: (any WireMailbox)?
+    /// The whole driver commits with its accepted occurrence.
+    var driver: (any PhysicalDriver)?
     var published: [TransitionEffectObservation] = []
     /// Commit a completion or its consumption together with the corresponding FIFO change.
     var acknowledged: LinkedLeases?
@@ -1734,14 +1751,15 @@ enum ReceiverDemand {
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
     private typealias Make = @Sendable (Int) -> any WireMailbox
-    typealias Post = @Sendable (SystemMemberState, Int?, any WireMailbox, (any WireMailbox)?,
-                                TransitionEffectObservation) throws -> any WireMailbox
+    typealias Post = @Sendable (any PhysicalDriver, TransitionEffectObservation) throws -> any PhysicalDriver
+    typealias Install = @Sendable (any SystemMemberMachine, Int, Int) throws -> any PhysicalDriver
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
     private typealias Deliver = @Sendable (Self, SystemModels, any PhysicalDriver, ReceiverDemand,
                                           ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     private let make: Make
     let post: Post
+    let install: Install
     private let label: Label
     private let deliver: Deliver
 
@@ -1753,10 +1771,12 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) -> (Make, Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
         let make: Make = { Outbox(capacity: $0) }
-        let post: Post = { _, _, queue, _, message in
-            guard var outbox = queue as? Outbox, message.address == nil else { throw SystemMachineError.memberMismatch }
-            outbox.append(.event(try message.value(as: M.Output.self)))
-            return outbox
+        let post: Post = { physical, message in
+            guard var driver = physical as? Driver<M>, message.address == nil,
+                  driver.receiver._swiftTLAOutputs._said.isEmpty else { throw SystemMachineError.memberMismatch }
+            let event = try message.value(as: M.Output.self)
+            driver._swiftTLAWith_receiver { $0._swiftTLAOutputs._said.append(event) }
+            return driver
         }
         let label: Label = { queue, index, endpoint, leases in
             guard let outbox = queue as? Outbox else { throw SystemMachineError.memberMismatch }
@@ -1774,30 +1794,27 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         let deliver: Deliver = { wire, models, physical, demand, services, visit in
             guard var driver = physical as? Driver<M> else { throw SystemMachineError.memberMismatch }
             let publication: Driver<M>.Publication
-            let remaining: Outbox?
             switch demand {
             case .acceptance:
                 guard let first = driver.outbox.pending.first else { throw SystemMachineError.memberMismatch }
                 publication = first
-                remaining = nil
             case .delivery:
                 // Only the candidate drains. Every handler still reserves
                 // against the pre-state and refusal leaves the FIFO intact.
                 publication = try driver.drain()
-                remaining = driver.outbox
             }
             switch publication {
             case .event(let output):
                 guard let receive else { throw SystemMachineError.memberMismatch }
                 try receive(models, output, demand, services) { event in
                     guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(event) }
-                    step.consumed = remaining
+                    step.driver = driver
                     try visit(.step(step, branch: branch, taken: taken, nested: nested))
                 }
             case .reply(let ticket, let value):
                 var step = try wire.answer(models, ticket: ticket, value: value)
                 try demand.accepted()
-                step.consumed = remaining
+                step.driver = driver
                 try visit(.step(step))
             }
         }
@@ -1808,6 +1825,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var counterpart: Int?
 
     func empty() -> any WireMailbox { make(capacity) }
+
+    func start(_ subject: any SystemMemberMachine, with wires: [Self]) throws -> any PhysicalDriver {
+        let other = counterpart.map { wires[$0].capacity } ?? 0
+        return try carried == nil ? install(subject, other, capacity) : install(subject, capacity, other)
+    }
 
     func read(_ queue: any WireMailbox, _ index: Int, _ leases: LinkedLeases) throws -> TransitionEffectObservation {
         try label(queue, index, endpoint, leases)
@@ -1891,13 +1913,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     func visitReceiver(_ models: SystemModels, demand: ReceiverDemand,
                        services: ServiceCalls? = nil, _ visit: SystemBoxVisitor) throws {
         let member = models.members[linkedMember]
-        let driver: (any PhysicalDriver)?
-        if let copyNumber {
-            driver = member.copies.first { $0.number == copyNumber }?.driver
-        } else {
-            driver = member.driver
-        }
-        guard let driver else { throw SystemMachineError.memberMismatch }
+        guard let driver = member.driver(for: copyNumber) else { throw SystemMachineError.memberMismatch }
         try deliver(self, models, driver, demand, services, visit)
     }
 
@@ -1910,6 +1926,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
+        install = Driver<M>.install
         (make, post, label, deliver) = Self.publications(of: receiver, reply: reply)
     }
 
@@ -1927,11 +1944,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.sender = sender
         self.port = copy == nil ? port : nil
         make = { Mailbox<Driver<M>.Request>(capacity: $0) }
-        post = { state, copy, queue, outbox, message in
+        install = Driver<M>.install
+        post = { physical, message in
             let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             let bound = try input(sent)
-            guard try action(bound) == sent else { throw SystemMachineError.memberMismatch }
-            var driver = try Driver<M>(state, copy: copy, inbox: queue, outbox: outbox)
+            guard try action(bound) == sent, var driver = physical as? Driver<M> else { throw SystemMachineError.memberMismatch }
             // The producer reserved this slot before writing, at input admission
             // or at the addressed send. A broken promise is a fault, never a veto.
             do {
@@ -1939,7 +1956,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             } catch {
                 throw SystemMachineError.exceededQueueBound
             }
-            return driver.inbox
+            return driver
         }
         label = { queue, index, endpoint, leases in
             guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
@@ -2007,6 +2024,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
+        install = Driver<M>.install
         (make, post, label, deliver) = Self.publications(of: receiver, reply: reply) { models, output, demand, services, visit in
             try Spec.visitOwn(models, receiving: demand, services: services, {
                 if _TakenOutputs.observer != nil {

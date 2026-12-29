@@ -2,6 +2,7 @@
 /// binding opens the driver's concrete type before taking its head.
 protocol PhysicalDriver: Sendable {
     var queues: DriverQueues { get }
+    func replacingReceiver(_ subject: any SystemMemberMachine) throws -> any PhysicalDriver
 }
 
 struct DriverQueues: Sendable {
@@ -22,19 +23,18 @@ extension Driver: PhysicalDriver {
         return receiver
     }
 
-    /// Bind one physical recipient. A missing direction has zero capacity.
-    /// The installed receiver includes its current process and member state.
-    init(_ state: SystemMemberState, copy: Int?, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
-        let subject: (any SystemMemberMachine)?
-        if let copy {
-            subject = state.copies.first { $0.number == copy }?.machine
-        } else {
-            subject = state.base
-        }
-        guard let subject else { throw SystemMachineError.memberMismatch }
-        try self.init(subject, inbox: inbox, outbox: outbox)
+    static func install(_ subject: any SystemMemberMachine, inbox: Int, outbox: Int) throws -> any PhysicalDriver {
+        try Self(receiver: Self.stored(subject), inbox: .init(capacity: inbox), outbox: .init(capacity: outbox),
+                 offers: [], tickets: [])
     }
 
+    func replacingReceiver(_ subject: any SystemMemberMachine) throws -> any PhysicalDriver {
+        try Self(receiver: Self.stored(subject), inbox: inbox, outbox: outbox,
+                 offers: offers, tickets: tickets, closed: closed)
+    }
+
+    /// Bind one physical recipient. A missing direction has zero capacity.
+    /// The installed receiver includes its current process and member state.
     init(_ subject: any SystemMemberMachine, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
         func mailbox<T: Sendable>(_ queue: (any WireMailbox)?) throws -> Mailbox<T> {
             guard let queue else { return Mailbox(capacity: 0) }
@@ -155,8 +155,9 @@ extension Driver: PhysicalDriver {
             func complete(_ accepted: Receiver?, routed: [TransitionEffectObservation], posts: [_WirePost]) throws {
                 guard let accepted else { return try visit(.capacityRejected) }
                 var step = SystemBoxStep(box: box, replacing(accepted, routed))
-                step.consumed = after.inbox
-                step.outbox = published
+                step.driver = try Self(receiver: Self.stored(accepted), inbox: after.inbox,
+                                       outbox: omitted == nil ? self.outbox : published,
+                                       offers: after.offers, tickets: after.tickets, closed: after.closed)
                 step.published = labels
                 step.acknowledged = answer?.leases
                 let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(

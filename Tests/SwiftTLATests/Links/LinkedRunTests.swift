@@ -73,7 +73,7 @@ struct LinkedRunTests {
                     Issue.record("Unexpected delivery event")
                     return
                 }
-                let rest = try #require(step.consumed as? SwiftTLA.Mailbox<Driver<HeldSummer>.Request>)
+                let rest = try #require(step.driver as? Driver<HeldSummer>).inbox
                 try #require(rest.capacity == 3 && rest.pending.count == 1)
                 #expect(try HeldSummer._deliveryAction(rest.pending[0].input) == second)
                 let moved = try step.members[0].member.machine(as: HeldSummer.self)
