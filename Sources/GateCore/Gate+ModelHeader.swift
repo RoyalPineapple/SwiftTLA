@@ -30,6 +30,13 @@ extension Gate {
         package var isSystem: Bool { members.isSystem }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
+        /// A detached expansion can prove the holder contributes no fairness
+        /// conditions even when it cannot read the bodies of its members.
+        package var hasNoLocalFairness: Bool {
+            nextFairness == .none && processes.isEmpty
+                && inputs.actions.values.allSatisfy { $0.fairness == .none }
+                && checks.values.allSatisfy { $0.fairness == nil }
+        }
         package let keyParameters: [String]
     }
 
