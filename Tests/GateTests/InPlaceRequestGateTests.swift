@@ -222,7 +222,8 @@ struct InPlaceRequestGateTests {
             @Fair @Action mutating func visit() throws {
                 try #when(visits < 2)
                 visits += 1
-                found = library.isOpen()
+                let open = library.isOpen()
+                found = open
             }
             """)
         #expect(moving.isEmpty, "\(moving)")
@@ -230,7 +231,8 @@ struct InPlaceRequestGateTests {
             let refused = messages("""
                 @Fair @Action mutating func visit() throws {
                     \(update)
-                    found = library.isOpen()
+                    let open = library.isOpen()
+                    found = open
                 }
                 """)
             #expect(refused.contains { $0.hasPrefix("A fair action may not ask") }, "\(refused)")
