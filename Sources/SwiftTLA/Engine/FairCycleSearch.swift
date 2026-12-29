@@ -1936,7 +1936,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -2379,10 +2379,58 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
+    public func _systemStored(_ _model: Self) throws -> Self {
+        Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
+        let _loaded = self
+        self.ranks = []
+        self.required = []
+        self.node = []
+        self.visited = []
+        self.status = []
+        self.level = []
+        self.parent = []
+        self.parentEdge = []
+        self.numbered = [:]
+        self.cycle = []
+        self.cycleEdges = []
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                try Self._ownedProjection($0)
+            },
+                                     unmoved: {
+                $0
+            }, deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
+
+        return value
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 6)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        switch _turn {
         case 1:
         guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
@@ -2415,7 +2463,7 @@ struct FairCycleSearch {
             guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
             return false
         }
-            let _before = SwiftTLA._HeldKey<Self>(_model)
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
@@ -2427,7 +2475,7 @@ struct FairCycleSearch {
         }
         _model._swiftTLAPosition = Self._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location2, _before == SwiftTLA._HeldKey<Self>(_model), _count == _model._swiftTLAOutputs._said.count {
+        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model), _count == _model._swiftTLAOutputs._said.count {
             return false
         }
         return true
@@ -2451,7 +2499,7 @@ struct FairCycleSearch {
             guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location4) else {
             return false
         }
-            let _before = SwiftTLA._HeldKey<Self>(_model)
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`extendCycle`()))
@@ -2463,7 +2511,7 @@ struct FairCycleSearch {
         }
         _model._swiftTLAPosition = Self._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location4, _before == SwiftTLA._HeldKey<Self>(_model), _count == _model._swiftTLAOutputs._said.count {
+        if !_includeStutters, _to == _ControlLocation.location4, let _before, _before == SwiftTLA._HeldKey<Self>(_model), _count == _model._swiftTLAOutputs._said.count {
             return false
         }
         return true
@@ -2480,62 +2528,8 @@ struct FairCycleSearch {
 
         return true
         default:
-            return nil
+            return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
-        let _loaded = self
-        self.ranks = []
-        self.required = []
-        self.node = []
-        self.visited = []
-        self.status = []
-        self.level = []
-        self.parent = []
-        self.parentEdge = []
-        self.numbered = [:]
-        self.cycle = []
-        self.cycleEdges = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
-                try Self._ownedProjection($0)
-            },
-                                     unmoved: {
-                $0
-            }, deliver: _deliver)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _ownedProjection(_ model: Self) throws -> Self {
-        var value = model
-        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
-        value._swiftTLAOutputs._said = []
-
-        return value
-    }
-
-    @_documentation(visibility: internal)
-    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-        .init(1 ... 6)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -2913,6 +2907,11 @@ struct FairCycleSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
     public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
         switch input {
         case .`find`:
@@ -2976,14 +2975,9 @@ struct FairCycleSearch {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -3251,7 +3245,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("48375109e7abf6d46d996e9c654806c8f3fe8466b614cdf486280701d7d00d61", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("83e35412dc2937b77cf12e7bd8d81a6b28f2a35071edb1ccbef28bf34046cf21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
@@ -3330,7 +3324,7 @@ extension FairCycleSearch.Comparison: SwiftTLA._GeneratedRecordValue {
     }
 }
 
-extension FairCycleSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension FairCycleSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

@@ -985,7 +985,7 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1201,36 +1201,8 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InsideRun,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
-        case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
-            return false
-        }
-        let _before = SwiftTLA._HeldKey<Self>(_model)
-        var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`advance`()))
-        let _to: _ControlLocation
-        if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
-        } else {
-            _to = _ControlLocation.location1
-        }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
-
-        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<Self>(_model) {
-            return false
-        }
-        return true
-        default:
-            return nil
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
@@ -1241,7 +1213,7 @@ package struct InsideRun {
         self.finished = []
         self.length = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
+                                     committed: &_committed, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1254,10 +1226,32 @@ package struct InsideRun {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InsideRun,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`advance`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        default:
+            return false
+        }
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -1440,6 +1434,11 @@ package struct InsideRun {
         return _all
     }
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
     public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1474,14 +1473,9 @@ package struct InsideRun {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1602,7 +1596,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("3fd66304f38edc0ef59c03775aa7e388a182e0e48a3382c0589fbc2e04372728", _build, [])
+        return ("5f4608e7ce3bbf29b7bb60d500d556311537643c0e718733ad14ca57461f3488", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1622,7 +1616,7 @@ extension InsideRun.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalColl
 extension InsideRun.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension InsideRun: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension InsideRun: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension InsideRun: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

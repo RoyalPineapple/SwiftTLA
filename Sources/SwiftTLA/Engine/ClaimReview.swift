@@ -269,6 +269,13 @@ struct ClaimReview {
     /// refuses a gateway that leaves out a request.
     typealias Services = ClaimInspection.Services & Sendable
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        { _model, _calls in
+            try ClaimInspection._bindServices?(&_model._inspection, _calls)
+        }
+    }
+
     public typealias StepInput = Action
 
     fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
@@ -1172,9 +1179,6 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(ClaimInspection.self)
-
-    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -1278,13 +1282,8 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 1:
@@ -1429,7 +1428,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("4d4e531dce8de2ae59870bddf5410f8d2c8e1b8c5c101c6499a87ffb754f7033", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("5222dbc73b0d7b5452e4c4fa6f07c2fd3196060973ee6d55d5d35d4efd2e0461", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

@@ -768,6 +768,14 @@ struct LassoSearch {
     /// refuses a gateway that leaves out a request.
     typealias Services = FairCycleSearch.Services & PathSearch.Services & Sendable
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        { _model, _calls in
+            try FairCycleSearch._bindServices?(&_model._cycles, _calls)
+            try PathSearch._bindServices?(&_model._paths, _calls)
+        }
+    }
+
     public enum StepInput: Sendable {
         case find(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion)
         case reuse(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion, queue: [SwiftTLA.TLAValue.IntegerLiteralType], ends: [SwiftTLA.TLAValue.IntegerLiteralType], parent: [SwiftTLA.TLAValue.IntegerLiteralType], via: [SwiftTLA.TLAValue.IntegerLiteralType])
@@ -1141,15 +1149,21 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LassoSearch,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 1)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LassoSearch,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        switch _turn {
         case 1:
         guard _model._swiftTLAPosition == LassoSearch._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        let _before = SwiftTLA._HeldKey<LassoSearch>(_model)
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<LassoSearch>(_model)
         let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
 
         try SwiftTLA._authoredStep(_model.`advance`())
@@ -1157,26 +1171,13 @@ struct LassoSearch {
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = LassoSearch._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
             return false
         }
         return true
         default:
-            return nil
+            return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-        .init(1 ... 1)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LassoSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -2009,9 +2010,6 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(FairCycleSearch.self) && SwiftTLA._holdsOwnedTurnState(PathSearch.self)
-
-    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -2161,17 +2159,12 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 0:
-            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)
+            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)
         case 1:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
                 try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`cycles`, includeStutters: true)
@@ -2473,7 +2466,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("68ca9bd74eaeb97f3c1de988cf9d5d35ea185d04a54582f81b76e77dc20f4001", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("63c6f8cab027fe3899e568067638e66eff3f0138f5b757f6ba5f492ae31ee4cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -1132,6 +1132,15 @@ struct TemporalJudge {
     /// refuses a gateway that leaves out a request.
     typealias Services = PathSearch.Services & FairLoopSearch.Services & LassoSearch.Services & Sendable
 
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        { _model, _calls in
+            try PathSearch._bindServices?(&_model._paths, _calls)
+            try FairLoopSearch._bindServices?(&_model._loops, _calls)
+            try LassoSearch._bindServices?(&_model._lassos, _calls)
+        }
+    }
+
     public enum StepInput: Sendable {
         case judge(input: TemporalGraph, formula: [TemporalClause], safetyPrefixes: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable: SwiftTLA.TLAValue.BooleanLiteralType)
         case collected(prefix: Trace)
@@ -1568,15 +1577,21 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalJudge,
-                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        switch number {
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 1)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalJudge,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        switch _turn {
         case 1:
         guard _model._swiftTLAPosition == TemporalJudge._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        let _before = SwiftTLA._HeldKey<TemporalJudge>(_model)
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<TemporalJudge>(_model)
         let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
 
         try SwiftTLA._authoredStep(_model.`advance`())
@@ -1584,26 +1599,13 @@ struct TemporalJudge {
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = TemporalJudge._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
             return false
         }
         return true
         default:
-            return nil
+            return false
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-        .init(1 ... 1)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalJudge,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
         } catch is SwiftTLA.Refusal {
         return false
         }
@@ -2815,9 +2817,6 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(PathSearch.self) && SwiftTLA._holdsOwnedTurnState(FairLoopSearch.self) && SwiftTLA._holdsOwnedTurnState(LassoSearch.self)
-
-    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -3011,17 +3010,12 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 0:
-            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)
+            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)
         case 1:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
                 try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`paths`, includeStutters: true)
@@ -3360,7 +3354,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("485d9768d6391c58974a531bc51bc93b24b724bae169d04197cd2f0f6d816d30", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("6cad41bf4396e428123f24ef2bdffef70567f7fdf9fee879444d6b953fc855e7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)
