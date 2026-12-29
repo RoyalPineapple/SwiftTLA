@@ -32,14 +32,24 @@ package struct LinkedSearch: Sendable {
         let path: String
         let index: Int
         let copies: Bool
-        let children: LinkedSearch
+        var children: LinkedSearch
         let table: Table?
     }
 
     package private(set) var roles: [LinkedCheckScope] = []
     private var entries: [Entry] = []
     var boundaries: [Int: Boundary] = [:]
-    package var reduced: Bool { !entries.isEmpty }
+    // A copy family has no initial receiver. Keep its declared route until the
+    // first actual insertion, then use that value for the ordinary local proof.
+    private var waiting: [LinkedNode] = []
+    private var storage: (any LinkedReductionStore)?
+    package private(set) var reduced = false
+    private(set) var awaitingCopies = false
+    var needsProjection: Bool { reduced || awaitingCopies }
+    package enum Discovery {
+        case began
+        case finished(LinkedSearch)
+    }
     package private(set) var discoveryStates = 0
     /// Rows refinement examined in the analyses this search built.
     package private(set) var refinementStates = 0
@@ -85,8 +95,12 @@ package struct LinkedSearch: Sendable {
 
     func key(_ snapshot: SystemSnapshot) throws -> SystemSnapshot {
         guard reduced else { return snapshot }
-        var members = snapshot.members
-        for entry in entries {
+        return try key(snapshot, members: snapshot.members)
+    }
+
+    private func key(_ snapshot: SystemSnapshot, members concrete: [SystemMemberState]) throws -> SystemSnapshot {
+        var members = concrete
+        for entry in entries where entry.table != nil || entry.children.reduced {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
             if entry.copies, let table = entry.table {
                 let copies = try members[entry.index].copies.map { copy in
@@ -146,6 +160,10 @@ package struct LinkedSearch: Sendable {
                 let result: Analysis
                 if let fallback = reason ?? node.reason {
                     result = Analysis(fallback: fallback)
+                } else if node.copies && node.starts.isEmpty {
+                    waiting.append(node)
+                    self.storage = storage
+                    result = Analysis(fallback: "no live copies")
                 } else if let id = byPath[node.path] {
                     result = leaves[id]
                 } else {
@@ -170,10 +188,82 @@ package struct LinkedSearch: Sendable {
             } else if !children.boundaries.isEmpty {
                 boundaries[node.index] = .owned(children)
             }
-            if table != nil || children.reduced {
+            if table != nil || children.needsProjection {
                 entries.append(Entry(path: node.path, index: node.index, copies: node.copies, children: children, table: table))
             }
         }
+        updateStatus()
+    }
+
+    private mutating func updateStatus() {
+        reduced = entries.contains { $0.table != nil || $0.children.reduced }
+        awaitingCopies = !waiting.isEmpty || entries.contains { $0.children.awaitingCopies }
+    }
+
+    /// The caller serializes admissions. A later copy outside the proved
+    /// domain must still raise outsideDomain, never extend the quotient.
+    mutating func key(_ snapshot: SystemSnapshot, limit: Int, report: ((Discovery) -> Void)?) throws -> SystemSnapshot {
+        guard awaitingCopies else { return try key(snapshot) }
+        var started = false
+        let members = snapshot.members
+        try MemberIDPools.$current.withValue(snapshot.configuration.pools) {
+            try bindCopies(in: members, limit: limit) {
+                if !started { started = true; report?(.began) }
+            }
+        }
+        if started { report?(.finished(self)) }
+        return try reduced ? key(snapshot, members: members) : snapshot
+    }
+
+    private mutating func bindCopies(in members: [SystemMemberState], limit: Int, begin: () -> Void) throws {
+        for i in entries.indices where entries[i].children.awaitingCopies {
+            let index = entries[i].index
+            guard members.indices.contains(index), let child = members[index].base?.snapshot as? SystemSnapshot else {
+                throw LinkedPlanError.outsideDomain
+            }
+            let previous = entries[i].children
+            var bound = previous
+            var changed = false
+            try bound.bindCopies(in: child.members, limit: limit) { changed = true; begin() }
+            guard changed else { continue }
+            discoveryStates -= previous.discoveryStates
+            refinementStates -= previous.refinementStates
+            analyses -= previous.analyses
+            try replace(previous.roles, with: bound)
+            entries[i].children = bound
+            if case .owned = boundaries[index] { boundaries[index] = .owned(bound) }
+        }
+        var remaining: [LinkedNode] = []
+        for var node in waiting {
+            guard members.indices.contains(node.index) else { throw LinkedPlanError.outsideDomain }
+            let copies = members[node.index].copies
+            guard !copies.isEmpty else { remaining.append(node); continue }
+            begin()
+            node.starts = copies.map { SystemMemberState($0.machine) }
+            if let nested = node.starts.first?.base as? any LinkedProvider {
+                let roots = node.starts.compactMap { $0.base?.snapshot as? SystemSnapshot }
+                guard roots.count == copies.count else { throw LinkedPlanError.outsideDomain }
+                node.children = try nested.topology(roots, selection: node.selection, prefix: node.path + ".", discovering: true)
+            }
+            let bound = try LinkedSearch([node], limit: limit, storage: storage, workers: 1)
+            guard let role = roles.first(where: { $0.name == node.path }) else { throw LinkedPlanError.invalid }
+            try replace([role], with: bound)
+            boundaries[node.index] = bound.boundaries[node.index]
+            entries += bound.entries
+        }
+        waiting = remaining
+        if waiting.isEmpty { storage = nil }
+        updateStatus()
+    }
+
+    private mutating func replace(_ prior: [LinkedCheckScope], with result: LinkedSearch) throws {
+        guard let first = prior.first, let index = roles.firstIndex(where: { $0.name == first.name }) else {
+            throw LinkedPlanError.invalid
+        }
+        roles.replaceSubrange(index..<(index + prior.count), with: result.roles)
+        discoveryStates += result.discoveryStates
+        refinementStates += result.refinementStates
+        analyses += result.analyses
     }
 
     static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch,

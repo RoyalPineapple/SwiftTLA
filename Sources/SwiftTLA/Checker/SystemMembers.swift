@@ -397,7 +397,7 @@ extension SystemSpecification {
     public static var _valueSymmetry: ValueSymmetryRecord? { nil }
 
     /// Every claim of every member, under its role. A member without claims adds none.
-    public static var memberProperties: [Property] { members.flatMap(\.claims.properties) }
+    public static var memberProperties: [Property] { members.flatMap { $0.claims.properties.compactMap { $0 } } }
 
     /// Offer the holder's authored inputs before its members' passthroughs.
     static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, services: ServiceCalls?,
@@ -1217,7 +1217,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
 
     struct Claims: Sendable {
-        var properties: [Spec.Property] = []
+        // Preserve the child's allCases indices. An action-site assertion
+        // does not become an independently selectable state predicate.
+        var properties: [Spec.Property?] = []
         var invariants: [Spec.Property] = []
         var goals: [Spec.Property] = []
         var formalNames: [Spec.Property: String] = [:]
@@ -1236,7 +1238,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             // A standalone action can be offered at every state. A member can
             // receive it only through the holder. Its assert runs at that call,
             // including writes earlier in the handler, never at an unrelated state.
-            if swift[claim] == nil && CompilerAssertionName.isStep(name) { continue }
+            if swift[claim] == nil && CompilerAssertionName.isStep(name) {
+                lifted.properties.append(nil)
+                continue
+            }
             let key = property(claim)
             lifted.properties.append(key)
             lifted.formalNames[key] = SystemFormalNames.stepName(role: role, label: name)
@@ -1308,8 +1313,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     var provider: (any LinkedProvider.Type)? { machineType as? any LinkedProvider.Type }
     /// A supplied port leaves its transport with the enclosing owner.
     var hasTransport: Bool { isLinked || provider?.hasTransport == true }
-    /// Starts of a new, addressed machine, before the owning dictionary stores it.
-    let copyStarts: (@Sendable () throws -> [SystemMemberState])?
     /// The dictionary members inside the box, at any depth, by their path from the box (`role`, or `role.cooks` for
     /// copies held by the member) and the model of their copies.
     let copyRoles: [(role: String, model: ObjectIdentifier)]
@@ -1339,7 +1342,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             var checking: _FixedConfiguration?
             return try Machine._memberStarts(binding: .init(supplied: supplied, pools: MemberIDPools.current), checking: &checking)
         }
-        copyStarts = { try starts().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
         readInsideStepCount = { Machine._systemInsideStepCount }
@@ -1558,7 +1560,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         isCopies = false
         hasFixedShape = (Machine.self as? any ScheduledSystem.Type)?.hasFixedShape ?? true
         machineType = Machine.self
-        copyStarts = nil
         // Named by their path from this box: `kitchen.cooks` for the copies `cooks` of the member `kitchen`.
         copyRoles = Machine._systemCopyRoles.map { (role: role + "." + $0.role, model: $0.model) }
         readLinkedRunners = { Machine._systemLinkedRunners }

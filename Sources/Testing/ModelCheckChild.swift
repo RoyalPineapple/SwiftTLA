@@ -152,14 +152,22 @@ private func linkedReport<Machine: StateMachine>(
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
     let storage = ReductionStorage.local
-    let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
+    var plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
                                         storage: recovering ? nil : storage)
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
     var exhausted = false
-    func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
+    func run(_ initialPlan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
+        plan = initialPlan
         let search = try TurnReceipt.recording {
-            try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
+            try request.checkReport(initial: initial, maximumStates: maximumStates, plan: initialPlan, capture: recording) { event in
+                switch event {
+                case .began: writeUnbuffered(ReportOutput.discovery, to: 1)
+                case .finished(let resolved):
+                    plan = resolved
+                    writeUnbuffered(ReportOutput.discovered, to: 1)
+                }
+            }
         }
         runs = search.runs
         CheckBreadcrumbs.current?.site("building the check report")

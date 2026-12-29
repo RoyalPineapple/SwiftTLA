@@ -134,7 +134,10 @@ public func _checkModel<Owner>(
     defer { site?.remove() }
     if case .signal = checked.exitStatus {
         let output = String(decoding: checked.standardOutputContent, as: UTF8.self)
-        if output.contains(ReportOutput.discovery), !output.contains(ReportOutput.discovered) {
+        // An addressed receiver's proof begins at its first real insertion.
+        // Only a signal inside the latest open proof requests recovery.
+        if let latest = output.ranges(of: ReportOutput.discovery).last,
+           !output[latest.upperBound...].contains(ReportOutput.discovered) {
             guard let result = await recovering() else { throw CheckReportUnavailable(model: model) }
             site?.remove()
             site = CheckSite(from: ChildOutput(result.standardErrorContent).text)

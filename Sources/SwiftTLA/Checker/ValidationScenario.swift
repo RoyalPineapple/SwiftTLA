@@ -371,7 +371,8 @@ extension ModelValidationScenario {
     /// The reporting client can consume a quotient. Full graph and exact comparison clients always use concrete keys.
     package func checkReport(initial: [Machine], maximumStates: Int, stateComparison: NativeStateComparison? = nil,
                              plan: LinkedSearch? = nil, capture: LinkedCapture<Machine>? = nil,
-                             swapping group: ValueSymmetryGroup? = nil) throws -> CheckReport<Machine> {
+                             swapping group: ValueSymmetryGroup? = nil,
+                             discovery: ((LinkedSearch.Discovery) -> Void)? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let run: ReachabilityGraph<Machine>.Search
         if let group {
@@ -380,10 +381,11 @@ extension ModelValidationScenario {
                   checking.properties.isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties))
             else { throw ExplorationError.configurationMismatch }
             run = CheckerRun.symmetricSearch(group, initial: initial, maximumStates: maximumStates)
-        } else if let capture, !usesView, stateComparison == nil, plan?.reduced != true {
+        } else if let capture, !usesView, stateComparison == nil, plan?.needsProjection != true {
             run = CheckerRun.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
-        } else if let plan, plan.reduced, !usesView, stateComparison == nil {
-            run = CheckerRun.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture)
+        } else if let plan, plan.needsProjection, !usesView, stateComparison == nil {
+            run = CheckerRun.linkedSearch(plan, initial: initial, maximumStates: maximumStates,
+                                          capture: capture, discovery: discovery)
         } else {
             run = search(initial, maximumStates: maximumStates)
         }

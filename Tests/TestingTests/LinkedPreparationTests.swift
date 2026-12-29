@@ -465,3 +465,30 @@ struct LinkedPreparationTests {
     }
 
 }
+
+extension LinkedPreparationTests {
+    @Test("An absent copied receiver starts no proof. Both addresses use the first live binding")
+    func firstLiveCopy() throws {
+        let start = try #require(try AddressedStock.Interleaving.initialMachines(copies: ["stock": 2]).first)
+        var plan = try LinkedSearch(start.topology([start.snapshot], selection: [], prefix: ""))
+        var began = 0, finished = 0
+        func observe(_ event: LinkedSearch.Discovery) {
+            switch event {
+            case .began: began += 1
+            case .finished: finished += 1
+            }
+        }
+        let empty = try plan.key(start.snapshot, limit: defaultCheckStateLimit, report: observe)
+        #expect(empty == start.snapshot)
+        #expect(!plan.reduced && plan.discoveryStates == 0)
+        #expect(began == 0 && finished == 0)
+        let rows = try start.successors()
+        #expect(rows.count == 2)
+        for step in rows {
+            _ = try plan.key(step.machine.snapshot, limit: defaultCheckStateLimit, report: observe)
+            #expect(plan.roles.map(\.classes) == [2])
+            #expect(plan.reduced)
+            #expect(began == 1 && finished == 1)
+        }
+    }
+}

@@ -95,7 +95,7 @@ extension SystemMachine {
 struct LinkedNode: Sendable {
     let path: String
     let index: Int
-    let starts: [SystemMemberState]
+    var starts: [SystemMemberState]
     var route: SystemLink?
     let copies: Bool
     /// Positions in the member's Property.allCases, independent of the enclosing declaration.
@@ -184,13 +184,17 @@ extension SystemMachine: LinkedProvider {
             let initial: [SystemMemberState]
             if member.isCopies {
                 guard member.isLinked else { continue }
-                initial = discovering ? try member.copyStarts?() ?? [] : []
+                initial = starts.flatMap { snapshot in
+                    snapshot.members[index].copies.map { SystemMemberState($0.machine) }
+                }
             } else {
                 initial = starts.map { $0.members[index] }
             }
             var children: [LinkedNode] = []
             let machine = initial.first?.base
-            let selections = Set(member.claims.properties.indices.filter { selected.contains(member.claims.properties[$0]) })
+            let selections = Set(member.claims.properties.enumerated().compactMap { index, claim in
+                claim.map(selected.contains) == true ? index : nil
+            })
             if let nested = machine as? any LinkedProvider {
                 let snapshots = initial.compactMap { $0.base?.snapshot as? SystemSnapshot }
                 guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
@@ -201,10 +205,16 @@ extension SystemMachine: LinkedProvider {
             let discarded = (route?.dropped ?? []).filter { effect in
                 !Spec.passthroughs.contains { $0.member == index && $0.effect == effect }
             }
-            let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
+            let waiting = member.isCopies && discovering && initial.isEmpty
+            let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty && !waiting ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
                                     selection: selections, discarded: discarded, children: children, reason: reason) { original, positions in
-                let selected = Set(positions.map { member.claims.properties[$0] })
+                let selected = Set(try positions.map { index in
+                    guard member.claims.properties.indices.contains(index), let claim = member.claims.properties[index] else {
+                        throw LinkedPlanError.invalid
+                    }
+                    return claim
+                })
                 var state = original
                 if member.isCopies, let base = original.base {
                     // Child predicates are pointwise. Only the owner sees addresses and lifecycle.

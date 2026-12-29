@@ -743,17 +743,19 @@ extension CheckerRun {
     /// Keep concrete states in the frontier. A verified strong equivalence changes only
     /// the visited key, with the same arrival checks as an ordinary exhaustive run.
     static func linkedSearch<Machine: StateMachine>(
-        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil
+        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil,
+        discovery: ((LinkedSearch.Discovery) -> Void)? = nil
     ) -> ReachabilityGraph<Machine>.Search {
         { checking, stopOnViolation, stopOnReachability, fairness, retaining, observe in
             var admitted = 0
+            var bound = plan
             do {
                 return try CheckerRun.runWithIdentity(initialMachines: initial, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                     fairness: fairness, identity: { machine, _ in
                         guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
-                        return try plan.key(snapshot)
-                    }, usesView: false, linkedReduction: plan.reduced, capture: capture, retaining: retaining, emit: { event, level, _ in
+                        return try bound.key(snapshot, limit: maximumStates, report: discovery)
+                    }, usesView: false, linkedReduction: plan.needsProjection, capture: capture, retaining: retaining, emit: { event, level, _ in
                         if case .state = event { admitted += 1 }
                         try observe(.init(event: event, checkingLevel: level, identity: nil))
                     })
