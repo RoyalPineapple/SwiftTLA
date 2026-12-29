@@ -77,7 +77,6 @@ struct TypedForwardingTests {
         try #require(invalid != library.source)
         let open = Gate.check(source: invalid, file: library.file)
         #expect(open.diagnostics.contains { $0.message.contains("unknownFlag") })
-        #expect(open.templateRecords.isEmpty)
         #expect(open.models.isEmpty)
         #expect(open.memberRecords.isEmpty)
         let bound = Gate.check(sources: [client], libraries: ["RelayKit": [(library.file, invalid)]])

@@ -18,6 +18,7 @@ extension Gate {
         /// The generated extension lives in a separate file and has no
         /// specialization parameters for an open generic declaration.
         package let canNameMachine: Bool
+        package let canExtend: Bool
         /// A separate-file conformance has the visibility of the concrete
         /// receiver, even when a nested step enum is declared public.
         package let witnessAccess: String
@@ -29,6 +30,11 @@ extension Gate {
             guard item.is(StructDeclSyntax.self) || item.is(EnumDeclSyntax.self) else { return true }
             guard item.as(StructDeclSyntax.self)?.genericParameterClause == nil,
                   item.as(EnumDeclSyntax.self)?.genericParameterClause == nil else { return false }
+            return canExtend(item)
+        }
+
+        private static func canExtend(_ item: Syntax) -> Bool {
+            guard item.is(StructDeclSyntax.self) || item.is(EnumDeclSyntax.self) else { return true }
             return item.asProtocol(WithModifiersSyntax.self)?.modifiers.contains {
                 $0.name.text == "private" || $0.name.text == "fileprivate"
             } != true
@@ -69,6 +75,7 @@ extension Gate {
             name = (enclosing + [model.name.text]).joined(separator: ".")
             let ancestry = sequence(first: Syntax(model), next: \.parent)
             canNameMachine = ancestry.allSatisfy { Self.namesMachine($0) }
+            canExtend = ancestry.allSatisfy(Self.canExtend)
             witnessAccess = ancestry.reduce(into: "public ") { access, node in
                 guard !access.isEmpty, node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self),
                       let declaration = node.asProtocol(WithModifiersSyntax.self) else { return }

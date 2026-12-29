@@ -211,12 +211,11 @@ struct RenamedHolderExportTests {
         let open = Gate.check(source: library, file: "Relay.swift")
         #expect(open.diagnostics.isEmpty)
         #expect(open.models.isEmpty)
-        #expect(open.templateRecords.map(\.name) == ["Forwarder"])
         #expect(open.memberRecords.isEmpty)
         let invalid = library.replacingOccurrences(of: "recorded = true", with: "recorded = unknownFlag")
         let rejected = Gate.check(source: invalid, file: "Relay.swift")
         #expect(!rejected.diagnostics.isEmpty)
-        #expect(rejected.templateRecords.isEmpty)
+        #expect(rejected.models.isEmpty)
     }
 
     @Test func keyModelsStillRetainTheirDeclaredSymmetry() throws {
@@ -230,7 +229,6 @@ struct RenamedHolderExportTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let visits = try #require(result.models.first)
         #expect(visits.keyParameters == ["ID"])
-        #expect(result.templateRecords.isEmpty)
     }
 
     @Test func serviceAndOutputModelsNeedTypedHandlingAtTheBinding() throws {
@@ -260,7 +258,6 @@ struct RenamedHolderExportTests {
             """
         let result = Gate.check(source: template, file: "Pocket.swift")
         #expect(result.diagnostics.contains { $0.message.contains("Sendable payload") })
-        #expect(result.templateRecords.isEmpty)
     }
 
     private let inbox = """
@@ -427,7 +424,7 @@ struct RenamedHolderExportTests {
         let source = inbox.replacingOccurrences(of: "pending.append(payload)", with: body)
         let standalone = Gate.check(source: source, file: "Posts.swift")
         #expect(standalone.diagnostics.contains { $0.message.contains("Sendable payload") })
-        #expect(standalone.templateRecords.isEmpty)
+        #expect(standalone.models.isEmpty)
         let client = "import RelayKit\ntypealias Inbox = SendableInbox<Bool>"
         let result = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("Posts.swift", source)]])
         #expect(!result.diagnostics.isEmpty)
@@ -440,7 +437,7 @@ struct RenamedHolderExportTests {
             with: "if pending.count == 0 { pending.append(payload) }")
         let standalone = Gate.check(source: source, file: "Posts.swift")
         try #require(standalone.diagnostics.isEmpty, "\(standalone.diagnostics)")
-        #expect(standalone.templateRecords.count == 1)
+        #expect(standalone.bindings.isEmpty && standalone.models.isEmpty)
         let client = "import RelayKit\ntypealias Inbox = SendableInbox<Bool>"
         let result = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("Posts.swift", source)]])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")

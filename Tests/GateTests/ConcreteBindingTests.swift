@@ -76,14 +76,14 @@ struct ConcreteBindingTests {
         }
         let open = Gate.check(source: source(), file: "Owner.swift")
         try #require(open.diagnostics.isEmpty, "\(open.diagnostics)")
-        #expect(Set(open.templateRecords.map(\.name)) == ["Archive", "Records"])
+        #expect(open.models.map { $0.name.swift } == ["Tally"])
         #expect(open.bindings.isEmpty)
         #expect(!open.models.contains { $0.name.swift == "Archive" })
         for (input, message) in [(source(tally: "Unknown"), "Supply a checked model"),
                                  (source(records: "Records<Value, Value>"), "Supply the payload types")] {
             let refused = Gate.check(source: input, file: "Owner.swift")
             #expect(refused.diagnostics.contains { $0.message.hasPrefix(message) })
-            #expect(!refused.templateRecords.contains { $0.name == "Archive" })
+            #expect(!refused.models.contains { $0.name.swift == "Archive" })
             #expect(refused.bindings.isEmpty)
         }
     }
@@ -91,7 +91,6 @@ struct ConcreteBindingTests {
     @Test func onlyTheClientResolvesThePrivateTurn() throws {
         let open = Gate.check(source: exchange, file: "ExchangeOnce.swift")
         try #require(open.diagnostics.isEmpty, "\(open.diagnostics)")
-        #expect(open.templateRecords.map(\.name) == ["ExchangeOnce"])
         #expect(open.models.isEmpty)
         #expect(open.bindings.isEmpty)
         #expect(open.effects.isEmpty)
@@ -155,7 +154,6 @@ struct ConcreteBindingTests {
             $0.span.file == "ExchangeOnce.swift"
                 && $0.message == "A generic holder cannot declare its own @Outputs enum until its output type is bound."
         }, "\(result.diagnostics)")
-        #expect(result.templateRecords.isEmpty)
         #expect(result.models.isEmpty)
     }
 }

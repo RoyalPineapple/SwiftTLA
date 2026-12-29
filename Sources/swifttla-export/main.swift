@@ -160,7 +160,7 @@ for (model, identity) in result.declarations {
 }
 if refused > 0 { exit(1) }
 if let bindings, let module {
-    let owners = result.memberRecords + result.templateRecords
+    let owners = result.memberRecords
     guard Set(owners.map(\.key)).count == owners.count else { fail("duplicate owner in \(module)") }
     let models = Dictionary(uniqueKeysWithValues: result.declarations.map { ($0.record.key, $0.model) })
     var comparisons: [String: String] = [:]
@@ -210,6 +210,20 @@ if let bindings, let module {
             }
             """
     }.joined(separator: "\n")
+    let keyed = result.declarations.compactMap { model, owner -> String? in
+        guard !model.keyParameters.isEmpty, owner.canExtend else { return nil }
+        return """
+            extension \(owner.name) {
+                @_documentation(visibility: internal)
+                \(owner.witnessAccess)static var _swiftTLAReduction: SwiftTLA._ModelReduction<Self> {
+                    guard let checked = Self._boundReduction else {
+                        return .init(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), symmetry: nil)
+                    }
+                    return checked
+                }
+            }
+            """
+    }.joined(separator: "\n")
     // A concrete payload or owned receiver is judged by the client target.
     let machines: String
     do {
@@ -234,6 +248,7 @@ if let bindings, let module {
         \(header)
         import SwiftTLA
         \(imports)
+        \(keyed)
         \(result.demandDeclarations(module: module))
         \(result.settingDeclarations(module: module))
         \(result.enabledDeclarations(module: module))

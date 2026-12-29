@@ -16,9 +16,6 @@ public enum Gate {
         /// Includes checked clients with open requirements. They participate in a
         /// composed export even though they have no standalone exported model.
         package let memberRecords: [Record]
-        /// A template has a checked declaration header. The behavioral read and
-        /// the operation facts belong to a concrete alias, never to this list.
-        package var templateRecords: [Record] = []
         package struct StoredFamily: Sendable {
             package let role: String
             package let shape: ModelType.Enumeration
@@ -326,7 +323,6 @@ public enum Gate {
         }
         guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
         // Standalone templates are indexed by declaration. A closed alias alone is executable.
-        var deferred: [Record] = []
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
@@ -387,7 +383,7 @@ public enum Gate {
                 ready = waiting
                 selected = aliases
             }
-            for (file, declaration, record) in ready {
+            for (file, declaration, _) in ready {
                 // Runtime package helpers are visible only inside their defining templates.
                 let visible = (imported[file] ?? []).compactMap { $0 == "SwiftTLA" ? nil : external[$0] }
                 var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
@@ -434,10 +430,7 @@ public enum Gate {
                             continue
                         }
                     }
-                    if valid {
-                        deferred.append(record)
-                        if !nested { accepted?(file, .template(header, receivers: receivers)) }
-                    }
+                    if valid, !nested { accepted?(file, .template(header, receivers: receivers)) }
                     continue
                 }
                 if issues.isEmpty, let result = reader.read(declaration, header: header), reader.refusals.isEmpty {
@@ -651,7 +644,6 @@ public enum Gate {
             }
         }
         result.bindings = bindings
-        result.templateRecords = deferred
         for binding in bindings {
             result.effects[binding.alias.key] = binding.owner.effects
             let sites = binding.owner.queriedSites.filter { !$0.site.path.isEmpty }

@@ -361,14 +361,17 @@ extension ModelExpansion {
         // A generator round already owns every engine declaration. Its runtime module
         // does not run the build plugin. Keep the identity used to compare formal output.
         if module == "SwiftTLA", Gate.targetLinks != nil { return [witness] }
+        // A template has neither a domain nor a reduction. Its concrete alias
+        // supplies both, checking the source identity of the imported body.
+        if header.parameters.isTemplate { return [witness] }
         let bindingCall = "SwiftTLA._ModelReduction<Self>.resolving(\(identity.signature(module: module)))"
-        if header.parameters.isTemplate {
-            return ["""
-                @_documentation(visibility: internal)
-                public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-                    let template: SwiftTLA._ModelReduction<Self> = \(raw: bindingCall)
-                    return template.declaration
-                }
+        if !header.keyParameters.isEmpty {
+            // Swift cannot infer the type of a stored static on a generic.
+            // Resolve its operation here. Only the complete target can add
+            // the concrete entry used by #check to the generic declaration.
+            let body = judged ? bindingCall : "let plan: SwiftTLA._ModelReduction<Self> = \(bindingCall); return plan"
+            return [witness, """
+                public static var _boundReduction: SwiftTLA._ModelReduction<Self>? { \(raw: body) }
                 """]
         }
         // Only a complete standalone declaration can execute without its target.
