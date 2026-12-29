@@ -39,18 +39,17 @@ struct GermanProtocolLinkedModelTests {
 
     @Test func exclusiveOwnershipRequiresEveryOtherCacheToBeInvalid() throws {
         let scenario = try APGermanControlChecks.mcGermanControl.request
-        let start = try #require(scenario.initialMachines().first)
-        let initial = start
+        let initial = try #require(scenario.initialMachines().first)
         for first in [CacheState.invalid, .shared, .exclusive] {
             for second in [CacheState.invalid, .shared, .exclusive] {
-                let state = APGermanControlModel(
+                let machine = APGermanControlModel(
+                    nodes: initial.nodes, noNode: initial.noNode, other: initial.other,
                     cache: TotalMap([.n1: first, .n2: second]),
                     requestChannel: initial.requestChannel, responseChannel: initial.responseChannel,
                     acknowledgementChannel: initial.acknowledgementChannel,
                     awaitingInvalidation: initial.awaitingInvalidation, sharers: initial.sharers,
                     exclusiveGranted: initial.exclusiveGranted, currentCommand: initial.currentCommand,
                     requester: initial.requester)
-                let machine = APGermanControlModel.Subject._machineForRefinement(state, configuration: scenario.configuration)
                 let conflicts = (first == .exclusive && second != .invalid) || (second == .exclusive && first != .invalid)
                 let violations = try machine.violatedInvariants(checking: [.Coherence], atLevel: 1)
                 #expect(violations.contains(.Coherence) == conflicts)
