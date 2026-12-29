@@ -117,6 +117,38 @@ struct LinkedMemberTests {
         #expect(try await actor.model.deliveries == 2)
     }
 
+    @available(macOS 26, iOS 26, *)
+    @Test("An inbox send launched by the final output waits through park and wakes a new drain")
+    func arrivalFromLastHandler() async throws {
+        typealias Machine = RoomyLinkedDoorbell.Interleaving
+        enum Event { case input, inside, submitted, leaving }
+        let events = Locked<[Event]>([])
+        let reply = Locked<Task<Void, any Error>?>(nil)
+        let actor = try await Machine.Actor(machine: Machine.makeMachine(), observing: { step in
+            events.withLock { $0.append(step.input == nil ? .inside : .input) }
+        }, handler: { output, _, inbox in
+            guard case .chimed(1) = output else { return }
+            // Run synchronously to the first suspension. The final handler
+            // still owns this actor, so the input cannot commit before park.
+            let task = Task.immediateDetached {
+                events.withLock { $0.append(.submitted) }
+                try await inbox.send(.press)
+            }
+            reply.withLock { $0 = task }
+            events.withLock { $0.append(.leaving) }
+        })
+        try await actor.settle()
+        try await actor.send(.press)
+        try await actor.settle()
+        let submitted = try #require(reply.withLock { $0 })
+        try await submitted.value
+        try await actor.settle()
+        let sequence = events.withLock { $0 }
+        #expect(sequence == [.input, .inside, .inside, .submitted, .leaving, .input, .inside, .inside])
+        let final = try await actor.model
+        #expect(final.confirmed == 2 && final.deliveries == 2 && final.bell.rings == 2)
+    }
+
     @Test("An arrival racing settlement leaves one checked path and no stranded messages")
     func arrivalDuringSettlement() async throws {
         typealias Machine = RoomyLinkedDoorbell.Interleaving
