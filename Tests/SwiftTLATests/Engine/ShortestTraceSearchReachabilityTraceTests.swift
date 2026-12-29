@@ -29,7 +29,7 @@ private func expectReplay(
         let row = numbered.successors[node]
         try #require(row.indices.contains(column), comment)
         node = row[column]
-        #expect(step.state.state.node == node + 1, comment)
+        #expect(step.state.node == node + 1, comment)
         try machine.send(label)
         #expect(machine.snapshot == step.state, comment)
     }
@@ -42,11 +42,11 @@ private func expectTiedTrace(
     let initial = try edgeListMachines(numbered)
     let first = try #require(states.first)
     let last = try #require(states.last)
-    let start = try #require(initial.first { $0.state.node == first + 1 })
+    let start = try #require(initial.first { $0.node == first + 1 })
     let target = try EdgeListWalk.makeMachine(.init(node: last + 1), configuration: start.configuration).snapshot
     let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: numbered.successors.count + 1)
     let trace = try graph.trace(to: target)
-    try #require(trace.map { $0.state.state.node - 1 } == states, "\(numbered)")
+    try #require(trace.map { $0.state.node - 1 } == states, "\(numbered)")
     try #require(trace.map(\.action) == [nil] + labels.map(Optional.some), "\(numbered)")
     try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
 }

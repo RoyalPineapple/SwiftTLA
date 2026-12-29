@@ -198,7 +198,7 @@ struct ShortestTraceSearchModelTests {
             return
         }
         #expect(witness.violations == [.invariant(.levelIsOneMoreThanTheLevelOfTheStateFoundFrom)])
-        #expect(witness.trace.last?.state.state.level == [1, 1])
+        #expect(witness.trace.last?.state.level == [1, 1])
 
         // The same graph passes the check of the model.
         #expect(try violation(graph, goal: 1) == nil)

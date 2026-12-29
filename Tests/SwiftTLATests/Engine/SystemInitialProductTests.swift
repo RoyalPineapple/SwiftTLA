@@ -5,8 +5,8 @@ import Testing
 struct SystemInitialProductTests {
     @Test("a system starts from the ordered product of its members' different initial domains")
     func startsFromEveryCombination() throws {
-        let left = try TwoInitialChoices.initialMachines().map(\.state.value)
-        let right = try ThreeInitialChoices.initialMachines().map(\.state.value)
+        let left = try TwoInitialChoices.initialMachines().map(\.value)
+        let right = try ThreeInitialChoices.initialMachines().map(\.value)
         let expected = left.flatMap { l in right.map { r in [l, r] } }
         let actual = try InitialProductSystem.Subject.initialMachines().map { machine in
             let model = try machine._systemModel()

@@ -305,7 +305,7 @@ struct ChildProcessCheckTests {
             #expect(selected.divisor == 1 && selected.quotient == 1)
         }
         let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))
-        #expect(offered.map(\.state.divisor) == [2, 1])
+        #expect(offered.map(\.divisor) == [2, 1])
         try await expectStartupCrash("[0/2]") {
             try await #check(BranchingStart.self, configuration: .init(order: [0, 1]))
         }

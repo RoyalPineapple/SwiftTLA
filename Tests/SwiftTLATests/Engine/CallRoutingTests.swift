@@ -117,7 +117,7 @@ struct CallRoutingTests {
         var engine = try CallSlot.makeMachine()
         try engine.step(.begin(at: 1))
         let waiting = engine.snapshot
-        #expect(engine.state.site == 1 && !engine.state.answered)
+        #expect(engine.site == 1 && !engine.answered)
 
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
             try engine.step(.receive(from: 2, recipient: 1, value: true))
@@ -130,7 +130,7 @@ struct CallRoutingTests {
 
         try engine.step(.receive(from: 1, recipient: 1, value: false))
         let completed = engine.snapshot
-        #expect(engine.state.site == 0 && engine.state.answered && !engine.state.won)
+        #expect(engine.site == 0 && engine.answered && !engine.won)
 
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
             try engine.step(.receive(from: 1, recipient: 1, value: false))

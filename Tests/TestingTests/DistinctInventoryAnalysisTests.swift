@@ -51,8 +51,8 @@ struct DistinctInventoryAnalysisTests {
         #expect(Machine.capacities == [1, 1, 1, 1])
         let leftStart = try inventory(start, role: "leftStock")
         let rightStart = try inventory(start, role: "rightStock")
-        #expect(leftStart.state.available && rightStart.state.available)
-        #expect(leftStart.state.debug == 0 && rightStart.state.debug == 0)
+        #expect(leftStart.available && rightStart.available)
+        #expect(leftStart.debug == 0 && rightStart.debug == 0)
 
         let starts = try start.steps()
         try #require(starts.count == 2)
@@ -65,8 +65,8 @@ struct DistinctInventoryAnalysisTests {
             for step in alternatives {
                 let stock = try inventory(step.machine, role: role)
                 let untouched = try inventory(step.machine, role: other)
-                #expect(untouched.state.available && untouched.state.debug == 0)
-                if !stock.state.available {
+                #expect(untouched.available && untouched.debug == 0)
+                if !stock.available {
                     outcomes.append(step.machine)
                     let recorded = try step.machine._recordedTurn(step.action, from: enqueued.machine.snapshot, to: step.machine.snapshot,
                     receipt: step.receipt)
@@ -81,7 +81,7 @@ struct DistinctInventoryAnalysisTests {
             try #require(outcomes.count == 2)
             let first = try inventory(outcomes[0], role: role)
             let second = try inventory(outcomes[1], role: role)
-            #expect(Set([first.state.debug, second.state.debug]) == [0, 1])
+            #expect(Set([first.debug, second.debug]) == [0, 1])
         }
     }
 

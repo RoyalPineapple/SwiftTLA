@@ -101,10 +101,10 @@ struct LinkedSiteClaimTests {
                 // observation labeled for the other site cannot satisfy this goal.
                 let site = try leaf(snapshot, role: role)
                 let untouched = try leaf(snapshot, role: other)
-                #expect(site.state.done)
-                #expect(!untouched.state.done && untouched.state.debug == 0)
+                #expect(site.done)
+                #expect(!untouched.done && untouched.debug == 0)
                 if role == "second" && observeSecondBit {
-                    #expect(site.state.debug == 1)
+                    #expect(site.debug == 1)
                 }
                 let witness = Machine(snapshot: snapshot)
                 let matched = try witness.matchedReachabilityProperties(checking: selected)

@@ -17,10 +17,10 @@ struct LinkedRestorationContractTests {
         let start = try FiniteChime.makeMachine()
         let steps = try start.inputBindings(for: .ring)
         try #require(steps.count == 2)
-        #expect(Set(steps.map(\.member.state.debug)) == [0, 1])
+        #expect(Set(steps.map(\.member.debug)) == [0, 1])
 
         for step in steps {
-            #expect(step.member.state.count == 1)
+            #expect(step.member.count == 1)
             try requireCounted(step.requests, value: 1)
             let cleared = try step.member._systemStep()
             #expect(cleared.requests.isEmpty)
@@ -37,9 +37,9 @@ struct LinkedRestorationContractTests {
 
             let next = try restored.inputBindings(for: .ring)
             try #require(next.count == 2)
-            #expect(Set(next.map(\.member.state.debug)) == [0, 1])
+            #expect(Set(next.map(\.member.debug)) == [0, 1])
             for successor in next {
-                #expect(successor.member.state.count == 2)
+                #expect(successor.member.count == 2)
                 try requireCounted(successor.requests, value: 2)
                 let blocked = try successor.member.inputBindings(for: .ring)
                 #expect(blocked.isEmpty)

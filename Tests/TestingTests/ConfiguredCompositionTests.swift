@@ -45,7 +45,7 @@ struct ConfiguredCompositionTests {
             #expect(model.shallow == 1 && model.deep == 2 && model.receiptsMatch)
             let near = try journal(machine, "near"), far = try journal(machine, "far")
             #expect(near.configuration.depth == 1 && far.configuration.depth == 2)
-            #expect(near.state.length <= far.state.length)
+            #expect(near.length <= far.length)
         }
         // Send, serve and return for each call. The second send is in the turn that
         // stores the first receipt, and one more turn stores the second.

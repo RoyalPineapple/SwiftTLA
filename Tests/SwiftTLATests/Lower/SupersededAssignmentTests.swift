@@ -12,8 +12,8 @@ struct SupersededAssignmentTests {
     func supersededOverflowRollsBack() throws {
         let starts = try Model.Subject.initialMachines()
         #expect(starts.map(\.limit).sorted() == [Int.max - 1, Int.max])
-        let success = try #require(starts.first { $0.state.limit == Int.max - 1 })
-        let failure = try #require(starts.first { $0.state.limit == Int.max })
+        let success = try #require(starts.first { $0.limit == Int.max - 1 })
+        let failure = try #require(starts.first { $0.limit == Int.max })
         #expect(success.state == Model(count: 0, note: 0, flagged: false, limit: Int.max - 1))
         #expect(failure.state == Model(count: 0, note: 0, flagged: false, limit: Int.max))
 
@@ -29,8 +29,8 @@ struct SupersededAssignmentTests {
     func supersededOverflowStopsTheProcess() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard var failure = try SupersededAssignmentModel.initialMachines()
-                .first(where: { $0.state.limit == Int.max }) else { return }
-            guard failure.state.count == 0 else { return }
+                .first(where: { $0.limit == Int.max }) else { return }
+            guard failure.count == 0 else { return }
             try atTrap { try failure.step(.advance) }
         })
     }

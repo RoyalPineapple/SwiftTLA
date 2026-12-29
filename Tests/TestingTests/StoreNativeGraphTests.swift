@@ -50,7 +50,7 @@ struct StoreNativeGraphTests {
 
         func check(_ snapshot: SystemSnapshot, _ observation: Observation) throws {
             let inventory = try #require(snapshot.members.compactMap { $0.base as? Inventory }.first)
-            #expect(inventory.state.available == progress.allSatisfy { $0 < 2 })
+            #expect(inventory.available == progress.allSatisfy { $0 < 2 })
             #expect(observation.answered == progress.map { $0 == 4 })
             #expect(observation.accepted == callers.indices.map { progress[$0] == 4 && winner == $0 })
             let messages = snapshot.queues.flatMap(\.pending)

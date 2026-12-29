@@ -45,7 +45,7 @@ struct ConstantProjectionRefinementTests {
         let before = concrete.snapshot
         try concrete.send(.advance)
         let after = concrete.snapshot
-        #expect(before.state.stage == 0 && after.stage == 1)
+        #expect(before.stage == 0 && after.stage == 1)
         #expect(try !concrete.isEnabled(.advance))
         let retained = try #require(graph.transitions[before]?.first)
         #expect(graph.transitions[before]?.count == 1)
@@ -58,12 +58,12 @@ struct ConstantProjectionRefinementTests {
 
         var abstract = try Abstract.makeMachine(configuration: .init(N: 1))
         let abstractStart = abstract.snapshot
-        #expect(abstractStart.state.value == 0)
+        #expect(abstractStart.value == 0)
         let scope = try #require(try abstract.fairnessConditions().first)
         #expect(scope.name == name && !scope.isStrong && scope.matches(.advance))
         #expect(try abstract.isEnabled(.advance))
         try abstract.send(.advance)
-        #expect(abstract.state.value == 1 && abstract.snapshot != abstractStart)
+        #expect(abstract.value == 1 && abstract.snapshot != abstractStart)
 
         let rendered = try render(run)
         let tla = rendered.tlaBundle.root.tla

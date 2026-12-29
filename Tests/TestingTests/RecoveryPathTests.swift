@@ -139,7 +139,7 @@ struct RecoveryPathTests {
     @Test("A crash recovers the second start and the admitted nested choice, ending before the overflow")
     func selectedStartAndChoice() async throws {
         let starts = try RecoveryPath.initialMachines()
-        try #require(starts.map { $0.state.origin } == [7, 13, 19])
+        try #require(starts.map { $0.origin } == [7, 13, 19])
 
         var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
@@ -153,7 +153,7 @@ struct RecoveryPathTests {
         }
         #expect(crash.during == "action overflow")
         let path = try #require(report?.trace)
-        let second = String(starts[1].state.origin)
+        let second = String(starts[1].origin)
         #expect(path.steps.map { $0.state["origin"] } == [second, second, second])
         #expect(path.steps.map(\.action) == [nil, "choose", "prepare"])
         #expect(path.steps.map { $0.state["count"] } == [Int.max - 3, Int.max - 1, Int.max].map(String.init))

@@ -59,7 +59,7 @@ struct RetiredCallerTests {
 
         if servedBeforeRemoval {
             try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).count == 1 }
-            #expect(try inventory(machine).state.available == false)
+            #expect(try inventory(machine).available == false)
             #expect(messages(machine, replies: true).first?.address == sent)
         }
 
@@ -92,7 +92,7 @@ struct RetiredCallerTests {
             try takeInside(&machine, recording: &turns) {
                 self.messages($0, replies: true).first?.address?.retired == true
             }
-            #expect(try inventory(machine).state.available == false)
+            #expect(try inventory(machine).available == false)
         }
         let oldReply = try #require(messages(machine, replies: true).first)
         #expect(oldReply.lease == original)
@@ -131,7 +131,7 @@ struct RetiredCallerTests {
         #expect(machine.snapshot.leases.disposition(current) == .resume)
         #expect(try caller(machine, id: id).snapshot == waiting)
         #expect(try !caller(machine, id: id)._systemModel().answered)
-        #expect(try inventory(machine).state.available == false)
+        #expect(try inventory(machine).available == false)
 
         // The replacement is still awaiting its own request and receives the service's negative answer.
         try takeInside(&machine, recording: &turns) {

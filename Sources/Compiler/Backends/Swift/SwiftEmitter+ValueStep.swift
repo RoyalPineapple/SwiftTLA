@@ -87,12 +87,29 @@ extension SwiftEmitter {
         public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {}
         """
 
+    /// A process-only receiver has a roster but no deliverable action.
+    /// Keep the conversion total in the uninhabited directions.
+    static func noInputReceiver(action: String) -> String {
+        noInputStep + "\n" + """
+        @_documentation(visibility: internal)
+        public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+        @_documentation(visibility: internal)
+        public static func _deliveryAction(_ input: StepInput) throws -> \(action) {}
+        @_documentation(visibility: internal)
+        public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {}
+        """
+    }
+
     /// The input, its matching result, and the one dispatch on the authored value.
     /// The machine's action enum can also name process turns, so only its actual
     /// inputs cross the bridge. An action's identity survives even for equal result types.
     func valueStepMembers(holder: WiredSystemSyntax.System? = nil) throws -> [DeclSyntax] {
         let inputs = model.inputActions
-        guard !inputs.isEmpty else { return try nativeDeclarations(Self.noInputStep) }
+        guard !inputs.isEmpty else {
+            return try nativeDeclarations(Self.noInputReceiver(action: holder == nil ? model.inputActionType : "Interleaving.Action"))
+        }
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let allInputs = inputs.count == model.api.actions.count && !model.surface.actionCases.values.contains {
             !modeled.contains($0.identifier)

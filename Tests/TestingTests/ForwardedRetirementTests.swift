@@ -119,7 +119,7 @@ struct ForwardedRetirementTests {
 
         if servedBeforeRemoval {
             try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).count == 1 }
-            #expect(try stock(machine).state.available == false)
+            #expect(try stock(machine).available == false)
             #expect(messages(machine, replies: true).first?.address == sent)
         }
 
@@ -154,7 +154,7 @@ struct ForwardedRetirementTests {
         let oldReply = try #require(messages(machine, replies: true).first)
         #expect(oldReply.address == expectedRetirement)
         #expect(try oldReply.value(as: Bool.self))
-        #expect(try stock(machine).state.available == false)
+        #expect(try stock(machine).available == false)
         #expect(messages(machine, replies: false).first?.address == live)
         try checkRetiredRoute(machine, reply: oldReply)
 
@@ -163,7 +163,7 @@ struct ForwardedRetirementTests {
         }
         #expect(try buyer(machine, id: id).snapshot == waiting)
         #expect(try !buyer(machine, id: id)._systemModel().answered)
-        #expect(try stock(machine).state.available == false)
+        #expect(try stock(machine).available == false)
 
         // Complete the replacement's own request. It must observe the old
         // accepted service effect as a false response, in its own later turn.

@@ -20,7 +20,7 @@ struct AuthoredRunToCompletionTests {
         var run = machine
         #expect(try run.runToCompletion(maximumSteps: steps.count) == steps.count)
         #expect(run.snapshot == stepped.snapshot)
-        #expect(run.state.order == [1])
+        #expect(run.order == [1])
         #expect(try run.enabledActions() == [.Terminating])
         try run.step(.Terminating)
         #expect(run.snapshot == stepped.snapshot)

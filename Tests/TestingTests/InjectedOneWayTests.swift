@@ -32,14 +32,14 @@ struct InjectedOneWayTests {
 
         var machine = try Machine.makeMachine()
         let initialService = try service(machine)
-        #expect(!initialService.state.available)
+        #expect(!initialService.available)
 
         let direct = try take(.refreshDirect, on: &machine)
         #expect(machine.snapshot.queues.map(\.pending.count) == [1])
         let forwarded = try take(.refreshForwarded, on: &machine)
         #expect(machine.snapshot.queues.map(\.pending.count) == [2])
         let waitingService = try service(machine)
-        #expect(!waitingService.state.available)
+        #expect(!waitingService.available)
         let model = try machine._systemModel()
         #expect(model.direct.requested && model.forwarded.client.requested)
 
@@ -63,7 +63,7 @@ struct InjectedOneWayTests {
             #expect(turn.events.queued.isEmpty)
             #expect(machine.snapshot.queues.map(\.pending.count) == [remaining])
             let deliveredService = try service(machine)
-            #expect(deliveredService.state.available)
+            #expect(deliveredService.available)
         }
         #expect(delivered == queued)
         let canDeliver = try machine.isEnabled(.deliver_self__send_service)

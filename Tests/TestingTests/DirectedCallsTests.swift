@@ -68,7 +68,7 @@ struct DirectedCallsTests {
         let start = try Inventory.makeMachine()
         let first = try #require(try start.inputBindings(for: .reserve).first)
         #expect(try first.requests.first?.value(as: Bool.self) == true)
-        #expect(first.member.state.available == false)
+        #expect(first.member.available == false)
         let second = try #require(try first.member.inputBindings(for: .reserve).first)
         #expect(try second.requests.first?.value(as: Bool.self) == false)
         let door = LinkedDoor(Inventory(), role: "inventory")

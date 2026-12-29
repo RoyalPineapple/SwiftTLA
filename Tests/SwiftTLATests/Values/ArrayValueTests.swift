@@ -137,11 +137,11 @@ struct ArrayValueTests {
     func sequenceEditBounds() throws {
         let machines = try SequenceEditBoundsMachine.initialMachines()
         #expect(machines.count == 2)
-        let valid = try #require(machines.first { $0.state.position == 1 })
+        let valid = try #require(machines.first { $0.position == 1 })
         let removed = try #require(valid.successors(for: .remove).first)
         let prefix = try #require(valid.successors(for: .prefix).first)
-        #expect(removed.state.row == [4])
-        #expect(prefix.state.row == [4, 5])
+        #expect(removed.row == [4])
+        #expect(prefix.row == [4, 5])
     }
 
     @Test("sequence reads use one-based indices and report the complete failure payload")
@@ -245,14 +245,14 @@ extension ArrayValueTests {
         })
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard let invalid = try SequenceEditBoundsMachine.initialMachines()
-                .first(where: { $0.state.position == 2 }) else { return }
-            guard invalid.state.row.count == 2 else { return }
+                .first(where: { $0.position == 2 }) else { return }
+            guard invalid.row.count == 2 else { return }
             try atTrap { try invalid.successors(for: .remove) }
         })
         expectTrap(.prefix, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard let invalid = try SequenceEditBoundsMachine.initialMachines()
-                .first(where: { $0.state.position == 2 }) else { return }
-            guard invalid.state.row.count == 2 else { return }
+                .first(where: { $0.position == 2 }) else { return }
+            guard invalid.row.count == 2 else { return }
             try atTrap { try invalid.successors(for: .prefix) }
         })
     }

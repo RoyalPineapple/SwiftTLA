@@ -53,8 +53,8 @@ struct DeliTests {
         }
         #expect(try deli.send(.pay) == [])
         #expect(try deli.send(.serve) == [.sandwich(ticket: 0)])
-        #expect(deli.state.nowServing == 1)
-        #expect(deli.state.nextTicket == 1)
+        #expect(deli.nowServing == 1)
+        #expect(deli.nextTicket == 1)
     }
 
     @Test("with its own counter, a payment is all it takes: the sandwich comes back")
@@ -62,7 +62,7 @@ struct DeliTests {
         var deli = ModelRun(CounterDeli())
         #expect(try deli.send(.pay) == [.sandwich(ticket: 0)])
         #expect(try deli.send(.pay) == [.sandwich(ticket: 1)])
-        #expect(deli.state.nowServing == 2)
+        #expect(deli.nowServing == 2)
     }
 
     @Test("five customers: served in order, and everyone can get a sandwich")

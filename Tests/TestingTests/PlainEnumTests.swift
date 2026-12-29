@@ -17,7 +17,7 @@ struct PlainEnumTests {
     func runs() throws {
         var lamp = try PlainEnumLamp.makeMachine()
         try lamp.send(.paint(next: .green))
-        #expect(lamp.state.color == .green)
+        #expect(lamp.color == .green)
         #expect(PlainEnumLamp.Color.allCases == [.red, .green, .blue])
     }
 }

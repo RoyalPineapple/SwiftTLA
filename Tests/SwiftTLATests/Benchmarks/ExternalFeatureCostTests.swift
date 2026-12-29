@@ -78,7 +78,7 @@ private enum FeatureShape: String {
             let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: limit + 1)
             let graphWall = ContinuousClock.now - start
             precondition(graph.transitions.count == limit + 1)
-            let terminal = graph.transitions.keys.first { $0.state.value == limit }!
+            let terminal = graph.transitions.keys.first { $0.value == limit }!
             let traceStart = ContinuousClock.now
             let trace = try graph.trace(to: terminal)
             let traceWall = ContinuousClock.now - traceStart

@@ -21,7 +21,7 @@ struct TripleScopeTests {
             var classes: [StockState: Set<SystemMemberState>] = [:]
             for snapshot in states {
                 let stock = try snapshot.members[position].machine(as: ReducedInventory.self)
-                let local = StockState(available: stock.state.available, debug: stock.state.debug)
+                let local = StockState(available: stock.available, debug: stock.debug)
                 let projected = try plan.key(snapshot)
                 classes[local, default: []].insert(projected.members[position])
             }
@@ -105,7 +105,7 @@ struct TripleScopeTests {
             for role in ["firstStock", "secondStock", "damagedStock"] {
                 let position = try #require(TripleScopeStore._SwiftTLASystem.members.firstIndex { $0.role == role })
                 let stock = try snapshot.members[position].machine(as: ReducedInventory.self)
-                #expect(!stock.state.available)
+                #expect(!stock.available)
             }
         }
     }

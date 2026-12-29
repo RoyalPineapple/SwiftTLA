@@ -550,8 +550,8 @@ struct OrderedAssignmentLoweringTests {
         #expect(machine.first == 1 && machine.second == 2)
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
-        #expect(successors.first?.state.first == 2)
-        #expect(successors.first?.state.second == 2)
+        #expect(successors.first?.first == 2)
+        #expect(successors.first?.second == 2)
     }
 
     @Test("A sequential process step preserves its complete control location in both outputs")

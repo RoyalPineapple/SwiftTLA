@@ -55,7 +55,7 @@ extension SwiftBackend {
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedHolderSource(system, own: own, capacity: capacity)
         guard let own, let part else {
-            let surface = SwiftEmitter.noInputStep + "\n"
+            let surface = SwiftEmitter.noInputReceiver(action: "Interleaving.Action") + "\n"
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
             return try nativeDeclarations(surface + source + "\n" + fields)
