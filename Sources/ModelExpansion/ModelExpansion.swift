@@ -191,7 +191,7 @@ extension ModelExpansion {
                     if system?.needsEnabledReceipt == true,
                        !Gate.Record.namesMachine(model) || !host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
                         throw SourceParseDiagnostic(message: "An inherited isEnabled query across files requires the SwiftTLAGate "
-                            + "record to name this holder. Give the holder and enclosing types internal or wider access "
+                            + "plugin to name this holder. Give the holder and enclosing types internal or wider access "
                             + "and no unbound generic parameters, or declare the owned roles inside this model.", source: model.name)
                     }
                 } catch let diagnostic as SourceParseDiagnostic {
@@ -201,7 +201,7 @@ extension ModelExpansion {
             }
         }
         // A template is a declaration, not a checked machine. Only a client
-        // binding can contribute machine facts to the generated record.
+        // binding can contribute the plan for a concrete receiver.
         if let model = declaration.as(StructDeclSyntax.self), let header = checked?.header,
            header.parameters.isTemplate, checked?.model == nil {
             let storage = try modelInitializers(model, system: system)
@@ -273,7 +273,7 @@ extension ModelExpansion {
     }
 
     /// Keep the call in the private method's lexical scope. Only the client's
-    /// generated record imports this SPI. The process plan belongs to that record.
+    /// generated binding imports this SPI and owns the process plan.
     private static func bindingAccess(in model: StructDeclSyntax, header: Gate.ModelHeader) -> [DeclSyntax] {
         guard model.modifiers.contains(where: { $0.name.text == "public" }) else { return [] }
         var access = header.steps(in: model).map { method -> DeclSyntax in
@@ -329,7 +329,7 @@ extension ModelExpansion {
             """
     }
 
-    /// The very same declaration and lexical context as the gate's target-level record.
+    /// The very same declaration and lexical context as the whole-target compiler.
     private static func operationDemand(
         of model: StructDeclSyntax, in context: some MacroExpansionContext
     ) -> (module: String, record: Gate.Record)? {

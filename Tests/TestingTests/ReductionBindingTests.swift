@@ -10,6 +10,7 @@ import Testing
 @Suite struct ReductionBindingTests {
     @Test func theModelTargetSuppliesTheReductionEvenForPrivateAndRenamedModels() async throws {
         #expect(privateCounterHasReduction)
+        #expect(CounterScope.privateHolderReduction == "CounterScope.Overnight")
         #expect(RecordedCounter._swiftTLADeclaration?.name == "RecordedCounter")
         let report = try await #check(RecordedCounter.self)
         #expect(report.outcome == .held)

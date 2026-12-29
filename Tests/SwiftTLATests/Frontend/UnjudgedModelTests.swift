@@ -12,7 +12,7 @@ struct UnjudgedModelTests {
     func missingWholeTargetValidation() throws {
         let result = try buildExternalConsumer("InvalidUncheckedHolders")
         try #require(result.status != 0)
-        for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder"] {
+        for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder", "Overnight"] {
             #expect(result.output.contains(owner), "\(result.output)")
         }
         #expect(result.output.contains("value of optional type"), "\(result.output)")

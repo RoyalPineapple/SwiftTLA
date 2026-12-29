@@ -20,8 +20,8 @@ private let diagnosticModels: [PortModel] = [
 // The command decodes the complete published manifest before selecting a diagnostic scenario.
 let nativeReportCommandCatalog = withPublishedPorts {
     let ports = PortCatalog.current
-    return PortCatalog(modelDirectory: ports.modelDirectory, models: ports.models + diagnosticModels,
-        assumptions: ports.assumptions, refinements: ports.refinements, sources: ports.sources,
+    return PortCatalog(models: ports.models + diagnosticModels,
+        assumptions: ports.assumptions,
         referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
         referenceConstants: ports.referenceConstants, referenceVariants: ports.referenceVariants,
         referenceValues: ports.referenceValues, referenceCounters: ports.referenceCounters,

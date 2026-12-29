@@ -15,7 +15,7 @@ extension Gate {
         package let digest: String
         package let key: String
 
-        /// The target record lives in a separate source file and has no
+        /// The generated extension lives in a separate file and has no
         /// specialization parameters for an open generic declaration.
         package let canNameMachine: Bool
         /// A separate-file conformance has the visibility of the concrete

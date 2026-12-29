@@ -501,7 +501,7 @@ public enum Gate {
                     continue
                 }
                 guard !alias.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) else {
-                    refuse("Make the alias '\(alias.name.text)' visible to the generated gate record in this target.")
+                    refuse("Make the alias '\(alias.name.text)' visible to the generated bindings in this target.")
                     continue
                 }
                 guard let defining = external[module] else {
@@ -553,14 +553,14 @@ public enum Gate {
                         refuse("Supply a concrete model accepted in this target for '\(parameter)'.")
                         continue
                     }
-                    // The generated record imports the declaring library. A bare name
+                    // The generated extension imports the declaring library. A bare name
                     // must still identify the same child in the new file.
                     if let other = (imported[file] ?? []).first(where: { exportedModels[$0]?.contains(model.name.text) == true }) {
                         refuse("'\(model.name.text)' is also a model in '\(other)'. Give the local receiver a distinct name.")
                         continue
                     }
                     guard read[id] != nil, !concrete.model.checkedOnlyInHolder else {
-                        refuse("Supply a separately checked concrete model visible to this target's gate record for '\(parameter)'.")
+                        refuse("Supply a separately checked concrete model visible to this target's bindings for '\(parameter)'.")
                         continue
                     }
                     // Every role holding this receiver must account for its outputs.
