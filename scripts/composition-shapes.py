@@ -6,9 +6,7 @@ A shape is a holder (top, or wrapped in an owned or a linked model) x how it hol
 nothing, an owned Bell or a linked Bell, and a held link to Svc it sends to or (from its process)
 awaits. AW shapes: a parent process awaits an action of a linked member. 195 shapes.
 
-Every shape is plain Swift a developer could write, so every shape must either work, or be listed in
-Tests/CompositionShapeTests/shapes.json under a known gap. The test fails when a shape changes in
-either direction, so a fix updates the list.
+Every shape must agree with the complete graph of its export.
 
 Usage: scripts/composition-shapes.py   (rewrites Tests/CompositionShapeTests/Shapes)
 """
@@ -227,12 +225,6 @@ def shapes():
         yield dict(name=f"AW_{p}{i}{k}", kind="AW", mark="L", count="A", p=p, i=i, k=k)
 
 
-# Why a shape does not work yet. Each gap names the cause; see shapes.json.
-def gap(s):
-    if s["count"] == "C" and s["mark"] == "O" and s["k"] == "A":
-        return "awaitingOwnedCopy"
-    return None
-
 def copies_key(s):
     """The path `#check(copies:)` names the copies by: `ms`, or `p.ms` for copies the wrapped member holds."""
     if s["count"] != "C": return None
@@ -260,8 +252,7 @@ def main():
     manifest = []
     for s in all_shapes:
         M = mname(s["p"], s["i"], s["k"]) + ("_Q" if s["kind"] == "AW" else "")
-        g = gap(s)
-        entry = {"name": s["name"], "member": M, "copies": copies_key(s), "gap": g}
+        entry = {"name": s["name"], "member": M, "copies": copies_key(s)}
         manifest.append(entry)
         used.add(M)
         open(os.path.join(OUT, "Shapes", s["name"] + ".swift"), "w").write(IMPORTS + shape_source(s))
@@ -272,18 +263,17 @@ def main():
         open(os.path.join(OUT, "Shapes", M + ".swift"), "w").write(member_src(base[2], base[3], base[4], q))
     lines = ["// Written by scripts/composition-shapes.py. Do not edit; edit the script and rerun it.", "",
              "@testable import SwiftTLA", "",
-             "/// Every shape whose Swift compiles, with the machine the checker explores and the gap it has, if any.",
+             "/// Every shape whose Swift compiles, with the machine the checker explores.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
         args = [f'{e["name"]}.Interleaving.self', f'"{e["name"]}"']
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
-        if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
     lines += ["]", ""]
     open(os.path.join(OUT, "ShapeCatalog.swift"), "w").write("\n".join(lines))
     with open(os.path.join(OUT, "shapes.json"), "w") as f:
         json.dump(manifest, f, indent=1)
         f.write("\n")
-    print(f"{len(manifest)} shapes, {sum(1 for e in manifest if e['gap'] is None)} expected to work")
+    print(f"{len(manifest)} shapes")
 
 main()

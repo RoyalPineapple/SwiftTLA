@@ -221,7 +221,7 @@ struct RunsStayInCheckTests {
         try await recordedRunsArePathsOfTheCheck(shape)
     }
 
-    @Test(arguments: compiledShapes.filter { $0.gap == nil && !$0.name.hasPrefix("AW_") })
+    @Test(arguments: compiledShapes.filter { !$0.name.hasPrefix("AW_") })
     func recordedRunsArePathsOfTheCheck(_ shape: CompiledShape) async throws {
         let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .machineActor)
         #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(shape.name): \(verdict)")
@@ -238,7 +238,7 @@ struct RunsStayInCheckTests {
 
     /// The test can fail: a runtime that loses an update, as two actors do without the machine's lock, is caught on
     /// every shape.
-    @Test(arguments: compiledShapes.filter { $0.gap == nil })
+    @Test(arguments: compiledShapes)
     func aRuntimeThatLosesAnUpdateIsCaught(_ shape: CompiledShape) async throws {
         let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .plantedStaleWrite)
         #expect(!verdict.outside.isEmpty, "\(shape.name): the planted runtime was not caught: \(verdict)")

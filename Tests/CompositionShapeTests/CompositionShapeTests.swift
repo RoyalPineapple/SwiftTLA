@@ -3,19 +3,10 @@ import Foundation
 import SwiftTLACompiler
 import Testing
 
-/// Why a shape does not work yet. A shape with no gap must work: its Swift checker graph is TLC's graph of its export,
-/// state for state and edge for edge. A shape with a gap must still fail in the listed way, so a fix that closes a gap
-/// fails this test until the gap is removed from scripts/composition-shapes.py.
-enum Gap: Sendable {
-    /// The owner cannot yet route a return to a suspended process in one of its owned copies.
-    case awaitingOwnedCopy
-}
-
 struct CompiledShape: Sendable, CustomTestStringConvertible {
     let name: String
     /// The bound of the shape's copies, by their path from the top model, as `#check(copies:)` names them.
     let copies: [String: Int]?
-    let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
     let graph: @Sendable ([String: Int]?) throws -> ShapeGraph
     let check: @Sendable (Set<String>) throws -> Void
@@ -24,12 +15,11 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
     var testDescription: String { name }
 
-    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
+    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil)
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration,
         SystemMachine<Spec>.Gateway == NoServices {
         self.name = name
         self.copies = copies
-        self.gap = gap
         @Sendable func explore(_ copies: [String: Int]?, completion: Bool = false) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
             typealias M = SystemMachine<Spec>
             let starts = try M.initialMachines(copies: copies ?? [:])
@@ -91,27 +81,8 @@ enum ShapeFiles {
     }
 }
 
-@Suite("Every composition shape works, or fails the listed way")
+@Suite("Every composition shape agrees with its exported graph")
 struct CompositionShapeTests {
-    /// Checking a safety claim need never project the graph. Refuse before giving the search any starts.
-    @Test func ownedCopiesAwaitingASuppliedLinkCannotStart() {
-        let refusal = SystemMachineError.copiesNotBuilt("ms",
-            "owned copies whose process awaits an answer on a link their holder gives them")
-        func refused<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ path: String)
-        where Spec.Configuration == EmptyModelConfiguration {
-            #expect(throws: refusal) { _ = try machine.initialMachines(copies: [path: 2]) }
-        }
-        refused(T_OC_PNA.Interleaving.self, "ms")
-        refused(T_OC_POA.Interleaving.self, "ms")
-        refused(T_OC_PLA.Interleaving.self, "ms")
-        refused(WO_OC_PNA.Interleaving.self, "p.ms")
-        refused(WO_OC_POA.Interleaving.self, "p.ms")
-        refused(WO_OC_PLA.Interleaving.self, "p.ms")
-        refused(WL_OC_PNA.Interleaving.self, "p.ms")
-        refused(WL_OC_POA.Interleaving.self, "p.ms")
-        refused(WL_OC_PLA.Interleaving.self, "p.ms")
-    }
-
     @Test func processFamilyInsideAnInsertedCopyHasSeparateTurnSites() throws {
         let start = try #require(try FamilyShelfCopies.Interleaving.initialMachines(copies: ["shelves": 1]).first)
         let id = MemberID<OwnedFamilyShelf>(number: 1)
@@ -166,16 +137,8 @@ struct CompositionShapeTests {
     }
 
     private func compare(_ shape: CompiledShape) throws {
-        let held = try ShapeFiles.golden(shape.name)
-        switch shape.gap {
-        case nil:
-            let expected = try #require(held, "no TLC graph for \(shape.name): the gate refuses it, so it has a gap")
-            try shape.check(expected)
-        case .awaitingOwnedCopy:
-            let refusal = SystemMachineError.copiesNotBuilt("ms",
-                "owned copies whose process awaits an answer on a link their holder gives them")
-            #expect(throws: refusal) { _ = try shape.graph(shape.copies) }
-        }
+        let expected = try #require(try ShapeFiles.golden(shape.name), "no TLC graph for \(shape.name)")
+        try shape.check(expected)
     }
 }
 

@@ -1225,7 +1225,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The box `role`: a dictionary of copies of the model whose machine is `Machine`, keyed by `MemberID`, which starts
     /// empty. Each live id contributes one block of process turns, in the same order as the stored copies.
     public init<Machine: UnconfiguredSystemMemberMachine>(
-        copiesOf _: Machine.Type, role: String, linked: Bool, awaitsSuppliedLink: Bool,
+        copiesOf _: Machine.Type, role: String, linked: Bool,
         action: @escaping @Sendable (MemberID<Machine.SystemModel>, Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> (MemberID<Machine.SystemModel>, Machine.Action)?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -1281,10 +1281,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         initial = { _, _ in
             // The empty dictionary still declares the type the holder can insert.
             try Machine._requireOwnedCopyStart(role: role)
-            if !linked && awaitsSuppliedLink {
-                throw SystemMachineError.copiesNotBuilt(role,
-                    "owned copies whose process awaits an answer on a link their holder gives them")
-            }
             if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }

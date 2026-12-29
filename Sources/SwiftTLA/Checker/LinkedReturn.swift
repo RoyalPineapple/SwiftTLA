@@ -66,11 +66,34 @@ extension SystemSpecification {
         for index in wires.indices where wires[index].linkedMember == box && wires[index].copyNumber == number {
             queues[index] = wires[index].empty()
         }
+        retireCaller(box: box, number: number, leases: &leases, outputs: &outputs)
+    }
+
+    /// The gate forbids replacing a live owned id in one turn. Compare the
+    /// ordered id columns at commit, including removals by synchronous handlers.
+    /// Linked dictionaries instead report explicit resets, even on reinsertion.
+    static func retireOwnedCopies(from before: [SystemMemberState], to after: [SystemMemberState],
+                                  leases: inout LinkedLeases, outputs: inout [TransitionEffectObservation]) {
+        guard !_bindings.isEmpty else { return }
+        let members = Self.members
+        for box in before.indices where members[box].isCopies && !members[box].isLinked {
+            let next = after[box].copies
+            var kept = 0
+            for old in before[box].copies {
+                while kept < next.count && next[kept].number < old.number { kept += 1 }
+                if kept == next.count || next[kept].number != old.number {
+                    retireCaller(box: box, number: old.number, leases: &leases, outputs: &outputs)
+                }
+            }
+        }
+    }
+
+    private static func retireCaller(box: Int, number: Int, leases: inout LinkedLeases,
+                                     outputs: inout [TransitionEffectObservation]) {
         for binding in _bindings where binding.box == box {
             let path = [LinkedReturnAddress.Hop(role: members[box].role, requirement: binding.requirement, copy: number)]
             if _requirements.contains(binding.target) {
-                var forwarded = reset.renamed(LinkedDoorSend.effectName(binding.target))
-                forwarded.copyNumber = nil
+                var forwarded = TransitionEffectObservation(number, named: LinkedDoorSend.effectName(binding.target), fields: [])
                 forwarded.retirement = path
                 outputs.append(forwarded)
             } else {

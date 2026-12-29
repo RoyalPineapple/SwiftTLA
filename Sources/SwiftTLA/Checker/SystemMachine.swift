@@ -695,9 +695,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let wires = Self.hasFixedShape ? original : Self.wires(for: members)
         let before = Self.aligned(queues, from: original, to: wires)
         var leases = leases
-        guard let routed = try Spec.route(settled.requests, onto: before, states: members, wires: wires, leases: &leases) else {
+        guard var routed = try Spec.route(settled.requests, onto: before, states: members, wires: wires, leases: &leases) else {
             RefusalReasons.note("A copy's inbox has no room")
             return nil
+        }
+        if !Self.hasFixedShape {
+            Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }
         let owner = try Spec.updatedOwner(settled.owner ?? snapshot.owner, members, snapshot.configuration)
         let next = Self(members: members, queues: routed.queues, configuration: snapshot.configuration, owner: owner, leases: leases)
