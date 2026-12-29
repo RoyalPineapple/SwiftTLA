@@ -21,7 +21,7 @@ extension SystemMachine {
                            models: SystemModels) throws -> SystemBoxStep {
         guard let hop = address.hops.first else {
             guard boxes.isEmpty else { throw SystemMachineError.memberMismatch }
-            var model = try Spec.load(models)
+            var model = try models._root(as: Spec.Model.self)
             try Spec._receive(message, address: address, on: &model)
             var step = SystemBoxStep(members: [], requests: [])
             step.owner = NetworkOwner(model)

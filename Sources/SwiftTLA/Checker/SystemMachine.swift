@@ -76,12 +76,12 @@ extension SystemSpecification {
         var result: [WireStorage.Role: WireStorage] = [:]
         let roles = members
         for (index, part) in parts.enumerated() where !roles[index].isLinked && roles[index].provider != nil {
-            if let nested = part.base as? any LinkedProvider, let storage = nested.transport {
-                result[.init(index: index, copy: nil)] = storage
+            if let nested = part.base as? any LinkedProvider {
+                result[.init(index: index, copy: nil)] = nested.transport
             }
             for copy in part.copies {
-                if let nested = copy.machine as? any LinkedProvider, let storage = nested.transport {
-                    result[.init(index: index, copy: copy.number)] = storage
+                if let nested = copy.machine as? any LinkedProvider {
+                    result[.init(index: index, copy: copy.number)] = nested.transport
                 }
             }
         }
@@ -634,7 +634,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 if ready { enabled.append(number) }
             }
             let members = Spec.members
-            let membersIdle = try members.indices.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
+            let parts = snapshot.members
+            let membersIdle = try members.indices.allSatisfy { try members[$0].idle(parts[$0]) }
             return SystemScheduling.isIdle(length: snapshot.physicalQueues.map(\.pending.count), enabled: enabled,
                                            membersIdle: membersIdle)
         }

@@ -119,7 +119,7 @@ struct LinkedNode: Sendable {
 }
 
 protocol LinkedProvider: Sendable {
-    var transport: WireStorage? { get }
+    var transport: WireStorage { get }
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
     func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
@@ -133,10 +133,14 @@ protocol LinkedProvider: Sendable {
 }
 
 extension SystemMachine: LinkedProvider {
-    var transport: WireStorage? { snapshot.owned == nil ? snapshot.transport : nil }
+    var transport: WireStorage { snapshot.transport }
 
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine {
         guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+        if !Spec._hasLinkedMembers {
+            guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+            return Self(owned: root, configuration: storage.configuration)
+        }
         return Self(snapshot: SystemSnapshot(Spec.self, owner: NetworkOwner(model), transport: storage))
     }
 

@@ -432,11 +432,11 @@ extension SystemSpecification {
         }
         if let selected, _ownAction(selected) != nil {
             if supplied { return try offer(selected) }
-            return try _visitOwnerInputs(load(models)) { action in
+            return try _visitOwnerInputs(models._root(as: Model.self)) { action in
                 if selected == action { try offer(action) }
             }
         }
-        if selected == nil, !_ownerInputs.isEmpty { try _visitOwnerInputs(load(models), offer) }
+        if selected == nil, !_ownerInputs.isEmpty { try _visitOwnerInputs(models._root(as: Model.self), offer) }
         for passthrough in passthroughs {
             guard let input = passthrough.input else { continue }
             if let selected, input.memberAction(selected) == nil { continue }
@@ -553,7 +553,10 @@ extension SystemSpecification {
     static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false,
                          _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
-        try _forEachAuthoredSuccessor(of: load(models), continuingOutput: continuingOutput, { model in
+        // A synchronous handler sees the preceding handler's installed members.
+        // All other operations already start from the bound root.
+        let root = try continuingOutput ? load(models) : models._root(as: Model.self)
+        try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, { model in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try _TakenOutputs.capture(in: taken) { try body(&model) }

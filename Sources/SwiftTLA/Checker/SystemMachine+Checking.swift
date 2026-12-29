@@ -162,11 +162,12 @@ extension SystemMachine {
         return try withIDPools {
             var result: [Action] = []
             if !Spec._ownerInputs.isEmpty {
-                try Spec._visitOwnerInputs(Spec.load(snapshot.models)) { result.append($0) }
+                try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self)) { result.append($0) }
             }
+            let parts = snapshot.members
             for entry in Spec.passthroughs {
                 guard let input = entry.input else { continue }
-                result += try input.candidates(snapshot.members[entry.member])
+                result += try input.candidates(parts[entry.member])
             }
             return result
         }
@@ -184,10 +185,11 @@ extension SystemMachine {
             result.append(wire.delivery)
         }
         if Spec._ownerTurnCount > 0, let turns = Spec._wholeTurns {
-            result += try withIDPools { try turns(Spec.load(snapshot.models)).map { $0.binding.action } }
+            result += try withIDPools { try turns(snapshot._model(as: Spec.Model.self)).map { $0.binding.action } }
         }
+        let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            result += try member.candidates(snapshot.members[index])
+            result += try member.candidates(parts[index])
         }
         return result
     }
@@ -223,13 +225,14 @@ extension SystemMachine {
                                         arguments: wire.copyValue.map { [$0] } ?? [])
             }
         }
+        let parts = snapshot.members
         for passthrough in Spec.passthroughs {
-            if let arguments = try passthrough.input?.arguments(snapshot.members[passthrough.member], action) {
+            if let arguments = try passthrough.input?.arguments(parts[passthrough.member], action) {
                 return FormalActionCall(name: passthrough.name, arguments: arguments)
             }
         }
         for (index, member) in members.enumerated() {
-            if let call = try member.formalCall(snapshot.members[index], action) { return call }
+            if let call = try member.formalCall(parts[index], action) { return call }
         }
         throw GeneratedMachineError.noMatchingSuccessor(reason: "No part of the model takes \(action)")
     }
@@ -284,7 +287,7 @@ extension SystemMachine {
     public var _hasUnfinishedProcess: Bool {
         get throws {
             if let root = snapshot.owned { return !root.value._finished }
-            if Spec._ownerTurnCount > 0, try !Spec._ownerFinished(Spec.load(snapshot.models)) { return true }
+            if Spec._ownerTurnCount > 0, try !Spec._ownerFinished(snapshot._model(as: Spec.Model.self)) { return true }
             return try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } }
         }
     }
@@ -319,8 +322,9 @@ extension SystemMachine {
             return model
         }
         let idle = try Self(snapshot: snapshot).isIdle
-        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration, owner: snapshot.owner,
-            queues: snapshot.queues.map(\.pending), wires: wires(for: snapshot.members).map {
+        let parts = snapshot.members
+        return try Spec.load(SystemModels(members: parts, configuration: snapshot.configuration, owner: snapshot.owner,
+            queues: snapshot.queues.map(\.pending), wires: wires(for: parts).map {
                 ($0.linkedMember, $0.carried == nil, $0.copyValue)
             }, isIdle: idle))
     }
@@ -347,8 +351,9 @@ extension SystemMachine {
                 violated.append(claim.property)
             }
         }
+        let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            violated += try member.violated(snapshot.members[index], checking, level)
+            violated += try member.violated(parts[index], checking, level)
         }
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
            !SystemScheduling.withinCapacity(snapshot.queues.map(\.pending.count), capacities: wires.map(\.capacity)) {
@@ -372,8 +377,9 @@ extension SystemMachine {
                 matched.append(claim.property)
             }
         }
+        let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            matched += try member.reached(snapshot.members[index], checking)
+            matched += try member.reached(parts[index], checking)
         }
         return matched
     }
@@ -401,8 +407,9 @@ extension SystemMachine {
             case .invariant, .reachable, .refinement: continue
             }
         }
+        let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            try result.merge(member.temporal(snapshot.members[index], checking, index)) { first, _ in first }
+            try result.merge(member.temporal(parts[index], checking, index)) { first, _ in first }
         }
         return result
     }
@@ -425,8 +432,9 @@ extension SystemMachine {
             guard case .temporalPerId(_, let ids) = claim.kind else { continue }
             result[claim.property] = try ids(Self.model(at: snapshot, observing: claim.observesSystem)).map(\.id)
         }
+        let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            try result.merge(member.temporalIds(snapshot.members[index], checking)) { first, _ in first }
+            try result.merge(member.temporalIds(parts[index], checking)) { first, _ in first }
         }
         return result
     }
@@ -532,7 +540,8 @@ extension SystemMachine {
                                      settings: try configuration.formalParameters())
             return .init(enums: facts.enums, texts: facts.texts?.union(roles))
         }
-        let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
+        let boxes = snapshot.members
+        let parts = try members.indices.map { try members[$0].valueSymmetry(boxes[$0]) }
         let combined = ValueSymmetryModelFacts.combining(parts, texts: roles)
         let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
         return .init(enums: combined.enums.map { facts in
@@ -757,11 +766,7 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     static func modelForStep(at snapshot: SystemSnapshot) throws -> Spec.Model {
-        if let root = snapshot.owned {
-            guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
-            return model
-        }
-        return try snapshot._model(as: Spec.Model.self)
+        try snapshot._model(as: Spec.Model.self)
     }
 
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
