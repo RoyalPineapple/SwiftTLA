@@ -6,7 +6,7 @@ struct WithdrawalActionExpectationTests {
 
     private func scenario(shortDebit: Bool) -> CheckRequest<Machine> {
         let exactDebit = Machine.Expect("exactDebit", sending: .withdraw(amount: 10),
-            from: .init(balance: 20), toProduce: .init(balance: 10))
+            from: .init(shortDebit: shortDebit, balance: 20), toProduce: .init(shortDebit: shortDebit, balance: 10))
         let configuration = WithdrawalAccount.Configuration(shortDebit: shortDebit)
         return .init("Withdrawal", configuration: configuration, checking: [.nonNegativeBalance],
             deadlock: nil, interactions: .init([exactDebit], configuration: configuration))
