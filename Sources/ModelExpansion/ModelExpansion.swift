@@ -430,8 +430,7 @@ extension ModelExpansion {
             }
             return members
         }
-        // A model with members names them through their types: its machine runs the members' generated machines. Its
-        // own part, when it has one, is compiled as a model of its own, from the struct without its members.
+        // A holder keeps its checked operation facts when projecting its own fields.
         if let system, let host = declaration.as(StructDeclSyntax.self) {
             do {
                 let sites = outputSites(system, in: context)
@@ -446,9 +445,8 @@ extension ModelExpansion {
                 }
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
-                return try compiledMembers(model: own.view, declaration: declaration,
-                    separateSurface: separateSurface, ownPart: true, system: system,
-                    checked: own.storage,
+                return try compiledMembers(declaration: declaration,
+                    separateSurface: separateSurface, system: system, checked: checked,
                     in: ownContext) { model in
                     try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
@@ -460,7 +458,7 @@ extension ModelExpansion {
                 return []
             }
         }
-        return try compiledMembers(model: declaration, declaration: declaration, separateSurface: separateSurface, checked: checked,
+        return try compiledMembers(declaration: declaration, separateSurface: separateSurface, checked: checked,
             in: context) { compiled in
             let linked = try checked.flatMap {
                 try singleLinkedMembers(of: declaration, checked: $0, compiled: compiled)
@@ -532,21 +530,20 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
-    /// The members generated from `model`, compiled as a model: `declaration` itself, or the own part of a model with
-    /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
     private static func compiledMembers(
-        model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
-        ownPart: Bool = false, system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
+        declaration: some DeclGroupSyntax, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
+        system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
         in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
-            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
+            let ownPart = system?.own != nil
+            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(declaration, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
-                invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
+                invariantLocation: { location(from: $0, through: $0, in: context) }, own: system?.own, checked: checked)
             var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
             if let separateSurface {
-                separateSurface(surface, ownPart ? checked : nil)
+                separateSurface(surface, system?.own?.storage)
                 surface = []
             }
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)

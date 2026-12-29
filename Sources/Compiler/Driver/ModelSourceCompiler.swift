@@ -42,10 +42,13 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil
+        own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil
     ) throws -> (model: MacroCompilation, authored: StructModelSyntax, declarations: [DeclSyntax]) {
-        let read = try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
-            invariantLocation: invariantLocation, ownPart: ownPart, checked: checked)
+        // The layout and the checked facts are a pair. A view with its member calls
+        // blanked out must never acquire facts by being checked as an independent leaf.
+        guard let input = own?.view ?? declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+        let read = try verifiedModel(input, linked: LinkedDeclarations(linked), armLocation: armLocation,
+            invariantLocation: invariantLocation, ownPart: own != nil, checked: own?.storage ?? checked)
         return (read.model, read.source.authored, read.source.declarations)
     }
 
@@ -168,11 +171,7 @@ package enum ModelSourceCompiler {
         // machines and the module gate resolves their declarations for export.
         // An own surface is already projected from the complete holder. Its checked
         // process may retain required link types absent from its stored fields.
-        if !ownPart, let wired = try WiredSystemSyntax.read(model, checked: checked) {
-            if let own = wired.own {
-                _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-                    ownPart: true, checked: own.storage)
-            }
+        if !ownPart, try WiredSystemSyntax.read(model, checked: checked) != nil {
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
                 + "through its authored model value. For TLA+ export, use the module gate through "
                 + "`swifttla-export`.", source: model.name)

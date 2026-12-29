@@ -35,6 +35,7 @@ struct LinkedProcessWitnessExpansionTests {
             struct StockObserver {
                 @Linked var stock = Inventory()
                 private(set) var finished = false
+                @Action mutating func clear() { finished = false }
 
                 @Process private mutating func inspect() async throws {
                     let available = try await stock.reserve()
@@ -54,7 +55,14 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(own.storage.processes.first?.plan == continuation)
         #expect(own.storage.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
         #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["stock"])
-        _ = try ModelSourceCompiler.parseForExpansion(own.view, ownPart: true, checked: own.storage)
+        let native = try ModelSourceCompiler.parseForExpansion(holder, own: own).model
+        let facts = try #require(native.surface.authoredStruct)
+        #expect(facts.inPlaceSteps.isEmpty)
+        #expect(facts.pickingSteps.isEmpty)
+        #expect(facts.choosingInputs.contains("clear"))
+        #expect(facts.quietSteps.isEmpty)
+        #expect(facts.stillSteps.isEmpty)
+        #expect(facts.writtenFields.isEmpty)
 
         // The complete declaration is still where the closed-world rule applies.
         let invalid = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
@@ -118,7 +126,7 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(own.checked.inPlaceSteps.isEmpty)
         #expect(own.storage.inPlaceSteps.isEmpty)
         #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["far", "near"])
-        _ = try ModelSourceCompiler.parseForExpansion(own.view, ownPart: true, checked: own.storage)
+        _ = try ModelSourceCompiler.parseForExpansion(holder, own: own)
 
         let missing = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
             of: "self.depth = depth", with: ""))
