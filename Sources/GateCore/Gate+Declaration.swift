@@ -436,13 +436,20 @@ extension Gate.DeclarationResult {
         }
         let carried = Set(fields.indices.filter { fields[$0].storage == .carried })
         if !carried.isEmpty {
-            let plans = processes.compactMap(\.plan)
-            guard plans.count == processes.count,
-                  plans.allSatisfy({ plan in plan.locals.allSatisfy {
-                      $0.start != nil || $0.storedAsArray || fields[$0.field.index].type.isOptional
-                  } }),
-                  Set(plans.flatMap { $0.locals.map(\.field.index) + ($0.waiting.map { [$0.index] } ?? []) }) == carried
-            else { return false }
+            var stored: Set<Int> = []
+            for process in processes {
+                guard let plan = process.plan else { return false }
+                for local in plan.locals {
+                    stored.insert(local.field.index)
+                    if local.start != nil || local.storedAsArray { continue }
+                    // A family keeps one optional result per member, indexed like its position.
+                    let result = ModelType.optional(local.type)
+                    let storage = process.family.map { ModelType.dictionary($0.type, result) } ?? result
+                    guard fields[local.field.index].type == storage else { return false }
+                }
+                if let waiting = plan.waiting { stored.insert(waiting.index) }
+            }
+            guard stored == carried else { return false }
         }
         return processes.allSatisfy { process in
             let names = process.positions.cases.map(\.text)

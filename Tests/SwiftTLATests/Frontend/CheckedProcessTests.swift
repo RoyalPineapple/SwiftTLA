@@ -164,6 +164,11 @@ import Testing
         try machine.step(.sample(process: 2))
         try machine.step(.record(process: 2))
         #expect(machine.totals == [2: 11])
+
+        var committed = 0
+        try MachineRun.run(&machine, input: nil, committed: &committed, everyStep: true) { _, _ in }
+        #expect(committed == 2)
+        #expect(machine.totals == [1: 11, 2: 11])
     }
 
     @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
