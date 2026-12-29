@@ -147,7 +147,7 @@ extension ModelExpansion {
     package static func expandMembers(
         of node: AttributeSyntax, declaration original: some DeclGroupSyntax,
         prepared: Gate.DeclarationResult? = nil, links: LinkedDeclarations = ModelSourceCompiler.standardLinks,
-        separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)? = nil,
+        separateSurface: (([DeclSyntax]) -> Void)? = nil,
         in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
@@ -464,7 +464,7 @@ extension ModelExpansion {
 
     static func emitMembers(
         of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
-        system: WiredSystemSyntax.System?, links: LinkedDeclarations, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
+        system: WiredSystemSyntax.System?, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
         targetBinding: Bool = false, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
@@ -535,7 +535,7 @@ extension ModelExpansion {
 
     private static func leafMembers(
         of declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?, links: LinkedDeclarations,
-        separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)? = nil,
+        separateSurface: (([DeclSyntax]) -> Void)? = nil,
         targetBinding: Bool, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         try compiledMembers(declaration: declaration, links: links, separateSurface: separateSurface, checked: checked,
@@ -651,7 +651,7 @@ extension ModelExpansion {
     }
 
     private static func compiledMembers(
-        declaration: some DeclGroupSyntax, links: LinkedDeclarations, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
+        declaration: some DeclGroupSyntax, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
         system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
         targetBinding: Bool = false, in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
@@ -680,7 +680,7 @@ extension ModelExpansion {
                 }
             }
             if let separateSurface {
-                separateSurface(surface, system?.own?.storage)
+                separateSurface(surface)
                 surface = []
             }
             let authoring = targetBinding
@@ -989,18 +989,18 @@ extension ModelExpansion {
             }
             return extensions
         }
-        // A holder's own fields and turns live on its authored value. Network
-        // queues and the state of linked roles live outside that value.
+        // The member callback owns validation and generates the witnesses. Extending
+        // a holder requires its declaration header, never another operation or layout read.
         if Gate.hasMembers(declaration) {
+            guard let holder = declaration.as(StructDeclSyntax.self),
+                  let header = (prepared ?? MacroExpansionHost.engineCheck)?.header ?? (try? Gate.modelHeader(holder)),
+                  header.isSystem else { return [] }
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
-            let system = try? WiredSystemSyntax.read(declaration, checked: MacroExpansionHost.engineCheck,
-                                                     storage: MacroExpansionHost.engineOwnCheck)
-            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
-            if linkedModel, system != nil {
+            if linkedModel {
                 extensions.append(try ExtensionDeclSyntax(
                     "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
-            if executable, system != nil {
+            if executable {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
             }
             return extensions

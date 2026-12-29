@@ -435,11 +435,10 @@ extension MacroExpansionHost {
             Gate.check(declaration: $0, shared: links.target?.imports ?? ModelSourceCompiler.standardImports)
         }
         var surface: [DeclSyntax] = []
-        var own: Gate.DeclarationResult?
         let members = try ModelMacro.Expansion.expandMembers(
             of: memberContext.detach(attribute), declaration: declaration,
-            prepared: checked, links: links, separateSurface: { surface = $0; own = $1 }, in: memberContext)
-        let roles = EngineRoles(surface: surface, members: members, checked: checked, own: own)
+            prepared: checked, links: links, separateSurface: { surface = $0 }, in: memberContext)
+        let roles = EngineRoles(surface: surface, members: members, checked: checked)
         return try $engineRoles.withValue(roles) {
             try renderModel(file, declaration: original, attribute: attribute, imports: imports.count,
                             contextFor: contextFor)
@@ -450,12 +449,10 @@ extension MacroExpansionHost {
         let surface: [DeclSyntax]
         let members: [DeclSyntax]
         let checked: Gate.DeclarationResult?
-        let own: Gate.DeclarationResult?
     }
 
     @TaskLocal private static var engineRoles: EngineRoles?
     static var engineCheck: Gate.DeclarationResult? { engineRoles?.checked }
-    static var engineOwnCheck: Gate.DeclarationResult? { engineRoles?.own }
 
     private static func renderModel(
         _ file: SourceFileSyntax, declaration original: some DeclGroupSyntax, attribute: AttributeSyntax,

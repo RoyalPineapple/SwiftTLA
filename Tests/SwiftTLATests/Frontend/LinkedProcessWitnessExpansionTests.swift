@@ -67,7 +67,9 @@ struct LinkedProcessWitnessExpansionTests {
         let invalid = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
             of: "finished = true", with: "finished = undeclared()"))
         let missing = try #require(invalid.statements.first?.item.as(StructDeclSyntax.self))
-        let refusal = try #require(throws: SourceParseDiagnostic.self) { _ = try WiredSystemSyntax.read(missing) }
+        let refusal = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try WiredSystemSyntax.read(missing, checked: Gate.check(declaration: missing))
+        }
         #expect(refusal.message.contains("'undeclared' is not declared in 'StockObserver'"))
     }
 
@@ -85,7 +87,7 @@ struct LinkedProcessWitnessExpansionTests {
             }
             """)
         let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let system = try #require(try WiredSystemSyntax.read(holder))
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: Gate.check(declaration: holder)))
         let own = try #require(system.own)
         #expect(system.requirements.map(\.handle) == ["stock"])
         #expect(own.checked.loadsFromStruct)
@@ -216,7 +218,7 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(checked.diagnostics.isEmpty)
         #expect(checked.witnessServices == ["inventory"])
         let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
-            _ = try WiredSystemSyntax.read(unrelated)
+            _ = try WiredSystemSyntax.read(unrelated, checked: Gate.check(declaration: unrelated))
         }
         #expect(diagnostic.message == "'spare' is @Linked: the model does not own it, so its own code "
             + "cannot call it or read it. Send it an action with $spare.send(_:), and take its outputs in an "
@@ -227,7 +229,7 @@ struct LinkedProcessWitnessExpansionTests {
         let allowed = Gate.check(declaration: awaited)
         #expect(allowed.diagnostics.isEmpty)
         #expect(allowed.witnessServices == ["inventory", "spare"])
-        let read = try WiredSystemSyntax.read(awaited)
+        let read = try WiredSystemSyntax.read(awaited, checked: Gate.check(declaration: awaited))
         let system = try #require(read)
         #expect(system.members.map(\.handle) == ["inventory", "spare"])
     }

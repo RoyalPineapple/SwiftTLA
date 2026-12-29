@@ -374,16 +374,14 @@ package enum WiredSystemSyntax {
     }
 
     /// The model with members written in `declaration`, or nil when it has none.
-    package static func read(_ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil,
-                             storage: Gate.DeclarationResult? = nil) throws -> System? {
-        guard checked?.header?.isSystem ?? Gate.hasMembers(declaration) else { return nil }
+    package static func read(_ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult) throws -> System? {
+        guard checked.header?.isSystem ?? Gate.hasMembers(declaration) else { return nil }
         guard let system = declaration.as(StructDeclSyntax.self) else {
             throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: declaration)
         }
         // The stored properties and the claims. Everything else is the own part's.
         var stored: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String)] = []
         var marked: [MemberSite] = []
-        let checked = checked ?? Gate.check(declaration: system)
         guard let header = checked.header else {
             if let issue = checked.diagnostics.first {
                 throw SourceParseDiagnostic(message: issue.message, source: issue.node)
@@ -522,7 +520,7 @@ package enum WiredSystemSyntax {
             }
         }
         let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers,
-                              checked: checked, storage: storage,
+                              checked: checked,
                               queries: (pending, observationUsers.actions),
                               receivers: receivers, settings: Set(configuration.map(\.site)))
         guard !members.isEmpty else {
@@ -684,7 +682,7 @@ package enum WiredSystemSyntax {
     /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
     /// out, its actions and the effects it requests. Nil when nothing is left but helpers and types.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
-                                handlers: [Handler], checked: Gate.DeclarationResult, storage: Gate.DeclarationResult?,
+                                handlers: [Handler], checked: Gate.DeclarationResult,
                                 queries: (pending: Set<String>, observing: Set<SyntaxIdentifier>), receivers: Set<SyntaxIdentifier>,
                                 settings: Set<SyntaxIdentifier>) throws -> System.Own? {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
@@ -775,17 +773,13 @@ package enum WiredSystemSyntax {
         }
         let stepNames = memberSteps.map(\.name.sourceIdentifierName)
         let layout: Gate.DeclarationResult
-        if let storage {
-            layout = storage
-        } else {
-            let keptIndices = system.memberBlock.members.enumerated().compactMap { index, item in
-                omitted.contains(item.decl.id) ? nil : index
-            }
-            do {
-                layout = try checked.nativeSurface(of: system, keeping: keptIndices, in: view, memberSteps: stepNames)
-            } catch {
-                throw SourceParseDiagnostic(message: error.message, source: error.source)
-            }
+        let keptIndices = system.memberBlock.members.enumerated().compactMap { index, item in
+            omitted.contains(item.decl.id) ? nil : index
+        }
+        do {
+            layout = try checked.nativeSurface(of: system, keeping: keptIndices, in: view, memberSteps: stepNames)
+        } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
         return System.Own(view: view, hasProcess: hasProcess,
                           actions: names,

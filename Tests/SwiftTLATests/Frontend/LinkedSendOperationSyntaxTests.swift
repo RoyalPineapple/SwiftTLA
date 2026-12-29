@@ -1,5 +1,6 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLACompiler
 
@@ -31,7 +32,7 @@ struct LinkedSendOperationSyntaxTests {
             }
             """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let system = try #require(try WiredSystemSyntax.read(declaration))
+        let system = try #require(try WiredSystemSyntax.read(declaration, checked: Gate.check(declaration: declaration)))
         #expect((system.sentOperations["known"] ?? nil) == Set(["refresh", "submit"]))
         #expect((system.sentOperations["forwarded"] ?? nil) == Set(["switch"]))
         #expect(Set(system.sentOperations.keys) == ["known", "forwarded", "dynamic", "reversed"])
