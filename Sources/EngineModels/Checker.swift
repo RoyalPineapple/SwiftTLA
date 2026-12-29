@@ -189,6 +189,10 @@ struct Checker {
         try #when(judge.phase == .idle && !formula.isEmpty)
         try #when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
                   || (temporalClaims == 0 && explore.phase == .idle && retainGraph))
+        // A retained claim needs its own declared finite scope. A standalone client
+        // supplies that scope with the graph. Conditional branches still need fair evidence.
+        try #when(formula.allSatisfy { clause in clause.kind != .collected }
+                  || (safetyPrefixes && (claim == 0 || (claim <= acceptsFinite.count && acceptsFinite[claim - 1]))))
         judge.judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
     }
 

@@ -376,6 +376,12 @@ struct FiniteArrivalTests {
             .temporalVerdict(claim: .init(number: 1), status: .violated, trace: outside),
             .temporalClaim(number: .init(number: 2))
         ])
+        let input = TemporalGraph(graph: row, fairness: .init(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [2, 1])
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.send(.analyze(input: input, formula: [.init(kind: .collected, children: 0)],
+                                      safetyPrefixes: true, fairnessAvailable: true))
+        }
         let request = try run.send(.judged(status: .violated, trace: later))
         let retainedRoot = StateID(number: 1)
         try #require(request == [.confirm(from: retainedRoot, to: retainedRoot, edge: 1)])

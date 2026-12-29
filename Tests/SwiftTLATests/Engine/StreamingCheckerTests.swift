@@ -64,10 +64,19 @@ struct StreamingCheckerTests {
         let observation = Checker.StepInput.observedLeaf(node:
             .init(kind: .always, children: 0, states: [true], moves: [], trigger: []))
         #expect(throws: ComposedRefusal.self) { _ = try run.ask(observation) }
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.ask(.analyze(input: input, formula: [.init(kind: .collected, children: 0)],
+                                     safetyPrefixes: false, fairnessAvailable: true))
+        }
         let question = try run.ask(begin)
         #expect(question == .evaluate(index: 1, on: .init(members: [true]), safety: false))
         #expect(throws: ComposedRefusal.self) { _ = try run.ask(begin) }
         #expect(throws: ComposedRefusal.self) { _ = try run.ask(.observedPrefix(prefix: empty)) }
+        for invalid in [TemporalNode(kind: .always, children: 1, states: [true], moves: [], trigger: []),
+                        TemporalNode(kind: .always, children: 0, states: [], moves: [], trigger: []),
+                        TemporalNode(kind: .always, children: 0, states: [true], moves: [true], trigger: [])] {
+            #expect(throws: ComposedRefusal.self) { _ = try run.ask(.observedLeaf(node: invalid)) }
+        }
         guard case .analysis(let result) = try run.ask(observation) else {
             Issue.record("The pending observation was lost")
             return

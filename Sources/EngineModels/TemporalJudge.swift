@@ -240,6 +240,14 @@ struct TemporalJudge {
     @Action mutating func evaluated(_ node: TemporalNode) throws {
         try #when(phase == .reading || phase == .readTrigger)
         try #when(node.kind != .collected && node.kind == formula[current - 1].kind)
+        try #when(node.children == formula[current - 1].children)
+        try #when(phase == .readTrigger || node.kind == .conditional || node.kind == .all
+                  || node.kind == .fairBehavior || node.states.count == input.graph.count)
+        try #when((node.kind != .always && node.kind != .weakPromise && node.kind != .strongPromise)
+                  || node.moves.count == input.graph.targets.count)
+        try #when((phase != .readTrigger && node.kind != .conditional && node.kind != .leadsTo
+                   && node.kind != .weakPromise && node.kind != .strongPromise)
+                  || node.trigger.count == input.graph.count)
         if phase == .readTrigger {
             after(node.trigger)
         } else if node.kind == .conditional {
