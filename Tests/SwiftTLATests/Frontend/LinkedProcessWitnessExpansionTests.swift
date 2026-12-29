@@ -123,9 +123,8 @@ struct LinkedProcessWitnessExpansionTests {
                         @Action mutating func record(@In(1...2) digit: Int) { value = digit }
                     }
                     @Owned private(set) var counter = Counter()
-                    @Action mutating func write(@In(1...2) when: Int) {
-                        guard when == 1 else { return }
-                        counter.record(digit: \(digit))
+                    @Action mutating func write(@In(1...2) key: Int) {
+                        if key == 1 { counter.record(digit: \(digit)) }
                     }
                 }
                 """)
@@ -141,7 +140,7 @@ struct LinkedProcessWitnessExpansionTests {
         let first = try compiled(1)
         let second = try compiled(2)
         let input = try #require(first.program.behavior.actions.first)
-        #expect(input.bindings.map(\.sourceName) == ["when"])
+        #expect(input.bindings.map(\.sourceName) == ["key"])
         let domain = try #require(input.bindings.first?.domain)
         #expect(domain == .integerRange(.value(.integer(1)), .value(.integer(2))))
         guard case .authoredTurn(let reference) = input.body else {
