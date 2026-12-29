@@ -56,6 +56,24 @@ public struct LeasePool {
         tickets.contains(ticket) && !pending.keys.contains(ticket)
     }
 
+    /// Select in the declared order. Retired calls still occupy their
+    /// tickets until the final receipt is consumed.
+    func firstAvailable() -> Int? {
+        let free = tickets.filter { ticket in !pending.keys.contains(ticket) }
+        return free.first
+    }
+
+    /// The caller can own a pending ticket after leaving the live roster.
+    /// The host supplies only equality of the concrete binding values.
+    func collides(_ ticket: Int, sameCaller: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {
+        pending.keys.contains(ticket) && AdmissionRules.collides(retired: retired.contains(ticket), sameCaller: sameCaller,
+                                                                 sameProcess: sameProcess, sameFamily: sameFamily)
+    }
+
+    func liveCaller(_ ticket: Int) -> Caller? {
+        retired.contains(ticket) ? nil : pending[ticket]
+    }
+
     /// Reserve alongside the real post. Moving the head to a service, saving
     /// a result, or forwarding the call never returns its ticket to this pool.
     @Action public mutating func reserve(
