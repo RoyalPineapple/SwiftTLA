@@ -303,7 +303,7 @@ extension Model {
             }
             stepsByIndex[index] = step
             var frame = TLA.name(variables)
-            var moves = translate.moves(always: false)
+            var moves = translate.moves()
             if reply != nil {
                 frame = .name(state)
                 moves = nil
@@ -429,17 +429,7 @@ extension Model {
             let body = domain == nil ? try step() : try translate.insidePositions(step)
             declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, linked)))
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
-            var accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
-            // While the receiver is busy (one of its owned members can take a turn), its message waits: the claim
-            // asks the take only once the receiver is idle. The gate refuses linked copies that hold members, so an
-            // idle guard comes only with a take that has no address.
-            if !take.idle.isEmpty {
-                guard take.address == nil else { throw ExportDefect("a copy's take with an idle guard") }
-                let idle = try sequencer.step(take.idle, .init(parameters: []))
-                declarations.append(.define(names.takesIdle[index], as: formula(idle.transition, names, linked)))
-                accepts = .infix(.or, .infix(.or, .infix(.equal, queue, .tuple([])),
-                    .prefix(.not, .prefix(.enabled, .name(names.takesIdle[index])))), enabled)
-            }
+            let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
             takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)
             let holds = TLA.infix(.notEqual, queue, .tuple([]))
             waiting.append(domain.map { .quantified(.exists, names.position, in: $0, holds) } ?? holds)

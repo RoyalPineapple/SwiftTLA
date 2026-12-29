@@ -1,7 +1,7 @@
 extension Expr {
     package var queriedActions: Set<Int> {
         var result = children.reduce(into: Set<Int>()) { $0.formUnion($1.queriedActions) }
-        if case .enabled(let id, _, _) = kind { result.insert(id.index) }
+        if case .enabled(let id, _) = kind { result.insert(id.index) }
         return result
     }
 }

@@ -674,57 +674,6 @@ struct ProcessReader {
         resume = callee.next
     }
 
-    /// The parent can take an input once none of its owned members has an enabled process turn.
-    /// Ask about the complete turn, including guards, handlers, and queue admission.
-    func quiet(_ process: Model.Process, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
-        guard !process.path.isEmpty, !process.linked else { return [] }
-        let at = process.span
-        let copies = try process.copy.map { _ throws(Refusal) in
-            var members = Expr.field(process.position, scope.fields[process.position.index].type, at: at)
-            for part in process.path {
-                if case .dictionary = members.type { break }
-                let record = members
-                members = try built(at) { () throws(Expr.Malformed) in try .recordField(record, part, at: at) }
-            }
-            return members
-        }
-        return try idle(process, steps: process.steps, family: process.family, copies: copies, leading: [], &scope)
-    }
-
-    /// No turn of `process` can run: one `when` for each of its `steps`, over every copy in `copies` (the dictionary
-    /// that holds them) and every instance of `family`. `leading` are the arguments that come first in each step.
-    func idle(
-        _ process: Model.Process, steps: [Int], family: Model.Parameter?, copies members: Expr?, leading: [Expr],
-        _ scope: inout Scope
-    ) throws(Refusal) -> [Stmt] {
-        let at = process.span
-        var domains: [(LocalID, Expr)] = []
-        var arguments = leading
-        if let copy = process.copy, let members {
-            let id = scope.block { $0.bind("worker", copy.type, at: at) }
-            let keys = try built(at) { () throws(Expr.Malformed) in try Expr.apply(.dictKeys, [members], at: at) }
-            domains.append((id, keys))
-            arguments.append(.local(id, copy.type, at: at))
-        }
-        if let parameter = family {
-            let item = scope.block { $0.bind("instance", parameter.type, at: at) }
-            domains.append((item, try copies(parameter)))
-            arguments.append(.local(item, parameter.type, at: at))
-        }
-        return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
-            var checks: [Stmt] = []
-            for step in steps {
-                let enabled = Expr.enabled(ActionID(step), arguments, probe: .movement, at: at)
-                var blocked = try Expr.apply(.not, [enabled], at: at)
-                for (item, values) in domains.reversed() {
-                    blocked = try .quantified(.allSatisfy, item, over: values, body: blocked, at: at)
-                }
-                checks.append(.when(blocked, at))
-            }
-            return checks
-        }
-    }
-
     /// The attached macro may not know a sibling used in a claim. Even in
     /// that case a reference to .finished needs a real terminal location.
     private func canOmitPosition(_ shape: Shape, turns: [Model.Process.Plan.Turn]) -> Bool {

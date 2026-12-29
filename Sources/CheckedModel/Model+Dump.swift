@@ -156,9 +156,8 @@ extension Model {
         case .setting(let id): settings[id.index].name.swift
         case .parameter(let id): parameters[id.index].swift
         case .local(let id): locals[id.index].name.swift
-        case .enabled(let id, let arguments, let probe):
-            "\(probe == .movement ? "canMove" : "isEnabled")"
-                + "(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
+        case .enabled(let id, let arguments):
+            "isEnabled(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
         case .call(let id, let arguments):
             "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
         case .apply(let op, let operands):

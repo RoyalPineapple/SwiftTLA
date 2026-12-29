@@ -283,8 +283,8 @@ final class Translator {
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .setting(let id): return plain(.name(names.settings[id.index]))
         case .parameter(let id): return plain(scope.parameters[id.index])
-        case .enabled(let id, let arguments, let probe):
-            return try enabled(id, arguments, probe, scope)
+        case .enabled(let id, let arguments):
+            return try enabled(id, arguments, scope)
         case .call(let id, let arguments):
             return try helperCall(id, arguments, scope)
         case .local(let id): return plain(scope.locals[id.index] ?? .name(names.locals[id.index]))
@@ -401,7 +401,7 @@ final class Translator {
     }
 
     private func enabled(
-        _ id: ActionID, _ arguments: [Expr], _ probe: Expr.EnabledProbe, _ scope: Scope
+        _ id: ActionID, _ arguments: [Expr], _ scope: Scope
     ) throws(ExportDefect) -> Translated {
         var values: [TLA] = []
         var defined: [TLA?] = []
@@ -418,10 +418,7 @@ final class Translator {
             }
             values.append(part.tla)
         }
-        var step = TLA.call(names.actions[id.index], values)
-        // A named query and a scheduler guard can select the very same carried
-        // turn. Only the guard discounts an accepted silent successor.
-        if probe == .movement { step = .infix(.and, step, moves(always: true)!) }
+        let step = TLA.call(names.actions[id.index], values)
         var query = TLA.prefix(.enabled, step)
         if !allowed.isEmpty { query = .ifThenElse(.conjunction(allowed), query, .bool(false)) }
         return Translated(tla: query, defined: Defined.all(defined))
@@ -429,12 +426,9 @@ final class Translator {
 
     /// Whether a step moves: it changes a field other than the requests each turn clears first, or it makes a request.
     /// A step that only clears the requests the step before made changes nothing, as the Swift checker reads it
-    /// (`StateMachine._moves`). Without requests, any change is a move; `nil` then, unless `always`.
-    func moves(always: Bool) -> TLA? {
-        let variables = model.fields.count == 1 ? names.fields[0] : names.variables
-        guard let effects = model.fields.firstIndex(where: { $0.storage == .effects }) else {
-            return always ? .prefix(.not, .prefix(.unchanged, .name(variables))) : nil
-        }
+    /// (`StateMachine._moves`). Without requests, any change is a move.
+    func moves() -> TLA? {
+        guard let effects = model.fields.firstIndex(where: { $0.storage == .effects }) else { return nil }
         let said = TLA.infix(.notEqual, current(effects, primed: true), .tuple([]))
         let others = model.fields.indices.filter { $0 != effects }.map { TLA.name(names.fields[$0]) }
         guard !others.isEmpty else { return said }

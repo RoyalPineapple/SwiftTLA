@@ -102,10 +102,10 @@ extension ExprReader {
             recordTurnSelection?(site.action)
             id = ActionID(site.action)
         }
-        guard let argument = selection.argument else { return .enabled(id, [], probe: .acceptance, at: span(call)) }
+        guard let argument = selection.argument else { return .enabled(id, [], at: span(call)) }
         let type = try TypeReader(expressions: self).read(argument.type)
         let value = try read(argument.value, &scope, expecting: type)
         guard value.type == type else { throw refuse(argument.value, "This action takes a value of type \(type).") }
-        return .enabled(id, [value], probe: .acceptance, at: span(call))
+        return .enabled(id, [value], at: span(call))
     }
 }

@@ -103,8 +103,6 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public static func _deliveryAction(_ input: StepInput) throws -> \(action) {}
         @_documentation(visibility: internal)
-        public static func _deliveryAdmits(_ action: \(action), on receiver: Self) -> \(nativeBoolType) { \(hasCases ? "false" : "") }
-        @_documentation(visibility: internal)
         \(Self.responseSignature) {}
         """
     }
@@ -203,11 +201,6 @@ extension SwiftEmitter {
                 }
                 """)
         }
-        let admission = holder == nil ? "Self._admits(action, on: receiver)" : """
-            guard let own = _SwiftTLASystem._ownAction(action) else { return false }
-            return Self._admits(own, on: receiver)
-            """
-        let delivery = holder == nil ? model.inputActionType : "Interleaving.Action"
         let body: String
         let noReply = """
             guard requested == nil else { throw SwiftTLA.SystemMachineError.memberMismatch }
@@ -220,10 +213,6 @@ extension SwiftEmitter {
             body = "switch reply {\n" + answers.joined(separator: "\n") + "\n}"
         }
         members += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public static func _deliveryAdmits(_ action: \(delivery), on receiver: Self) -> \(nativeBoolType) {
-                \(admission)
-            }
             @_documentation(visibility: internal)
             \(Self.responseSignature) {
                 \(body)
