@@ -1,5 +1,4 @@
 import SwiftTLACompilerSupport
-import ModelRunSupport
 import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -998,9 +997,9 @@ struct CompilerPipelineCanonicalizationTests {
         let rendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
         let repeatedRendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
-        var machine = ModelRun(CompilerPipelineAlgorithmModel())
+        var machine = CompilerPipelineAlgorithmModel()
         let transitionBefore = machine
-        try machine.step(.increment)
+        try machine._step(.increment)
 
         #expect(repeated.identity == compilation.identity)
         #expect(rendered == repeatedRendered)
