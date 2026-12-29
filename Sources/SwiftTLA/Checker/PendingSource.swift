@@ -134,7 +134,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
             // A blocked delivery needs a separate, guard-only acceptance read.
             return .noRoom
         } catch ReceiverDemand.Accepted.front {}
-        demand.withLock { $0.fronts[index] = receipt }
+        demand.withLock { [receipt] in $0.fronts[index] = receipt }
         return receipt.first == nil ? .refused : .accepted
     }
 
