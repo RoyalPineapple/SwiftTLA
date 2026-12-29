@@ -60,7 +60,7 @@ struct OwnedTurnReplayTests {
         let ready = starts[0].machine
         func observed(_ source: Replay) throws -> MachineStep<Replay> {
             var steps: [MachineStep<Replay>] = []
-            try TurnReceipt.recording(for: Replay.self) {
+            try TurnReceipt.recording {
                 try source.visitOutcomes(for: nil) { outcome in
                     if case .step(let step) = outcome { steps.append(step) }
                     return true

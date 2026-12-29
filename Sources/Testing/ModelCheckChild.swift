@@ -143,7 +143,7 @@ private func linkedReport<Machine: StateMachine>(
     var exhausted = false
     func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
-        let search = try TurnReceipt.recording(for: Machine.self) {
+        let search = try TurnReceipt.recording {
             try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
         }
         runs = search.runs
@@ -456,19 +456,21 @@ struct SearchTraces<Machine: StateMachine> {
         let steps = try path.enumerated().map { index, entry in
             defer { previous = entry.state }
             let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state, receipt: receipts[index])
-            return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)
+            return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn, receipt: receipts[index])
         }
         return CheckReport.Trace(steps: steps, cycleStart: cycleStart, alwaysPossible: untaken?.alwaysPossible ?? [],
                                  repeatedlyPossible: untaken?.repeatedlyPossible ?? [])
     }
 
     static func step(_ action: Machine.Action?, _ state: Machine.Identity, describedBy machine: Machine,
-                     turn: RecordedTurn? = nil) throws
+                     turn: RecordedTurn? = nil, receipt: TurnReceipt? = nil) throws
         -> CheckReport.Step {
         let call = action.map { _reportValue($0) }
         let fields = try machine.describeFieldsForReport(state)
-        return CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
-                                state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)
+        var step = CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
+                                    state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)
+        if turn == nil { step.leafChoice = receipt?.choice }
+        return step
     }
 }
 

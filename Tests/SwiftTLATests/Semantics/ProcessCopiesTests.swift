@@ -11,7 +11,7 @@ struct ProcessCopiesTests {
         #expect(machine.layout.count == 2)
         for _ in 0..<2 {
             var steps: [MachineStep<OwnedShift.Interleaving>] = []
-            try TurnReceipt.recording(for: OwnedShift.Interleaving.self) {
+            try TurnReceipt.recording {
                 _ = try machine.visitVisible(for: nil) { step in
                     steps.append(step)
                     return true

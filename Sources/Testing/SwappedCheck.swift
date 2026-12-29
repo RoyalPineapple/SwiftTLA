@@ -40,7 +40,9 @@ struct SwappedCheck<Machine: StateMachine> {
             let selection = claims.only(search.claims)
             let scenario = request(selection, position == 0)
             let (result, ambiguous) = try ChoiceAmbiguity.watching {
-                try scenario.checkReport(initial: initial, maximumStates: maximumStates, swapping: search.group)
+                try TurnReceipt.recording {
+                    try scenario.checkReport(initial: initial, maximumStates: maximumStates, swapping: search.group)
+                }
             }
             if ambiguous {
                 unavailable = "a #choose had more than one value to pick from, and its pick follows the order of the values"

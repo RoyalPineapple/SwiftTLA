@@ -117,6 +117,10 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         /// The actual moves and FIFO events of this turn of a composed model, including its initial queues.
         public let turn: RecordedTurn?
 
+        /// A composed turn already carries its own binding. A leaf retains it directly.
+        var leafChoice: RecordedChoice?
+        package var choice: RecordedChoice? { turn?.choice ?? leafChoice }
+
         public init(action: String?, arguments: [String: String], state: [String: String], turn: RecordedTurn? = nil) {
             self.turn = turn
             self.action = action

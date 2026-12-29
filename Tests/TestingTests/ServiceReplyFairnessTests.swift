@@ -118,20 +118,26 @@ struct ServiceReplyFairnessTests {
         let report = try await #check(DuplicatePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
         let start = try DuplicatePoll.makeMachine()
         let choices = try serviceRefutation(report, claim: "eventuallyMarked", initial: start, property: .eventuallyMarked)
+        #expect(choices.map(\.taken) == [[0]])
+        #expect(choices.map(\.values) == [[.bool(false)]])
+        #expect(report.distinctStates == 1)
+        #expect(report.transitions == 2)
+        try replayBothSlots(start)
+    }
+
+    private func replayBothSlots(_ start: DuplicatePoll) throws {
+        var labels: [DuplicatePoll.Action] = []
+        var choices: [RecordedChoice] = []
+        try start.visitOutcomes(for: nil) { outcome in
+            if case .step(let step) = outcome {
+                labels.append(step.action)
+                choices.append(try #require(recordedChoice(inside: step.inside)))
+            }
+            return true
+        }
         try #require(choices.count == 2)
         #expect(choices.map(\.taken) == [[0], [1]])
         #expect(choices.map(\.values) == [[.bool(false)], [.bool(true)]])
-        #expect(report.distinctStates == 1)
-        #expect(report.transitions == 2)
-        try replayBothSlots(start, choices: choices)
-    }
-
-    private func replayBothSlots(_ start: DuplicatePoll, choices: [RecordedChoice]) throws {
-        var labels: [DuplicatePoll.Action] = []
-        try start.visitOutcomes(for: nil) { outcome in
-            if case .step(let step) = outcome { labels.append(step.action) }
-            return true
-        }
         let call = try #require(labels.first)
         #expect(labels == [call, call])
         for (index, script) in choices.enumerated() {
@@ -164,8 +170,8 @@ struct ServiceReplyFairnessTests {
 }
 
 /// Check the public trace against an exhaustive typed check of the same model.
-/// The retained action and both endpoints constrain the loop. A concrete visit
-/// then checks each binding independently, even when two answers look alike.
+/// Replay just the recorded reply. The action and both endpoints alone do not
+/// distinguish identical turns made by different answers.
 @discardableResult
 func serviceRefutation<M: StateMachine>(
     _ report: SwiftTLATesting.CheckReport, claim: String, initial: M, property: M.Property
@@ -195,6 +201,7 @@ func serviceRefutation<M: StateMachine>(
     let states = witness.prefix + Array(witness.cycle.dropFirst())
     let actions = witness.prefixActions + witness.cycleActions
     try #require(states.count == actions.count + 1)
+    try #require(trace.steps.count == states.count)
     var current = initial
     var replies: [RecordedChoice] = []
     for (index, action) in actions.enumerated() {
@@ -203,17 +210,19 @@ func serviceRefutation<M: StateMachine>(
         #expect(current.snapshot == states[index])
         let retained = try #require(graph.transitions[current.snapshot])
         #expect(retained.contains { $0.action == call && $0.target == successor })
-        var matches: [(M, RecordedChoice)] = []
-        try current.visitOutcomes(for: call) { outcome in
-            guard case .step(let step) = outcome, step.successor.snapshot == successor else { return true }
-            matches.append((step.successor, try #require(recordedChoice(inside: step.inside))))
-            return true
+        let reply = try #require(trace.steps[index + 1].choice)
+        var replayed: M?
+        try current.replayOccurrence(call, choice: reply, recording: true) { step in
+            #expect(step.recordedReceipt()?.choice == reply)
+            replayed = step.successor
+            return false
         }
         if index >= witness.prefixActions.count {
             #expect(current.snapshot == successor)
-            replies += matches.map(\.1)
+            replies.append(reply)
         }
-        current = try #require(matches.first).0
+        current = try #require(replayed)
+        #expect(current.snapshot == successor)
     }
     #expect(!replies.isEmpty)
     return replies

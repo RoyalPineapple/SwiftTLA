@@ -9,7 +9,7 @@ struct OwnedTurnAmbiguityTests {
     private func record(_ action: Machine.Action, consumed: [String], escaped: [[String]] = [[], []]) throws -> RecordedTurn? {
         let source = try Machine.makeMachine()
         var alternatives: [MachineStep<Machine>] = []
-        try TurnReceipt.recording(for: Machine.self) {
+        try TurnReceipt.recording {
             try source.visitOutcomes(for: action) { event in
                 if case .step(let step) = event { alternatives.append(step) }
                 return true

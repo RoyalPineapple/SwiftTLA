@@ -47,7 +47,7 @@ extension SystemMachine {
     /// Unlike successors(), this row includes each equal binding separately.
     func observedTurns() throws -> [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] {
         var row: [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] = []
-        try TurnReceipt.recording(for: Self.self) {
+        try TurnReceipt.recording {
             _ = try visitVisible(for: nil) { step in
                 let receipt = try #require(step.receipt)
                 row.append((step.action, step.successor, step.outputs, receipt))
@@ -61,7 +61,7 @@ extension SystemMachine {
     /// that binding, including inputs for which no candidate list is needed.
     mutating func takeObserved(_ action: Action) throws -> RecordedTurn {
         var outcomes: [MachineStep<Self>] = []
-        try TurnReceipt.recording(for: Self.self) {
+        try TurnReceipt.recording {
             try visitLive(action, inputOnly: false, quiet: true) { step in
                 outcomes.append(step)
                 return true

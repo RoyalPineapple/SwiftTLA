@@ -115,7 +115,7 @@ struct LinkedPreparationTests {
     ) throws -> Evidence<Spec.Action> {
         typealias Machine = SystemMachine<Spec>
         let root = try #require(starts.first)
-        let search = try TurnReceipt.recording(for: Machine.self) {
+        let search = try TurnReceipt.recording {
             try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
         }
         guard case .exhausted(let graph) = search.outcome else {

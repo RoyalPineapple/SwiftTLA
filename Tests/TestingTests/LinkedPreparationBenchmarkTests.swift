@@ -261,7 +261,7 @@ struct LinkedPreparationBenchmarkTests {
         let root = try #require(initial.first)
         let request = CheckRequest<Machine>(name, checking: selected, deadlock: nil)
         let limit = 1_000_000
-        let concrete = try TurnReceipt.recording(for: Machine.self) {
+        let concrete = try TurnReceipt.recording {
             try request.checkReport(initial: initial, maximumStates: limit)
         }
         guard case .exhausted(let full) = concrete.outcome else { throw LinkedPlanError.incomplete }
@@ -279,7 +279,7 @@ struct LinkedPreparationBenchmarkTests {
                     let plan = try request.linkedSearch(initial: initial, maximumStates: limit, storage: storage, workers: workers)
                     let preparationMs = Self.milliseconds(since: before)
                     let rootStart = DispatchTime.now().uptimeNanoseconds
-                    let checked = try TurnReceipt.recording(for: Machine.self) {
+                    let checked = try TurnReceipt.recording {
                         try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
                     }
                     let rootMs = Self.milliseconds(since: rootStart)

@@ -155,7 +155,10 @@ struct RecoveryPathTests {
         let path = try #require(report?.trace)
         let second = String(starts[1].origin)
         #expect(path.steps.map { $0.state["origin"] } == [second, second, second])
-        #expect(path.steps.map(\.action) == [nil, "choose", "prepare"])
+        try #require(path.steps.map(\.action) == [nil, "choose", "prepare"])
+        let choice = try #require(path.steps[1].choice)
+        #expect(choice.taken == [2, 1])
+        #expect(choice.values == [.int(2), .int(1)])
         #expect(path.steps.map { $0.state["count"] } == [Int.max - 3, Int.max - 1, Int.max].map(String.init))
         #expect(path.cycleStart == nil)
     }

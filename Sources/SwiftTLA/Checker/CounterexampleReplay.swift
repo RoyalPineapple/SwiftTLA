@@ -124,7 +124,7 @@ extension StateMachine {
         }
         try ServiceCalls.$current.withValue(nil) {
             try ChoicePicker.$current.withValue(nil) {
-                if recording { try TurnReceipt.recording(for: Self.self, execute) } else { try execute() }
+                if recording { try TurnReceipt.recording(execute) } else { try execute() }
             }
         }
     }
@@ -167,7 +167,7 @@ struct ConcreteReplay<Machine: StateMachine> {
                 index += 1
                 return true
             }
-            if let receipt, step.receipt != receipt { return false }
+            if let receipt, step.recordedReceipt() != receipt { return false }
             successor = step.successor
             return false
         }

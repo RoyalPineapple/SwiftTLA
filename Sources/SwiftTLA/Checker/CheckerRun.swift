@@ -1222,7 +1222,7 @@ extension CheckerRun {
                     if retaining { engine.excludedSlots.insert(edgeCount) }
                 }
                 retainedInRow += 1
-                let choice = retaining ? recordedChoice(inside: currentSite) : nil
+                let choice = retaining ? receipt?.choice ?? recordedChoice(inside: currentSite) : nil
                 try evidence?.retain(action, snapshot: snapshot, redirected: redirected, local: retainedInRow,
                                      source: predecessor, target: target, ordinal: actionVisits[action] ?? 1,
                                      choice: choice)
@@ -1450,7 +1450,7 @@ extension CheckerRun {
                     breadcrumbs?.action(action, at: source)
                 }
                 let proceed = try review(successor, from: machine, predecessor: source, action: action,
-                                         level: successorLevel, permitted: permitted, receipt: step.receipt)
+                                         level: successorLevel, permitted: permitted, receipt: retaining ? step.recordedReceipt() : nil)
                 if recordsBranches {
                     let destination: ObservedBranchDestination?
                     switch next {

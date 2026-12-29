@@ -49,14 +49,14 @@ public func _replayDiscovery<Machine: StateMachine>(
                 try source.replayOccurrence(action, choice: choice, recording: true) { step in
                     guard next == nil else { throw ExplorationError.configurationMismatch }
                     next = step.successor
-                    arrival = step.receipt
+                    arrival = step.recordedReceipt()
                     return false
                 }
                 guard let next else { throw ExplorationError.configurationMismatch }
                 source = next
             }, matches: { source, before, action, _ in
                 let turn = try source._recordedTurn(action, from: before, to: source.snapshot, receipt: arrival)
-                steps.append(try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn))
+                steps.append(try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn, receipt: arrival))
                 return true
             })
         let trace = CheckReport.Trace(steps: steps, cycleStart: nil, alwaysPossible: [], repeatedlyPossible: [])

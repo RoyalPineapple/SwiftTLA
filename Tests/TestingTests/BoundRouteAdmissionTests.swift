@@ -155,7 +155,7 @@ struct BoundRouteAdmissionTests {
         var recorded: TurnReceipt?
         var forged: TurnReceipt?
         var target: SystemSnapshot?
-        try TurnReceipt.recording(for: OrderedPosts.Interleaving.self) {
+        try TurnReceipt.recording {
             try start.visitOutcomes(for: .post) { event in
                 guard case .step(let step) = event else { return true }
                 let receipt = try #require(step.receipt)

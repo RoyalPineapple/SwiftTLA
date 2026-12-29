@@ -29,7 +29,7 @@ struct NestedCacheTests {
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         let limit = 1_000_000
-        let concrete = try TurnReceipt.recording(for: Machine.self) {
+        let concrete = try TurnReceipt.recording {
             try request.checkReport(initial: starts, maximumStates: limit)
         }
         guard case .exhausted(let full) = concrete.outcome else {
@@ -83,7 +83,7 @@ struct NestedCacheTests {
             let summaries = plan.roles.compactMap(\.reduction)
             #expect(summaries.compactMap(\.handle) == handles)
             #expect(summaries.compactMap(\.behavior) == behaviors)
-            let search = try TurnReceipt.recording(for: Machine.self) {
+            let search = try TurnReceipt.recording {
                 try request.checkReport(initial: starts, maximumStates: limit, plan: plan)
             }
             guard case .exhausted(let graph) = search.outcome else {

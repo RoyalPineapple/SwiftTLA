@@ -19,7 +19,7 @@ struct HandlerInvocation: Equatable, Sendable {
 package struct TurnReceipt: Equatable, Sendable {
     let taken: [HandlerInvocation]
     let nested: [Int: TurnReceipt]
-    let choice: RecordedChoice?
+    package let choice: RecordedChoice?
     let inside: Int?
     let outputs: [TransitionEffectObservation]
     let posts: [_WirePost]
@@ -27,19 +27,28 @@ package struct TurnReceipt: Equatable, Sendable {
 
     init(taken: [HandlerInvocation], nested: [Int: TurnReceipt] = [:],
          inside: Int?, outputs: [TransitionEffectObservation],
-         posts: [_WirePost] = [], reply: TransitionEffectObservation? = nil) {
+         posts: [_WirePost] = [], reply: TransitionEffectObservation? = nil, choice: RecordedChoice? = nil) {
         self.reply = reply
         self.posts = posts
         self.taken = taken
         self.nested = nested
         self.inside = inside
         self.outputs = outputs
-        choice = recordedChoice(inside: inside)
+        self.choice = choice ?? recordedChoice(inside: inside)
     }
 
-    package static func recording<R>(for type: Any.Type, _ body: () throws -> R) rethrows -> R {
-        guard type is any RecordedSystem.Type else { return try body() }
-        return try _TakenOutputs.reporting(body)
+    package static func recording<R>(_ body: () throws -> R) rethrows -> R {
+        try _TakenOutputs.reporting(body)
+    }
+}
+
+extension MachineStep {
+    /// A leaf has no handler cascade. Preserve its selected bindings at the
+    /// same callback as an enclosing holder, before the next odometer advance.
+    package func recordedReceipt() -> TurnReceipt? {
+        if let receipt { return receipt }
+        guard _TakenOutputs.recording, let choice = recordedChoice(inside: inside), !choice.taken.isEmpty else { return nil }
+        return TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice)
     }
 }
 

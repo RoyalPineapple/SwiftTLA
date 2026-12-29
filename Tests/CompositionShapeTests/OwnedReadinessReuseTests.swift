@@ -67,7 +67,7 @@ struct OwnedReadinessReuseTests {
         let machine = try start()
         let root = try machine._systemModelForStep()
         var steps: [MachineStep<Machine>] = []
-        try TurnReceipt.recording(for: Machine.self) {
+        try TurnReceipt.recording {
             try machine.visitOwned(root, selected: 1, inside: 1, inputs: false, quiet: false) { event in
                 if case .step(let step) = event { steps.append(step) }
                 return true
@@ -101,7 +101,7 @@ struct OwnedReadinessReuseTests {
         let owner = Owner(members: parts, queues: [], configuration: child.snapshot.configuration,
                           owner: NetworkOwner(SerialSites(parts)))
         var steps: [MachineStep<Owner>] = []
-        try TurnReceipt.recording(for: Owner.self) {
+        try TurnReceipt.recording {
             for site in [1, 2] {
                 try owner._visitSystemInside(site, for: site) { event in
                     if case .step(let step) = event { steps.append(step) }
