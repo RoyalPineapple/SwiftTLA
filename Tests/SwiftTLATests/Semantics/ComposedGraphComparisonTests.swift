@@ -1,3 +1,4 @@
+@testable import SwiftTLAEngineModels
 @testable import CheckFixtures
 import Foundation
 @_spi(Checking) @testable import SwiftTLA
@@ -98,8 +99,8 @@ struct ComposedGraphComparisonTests {
 
     @Test("The call router agrees with the independent graph for both slots and every retired delivery")
     func callRouting() throws {
-        let files = ["Sources/EngineModels/AdmissionRules.swift", "Tests/SwiftTLATests/Engine/CallSlotFixtures.swift",
-                     "Tests/SwiftTLATests/Engine/CallRoutingFixtures.swift"]
+        let files = ["Sources/EngineModels/AdmissionRules.swift", "Sources/EngineModels/SelfChecks/CallSlotFixtures.swift",
+                     "Sources/EngineModels/SelfChecks/CallRoutingFixtures.swift"]
         let sources = try files.map { path in
             let file = packageRoot().appendingPathComponent(path)
             return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))

@@ -1,3 +1,4 @@
+@testable import SwiftTLAEngineModels
 @testable import SwiftTLA
 import Testing
 

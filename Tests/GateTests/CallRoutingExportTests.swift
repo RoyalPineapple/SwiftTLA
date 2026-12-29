@@ -7,8 +7,8 @@ extension CheckedOutputTLCTests {
     private func callRouting(mutatingParent mutate: (String) throws -> String = { $0 }) throws -> Model {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-        let files = ["Sources/EngineModels/AdmissionRules.swift", "Tests/SwiftTLATests/Engine/CallSlotFixtures.swift",
-                     "Tests/SwiftTLATests/Engine/CallRoutingFixtures.swift"]
+        let files = ["Sources/EngineModels/AdmissionRules.swift", "Sources/EngineModels/SelfChecks/CallSlotFixtures.swift",
+                     "Sources/EngineModels/SelfChecks/CallRoutingFixtures.swift"]
         let sources = try files.map { path in
             let file = root.appendingPathComponent(path)
             let name = file.deletingPathExtension().lastPathComponent

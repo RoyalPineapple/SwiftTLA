@@ -1,5 +1,4 @@
 import SwiftTLA
-@testable import SwiftTLAEngineModels
 import SwiftTLAMacros
 
 /// The first slice of the engine checking itself: the liveness search and the shortest-trace search, composed,
@@ -29,8 +28,8 @@ struct LivenessSelfCheck {
     let takes: [Bool]
     /// The behavior can move from each state: it has an edge, to a goal or not.
     let moves: [Bool]
-    @Owned private(set) var reach: SwiftTLAEngineModels.ShortestTraceSearch
-    @Owned private(set) var groups: SwiftTLAEngineModels.FairLoopSearch
+    @Owned private(set) var reach: ShortestTraceSearch
+    @Owned private(set) var groups: FairLoopSearch
     private(set) var answered = false
     private(set) var fair: [Set<Int>] = []
 
@@ -42,21 +41,21 @@ struct LivenessSelfCheck {
         self.initial = initial
         self.takes = takes
         self.moves = moves
-        reach = SwiftTLAEngineModels.ShortestTraceSearch(stateCount: 3, offsets: offsets, targets: targets, initial: initial, goal: 0)
-        groups = SwiftTLAEngineModels.FairLoopSearch()
+        reach = ShortestTraceSearch(stateCount: 3, offsets: offsets, targets: targets, initial: initial, goal: 0)
+        groups = FairLoopSearch()
     }
 
     /// Ask once. The search runs its own turns until it answers.
     @Fair @Action mutating func search() throws {
         try #when(!answered && !groups.searching)
-        let all = SwiftTLAEngineModels.StateSet(members: [true, true, true])
-        groups.search(graph: SwiftTLAEngineModels.StateGraph(count: 3, offsets: offsets, targets: targets, initial: initial),
-                      fairness: SwiftTLAEngineModels.Fairness(strong: [false], takes: takes, enabled: moves),
+        let all = StateSet(members: [true, true, true])
+        groups.search(graph: StateGraph(count: 3, offsets: offsets, targets: targets, initial: initial),
+                      fairness: Fairness(strong: [false], takes: takes, enabled: moves),
                       within: all, meeting: all)
     }
 
     @Outputs(of: \Self.groups)
-    private mutating func groupsSaid(_ output: SwiftTLAEngineModels.FairLoopSearch.Output) {
+    private mutating func groupsSaid(_ output: FairLoopSearch.Output) {
         switch output {
         case .found(let found, _):
             fair = found
@@ -149,4 +148,3 @@ struct LivenessSelfCheck {
     /// hold only once it has, so a walk that stopped early would make them pass without comparing.
     @Temporal var answers: TemporalProperty { .eventually(answered && walked) }
 }
-
