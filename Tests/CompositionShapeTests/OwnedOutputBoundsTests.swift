@@ -60,6 +60,18 @@ struct OwnedOutputBoundsTests {
         #expect(completed.machine.snapshot.queues == queues)
     }
 
+    @Test func aSuppliedLinkAloneStillHasAnOwnerTurn() throws {
+        var machine = try T_O1_PNS.Interleaving.makeMachine()
+        try machine.step(.ring)
+        let root = try machine._systemModelForStep()
+        let finish = try #require(root._turnList.first)
+        #expect(T_O1_PNS._ownedAction(finish) == ._inside_m(._inside_self(.finish)))
+        #expect(T_O1_PNS._sends(finish) == LinkSlots([1, 0]))
+        let bare = _OwnedTurn(number: finish.number, box: finish.box, turn: finish.turn)
+        #expect(T_O1_PNS._sends(bare)[0] == LinkSlots.uncountable)
+        #expect(T_O1_PNS._ownedAction(bare) == nil)
+    }
+
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
         var driver = SearchDriver()
         let start = SearchDriver.Interleaving.Action.start
