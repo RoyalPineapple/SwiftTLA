@@ -1,14 +1,21 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Two lamps, and the author's own `==` looks at the first alone.
+@TLAModel
+struct PorchLamp {
+    private(set) var lit = false
+
+    @Action mutating func flip() { lit = !lit }
+}
+
+/// The holder's application equality ignores its owned lamp.
 @TLAModel
 struct HalfComparedLamps {
     private(set) var hall = false
-    private(set) var porch = false
+    @Owned private(set) var porch = PorchLamp()
 
     @Action mutating func flipHall() { hall = !hall }
-    @Action mutating func flipPorch() { porch = !porch }
+    @Action mutating func flipPorch() { porch.flip() }
 }
 
 extension HalfComparedLamps: Equatable {
