@@ -743,7 +743,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             for (index, front) in prior.fronts { reception(index, front) }
             return prior.idle
         }
-        var demand = source.map { _ in LinkedSource<Spec>.Demand() }
+        var demand = source.map { LinkedSource<Spec>.Demand(order: $0.order) }
         var readiness = RowReadiness(models)
         try visitBindings(.linked(models, shape), selected: nil, inputs: false, qualified: true, reception: { index, front in
             demand?.fronts.append((index, front))

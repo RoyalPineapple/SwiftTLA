@@ -96,6 +96,62 @@ struct OwnedReadinessReuseTests {
         #expect(random.state == expected.state)
     }
 
+    @Test("Only the first sampled trace resumes the selected start’s readiness", arguments: [1, 55])
+    func sampledReadiness(seed: Int) throws {
+        for property in [Claim.twice, .disabled, .observed] {
+            let initial = try start()
+            let root = try initial._systemModelForStep()
+            var random = SeededRandom(seed: UInt64(seed))
+            var expected = random
+            func draw() -> [Int] {
+                _ = Int.random(in: 0..<1, using: &expected)
+                return [1, 2].shuffled(using: &expected).flatMap { $0 == 1 ? [1, 1] : [2] }
+            }
+            let first = draw()
+            let next = draw()
+            let result = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 1, traceCount: 2,
+                checking: .init(properties: [property], checkDeadlock: true), using: &random)
+            guard case .inconclusive(let trace, .deadEnd) = result else {
+                Issue.record("The second trace must observe its own silent successes")
+                return
+            }
+            #expect(trace.count == 1 && trace.first?.state == initial.snapshot)
+            switch property {
+            case .twice:
+                #expect(root.answers == [true, true])
+                let resumed = first.first == 1 ? [1, 1, 2] : [1, 2, 1]
+                #expect(root.attempts == resumed + next)
+            case .disabled:
+                #expect(root.answers == [false, false])
+                #expect(root.attempts == [2, 1, 1] + next)
+            case .observed:
+                #expect(root.answers == [true, true, false])
+                #expect(root.attempts == [1, 1, 2] + next)
+            default:
+                Issue.record("Unexpected readiness predicate")
+            }
+            #expect(root.firstWitness == binding(0))
+            #expect(random.state == expected.state)
+        }
+    }
+
+    @Test("Sampling resumes a partial readiness witness before reporting the next choice’s fault")
+    func sampledReadinessFault() throws {
+        let initial = try start(failAt: 1)
+        let root = try initial._systemModelForStep()
+        var random = SeededRandom(seed: 55)
+        do {
+            _ = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 1, traceCount: 2,
+                checking: .init(properties: [.twice], checkDeadlock: true), using: &random)
+            Issue.record("The second physical poll must fail")
+        } catch NativeMachineEvaluationError.assertionFailed {
+            #expect(root.answers == [true, true])
+            #expect(root.attempts.filter { $0 == 1 } == [1, 1])
+            #expect(root.attempts.last == 1)
+            #expect(root.firstWitness == binding(0))
+        }
+    }
+
     @Test("Rendering a repeated poll reads each receipt without taking a turn or querying readiness")
     func renderCollectedPolls() throws {
         let machine = try start()
@@ -254,6 +310,31 @@ struct OwnedReadinessReuseTests {
         #expect(try !owner.isIdle)
         #expect(left.attempts == [1, 1, 2, 1, 1, 1, 2])
         #expect(right.attempts == [1, 1, 2, 1, 1, 2])
+    }
+
+    @Test("Action-scoped demand keeps copied polls separate when slots are drawn in reverse order")
+    func sampledCopiedPolls() throws {
+        typealias Owner = SystemMachine<CopiedPolling>
+        let first = try start(), last = try start()
+        let left = try first._systemModelForStep(), right = try last._systemModelForStep()
+        let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
+        let owner = Owner(members: parts, configuration: first.snapshot.configuration,
+                          owner: NetworkOwner(SerialSites(parts)))
+        let source = PendingSource(owner, order: .sampled)
+        var actions: [Int] = []
+        try source.collect {
+            try #require(try !owner.isIdle)
+            for action in [32, 31, 12, 11] {
+                let found = try owner.visitOccurrences(for: action) { step in
+                    actions.append(step.action)
+                    return true
+                }
+                #expect(found == (action == 31 || action == 11))
+            }
+        }
+        #expect(actions == [31, 31, 11, 11])
+        #expect(left.attempts == [1, 1, 2])
+        #expect(right.attempts == [1, 1, 2])
     }
 
     @Test("A linked report projects each member once and never retries a disabled site")

@@ -68,7 +68,7 @@ package enum Sampling {
     ]
 
     private typealias Arrival<Machine: StateMachine> = (
-        machine: Machine, ordinal: Int, readings: [Machine.Property: TemporalReadings]
+        source: PendingSource<Machine>, ordinal: Int, readings: [Machine.Property: TemporalReadings]
     )
 
     private static func candidateFailures<Machine: StateMachine>(
@@ -130,9 +130,12 @@ package enum Sampling {
         for (index, machine) in initialMachines.enumerated() {
             guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
             try _FixedConfiguration.checkStart(machine, first: index == 0)
+            let source = PendingSource(machine, order: .sampled)
             var readings: [Machine.Property: TemporalReadings] = [:]
-            let failures = try candidateFailures(from: nil, to: machine, checking: checking.properties,
-                level: 1, temporalSafety: safety, readings: &readings).map(SafetyViolation.invariant)
+            let failures = try source.collect {
+                try candidateFailures(from: nil, to: machine, checking: checking.properties,
+                    level: 1, temporalSafety: safety, readings: &readings).map(SafetyViolation.invariant)
+            }
             if AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: true) == .violation {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
@@ -142,9 +145,9 @@ package enum Sampling {
                 try control.step(.returnResult)
                 return result
             }
-            if try machine.satisfiesStateConstraint() {
+            if try source.collect({ try machine.satisfiesStateConstraint() }) {
                 try control.step(.admitInitial)
-                eligibleInitial.append((machine, index, readings))
+                eligibleInitial.append((source, index, readings))
             } else {
                 exclusions?.initialStateCandidates += 1
             }
@@ -159,7 +162,7 @@ package enum Sampling {
             fairness: selectedFairness, specification: behavior == .specification)
         while true {
             try control.step(.startTrace)
-            let result = try walk(from: eligibleInitial, first: first, checking: checking, claims: claims,
+            let result = try walk(from: &eligibleInitial, first: first, checking: checking, claims: claims,
                 control: &control, exclusions: &exclusions, using: &generator)
             try onTrace?(result)
             if SimulationControl.canContinue(result: control.result, tracesDone: control.tracesDone,
@@ -188,14 +191,15 @@ package enum Sampling {
     /// the same binding twice. Two visits to an equal snapshot can inspect different
     /// prefixes of the row.
     private struct SampledVisit<Machine: StateMachine> {
-        let machine: Machine
+        let source: PendingSource<Machine>
+        var machine: Machine { source.machine }
         let actions: [Machine.Action]
         private var observed: [Int: [Machine.Identity]] = [:]
         var chosen: (slot: Int, ordinal: Int)?
 
-        init(_ machine: Machine) throws {
-            self.machine = machine
-            actions = try machine.actionCandidates()
+        init(_ source: PendingSource<Machine>) throws {
+            self.source = source
+            actions = try source.collect { try source.machine.actionCandidates() }
         }
 
         /// One stream supplies the draw and any later demand for a previously
@@ -205,10 +209,12 @@ package enum Sampling {
             guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
             var ordinal = 0
             var raw: [Machine.Identity] = []
-            let found = try machine.visitOccurrences(for: actions[slot]) { step in
-                ordinal += 1
-                if retain { raw.append(step.successor.snapshot) }
-                return try visitor(step, ordinal)
+            let found = try source.collect {
+                try machine.visitOccurrences(for: actions[slot]) { step in
+                    ordinal += 1
+                    if retain { raw.append(step.successor.snapshot) }
+                    return try visitor(step, ordinal)
+                }
             }
             if retain { observed[slot] = raw }
             return found
@@ -257,17 +263,20 @@ package enum Sampling {
             guard successor.hasSameConfiguration(as: configurationSource) else {
                 throw ExplorationError.configurationMismatch
             }
+            let arrival = PendingSource(successor, order: .sampled)
             var readings: [Machine.Property: TemporalReadings] = [:]
-            let failures = try candidateFailures(from: machine, to: successor, checking: properties,
-                level: successorLevel, temporalSafety: temporalSafety, readings: &readings)
+            let failures = try arrival.collect {
+                try candidateFailures(from: machine, to: successor, checking: properties,
+                    level: successorLevel, temporalSafety: temporalSafety, readings: &readings)
+            }
             switch AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: permitted) {
             case .violation:
                 failure = (successor.snapshot, failures)
                 return false
             case .stateConstraint:
-                if try successor.satisfiesStateConstraint() {
+                if try arrival.collect({ try successor.satisfiesStateConstraint() }) {
                     // Each binding gets its own observations, but only distinct steps get a draw.
-                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((successor, ordinal, readings)) }
+                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((arrival, ordinal, readings)) }
                 } else {
                     exclusions?.successorStateCandidates += 1
                 }
@@ -280,20 +289,23 @@ package enum Sampling {
     }
 
     private static func walk<Machine: StateMachine, Generator: RandomNumberGenerator>(
-        from initialMachines: [Arrival<Machine>], first: Machine, checking: ModelChecks<Machine.Property>,
+        from initialMachines: inout [Arrival<Machine>], first: Machine, checking: ModelChecks<Machine.Property>,
         claims: SampleClaims<Machine>,
         control: inout SimulationControl, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         let initialIndex = SimulationControl.sampleIndex(count: initialMachines.count,
             rank: Int.random(in: 0..<initialMachines.count, using: &generator))
-        var machine = initialMachines[initialIndex].machine
-        var path = SamplePath<Machine>(start: machine.snapshot, readings: initialMachines[initialIndex].readings)
+        var source = initialMachines[initialIndex].source
+        // Only the first draw of this candidate owns its admission evidence.
+        // Another trace starts a new visit even at the same concrete state.
+        initialMachines[initialIndex].source = PendingSource(source.machine, order: .sampled)
+        var path = SamplePath<Machine>(start: source.machine.snapshot, readings: initialMachines[initialIndex].readings)
         while SimulationControl.hasDepthRemaining(depth: control.depth, limit: control.configuration.maximumDepth) {
             try Task.checkCancellation()
             let (nextLevel, overflow) = control.depth.addingReportingOverflow(2)
             guard !overflow else { throw ExplorationError.levelOverflow }
             let retain = claims.needsAnalysis && !claims.fairness.isEmpty
-            var visit = try SampledVisit(machine)
+            var visit = try SampledVisit(source)
             let order = visit.actions.indices.shuffled(using: &generator)
             var selected: (slot: Int, successors: [Arrival<Machine>])?
             for slot in order {
@@ -315,7 +327,7 @@ package enum Sampling {
             }
             guard let selected else {
                 if retain { path.visits.append(visit) }
-                let stopped = checking.checkDeadlock ? try machine._isStopped(hasSuccessor: control.rawSuccessorSeen) : false
+                let stopped = checking.checkDeadlock ? try source.machine._isStopped(hasSuccessor: control.rawSuccessorSeen) : false
                 if SimulationControl.exhausted(checkDeadlock: checking.checkDeadlock, stopped: stopped) == .deadlock {
                     try control.step(.deadlock)
                     return .counterexample(.init(violations: [.deadlock], trace: path.trace, checking: checking,
@@ -331,12 +343,12 @@ package enum Sampling {
                 visit.chosen = (selected.slot, picked.ordinal)
                 path.visits.append(visit)
             }
-            machine = picked.machine
-            path.append(visit.actions[selected.slot], machine.snapshot, readings: picked.readings)
+            source = picked.source
+            path.append(visit.actions[selected.slot], source.machine.snapshot, readings: picked.readings)
             try control.step(.step)
         }
         if control.phase == .walking { try control.step(.reachMaximumDepth) }
-        return try conclude(path, claims: claims, first: first, terminal: machine, control: &control)
+        return try conclude(path, claims: claims, first: first, terminal: source, control: &control)
     }
 
     /// One authoritative sequence of sampled occurrences. The source rows
@@ -411,7 +423,7 @@ package enum Sampling {
     }
 
     private static func conclude<Machine: StateMachine>(
-        _ path: SamplePath<Machine>, claims: SampleClaims<Machine>, first: Machine, terminal: Machine,
+        _ path: SamplePath<Machine>, claims: SampleClaims<Machine>, first: Machine, terminal: PendingSource<Machine>,
         control: inout SimulationControl
     ) throws -> NativeSimulationResult<Machine> {
         let reason: SimulationStopReason = control.result == .maximumDepth ? .maximumDepth : .deadEnd
@@ -448,7 +460,7 @@ package enum Sampling {
     /// unobserved bindings, in declaration order, and include a depth-limited terminal
     /// only after all earlier observations agree.
     private static func observeFairness<Machine: StateMachine>(
-        _ path: SamplePath<Machine>, terminal: Machine?,
+        _ path: SamplePath<Machine>, terminal: PendingSource<Machine>?,
         fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], first: Machine
     ) throws -> FairnessFacts? {
         var facts = FairnessFacts(enabled: Array(repeating: Array(repeating: false, count: path.states.count),

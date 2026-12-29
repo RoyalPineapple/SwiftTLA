@@ -381,7 +381,7 @@ extension SystemMachine {
                     return
                 }
                 let source = consuming && replay == nil ? linkedSource : nil
-                let demand = source?.take()
+                let demand = source?.take(for: selected)
                 if var prior = demand?.prior {
                     if try prior.consume(visit), demand?.requested == true {
                         let idle = prior.idle

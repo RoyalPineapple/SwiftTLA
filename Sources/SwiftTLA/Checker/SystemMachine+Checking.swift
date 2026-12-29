@@ -141,8 +141,9 @@ extension SystemMachine {
     // MARK: Successors
 
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitBindings(row, selected: selected, reuse: selected == nil ? collectedTurns : nil,
-                          consuming: selected == nil, visit)
+        let consuming = selected == nil || _AuthoredEnabledness.owner?.order == .sampled
+        try visitBindings(row, selected: selected, reuse: consuming ? collectedTurns : nil,
+                          consuming: consuming, visit)
     }
 
     func inputCandidates() throws -> [Action] { try candidates(inputsOnly: true) }

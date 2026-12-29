@@ -5,9 +5,9 @@ struct PendingSource<Machine: StateMachine> {
     let machine: Machine
     private let binding: _AuthoredEnabledness.Binding?
 
-    init(_ machine: Machine) {
+    init(_ machine: Machine, order: PendingOrder = .declared) {
         self.machine = machine
-        binding = (machine as? any CollectingOwner)?.enablednessBinding
+        binding = (machine as? any CollectingOwner)?.enablednessBinding(order: order)
     }
 
     var linkedIdle: (any LinkedIdleSource)? {
@@ -25,16 +25,21 @@ struct PendingSource<Machine: StateMachine> {
     }
 }
 
+enum PendingOrder: Sendable { case declared, sampled }
+
 private protocol CollectingOwner {
-    var enablednessBinding: _AuthoredEnabledness.Binding? { get }
+    func enablednessBinding(order: PendingOrder) -> _AuthoredEnabledness.Binding?
 }
 
-protocol CollectedEnabledness: Sendable {}
+protocol CollectedEnabledness: Sendable {
+    var order: PendingOrder { get }
+}
 
 /// A concrete source, never its VIEW representative. The same synchronous
 /// binding answers getter demands and resumes the turn producer at expansion.
 struct OwnedSource<Spec: SystemSpecification>: CollectedEnabledness {
     let machine: SystemMachine<Spec>
+    let order: PendingOrder
     let turns = OwnedReadinessReuse<Spec>()
 
     static var current: Self? {
@@ -53,6 +58,7 @@ protocol LinkedIdleSource: CollectedEnabledness {
 struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
     typealias Machine = SystemMachine<Spec>
     let machine: Machine
+    let order: PendingOrder
     let demand = Locked((prior: Demand?.none, requested: false, idle: Bool?.none))
 
     func requestIdle() { demand.withLock { $0.requested = true } }
@@ -60,12 +66,33 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
 
     struct Demand: Sendable {
         let recording = _TakenOutputs.recording
-        private var entries: [(MachineOutcome<Machine>, ChoiceScript.Run?)?] = []
+        private typealias Entry = (MachineOutcome<Machine>, ChoiceScript.Run?)
+        private var entries: [Entry?] = []
+        private var sampled: [Spec.Action: [Entry?]]?
         var fronts: [(Int, Machine.Front)] = []
         var idle = false
 
+        init(order: PendingOrder) {
+            if order == .sampled { sampled = [:] }
+        }
+
         mutating func record(_ event: MachineOutcome<Machine>) {
-            entries.append((event, ChoiceScript.current?.run.withLock { $0 }))
+            let entry = (event, ChoiceScript.current?.run.withLock { $0 })
+            guard sampled != nil else { return entries.append(entry) }
+            // A sampled visit requests a shuffled subset of the action roster.
+            // Keep each physical occurrence once, in producer order for its action.
+            let action: Spec.Action
+            switch event {
+            case .attempt(let value), .capacityRejected(let value): action = value
+            case .step(let step): action = step.action
+            }
+            sampled?[action, default: []].append(entry)
+        }
+
+        func selection(_ action: Spec.Action) -> Self {
+            var result = Self(order: .declared)
+            result.entries = sampled?[action] ?? []
+            return result
         }
 
         mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws -> Bool {
@@ -81,8 +108,15 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
         }
     }
 
-    func take() -> (prior: Demand?, requested: Bool) {
+    func take(for action: Spec.Action?) -> (prior: Demand?, requested: Bool) {
         demand.withLock { state in
+            if let action {
+                guard order == .sampled, let prior = state.prior, prior.recording == _TakenOutputs.recording else {
+                    return (nil, false)
+                }
+                return (prior.selection(action), false)
+            }
+            guard order == .declared else { return (nil, false) }
             defer { state.prior = nil }
             return (state.prior?.recording == _TakenOutputs.recording ? state.prior : nil, state.requested)
         }
@@ -90,9 +124,9 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
 }
 
 extension SystemMachine: CollectingOwner {
-    fileprivate var enablednessBinding: _AuthoredEnabledness.Binding? {
-        guard snapshot.owned != nil else { return .owned(LinkedSource(machine: self)) }
-        return .owned(OwnedSource(machine: self))
+    fileprivate func enablednessBinding(order: PendingOrder) -> _AuthoredEnabledness.Binding? {
+        guard snapshot.owned != nil else { return .owned(LinkedSource(machine: self, order: order)) }
+        return .owned(OwnedSource(machine: self, order: order))
     }
 
     /// An authored guard uses its actual entry value. A standalone call
