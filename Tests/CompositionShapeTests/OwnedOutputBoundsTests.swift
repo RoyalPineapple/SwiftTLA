@@ -10,7 +10,9 @@ struct OwnedOutputBoundsTests {
         try machine.step(.add(id: ids[1]))
         let waiting = machine.snapshot
         #expect(try !machine.isEnabled(.add(id: ids[0])))
-        #expect(try machine._liveInputOutcomes(.add(id: ids[0])).isEmpty)
+        var offered = 0
+        try machine.visitLive(.add(id: ids[0]), inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 0)
         #expect(machine.snapshot == waiting)
         #expect(throws: SystemMachineError.memberMismatch) {
             _ = try machine.admits(demand: LinkSlots([], nested: [.init([0, 100], 1)]),

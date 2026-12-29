@@ -53,11 +53,20 @@ struct OwnedFamilySiteTests {
         #expect(states == [State([], false, true), State([false], false), State([true], false), State([], true)])
         let successors = try start.successors()
         #expect(successors.map(\.action) == actions)
-        let first = try start._liveInsideOutcomes(1)
-        #expect(first.count == 2)
-        #expect(first.map { $0.machine.snapshot } == row.dropFirst().prefix(2).map { $0.machine.snapshot })
-        let sibling = try start._liveInsideOutcomes(2)
-        #expect(sibling.map { $0.machine.snapshot } == row.suffix(1).map { $0.machine.snapshot })
+        for site in [1, 2] {
+            let expected = row.filter { $0.inside == site }
+            var count = 0
+            try start.visitSite(site, for: nil, services: nil) { event in
+                guard case .step(let step) = event, step.visible else { return true }
+                try #require(count < expected.count)
+                let match = expected[count]
+                #expect(step.action == match.action)
+                #expect(step.successor.snapshot == match.machine.snapshot)
+                count += 1
+                return true
+            }
+            #expect(count == (site == 1 ? 2 : 1))
+        }
 
         // A strict run cannot skip the family pick to take its sibling.
         var blocked = start
@@ -127,10 +136,16 @@ struct OwnedFamilySiteTests {
         let row = try start.steps()
         #expect(row.map(\.inside) == [2])
         #expect(row.map(\.action) == [finish])
-        let first = try start._liveInsideOutcomes(1)
-        let second = try start._liveInsideOutcomes(2)
-        #expect(first.isEmpty)
-        #expect(second.count == 1)
+        for site in [1, 2] {
+            var count = 0
+            try start.visitSite(site, for: nil, services: nil) { event in
+                guard case .step(let step) = event, step.visible else { return true }
+                #expect(step.action == finish)
+                count += 1
+                return true
+            }
+            #expect(count == (site == 1 ? 0 : 1))
+        }
         var machine = start
         var committed = 0
         try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }

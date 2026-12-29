@@ -13,7 +13,7 @@ struct ComposedInputAdmissionTests {
             let before = machine.snapshot
             let checkedSteps = try machine.steps()
             let checked = try #require(checkedSteps.first { $0.action == action })
-            #expect(throws: error) { try machine._liveInputOutcomes(action) }
+            #expect(throws: error) { try machine.visitLive(action, inputOnly: true) { _ in true } }
             #expect(throws: error) { try machine.send(action) }
             #expect(machine.snapshot == before)
             #expect(throws: error) { try Machine._systemFormalCall(for: action) }
@@ -22,9 +22,13 @@ struct ComposedInputAdmissionTests {
             #expect(machine.snapshot == checked.machine.snapshot)
             #expect(try machine._systemModel().visit.visits == index + 1)
         }
-        let inputOutcomes = try machine._liveInputOutcomes(.press)
-        let input = try #require(inputOutcomes.first)
-        #expect(try input.machine._systemModel().doorbell.lamp.lit)
+        var presses = 0
+        try machine.visitLive(.press, inputOnly: true) { step in
+            presses += 1
+            #expect(try step.successor._systemModel().doorbell.lamp.lit)
+            return true
+        }
+        #expect(presses == 1)
     }
 
     @Test("An input cannot masquerade as an internal step and queue deliveries remain replayable")
@@ -35,26 +39,33 @@ struct ComposedInputAdmissionTests {
         let forged = Machine.Action._inside_self(.refreshForwarded)
         let before = machine.snapshot
         #expect(throws: error) { try Machine._systemFormalCall(for: forged) }
-        #expect(throws: error) { try machine._liveInputOutcomes(forged) }
+        #expect(throws: error) { try machine.visitLive(forged, inputOnly: true) { _ in true } }
         #expect(throws: error) { try machine.send(forged) }
         #expect(machine.snapshot == before)
 
         let input = Machine.Action.refreshDirect
         #expect(try Machine._systemFormalCall(for: input).name == "refreshDirect")
-        let sentOutcomes = try machine._liveInputOutcomes(input)
-        let sent = try #require(sentOutcomes.first)
+        var admitted: Machine?
+        try machine.visitLive(input, inputOnly: true) { step in
+            try #require(admitted == nil)
+            admitted = step.successor
+            return true
+        }
+        let sent = try #require(admitted)
         try machine.step(input)
-        #expect(machine.snapshot == sent.machine.snapshot)
+        #expect(machine.snapshot == sent.snapshot)
         #expect(try machine._systemModel().direct.requested)
         #expect(try !machine._systemModel().forwarded.client.requested)
         #expect(machine.snapshot.queues.map(\.pending.count) == [1])
-        #expect(try machine._liveInputOutcomes(input).isEmpty)
+        var offered = 0
+        try machine.visitLive(input, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 0)
 
         let delivery = Machine.Action.deliver_self__send_service
         let pending = machine.snapshot
         let checkedSteps = try machine.steps()
         let checked = try #require(checkedSteps.first { $0.action == delivery })
-        #expect(throws: error) { try machine._liveInputOutcomes(delivery) }
+        #expect(throws: error) { try machine.visitLive(delivery, inputOnly: true) { _ in true } }
         #expect(throws: error) { try machine.send(delivery) }
         #expect(machine.snapshot == pending)
         try machine.step(delivery)

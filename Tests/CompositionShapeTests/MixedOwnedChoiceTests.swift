@@ -17,11 +17,17 @@ struct MixedOwnedChoiceTests {
         #expect(try moving[0].member._systemModelForStep().child.phase == 2)
         #expect(try machine.isEnabled(.cancel))
         let visible = try machine.successors()
-        let live = try machine._liveInsideOutcomes(1)
+        var visibleSteps = 0
+        try machine.visitSite(1, for: nil, services: nil) { event in
+            guard case .step(let step) = event, step.visible else { return true }
+            visibleSteps += 1
+            #expect(step.successor.snapshot == moving[0].member.snapshot)
+            return true
+        }
         let inputs = try machine.inputCandidates()
         #expect(visible.map(\.action) == inputs + [moving[0].action])
         #expect(visible.last?.machine.snapshot == moving[0].member.snapshot)
-        #expect(live.map { $0.machine.snapshot } == [moving[0].member.snapshot])
+        #expect(visibleSteps == 1)
     }
 
     private struct Seed: RandomNumberGenerator {
@@ -40,7 +46,9 @@ struct MixedOwnedChoiceTests {
         let enabled = try machine.enabledActions()
         #expect(candidates.contains(.cancel))
         #expect(enabled.contains(.cancel) == allowed)
-        #expect(try machine._liveInputOutcomes(.cancel).isEmpty == !allowed)
+        var offered = 0
+        try machine.visitLive(.cancel, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == (allowed ? 1 : 0))
         #expect(enabled.allSatisfy { candidates.contains($0) })
         let run = _ModelRun(model: pending)
         let turns = pending._turnList

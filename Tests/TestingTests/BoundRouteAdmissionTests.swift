@@ -13,8 +13,9 @@ struct BoundRouteAdmissionTests {
         try machine.step(.post)
         let waiting = machine.snapshot
         try _checkingAssertions(assertions) {
-            let stopped = try machine._liveInputOutcomes(.post)
-            #expect(stopped.isEmpty)
+            var offered = 0
+            try machine.visitLive(.post, inputOnly: true) { _ in offered += 1; return true }
+            #expect(offered == 0)
         }
         #expect(machine.snapshot == waiting)
         try machine.step(._inside_hall(.deliver_self__send_sink))
@@ -227,7 +228,9 @@ struct BoundRouteAdmissionTests {
         let waiting = door.snapshot
         for input in [Machine.Action.ring, .warn] {
             #expect(try !door.isEnabled(input))
-            #expect(try door._liveInputOutcomes(input).isEmpty)
+            var offered = 0
+            try door.visitLive(input, inputOnly: true) { _ in offered += 1; return true }
+            #expect(offered == 0)
             #expect(throws: GeneratedMachineError.self) { try door.step(input) }
             #expect(door.snapshot == waiting)
         }
@@ -235,7 +238,9 @@ struct BoundRouteAdmissionTests {
         try door.step(.deliver_self__send_first)
         let exact = door.snapshot
         #expect(exact.queues.map(\.pending.count) == [1, 1])
-        #expect(try door._liveInputOutcomes(.ring).count == 1)
+        var accepted = 0
+        try door.visitLive(.ring, inputOnly: true) { _ in accepted += 1; return true }
+        #expect(accepted == 1)
         try door.step(.ring)
         #expect(door.snapshot == exact)
         try door.step(.warn)
@@ -248,7 +253,9 @@ struct BoundRouteAdmissionTests {
         let full = door.snapshot
         #expect(full.queues.map(\.pending.count) == [1, 3])
         #expect(try !door.isEnabled(.ring))
-        #expect(try door._liveInputOutcomes(.ring).isEmpty)
+        var blocked = 0
+        try door.visitLive(.ring, inputOnly: true) { _ in blocked += 1; return true }
+        #expect(blocked == 0)
         #expect(door.snapshot == full)
         try door.step(.deliver_self__send_second)
         #expect(try door.isEnabled(.ring))
@@ -264,16 +271,24 @@ struct BoundRouteAdmissionTests {
         let waiting = hall.snapshot
         #expect(waiting.queues.map(\.pending.count) == [2])
         #expect(try !hall.isEnabled(.ring))
-        #expect(try hall._liveInputOutcomes(.ring).isEmpty)
+        var offered = 0
+        try hall.visitLive(.ring, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 0)
         #expect(throws: GeneratedMachineError.self) { try hall.step(.ring) }
         #expect(hall.snapshot == waiting)
 
         try hall.step(.deliver_self__send_sink)
         #expect(hall.snapshot.queues.map(\.pending.count) == [1])
         #expect(try hall.isEnabled(.ring))
-        let exact = try #require(hall._liveInputOutcomes(.ring).first)
+        var admitted: RoomHall.Interleaving?
+        try hall.visitLive(.ring, inputOnly: true) { step in
+            try #require(admitted == nil)
+            admitted = step.successor
+            return true
+        }
+        let exact = try #require(admitted)
         try hall.step(.ring)
-        #expect(hall.snapshot == exact.machine.snapshot)
+        #expect(hall.snapshot == exact.snapshot)
         #expect(hall.snapshot.queues.map(\.pending.count) == [3])
     }
 
@@ -302,10 +317,11 @@ struct BoundRouteAdmissionTests {
         try _checkingAssertions(assertions) {
             let enabled = try machine.isEnabled(.post)
             let inputs = try machine.enabledActions()
-            let outcomes = try machine._liveInputOutcomes(.post)
+            var offered = 0
+            try machine.visitLive(.post, inputOnly: true) { _ in offered += 1; return true }
             #expect(!enabled)
             #expect(inputs.isEmpty)
-            #expect(outcomes.isEmpty)
+            #expect(offered == 0)
         }
         #expect(machine.snapshot == full)
         try machine.step(.deliver_self__send_sink)
@@ -331,9 +347,10 @@ struct BoundRouteAdmissionTests {
         let assertions = _AuthoredAssertions(sites: [])
         try _checkingAssertions(assertions) {
             let enabled = try machine.isEnabled(.post(id: first))
-            let outcomes = try machine._liveInputOutcomes(.post(id: first))
+            var offered = 0
+            try machine.visitLive(.post(id: first), inputOnly: true) { _ in offered += 1; return true }
             #expect(!enabled)
-            #expect(outcomes.isEmpty)
+            #expect(offered == 0)
         }
         #expect(machine.snapshot == waiting)
         func reachesAssertion(_ id: MemberID<RoomSink>) throws {

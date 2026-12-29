@@ -150,30 +150,41 @@ struct FairLoopSearchTests {
             #expect(roster.map(\.box) == [0, 1, 1, 1, 1])
             #expect(roster.map(\.turn) == [1, 1, 2, 3, 4])
             let before = inPlace
-            machine = try #require(machine._liveInputOutcomes(action).first).machine
+            var started: Search?
+            try machine.visitLive(action, inputOnly: true) { step in
+                try #require(started == nil)
+                started = step.successor
+                return true
+            }
+            machine = try #require(started)
             // Every state of the run: each inside step on a copy, and the same step in place on another copy.
             while true {
                 let source = try machine._systemModelForStep()
                 var next: Search?
                 try source._turns { turn in
-                    let copies = try machine._liveInsideOutcomes(turn.number)
+                    var copy: MachineStep<Search>?
+                    try machine.visitSite(turn.number, for: nil, services: nil) { event in
+                        guard case .step(let step) = event, step.visible else { return true }
+                        try #require(copy == nil)
+                        copy = step
+                        return true
+                    }
                     var held = source
                     if try held._take(turn, includeStutters: false) {
                         inPlace += 1
-                        #expect(copies.count == 1)
-                        let step = try #require(copies.first)
+                        let step = try #require(copy)
                         let outputs = held._said.compactMap(SwiftTLAEngineModels.FairLoopSearch._ownedObservation)
                         #expect(outputs.count == held._said.count)
-                        if turn.box == 1 { #expect(step.requests.isEmpty) }
-                        #expect(step.requests == outputs)
+                        if turn.box == 1 { #expect(step.outputs.isEmpty) }
+                        #expect(step.outputs == outputs)
                         let after = Search(owned: held, configuration: machine.snapshot.configuration)
-                        #expect(step.machine.snapshot == after.snapshot)
+                        #expect(step.successor.snapshot == after.snapshot)
                     } else {
-                        #expect(copies.isEmpty)
+                        #expect(copy == nil)
                         #expect(held._said.isEmpty)
                         #expect(_ownedIdentity(held) == _ownedIdentity(source))
                     }
-                    if next == nil { next = copies.first?.machine }
+                    if next == nil { next = copy?.successor }
                 }
                 guard let next else { break }
                 machine = next

@@ -107,16 +107,27 @@ struct OwnStepShapeTests {
     func memberOnlySuccessor() throws {
         let root = try #require(try OS_Once.Interleaving.initialMachines().first)
         let checked = try root.successors()
-        let live = try root._liveInsideOutcomes(1)
-        try #require(checked.count == 1 && live.count == 1)
+        try #require(checked.count == 1)
         let moved = checked[0].machine
         #expect(try moved._systemModel().lamp.on)
-        #expect(moved.snapshot == live[0].machine.snapshot)
+        var live = 0
+        try root.visitSite(1, for: nil, services: nil) { event in
+            guard case .step(let step) = event, step.visible else { return true }
+            live += 1
+            #expect(moved.snapshot == step.successor.snapshot)
+            return true
+        }
+        #expect(live == 1)
         // Raw readiness includes the enabled silent binding even after the visible write.
         #expect(try !root.isIdle)
         #expect(try !moved.isIdle)
         #expect(try moved.successors().isEmpty)
-        #expect(try moved._liveInsideOutcomes(1).isEmpty)
+        var stutters = 0
+        try moved.visitSite(1, for: nil, services: nil) { event in
+            if case .step(let step) = event, step.visible { stutters += 1 }
+            return true
+        }
+        #expect(stutters == 0)
     }
 
     @Test("One fair turn enumerates both accepted picks and forwards exactly one output per pick")
@@ -129,19 +140,21 @@ struct OwnStepShapeTests {
             #expect(fair.contains { $0.matches(move.action) })
             #expect(try move.machine.successors().isEmpty)
         }
-        let outcomes = try start._liveInsideOutcomes(1)
-        try #require(outcomes.count == 2)
+        var count = 0
         var values: Set<Int> = []
-        for outcome in outcomes {
-            let model = try outcome.machine._systemModel()
-            let value = model.die.value
+        try start.visitSite(1, for: nil, services: nil) { event in
+            guard case .step(let step) = event, step.visible else { return true }
+            count += 1
+            #expect(moves.contains { $0.machine.snapshot == step.successor.snapshot })
+            let value = try step.successor._systemModel().die.value
             values.insert(value)
-            let output = try #require(outcome.requests.first)
-            #expect(outcome.requests.count == 1)
+            let output = try #require(step.outputs.first)
+            #expect(step.outputs.count == 1)
             #expect(try PickingOwner.Interleaving._liveOutput(output) == .rolled(value: value))
+            return true
         }
+        #expect(count == 2)
         #expect(values == [1, 3])
-        #expect(Set(moves.map { $0.machine.snapshot }) == Set(outcomes.map { $0.machine.snapshot }))
     }
 
     @Test("The enclosing holder takes its child's output in the same fair turn")

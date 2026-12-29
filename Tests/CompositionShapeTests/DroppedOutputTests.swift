@@ -27,7 +27,12 @@ struct DroppedOutputTests {
         let visible = try machine.successors()
         #expect(!visible.contains { $0.action == row[0].action })
         #expect(visible.contains { $0.action == .accept })
-        #expect(try machine._liveInsideOutcomes(1).isEmpty)
+        var visibleSteps = 0
+        try machine.visitSite(1, for: nil, services: nil) { event in
+            if case .step(let step) = event, step.visible { visibleSteps += 1 }
+            return true
+        }
+        #expect(visibleSteps == 0)
     }
 
     @Test func anEscapingOutputOrAHandlerWriteHoldsInput() throws {

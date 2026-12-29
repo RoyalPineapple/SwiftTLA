@@ -82,12 +82,22 @@ struct CopyReplacementTests {
         #expect(try !changes(start.snapshot, visit.machine.snapshot))
 
         let quiet = visit.machine
-        let alternatives = try quiet._liveInputOutcomes(.tick)
-        try #require(alternatives.count == 2)
-        let counted = try #require(try alternatives.first { try $0.machine._systemModel().count == 1 })
-        let noise = try #require(try alternatives.first { try $0.machine._systemModel().noise })
-        #expect(try changes(quiet.snapshot, counted.machine.snapshot))
-        #expect(try !changes(quiet.snapshot, noise.machine.snapshot))
+        var counted = 0
+        var noise = 0
+        try quiet.visitLive(.tick, inputOnly: true) { step in
+            let model = try step.successor._systemModel()
+            let changed = try changes(quiet.snapshot, step.successor.snapshot)
+            if model.count == 1 {
+                counted += 1
+                #expect(changed)
+            } else {
+                noise += 1
+                #expect(model.noise)
+                #expect(!changed)
+            }
+            return true
+        }
+        #expect(counted == 1 && noise == 1)
     }
 
     @Test("Fairness on a field next to an owned member with a process asks for a step that changes that field")

@@ -19,8 +19,12 @@ struct LivenessRootSkipTests {
         var machine = try LassoSearch.Interleaving.makeMachine()
         // reuse receives its arguments from the owning judge. The checker has no
         // standalone @In domain for it. Supply the actual packet as its caller does.
-        #expect(try machine._liveInputOutcomes(request([])).isEmpty)
-        try #require(try machine._liveInputOutcomes(request([1])).count == 1)
+        var malformed = 0
+        try machine.visitLive(request([]), inputOnly: true) { _ in malformed += 1; return true }
+        #expect(malformed == 0)
+        var offered = 0
+        try machine.visitLive(request([1]), inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 1)
         var steps = 0
         var replies: [LassoSearch.Output] = []
         try MachineRun.run(&machine, input: request([1]), committed: &steps, guarded: false) { outputs, _ in
@@ -39,8 +43,12 @@ struct LivenessRootSkipTests {
         let machine = try LassoSearch.Interleaving.makeMachine()
         func admitted(_ ends: [Int], queue: [Int] = [1, 2, 3, 4], parent: [Int] = [0, 1, 2, 3],
                       via: [Int] = [0, 1, 2, 3]) throws -> Bool {
-            try machine._liveInputOutcomes(.reuse(input: input, groups: [[4]], region: region,
-                                                 queue: queue, ends: ends, parent: parent, via: via)).count == 1
+            let action = LassoSearch.Interleaving.Action.reuse(input: input, groups: [[4]], region: region,
+                                                             queue: queue, ends: ends, parent: parent, via: via)
+            var offered = 0
+            try machine.visitLive(action, inputOnly: true) { _ in offered += 1; return true }
+            try #require(offered <= 1)
+            return offered == 1
         }
         let layers = [1, 2, 3, 4]
         #expect(try admitted(layers))

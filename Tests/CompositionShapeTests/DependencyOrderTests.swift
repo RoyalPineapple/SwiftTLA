@@ -75,7 +75,9 @@ struct DependencyOrderTests {
         #expect(alternatives.dropFirst(offset).map { $0.successor.snapshot == busy.snapshot } == [true, false])
         #expect(try raw(busy, for: .cancel).map(\.action) == [.cancel])
         #expect(try busy.isEnabled(.cancel))
-        #expect(try busy._liveInputOutcomes(.cancel).count == 1)
+        var offered = 0
+        try busy.visitLive(.cancel, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 1)
     }
 
     @Test("The input precedes the local and held turns in both projections")
@@ -94,7 +96,9 @@ struct DependencyOrderTests {
         _ = try settled.visitSuccessors { action, _ in streaming.append(action); return true }
         #expect(streaming == cleared.map(\.action))
         #expect(try settled.successors().map(\.action) == [.press, ._inside_self(.tick)])
-        #expect(try settled._liveInputOutcomes(.press).count == 1)
+        var offered = 0
+        try settled.visitLive(.press, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 1)
     }
 
     @Test("A failing second binding preserves the offered inputs and names the actual process turn")
