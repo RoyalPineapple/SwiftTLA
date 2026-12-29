@@ -1119,6 +1119,10 @@ extension CheckerRun {
                     try machine._checkArrivalEvaluation()
                 }
             }
+            guard !invariantOrder.isEmpty else {
+                invariantTime.finish(started)
+                return []
+            }
             breadcrumbs?.site("the invariants of an arrival")
             if let predecessor { breadcrumbs?.source(predecessor) }
             if Machine.readsCheckingLevel { dependsOnLevel = true }
@@ -1165,6 +1169,7 @@ extension CheckerRun {
         }
 
         func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> [Bool] {
+            guard !goalOrder.isEmpty else { return [] }
             let started = reachabilityTime.start()
             breadcrumbs?.site("the reachability claims of an arrival")
             if let predecessor { breadcrumbs?.source(predecessor) }

@@ -40,6 +40,18 @@ struct ServiceClaimSelectionTests {
         #expect(ready.taken == 0)
     }
 
+    @Test("A temporal-only check never asks the subject to evaluate unselected state claims")
+    func temporalOnly() throws {
+        let machine = ReplyProbe()
+        let report = try checkReport(named: "ReplyProbe", claims: ["steady"],
+                                     failing: [], fairness: nil, maximumStates: 4) { [machine] }
+        #expect(report.claims == ["steady": .held])
+        #expect(machine.bindings.withLock { $0 } == 1)
+        #expect(machine.entries.withLock { $0 } == 1)
+        let queries = machine.stateQueries.withLock { $0 }
+        #expect(queries.isEmpty)
+    }
+
     @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")
     func reportsOnlySelectedTemporalClaims() throws {
         let machine = ReplyProbe()
@@ -54,6 +66,7 @@ struct ServiceClaimSelectionTests {
         #expect(reads == 1)
         let attempts = machine.entries.withLock { $0 }
         #expect(attempts == 1)
+        #expect(machine.stateQueries.withLock { $0.sorted() } == ["goal", "invariant"])
     }
 }
 
@@ -66,6 +79,7 @@ private struct ReplyProbe: ServiceMachine {
 
     let bindings = Locked(0)
     let entries = Locked(0)
+    let stateQueries = Locked([String]())
     let snapshot = 0
 
     static var formalPropertyNames: [Property: String] {
@@ -96,8 +110,14 @@ private struct ReplyProbe: ServiceMachine {
     func satisfiesStateConstraint() throws -> Bool { true }
     func fairnessConditions() throws -> [MachineFairnessCondition<Int, Action>] { [] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { checking.contains(.startsHere) ? [.startsHere] : [] }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+        stateQueries.withLock { $0.append("invariant") }
+        return []
+    }
+    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+        stateQueries.withLock { $0.append("goal") }
+        return checking.contains(.startsHere) ? [.startsHere] : []
+    }
     func actionCandidates() throws -> [Action] { [.answer] }
     func successors() throws -> [(action: Action, machine: Self)] { throw Fault.replayed }
     func formalProjection(of snapshot: Int) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
