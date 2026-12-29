@@ -55,11 +55,12 @@ struct SystemFollowsSchedulingModelTests {
     /// (zero: none).
     private static func answers<Spec: SystemSpecification>(_ system: SystemMachine<Spec>) throws
         -> [(taken: Bool, reply: Int)] {
-        let empty = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
+        let empty = Spec.wires.map { SwiftTLA.Mailbox<TransitionEffectObservation>(capacity: $0.capacity) }
         return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
             let taken = try insideSteps(system, number)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
-            let sent = try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires).queues.map(\.pending.count)
+            let routed = try #require(try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires))
+            let sent = routed.queues.map(\.pending.count)
             try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
             return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
         }
