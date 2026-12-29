@@ -20,7 +20,7 @@ struct NativePropertyIdentityTests {
         let graph = try ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: 2)
         #expect(Set(Model.Property.allCases) == [.Safe, .AtOne, .NeverOne])
         #expect(Model.reachabilityProperties == [.AtOne])
-        let result: ReachabilityOutcome<Model.Snapshot> = try #require(graph.reachabilityResults[.AtOne])
+        let result: ReachabilityOutcome<Model> = try #require(graph.reachabilityResults[.AtOne])
         guard case .reached(let state) = result else {
             Issue.record("Expected the typed reachability witness")
             return

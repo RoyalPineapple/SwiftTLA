@@ -90,7 +90,7 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     typealias Predicate = @Sendable (Snapshot, Snapshot) throws -> Bool
 
     struct Snapshot: Hashable, Sendable {
-        let complete: Generated.Snapshot
+        let complete: Generated
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 

@@ -136,12 +136,13 @@ struct NestedComposableMacroConformanceTests {
         #expect(execution.status == 0, Comment(rawValue: execution.output))
     }
 
-    @Test("generated storage is private to generated declarations")
+    @Test("A client cannot replace the snapshot, advance control, or reach inside the actor")
     func generatedStorageIsPrivate() throws {
         let build = try buildExternalConsumer("InvalidGeneratedStorageAccess")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("'_value' is inaccessible due to 'private' protection level"))
+        #expect(build.output.contains("'snapshot' is a get-only property"))
+        #expect(build.output.contains("'position' is a get-only property"))
         #expect(build.output.contains("'machine' is inaccessible due to 'private' protection level"))
     }
 

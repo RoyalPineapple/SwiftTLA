@@ -82,7 +82,7 @@ struct RetryFairnessTests {
             .init(.quiet, .pulsing), .init(.quiet, .quiet)
         ]
         let alternatingSnapshots = try alternatingKeys.map { try #require(snapshots[$0]) }
-        let alternating = FairLassoWitness<Family.Snapshot, Family.Action?>(
+        let alternating = FairLassoWitness<Family, Family.Action?>(
             prefix: [start.snapshot], cycle: alternatingSnapshots,
             prefixActions: [], cycleActions: [left, right, left, right])
         let cycle = try replay(alternating, from: start) { try $0.successor(for: $1, matching: $2) }
@@ -92,9 +92,9 @@ struct RetryFairnessTests {
 
     private func familyGraph(
         _ graph: ReachabilityGraph<Family>, machine: Family
-    ) throws -> [FamilyState: Family.Snapshot] {
+    ) throws -> [FamilyState: Family] {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        func key(_ snapshot: Family.Snapshot) throws -> FamilyState {
+        func key(_ snapshot: Family) throws -> FamilyState {
             func member(_ id: Int) -> Member {
                 if snapshot.finished.contains(id) { return .done }
                 return snapshot.pulsing.contains(id) ? .pulsing : .quiet
@@ -108,7 +108,7 @@ struct RetryFairnessTests {
             return key
         }
 
-        var snapshots: [FamilyState: Family.Snapshot] = [:]
+        var snapshots: [FamilyState: Family] = [:]
         for snapshot in graph.states {
             let state = try key(snapshot)
             try #require(snapshots.updateValue(snapshot, forKey: state) == nil)
@@ -141,7 +141,7 @@ struct RetryFairnessTests {
 
     @Test("strong completion fairness rejects the same replayable retry cycle that weak fairness permits")
     func intermittentCompletion() throws {
-        var weakWitness: FairLassoWitness<Toggle.Snapshot, Toggle.Action?>?
+        var weakWitness: FairLassoWitness<Toggle, Toggle.Action?>?
         for strong in [0, 1] {
             let configuration = IntermittentRetryFairness.Configuration(strong: strong)
             let run = CheckRequest<Toggle>("intermittentRetry", configuration: configuration,
@@ -187,7 +187,7 @@ struct RetryFairnessTests {
 
     private func toggleGraph(_ graph: ReachabilityGraph<Toggle>, machine: Toggle, finish: Toggle.Action) throws {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        func key(_ snapshot: Toggle.Snapshot) throws -> ToggleState {
+        func key(_ snapshot: Toggle) throws -> ToggleState {
             let position = try machine.formalProjection(of: snapshot).value(for: pc)
             if position == .string("Done") {
                 #expect(snapshot.eligible && snapshot.completed)
