@@ -3,6 +3,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct Notebook {
+    struct Subject: Hashable, Sendable {
+        let edition: Int
+    }
     struct Snapshot: Hashable, Sendable {
         let id: Int
     }

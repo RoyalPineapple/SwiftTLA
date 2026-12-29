@@ -9,8 +9,13 @@ private let receipt = "x"
 /// the author's code returns a report that names what was running and the trace to it.
 @Suite("A model check in a child process returns the full report")
 struct ChildProcessCheckTests {
-    @Test("a nested Snapshot belongs to the model throughout storage and projection")
+    @Test("nested Snapshot and Subject belong to the author throughout storage and projection")
     func nestedRecord() async throws {
+        let selected = Notebook.Subject(edition: 1)
+        let type: Notebook.Type = Notebook._checkerSubject
+        var model = try type.makeMachine()
+        try model.send(.add)
+        #expect(model.seen == [Notebook.Snapshot(id: selected.edition)])
         let report = try await #check(Notebook.self)
         #expect(report.outcome == .held)
         #expect(report.claims == ["valid": .held])
