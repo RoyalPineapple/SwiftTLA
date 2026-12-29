@@ -1450,6 +1450,10 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1591,7 +1595,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("41a242be3243ceb34c62e8059637474db23d0b345c0c206547b8528492ec9327", _build, [])
+        return ("b04aefadd2a4a28ede4b719a672dc27f983a3ea6fac2df40aef571500bbcf010", _build, [])
     }
 
     @_documentation(visibility: internal)

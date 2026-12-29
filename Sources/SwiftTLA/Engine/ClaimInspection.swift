@@ -1216,7 +1216,6 @@ struct ClaimInspection {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
-
         return value
     }
 
@@ -1458,6 +1457,10 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1650,7 +1653,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("3873c381eb88aae03befecb75bbb376f9de7e9f891e0f3966ddb43ab674d241b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("45daec28493577e6abe0b8b127ed525e69b966b5a31591a938cd2a6fac6f68f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1044,7 +1044,6 @@ struct Replay {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
-
         return value
     }
 
@@ -1241,6 +1240,10 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1396,7 +1399,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("912e8c61f43bc9b553079e13d2a2051fb8519c6be7c389704a0bc8229433fd5f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("80d4134586bbfb0b3cf940b8a8d6e756006a44a3db11679d0f54212100e21d38", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

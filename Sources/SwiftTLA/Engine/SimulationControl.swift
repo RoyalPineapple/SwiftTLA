@@ -3024,6 +3024,10 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -3203,7 +3207,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("72444d612f9dedcd03ae618f310335526fee0c9776b0843fa3b5543f08594f11", _build, [])
+        return ("46834f4e4a6aad34e9ae99d3f3756341ae5337f8b1877042799fe085547ce5f3", _build, [])
     }
 
     @_documentation(visibility: internal)

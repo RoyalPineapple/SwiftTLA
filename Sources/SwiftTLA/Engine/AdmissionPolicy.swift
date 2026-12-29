@@ -1780,6 +1780,10 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2003,7 +2007,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("1463947c9607df4218b66cc80937f300aee0b71b0d46fd15f6168eb6ccc288ee", _build, [])
+        return ("0d3ad0248c87eda7c46328bb6c020c82e5ad75ac553aea6ba72906e43cb2b5b5", _build, [])
     }
 
     @_documentation(visibility: internal)

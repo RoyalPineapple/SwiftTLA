@@ -1472,6 +1472,10 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1633,7 +1637,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("917b51ec4a225d2b335966829520f899fe44bdc1381ce888d2ba681d26224930", _build, [])
+        return ("19bea3b11749c8aa0c33ff919e5d39152ea2a049f738f241e43454f6b341ce16", _build, [])
     }
 
     @_documentation(visibility: internal)

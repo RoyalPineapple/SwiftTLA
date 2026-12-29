@@ -2249,6 +2249,10 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2434,7 +2438,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("fed4a9c31383e1ae5e345112b6e6c467d8724c238909a9ffa45a9f663114c6ed", _build, [])
+        return ("8bcf3b5d0b407115471a59a662689a403bb0542e23ce5672c7f1455a2e5c64e6", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2374,6 +2374,10 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2589,7 +2593,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("e3804e5d371330894c932db32c7ff073c06e68f4ab01054bfb254c88002f2125", _build, [])
+        return ("13df8819226197f5f2a0e4d25d9c9a04979973d58c9de5f8c08ab7f0af1bbc5d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1496,6 +1496,10 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1675,7 +1679,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("5dceb0294a20377acdaa7332c4ffec0695864e670b35be724a0e9a871d5d860f", _build, [])
+        return ("43a8424115a3ea327e8d1282d6fca6523e364564d1e03c3b1ffa0dac669fd5f3", _build, [])
     }
 
     @_documentation(visibility: internal)

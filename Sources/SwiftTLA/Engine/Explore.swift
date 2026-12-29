@@ -1830,6 +1830,10 @@ struct Explore {
         }
     }
 
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
     private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
         try out.integer(value)
     }
@@ -3367,7 +3371,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("ee4bed8b47d01d45ee0a698a3c428f80a25b112a67f7674092b7c251e4349c8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("373610de6c6651e83d8eb80b61f467d686545b9094e9d1378c7a3e7a0028e67c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

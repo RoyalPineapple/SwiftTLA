@@ -1668,7 +1668,6 @@ struct TarjanSplitter {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
-
         return value
     }
 
@@ -2027,6 +2026,10 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2294,7 +2297,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("854cc6086fa4a6ae9cb16b08ba62e8c81e19399b48bb7be57c62b2ecdc283b8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9db0735cc15138adc1a0936365bdb702515ae1c9bd0921c23d349f68640e18c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

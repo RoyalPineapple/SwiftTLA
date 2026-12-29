@@ -2300,7 +2300,6 @@ struct PathSearch {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
-
         return value
     }
 
@@ -2824,6 +2823,10 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -3123,7 +3126,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("06c81edc1a95ccb7f10139d47ac022faf7b4a88495a74ab15572d5558cc2b17a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("eb8c8972f34d51051b1870ce6eeee1007090ba44f391177359452865fd9a55ca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

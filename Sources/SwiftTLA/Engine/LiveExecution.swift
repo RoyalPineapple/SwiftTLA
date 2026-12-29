@@ -1609,6 +1609,10 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1754,7 +1758,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f68a6f75087c1aa22f5de028e165e8da5134371b8805574c89db108598cd76a6", _build, [])
+        return ("ce22085cfa88bd55baf40f9d7faf6143adcd3427cebea07ebb5f507fda1df26d", _build, [])
     }
 
     @_documentation(visibility: internal)

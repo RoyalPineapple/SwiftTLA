@@ -2030,6 +2030,10 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2265,7 +2269,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c4f077972f1c72819f0bb0ea414698391a97bcdf413327a7fa9773d3735a4454", _build, [])
+        return ("6ee057e3ec841d81d21fb1732565a383bec5775ba1b2c83dcad4b10758aaa1dc", _build, [])
     }
 
     @_documentation(visibility: internal)

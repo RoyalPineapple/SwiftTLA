@@ -2074,6 +2074,10 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2305,7 +2309,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("17061a1b313b26fe22723a0b4afaa9982824927eadd42bb424b01f9f83fa0e27", _build, [])
+        return ("89103b801b246b5dc7d60fbb473168a3268db047bc8bfb2751319c67c37770e5", _build, [])
     }
 
     @_documentation(visibility: internal)

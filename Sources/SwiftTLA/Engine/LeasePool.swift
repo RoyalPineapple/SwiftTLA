@@ -1304,6 +1304,10 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1512,7 +1516,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("12a0876534b844fce3096abf47381e8f396b931fb013a139acf839528bf29cf7", _build, [])
+        return ("36b92f264058384bab972ed33f015e08e0c9c629c99121e076546dbd0a6f1e5c", _build, [])
     }
 
     @_documentation(visibility: internal)

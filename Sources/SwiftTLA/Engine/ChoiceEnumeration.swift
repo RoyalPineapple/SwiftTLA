@@ -1357,6 +1357,10 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1522,7 +1526,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("6976bdcb7c08627edaa72acc69e09ca7d26faa7057c5f2a0c44c4790f4f185a8", _build, [])
+        return ("38170344a9bb739827eedf7afff4acad9fb13e255d206a20ecb34d2ca1dd956b", _build, [])
     }
 
     @_documentation(visibility: internal)

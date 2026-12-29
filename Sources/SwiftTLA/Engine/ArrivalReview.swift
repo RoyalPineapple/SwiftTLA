@@ -1246,6 +1246,10 @@ struct ArrivalReview {
         }
     }
 
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
     private static let _nativeFormalLiteral0: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
 
     private static let _nativeFormalLiteral1: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("goal"))
@@ -2387,7 +2391,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("0af1b99f369cdf1076115df0a5a22c79f3c8fa457eb21780ba1fc1790151f9fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("1e698dffff915c12a8866edc0da9d34896af9ba19b3ecdc2dd96598880e721b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

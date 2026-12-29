@@ -1612,6 +1612,10 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1769,7 +1773,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("f224fa67058ef892bdbe36215850f46116ca92634a9c902c249cb791b9d7deeb", _build, [])
+        return ("51ff5fee431656555c8b1b5415b646c5212bde7f56c9f50f8daffbbd22f24bd4", _build, [])
     }
 
     @_documentation(visibility: internal)

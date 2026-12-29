@@ -668,6 +668,10 @@ struct ClaimReview {
         }
     }
 
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
     private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
         try out.boolean(value)
     }
@@ -1448,7 +1452,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("597797ac260cbfdfa9116dfac8254df0f5e0991beb676f9ca3645dfe84bfc845", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("d0354263b153f83b7e7b61276b8769c0dab9a525f23083f8b77145a724ca9ffb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

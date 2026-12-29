@@ -966,6 +966,10 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1095,7 +1099,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("d147fb02074be20bd2e4f4c3478c0d3d8474cb5b9c59f325abd17a845ad9586b", _build, [])
+        return ("75e1d70917f60242b09c5433569a48bece378ada44e9c3bb51b7d8d2b114d62f", _build, [])
     }
 
     @_documentation(visibility: internal)

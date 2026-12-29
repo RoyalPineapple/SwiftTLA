@@ -728,6 +728,10 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1516,7 +1520,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("9498cbead30164c5c2dc062e837334ce263a00eb1b633e42cea355dc2aa0a622", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("3e2b2794e8034816df255bc689632265ff972d69d3d0cdf72943d7099716a7c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

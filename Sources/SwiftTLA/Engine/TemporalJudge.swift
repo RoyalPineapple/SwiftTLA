@@ -1647,6 +1647,10 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -3430,7 +3434,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("0284c33fb8e6b58765c706522aa2dbb9d38041f07247cef625913d4fa1431e22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("cd7b2eb7c5720d769946354129a761b7b0bec8d84c34d224c1c5a6f66c1016a7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

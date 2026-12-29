@@ -1893,6 +1893,10 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2074,7 +2078,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("c32dd712ff6f4ae0f12ae6f25af665151833ce34465f05144b433638c7c1d283", _build, [])
+        return ("75e387cb5e909e42487bf32459cde910e894216ffdaaca5b33375ca73c4acfc4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -3179,6 +3179,10 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -3454,7 +3458,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("6662e31e17e1033e91560d0e6f50498ef5ab0dc796b1c7859ac4992ce4712847", _build, [])
+        return ("fe58b526aeff2e76b2f84ccad002c0e5d2f73fe47af51b48c9c6a15547381c69", _build, [])
     }
 
     @_documentation(visibility: internal)

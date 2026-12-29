@@ -1195,6 +1195,10 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1370,7 +1374,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("0d5dd5269a6c74a9d694a98dd3ccb543bf787e3779b02adbb0d368017cbe4291", _build, [])
+        return ("4e348ab34ca87186f521b211d22140698e7006bff5a8312e09bac00e0d4fe8f7", _build, [])
     }
 
     @_documentation(visibility: internal)

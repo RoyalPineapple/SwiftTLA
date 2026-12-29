@@ -1922,6 +1922,10 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2115,7 +2119,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("af30833a27c6e538a386d2dc84cecf076f357711aadd4fb9b564738eb12051f5", _build, [])
+        return ("6f8ab3cc6c75bf09caa9783f81066662dd481e3e948c0e6a918f601cedd32b4f", _build, [])
     }
 
     @_documentation(visibility: internal)

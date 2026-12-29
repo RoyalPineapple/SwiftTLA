@@ -1945,6 +1945,10 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2128,7 +2132,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("87bd6dcf5c1e47c75f258b4ff0e24b0416be90aafc3b41f3db76b7a3ee57e73b", _build, [])
+        return ("6ae5203bb5329d10bfa2c0204fe0dc7025a8618cbc3272a883c1786877a79427", _build, [])
     }
 
     @_documentation(visibility: internal)

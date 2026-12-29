@@ -1950,6 +1950,10 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2123,7 +2127,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("ea9cf50ab941d3713da6fd89a6718162dbdf5d1ece5b887657c84c1d0a0dfa1e", _build, [])
+        return ("50484eae4a5fcf5af93c91afc1829e78fc8172906316d5cc1feaf1268bcc9e3c", _build, [])
     }
 
     @_documentation(visibility: internal)

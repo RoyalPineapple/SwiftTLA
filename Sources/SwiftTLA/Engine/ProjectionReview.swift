@@ -2427,6 +2427,10 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2665,7 +2669,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("742c615d3aa107f206c95682c73d8e07135ceb501e8032d68dc253ff81884c0b", _build, [])
+        return ("9cafdc2b30d911405d9cf95ca3bebd5336275b1e6406cfb133500d31cadb89b0", _build, [])
     }
 
     @_documentation(visibility: internal)

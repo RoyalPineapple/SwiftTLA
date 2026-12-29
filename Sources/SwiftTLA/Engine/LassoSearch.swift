@@ -1211,6 +1211,10 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -2536,7 +2540,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("e64a98526dcc3a174407a4a024b4fe49adeff667cb1d1d0aa41a9b652a308008", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("111200cf4ddca03f3c86e7b82f7955b3714899c37df5561f6cca57512e0e8a81", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

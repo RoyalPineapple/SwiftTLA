@@ -899,7 +899,6 @@ struct GroupJudge {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
-
         return value
     }
 
@@ -1097,6 +1096,10 @@ struct GroupJudge {
     public typealias Effects = OutputRequests.Declaration
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1234,7 +1237,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("bc2b83bb90ff5e067f7293c017c449c2e2eeca99beab3c8caec52633f683de22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("61cdd22d7eecf7deb97e7f37517dfc9b0b01a90469982a0cb77fd8bf97a8274e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -2022,6 +2022,10 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2257,7 +2261,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("05a06ef012dfa0619896547e1025921a6b27e71f206b21a620be0f28e083d45f", _build, [])
+        return ("0329ddd93dc88034605b10c2ef38a011766685cd8c35984abcd0d0ccf1d7ad01", _build, [])
     }
 
     @_documentation(visibility: internal)

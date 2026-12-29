@@ -2492,6 +2492,10 @@ struct Checker {
         }
     }
 
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
     private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
         try out.boolean(value)
     }
@@ -4970,7 +4974,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("33677af1dd5eed1c31352c572ce5e2cccc63ce979f6f989c4a8cd8b085fc17b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("cd115ec1ccffc9f6ee978fd33119e550f228939f6b8da71a2b6958261f8344b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

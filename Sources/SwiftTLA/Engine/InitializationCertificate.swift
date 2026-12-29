@@ -1789,6 +1789,10 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1960,7 +1964,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("afa46d44ec60b4f2108b53a2db3d8a1e59a0c5c2a4abbe7f0108e3c016bbe750", _build, [])
+        return ("ef9779be3910668e85f2ff9094426db3fd89a8ce3f9413ef5f2ef992a26ca130", _build, [])
     }
 
     @_documentation(visibility: internal)

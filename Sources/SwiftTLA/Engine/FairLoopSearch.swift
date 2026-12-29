@@ -719,6 +719,10 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1676,7 +1680,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("6eb8f02b4f4d0407ab1cbafe710e50f5574ae0af2cb446b8f44dc7be79fb381d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("f7c0484e6067c4e091e71290f0e9acc3d450a601f83b00404a2d41a69e86bdfb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1020,6 +1020,10 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1165,7 +1169,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("f9358e036a3215e462487f4f8ab0591035b288e96dab8cf1f1eef7070a9170d8", _build, [])
+        return ("348130a61f40c3bb83da754f12c91bcbd5b7255727306ba530cd9c9b42788da2", _build, [])
     }
 
     @_documentation(visibility: internal)

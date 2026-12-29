@@ -2469,7 +2469,6 @@ struct FairCycleSearch {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
-
         return value
     }
 
@@ -2972,6 +2971,10 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -3309,7 +3312,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("8a2ec7dd893260579f1ca9980a5af228ca140a71afde3b8216bbf974c8a69058", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a8eb2140b149aaaeef6a08249c44b054086db76e99ad02e47c567ba3462ccbaa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

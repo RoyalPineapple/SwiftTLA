@@ -1230,6 +1230,10 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1367,7 +1371,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("182d52148ebc990beb24ebea74545a369df2890434afc82c69b0e8cfb4d003cb", _build, [])
+        return ("7f2b2bfe240011cd04a024fe5e9fce086bd0daf2bd55c66136f9a0623acd4ca5", _build, [])
     }
 
     @_documentation(visibility: internal)

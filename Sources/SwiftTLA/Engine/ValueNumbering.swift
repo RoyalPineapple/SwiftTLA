@@ -2368,6 +2368,10 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -2585,7 +2589,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("e3b65aa0f856c03505f460c7c61549bd9f718aa44db4f2c87655088942dc0512", _build, [])
+        return ("03f4505ca863cc25a1fa5ff7e5a4a2a69cdcdfa415864bf0b3b0417a1696caa2", _build, [])
     }
 
     @_documentation(visibility: internal)

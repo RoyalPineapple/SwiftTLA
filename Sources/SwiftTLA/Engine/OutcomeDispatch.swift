@@ -1325,6 +1325,10 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
     public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
         nil
     }
@@ -1470,7 +1474,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e6855f41f75d23f50d60c5d3c2b44bf13b15e5904caf25f532ae442c8aecdb52", _build, [])
+        return ("c14c4cf50e2febe8b1aaab35f99bb96acc0c6d096c8df0d852039b9966b5a5ae", _build, [])
     }
 
     @_documentation(visibility: internal)
