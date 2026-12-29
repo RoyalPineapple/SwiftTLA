@@ -513,7 +513,19 @@ package struct OrderedSelection {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -562,11 +574,7 @@ package struct OrderedSelection {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1036,7 +1044,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("6f7be5d3a82ed1bf58a330bbcc23889f2627e33fb7d2839302e987b277f14815", _build, [])
+        return ("42cf2165249e764b36b0dbe9f36da4c30581891a11a67b44ffb208cdae88e6d3", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -620,7 +620,21 @@ package struct PublicActionVerdict {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -671,11 +685,7 @@ package struct PublicActionVerdict {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1307,7 +1317,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f9a6647d67d2006c532fcf654f05116056deb0abe2e84c794fa7cd35119f7d9c", _build, [])
+        return ("7488bd99ba33743ccd6026ace6438113b39794e8040cfdfab86cd6f5701983da", _build, [])
     }
 
     @_documentation(visibility: internal)

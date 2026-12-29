@@ -573,7 +573,21 @@ struct Replay {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -624,11 +638,7 @@ struct Replay {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1262,7 +1272,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("aa49bbbb6c11f5b9f1d6ba80d9ce38c108fa1bf75ca6b4559b6cbb919ad12617", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7c3ec4f30fe64853064c864c915a9f541b27869101a20b971fe7e0ed0bd27444", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

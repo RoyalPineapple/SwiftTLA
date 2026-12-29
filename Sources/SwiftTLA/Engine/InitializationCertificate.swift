@@ -1014,7 +1014,19 @@ package struct InitializationCertificate {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1063,11 +1075,7 @@ package struct InitializationCertificate {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1889,7 +1897,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("ef672ec003a84027eee25b5b39c8fac4308e73ca9e6bc4e407b3077074a276b4", _build, [])
+        return ("7acc78c13c0c6b7fb60e77f30dff75a1a15ca335e62ef5ceb716189e058b6cbf", _build, [])
     }
 
     @_documentation(visibility: internal)

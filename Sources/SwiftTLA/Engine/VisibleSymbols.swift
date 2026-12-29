@@ -1287,7 +1287,19 @@ package struct VisibleSymbols {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1336,11 +1348,7 @@ package struct VisibleSymbols {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2234,7 +2242,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("9a990770733f7fd653246104dc0e07f832b90f540c8794a1e32be24d5dcc0de7", _build, [])
+        return ("61615bb19d90e1bdbbb2f1bb8af7c55ffd27dc957db948fa1be6e9e6cea05898", _build, [])
     }
 
     @_documentation(visibility: internal)

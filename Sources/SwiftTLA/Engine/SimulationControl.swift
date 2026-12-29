@@ -1718,7 +1718,21 @@ struct SimulationControl {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1769,11 +1783,7 @@ struct SimulationControl {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -3056,7 +3066,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("4061e4db78b5df1bbbef19b9595379fc675415a554d5f2d6810d2ef23697aa4d", _build, [])
+        return ("81120fbe458ac207c3c09630ccc12db3ac242bec80ca302a120b408bf72515fe", _build, [])
     }
 
     @_documentation(visibility: internal)

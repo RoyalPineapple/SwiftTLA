@@ -621,7 +621,19 @@ package struct LinkedPartition {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -670,11 +682,7 @@ package struct LinkedPartition {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1302,7 +1310,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("98b97eaa6bfdcb20d8c355a417b5524c583ddd80b7ebcde96aa0b1f968d2fd79", _build, [])
+        return ("40cc46752ff10354d10b947e582878887bfc02263505548a854e3eb8f90ec00d", _build, [])
     }
 
     @_documentation(visibility: internal)

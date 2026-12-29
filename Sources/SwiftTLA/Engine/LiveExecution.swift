@@ -881,7 +881,21 @@ package struct LiveExecution {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -932,11 +946,7 @@ package struct LiveExecution {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1603,7 +1613,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("a019b21e6b39d6e0fafc3acf0f50347c1fde4b0fbdd23776ae5a770768da4fa2", _build, [])
+        return ("74bf721acd31b390fc77cafb49e7aa1c678f94199ad82274573c0cd7dd666f30", _build, [])
     }
 
     @_documentation(visibility: internal)

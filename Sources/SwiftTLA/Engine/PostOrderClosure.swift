@@ -1144,7 +1144,19 @@ package struct PostOrderClosure {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1193,11 +1205,7 @@ package struct PostOrderClosure {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2052,7 +2060,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("f1d7fb186fb1fcfbf8e5b640197f84886b8024282d4e1497eaa621cdf9230522", _build, [])
+        return ("bd3717a9d24689a976997b5f6e4609798f60a53a86bf32ca6f7176fdfc5c973a", _build, [])
     }
 
     @_documentation(visibility: internal)

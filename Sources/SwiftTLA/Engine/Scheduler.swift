@@ -791,7 +791,21 @@ struct Scheduler {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -842,11 +856,7 @@ struct Scheduler {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1513,7 +1523,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("c707d96b0eef2c7d15a33fdfafeb8a7ed6b7553df6779af96c1a6686a7119e56", _build, [])
+        return ("d65e6365d07ffdeae6bb21caea9ed5cf5b8b58b46f48a596308626cc68d6c886", _build, [])
     }
 
     @_documentation(visibility: internal)

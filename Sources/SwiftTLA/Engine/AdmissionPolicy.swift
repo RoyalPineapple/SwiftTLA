@@ -1058,7 +1058,19 @@ package struct AdmissionPolicy {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1107,11 +1119,7 @@ package struct AdmissionPolicy {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1929,7 +1937,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("66b473a8c4409daca84cfe04f9c077dedc6b6a620af1f3609f941728d47b1502", _build, [])
+        return ("6040194a8c686efe35837f9960455ba6a91f09e7bd31168442a29d2dfdd7cf59", _build, [])
     }
 
     @_documentation(visibility: internal)

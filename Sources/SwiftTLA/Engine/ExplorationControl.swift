@@ -1280,7 +1280,21 @@ struct ExplorationControl {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1331,11 +1345,7 @@ struct ExplorationControl {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2293,7 +2303,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("12c4355ea881cc497069a4982854abf1be6e510981fb11231b542db682e4f08c", _build, [])
+        return ("0e3862bf4c55c3280cddce647ec39d94aba481ed9b7d18ed5471886ab48edc1e", _build, [])
     }
 
     @_documentation(visibility: internal)

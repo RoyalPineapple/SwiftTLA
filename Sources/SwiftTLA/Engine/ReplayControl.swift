@@ -1101,7 +1101,21 @@ package struct ReplayControl {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1152,11 +1166,7 @@ package struct ReplayControl {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2061,7 +2071,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("52a82db19addc15728448a692788e4993321df9249da9b69ebef01ca361e12db", _build, [])
+        return ("e30667b64ea170965f51d95ba5afe7223969d051ff4995a73ad092d8b0c997b9", _build, [])
     }
 
     @_documentation(visibility: internal)

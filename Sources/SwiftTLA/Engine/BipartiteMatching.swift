@@ -1134,7 +1134,19 @@ struct BipartiteMatching {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1183,11 +1195,7 @@ struct BipartiteMatching {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2057,7 +2065,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("fff8c7b9c921d627b7919ee336985af6a4a8f32bee5edc448e2bc05dbcdb9e47", _build, [])
+        return ("d4da9ae3be7aeab301fba9da51b5f16046b810be2fa13b9e11e21c24123aeb92", _build, [])
     }
 
     @_documentation(visibility: internal)

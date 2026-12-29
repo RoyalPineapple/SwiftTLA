@@ -1186,7 +1186,19 @@ struct TarjanSplitter {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1235,11 +1247,7 @@ struct TarjanSplitter {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2175,7 +2183,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("67cd65e5c85972e1fff77782c6d2e98ddc37729391e800434723110202fb6167", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("90e3f891ace45c24f0734d5da17b42c92e7b6f6dda291a86fd6b8bf6cea143b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

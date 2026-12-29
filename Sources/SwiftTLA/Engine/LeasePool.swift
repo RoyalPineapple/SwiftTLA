@@ -673,7 +673,21 @@ public struct LeasePool {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -724,11 +738,7 @@ public struct LeasePool {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1386,7 +1396,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("91d3e23313c704672f2cfe385eceb86e8dfcd2e59d0db72949201a69bc897cc8", _build, [])
+        return ("85d7c3346d59a0178b6425d4de22efbaaaa87fe463ea44153c4d3e2fd62cd81b", _build, [])
     }
 
     @_documentation(visibility: internal)

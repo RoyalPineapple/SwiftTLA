@@ -1378,7 +1378,19 @@ package struct ShortestTraceSearch {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1427,11 +1439,7 @@ package struct ShortestTraceSearch {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2510,7 +2518,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("54b3b167d7f900a50dd49b97b7b0625bd116caf9eb7d303b57e82c6ef3a48bad", _build, [])
+        return ("c1dc1d52c36db003bd8822451814e81ba3ad1eb1608a4630fd98027196709657", _build, [])
     }
 
     @_documentation(visibility: internal)

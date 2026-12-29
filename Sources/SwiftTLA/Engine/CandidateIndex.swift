@@ -929,7 +929,19 @@ package struct CandidateIndex {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -978,11 +990,7 @@ package struct CandidateIndex {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1686,7 +1694,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b94b3f44c726e432809394f1130b27fa7b97033a935f4dcb69a2037ded233fb6", _build, [])
+        return ("df304362b7aa7632fe4497749d5743aa91306b50d8cffc69dc1132b6da0a057d", _build, [])
     }
 
     @_documentation(visibility: internal)

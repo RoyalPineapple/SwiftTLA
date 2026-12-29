@@ -1333,7 +1333,21 @@ package struct ProjectionReview {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1384,11 +1398,7 @@ package struct ProjectionReview {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2506,7 +2516,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("581061f1e775c369d15a1528bd4945197a35891dfc0ec7d15750141e403264ea", _build, [])
+        return ("834510f00e54338e0044629393ee26b0e5f4febce4d260a25546f610c0b3f028", _build, [])
     }
 
     @_documentation(visibility: internal)

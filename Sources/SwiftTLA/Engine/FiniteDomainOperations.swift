@@ -897,7 +897,21 @@ package struct FiniteDomainOperations {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        guard Self._admits(action, on: self) else {
+            return false
+        }
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -948,11 +962,7 @@ package struct FiniteDomainOperations {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1639,7 +1649,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("34f0f11fb93c50881e8c63b41ce8c69e280aa8dfc1bdebb39f43cdd48a74db7a", _build, [])
+        return ("6129ff2e82d3b8a57ffb185be1147ce718d91900f084cc576aaa116fb3926337", _build, [])
     }
 
     @_documentation(visibility: internal)

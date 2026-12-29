@@ -1386,7 +1386,19 @@ package struct ValueNumbering {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1435,11 +1447,7 @@ package struct ValueNumbering {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2498,7 +2506,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("51e7a4b7858eb2b0b98bc5cf824fee7eed1f0075a34c8a8a99a3e2d9f7385b7f", _build, [])
+        return ("e1de90789dc4b94ad7adfb922d8daef80085470755ce345eeeaed5ede5f1161d", _build, [])
     }
 
     @_documentation(visibility: internal)

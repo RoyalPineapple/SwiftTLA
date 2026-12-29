@@ -803,7 +803,19 @@ package struct ChoiceEnumeration {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -852,11 +864,7 @@ package struct ChoiceEnumeration {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1445,7 +1453,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("d645a4848af584c8112638dacbdb0bff4eb17aa0b3314f968e458e5ffc9c123b", _build, [])
+        return ("36d6a92b971e88bbf5d269506d086cc6b692956ee6468f0b9c15cc4491216e6b", _build, [])
     }
 
     @_documentation(visibility: internal)

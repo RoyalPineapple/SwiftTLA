@@ -1837,7 +1837,19 @@ struct FairCycleSearch {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1886,11 +1898,7 @@ struct FairCycleSearch {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -3174,7 +3182,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("04a324655f607d1a59f3a08cb06c4a2e4b843e66dd3a5aa403bd5ab001a7b9bf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a6ea22c7b72fb912129906ebd1249175ec32cd569a4d9e11089a2e9fe1016991", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

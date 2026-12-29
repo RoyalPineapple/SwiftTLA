@@ -1068,7 +1068,19 @@ package struct DependencyOrder {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -1117,11 +1129,7 @@ package struct DependencyOrder {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -2003,7 +2011,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("5d7333e7315a54ee604e44c7abfad83bd86bea4eba8c94e6c998b9bb28c8a5e5", _build, [])
+        return ("cd6341b829239cf5eccb859c90a7c043a7f0ff3e4fe5bb9101910a3a06679269", _build, [])
     }
 
     @_documentation(visibility: internal)

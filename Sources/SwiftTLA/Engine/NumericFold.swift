@@ -772,7 +772,19 @@ package struct NumericFold {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+
+        return try _hasOutcome(for: action)
+    }
+
+    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+            try _visitOutcomes(for: action) { _, _ in
+                throw _StopSuccessorTraversal()
+            }
+            return false
+        } catch is _StopSuccessorTraversal {
+            return true
+        }
     }
 
     public func actionCandidates() throws -> [Action] {
@@ -821,11 +833,7 @@ package struct NumericFold {
     public func enabledActions() throws -> [Action] {
         var result: [Action] = []
         try Self._visitActionCandidates(model: self) { action in
-            var accepted = false
-            try _visitOutcomes(for: action) { _, _ in
-                accepted = true
-            }
-            if accepted {
+            if try _hasOutcome(for: action) {
                 SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
@@ -1536,7 +1544,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("f0a52033a82d65e442d1d6a58baf29a150506928d2839deda57f563507863ff5", _build, [])
+        return ("09215b7b77c78792083a5cca86822540ae76ba38be040637b9e54b5e90adf20c", _build, [])
     }
 
     @_documentation(visibility: internal)
