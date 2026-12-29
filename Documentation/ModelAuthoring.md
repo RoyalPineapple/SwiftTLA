@@ -557,10 +557,10 @@ An action has no fairness promise until you mark it. Weak fairness concerns
 steps that stay enabled. Strong fairness concerns steps that are enabled
 infinitely often.
 
-Linked models each run on their own actor. Their steps are weakly fair
-across actors: a step that stays possible runs. This rests on the
-executor's fairness, which the runtime assumes and does not check. Strong
-fairness holds only for a step whose chance to run depends on its own
+Linked members take separate turns on the composition’s actor.
+The checker assumes weak fairness for deliveries. A delivery that stays
+enabled eventually runs. Strong fairness holds only for a step whose
+chance to run depends on its own
 model. The last rule below says which steps that excludes.
 
 - The whole model: `@Fair` on the model struct, above `@TLAModel`, makes the

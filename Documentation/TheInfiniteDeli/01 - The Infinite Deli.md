@@ -519,4 +519,4 @@ cd Documentation/TheInfiniteDeli
 ../../scripts/local-validation.sh swiftpm-test checkTheStreet 4 --release
 ```
 
-Replace the test name with `reversePickup` to try the two actors, `lastReuben` to see the stale board sell one Reuben too many, or `lunchHour` to send ten customers into the deli. Scheduling can change the order of events in the live runs.
+Replace the test name with `reversePickup` to try the counter and kitchen, `lastReuben` to see the stale board sell one Reuben too many, or `lunchHour` to send ten customers into the deli. Scheduling can change the order of events in the live runs.

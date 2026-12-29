@@ -38,7 +38,7 @@ let westPhase = machine.phase[.west]  // 0
 
 The same configuration selects the population for a check. The external client
 also checks that an empty population is rejected and that the formal action carries
-the same device as the Swift call. [Compiling device example](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift)
+the same device as the Swift call. [Compiling device example](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/main.swift)
 
 The native checker keeps these devices distinct. Formal symmetry requires an
 explicit declaration or an eligible equality-only key domain. See the

@@ -8,13 +8,11 @@ Did I cut in line?
 
 The cook made your BLT first. You can take as long as you like to come and get it.
 
-## Two actors
+## Two queues
 
-Today the deli has two parts. The counter takes orders, hands out buzzers and hands over bags. The kitchen cooks. The kitchen is a Swift actor of its own, so it has its own state, and no other code can touch that state while it works.
+Today the deli has two parts. The counter takes orders, hands out buzzers and hands over bags. The kitchen cooks. The deli’s actor runs them both, one turn at a time.
 
-That is what Swift promises. The deli and the kitchen never write the same memory at the same time. The compiler checks it for you, and you will never see a data race between the counter and the kitchen.
-
-Swift does not promise anything about the order in which their messages arrive. Actors stop data races, not race conditions. This chapter is about the second kind.
+The counter queues slips for the kitchen. The kitchen queues answers for the counter. Each queue is first in, first out. But the kitchen can start work after the first order or wait until the second order arrives. That timing changes what you get for lunch.
 
 Here is the deli as a drawing. Solid arrows are things you do. Dotted arrows are messages that come back later.
 
@@ -27,7 +25,7 @@ flowchart LR
             Rack[("rack of buzzers<br/>last back, first out")]
             Window[("to-go window<br/>bags, slip stapled on")]
         end
-        subgraph Kitchen["Kitchen (an actor)"]
+        subgraph Kitchen["Kitchen (linked)"]
             Rail[("order rail<br/>oldest first")]
             Grill["grill"]
         end
@@ -52,7 +50,7 @@ Here is a kitchen with a [mistake](Sources/02/PileDeli.swift) in it.
 +        grill = .cooking(slip: rail[rail.count - 1])
 ```
 
-The cook always takes the newest slip on the rail. We [ordered our two sandwiches a hundred times](Sources/02/TryThePile.swift) on real actors, listened for the buzzers, and picked up my grilled cheese before your BLT. Here is [the tally](Reports/02/trials.txt).
+The cook always takes the newest slip on the rail. We [ordered our two sandwiches a hundred times](Sources/02/TryThePile.swift) on the deli’s actor, listened for the buzzers, and picked up my grilled cheese before your BLT. Here is [the tally](Reports/02/trials.txt).
 
 ```text
 Both buzzers before the first call: 74 of 100
@@ -70,7 +68,7 @@ Here is the rule we wanted to test. While the cook is making a sandwich, the sli
 }
 ```
 
-Now give [the checker](Sources/02/VerifyCounterexamples.swift) the model behind those two actors, with the same two choices for lunch. The checker does not wait to get lucky. It tries every order in which the actors can take their turns.
+Now give [the checker](Sources/02/VerifyCounterexamples.swift) the same deli model, with the same two choices for lunch. The checker does not wait to get lucky. It tries every order in which the counter and kitchen can take their turns.
 
 ```swift
 try await #check(PileDeli.self, configuration: .init(menu: [.blt, .grilledCheese]))
@@ -94,7 +92,7 @@ Here are the last two steps of [the trace](Reports/02/number.txt). Watch the sli
 
 We both ordered BLTs. The cook took my slip while yours was still at the front of the rail. If we only checked the filling, we would never catch me cutting in line.
 
-The checker found it in five steps, every time. The actors you ship are made from the same model, so the five steps are five things your app can really do.
+The checker found it in five steps, every time. The app runs the same model, so the five steps are five things your app can really do.
 
 ## The missing minute
 
@@ -112,7 +110,7 @@ Suppose we both have buzzers. Your slip is on the rail. My order is still in the
 1. The kitchen takes my order out of the inbox.
 2. The cook starts on the newer slip, mine.
 
-The two buzzers in our hands tell us nothing about how many slips the cook had to choose from. Each possible order of those steps is an *interleaving*. On real actors, the scheduler picks one. The checker tries them all.
+The two buzzers in our hands tell us nothing about how many slips the cook had to choose from. Each possible order of those steps is an *interleaving*. In a live run the scheduler picks one. The checker tries them all.
 
 ## Three buzzers
 
@@ -146,7 +144,7 @@ struct Deli {
 }
 ```
 
-The [deli](Sources/02/Deli.swift) keeps nothing of its own. It holds the counter and the kitchen. `@Linked` makes the kitchen a separate actor with its own turns, and gives it room for five messages in each direction. `@Owned` puts the counter in the deli's own turn: when you walk up to the counter, you get your answer right there. The counter holds a link to the same kitchen, `@Linked var kitchen: Kitchen`, so it can pass orders back.
+The [deli](Sources/02/Deli.swift) keeps nothing of its own. It holds the counter and the kitchen. `@Linked` gives the kitchen separate turns and room for five messages in each direction. `@Owned` puts the counter in the deli's own turn: when you walk up to the counter, you get your answer right there. The counter holds a link to the same kitchen, `@Linked var kitchen: Kitchen`, so it can pass orders back.
 
 Look behind the counter. The buzzers sit in a stack on the rack. When you hand one back, the cashier puts it on top, and the next customer gets that one. A buzzer is a piece of plastic with a number on it. It knows nothing about sandwiches.
 
@@ -238,7 +236,7 @@ The slip stays on the rail until the cook finishes it, and then the cook takes t
 
 The kitchen never touches a buzzer. It only reads the number off the slip.
 
-The two actors share [`MenuItem` and `Buzzer`](Sources/DeliMenu/Menu.swift). Sharing those types takes a [compiler plugin](Sources/MenuPlugin/Plugin.swift) and a [macro declaration](Sources/02/MenuModel.swift) in the target that uses it. The [example package](Package.swift) wires them together.
+The counter and kitchen share [`MenuItem` and `Buzzer`](Sources/DeliMenu/Menu.swift). Sharing those types takes a [compiler plugin](Sources/MenuPlugin/Plugin.swift) and a [macro declaration](Sources/02/MenuModel.swift) in the target that uses it. The [example package](Package.swift) wires them together.
 
 ## Ready
 
@@ -380,7 +378,7 @@ That is [what Swift threw](Reports/02/refusal.txt). It names the `#when` that fa
 
 Nothing changed. Once your bag is in the window, the same call succeeds. Try it a third time and it fails again, because the window is empty.
 
-Now [run the two actors](Sources/02/Service.swift) through our opening lunch.
+Now [run the deli](Sources/02/Service.swift) through our opening lunch.
 
 ```swift
 try await deli.send(.order(item: .blt))
@@ -393,7 +391,7 @@ let counter = try await deli.model.counter
 try await deli.send(.pickup(number: .one))
 ```
 
-`settle()` waits until the actors have finished the work they can do on their own. We still have to walk up to the counter. [The output handler](Reports/02/reverse.txt) heard this.
+`settle()` waits until the counter and kitchen have done all the work they can do on their own. We still have to walk up to the counter. [The output handler](Reports/02/reverse.txt) heard this.
 
 ```text
 buzzer(number: DeliMenu.Buzzer.one)
@@ -491,7 +489,7 @@ Reached
 
 In the [three-buzzer run](Reports/02/whole.txt), `allBusy reached` gives us a moment when every buzzer is out. `bothReady reached` gives us one where our two bags wait in the window together. Every bag holds what its slip says, no buzzer is on the rack twice, and on every fair run each slip is called and each buzzer comes back.
 
-That is every order in which three customers, a counter and a kitchen can take their turns, for two fillings. No run of real actors could cover that much.
+That is every order in which three customers, a counter and a kitchen can take their turns, for two fillings. A live run picks just one order.
 
 Now put the Reuben and the hot dog back on the menu. Three people can order 64 different combinations of sandwiches. We [tried them all](Reports/02/deli.txt) on the plain machine. Each time we took all three orders, made all three sandwiches and let everyone pick up in reverse order.
 

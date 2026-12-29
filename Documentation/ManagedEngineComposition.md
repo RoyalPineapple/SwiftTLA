@@ -1,6 +1,6 @@
 # Managed composition for the SwiftTLA checker
 
-The checker uses composed engine models for claim evaluation during exhaustive safety checking in [MachineValidation.swift](../Sources/SwiftTLA/Checker/MachineValidation.swift). Directed-call routing and finite level completion have their own bounded engine models. Parallel exploration remains a product goal. A completed level should establish a repeatable shortest safety trace.
+The checker uses composed engine models for claim evaluation during exhaustive safety checking in [CheckerRun.swift](../Sources/SwiftTLA/Checker/CheckerRun.swift). Directed-call routing and finite level completion have their own bounded engine models. Parallel exploration remains a product goal. A completed level should establish a repeatable shortest safety trace.
 
 ## What belongs in the model
 
@@ -149,9 +149,9 @@ When a level is interrupted, keep the proven findings and describe the limit. Do
 
 A future parallel checker could use long-lived Swift tasks with synchronous owned decisions. An actor is useful when work has an independent lifetime or can wait on another participant. Reserve `@Linked` for real message boundaries with a defined capacity and backpressure policy. The model must account for pending messages when deciding completion.
 
-The application runtime already uses [MachineActor and LinkedMemberActor](../Sources/SwiftTLA/Runtime/MachineActor.swift). One shared lock publishes each transition. The runtime keeps a runner by its member path and copy ID, asks other actors to drain after a commit, and counts outstanding drains. Model the protocol for registration, removal, stale wakes, shutdown and settling before changing it. Check two workers, removal followed by reuse of the same ID, an undeliverable message and a failure after a committed output. A refused message can leave a quiet system with a nonempty queue. A zero drain count alone does not establish an empty queue.
+The application runs a composition on one [MachineActor](../Sources/SwiftTLA/Runtime/MachineActor.swift). Its input run commits owned work synchronously. A scheduled task on that same actor runs linked deliveries and the turns they enable. The actor keeps the task until the drain finishes. `settle()` awaits it, but a service request may still be in flight. A receiver can refuse its next message, so quiet does not imply empty queues.
 
-Keep the actor scheduler's own decision rules synchronous so deciding which actor runs does not itself need an actor scheduler. Swift owns locks, task creation and physical storage. SwiftTLA owns who may progress and what has to be true before publication. Test the mapping from each real critical section to its modeled operation.
+Keep scheduling decisions synchronous. Swift handles task creation and physical storage. SwiftTLA models decide which turns can run. Check removal and reuse of the same ID, an undeliverable message and a failure after a committed output.
 
 ## Remaining integration and validation
 

@@ -388,9 +388,10 @@ returns. `session.close()` ends the session; every later send throws
 ## Actor
 
 `Actor` is the library's `MachineActor`, the same type for every model with an
-input. It owns one machine and runs it the way `send(_:)` does: each input as
-one step, then the inside steps the model picks until none can run, as one
-unbroken run. The initializer is `async`: it runs the startup turns of the
+input. It owns the whole composition. An input and the owned turns it enables
+run together. Linked messages can still be queued when `send(_:)` returns.
+Use `try await actor.settle()` to wait for linked work to run to quiet.
+Services may still be in flight. The `async` initializer runs the startup turns of the
 model's process before it returns. Its initializers take the same
 configuration and the same typed initial state as `makeMachine`. A model with
 outputs needs a handler, `{ output, state, inbox in }`, called on the actor

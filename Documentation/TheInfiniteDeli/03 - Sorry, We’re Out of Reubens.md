@@ -34,7 +34,7 @@ private(set) var vanCalled = false
 }
 ```
 
-The van is an actor of its own, and only the kitchen holds it. Nobody tells the van how many stops it has before ours. It serves its other customers, one or two of them, and then it comes to us.
+Only the kitchen holds a link to the van. Nobody tells the van how many stops it has before ours. It serves its other customers, one or two of them, and then it comes to us.
 
 ```swift
 /// The van. Only the kitchen calls it. It has other customers on its route, and it gets to us after one or two of them.
@@ -171,7 +171,7 @@ Each line is safe on its own. The actor protects the kitchen from data races. Bu
 
 ## Ask first
 
-The fix is to stop guessing. The counter asks the kitchen and waits for the answer before it hands you a buzzer. The [kitchen](Sources/03/Deli.swift) checks the walk-in against the slips already on the rail, and takes the portion or 86es it, in one action inside one actor. Nothing can come in between.
+The fix is to stop guessing. The counter asks the kitchen and waits for the answer before it hands you a buzzer. The [kitchen](Sources/03/Deli.swift) checks the walk-in against the slips already on the rail, and takes the portion or 86es it, in one action. Nothing can come in between.
 
 ```swift
 @Action mutating func accept(number: Buzzer, item: MenuItem) throws {
@@ -241,13 +241,13 @@ flowchart LR
             Rack[("rack of buzzers<br/>last back, first out")]
             Window[("to-go window<br/>bags, slip stapled on")]
         end
-        subgraph Kitchen["Kitchen (an actor)"]
+        subgraph Kitchen["Kitchen (linked)"]
             Rail[("order rail<br/>oldest first")]
             Grill["grill"]
             Stock[("walk-in<br/>2 portions of each filling")]
         end
     end
-    subgraph Van["Van (an actor only the kitchen holds)"]
+    subgraph Van["Van (linked to the kitchen)"]
         Route["serves 1 or 2<br/>other customers first"]
     end
 
@@ -300,7 +300,7 @@ sequenceDiagram
     Note over K: every bin back to 2
 ```
 
-Now [run the lunch on the real actors](Sources/03/Service.swift), a hundred times. Two people order Reubens and pick them up, and then I ask for a third. Here is [the tally](Reports/03/service.txt).
+Now [run the lunch on the deli’s actor](Sources/03/Service.swift), a hundred times. Two people order Reubens and pick them up, and then I ask for a third. Here is [the tally](Reports/03/service.txt).
 
 ```text
 Third Reuben: 86ed 92 times, van got there first 8 times

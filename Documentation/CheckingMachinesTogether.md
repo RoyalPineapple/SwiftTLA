@@ -86,7 +86,7 @@ is a choice of the step. An own action may not call another own action.
 The model takes an input only when it is quiet: when none of its own inside
 steps can run. Its actor runs each input to quiet before it takes the next, so
 the check does the same. Two kinds of inside step do not count: the steps a
-linked member's actor takes, and the delivery of a linked member's output to
+linked member takes, and the delivery of a linked member's output to
 the `@Outputs` method, because a linked member can send one at any time.
 
 ## Outputs: one @Outputs method for each member
@@ -424,7 +424,7 @@ Name the door in both `@Outputs(of: \Self.$lights)` and
 `#check(LinkedHub.self, copies: [\.$lights: 2])`. The handler takes
 `from id: MemberID<HubLight>`, just as it does for owned copies.
 
-Each copy has its own actor, inbox and outbox. The capacity applies to
+Each copy has its own inbox and outbox. The capacity applies to
 each queue separately. Removing a copy discards its pending inputs and
 outputs. A parent can track the replies it receives for each id. In
 `pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
@@ -435,8 +435,8 @@ identify the copy whose queue holds the message.
 Each live copy starts its own `@Process` when you add it. Each turn belongs
 to that id. For an owned copy, the parent takes enabled turns before its
 next input and handles outputs in the turn that produced them. For a linked
-copy, the copy's actor takes its turns. The parent can take another input
-before the reply arrives. Removing the copy ends its process.
+copy, the composition’s actor schedules separate turns. The parent can take
+another input before the reply arrives. Removing the copy ends its process.
 
 ## Checking the outer model
 
@@ -552,7 +552,7 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 
 - A linked member's capacity comes from a literal, not from a configuration
   field.
-- Copies with temporal claims and copies that hold members of their own.
+- Copies with temporal claims.
 - TLA+ export of copies of a member with helpers.
 - The TLA+ export of a member made with values, a member's temporal claim about
   steps (`.alwaysStep`), or `#anyOf` in a linked member or a dictionary of copies.
