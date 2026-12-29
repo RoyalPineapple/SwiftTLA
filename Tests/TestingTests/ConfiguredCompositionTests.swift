@@ -141,10 +141,9 @@ struct ConfiguredCompositionTests {
                 let model = try machine._systemModel()
                 #expect(model.limit == 1 && model.withinLimit)
             }
-            // The writer is a chain of eight phases. An input waits while the process can run: at the
-            // start, after the first return and after the second. In the other five phases either id can
-            // be added. After the first send each phase has no lamp or one of two.
-            #expect(size == (1 + 7 * 3, 1 + 6 * 3 + 5 * 2))
+            // Either lamp can be paired at all eight writer phases. Each
+            // writer step preserves the unpaired state or the chosen lamp.
+            #expect(size == (8 * 3, 7 * 3 + 8 * 2))
         }
     }
 
