@@ -337,7 +337,6 @@ private enum Polling: SystemSpecification {
     static var _ownerTurnCount: Int { 2 }
     static var name: String { "Polling" }
     static var members: [SystemMember<Self>] { [] }
-    static var _outputSites: [SystemOutputSite<Self>] { [] }
     // This counted owner exposes poll site numbers directly. It has no member action table.
     static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
     static func _boundCall(_ action: Action) -> FormalActionCall? {
@@ -377,7 +376,6 @@ private enum LinkedPolling: SystemSpecification {
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
     static var _links: [SystemLink] { [] }
-    static var _outputSites: [SystemOutputSite<Self>] { [] }
     static func _insideAction(_ action: Int) -> (Int, any Hashable & Sendable)? { (0, action) }
     static var wires: [SystemWire<Self>] { [] }
     static func _sends(_: Int) -> LinkSlots { .none }

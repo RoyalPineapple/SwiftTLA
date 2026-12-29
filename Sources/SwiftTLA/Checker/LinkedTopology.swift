@@ -66,25 +66,25 @@ public struct SystemLink: Equatable, Sendable {
 }
 
 extension SystemMachine {
-    /// Compare the actual boxes, wires and handler sites against the declaration ledger.
+    /// Compare the actual boxes, wires and bound handlers against the declaration ledger.
     /// A shared inbox occurs once even if multiple handlers write to it.
     static func validateRoutes(_ routes: [SystemLink]) throws {
         let members = Spec.members
         let roles = members.filter(\.isLinked).map(\.role)
+        let declared = Spec.wires
         guard routes == Spec._links, roles == routes.map(\.role), Set(roles).count == roles.count,
-              Spec.wires.count == routes.reduce(0, { $0 + ($1.receives ? 1 : 0) + ($1.handler == nil && !$1.returns ? 0 : 1) })
+              declared.count == routes.reduce(0, { $0 + ($1.receives ? 1 : 0) + ($1.handler == nil && !$1.returns ? 0 : 1) })
         else { throw LinkedPlanError.invalid }
         for route in routes {
             guard let index = members.firstIndex(where: { $0.role == route.role }) else { throw LinkedPlanError.invalid }
-            let wires = Spec.wires.filter { $0.linkedMember == index }
+            let wires = declared.filter { $0.linkedMember == index }
             let inputs = wires.filter { $0.carried != nil }
             let replies = wires.filter { $0.carried == nil }
             guard wires.allSatisfy({ $0.capacity == route.capacity }),
                   inputs.count == (route.receives ? 1 : 0),
                   inputs.allSatisfy({ $0.sender == members.count && $0.carried == LinkedDoorSend.effectName(route.role) }),
                   replies.count == (route.handler == nil && !route.returns ? 0 : 1),
-                  replies.allSatisfy({ $0.sender == index && $0.dropped == route.dropped }),
-                  Spec._outputSites.filter({ $0.sender == index }).map(\.method) == (route.handler.map({ [$0] }) ?? [])
+                  replies.allSatisfy({ $0.sender == index && $0.dropped == route.dropped && $0.handlerName == route.handler })
             else { throw LinkedPlanError.invalid }
         }
     }

@@ -54,8 +54,6 @@ package enum GeneratedSwiftDigest {
            let type = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
             return type.value.trimmedDescription == "SwiftTLA.AuthoredBranchLocation"
         }
-        guard let argument = node.as(LabeledExprSyntax.self), argument.label?.text == "location",
-              let call = node.parent?.parent?.as(FunctionCallExprSyntax.self) else { return false }
-        return call.calledExpression.trimmedDescription == "SwiftTLA.SystemOutputSite"
+        return false
     }
 }

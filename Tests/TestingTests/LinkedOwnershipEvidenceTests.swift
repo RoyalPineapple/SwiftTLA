@@ -11,6 +11,7 @@ struct LinkedOwnershipEvidenceTests {
         let declared = SystemLink(role: "inventory", producers: ["checkout.fromCheckout", "warehouse.fromWarehouse"],
                                   receives: true, handler: "dispatch", dropped: [], capacity: 2, operations: ["reserve", "remove"])
         #expect(actual == [declared])
+        #expect(SharedStock._SwiftTLASystem.wires.compactMap(\.handlerName) == ["dispatch"])
         try Machine.validateRoutes([declared])
         var missing = declared
         missing.producers.removeLast()

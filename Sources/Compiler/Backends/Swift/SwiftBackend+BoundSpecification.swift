@@ -65,7 +65,6 @@ extension SwiftBackend {
                         throw SwiftTLA.SystemMachineError.memberMismatch
                     }
                     public static var wires: [SwiftTLA.SystemWire<Self>] { [] }
-                    public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [] }
                     public static var handlers: [SwiftTLA.SystemHandler<Self>] { [] }
                     public static var passthroughs: [SwiftTLA.SystemPassthrough<Self>] { [] }
                     public static var queueOverfill: Property? { nil }

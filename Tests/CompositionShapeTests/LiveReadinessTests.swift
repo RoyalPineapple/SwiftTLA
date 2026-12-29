@@ -265,7 +265,6 @@ extension AliasedSites {
         }
     }
     static var _links: [SystemLink] { [] }
-    static var _outputSites: [SystemOutputSite<Self>] { [] }
     static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
     static var wires: [SystemWire<Self>] { [] }
     static var handlers: [SystemHandler<Self>] { [] }

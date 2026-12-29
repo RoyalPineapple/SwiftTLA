@@ -997,12 +997,6 @@ extension SwiftBackend {
                 property: Property.\(role))
             """
         }
-        let outputSites = try system.handlers.map { handler in
-            """
-            SwiftTLA.SystemOutputSite(from: \(try position(handler.memberHandle)),
-                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"))
-            """
-        }
         let actionConstraints = system.actionConstraints.map { constraint in
             let method = constraint.check.name.unescapedSwift
             let label = constraint.check.name.tla ?? method
@@ -1241,7 +1235,6 @@ extension SwiftBackend {
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, links: links, layout: layout)))]
             }
-            public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 
             \(table("wires", "[SwiftTLA.SystemWire<\(specification)>]", "\(wireArray)"))
             \(table("handlers", "[SwiftTLA.SystemHandler<\(specification)>]", "[\(list(handlers))]"))

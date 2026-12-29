@@ -304,7 +304,6 @@ public protocol SystemSpecification: Sendable {
     /// An empty family has a site but no binding.
     static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { get }
     static var _links: [SystemLink] { get }
-    static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
     /// Counts in checked port order. Port zero belongs to the enclosing holder.
@@ -1770,6 +1769,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let sender: Int
     /// The effect the wire carries, or `nil` for the wire to an `@Outputs` method, which carries every output.
     let carried: String?
+    /// A typed output handler, absent on requests and reply-only wires.
+    private(set) var handlerName: String?
     /// The effect's name, or `outputs` for the wire to an `@Outputs` method: the name of the wire's step and queue.
     var effect: String { carried ?? Self.outputsName }
     static var outputsName: String { "outputs" }
@@ -1926,6 +1927,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         outputs: @escaping @Sendable (Sender, Int) throws -> Int
     ) where Sender.SystemModel == M {
         self.sender = sender
+        handlerName = method
         (make, transfer, label) = Self.publications(of: receiver, reply: reply)
         turnOutputs = { instance, number in
             guard let machine = instance as? Sender else { throw SystemMachineError.memberMismatch }
