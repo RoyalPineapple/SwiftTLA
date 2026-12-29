@@ -1067,11 +1067,12 @@ extension SwiftBackend {
         let configured = !system.configuration.isEmpty
         let reads = boxes.enumerated().map { slot, member in
             let many = copies.contains(member.handle)
-            let read = many ? (linkedHandles.contains(member.handle) ? "_linkedCopies" : "copies") : "model"
-            var value = "try _models.\(read)(\(slot), as: \(member.machine).self)"
+            let value: String
             if linkedHandles.contains(member.handle) {
-                let storage = many ? "LinkedCopies" : "LinkedDoor"
-                value = "SwiftTLA.\(storage)(\(value), role: \(String(reflecting: member.handle)))"
+                let read = many ? "_doors" : "_door"
+                value = "try _models.\(read)(\(slot), of: \(system.members[slot].typeName).self, role: \(String(reflecting: member.handle)))"
+            } else {
+                value = "try _models.\(many ? "copies" : "model")(\(slot), as: \(member.machine).self)"
             }
             return "_system.\(name(storage(member.handle))) = \(value)"
         }

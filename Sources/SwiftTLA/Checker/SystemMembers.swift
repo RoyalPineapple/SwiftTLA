@@ -895,12 +895,31 @@ public struct SystemModels: Sendable {
         return model
     }
 
-    /// Only the system loader can turn a linked door back into member storage.
+    @_documentation(visibility: internal)
+    public func _door<Member: SystemMemberModel & Sendable>(
+        _ index: Int, of _: Member.Type, role: String
+    ) throws -> LinkedDoor<Member> {
+        try _project(index, as: Member.Subject.self) { LinkedDoor(bound: $0, role: role) }
+    }
+
+    @_documentation(visibility: internal)
+    public func _doors<Member: SystemMemberModel & Sendable>(
+        _ index: Int, of _: Member.Type, role: String
+    ) throws -> LinkedCopies<Member> {
+        let bound = try mapCopies(index, as: Member.Subject.self) { _, subject in subject }
+        return LinkedCopies(bound: bound, role: role)
+    }
+
+    /// Reading a door never reconstructs an installed receiver.
     @_documentation(visibility: internal)
     public func stored<Member: SystemMemberModel & Sendable>(
         _ index: Int, as machine: Member.Subject.Type, _ door: LinkedDoor<Member>
     ) throws -> SystemMemberState {
-        try stored(index, as: machine, door.member)
+        switch door.binding {
+        case .bound(let subject): return SystemMemberState(subject)
+        case .fresh(let member): return try stored(index, as: machine, member)
+        case .required: throw SystemMachineError.memberMismatch
+        }
     }
 
     /// The box at `index`, whose machine is `Machine`, at the state that `model` holds.
@@ -950,12 +969,24 @@ extension SystemModels {
         return models
     }
 
-    /// The dictionary member at `index` at the state that `models` holds: each copy stored back into its machine, and a
-    /// copy that was not there before into a machine of the model's first start.
-    public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
-        _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>, bindings: [SystemLinkReference] = []
-    ) throws -> SystemMemberState {
-        try storedCopies(index, as: type, doors.models, replacing: doors.removed, bindings: bindings)
+    /// A surviving door keeps the same subject. Only insertions require
+    /// installing a receiver, including a replacement under a reused id.
+    public func storedCopies<Member: SystemMemberModel & Sendable>(
+        _ index: Int, as type: Member.Subject.Type, _ doors: LinkedCopies<Member>, bindings: [SystemLinkReference] = []
+    ) throws -> SystemMemberState where Member.Subject: UnconfiguredSystemMemberMachine {
+        var retained: [SystemMemberCopy] = []
+        var new: [MemberID<Member>: Member] = [:]
+        for (id, door) in doors.doors {
+            switch door.binding {
+            case .bound(let subject): retained.append(SystemMemberCopy(number: id.number, machine: subject))
+            case .fresh(let member): new[id] = member
+            case .required: throw SystemMachineError.memberMismatch
+            }
+        }
+        if !new.isEmpty {
+            retained += try storedCopies(index, as: type, new, replacing: doors.removed, bindings: bindings).copies
+        }
+        return SystemMemberState(copies: retained)
     }
 
     /// A copy whose id is in `replacing` was removed in this step, so the copy under that id now is a new one.

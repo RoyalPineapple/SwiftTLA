@@ -3,15 +3,34 @@
 /// Send an action to an independent member. Replies arrive through the parent's output handler.
 @dynamicMemberLookup
 public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
-    private let instance: Member?
+    /// Only a new door carries an unbound value. Once installed, the
+    /// subject owns the entire receiver, including its child mailboxes.
+    enum Binding: Sendable {
+        case required
+        case fresh(Member)
+        case bound(Member.Subject)
+    }
+    let binding: Binding
+
+    init(bound subject: Member.Subject, role: String) {
+        binding = .bound(subject)
+        self.role = role
+    }
+
     var member: Member {
-        guard let instance else { preconditionFailure("A required link has no local state") }
-        return instance
+        switch binding {
+        case .required: preconditionFailure("A required link has no local state")
+        case .fresh(let member): return member
+        case .bound(let subject):
+            do { return try subject._systemModelForStep() } catch {
+                preconditionFailure("The installed receiver lost its state: \(error)")
+            }
+        }
     }
 
     @_documentation(visibility: internal)
     public init(_requiring role: String) {
-        instance = nil
+        binding = .required
         self.role = role
     }
     private(set) var role: String
@@ -20,13 +39,9 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     private var callerCopy: Int?
     var copyNumber: Int?
 
-    /// The member as it starts: the composer builds the member's own state from it.
-    @_documentation(visibility: internal)
-    public var _start: Member { member }
-
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String) {
-        instance = member
+        binding = .fresh(member)
         self.role = role
     }
 
@@ -93,43 +108,43 @@ enum LinkedDoorSend {
 
 /// A linked dictionary exposes membership and addressed doors.
 public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
-    var models: [MemberID<Member>: Member]
-    let role: String
+    private(set) var doors: [MemberID<Member>: LinkedDoor<Member>]
+    private(set) var role: String
     /// The ids this step removed. A copy inserted again under one of them starts fresh.
     private(set) var removed: Set<MemberID<Member>> = []
 
     @_documentation(visibility: internal)
     public init(_ models: [MemberID<Member>: Member], role: String) {
-        self.models = models
+        doors = models.mapValues { LinkedDoor($0, role: role) }
+        self.role = role
+    }
+
+    init(bound: [MemberID<Member>: Member.Subject], role: String) {
+        doors = bound.mapValues { LinkedDoor(bound: $0, role: role) }
         self.role = role
     }
 
     @_documentation(visibility: internal)
     public func _assigned(to role: String) -> Self {
-        var copies = Self(models, role: role)
-        copies.removed = removed
+        var copies = self
+        copies.role = role
         return copies
     }
 
     public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {
-        guard let member = models[id] else { return nil }
-        var door = LinkedDoor(member, role: role)
+        guard var door = doors[id]?._assigned(to: role) else { return nil }
         door.copyNumber = id.number
         return door
     }
 
-    /// The copies as inserted, by id: the composer and the runtime start each copy from its value here.
-    @_documentation(visibility: internal)
-    public var _held: [MemberID<Member>: Member] { models }
-
     /// An existing copy keeps its state and messages.
     public mutating func insert(_ member: Member, forKey id: MemberID<Member>) {
-        if models[id] == nil { models[id] = member }
+        if doors[id] == nil { doors[id] = LinkedDoor(member, role: role) }
     }
 
     /// Removing a copy retires its outstanding calls, and a copy inserted again starts fresh (GateCore's `CopyLifetime`).
     public mutating func removeValue(forKey id: MemberID<Member>) {
-        guard models.removeValue(forKey: id) != nil else { return }
+        guard doors.removeValue(forKey: id) != nil else { return }
         removed.insert(id)
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
