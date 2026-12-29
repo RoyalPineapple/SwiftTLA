@@ -23,7 +23,7 @@ private struct FairVisit: StateMachine {
     func satisfiesStateConstraint() throws -> Bool { snapshot != 2 }
 
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-        promisesOutside ? [("outside", false, { $0 == 4 }, nil)] : []
+        promisesOutside ? [("outside", false, { @Sendable in $0 == 4 }, nil)] : []
     }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         checking.contains(.reachesOne) ? [.reachesOne: .eventually { _, after in after == 1 }] : [:]
