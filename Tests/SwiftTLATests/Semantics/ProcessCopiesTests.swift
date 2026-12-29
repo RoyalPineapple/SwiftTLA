@@ -112,3 +112,34 @@ extension ProcessCopiesTests {
         #expect(peer.transitions.values.reduce(0) { $0 + $1.count } == 100)
     }
 }
+
+extension ProcessCopiesTests {
+    @Test("An actor preserves a disabled sibling's age and forgets the departed lifetime of a recycled key")
+    func strongSiblingAcrossSends() async throws {
+        let actor = try await ScheduledShift.Interleaving.Actor()
+        let early = MemberID<ScheduledWorker>()
+        let left = MemberID<ScheduledWorker>()
+        let right = MemberID<ScheduledWorker>()
+        try await actor.send(.hire(id: left))
+        try await actor.send(.hire(id: right))
+        try await actor.send(.solo(id: left))
+        let first = try await actor.model
+        #expect(first.reports == [true])
+
+        // Right was disabled when left ran. An earlier key changes both physical positions.
+        try await actor.send(.hire(id: early))
+        try await actor.send(.race(left: left, right: right))
+        let race = try await actor.model
+        #expect(race.reports == [false, true])
+
+        // Right is now older than left. A genuine departure forfeits that place.
+        try await actor.send(.end(id: right))
+        try await actor.send(.hire(id: right))
+        try await actor.send(.race(left: left, right: right))
+        let recycled = try await actor.model
+        #expect(recycled.reports == [true, false])
+        try await actor.send(.race(left: early, right: left))
+        let continuing = try await actor.model
+        #expect(continuing.reports == [true, false])
+    }
+}
