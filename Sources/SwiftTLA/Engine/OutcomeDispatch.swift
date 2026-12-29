@@ -506,10 +506,7 @@ package struct OutcomeDispatch {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.observations, OutcomeDispatch._nativeFormalVisit4)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.outcome, OutcomeDispatch._nativeFormalVisit8)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.phase, OutcomeDispatch._nativeFormalVisit12)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.successes, OutcomeDispatch._nativeFormalVisit13)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1485,7 +1482,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("2db93fdeaed119238f9ff3ac74400e6e1a0727484e88958c36daf1064dc71913", _build, [])
+        return ("a2210682375aad5a925516ff34b260b7ccc6f0db30ddd4cb81c6a05bf9fb4505", _build, [])
     }
 
     @_documentation(visibility: internal)

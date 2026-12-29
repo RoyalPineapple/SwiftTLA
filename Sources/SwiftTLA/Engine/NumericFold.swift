@@ -539,12 +539,7 @@ package struct NumericFold {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.accumulated, NumericFold._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.negative, NumericFold._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.nonnegative, NumericFold._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.overflow, NumericFold._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot._value_pc_5, NumericFold._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.total, NumericFold._nativeFormalVisit1)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -556,7 +551,7 @@ package struct NumericFold {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.negative, right.negative, NumericFold._nativeFormalVisit2)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.nonnegative, right.nonnegative, NumericFold._nativeFormalVisit2)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overflow, right.overflow, NumericFold._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), NumericFold._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left._value_pc_5, right._value_pc_5, NumericFold._nativeFormalVisit7)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.total, right.total, NumericFold._nativeFormalVisit1)
         try visitor.setting(left.`operands`, right.`operands`)
         try visitor.setting(left.`minimum`, right.`minimum`)
@@ -1620,7 +1615,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("9ff7d23f4a2dc0ddfa42def7d70bfeaf66636dd017585c5b84de1a87c36668ea", _build, [])
+        return ("6031f21f351f5cd8e36d6055bbcdb91b6fa35b881cd458d81725d1c56979773d", _build, [])
     }
 
     @_documentation(visibility: internal)

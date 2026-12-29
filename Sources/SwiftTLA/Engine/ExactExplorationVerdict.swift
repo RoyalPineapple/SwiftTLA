@@ -458,9 +458,7 @@ package struct ExactExplorationVerdict {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.applies, ExactExplorationVerdict._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.finished, ExactExplorationVerdict._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.limit, ExactExplorationVerdict._nativeFormalVisit13)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1355,7 +1353,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ee7923f2be01d3f779c6ccefaa74e69c5047cfd109552ab4840d580b6ebf9d72", _build, [])
+        return ("d5adb254d67802d9c4736386c57d8db20269c01ec283da1e5044cc304f62b5e7", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -827,27 +827,7 @@ struct TarjanSplitter {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.asked, TarjanSplitter._nativeFormalVisit4)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.base, TarjanSplitter._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.graph, TarjanSplitter._nativeFormalVisit8)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.groups, TarjanSplitter._nativeFormalVisit10)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.height, TarjanSplitter._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.index, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.lowlink, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.next, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.nodes, TarjanSplitter._nativeFormalVisit9)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.order, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.path, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), snapshot._value_pc_16, TarjanSplitter._nativeFormalVisit17)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.reached, TarjanSplitter._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot._value__swiftTLA_effects_15) {
-            try $1.projected(.tuple(try $0.map {
-                        try $0.formalValue
-                    }))
-        }
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.slot, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.stack, TarjanSplitter._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.tried, TarjanSplitter._nativeFormalVisit5)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_15)
         return true
     }
 
@@ -866,9 +846,9 @@ struct TarjanSplitter {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.nodes, right.nodes, TarjanSplitter._nativeFormalVisit9)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.order, right.order, TarjanSplitter._nativeFormalVisit7)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.path, right.path, TarjanSplitter._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), TarjanSplitter._nativeFormalVisit17)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), left._value_pc_16, right._value_pc_16, TarjanSplitter._nativeFormalVisit17)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.reached, right.reached, TarjanSplitter._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), visitor.arrivals ?? SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -2361,7 +2341,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("c5387fc52e513eb5e08c6478203283764b7185834ee520381d3ecb441f68f139", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("070499a5ee9756afd4be22b20359ceb461e409bf5ead66d01674ed414a16ebc3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

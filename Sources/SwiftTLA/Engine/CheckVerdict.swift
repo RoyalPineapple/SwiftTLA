@@ -949,19 +949,7 @@ package struct CheckVerdict {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.firstUndetermined, CheckVerdict._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.firstViolation, CheckVerdict._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.lastClaim, CheckVerdict._nativeFormalVisit12)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.lastExpectation, CheckVerdict._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.lastExplicit, CheckVerdict._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.lastObservation, CheckVerdict._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.lastWasGoal, CheckVerdict._nativeFormalVisit15)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.mismatches, CheckVerdict._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.recorded, CheckVerdict._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.report, CheckVerdict._nativeFormalVisit21)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.selectedRequirements, CheckVerdict._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.summary, CheckVerdict._nativeFormalVisit25)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.unknown, CheckVerdict._nativeFormalVisit6)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -2272,7 +2260,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("954e1d5bab8042144dc907ad839a67770f0984821ff3d77baa7b563e1e578a2b", _build, [])
+        return ("9bb59c90bc7071ff2bf7fb5faa983b27a82b02d6b99427a7a5beaf1a8e56353a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1004,20 +1004,7 @@ package struct ShortestTraceSearch {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.admitted, ShortestTraceSearch._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.candidate, ShortestTraceSearch._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.current, ShortestTraceSearch._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.edge, ShortestTraceSearch._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.found, ShortestTraceSearch._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.head, ShortestTraceSearch._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.level, ShortestTraceSearch._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.parent, ShortestTraceSearch._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.parentEdge, ShortestTraceSearch._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot._value_pc_13, ShortestTraceSearch._nativeFormalVisit10)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.queue, ShortestTraceSearch._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.trace, ShortestTraceSearch._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.traceEdges, ShortestTraceSearch._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.walker, ShortestTraceSearch._nativeFormalVisit1)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1034,7 +1021,7 @@ package struct ShortestTraceSearch {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.level, right.level, ShortestTraceSearch._nativeFormalVisit3)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.parent, right.parent, ShortestTraceSearch._nativeFormalVisit3)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.parentEdge, right.parentEdge, ShortestTraceSearch._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), ShortestTraceSearch._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left._value_pc_13, right._value_pc_13, ShortestTraceSearch._nativeFormalVisit10)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.queue, right.queue, ShortestTraceSearch._nativeFormalVisit3)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.trace, right.trace, ShortestTraceSearch._nativeFormalVisit3)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.traceEdges, right.traceEdges, ShortestTraceSearch._nativeFormalVisit3)
@@ -2640,7 +2627,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("ab2509d13bd9574d724c5d02ce61dc2094466c38072bdec04c8ce5c7d1a06fc4", _build, [])
+        return ("1f59dbacbee4c80ac22fc6362cb40e1c86cd77a79c025829406634d781b9ad05", _build, [])
     }
 
     @_documentation(visibility: internal)

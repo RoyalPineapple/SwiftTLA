@@ -872,15 +872,7 @@ package struct AdmissionPolicy {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.afterIdentity, AdmissionPolicy._nativeFormalVisit9)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.beforeIdentity, AdmissionPolicy._nativeFormalVisit13)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.checkInitial, AdmissionPolicy._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.claims, AdmissionPolicy._nativeFormalVisit19)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.finding, AdmissionPolicy._nativeFormalVisit22)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.fingerprint, AdmissionPolicy._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.finished, AdmissionPolicy._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.sampled, AdmissionPolicy._nativeFormalVisit23)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.viewFirst, AdmissionPolicy._nativeFormalVisit14)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -2006,7 +1998,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("91234bd04efdbe679678160ff632f58193f84ec9786b1cfb3b834897eb06e7f3", _build, [])
+        return ("7cda4978e1c091b02409b60e2a8e35d4daa753d23b04372a1e963b3896055deb", _build, [])
     }
 
     @_documentation(visibility: internal)

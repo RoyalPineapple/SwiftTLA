@@ -426,9 +426,7 @@ public struct LeasePool {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.closed, LeasePool._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.pending, LeasePool._nativeFormalVisit10)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.retired, LeasePool._nativeFormalVisit11)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1493,7 +1491,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("84947e59b64a5092c2a050f5c141151a578e0c7807b95c853864d0b38684fc80", _build, [])
+        return ("a8999f35deffa69fcf2a14fec9d82162aa5fe1070526b0bef888790ec9a59215", _build, [])
     }
 
     @_documentation(visibility: internal)

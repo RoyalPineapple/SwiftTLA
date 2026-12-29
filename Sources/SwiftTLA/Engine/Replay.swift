@@ -405,14 +405,7 @@ struct Replay {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.replaying, Replay._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot._value__swiftTLA_effects_3) {
-            try $1.projected(.tuple(try $0.map {
-                        try $0.formalValue
-                    }))
-        }
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.step, Replay._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.trace, Replay._nativeFormalVisit6)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_3)
         return true
     }
 
@@ -421,7 +414,7 @@ struct Replay {
         _ left: Replay, _ right: Replay, into visitor: inout Visitor
     ) throws {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.replaying, right.replaying, Replay._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), visitor.arrivals ?? SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -1402,7 +1395,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("14546345effa5ead5728632e4d508ebf516d89bdb7b603cc3ca8086c6bfe8148", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1abe58af37154557d88baf9cb3530f6a8efa5f484d58cdd5973317de5a83f6d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

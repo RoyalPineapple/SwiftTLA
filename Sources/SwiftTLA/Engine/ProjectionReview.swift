@@ -1016,18 +1016,7 @@ package struct ProjectionReview {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.approvedConditions, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.approvedEdges, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.approvedProbes, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.behaviorAnswer, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.condition, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.edge, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.initial, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.phase, ProjectionReview._nativeFormalVisit13)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.rejectedCondition, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.rejectedEdge, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.source, ProjectionReview._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.verdict, ProjectionReview._nativeFormalVisit24)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -2668,7 +2657,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("a6d1f86a66b0c9b1cb1bd687879446fc407308ebd17b48b2de77961f4c14a8e1", _build, [])
+        return ("081445b98a1d4cdcb588e7fc81a9e1ee9573b966ccbba2cb1ee2bf1fe5d03efa", _build, [])
     }
 
     @_documentation(visibility: internal)

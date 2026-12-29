@@ -585,14 +585,7 @@ package struct ChoiceEnumeration {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.ended, ChoiceEnumeration._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.node, ChoiceEnumeration._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.orderCount, ChoiceEnumeration._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.orderNodes, ChoiceEnumeration._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.phase, ChoiceEnumeration._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.script, ChoiceEnumeration._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.sizes, ChoiceEnumeration._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.taken, ChoiceEnumeration._nativeFormalVisit3)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1526,7 +1519,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("b0360deefbea560cdd9490f00271fc96edf0675c9ea5c0fa9b185d4996a09908", _build, [])
+        return ("b45112d6ea29ee42f3d86198fa84418b48990188197fa060afc7606ad897988f", _build, [])
     }
 
     @_documentation(visibility: internal)

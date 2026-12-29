@@ -1254,22 +1254,7 @@ struct SystemScheduling {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.accepting, SystemScheduling._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.lastRemoved, SystemScheduling._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.length, SystemScheduling._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.order, SystemScheduling._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.outcome, SystemScheduling._nativeFormalVisit11)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot.overtaken, SystemScheduling._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.progress, SystemScheduling._nativeFormalVisit13)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.queueIDs, SystemScheduling._nativeFormalVisit14)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.ran, SystemScheduling._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.ranAccepted, SystemScheduling._nativeFormalVisit12)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.ranAdmitted, SystemScheduling._nativeFormalVisit12)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.ranSent, SystemScheduling._nativeFormalVisit5)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.ready, SystemScheduling._nativeFormalVisit6)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.removed, SystemScheduling._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.replies, SystemScheduling._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.sent, SystemScheduling._nativeFormalVisit7)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -3465,7 +3450,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("537a58a102989c2962f866da85e9e73ec28978ca817a6d5dcb229dfa8bf8d977", _build, [])
+        return ("333d5977ebd0779cbe598fcb5478483443485155ba28d80cc71d97e8f9cd4ec8", _build, [])
     }
 
     @_documentation(visibility: internal)

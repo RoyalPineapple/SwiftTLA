@@ -361,13 +361,7 @@ struct GroupJudge {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.fairness, GroupJudge._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.graph, GroupJudge._nativeFormalVisit11)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot._value__swiftTLA_effects_2) {
-            try $1.projected(.tuple(try $0.map {
-                        try $0.formalValue
-                    }))
-        }
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_2)
         return true
     }
 
@@ -377,7 +371,7 @@ struct GroupJudge {
     ) throws {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.fairness, right.fairness, GroupJudge._nativeFormalVisit7)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.graph, right.graph, GroupJudge._nativeFormalVisit11)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), visitor.arrivals ?? SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -1241,7 +1235,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("50728595ca22123f3c0b118a9a93f6890b0ea05499456d66f38aab62651d7999", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("33a6d063b612578cdaa11654b0a848efa330c6d52fff769752e0f05e27a45a02", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

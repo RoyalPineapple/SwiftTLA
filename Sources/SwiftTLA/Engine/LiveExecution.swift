@@ -608,10 +608,7 @@ package struct LiveExecution {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.committed, LiveExecution._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.everStopped, LiveExecution._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.failed, LiveExecution._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.phase, LiveExecution._nativeFormalVisit6)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1622,7 +1619,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f0cdc1d9a8b3d1a75dbf4a25b2acbfc79607e40d66155832ea472611a35a723b", _build, [])
+        return ("d61b4be4081649413bc8b76a86a07d1c726d58fef4c7a1cb4a24da26e460c658", _build, [])
     }
 
     @_documentation(visibility: internal)

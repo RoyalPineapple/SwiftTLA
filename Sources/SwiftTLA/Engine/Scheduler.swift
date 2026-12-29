@@ -412,11 +412,7 @@ struct Scheduler {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.order, Scheduler._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.overtaken, Scheduler._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.present, Scheduler._nativeFormalVisit4)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.ran, Scheduler._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.ready, Scheduler._nativeFormalVisit4)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1483,7 +1479,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("697777a1108e460a1464f7c3adcba21ffa43d8bf4c2ced1c3566249804cc04b8", _build, [])
+        return ("160444568f80687f790da4ac55ed2c74b5fe2258929fc372a5c3705838e2cbad", _build, [])
     }
 
     @_documentation(visibility: internal)

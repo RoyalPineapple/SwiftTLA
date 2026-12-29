@@ -692,13 +692,7 @@ package struct InitializationCertificate {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.admitted, InitializationCertificate._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.cursor, InitializationCertificate._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.initializedBy, InitializationCertificate._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.offender, InitializationCertificate._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.offendingEntry, InitializationCertificate._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot._value_pc_6, InitializationCertificate._nativeFormalVisit9)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.reason, InitializationCertificate._nativeFormalVisit2)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -711,7 +705,7 @@ package struct InitializationCertificate {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.initializedBy, right.initializedBy, InitializationCertificate._nativeFormalVisit3)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.offender, right.offender, InitializationCertificate._nativeFormalVisit2)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.offendingEntry, right.offendingEntry, InitializationCertificate._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), InitializationCertificate._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left._value_pc_6, right._value_pc_6, InitializationCertificate._nativeFormalVisit9)
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.reason, right.reason, InitializationCertificate._nativeFormalVisit2)
         try visitor.setting(left.`count`, right.`count`)
         try visitor.setting(left.`declared`, right.`declared`)
@@ -1998,7 +1992,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("dec69cbc23b9ac4ec1ab28e3573ff34ca67afc76d5908e4b7750106c6d368179", _build, [])
+        return ("1b4b536ab805d2c236785e2899ad34fac6dc11a79246df227620ee11adda18d4", _build, [])
     }
 
     @_documentation(visibility: internal)

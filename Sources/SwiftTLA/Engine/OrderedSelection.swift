@@ -352,9 +352,7 @@ package struct OrderedSelection {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.finished, OrderedSelection._nativeFormalVisit1)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.position, OrderedSelection._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.selected, OrderedSelection._nativeFormalVisit2)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1106,7 +1104,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("c4f9edd6ebaea95db41cb2a95c2592caeb9766f8263b60411f65859051e1a5dc", _build, [])
+        return ("9ac2670edeefd8f3c785c46a40ce96689db1898bea91a77b5d6b95615f2be2b8", _build, [])
     }
 
     @_documentation(visibility: internal)

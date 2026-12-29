@@ -627,10 +627,7 @@ package struct FiniteDomainOperations {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.phase, FiniteDomainOperations._nativeFormalVisit8)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.picked, FiniteDomainOperations._nativeFormalVisit10)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.points, FiniteDomainOperations._nativeFormalVisit12)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.rank, FiniteDomainOperations._nativeFormalVisit9)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1739,7 +1736,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("d8d0946cb4bfe44be3430607acdb0f324d94b5de5a04b23f41e587a71ab711cb", _build, [])
+        return ("4a10373795f5b892666550b295490a516cabaca62a0051c066b1f1ccd4d6cf57", _build, [])
     }
 
     @_documentation(visibility: internal)

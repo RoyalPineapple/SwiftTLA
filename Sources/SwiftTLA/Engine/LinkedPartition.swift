@@ -421,10 +421,7 @@ package struct LinkedPartition {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.blocks, LinkedPartition._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.next, LinkedPartition._nativeFormalVisit7)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.pc, LinkedPartition._nativeFormalVisit11)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.representatives, LinkedPartition._nativeFormalVisit17)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1371,7 +1368,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("15ca91c1d079e08d4eaa76359200fb3cd03965caeb4840401e05ba0996299431", _build, [])
+        return ("7e5ead5daaa5bd8f8ba999182bb9a860fa6d61186bdf9a6b7006645f59f504d8", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -449,12 +449,7 @@ package struct PublicActionVerdict {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.evaluated, PublicActionVerdict._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.expectedKind, PublicActionVerdict._nativeFormalVisit9)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.observedKind, PublicActionVerdict._nativeFormalVisit9)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.payloadMatches, PublicActionVerdict._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.snapshotUnchanged, PublicActionVerdict._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.verdict, PublicActionVerdict._nativeFormalVisit13)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1409,7 +1404,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b037556b50e581321536f05343e3024c4dc572822c220222c9abf1a2f6925fcc", _build, [])
+        return ("a919163fcfd202d4c17f2d92c8464348825c24ba42928864fac6b10c2dc7a9e4", _build, [])
     }
 
     @_documentation(visibility: internal)

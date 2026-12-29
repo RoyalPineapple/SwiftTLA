@@ -353,9 +353,7 @@ package struct GlobalFreezePolicy {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.admitted, GlobalFreezePolicy._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.finished, GlobalFreezePolicy._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.result, GlobalFreezePolicy._nativeFormalVisit4)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1166,7 +1164,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("bab37a81c37913a1ef776acd13d3f27ba37cbe5c5351ae83faec12de7c7786f0", _build, [])
+        return ("2bf21f6b55ee08eeb065844a00b9d899e6bc6c5687e6b9f4b43ae7f4209af4b0", _build, [])
     }
 
     @_documentation(visibility: internal)

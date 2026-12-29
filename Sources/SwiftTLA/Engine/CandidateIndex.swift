@@ -624,12 +624,7 @@ package struct CandidateIndex {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.consumed, CandidateIndex._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.kept, CandidateIndex._nativeFormalVisit3)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.phase, CandidateIndex._nativeFormalVisit11)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.position, CandidateIndex._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.rebuilding, CandidateIndex._nativeFormalVisit2)
-        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.slots, CandidateIndex._nativeFormalVisit3)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
         return true
     }
 
@@ -1773,7 +1768,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("3315e639f27dac5e1368bb3b106d60ad5c6a1a2f82ed9b9abf603ac4329fec56", _build, [])
+        return ("181536ee9ef3fbc4ab31fb67714ca09036161a92ff72cc3ed311b76c76cb55bf", _build, [])
     }
 
     @_documentation(visibility: internal)
