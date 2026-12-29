@@ -241,10 +241,12 @@ extension LibraryTargetTests {
         let dependencies = """
             @TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }
             @TLAShared struct Quantity { let number: Int }
+            @TLAShared enum Palette: String { case red = "R" }
             """
         for (argument, assignment, needsBinding) in [
             ("1", "Math.twice(1)", true),
             ("Quantity(number: 1).number", "1", true),
+            ("Palette.red == Palette.red ? 1 : 0", "1", true),
             ("1", "1", false)
         ] {
             let holder = """
