@@ -1,0 +1,61 @@
+extension Driver {
+    /// Resolve the typed head once. The receiver is the value at this occurrence,
+    /// including any saved program counters. Only deliver executes the operation.
+    static func visitDelivery<Receiver: SystemMemberMachine>(
+        _ machine: Receiver, box: Int, request: M.StepInput, ticket: Int?, capacity: Int,
+        action: (M.StepInput) throws -> Receiver.Action,
+        reply: (M.StepReply) throws -> TransitionEffectObservation?,
+        replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
+        visit: SystemBoxVisitor
+    ) throws where Receiver.SystemModel == M {
+        let selected = try action(request)
+        guard try machine.actionCandidates().contains(selected) else { return }
+        let receiver = try machine._systemModelForStep()
+        var start = Self(receiver: receiver, inbox: .init(capacity: capacity), outbox: .init(capacity: capacity),
+                         offers: [], tickets: [])
+        try start.post(request, ticket: ticket)
+        let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
+        let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
+        try _forEachAuthoredSuccessor(of: start, { driver in
+            capture?.withLock { $0 = _TakenOutputs.Capture() }
+            try _TakenOutputs.capture(in: capture) {
+                if let assertions {
+                    try _checkingAssertions(assertions) { try driver._swiftTLAStep_deliver() }
+                } else {
+                    try driver._swiftTLAStep_deliver()
+                }
+            }
+        }, said: { _ in [] }, requests: { after, effects in
+            var committed = after
+            let outgoing = try effects.map { effect -> _AuthoredRequest in
+                guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
+                return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
+            }
+            var publications: [TransitionEffectObservation] = []
+            while !committed.outbox.pending.isEmpty {
+                switch try committed.drain() {
+                case .event(let event):
+                    publications.append(M._Outputs._observation(event))
+                case .reply(let issued, let result):
+                    guard ticket == issued, let answer = try reply(result) else { throw SystemMachineError.memberMismatch }
+                    publications.append(answer)
+                }
+            }
+            let next = try machine._systemStored(committed.receiver)
+            let taken = capture?.withLock { log in
+                log.taken.compactMap { handler -> HandlerInvocation? in
+                    guard !handler.owner.isEmpty else { return nil }
+                    let owner = handler.owner == "receiver" ? "" : String(handler.owner.dropFirst("receiver.".count))
+                    return HandlerInvocation(owner: owner, sender: handler.sender, method: handler.method,
+                                             location: handler.location, output: handler.output)
+                }
+            } ?? []
+            try next._systemAbsorbing(outgoing) { accepted, routed in
+                guard let accepted else { return try visit(.capacityRejected) }
+                let step = SystemBoxStep(box: box, replacing(accepted, routed + publications))
+                let nested = taken.isEmpty ? [:] : [box: TurnReceipt(taken: taken, inside: nil, outputs: publications)]
+                try visit(.step(step, nested: nested))
+            }
+        })
+    }
+}

@@ -1720,11 +1720,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
-    public init<Receiver: SystemMemberMachine>(
+    public init<Receiver: SystemMemberMachine, M: Model>(
         sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, port: Int, capacity: Int,
         copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action,
-        outputs: @escaping @Sendable (Receiver.Action) -> Int
-    ) {
+        outputs: @escaping @Sendable (Receiver.Action) -> Int, receiver _: M.Type,
+        input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
+        action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
+        reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?
+    ) where Receiver.SystemModel == M {
         self.sender = sender
         self.port = copy == nil ? port : nil
         receiverOutputs = { message in
@@ -1738,22 +1741,21 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.delivery = delivery
         deliver = { models, message, visit in
             let states = models.members
-            let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
-            _ = try Receiver._systemFormalCall(for: action)
+            let issued = try LinkedDoorSend.action(message, as: Receiver.Action.self)
+            _ = try Receiver._systemFormalCall(for: issued)
+            let request = try input(issued)
+            let ticket = message.lease?.address.ticket
             if let copy {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                guard try machine.actionCandidates().contains(action) else { return }
-                return try machine.visitInputBox(action, box: receiver, replacing: {
-                    state.replacing(index, with: $0, requests: $1)
-                }, visit)
+                return try Driver<M>.visitDelivery(machine, box: receiver, request: request, ticket: ticket, capacity: capacity,
+                    action: action, reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            guard try machine.actionCandidates().contains(action) else { return }
-            try machine.visitInputBox(action, box: receiver, replacing: {
-                SystemMemberStep(member: SystemMemberState($0), requests: $1)
-            }, visit)
+            try Driver<M>.visitDelivery(machine, box: receiver, request: request, ticket: ticket, capacity: capacity,
+                action: action, reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
+                visit: visit)
         }
     }
 
