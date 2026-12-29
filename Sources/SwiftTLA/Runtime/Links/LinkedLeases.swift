@@ -51,6 +51,46 @@ struct LinkedLeases: Sendable {
         return call
     }
 
+    /// Rebind the endpoint together with its physical FIFO during refinement.
+    /// No post, service turn, reply or continuation is executed by projection.
+    mutating func carry(from source: Self, endpoint: Int, to target: Int,
+                        rebind: (LinkedReturnAddress) throws -> (LinkedReturnAddress, [Int])) throws {
+        guard let slot = source.endpoints[endpoint] else { return }
+        guard endpoints[target] == nil else { throw SystemMachineError.memberMismatch }
+        var pending: [Int: LeasePool.Caller] = [:]
+        func translated(_ address: LinkedReturnAddress, ticket: Int) throws -> LinkedReturnAddress {
+            guard let prior = slot.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
+            let (next, boxes) = try rebind(address)
+            let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
+            pending[ticket] = caller
+            if !slot.calls.retired.contains(ticket) {
+                let key = Wait(next)
+                guard waiting[key] == nil else { throw SystemMachineError.memberMismatch }
+                waiting[key] = .init(address: .init(endpoint: target, ticket: ticket), caller: caller)
+                for path in paths(next) { descendants[path, default: []].insert(key) }
+            }
+            return next
+        }
+        func call(_ original: LeasePool.Call) throws -> LeasePool.Call {
+            let ticket = original.address.ticket
+            guard original.address.endpoint == endpoint, let caller = pending[ticket] else { throw SystemMachineError.memberMismatch }
+            return .init(address: .init(endpoint: target, ticket: ticket), caller: caller)
+        }
+        var requests: [Int: LinkedReturnAddress] = [:]
+        for (ticket, route) in slot.requests { requests[ticket] = try translated(route, ticket: ticket) }
+        let ready = try slot.replies.ready.map { item -> Continuations<LinkedReturnAddress>.Completion in
+            let value = try translated(item.value, ticket: item.request.address.ticket)
+            return try .init(request: call(item.request), value: value)
+        }
+        let frames = try slot.replies.waiting.map { frame -> Continuations<LinkedReturnAddress>.Frame in
+            try .init(upstream: call(frame.upstream), downstream: call(frame.downstream))
+        }
+        let calls = LeasePool(endpoint: target, tickets: slot.calls.tickets, callers: [],
+                              closed: slot.calls.closed, pending: pending, retired: slot.calls.retired)
+        endpoints[target] = ReplyEndpoint(calls: calls, replies: .init(capacity: slot.replies.capacity, waiting: frames, ready: ready),
+                                          requests: requests)
+    }
+
     private mutating func release(_ key: Wait, at address: LinkedReturnAddress) {
         waiting.removeValue(forKey: key)
         for path in paths(address) {

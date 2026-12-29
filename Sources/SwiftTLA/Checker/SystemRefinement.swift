@@ -83,15 +83,34 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
         // Each declared queue can have zero or more live copies. A copy's id survives
         // changes to the order in which the source and target list their members.
         let actual = SystemMachine<Source>.wires(for: sourceBoxes)
+        var leases = LinkedLeases()
         let queues = try SystemMachine<Target>.wires(for: stored).map { wire in
             guard let slot = actual.firstIndex(where: {
                 $0.declaration == wires[wire.declaration] && $0.copyNumber == wire.copyNumber
             }) else { throw SystemMachineError.memberMismatch }
+            if wire.carried != nil {
+                let receiver = Target.members[wire.linkedMember].role
+                try leases.carry(from: source.leases, endpoint: actual[slot].endpoint, to: wire.endpoint) { address in
+                    var hops = address.hops
+                    if let first = hops.first {
+                        guard let role = members.firstIndex(where: { Source.members[$0].role == first.role }) else {
+                            throw SystemMachineError.memberMismatch
+                        }
+                        hops[0] = .init(role: Target.members[role].role, requirement: first.requirement, copy: first.copy)
+                    }
+                    let service = hops.isEmpty ? receiver : address.service
+                    guard let path = SystemMachine<Target>.recipient(hops[...], service: service, from: receiver) else {
+                        throw SystemMachineError.memberMismatch
+                    }
+                    return (.init(hops: hops, family: address.family, process: address.process, site: address.site,
+                                  service: service, operation: address.operation, retired: address.retired), path)
+                }
+            }
             return source.physicalQueues[slot].resized(to: wire.capacity)
         }
         let installed = try Target.updatedOwner(owner, stored, start.snapshot.configuration)
         return SystemMachine<Target>(members: stored, queues: queues,
-            configuration: start.snapshot.configuration, owner: installed, leases: source.leases)
+            configuration: start.snapshot.configuration, owner: installed, leases: leases)
     }
 
     private func checkConfiguration<Member: SystemMemberMachine>(_ member: Member, against target: any SystemMemberMachine) throws {

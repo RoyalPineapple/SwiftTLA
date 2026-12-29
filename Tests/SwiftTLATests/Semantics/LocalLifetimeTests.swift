@@ -41,6 +41,37 @@ struct LocalLifetimeTests {
         }
     }
 
+    @Test func projectionCarriesPendingCallsAndReadyRepliesToTheirMappedEndpoint() throws {
+        func route(_ role: String, copy: Int) -> LinkedReturnAddress {
+            .init(hops: [.init(role: role, requirement: "stock", copy: copy)],
+                  family: nil, process: "buy", site: 1, service: "stock", operation: "reserve", retired: false)
+        }
+        let one = route("buyer", copy: 1), two = route("buyer", copy: 2)
+        var source = LinkedLeases()
+        let retired = try source.reserve(one, on: 4, through: [3], capacity: 2)
+        let active = try source.reserve(two, on: 4, through: [3], capacity: 2)
+        var stale = try _linkedResult(false, operation: one.operation)
+        stale.address = one
+        stale.lease = retired
+        try source.complete(stale, on: 4)
+        source.retire(one.hops)
+
+        var target = LinkedLeases()
+        try target.carry(from: source, endpoint: 4, to: 7) { address in
+            (route("client", copy: try #require(address.copy)), [5])
+        }
+        let (old, first) = try target.answer(at: 7, ticket: retired.address.ticket)
+        let (new, second) = try target.request(at: 7, ticket: active.address.ticket)
+        #expect(first == route("client", copy: 1) && second == route("client", copy: 2))
+        #expect(old.caller.path == [5] && new.caller.path == [5])
+        #expect(target.disposition(retired) == .invalid && target.disposition(active) == .invalid)
+        #expect(target.disposition(old) == .retire && target.disposition(new) == .resume)
+        try target.consume(old, at: first)
+        target.retire(second.hops)
+        #expect(target.disposition(new) == .retire)
+        #expect(source.disposition(retired) == .retire && source.disposition(active) == .resume)
+    }
+
     @Test func aliasesShareOnePoolButDistinctEndpointsCanUseTheSameTicket() throws {
         let first = caller(7)
         let second = caller(7, site: 2)
