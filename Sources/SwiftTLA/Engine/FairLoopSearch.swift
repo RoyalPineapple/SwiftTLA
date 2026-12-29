@@ -378,11 +378,6 @@ struct FairLoopSearch {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._judge ?? GroupJudge()
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = TarjanSplitter._SwiftTLAHoldable.self
-        _ = GroupJudge._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = TarjanSplitter.Services & GroupJudge.Services & Sendable
@@ -393,6 +388,11 @@ struct FairLoopSearch {
             try TarjanSplitter._bindServices?(&_model._splitter, _calls)
             try GroupJudge._bindServices?(&_model._judge, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = TarjanSplitter._SwiftTLAHoldable.self
+        _ = GroupJudge._SwiftTLAHoldable.self
     }
 
     public enum StepInput: Sendable {
@@ -1369,13 +1369,9 @@ struct FairLoopSearch {
                 return nil
             }
         case 1:
-            return SwiftTLA._ownedMemberAction(TarjanSplitter.self, _turn).map {
-                .`_inside_splitter`($0)
-            }
+            return SwiftTLA._ownedMemberAction(TarjanSplitter.self, _turn).map(Interleaving.Action.`_inside_splitter`)
         case 2:
-            return SwiftTLA._ownedMemberAction(GroupJudge.self, _turn).map {
-                .`_inside_judge`($0)
-            }
+            return SwiftTLA._ownedMemberAction(GroupJudge.self, _turn).map(Interleaving.Action.`_inside_judge`)
         default:
             return nil
         }
@@ -1642,7 +1638,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("412fe828ce0bab2171fcc9d8394433071692774733e0a7b09be01b21c247aeca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("9c5200bfcea8e8126d5cf72a7db0478504bffcb8010182e8d758eea647116682", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

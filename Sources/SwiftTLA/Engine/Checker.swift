@@ -1191,13 +1191,6 @@ struct Checker {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._judge ?? TemporalJudge()
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = Explore._SwiftTLAHoldable.self
-        _ = PathSearch._SwiftTLAHoldable.self
-        _ = Replay._SwiftTLAHoldable.self
-        _ = TemporalJudge._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = Explore.Services & PathSearch.Services & Replay.Services & TemporalJudge.Services & Sendable
@@ -1210,6 +1203,13 @@ struct Checker {
             try Replay._bindServices?(&_model._replay, _calls)
             try TemporalJudge._bindServices?(&_model._judge, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = Explore._SwiftTLAHoldable.self
+        _ = PathSearch._SwiftTLAHoldable.self
+        _ = Replay._SwiftTLAHoldable.self
+        _ = TemporalJudge._SwiftTLAHoldable.self
     }
 
     public typealias StepInput = Action
@@ -4166,21 +4166,13 @@ struct Checker {
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
-            return SwiftTLA._ownedMemberAction(Explore.self, _turn).map {
-                .`_inside_explore`($0)
-            }
+            return SwiftTLA._ownedMemberAction(Explore.self, _turn).map(Interleaving.Action.`_inside_explore`)
         case 2:
-            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map {
-                .`_inside_paths`($0)
-            }
+            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(Interleaving.Action.`_inside_paths`)
         case 3:
-            return SwiftTLA._ownedMemberAction(Replay.self, _turn).map {
-                .`_inside_replay`($0)
-            }
+            return SwiftTLA._ownedMemberAction(Replay.self, _turn).map(Interleaving.Action.`_inside_replay`)
         case 4:
-            return SwiftTLA._ownedMemberAction(TemporalJudge.self, _turn).map {
-                .`_inside_judge`($0)
-            }
+            return SwiftTLA._ownedMemberAction(TemporalJudge.self, _turn).map(Interleaving.Action.`_inside_judge`)
         default:
             return nil
         }
@@ -4910,7 +4902,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("b95c4dd081cb22f3c932d219c8af8fcd28a0b48b00400ac4e455d2226914e558", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("2dcddfeb0b0125b1c83366b3e47f49d638f3ad9068919045bebfb53df1e53c68", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

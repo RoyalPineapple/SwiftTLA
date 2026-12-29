@@ -295,10 +295,6 @@ struct RetainedClaims {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._review
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = ProjectionReview._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = ProjectionReview.Services & Sendable
@@ -308,6 +304,10 @@ struct RetainedClaims {
         { _model, _calls in
             try ProjectionReview._bindServices?(&_model._review, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = ProjectionReview._SwiftTLAHoldable.self
     }
 
     public enum StepInput: Sendable {
@@ -1280,9 +1280,7 @@ struct RetainedClaims {
                 return nil
             }
         case 1:
-            return SwiftTLA._ownedMemberAction(ProjectionReview.self, _turn).map {
-                .`_inside_review`($0)
-            }
+            return SwiftTLA._ownedMemberAction(ProjectionReview.self, _turn).map(Interleaving.Action.`_inside_review`)
         default:
             return nil
         }
@@ -1482,7 +1480,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("462ec8d9aa7be892a8e7062eb23456645c6d1927c4443a1ea11f55715a100122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("89668f241c9015ebdcdf76f21746bfcdd29946542900179ce5ec85f6bf531d21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

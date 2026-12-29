@@ -635,10 +635,6 @@ struct ArrivalReview {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._review ?? ClaimReview()
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = ClaimReview._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = ClaimReview.Services & Sendable
@@ -648,6 +644,10 @@ struct ArrivalReview {
         { _model, _calls in
             try ClaimReview._bindServices?(&_model._review, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = ClaimReview._SwiftTLAHoldable.self
     }
 
     public typealias StepInput = Action
@@ -2037,9 +2037,7 @@ struct ArrivalReview {
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
-            return SwiftTLA._ownedMemberAction(ClaimReview.self, _turn).map {
-                .`_inside_review`($0)
-            }
+            return SwiftTLA._ownedMemberAction(ClaimReview.self, _turn).map(Interleaving.Action.`_inside_review`)
         default:
             return nil
         }
@@ -2353,7 +2351,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("9875ea3d5df3c07451217a8ecc009fa49bfc05e4ac83949646ccd852b3ce2087", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("8a119661e7af9bee06d542515d740e0a91f8d32f542afeac1e0e8d030e8b87dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

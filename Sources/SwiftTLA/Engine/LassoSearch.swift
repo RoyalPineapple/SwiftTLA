@@ -759,11 +759,6 @@ struct LassoSearch {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._paths ?? PathSearch()
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = FairCycleSearch._SwiftTLAHoldable.self
-        _ = PathSearch._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = FairCycleSearch.Services & PathSearch.Services & Sendable
@@ -774,6 +769,11 @@ struct LassoSearch {
             try FairCycleSearch._bindServices?(&_model._cycles, _calls)
             try PathSearch._bindServices?(&_model._paths, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = FairCycleSearch._SwiftTLAHoldable.self
+        _ = PathSearch._SwiftTLAHoldable.self
     }
 
     public enum StepInput: Sendable {
@@ -2023,13 +2023,9 @@ struct LassoSearch {
                 return nil
             }
         case 1:
-            return SwiftTLA._ownedMemberAction(FairCycleSearch.self, _turn).map {
-                .`_inside_cycles`($0)
-            }
+            return SwiftTLA._ownedMemberAction(FairCycleSearch.self, _turn).map(Interleaving.Action.`_inside_cycles`)
         case 2:
-            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map {
-                .`_inside_paths`($0)
-            }
+            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(Interleaving.Action.`_inside_paths`)
         default:
             return nil
         }
@@ -2466,7 +2462,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("fb4f2177c599642df8b72d218af1666296ed8fbefc1cd19dde08170dddd85da7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("c0e9809cf0f1b559c0b5592c6dd65cb151dd62aef5732334fea0f6ce22888dc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

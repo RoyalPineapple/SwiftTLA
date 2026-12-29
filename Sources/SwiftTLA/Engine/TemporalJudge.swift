@@ -1122,12 +1122,6 @@ struct TemporalJudge {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._lassos ?? LassoSearch()
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = PathSearch._SwiftTLAHoldable.self
-        _ = FairLoopSearch._SwiftTLAHoldable.self
-        _ = LassoSearch._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = PathSearch.Services & FairLoopSearch.Services & LassoSearch.Services & Sendable
@@ -1139,6 +1133,12 @@ struct TemporalJudge {
             try FairLoopSearch._bindServices?(&_model._loops, _calls)
             try LassoSearch._bindServices?(&_model._lassos, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = PathSearch._SwiftTLAHoldable.self
+        _ = FairLoopSearch._SwiftTLAHoldable.self
+        _ = LassoSearch._SwiftTLAHoldable.self
     }
 
     public enum StepInput: Sendable {
@@ -2830,17 +2830,11 @@ struct TemporalJudge {
                 return nil
             }
         case 1:
-            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map {
-                .`_inside_paths`($0)
-            }
+            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(Interleaving.Action.`_inside_paths`)
         case 2:
-            return SwiftTLA._ownedMemberAction(FairLoopSearch.self, _turn).map {
-                .`_inside_loops`($0)
-            }
+            return SwiftTLA._ownedMemberAction(FairLoopSearch.self, _turn).map(Interleaving.Action.`_inside_loops`)
         case 3:
-            return SwiftTLA._ownedMemberAction(LassoSearch.self, _turn).map {
-                .`_inside_lassos`($0)
-            }
+            return SwiftTLA._ownedMemberAction(LassoSearch.self, _turn).map(Interleaving.Action.`_inside_lassos`)
         default:
             return nil
         }
@@ -3354,7 +3348,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("46f60f0d53a4128383d333e3af93a7a3475d1aa28050c47281b0ea2dc9dbfb9a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("afad9410813b2ec07f0a6eb8c4a27c6ab9c6e1492dc20f6c45be17e1be72be36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

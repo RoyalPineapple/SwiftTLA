@@ -1002,11 +1002,6 @@ struct Explore {
         SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._arrival
     }
 
-    private static func _swiftTLAMembersMakeNoServiceCalls() {
-        _ = ExplorationControl._SwiftTLAHoldable.self
-        _ = ArrivalReview._SwiftTLAHoldable.self
-    }
-
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
     typealias Services = ExplorationControl.Services & ArrivalReview.Services & Sendable
@@ -1017,6 +1012,11 @@ struct Explore {
             try ExplorationControl._bindServices?(&_model._exploration, _calls)
             try ArrivalReview._bindServices?(&_model._arrival, _calls)
         }
+    }
+
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = ExplorationControl._SwiftTLAHoldable.self
+        _ = ArrivalReview._SwiftTLAHoldable.self
     }
 
     public typealias StepInput = Action
@@ -2820,13 +2820,9 @@ struct Explore {
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
-            return SwiftTLA._ownedMemberAction(ExplorationControl.self, _turn).map {
-                .`_inside_exploration`($0)
-            }
+            return SwiftTLA._ownedMemberAction(ExplorationControl.self, _turn).map(Interleaving.Action.`_inside_exploration`)
         case 2:
-            return SwiftTLA._ownedMemberAction(ArrivalReview.self, _turn).map {
-                .`_inside_arrival`($0)
-            }
+            return SwiftTLA._ownedMemberAction(ArrivalReview.self, _turn).map(Interleaving.Action.`_inside_arrival`)
         default:
             return nil
         }
@@ -3299,7 +3295,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("44a1e52ca6cd65f217f240234591b224152c582f51638c370ab4967c319f26d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("1643140005482cf91c39d5a17147034104ce422dbe6130e5c2c7b91e42dd9fcd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)
