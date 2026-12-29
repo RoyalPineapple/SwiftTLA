@@ -98,7 +98,7 @@ struct ServicePickerCommitTests {
         var committed = 0
         var publications = 0
         do {
-            _ = try run.drive(guarded: true, committed: &committed, services: calls,
+            _ = try run.drive(committed: &committed, services: calls,
                               take: { _, _ in
                                   let answer = try calls.answer(site: "first") { _ in 7 }
                                   #expect(answer == 7)
@@ -109,7 +109,7 @@ struct ServicePickerCommitTests {
         #expect(committed == 0 && publications == 0)
 
         // The next binding uses the same position, without reading the first reply.
-        let accepted = try run.drive(guarded: true, committed: &committed, services: calls,
+        let accepted = try run.drive(committed: &committed, services: calls,
                                      take: { _, _ in publications == 0 },
                                      publish: { _ in publications += 1 }, settle: { _, _ in })
         #expect(accepted && committed == 1 && publications == 1)
@@ -134,7 +134,7 @@ struct ServicePickerCommitTests {
         var committed = 0
         var publications = 0
         let accepted = try _picking(with: live) {
-            try run.drive(guarded: true, committed: &committed, services: calls,
+            try run.drive(committed: &committed, services: calls,
                           take: { $0._take($1, includeStutters: false, services: calls) },
                           publish: { _ in publications += 1 }, settle: { _, _ in })
         }

@@ -2,7 +2,7 @@
 /// restore the last committed value on every exit, including a failed callback.
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
-    _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
+    _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false, committed: inout Int,
     schedule: inout _TurnOrder, services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Author._Said], Machine) throws -> Void
 ) throws {
@@ -17,7 +17,7 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     defer { schedule = run.schedule }
     do {
         try bind?(&run.model, services)
-        try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep, guarded: guarded,
+        try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep,
                     committed: &committed, services: services, store: publish, deliver: deliver)
     } catch {
         if !run.stored { machine = try publish(run.model, moved: run.moved) }
@@ -60,7 +60,7 @@ struct _ModelRun<Model: _LinkedModel> {
         return true
     }
 
-    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
+    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, committed: inout Int,
                                             services: ServiceCalls?, store: (Model, Bool) throws -> Machine,
                                             deliver: ([Model._Said], Machine) throws -> Void) throws {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
@@ -75,7 +75,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 return ran
             }
         }
-        let accepted = try drive(guarded: guarded, committed: &committed, services: services, apply: apply, take: {
+        let accepted = try drive(committed: &committed, services: services, apply: apply, take: {
             try $0._take($1, includeStutters: false, services: services)
         }, publish: { model in
             let said = !model._said.isEmpty
@@ -91,14 +91,14 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
-    mutating func drive(guarded: Bool, committed: inout Int, services: ServiceCalls? = nil,
+    mutating func drive(committed: inout Int, services: ServiceCalls? = nil,
                         apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixedTurns)
         let oldest = Model._requiresOldestFirst
-        var active = oldest ? schedule : _TurnOrder(guarded: guarded)
-        if oldest { try active.beginRun() }
+        var active = schedule
+        try active.beginRun(oldestFirst: oldest)
         defer { schedule = active }
         func settled() throws {
             try settle(model, moved)

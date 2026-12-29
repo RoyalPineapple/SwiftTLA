@@ -409,7 +409,7 @@ public struct CheckerRun {
             usesView: configuration.usesView, frozenFields: configuration.frozenFields,
             shorterStops: configuration.shorterStops, stopOnViolation: configuration.stopOnViolation,
             stopOnReachability: configuration.stopOnReachability, retainGraph: configuration.retainGraph,
-            temporalClaims: configuration.temporalClaims),
+            temporalClaims: configuration.temporalClaims), schedule: _TurnOrder(guarded: false),
             // Only retained runs request a path. Streaming replies publish directly.
             fixedTurns: configuration.retainGraph ? Checker._fixedTurns : [])
     }
@@ -428,7 +428,7 @@ public struct CheckerRun {
         var committed = 0
         var outputs: [Checker.Output] = []
         let accepted = try ChoicePicker.$current.withValue(nil) {
-            try held.drive(guarded: false, committed: &committed,
+            try held.drive(committed: &committed,
                            apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
                            publish: { model in
                 outputs += model._said

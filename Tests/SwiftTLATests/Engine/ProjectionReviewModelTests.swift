@@ -165,11 +165,11 @@ struct ProjectionReviewModelTests {
     func mappedSlotSurvivesRedirect() throws {
         var run = _ModelRun(model: RetainedClaims(
             initialAllowed: [true], offsets: [0, 3, 3], targets: [2, 1, 2], redirects: [0],
-            projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false))
+            projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false), schedule: _TurnOrder(guarded: false))
         var committed = 0
         var replies: [RetainedClaims.Output] = []
         func settle() throws {
-            let accepted = try run.drive(guarded: false, committed: &committed, take: _checkingMove,
+            let accepted = try run.drive(committed: &committed, take: _checkingMove,
                 publish: { model in
                     replies += model._said
                     model._said.removeAll()

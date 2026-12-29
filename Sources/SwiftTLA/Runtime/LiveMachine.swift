@@ -40,9 +40,12 @@ public struct _TurnOrder: Sendable {
     }
 
     /// Keep the settled scheduler across inputs, starting a fresh per-input budget.
-    mutating func beginRun() throws {
+    mutating func beginRun(oldestFirst: Bool) throws {
         if execution.phase == .running { try execution.finish() }
         try execution.begin(inDomain: true)
+        if !oldestFirst && !execution.scheduler.order.isEmpty {
+            try execution.prepare(count: execution.scheduler.order.count, previous: [])
+        }
     }
 
     private var previous: [_OwnedTurn?] = []
@@ -80,7 +83,7 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     static func _sentByHolder(_ action: Action) -> Bool
     /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
-    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
+    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                                   committed: inout Int, schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws
     /// One request that left the model, as the application receives it.
@@ -126,12 +129,12 @@ struct MachineRun<Machine: LiveMachine> {
     let services: ServiceCalls?
 
     init(picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
-         guarded: Bool = true) {
+         schedule: _TurnOrder = _TurnOrder()) {
         // The first take already builds the order from the actual populations.
         // Asking the type here would also build a layout for the empty system.
         self.picker = picker
         self.services = services
-        schedule = _TurnOrder(guarded: guarded)
+        self.schedule = schedule
     }
 
     /// The binding producer owns backtracking. The scheduler accepts one move
@@ -226,11 +229,11 @@ struct MachineRun<Machine: LiveMachine> {
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         var schedule = _TurnOrder(guarded: guarded)
         try run(&machine, input: input, committed: &committed, schedule: &schedule, services: services,
-                picking: picker, guarded: guarded, admitted: admitted, everyStep: everyStep, deliver: deliver)
+                picking: picker, admitted: admitted, everyStep: everyStep, deliver: deliver)
     }
 
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, schedule: inout _TurnOrder,
-                    services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil, guarded: Bool = true,
+                    services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
@@ -243,20 +246,16 @@ struct MachineRun<Machine: LiveMachine> {
             throw ServiceWithoutGateway(call: "\(Machine.self)")
         }
         try ChoicePicker.$current.withValue(picker) {
-            try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep, guarded: guarded,
+            try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep,
                                         committed: &committed, schedule: &schedule, deliver: deliver)
         }
     }
 
     /// The input and binding operations of a live value that owns its transport.
-    static func bindings(_ machine: inout Machine, input: Machine.Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
+    static func bindings(_ machine: inout Machine, input: Machine.Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                          committed: inout Int, schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
-        var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services,
-                                      guarded: guarded)
-        if Machine._requiresOldestFirst {
-            run.schedule = schedule
-            try run.schedule.beginRun()
-        }
+        var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services, schedule: schedule)
+        try run.schedule.beginRun(oldestFirst: Machine._requiresOldestFirst)
         defer { schedule = run.schedule }
         var refusal = RefusalReasons.unexplained
         var requests: [TransitionEffectObservation] = []
