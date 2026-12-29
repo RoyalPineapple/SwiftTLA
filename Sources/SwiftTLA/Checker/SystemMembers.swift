@@ -1798,7 +1798,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     typealias Post = @Sendable (any PhysicalDriver, TransitionEffectObservation) throws -> any PhysicalDriver
     typealias Install = @Sendable (any SystemMemberMachine, Int, Int) throws -> any PhysicalDriver
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
-    private typealias Deliver = @Sendable (Self, SystemModels, any PhysicalDriver, ReceiverDemand,
+    private typealias Deliver = @Sendable (Self, SystemModels, ReceiverDemand,
                                           ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     private let make: Make
@@ -1835,8 +1835,10 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 return message
             }
         }
-        let deliver: Deliver = { wire, models, physical, demand, services, visit in
-            guard var driver = physical as? Driver<M> else { throw SystemMachineError.memberMismatch }
+        let deliver: Deliver = { wire, models, demand, services, visit in
+            guard var driver = models.members[wire.linkedMember].driver(for: wire.copyNumber) as? Driver<M> else {
+                throw SystemMachineError.memberMismatch
+            }
             let publication: Driver<M>.Publication
             switch demand {
             case .acceptance:
@@ -1957,9 +1959,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     func visitReceiver(_ models: SystemModels, demand: ReceiverDemand,
                        services: ServiceCalls? = nil, _ visit: SystemBoxVisitor) throws {
-        let member = models.members[linkedMember]
-        guard let driver = member.driver(for: copyNumber) else { throw SystemMachineError.memberMismatch }
-        try deliver(self, models, driver, demand, services, visit)
+        try deliver(self, models, demand, services, visit)
     }
 
     @_documentation(visibility: internal)
@@ -2020,34 +2020,26 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { wire, models, physical, demand, services, visit in
-            let states = models.members
-            guard let driver = physical as? Driver<M>, let request = driver.inbox.pending.first
-            else { throw SystemMachineError.memberMismatch }
-            let selected = try action(request.input)
-            let route = try request.ticket.map { try models.leases.request(at: wire.endpoint, ticket: $0) }
-            func answer(_ value: M.StepReply, recording: Bool) throws -> (leases: LinkedLeases, label: TransitionEffectObservation?) {
-                guard let (call, address) = route else { throw SystemMachineError.memberMismatch }
-                // Validate the case against the reserved operation even when no
-                // observer needs to see the payload or the caller's address.
-                var result = try reply(value, address.operation, recording)
-                result?.address = address
-                result?.lease = call
-                var leases = models.leases
-                try leases.complete(call, at: address)
-                return (leases, result)
+        deliver = { wire, models, demand, services, visit in
+            // Bind the receiver and its FIFO at the same live roster index.
+            let state = models.members[receiver]
+            guard copy?.number == wire.copyNumber else { throw SystemMachineError.memberMismatch }
+            let index = try copy.map { id in
+                guard let slot = state.copies.firstIndex(where: { $0.number == id.number }) else {
+                    throw SystemMachineError.memberMismatch
+                }
+                return slot
             }
-            if let copy {
-                let state = states[receiver]
-                guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
-                      let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try driver.visitDelivery(machine, box: receiver, demand: demand, services: services,
-                    binding: (selected, admits), reply: answer, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
+            guard let machine = (index.map { state.copies[$0].machine } ?? state.base) as? Receiver,
+                  let driver = (index.map { state.copies[$0].driver } ?? state.driver) as? Driver<M> else {
+                throw SystemMachineError.memberMismatch
             }
-            let machine = try states[receiver].machine(as: Receiver.self)
             try driver.visitDelivery(machine, box: receiver, demand: demand, services: services,
-                binding: (selected, admits), reply: answer, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
-                visit: visit)
+                binding: (action, admits), returnPath: ({ try wire.endpoint }, models.leases), reply: reply,
+                replacing: { subject, requests in
+                    if let index { return state.replacing(index, with: subject, requests: requests) }
+                    return SystemMemberStep(member: SystemMemberState(subject), requests: requests)
+                }, visit: visit)
         }
     }
 
