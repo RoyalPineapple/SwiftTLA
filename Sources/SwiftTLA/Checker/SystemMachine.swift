@@ -542,10 +542,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 guard let site = try position.address(number, box: box),
                       try admits(demand: Spec._sends(site), on: wires, publishing: publishing) else { return }
             }
+            var successful = false
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
+                if case .step = event { successful = true }
                 try publish(event, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
-                                services: services, visit)
+                            services: services, visit)
             }
+            inspected?(box, successful)
             return
         }
     }
