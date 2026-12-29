@@ -61,14 +61,14 @@ public struct Seat {
 Try a few values in a Swift Testing test. You can construct a state even if the machine can never reach it.
 
 ```swift
-let sold = Seat(booked: [1])
+let sold = Seat(pending: [], booked: [1])
 #expect(sold.satisfiesAll)
 
-let competing = Seat(pending: [1, 2])
+let competing = Seat(pending: [1, 2], booked: [])
 #expect(competing.satisfies(.oneSeat))
 #expect(!competing.satisfies(.exclusiveReservation))
 
-let soldTwice = Seat(booked: [1, 2])
+let soldTwice = Seat(pending: [], booked: [1, 2])
 #expect(!soldTwice.satisfies(.oneSeat))
 ```
 

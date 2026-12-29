@@ -97,7 +97,7 @@ struct InvariantQueryTests {
             @main struct Client {
                 static func main() throws {
                     precondition(Seat().satisfiesAll)
-                    precondition(!Seat(booked: [1, 2]).satisfies(.oneSeat))
+                    precondition(!Seat(pending: [], booked: [1, 2]).satisfies(.oneSeat))
                     let model = Seat(pending: [1], booked: [2])
                     precondition(model.satisfies(.oneSeat) && !model.satisfiesAll)
                     var machine = try BookableSeat.makeMachine()

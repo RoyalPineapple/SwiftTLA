@@ -37,7 +37,7 @@ struct SeatInvariantTests {
 
     @Test func unreachableDoubleSale() async throws {
         #expect(Seat().satisfiesAll)
-        #expect(!Seat(booked: [1, 2]).satisfies(.oneSeat))
+        #expect(!Seat(pending: [], booked: [1, 2]).satisfies(.oneSeat))
         let report = try await #check(Seat.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 1)
