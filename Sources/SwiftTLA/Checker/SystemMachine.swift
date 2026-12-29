@@ -813,31 +813,25 @@ extension SystemMachine: LiveMachine {
 
     public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
 
-    public func _liveInputOutcomes(_ action: Action, services: ServiceCalls? = nil) throws
+    func _liveInputOutcomes(_ action: Action, services: ServiceCalls? = nil, admitted: Bool = false) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try turnOutcomes(action, inputOnly: true, services: services)
+        try turnOutcomes(action, inputOnly: true, services: services, admitted: admitted)
     }
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
-    ///
-    /// A live pick ranges over legal outcomes in the same order as checking.
-    /// A choice made before the receiver guards could select a refused binding.
-    func turnOutcomes(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil) throws
+    func turnOutcomes(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil, admitted: Bool = false) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, services: services) }
-    }
-
-    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, services: ServiceCalls?) throws
-        -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
-        try visitLive(action, inputOnly: inputOnly, services: services) { step in
-            result.append((step.successor, step.outputs))
-            return true
+        try withoutPicking {
+            var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
+            try visitLive(action, inputOnly: inputOnly, services: services, admitted: admitted) { step in
+                result.append((step.successor, step.outputs))
+                return true
+            }
+            return result
         }
-        return result
     }
 
-    func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil,
+    func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil, admitted: Bool = false,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws {
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
             guard case .step(let step) = event, step.visible else { return true }
@@ -846,10 +840,13 @@ extension SystemMachine: LiveMachine {
         do {
             if let root = snapshot.owned {
                 guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-                try visitOwned(root, selected: action, supplied: true, services: services, visit)
+                try visitOwned(root, selected: action, source: admitted ? .bound : .external, services: services, visit)
             } else {
                 let external = Self._isInput(action)
                 guard !inputOnly || external else { throw Self._notAnInput(action) }
+                // Actors admit before scheduling. A direct send, session or step
+                // enters here without that check. Never apply it to a delivery.
+                if external, !admitted, try !_acceptsArguments(action) { return }
                 try visitNetwork(for: action, supplied: external, scope: inputOnly ? .inputs : .all, services: services, visit)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
@@ -899,7 +896,7 @@ struct SystemStepLayout: Sendable {
 }
 
 protocol ScheduledSystem: LiveMachine {
-    func _liveInputOutcomes(_ action: Action, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    func _liveInputOutcomes(_ action: Action, services: ServiceCalls?, admitted: Bool) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
     func _liveInsideOutcomes(_ number: Int, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?

@@ -766,7 +766,7 @@ extension SystemMachine: SystemMemberMachine {
     /// The caller supplies one concrete binding, independent of the external input roster.
     public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root, selected: action, inputs: true, supplied: true,
+            try visitOwned(root, selected: action, inputs: true, source: .bound,
                            qualified: true, inputsOnly: true, services: services, visit)
         } else {
             try visitNetwork(for: action, supplied: true, scope: .inputs, qualified: true, services: services, visit)

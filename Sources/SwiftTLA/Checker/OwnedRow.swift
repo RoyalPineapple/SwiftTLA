@@ -69,10 +69,14 @@ extension SystemMachine {
         return found
     }
 
+    enum InputSource {
+        case roster, external, bound
+    }
+
     /// Visit outside bindings first, then each declared turn in roster order.
     func visitOwned<Root: _LinkedComposable>(
         _ root: Root, selected: Action?, inside: Int? = nil, inputs: Bool = true,
-        supplied: Bool = false, qualified: Bool = false,
+        source: InputSource = .roster, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
@@ -83,7 +87,7 @@ extension SystemMachine {
         typealias Reuse = OwnedReadinessReuse<Spec>
         let replay = enabled == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
         let shared: Reuse? = reuse.flatMap { source in
-            guard ChoiceScript.selected == nil, !supplied,
+            guard ChoiceScript.selected == nil, source == .roster,
                   ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil else { return nil }
             return source
         }
@@ -269,10 +273,18 @@ extension SystemMachine {
                 guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
-                try outcomes(action, ordinal: ordinal) { $0._apply(input) }
+                // Only a direct external step lacks admission on this source.
+                // Returning actions call perform instead of _apply.
+                if source == .external, Self._hasReply(action), try !_acceptsArguments(action) { return }
+                try outcomes(action, ordinal: ordinal) { $0._apply(input, admitted: source != .external) }
             }
             try withIDPools {
-                if supplied, let value = selected as? Root._Input { try input(value) } else { try root._visitLinkedInputs(input) }
+                if source == .roster {
+                    try root._visitLinkedInputs(input)
+                } else {
+                    guard let value = selected as? Root._Input else { throw SystemMachineError.memberMismatch }
+                    try input(value)
+                }
             }
         }
 

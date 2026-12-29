@@ -140,9 +140,9 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
-    func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome where Machine: ScheduledSystem {
+    func input(_ action: Machine.Action, to machine: Machine, admitted: Bool = false) throws -> Outcome where Machine: ScheduledSystem {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try live { try machine._liveInputOutcomes(action, services: services) }
+            try live { try machine._liveInputOutcomes(action, services: services, admitted: admitted) }
         }
         return try Self.pick(outcomes, using: picker, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -225,7 +225,7 @@ struct MachineRun<Machine: LiveMachine> {
         let accepted = try LiveExecution.drive(input: input != nil, committed: &committed) {
             guard let input else { throw ExplorationError.configurationMismatch }
             do {
-                try install(run.input(input, to: machine))
+                try install(run.input(input, to: machine, admitted: admitted))
                 return true
             } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
                 refusal = reason

@@ -4,6 +4,41 @@ import Testing
 struct RoutedRequestTests {
     typealias Desk = SettlementDesk.Interleaving
 
+    @Test @MainActor
+    func externalOffersHaveTheSameBoundaryOnEveryRoute() async throws {
+        let start = try Desk.makeMachine()
+        let outside = Desk.Action.submit(item: 6)
+        var direct = start
+        let session = start.connect { _, _ in }
+        let actor = try await MachineActor(machine: start, handler: nil)
+        let refused = GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained)
+        #expect(try !start.isEnabled(outside))
+        #expect(throws: refused) { try direct.step(outside) }
+        #expect(throws: refused) { try direct.send(outside) }
+        #expect(throws: refused) { try session.send(outside) }
+        await #expect(throws: MachineActorError.outOfDomain) { try await actor.send(outside) }
+        #expect(direct.snapshot == start.snapshot)
+        #expect(session.machine.snapshot == start.snapshot)
+        let before = try await actor.model
+        #expect(before.posted == 0)
+
+        // The sender admits 5. The receiver's external roster stops at 4,
+        // but the internal delivery is subject only to its own guard.
+        let allowed = Desk.Action.submit(item: 5)
+        _ = try direct.send(allowed)
+        try session.send(allowed)
+        try await actor.send(allowed)
+        try await actor.settle()
+        let after = try await actor.model
+        #expect(after.posted == 5)
+        let inbox = try #require(start.wires.firstIndex { $0.carried != nil })
+        let child: PendingSettlement = try direct.snapshot.models.model(
+            start.wires[inbox].linkedMember, as: PendingSettlement.Interleaving.self)
+        #expect(child.observed == 5)
+        #expect(direct.snapshot.queues[inbox].pending.isEmpty)
+        #expect(session.machine.snapshot == direct.snapshot)
+    }
+
     @Test func queuedRequestsHonorTheReceiverGuardAndOutsideInputsKeepTheirDomains() throws {
         let start = try Desk.makeMachine()
         let inbox = try #require(start.wires.firstIndex { $0.carried != nil })

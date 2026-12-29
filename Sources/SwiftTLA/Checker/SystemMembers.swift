@@ -68,7 +68,7 @@ public protocol SystemMemberMachine: StateMachine {
     /// The machine after a step without the requests the step made, and those requests, in order.
     @_documentation(visibility: internal)
     func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
-    /// Deliveries bypass the app's quiet guard. Inside sites use the holder's selected binding.
+    /// Members receive the caller's bound value. Inside sites use the holder's selected binding.
     @_documentation(visibility: internal)
     func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     @_documentation(visibility: internal)
