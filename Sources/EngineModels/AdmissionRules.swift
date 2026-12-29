@@ -1,9 +1,25 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
+@TLAShared
+package enum DrainWake: String, CaseIterable, Hashable, Sendable {
+    case launch, keep, park
+}
+
 /// Decisions shared by the bounded engine models and the running app.
 @TLALibrary
 package enum AdmissionRules {
+    /// Reconcile membership before testing readiness. Disabled turns are still present.
+    package static func reconcile(_ present: [Int], in order: [Int]) -> [Int] {
+        order.filter { turn in present.contains(turn) } + present.filter { turn in !order.contains(turn) }
+    }
+
+    /// The actor supplies the reservation from its task handle. A fresh arrival
+    /// joins the existing drain until that drain has observed quiet.
+    package static func wake(reserved: Bool, work: Bool) -> DrainWake {
+        work ? (reserved ? DrainWake.keep : DrainWake.launch) : DrainWake.park
+    }
+
     /// The first turn of `order` that is ready, or zero when none is.
     package static func firstReady(_ ready: [Int], in order: [Int]) -> Int {
         let candidates = order.filter { turn in ready.contains(turn) }

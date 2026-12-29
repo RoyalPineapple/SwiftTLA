@@ -62,6 +62,7 @@ package struct LiveExecution {
     }
 
     let stepLimit: Int
+    @Owned private(set) var scheduler = Scheduler()
     private(set) var phase: Phase = .idle
     private(set) var committed: Int = 0
     private(set) var failed: Bool = false
@@ -92,8 +93,17 @@ package struct LiveExecution {
         failed = false
     }
 
-    @Action mutating func commit() throws {
-        try #when(phase == .running && committed < stepLimit)
+    /// Fixed rosters are prepared once. A changed roster supplies the old
+    /// order translated into the current positions, with zero for departures.
+    @Action mutating func prepare(@In([2]) count: Int, @In([[1, 2], [2, 1]]) previous: [Int]) throws {
+        try #when(phase == .running && count >= 0)
+        let present = (1..<count + 1).map { position in position }
+        scheduler.reconcile(present, in: previous)
+    }
+
+    @Action mutating func commit(@In([1, 2]) position: Int) throws {
+        try #when(phase == .running && committed < stepLimit && scheduler.order.contains(position))
+        scheduler.record(position)
         committed += 1
     }
 
@@ -117,6 +127,10 @@ package struct LiveExecution {
             && Self.following(.settle, moved: false) == Demand.finished
             && Self.following(.refused, moved: true) == Demand.refused
             && Self.following(.finished, moved: true) == Demand.finished
+    }
+    @Invariant var uniquePositions: Bool {
+        let order = scheduler.order
+        return Set(order).count == order.count && order.allSatisfy { position in position > 0 && position <= order.count }
     }
     @Invariant var commitWithinBudget: Bool { committed >= 0 && committed <= stepLimit }
     @Invariant var failureBeforeCommitIsRecoverable: Bool { !failed || committed > 0 || phase == .idle }
