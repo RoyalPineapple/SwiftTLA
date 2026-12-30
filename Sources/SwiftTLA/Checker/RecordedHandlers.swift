@@ -136,20 +136,20 @@ extension StateMachine {
     /// A witness carries the receipt of its own edge, never a lookup by endpoints.
     package func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity,
                                receipt: TurnReceipt?) throws -> RecordedTurn? {
-        guard let action, let before, let source = before as? SystemSnapshot, let destination = after as? SystemSnapshot else {
+        guard let action, let before, let owner = Self.self as? any LinkedProvider.Type else {
             return try _recordedTurn(action, from: before, to: after)
         }
-        func project<S: SystemSpecification>(_ spec: S.Type) throws -> RecordedTurn? {
-            guard self is SystemMachine<S> else { return try _recordedTurn(action, from: before, to: after) }
-            guard let receipt else { return nil }
-            guard source.specification == spec, let selected = action as? S.Action else { throw SystemMachineError.memberMismatch }
-            return try RecordedTurn.project(spec, selected, from: source, to: destination, receipt: receipt)
+        guard let receipt else { return nil }
+        func project<P: LinkedProvider>(_: P.Type) throws -> RecordedTurn {
+            guard let source = before as? SystemSnapshot<P.Declaration>, let destination = after as? SystemSnapshot<P.Declaration>,
+                  let selected = action as? P.Declaration.Action else { throw SystemMachineError.memberMismatch }
+            return try RecordedTurn.project(P.Declaration.self, selected, from: source, to: destination, receipt: receipt)
         }
-        return try project(destination.specification)
+        return try project(owner)
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Roots and implicit stutters have no incoming physical occurrence.
     public func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity) throws -> RecordedTurn? {
         guard action == nil else { return nil }
@@ -161,16 +161,16 @@ extension SystemMachine {
 private extension RecordedTurn {
     static func path(_ name: String, under role: String) -> String { name == "self" ? role : role + "." + name }
 
-    static func project<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from before: SystemSnapshot?,
-                                                to after: SystemSnapshot, receipt: TurnReceipt?,
+    static func project<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from before: SystemSnapshot<S>?,
+                                                to after: SystemSnapshot<S>, receipt: TurnReceipt?,
                                                 configuration: S.Configuration? = nil) throws -> Self {
         // A sender can be retired by the occurrence being displayed. Resolve the
         // physical label and the delivered head against its original roster.
-        let source = SystemMachine<S>.reportParts(before)
-        let destination = SystemMachine<S>.reportParts(after)
-        let call = try action.map { action in try SystemMachine<S>.formalCall(for: action) { (source.states, source.wires) } }
+        let source = SystemSnapshot<S>.reportParts(before)
+        let destination = SystemSnapshot<S>.reportParts(after)
+        let call = try action.map { action in try SystemSnapshot<S>.formalCall(for: action) { (source.states, source.wires) } }
         let events = try Events(spec, action, from: source, to: destination, receipt: receipt)
-        let state = try SystemMachine<S>.project(after, layout: .flat, parts: destination)
+        let state = try SystemSnapshot<S>.project(after, layout: .flat, parts: destination)
         var turn = Self(events: events, call: call, state: state.entries.map(Field.init),
                         configuration: try? configuration?.formalParameters().entries.map(Field.init),
                         choice: receipt?.choice, inside: receipt?.inside)
@@ -183,8 +183,8 @@ private extension RecordedTurn {
 }
 
 private extension RecordedTurn.Events {
-    init<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from source: SystemMachine<S>.ReportParts,
-                                 to destination: @autoclosure () -> SystemMachine<S>.ReportParts, receipt: TurnReceipt?) throws {
+    init<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from source: SystemSnapshot<S>.ReportParts,
+                                 to destination: @autoclosure () -> SystemSnapshot<S>.ReportParts, receipt: TurnReceipt?) throws {
         self.init()
         if let action, let own = S._ownAction(action) {
             let name = _reportValue(own)
@@ -205,8 +205,8 @@ private extension RecordedTurn.Events {
         if let receipt { moves += try receipt.taken.map { try $0.move() } }
     }
 
-    mutating func appendNetwork<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from source: SystemMachine<S>.ReportParts,
-                                                        to destination: SystemMachine<S>.ReportParts, receipt: TurnReceipt?) throws {
+    mutating func appendNetwork<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from source: SystemSnapshot<S>.ReportParts,
+                                                        to destination: SystemSnapshot<S>.ReportParts, receipt: TurnReceipt?) throws {
         let members = S.members
         let selected = action.flatMap(S._insideAction)
         let delivery = receipt?.inside.flatMap { site in
@@ -240,19 +240,20 @@ private extension RecordedTurn.Events {
     ) throws {
         let previous = try before?.machine(as: M.self)
         let input = try message.map { try LinkedDoorSend.action($0, as: M.Action.self) } ?? (action as? M.Action)
-        if M.Identity.self == SystemSnapshot.self, let after = machine.snapshot as? SystemSnapshot {
-            // The outer projection includes the member fields. Read only the
-            // nested events, opening the concrete specification stored at admission.
-            func nested<S: SystemSpecification>(_ spec: S.Type) throws -> Self {
-                guard machine is SystemMachine<S> else { throw SystemMachineError.memberMismatch }
+        if let owner = machine as? any LinkedProvider {
+            // The outer projection includes the member fields. Open the actual
+            // child once to read its own declaration and the recorded events.
+            func nested<P: LinkedProvider>(_ child: P) throws -> Self {
+                guard let after = child as? SystemSnapshot<P.Declaration> else { throw SystemMachineError.memberMismatch }
                 let selected = try input.map { input in
-                    guard let selected = input as? S.Action else { throw SystemMachineError.memberMismatch }
+                    guard let selected = input as? P.Declaration.Action else { throw SystemMachineError.memberMismatch }
                     return selected
                 }
-                return try Self(spec, selected, from: SystemMachine<S>.reportParts(previous?.snapshot as? SystemSnapshot),
-                                to: SystemMachine<S>.reportParts(after), receipt: receipt)
+                let source = SystemSnapshot<P.Declaration>.reportParts(previous as? SystemSnapshot<P.Declaration>)
+                return try Self(P.Declaration.self, selected, from: source,
+                                to: SystemSnapshot<P.Declaration>.reportParts(after), receipt: receipt)
             }
-            let events = try nested(after.specification)
+            let events = try nested(owner)
             for (index, move) in events.moves.enumerated() {
                 let scoped = move.under(role)
                 if message != nil && index == 0 {

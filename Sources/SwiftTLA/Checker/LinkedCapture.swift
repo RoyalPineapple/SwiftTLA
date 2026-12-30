@@ -81,7 +81,7 @@ package final class LinkedCapture<Machine: StateMachine> {
                 failed: Set(failed.compactMap { properties.firstIndex(of: $0) }),
                 reached: Set(reached.compactMap { properties.firstIndex(of: $0) }),
                 idle: try machine.isIdle(reading: query), unfinished: try machine._hasUnfinishedProcess,
-                queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
+                queues: (machine as? any ScheduledSystem)?.queues.map(\.pending) ?? [])
         }
         for state in starts { _ = try admit(state) }
     }
@@ -145,7 +145,7 @@ package final class LinkedCapture<Machine: StateMachine> {
             let answers = claims.removeValue(forKey: id)
             let observation = LinkedObservation(refused: [], failed: answers?.failed ?? [], reached: answers?.reached ?? [],
                 idle: true, unfinished: try member._hasUnfinishedProcess,
-                queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
+                queues: (machine as? any ScheduledSystem)?.queues.map(\.pending) ?? [])
             // Clearing pending effects changes the state. Only that distinct
             // value needs a separate comparison with the admitted facts.
             if !step.requests.isEmpty, try node.observe(state, reading: pending.query) != observation {

@@ -746,9 +746,12 @@ extension CheckerRun {
             do {
                 return try CheckerRun.runWithIdentity(initialMachines: initial, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                    fairness: fairness, identity: { machine, _ in
-                        guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
-                        return try bound.key(snapshot, limit: maximumStates, report: discovery)
+                    fairness: fairness, identity: { machine, _ -> Machine.Identity in
+                        guard let snapshot = machine as? any ScheduledSystem,
+                              let key = try bound.key(snapshot, limit: maximumStates, report: discovery) as? Machine.Identity else {
+                            throw LinkedPlanError.invalid
+                        }
+                        return key
                     }, usesView: false, linkedReduction: plan.needsProjection, capture: capture, retaining: retaining, emit: { observation in
                         if case .state = observation.event { admitted += 1 }
                         try observe(observation)

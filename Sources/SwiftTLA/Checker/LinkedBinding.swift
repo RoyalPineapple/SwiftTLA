@@ -29,7 +29,7 @@ extension LinkedSearch {
     }
 
     func archiveKey(_ state: SystemMemberState) throws -> TLAStateProjection {
-        guard let snapshot = state.base?.snapshot as? SystemSnapshot else { return try state.reductionProjection() }
+        guard let snapshot = state.base as? any LinkedProvider else { return try state.reductionProjection() }
         var entries: [TLAStateProjection.Entry] = []
         func append(_ name: String, _ value: TLAValue) throws {
             guard let token = TLAStateProjection.Token(validating: name) else { throw LinkedPlanError.invalid }
@@ -37,10 +37,10 @@ extension LinkedSearch {
         }
         // The owner no longer occupies a member slot. Keep its own stored
         // fields in the witness key, separate from the children's classes.
-        guard let provider = state.base as? any LinkedProvider else { throw LinkedPlanError.unsupported }
-        let fields = try provider.ownerFields()
+        let fields = try snapshot.ownerFields()
         if !fields.isEmpty { try append("owner", .record(TLARecord(fields))) }
-        for (index, member) in snapshot.members.enumerated() {
+        let members = snapshot.members
+        for (index, member) in members.enumerated() {
             let local: TLAStateProjection
             switch boundaries[index] {
             case .linked(_, let classes):
@@ -54,7 +54,7 @@ extension LinkedSearch {
             let fields = local.entries.map { TLARecord.Field($0.token.description, $0.value) }
             try append("member\(index)", .record(TLARecord(fields)))
         }
-        for (index, queue) in snapshot.queues.enumerated() {
+        for (index, queue) in snapshot.queues(for: members).enumerated() {
             let messages = try queue.pending.map { message in
                 guard message.copyNumber == nil, message.retirement == nil else { throw LinkedPlanError.unsupported }
                 return try message.formalValue

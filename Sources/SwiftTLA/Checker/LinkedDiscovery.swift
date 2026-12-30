@@ -113,17 +113,18 @@ package struct LinkedSearch: Sendable {
         return values
     }
 
-    func key(_ snapshot: SystemSnapshot) throws -> SystemSnapshot {
+    func key<S: ScheduledSystem>(_ snapshot: S) throws -> S {
         guard reduced else { return snapshot }
-        return try key(snapshot, members: snapshot.members)
+        var members = snapshot.members
+        return try key(snapshot, members: &members)
     }
 
-    private func key(_ snapshot: SystemSnapshot, members concrete: [SystemMemberState]) throws -> SystemSnapshot {
-        var members = concrete
+    private func key<S: ScheduledSystem>(_ snapshot: S, members: inout [SystemMemberState]) throws -> S {
         for entry in entries where entry.table != nil || entry.children.reduced {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
+            let original = members[entry.index]
             if entry.copies, let table = entry.table {
-                let copies = try members[entry.index].copies.map { copy in
+                let copies = try original.copies.map { copy in
                     let state = try table.witness(for: SystemMemberState(copy.machine), driver: copy.driver, copy: copy.number,
                                                   readHead: entry.readHead, leases: snapshot.leases)
                     guard let witness = state.base else { throw LinkedPlanError.outsideDomain }
@@ -132,9 +133,9 @@ package struct LinkedSearch: Sendable {
                 members[entry.index] = SystemMemberState(copies: copies)
                 continue
             }
-            let child = try entry.children.project(members[entry.index])
+            let child = try entry.children.project(original)
             if let table = entry.table {
-                members[entry.index] = try table.witness(for: child, driver: concrete[entry.index].driver, copy: nil,
+                members[entry.index] = try table.witness(for: child, driver: original.driver, copy: nil,
                                                          readHead: entry.readHead, leases: snapshot.leases)
             } else {
                 members[entry.index] = child
@@ -148,7 +149,7 @@ package struct LinkedSearch: Sendable {
     func project(_ state: SystemMemberState) throws -> SystemMemberState {
         guard reduced else { return state }
         guard let provider = state.base as? any LinkedProvider else { throw LinkedPlanError.outsideDomain }
-        return try provider.projected(by: self)
+        return try SystemMemberState(key(provider))
     }
 
     /// Intern closed leaf problems before doing any work. The queue, address and current
@@ -225,21 +226,21 @@ package struct LinkedSearch: Sendable {
 
     /// The caller serializes admissions. A later copy outside the proved
     /// domain must still raise outsideDomain, never extend the quotient.
-    mutating func key(_ snapshot: SystemSnapshot, limit: Int, report: ((Discovery) -> Void)?) throws -> SystemSnapshot {
+    mutating func key<S: ScheduledSystem>(_ snapshot: S, limit: Int, report: ((Discovery) -> Void)?) throws -> S {
         guard awaitingCopies else { return try key(snapshot) }
         var started = false
-        let members = snapshot.members
+        var members = snapshot.members
         try bindCopies(in: members, limit: limit) {
             if !started { started = true; report?(.began) }
         }
         if started { report?(.finished(self)) }
-        return try reduced ? key(snapshot, members: members) : snapshot
+        return try reduced ? key(snapshot, members: &members) : snapshot
     }
 
     private mutating func bindCopies(in members: [SystemMemberState], limit: Int, begin: () -> Void) throws {
         for i in entries.indices where entries[i].children.awaitingCopies {
             let index = entries[i].index
-            guard members.indices.contains(index), let child = members[index].base?.snapshot as? SystemSnapshot else {
+            guard members.indices.contains(index), let child = members[index].base as? any ScheduledSystem else {
                 throw LinkedPlanError.outsideDomain
             }
             let previous = entries[i].children
@@ -262,9 +263,8 @@ package struct LinkedSearch: Sendable {
             begin()
             node.starts = copies.map { SystemMemberState($0.machine) }
             if let nested = node.starts.first?.base as? any LinkedProvider {
-                let roots = node.starts.compactMap { $0.base?.snapshot as? SystemSnapshot }
-                guard roots.count == copies.count else { throw LinkedPlanError.outsideDomain }
-                node.children = try nested.topology(roots, selection: node.selection, prefix: node.path + ".", discovering: true)
+                node.children = try nested.childTopology(node.starts, selection: node.selection, prefix: node.path + ".",
+                                                         discovering: true, mismatch: .outsideDomain)
             }
             let bound = try LinkedSearch([node], limit: limit, storage: storage, workers: 1)
             guard let role = roles.first(where: { $0.name == node.path }) else { throw LinkedPlanError.invalid }
@@ -492,7 +492,7 @@ func memberRow<M: SystemMemberMachine>(
     return row
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Filtering the actual roster keeps the original input ordinal and the
     /// claim's suspended choices. Inside turns consume the remaining demand.
     func visitReduction(resuming cursor: _AuthoredCursor?, allowing input: (any Sendable) throws -> FormalActionCall?,
@@ -545,9 +545,11 @@ extension CheckRequest {
         guard let provider = initial.first as? any LinkedProvider else { return try LinkedSearch() }
         let reason = recovery ? "concrete recovery" : concreteReason(maximumStates: maximumStates)
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { expectations[$0.element] == nil ? nil : $0.offset })
-        let snapshots = initial.compactMap { $0.snapshot as? SystemSnapshot }
-        guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
-        let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
+        func topology<P: LinkedProvider>(_ root: P) throws -> [LinkedNode] {
+            guard let starts = initial as? [P] else { throw LinkedPlanError.invalid }
+            return try root.topology(starts, selection: selection, prefix: "", discovering: reason == nil)
+        }
+        let nodes = try topology(provider)
         return try LinkedSearch(nodes, reason: reason, limit: maximumStates, storage: storage, workers: workers, observe: observe)
     }
 }

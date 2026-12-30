@@ -82,7 +82,7 @@ public struct SystemLink: Equatable, Sendable {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Compare the actual boxes, wires and bound handlers against the declaration ledger.
     /// A shared inbox occurs once even if multiple handlers write to it.
     static func validateRoutes(_ routes: [SystemLink]) throws {
@@ -149,10 +149,10 @@ struct LinkedNode: Sendable {
     }
 }
 
-protocol LinkedProvider: Sendable {
+protocol LinkedProvider: ScheduledSystem, SystemMemberMachine {
+    associatedtype Declaration: SystemSpecification
     static var requiredLinks: Set<String> { get }
     static var hasTransport: Bool { get }
-    var transport: WireStorage { get }
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
     func posting(_ requests: [_AuthoredRequest], includePosts: Bool) throws
@@ -160,21 +160,34 @@ protocol LinkedProvider: Sendable {
     func returning(_ message: any Sendable, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine
     static func verify<M: StateMachine>(initial: [M], property: M.Property?, turns: [RecordedTurn]) throws
-    func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
-    func projected(by children: LinkedSearch) throws -> SystemMemberState
+    func topology(_ starts: [Self], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func visitReduction(resuming cursor: _AuthoredCursor?, allowing input: (any Sendable) throws -> FormalActionCall?,
                         _ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws
+    func queues(for members: [SystemMemberState]) -> [Mailbox<TransitionEffectObservation>]
     func ownerFields() throws -> [TLARecord.Field]
     var comparisonTypes: [any SystemMemberMachine.Type] { get }
     func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord]
 }
 
-extension SystemMachine: LinkedProvider {
+extension LinkedProvider {
+    /// Every start for one role must share its concrete owner, even for
+    /// a family whose first instances appear after discovery has begun.
+    func childTopology(_ states: [SystemMemberState], selection: Set<Int>, prefix: String,
+                       discovering: Bool, mismatch: LinkedPlanError) throws -> [LinkedNode] {
+        let starts = try states.map { state in
+            guard let start = state.base as? Self else { throw mismatch }
+            return start
+        }
+        return try topology(starts, selection: selection, prefix: prefix, discovering: discovering)
+    }
+}
+
+extension SystemSnapshot: LinkedProvider {
+    typealias Declaration = Spec
     static var requiredLinks: Set<String> { Set(Spec._requirements) }
     static var hasTransport: Bool {
         Spec._hasLinkedMembers && Spec.members.contains(where: \.hasTransport)
     }
-    var transport: WireStorage { snapshot.transport }
 
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine {
         guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
@@ -182,7 +195,7 @@ extension SystemMachine: LinkedProvider {
             guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
             return Self(owned: root, configuration: storage.configuration)
         }
-        return Self(snapshot: SystemSnapshot(Spec.self, owner: NetworkOwner(model), transport: storage))
+        return Self(owner: NetworkOwner(model), transport: storage)
     }
 
     static func verify<M: StateMachine>(initial: [M], property: M.Property?, turns: [RecordedTurn]) throws {
@@ -195,19 +208,19 @@ extension SystemMachine: LinkedProvider {
         try subject.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: goal)
     }
 
-    func projected(by children: LinkedSearch) throws -> SystemMemberState {
-        try SystemMemberState(Self(snapshot: children.key(snapshot)))
-    }
-
     /// Resolve every owner and every legal start before any exploration. Mutual sends
     /// stay visible as typed messages. No caller assumes its peer's result.
-    func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool = true) throws -> [LinkedNode] {
-        if snapshot.owned != nil { return [] }
+    func topology(_ starts: [Self], selection: Set<Int>, prefix: String, discovering: Bool = true) throws -> [LinkedNode] {
+        if owned != nil { return [] }
         let properties = Array(Property.allCases)
         let selected = Set(selection.map { properties[$0] })
         let routes = Spec._links
         try Self.validateRoutes(routes)
         let wires = Spec.wires
+        let rosters = try starts.map { start in
+            try Task.checkCancellation()
+            return start.members
+        }
         var nodes: [LinkedNode] = []
         for (index, member) in Spec.members.enumerated() {
             try Task.checkCancellation()
@@ -215,11 +228,11 @@ extension SystemMachine: LinkedProvider {
             let initial: [SystemMemberState]
             if member.isCopies {
                 guard member.isLinked else { continue }
-                initial = starts.flatMap { snapshot in
-                    snapshot.members[index].copies.map { SystemMemberState($0.machine) }
+                initial = rosters.flatMap { roster in
+                    roster[index].copies.map { SystemMemberState($0.machine) }
                 }
             } else {
-                initial = starts.map { $0.members[index] }
+                initial = rosters.map { $0[index] }
             }
             var children: [LinkedNode] = []
             let machine = initial.first?.base
@@ -227,9 +240,8 @@ extension SystemMachine: LinkedProvider {
                 claim.map(selected.contains) == true ? index : nil
             })
             if let nested = machine as? any LinkedProvider {
-                let snapshots = initial.compactMap { $0.base?.snapshot as? SystemSnapshot }
-                guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
-                children = try nested.topology(snapshots, selection: selections, prefix: path + ".", discovering: discovering)
+                children = try nested.childTopology(initial, selection: selections, prefix: path + ".",
+                                                    discovering: discovering, mismatch: .invalid)
             }
             guard member.isLinked || !children.isEmpty else { continue }
             let route = routes.first { $0.role == member.role }
@@ -251,7 +263,7 @@ extension SystemMachine: LinkedProvider {
                 readHead = nil
             }
             nodes.append(LinkedNode(readHead: readHead, path: path, index: index, starts: initial, route: route, copies: member.isCopies,
-                                    bounds: snapshot.configuration.pools.bounds, selection: selections,
+                                    bounds: settings.pools.bounds, selection: selections,
                                     children: children, reason: reason) { original, positions, query in
                 let selected = Set(try positions.map { index in
                     guard member.claims.properties.indices.contains(index), let claim = member.claims.properties[index] else {
@@ -269,19 +281,19 @@ extension SystemMachine: LinkedProvider {
                     failed: Set(try member.violated(state, selected, 1, index, query).compactMap { member.claims.properties.firstIndex(of: $0) }),
                     reached: Set(try member.reached(state, selected, index, query).compactMap { member.claims.properties.firstIndex(of: $0) }),
                     idle: try member.idle(state, index, query), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
-                    queues: (state.base?.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
+                    queues: (state.base as? any ScheduledSystem)?.queues.map(\.pending) ?? [])
             })
         }
         return nodes
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// The checked declarations behind a generated machine, including services whose
     /// code may change without changing the enclosing model's source.
     package var comparisonTypes: [any SystemMemberMachine.Type] {
         var types: [any SystemMemberMachine.Type] = [Self.self]
-        for state in snapshot.members {
+        for state in members {
             guard let machine = state.base else { continue }
             if let nested = machine as? any LinkedProvider {
                 types += nested.comparisonTypes
@@ -292,8 +304,9 @@ extension SystemMachine {
         return types
     }
 
+    func queues(for members: [SystemMemberState]) -> [Mailbox<TransitionEffectObservation>]
     func ownerFields() throws -> [TLARecord.Field] {
-        let model = try Self.model(at: snapshot, observing: .fields)
+        let model = try Self.model(at: self, observing: .fields)
         return try Spec._ownerProjection(model, exported: false).entries.map {
             TLARecord.Field($0.token.description, $0.value)
         }
@@ -303,7 +316,7 @@ extension SystemMachine {
         let members = Spec.members
         let fields = try ownerFields()
         var rows = [fields]
-        let states = snapshot.members
+        let states = self.members
         for (index, member) in members.enumerated() {
             let variants = try plan.alternatives(at: index, key: states[index])
             guard !variants.isEmpty, rows.count <= 512 / variants.count else { throw LinkedPlanError.incomplete }
@@ -314,7 +327,7 @@ extension SystemMachine {
             }
         }
         var queues: [TLARecord.Field] = []
-        for (wire, messages) in zip(Self.wires(for: states), snapshot.queues) {
+        for (wire, messages) in zip(Self.wires(for: states), self.queues(for: states)) {
             let name = members[wire.linkedMember].role + (wire.carried == nil ? "_outbox" : "_inbox")
             let values = try messages.pending.map { message -> TLAValue in
                 guard wire.carried != nil else { return try message.formalValue }

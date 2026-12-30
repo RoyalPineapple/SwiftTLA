@@ -184,7 +184,7 @@ private extension RecordedTurn {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Match the recorded root against the actual checked starts, including their installed
     /// children, frames and copy bounds. Different concrete roots cannot share a recording.
     package static func replayStart(in initial: [Self], matching turn: RecordedTurn?) throws -> Self {
@@ -198,8 +198,8 @@ extension SystemMachine {
             guard candidate.hasSameConfiguration(as: root), candidate.copyBounds == root.copyBounds else {
                 throw CounterexampleReplayError.configurationMismatch(step: 0)
             }
-            guard try candidate._recordedTurn(nil, from: nil, to: candidate.snapshot) == first else { continue }
-            if let matched, matched.snapshot != candidate.snapshot { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+            guard try candidate._recordedTurn(nil, from: nil, to: candidate) == first else { continue }
+            if let matched, matched != candidate { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
             matched = candidate
         }
         guard let start = matched else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
@@ -229,8 +229,8 @@ extension SystemMachine {
         do {
             try replayOccurrence(action, choice: choice) { step in
                 guard let receipt = step.receipt, receipt.choice == choice,
-                      let turn = try _recordedTurn(action, from: snapshot,
-                                                   to: step.successor.snapshot, receipt: receipt),
+                      let turn = try _recordedTurn(action, from: self,
+                                                   to: step.successor, receipt: receipt),
                       turn.matchesOccurrence(expected) else { throw CounterexampleReplayError.turnMismatch(step: index) }
                 guard chosen == nil else { throw CounterexampleReplayError.ambiguousAction(step: index) }
                 chosen = (step, turn)
@@ -257,7 +257,7 @@ extension SystemMachine {
         // Move predicates and temporal claims also need the intermediate positions.
         let goal = property.map { Self.reachabilityProperties.contains($0) } ?? false
         let retainPath = cycleStart != nil || (!goal && property.map { !Self.invariantProperties.contains($0) } == true)
-        var path: [Identity] = retainPath ? [snapshot] : []
+        var path: [Self] = retainPath ? [self] : []
         var selected: RecordedTurn?
         func turn(_ index: Int) -> RecordedTurn { suffix[suffix.startIndex + index - 1] }
         try replaySteps(configuration: start, count: last + 1, hasCommand: { $0 > 0 }, action: { source, index in
@@ -271,16 +271,16 @@ extension SystemMachine {
             let actual: RecordedTurn
             if let selected {
                 actual = selected
-            } else if let turn = try current._recordedTurn(action, from: before, to: current.snapshot),
+            } else if let turn = try current._recordedTurn(action, from: before, to: current),
                       turn.matchesOccurrence(expected) {
                 actual = turn
             } else {
                 throw CounterexampleReplayError.turnMismatch(step: index)
             }
-            if retainPath { path.append(current.snapshot) }
+            if retainPath { path.append(current) }
             return actual.state == expected.state
         }
-        if let cycleStart, path[cycleStart] != snapshot {
+        if let cycleStart, path[cycleStart] != self {
             throw CounterexampleReplayError.snapshotMismatch(step: last)
         }
         guard let property else {
@@ -311,8 +311,8 @@ extension SystemMachine {
     /// Check the formula on this path only. Positions distinguish repeated visits to a state.
     /// Require progress along the recorded edges so implicit stuttering cannot replace the loop.
     /// The original check supplies the fairness verdict for the recorded schedule.
-    private static func violates(_ formula: TemporalCondition<_TemporalPredicate<SystemSnapshot>>,
-                                 on path: [SystemSnapshot], cycleStart: Int?) throws -> Bool {
+    private static func violates(_ formula: TemporalCondition<_TemporalPredicate<Self>>,
+                                 on path: [Self], cycleStart: Int?) throws -> Bool {
         let count = cycleStart == nil ? path.count : path.count - 1
         var edges = [Int: [GraphEdge<Int, Int>]]()
         for index in 0..<count {
