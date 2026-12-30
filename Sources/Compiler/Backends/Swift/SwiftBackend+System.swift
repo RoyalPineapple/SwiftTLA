@@ -210,6 +210,7 @@ extension SwiftBackend {
                     try SwiftTLA._authoredStep(\(escaped(handler.method))(_output))
                 } catch {
                     SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                    return
                 }
                 """
             return """
@@ -771,13 +772,22 @@ extension SwiftBackend {
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             let many = copies.contains(handler.memberHandle)
             let source = many ? "copiesFrom" : "from"
+            let member = system.targetBinding ? "$0" : "_model." + name(handler.memberHandle)
+            let install = many ? """
+                guard \(member)[_id] != nil else { throw SwiftTLA.SystemMachineError.memberMismatch }
+                \(member)[_id]!._swiftTLAOutputs._said = _batch
+                """ : "\(member)._swiftTLAOutputs._said = _batch"
+            let write = system.targetBinding ? """
+                \(many ? "try " : "")_model._swiftTLAWith_\(handler.memberHandle) {
+                    \(install)
+                }
+                """ : install
             return """
             SwiftTLA.SystemHandler(\(source): \(try position(handler.memberHandle)), \(sender).self,
-                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
-                handler: { _model, _output\(many ? ", _id" : "") in
-                    try SwiftTLA._authoredStep(_model.\(name(system.handlerCall(handler.method)))(_output\(many ? ", from: _id" : "")))
-                },
-                dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
+                dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
+                install: { _model, _batch\(many ? ", _id" : "") in
+                    \(write)
+                })
             """
         }
         let links = system.members.filter(\.isLinked)
@@ -1231,19 +1241,22 @@ extension SwiftBackend {
 
             private mutating func _swiftTLATakeOutputs_\(member.handle)() {
                 for _id in SwiftTLA._sortedCopyIDs(\(storage).keys) {
+                    guard \(storage)[_id] != nil else { continue }
                     \(machine)._bindCaller(&\(storage)[_id]!, id: _id)
                     \(storage)[_id]!._swiftTLAStartCopy()
                     guard !\(storage)[_id]!._swiftTLAOutputs._said.isEmpty else { continue }
-                    let _said = \(storage)[_id]!._swiftTLAOutputs._said
+                    let _binding = \(storage)[_id]!._swiftTLAOutputs
+                    let _said = _binding._said
                     \(storage)[_id]!._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
                     for _output in _said {
-                        SwiftTLA._observeTakenOutput(_output, of: \(storage)[_id]!._swiftTLAOutputs,
+                        SwiftTLA._observeTakenOutput(_output, of: _binding,
                             from: \(String(reflecting: member.handle)), handler: \(String(reflecting: handler.method)),
                             location: \(location ?? "nil"), copy: _id.description)
                         do {
                             try SwiftTLA._authoredStep(`\(handler.method)`(_output, from: _id))
                         } catch {
                             SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                            return
                         }
                     }
                 }

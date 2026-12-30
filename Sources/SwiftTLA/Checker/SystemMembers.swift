@@ -616,81 +616,74 @@ extension SystemSpecification {
         try visit(.step(step))
     }
 
-    /// `step` from `models` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
-    /// oldest first, also those the methods make in turn, or dropped when the method's case only breaks. One step for
-    /// each way the methods run; none when a method refuses. What is left is the step's requests to route.
+    /// One member turn can carry both sends to supplied doors and a batch of
+    /// synchronous outputs. Continue the sender's script through the same
+    /// modifying accessor that consumes the batch in an ordinary owned call.
     static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?,
-                       handlers: [Int: SystemHandler<Self>], taken: [HandlerInvocation], _ visit: SystemBoxVisitor) throws {
-        guard !handlers.isEmpty else { return try visit(.step(step, taken: taken)) }
-        var remaining = step
-        var index = 0
-        while index < remaining.requests.count {
-            let made = remaining.requests[index]
-            guard let handler = handlers[made.box], !LinkedDoorSend.isDoorMessage(made.request) else {
-                index += 1
-                continue
-            }
-            remaining.requests.remove(at: index)
-            if handler.dropped.contains(made.request.baseName) { continue }
-            var current = models.members
-            for box in step.members { current[box.box] = box.member }
-            let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
-            return try handler.run(parts, made.request, services) { event in
-                guard case .step(var next, _, let consumed, _) = event else {
-                    if case .capacityRejected = event { try visit(event) }
-                    return
-                }
-                // The handler's store includes every preceding member change.
-                // Its newly emitted requests follow all earlier pending requests.
-                next.requests = remaining.requests + next.requests
-                let observed = consumed.isEmpty ? taken : taken + consumed
-                try settle(next, from: models, services: services, handlers: handlers, taken: observed, visit)
-            }
+                       handlers: [Int: SystemHandler<Self>], _ visit: SystemBoxVisitor) throws {
+        guard let sender = step.requests.first?.box, let handler = handlers[sender] else {
+            return try visit(.step(step))
         }
-        try visit(.step(remaining, taken: taken))
+        var pending = step
+        var batch: [TransitionEffectObservation] = []
+        try pending.requests.removeAll { made in
+            guard made.box == sender else { throw SystemMachineError.memberMismatch }
+            if LinkedDoorSend.isDoorMessage(made.request) { return false }
+            if !handler.dropped.contains(made.request.baseName) { batch.append(made.request) }
+            return true
+        }
+        guard !batch.isEmpty else { return try visit(.step(pending)) }
+        var current = models.members
+        for box in step.members { current[box.box] = box.member }
+        let parts = SystemModels(members: current, configuration: models.configuration,
+                                 owner: step.owner ?? models.owner, leases: models.leases)
+        try handler.run(parts, batch, services) { event in
+            guard case .step(var next, _, let consumed, _) = event else {
+                if case .capacityRejected = event { try visit(event) }
+                return
+            }
+            // Sends made by the child precede those made by the holder.
+            next.requests = pending.requests + next.requests
+            try visit(.step(next, taken: consumed))
+        }
     }
 }
 
-/// The `@Outputs` method of an `@Owned` member: it takes each output of the member at `sender` inside the step that
-/// makes it, on the whole holder.
+/// Install one member's typed outputs on its already updated value. The
+/// generated accessor owns handler execution, ordering and observation.
 public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let sender: Int
-    /// The outputs whose case of the method only breaks: they are dropped.
     let dropped: Set<String>
-    let run: @Sendable (SystemModels, TransitionEffectObservation, ServiceCalls?, SystemBoxVisitor) throws -> Void
+    let run: @Sendable (SystemModels, [TransitionEffectObservation], ServiceCalls?, SystemBoxVisitor) throws -> Void
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
-        copiesFrom sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
-        handler: @escaping @Sendable (inout Spec.Model, Sender.Output, MemberID<Sender.SystemModel>) throws -> Void,
-        dropping dropped: Set<String> = []
+        copiesFrom sender: Int, _: Sender.Type, dropping dropped: Set<String>,
+        install: @escaping @Sendable (inout Spec.Model, [Sender.Output], MemberID<Sender.SystemModel>) throws -> Void
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { models, message, services, visit in
-            guard let number = message.copyNumber else { throw SystemMachineError.memberMismatch }
-            let output = try Sender._liveOutput(message)
+        run = { models, messages, services, visit in
+            guard let number = messages.first?.copyNumber, messages.allSatisfy({ $0.copyNumber == number }) else {
+                throw SystemMachineError.memberMismatch
+            }
+            let outputs = try messages.map(Sender._liveOutput)
             let id = MemberID<Sender.SystemModel>(number: number)
             try Spec.visitOwn(models, continuingOutput: true, services: services, {
-                _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
-                                     location: location, copy: id.description)
-                try handler(&$0, output, id)
+                try install(&$0, outputs, id)
             }, visit)
         }
     }
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
-        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
-        dropping dropped: Set<String> = []
+        from sender: Int, _: Sender.Type, dropping dropped: Set<String>,
+        install: @escaping @Sendable (inout Spec.Model, [Sender.Output]) throws -> Void
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { models, message, services, visit in
-            let output = try Sender._liveOutput(message)
+        run = { models, messages, services, visit in
+            let outputs = try messages.map(Sender._liveOutput)
             try Spec.visitOwn(models, continuingOutput: true, services: services, {
-                _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
-                                     location: location)
-                try handler(&$0, output)
+                try install(&$0, outputs)
             }, visit)
         }
     }

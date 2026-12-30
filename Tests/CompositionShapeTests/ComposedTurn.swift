@@ -39,3 +39,34 @@ struct ProductHolder {
         }
     }
 }
+
+@TLAModel
+struct ProductPair {
+    @Outputs enum Output: Hashable, Sendable { case measured(value: Int) }
+    private(set) var sent = false
+
+    @Process private static func run() async throws { try await publish() }
+
+    @Step private mutating func publish() {
+        sent = true
+        outputs.measured(value: 1)
+        outputs.measured(value: 3)
+    }
+}
+
+@TLAModel
+struct ProductPairHolder {
+    @Owned private(set) var signal = ProductPair()
+    @Linked(capacity: 2) var sink = ProductSink()
+    private(set) var result = 0
+
+    @Outputs(of: \Self.signal)
+    private mutating func read(_ output: ProductPair.Output) throws {
+        switch output {
+        case .measured(let value):
+            let extra = try #oneOf(0...1)
+            result = 10 * result + value + extra
+            try $sink.send(.ping)
+        }
+    }
+}

@@ -641,7 +641,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     guard let site, wires.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
                     return (wires[site - 1], driver)
                 }
-                try Spec.settle(step, from: models, services: services, handlers: routes.handlers, taken: []) { event in
+                try Spec.settle(step, from: models, services: services, handlers: routes.handlers) { event in
                     guard case .step(let settled, _, let consumed, _) = event else {
                         if case .capacityRejected = event { try yield(.capacityRejected(action)) }
                         return

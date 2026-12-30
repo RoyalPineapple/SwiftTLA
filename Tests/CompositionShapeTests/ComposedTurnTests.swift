@@ -2,6 +2,39 @@
 import Testing
 
 struct ComposedTurnTests {
+    @Test func bothHandlersShareTheTurnAndKeepTheirSends() throws {
+        let start = try ProductPairHolder.Interleaving.makeMachine()
+        var steps: [MachineStep<ProductPairHolder.Interleaving>] = []
+        try TurnReceipt.recording {
+            try start.visitOutcomes(for: nil) { outcome in
+                if case .step(let step) = outcome { steps.append(step) }
+                return true
+            }
+        }
+        // The second handler sees the first write and both sends stay on the same turn.
+        #expect(try steps.map { try $0.successor._systemModelForStep().result } == [13, 14, 23, 24])
+        #expect(steps.compactMap { $0.receipt?.choice?.taken } == [[0, 0], [0, 1], [1, 0], [1, 1]])
+        #expect(start.snapshot.queues.map(\.pending.count) == [0])
+        for step in steps {
+            let receipt = try #require(step.receipt)
+            let script = try #require(receipt.choice)
+            #expect(try step.successor._systemModelForStep().signal.sent)
+            #expect(step.successor.snapshot.queues.map(\.pending.count) == [2])
+            #expect(receipt.posts.count == 2)
+            #expect(receipt.taken.map(\.method) == ["read", "read"])
+            #expect(try receipt.taken.map { try $0.output.value(as: ProductPair.Output.self) }
+                == [.measured(value: 1), .measured(value: 3)])
+            var delivered = 0
+            try start.replayOccurrence(step.action, choice: script, recording: true) { replay in
+                delivered += 1
+                #expect(replay.successor.snapshot == step.successor.snapshot)
+                #expect(replay.receipt == receipt)
+                return true
+            }
+            #expect(delivered == 1)
+        }
+    }
+
     @Test func outputHandlerContinuesItsSendersScript() throws {
         let start = try ProductHolder.Interleaving.makeMachine()
         var steps: [MachineStep<ProductHolder.Interleaving>] = []
