@@ -409,7 +409,7 @@ jobs:
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs.
       - name: Restore dependency build products
-        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed'
+        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         uses: actions/cache@v4
         with:
           path: .build
@@ -546,6 +546,8 @@ jobs:
             ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
             # A runtime filter still builds unrelated test products. Only these two contain TLC-gated tests.
             tlc-backed) products=(SwiftTLATests SwiftTLAGateTests) ;;
+            # The two published port suites live in SwiftTLATests. The remaining examples live in parity.
+            upstream-examples) products=(SwiftTLATests SwiftTLAParityTests) ;;
           esac
           if (( ${#products[@]} )); then
             : > .build/test-diagnostics/swift-test.log
