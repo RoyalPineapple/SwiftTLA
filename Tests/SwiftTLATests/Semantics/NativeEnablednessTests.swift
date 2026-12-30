@@ -204,7 +204,8 @@ extension NativeEnablednessTests {
         let machine = try EnabledChoiceLeaf.makeMachine()
         let strict = ChoiceScript(single: true)
         try ChoiceScript.$current.withValue(strict) {
-            #expect(try machine.isEnabled(.choose))
+            let holds = try machine.isEnabled(.choose)
+            #expect(holds)
             #expect(machine.ready)
             #expect(!strict.ambiguous)
             #expect(strict.run.withLock { $0.taken.isEmpty })
@@ -214,7 +215,8 @@ extension NativeEnablednessTests {
         let live = ChoicePicker(using: &seed)
         let control = ChoicePicker(using: &controlSeed)
         try _picking(with: live) {
-            #expect(try machine.isEnabled(.choose))
+            let holds = try machine.isEnabled(.choose)
+            #expect(holds)
             #expect(machine.ready)
         }
         #expect(live.shuffled(16) == control.shuffled(16))
@@ -269,7 +271,8 @@ extension NativeEnablednessTests {
             var replay: [Int] = []
             try machine.replayOccurrence(.choose, choice: receipt, recording: false) { step in
                 #expect(recordedChoice() == receipt)
-                #expect(try machine.isEnabled(.choose))
+                let holds = try machine.isEnabled(.choose)
+                #expect(holds)
                 #expect(recordedChoice() == receipt)
                 replay.append(step.successor.value)
                 return true
@@ -432,7 +435,8 @@ extension NativeEnablednessTests {
             try from.visit { _ in true }
             try to.visit { _ in true }
             try to.collect(from: from) {
-                #expect(try predicate(machine, target))
+                let holds = try predicate(machine, target)
+                #expect(holds)
             }
             #expect(LeafSource.collecting(machine) == nil)
             #expect(LeafSource.collecting(target) == nil)

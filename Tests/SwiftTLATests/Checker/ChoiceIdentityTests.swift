@@ -21,8 +21,9 @@ struct ChoiceIdentityTests {
         let start = try EnumEffectDelivery.makeMachine()
         var outcomes: [EnumEffectDelivery] = []
         var receipts: [ChoiceReceipt] = []
-        _ = try start.visitSuccessors(for: .split) { next in
-            outcomes.append(next)
+        try start.visitOutcomes(for: .split, resuming: nil) { event in
+            guard case .step(let step) = event else { return true }
+            outcomes.append(step.successor)
             let n = outcomes.count
             receipts.append(.init(slot: n, visit: n, ordinal: n, script: try #require(recordedChoice())))
             return true

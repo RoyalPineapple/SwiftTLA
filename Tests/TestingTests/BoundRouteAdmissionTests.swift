@@ -450,7 +450,8 @@ struct BoundRouteAdmissionTests {
                 recorded = receipt
                 target = step.successor.snapshot
                 forged = TurnReceipt(taken: receipt.taken, nested: receipt.nested, inside: receipt.inside,
-                                     outputs: receipt.outputs, posts: receipt.posts.reversed(), reply: receipt.reply)
+                                     outputs: receipt.outputs, posts: receipt.posts.reversed(), reply: receipt.reply,
+                                     choice: receipt.choice)
                 return false
             }
         }
