@@ -338,14 +338,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         snapshot.configuration.value as! Spec.Configuration // swiftlint:disable:this force_cast
     }
 
-    /// One step of the system: its action, the system after it, and the outputs of the step.
-    struct Step {
-        let action: Action
-        let machine: SystemMachine
-        let outputs: [TransitionEffectObservation]
-        var inside: Int?
-    }
-
     /// Only a capacity rejection leaves receiver acceptance unresolved.
     enum Front: Sendable { case noRoom, refused, accepted }
 

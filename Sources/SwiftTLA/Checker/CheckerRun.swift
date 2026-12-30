@@ -448,8 +448,6 @@ public struct CheckerRun {
     private(set) var findingPaths: [Int: Trace] = [:]
     private(set) var stops: [Int: Trace] = [:]
     private(set) var answered: (ClaimID, TemporalStatus, Trace)?
-    /// Original zero-based slots with an observed terminal different from the selected representative.
-    var excludedSlots: Set<Int> = []
     var checkedVisit: Int { checker.visits }
     var waitingClaim: Int { max(0, checker.claim) }
 
@@ -487,10 +485,6 @@ public struct CheckerRun {
                     answered = (claim, status, trace)
                 case .confirm(let from, let to, let edge):
                     guard input == nil, question == nil else { throw ComposedRefusal(action: "overlapping replay") }
-                    let legal = EngineGraphs.connects(edge, from: from.number, to: to.number, in: exploredGraph)
-                    guard legal, !excludedSlots.contains(edge - 1) else {
-                        throw ExplorationError.configurationMismatch
-                    }
                     let taken = try confirm(from.number, to.number, edge, startsTrace)
                     input = .stepped(taken: taken)
                     startsTrace = false
@@ -1233,10 +1227,7 @@ extension CheckerRun {
             }
             func retain(_ target: Int, discovered: Bool = false) throws {
                 guard let predecessor, let action else { return }
-                if redirected {
-                    identityEvidence?.redirectedEdges.insert(edgeCount)
-                    if retaining { engine.excludedSlots.insert(edgeCount) }
-                }
+                if redirected { identityEvidence?.redirectedEdges.insert(edgeCount) }
                 retainedInRow += 1
                 try evidence?.retain(action, snapshot: snapshot, redirected: redirected, local: retainedInRow,
                                      source: predecessor, target: target, ordinal: actionVisits[action] ?? 1,
