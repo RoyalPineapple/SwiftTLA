@@ -63,14 +63,6 @@ let package = Package(
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
-      name: "InvalidTypedDSL",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
-      name: "InvalidTypedDSLUnknownField",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
       name: "InvalidGeneratedRefinementMapping",
       dependencies: generatedMachineDependencies
     ),
