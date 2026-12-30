@@ -51,6 +51,14 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
         self.member = member
     }
 
+    /// Nested holders carry their descriptor in inner. A generic role whose
+    /// turn type is known only at binding can carry that same value in member.
+    /// A leaf reads its own site and family binding directly from this descriptor.
+    @_documentation(visibility: internal)
+    public var _memberSite: _OwnedTurn {
+        inner.first ?? (member?.turn as? _OwnedTurn) ?? self
+    }
+
     /// The ordinal changes when a preceding copy goes away. A child descriptor already
     /// identifies its site, including every copy along the path.
     private var site: Int? { inner.isEmpty && member == nil ? turn : nil }

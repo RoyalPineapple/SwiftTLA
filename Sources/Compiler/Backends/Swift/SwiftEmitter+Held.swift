@@ -204,7 +204,7 @@ extension SwiftEmitter {
 
     /// Reuse the checked call, saved reads and destination of the native step.
     /// Action bindings select the same member's counter and locals.
-    private func checkedHeldTurnCases(fields: [KeptField]) throws -> [String] {
+    private func checkedHeldTurnCases(fields: [KeptField]) throws -> [(current: String, take: String)] {
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
         for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
         return try model.insideTurnActions.enumerated().map { index, action in
@@ -213,7 +213,7 @@ extension SwiftEmitter {
             let process = authoredProcesses[place.process]
             let turn = plan.turns[place.index]
             let suffix = positionSuffix(of: place.process)
-            let slot = "_model._swiftTLAPosition" + suffix
+            let slot = "_swiftTLAPosition" + suffix
             let location = try location(ofTurn: place)
             let here = "_ControlLocation.location\(location.ordinal)"
             let binding = action.bindings.first?.binder
@@ -282,11 +282,12 @@ extension SwiftEmitter {
                 \(commit)return true
                 """
             let take = needsPicker ? "return try SwiftTLA._pickInPlace {\n\(attempt)\n}" : attempt
-            return """
+            let position = "\(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here))"
+            return ("case \(pattern): return self.\(position)", """
             case \(pattern):
-                guard \(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here)) else { return false }
+                guard _model.\(position) else { return false }
                 \(before)\(take)
-            """
+            """)
         }
     }
 
@@ -366,18 +367,26 @@ extension SwiftEmitter {
         let flag = nativeBoolType
         let numbers = turns == 0 ? "[]" : ".init(1...\(turns))"
         let dispatch = hasTurnBindings ? "_turn.action" : "_turn"
-        let take: String
+        let take: String, current: String
         if turns == 0 {
             take = "false"
+            current = "false"
         } else {
             guard locatesPosition, let fields = keptFields() else {
                 throw unsupported("a process turn without a held call")
             }
             let cases = try checkedHeldTurnCases(fields: fields)
+            let selected = hasTurnBindings ? "SwiftTLA._boundAction(_turn, as: Self.Action.self)" : "_turn.turn"
+            current = """
+                switch \(selected) {
+                \(cases.map(\.current).joined(separator: "\n"))
+                default: return false
+                }
+                """
             take = """
                 do {
                     switch \(dispatch) {
-                    \(cases.joined(separator: "\n"))
+                    \(cases.map(\.take).joined(separator: "\n"))
                     default: return false
                     }
                 } catch is SwiftTLA.Refusal {
@@ -386,6 +395,10 @@ extension SwiftEmitter {
                 """
         }
         return """
+            @_documentation(visibility: internal)
+            public func \(model.directOwner ? "_currentOwnTurn" : "_turnIsCurrent")(_ _turn: SwiftTLA._OwnedTurn) -> \(flag) {
+                \(current)
+            }
             @_documentation(visibility: internal)
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
             @_documentation(visibility: internal)

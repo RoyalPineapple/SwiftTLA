@@ -17,6 +17,7 @@ extension SwiftBackend {
                     Swift.preconditionFailure("An input-only value has no internal turn.")
                 }
                 public static func _finished(_ _model: Model) -> Swift.Bool { true }
+                public static func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn, on _model: Model) -> Swift.Bool { false }
                 public static func _take(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model,
                                          includeStutters: Swift.Bool) throws -> Swift.Bool { false }
                 """
@@ -24,6 +25,7 @@ extension SwiftBackend {
         var names: [String] = []
         var visits: [String] = []
         var cases: [String] = []
+        var current: [String] = []
         var finished: [String] = []
         for process in binding.owner.processes where process.path.isEmpty {
             guard process.family == nil, let plan = process.plan, plan.entry == 0,
@@ -42,7 +44,9 @@ extension SwiftBackend {
                 let ordinal = visits.count + 1
                 names.append("case \(ordinal): return \(String(reflecting: turn.sourceLabel))")
                 visits.append("try _visit(.init(number: \(ordinal), box: 0, turn: \(ordinal)))")
-                let entry = plan.canOmitPosition ? "" : "guard _root.\(slot) == \(index) else { return false }"
+                let position = "\(slot) == \(index)"
+                current.append("case \(ordinal): return " + (plan.canOmitPosition ? "true" : "_model.\(position)"))
+                let entry = plan.canOmitPosition ? "" : "guard _root.\(position) else { return false }"
                 let update = plan.canOmitPosition ? "" : "_root.\(slot) = \(next)"
                 cases.append("""
                     case \(ordinal):
@@ -58,7 +62,7 @@ extension SwiftBackend {
         }
         let ownFinished = finished.isEmpty ? "true" : finished.joined(separator: " && ")
         var childTurns = "", childName = "Swift.preconditionFailure(\"A turn must belong to its checked site.\")"
-        var childCase = "", complete = ownFinished
+        var childCase = "", childCurrent = "", complete = ownFinished
         if !binding.receivers.isEmpty {
             let (role, child) = try binding.boundReceiver
             childTurns = """
@@ -67,6 +71,7 @@ extension SwiftBackend {
                 """
             childName = "return _turn.name(\(String(reflecting: role)), SwiftTLA._ownedTurnName(\(child).self, _turn))"
             complete += " && _model.\(role)._finished"
+            childCurrent = "case 1: return _model.\(role)._turnIsCurrent(_turn._memberSite)"
             childCase = """
                         case 1:
                             return try _root._swiftTLAWith_\(role) { try SwiftTLA._takeOwnedTurn(_turn, on: &$0, includeStutters: true) }
@@ -88,6 +93,17 @@ extension SwiftBackend {
             }
             public static func _finished(_ _model: Model) -> Swift.Bool {
                 \(complete)
+            }
+            public static func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn, on _model: Model) -> Swift.Bool {
+                switch _turn.box {
+                case 0:
+                    switch _turn.turn {
+                    \(current.joined(separator: "\n"))
+                    default: return false
+                    }
+                \(childCurrent)
+                default: return false
+                }
             }
             public static func _take(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model, includeStutters: Swift.Bool) throws -> Swift.Bool {
                 do {

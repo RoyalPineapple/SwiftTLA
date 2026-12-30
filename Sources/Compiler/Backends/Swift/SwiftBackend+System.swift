@@ -1393,9 +1393,11 @@ extension SwiftBackend {
     private static func ownedActionSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation?,
                                           hasTurnBindings: Bool) -> String {
         let first = system.own == nil ? 0 : 1
+        var current: [String] = []
         var cases: [String] = []
         let own = compiled?.insideTurnActions ?? []
         if !own.isEmpty {
+            current.append("case 0: return self._currentOwnTurn(_turn)")
             let name = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
             if hasTurnBindings {
                 cases.append("case 0: return .`\(name)`(SwiftTLA._boundAction(_turn, as: Self.Action.self))")
@@ -1414,8 +1416,20 @@ extension SwiftBackend {
             let lift = "Interleaving.Action.`\(name)`"
             let projected = member.isCopies ? "_turn._copyAction(\(action), using: \(lift))" : "\(action).map(\(lift))"
             cases.append("case \(index + first): return \(projected)")
+            let value = "self.`\(system.storage(member.handle))`"
+            let test = member.isCopies ? """
+                guard let _id = _turn.copy, let _child = \(value)[SwiftTLA.MemberID(number: _id)] else { return false }
+                return _child._turnIsCurrent(_turn._memberSite)
+                """ : "return \(value)._turnIsCurrent(_turn._memberSite)"
+            current.append("case \(index + first): \(test)")
         }
         return """
+            @_documentation(visibility: internal)
+            public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+                switch _turn.box {
+                \((current + ["default: return false"]).joined(separator: "\n"))
+                }
+            }
             @_documentation(visibility: internal)
             public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
                 switch _turn.box {

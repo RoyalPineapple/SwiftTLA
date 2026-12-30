@@ -177,6 +177,7 @@ extension Gate.Result.Binding {
             public protocol \(role)Operations: SwiftTLA._OwnedSystemLoading {
                 static func _apply(_ action: Action, on model: inout Model, admitted: Swift.Bool) -> Swift.Bool
                 static func _turns<E: Swift.Error>(_ model: Model, _ visit: (SwiftTLA._OwnedTurn) throws(E) -> Void) throws(E)
+                static func _turnIsCurrent(_ turn: SwiftTLA._OwnedTurn, on model: Model) -> Swift.Bool
                 static func _ownedAction(_ turn: SwiftTLA._OwnedTurn) -> Action?
                 static func _turnName(_ turn: SwiftTLA._OwnedTurn) -> Swift.String
                 static func _finished(_ model: Model) -> Swift.Bool

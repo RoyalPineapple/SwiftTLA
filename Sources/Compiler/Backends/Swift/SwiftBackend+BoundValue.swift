@@ -50,6 +50,7 @@ extension SwiftBackend {
             public static func _sends(_ input: _Input) -> SwiftTLA.LinkSlots { .none }
             public var _said: [_Said] { get { [] } set {} }
             public static func _linkedName(_ turn: _Turn) -> Swift.String { _SwiftTLASystem._turnName(turn) }
+            public func _turnIsCurrent(_ turn: _Turn) -> Swift.Bool { _SwiftTLASystem._turnIsCurrent(turn, on: self) }
             public static func _ownedAction(_ turn: _Turn) -> Interleaving.Action? { _SwiftTLASystem._ownedAction(turn) }
             public var _finished: Swift.Bool { _SwiftTLASystem._finished(self) }
             public func _turns<E: Swift.Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
