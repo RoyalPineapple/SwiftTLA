@@ -142,13 +142,24 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers == [true])
     }
 
-    @Test("A sampled network checks only missing bindings for delayed idle", arguments: [1, 55])
-    func sampledNetworkReadiness(seed: Int) throws {
+    @Test("A sampled network checks only missing bindings for delayed idle", arguments: [1, 55], [false, true])
+    func sampledNetworkReadiness(seed: Int, nested: Bool) throws {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
         let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(parts)))
+        if nested {
+            let sites = [SystemMemberState(owner)]
+            let enclosing = SystemSnapshot<NestedPolling<LinkedPolling>>(members: sites, configuration: child.settings,
+                                                                          owner: NetworkOwner(SerialSites(sites)))
+            try checkSampledNetwork(enclosing, root: root, seed: seed)
+        } else {
+            try checkSampledNetwork(owner, root: root, seed: seed)
+        }
+    }
+
+    private func checkSampledNetwork<Spec: PollingNetwork>(_ owner: SystemSnapshot<Spec>, root: CountedTree, seed: Int) throws {
         var random = SeededRandom(seed: UInt64(seed))
         var expected = random
         _ = Int.random(in: 0..<1, using: &expected)

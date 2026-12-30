@@ -193,7 +193,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             if let parent = owner as? OwnedSource<Spec> {
                 return parent.member(child, box: box, copy: copy, action: action)
             }
-            return try (owner as? LinkedSource<Spec>)?.member(child, box: box, copy: copy)
+            guard let parent = owner as? LinkedSource<Spec>,
+                  let source = try parent.member(child, box: box, copy: copy) else { return nil }
+            return copy == nil ? parent.sampledMember(source, box: box) : source
         }
         guard let binding = query.binding, let member = try pending(machine, in: binding.owner) else { return query }
         if let previous, case .move(let prior, _) = binding {

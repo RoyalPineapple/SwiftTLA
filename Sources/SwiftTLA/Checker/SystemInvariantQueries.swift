@@ -181,6 +181,9 @@ extension SystemSnapshot {
             let result = try complete(snapshot, .init(binding: .owned(network)))
             network.demand.withLock { $0.idle = .linked(result) }
             idle = result
+        case (.idle, _) where network?.enclosingSites != nil
+            && !SystemScheduling.isIdle(length: models.queues.map(\.count), enabled: [], membersIdle: true):
+            idle = .init(isIdle: false)
         case (.idle, _):
             let reading: _AuthoredCursor.Query
             if exhaustive, case .carried = row, let endpoint {
@@ -188,8 +191,9 @@ extension SystemSnapshot {
             } else {
                 reading = query
             }
+            let inspected = try network?.enclosingSites?({ _ in true }) ?? row?.inspected ?? [:]
             idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: reading,
-                                              inspectedSites: row?.inspected ?? [:], reception: reception)
+                                              inspectedSites: inspected, reception: reception)
         default: idle = nil
         }
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.settings, owner: snapshot.owner,
