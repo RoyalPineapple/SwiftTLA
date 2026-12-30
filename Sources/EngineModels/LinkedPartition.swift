@@ -39,14 +39,14 @@ package struct LinkedPartition {
     }
 
     @Assumption var validGraph: Bool {
-        observations.count > 0 && offsets.count == observations.count + 1
+        let shape: Bool = observations.count > 0 && offsets.count == observations.count + 1
             && offsets[0] == 0 && offsets[observations.count] == targets.count && labels.count == targets.count
-            && (0..<observations.count).allSatisfy { i in
-                observations[i] >= 0 && observations[i] < observations.count && offsets[i] <= offsets[i + 1]
-            }
-            && (0..<targets.count).allSatisfy { i in
-                labels[i] >= 0 && labels[i] < targets.count && targets[i] >= 0 && targets[i] < observations.count
-            }
+        let rows: Bool = shape && (0..<observations.count).allSatisfy { i in
+            observations[i] >= 0 && observations[i] < observations.count && offsets[i] <= offsets[i + 1]
+        }
+        return rows && (0..<targets.count).allSatisfy { i in
+            labels[i] >= 0 && labels[i] < targets.count && targets[i] >= 0 && targets[i] < observations.count
+        }
     }
 
     func continuations(_ state: Int) -> Set<Continuation> {
@@ -81,9 +81,9 @@ package struct LinkedPartition {
     }
 
     @Invariant var phaseMatchesRows: Bool {
-        (pc != .classify || next.count < blocks.count)
-            && (pc != .finishRound || next.count == blocks.count)
-            && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
+        let classifying: Bool = pc != .classify || next.count < blocks.count
+        let round: Bool = classifying && (pc != .finishRound || next.count == blocks.count)
+        return round && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
     }
 
     /// When done, two states share a block exactly when they observe the same and their moves lead to the

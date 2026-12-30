@@ -93,35 +93,35 @@ package struct VisibleSymbols {
     // Every chain, local list and relationship list is a run in order; every number names what it
     // should. A local symbol has at least one atom; a relationship leads to an earlier module.
     @Assumption var validConfiguration: Bool {
-        atomCount >= 0 && moduleCount >= 0
+        let shape: Bool = atomCount >= 0 && moduleCount >= 0
             && chainOffsets.count >= 1 && chainOffsets[0] == 0
             && chainOffsets[chainOffsets.count - 1] == chainAtoms.count
-            && (1..<chainOffsets.count).allSatisfy { chain in
-                chainOffsets[chain - 1] <= chainOffsets[chain]
-            }
-            && (0..<chainAtoms.count).allSatisfy { atom in
-                chainAtoms[atom] >= 1 && chainAtoms[atom] <= atomCount
-            }
-            && localOffsets.count == moduleCount + 1 && localOffsets[0] == 0
+        let orderedChains: Bool = shape && (1..<chainOffsets.count).allSatisfy { chain in
+            chainOffsets[chain - 1] <= chainOffsets[chain]
+        }
+        let atomsInRange: Bool = orderedChains && (0..<chainAtoms.count).allSatisfy { atom in
+            chainAtoms[atom] >= 1 && chainAtoms[atom] <= atomCount
+        }
+        let localShape: Bool = atomsInRange && localOffsets.count == moduleCount + 1 && localOffsets[0] == 0
             && localOffsets[moduleCount] == locals.count
-            && edgeOffsets.count == moduleCount + 1 && edgeOffsets[0] == 0
-            && edgeOffsets[moduleCount] == edgeTargets.count
-            && edgeChains.count == edgeTargets.count
-            && (0..<moduleCount).allSatisfy { module in
-                localOffsets[module] <= localOffsets[(module + 1)]
-                    && edgeOffsets[module] <= edgeOffsets[(module + 1)]
-            }
-            && (0..<moduleCount).allSatisfy { module in
-                (edgeOffsets[module]..<edgeOffsets[(module + 1)])
-                    .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
-            }
-            && (0..<locals.count).allSatisfy { slot in
-                locals[slot] >= 1 && locals[slot] < chainOffsets.count
-                    && chainOffsets[locals[slot] - 1] < chainOffsets[locals[slot]]
-            }
-            && (0..<edgeChains.count).allSatisfy { relationship in
-                edgeChains[relationship] >= 1 && edgeChains[relationship] < chainOffsets.count
-            }
+        let edgeShape: Bool = localShape && edgeOffsets.count == moduleCount + 1 && edgeOffsets[0] == 0
+            && edgeOffsets[moduleCount] == edgeTargets.count && edgeChains.count == edgeTargets.count
+        let orderedModules: Bool = edgeShape && (0..<moduleCount).allSatisfy { module in
+            localOffsets[module] <= localOffsets[(module + 1)]
+                && edgeOffsets[module] <= edgeOffsets[(module + 1)]
+        }
+        let earlierModules: Bool = orderedModules && (0..<moduleCount).allSatisfy { module in
+            (edgeOffsets[module]..<edgeOffsets[(module + 1)])
+                .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
+        }
+        let nonemptyLocals: Bool = earlierModules && (0..<locals.count).allSatisfy { slot in
+            let chain: Int = locals[slot]
+            return chain >= 1 && chain < chainOffsets.count
+                && chainOffsets[chain - 1] < chainOffsets[chain]
+        }
+        return nonemptyLocals && (0..<edgeChains.count).allSatisfy { relationship in
+            edgeChains[relationship] >= 1 && edgeChains[relationship] < chainOffsets.count
+        }
     }
 
     /// Folds each module in order: its local symbols, then the symbols of each module it relates to.
@@ -262,12 +262,13 @@ package struct VisibleSymbols {
     // Each pair is in the table once; it joins an atom to a symbol made before it.
     @Invariant var internTableHoldsEachPairOnce: Bool {
         (0..<pairAtoms.count).allSatisfy { entry in
-            pairAtoms[entry] >= 1 && pairAtoms[entry] <= atomCount
-                && pairSymbols[entry] >= 1 && pairSymbols[entry] < atomCount + (entry + 1)
-                && (1..<(entry + 1)).allSatisfy { earlier in
-                    pairAtoms[earlier - 1] != pairAtoms[entry]
-                        || pairSymbols[earlier - 1] != pairSymbols[entry]
-                }
+            let atom: Int = pairAtoms[entry]
+            guard atom >= 1 && atom <= atomCount else { return false }
+            let symbol: Int = pairSymbols[entry]
+            let earlierSymbol: Bool = symbol >= 1 && symbol < atomCount + (entry + 1)
+            return earlierSymbol && (1..<(entry + 1)).allSatisfy { earlier in
+                pairAtoms[earlier - 1] != atom || pairSymbols[earlier - 1] != symbol
+            }
         }
     }
 

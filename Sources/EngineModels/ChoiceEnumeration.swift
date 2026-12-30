@@ -67,17 +67,17 @@ package struct ChoiceEnumeration {
 
     // A tree: every child is a later node, and every node but the first is the child of exactly one choice.
     @Assumption var validConfiguration: Bool {
-        offered.count >= 1 && first.count == offered.count
-            && (0..<offered.count).allSatisfy { place in
-                offered[place] >= 0
-                    && (offered[place] == 0
-                        || (first[place] > place + 1 && first[place] + offered[place] - 1 <= offered.count))
-            }
-            && (2..<offered.count + 1).allSatisfy { place in
-                (0..<offered.count).filter { parent in
-                    offered[parent] > 0 && first[parent] <= place && place < first[parent] + offered[parent]
-                }.count == 1
-            }
+        let shape: Bool = offered.count >= 1 && first.count == offered.count
+        let childrenInRange: Bool = shape && (0..<offered.count).allSatisfy { place in
+            let width: Int = offered[place]
+            return width >= 0 && (width == 0
+                || (first[place] > place + 1 && first[place] + width - 1 <= offered.count))
+        }
+        return childrenInRange && (2..<offered.count + 1).allSatisfy { place in
+            (0..<offered.count).filter { parent in
+                offered[parent] > 0 && first[parent] <= place && place < first[parent] + offered[parent]
+            }.count == 1
+        }
     }
 
     /// The position after the last choice, counting from one, that has another value, from position `from` back; zero
