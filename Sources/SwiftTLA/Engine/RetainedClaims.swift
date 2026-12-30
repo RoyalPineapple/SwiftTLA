@@ -1010,18 +1010,14 @@ struct RetainedClaims {
                 configuration: { _configuration in
                     ProjectionReview.Configuration(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`)
                 },
-                action: {
-                    Action.`_inside_review`($0)
-                },
+                action: Action.`_inside_review`,
                 memberAction: { action in
                     guard case .`_inside_review`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: {
-                    Property.`review`($0)
-                })
+                property: Property.`review`)
         ]
 
 
@@ -1373,7 +1369,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("f8c685edc3a29d3e2d903f422d2e82f1cd4ec2b349566d3bd66ce6211df9b578", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("4049a684ef1426de224ab43ef26d1a77179c837284d4ac8d132b32076e68caff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -994,22 +994,22 @@ extension SwiftBackend {
                 return """
                 SwiftTLA.SystemMember(copiesOf: \(member.machine).self, role: \(String(reflecting: member.handle)),
                     linked: \(copy.isLinked),
-                    action: { Action.\(inside)($0, $1) },
+                    action: Action.\(inside),
                     memberAction: { action in
                         guard case .\(inside)(let id, let value) = action else { return nil }
                         return (id, value)
-                    }, property: { Property.\(role)($0) })
+                    }, property: Property.\(role))
                 """
             }
             return """
             SwiftTLA.SystemMember(\(member.machine).self, role: \(String(reflecting: member.handle)),
                 \(memberConfigurations[member.handle] ?? "")\(linkedHandles.contains(member.handle) ? "linked: true," : "")
-                action: { Action.\(inside)($0) },
+                action: Action.\(inside),
                 memberAction: { action in
                     guard case .\(inside)(let memberAction) = action else { return nil }
                     return memberAction
                 },
-                property: { Property.\(role)($0) })
+                property: Property.\(role))
             """
         }
         func read(_ getter: String) -> String {

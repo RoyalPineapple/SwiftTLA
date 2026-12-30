@@ -24,9 +24,9 @@ extension SwiftBackend {
                 let supplied = binding.suppliedRoles[role]?.settings.isEmpty == true ? "" : "configuration: { $0.\(role) },"
                 child = """
                         .init(\(receiver)._checkerSubject, role: \(String(reflecting: role)), \(supplied)
-                              action: { Action.\(inside)($0) },
+                              action: Action.\(inside),
                               memberAction: { if case .\(inside)(let child) = $0 { return child }; return nil },
-                              property: { Property.\(role)($0) })
+                              property: Property.\(role))
                         """
                 stored = "try models.stored(0, as: \(receiver)._checkerSubject, model.\(role))"
             }

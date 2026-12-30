@@ -1256,32 +1256,24 @@ struct FairLoopSearch {
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<TarjanSplitter>.self, role: "splitter",
 
-                action: {
-                    Action.`_inside_splitter`($0)
-                },
+                action: Action.`_inside_splitter`,
                 memberAction: { action in
                     guard case .`_inside_splitter`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: {
-                    Property.`splitter`($0)
-                }),
+                property: Property.`splitter`),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<GroupJudge>.self, role: "judge",
 
-                action: {
-                    Action.`_inside_judge`($0)
-                },
+                action: Action.`_inside_judge`,
                 memberAction: { action in
                     guard case .`_inside_judge`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: {
-                    Property.`judge`($0)
-                })
+                property: Property.`judge`)
         ]
 
 
@@ -1723,7 +1715,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("f4f64f40ab8edd9312970ae3e4459c902867f42cf61dbc29faed84482529f02c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("2ff361524cad5b859c9b692e3b66869f0fc3f6532ed7eff135a82926d0c0f44c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -42,6 +42,7 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
             exclude: accessoryResetViews,
+            swiftSettings: [.enableUpcomingFeature("InferSendableFromCaptures")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -50,6 +51,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("InferSendableFromCaptures")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
