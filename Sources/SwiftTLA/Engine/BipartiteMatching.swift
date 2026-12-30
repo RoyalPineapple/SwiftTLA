@@ -1581,17 +1581,17 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .nextLeft, for: selected, visit)
+            return try _visitSystemTurn(of: .nextLeft, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .scan, for: selected, visit)
+            return try _visitSystemTurn(of: .scan, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .foundPath, for: selected, visit)
+            return try _visitSystemTurn(of: .foundPath, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .augment, for: selected, visit)
+            return try _visitSystemTurn(of: .augment, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -2066,7 +2066,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("a3fecb5b8745f605b3d4fac761ca0f44633b8a8bb7f59e063bb571a0b5f49af1", _build, [])
+        return ("119ba745d6c72e58af12abdddf11bdc417005c16609350079279aae7cf990673", _build, [])
     }
 
     @_documentation(visibility: internal)

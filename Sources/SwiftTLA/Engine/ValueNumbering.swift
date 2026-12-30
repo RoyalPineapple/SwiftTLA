@@ -1899,21 +1899,21 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
+            return try _visitSystemTurn(of: .nextRoot, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .startWalk, for: selected, visit)
+            return try _visitSystemTurn(of: .startWalk, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .descend, for: selected, visit)
+            return try _visitSystemTurn(of: .descend, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .leave, for: selected, visit)
+            return try _visitSystemTurn(of: .leave, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location3), visit)
         case 5:
-            return try _visitSystemTurn(of: .numberNode, for: selected, visit)
+            return try _visitSystemTurn(of: .numberNode, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location4), visit)
         case 6:
-            return try _visitSystemTurn(of: .price, for: selected, visit)
+            return try _visitSystemTurn(of: .price, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location5), visit)
         default:
             return
         }
@@ -2507,7 +2507,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("85f65352396b187f2d6cb2ee9bf662c3bad9b49101f41313c9f32bef4cd4f1fd", _build, [])
+        return ("0dc1bc8064074a44edab2632b0e6acd6cdfb1a7f9182dde4a8d300562345236b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1526,17 +1526,17 @@ package struct DependencyOrder {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .placeFirstReady, for: selected, visit)
+            return try _visitSystemTurn(of: .placeFirstReady, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_9, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .startCycle, for: selected, visit)
+            return try _visitSystemTurn(of: .startCycle, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_9, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .extendPath, for: selected, visit)
+            return try _visitSystemTurn(of: .extendPath, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_9, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .copy, for: selected, visit)
+            return try _visitSystemTurn(of: .copy, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_9, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -2012,7 +2012,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("2539087335c4d36873cc7507e14e2a30494b839ad582b2af1aba395a7b5be154", _build, [])
+        return ("fbea7d150dd8bc8847b56a528ad9e16bf75b2f3d8cafdc4e9a3f494bac1298a5", _build, [])
     }
 
     @_documentation(visibility: internal)

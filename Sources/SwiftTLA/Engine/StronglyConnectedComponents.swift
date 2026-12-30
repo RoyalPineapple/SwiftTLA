@@ -1629,13 +1629,13 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
+            return try _visitSystemTurn(of: .nextRoot, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .walk, for: selected, visit)
+            return try _visitSystemTurn(of: .walk, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location1), visit)
         default:
             return
         }
@@ -2077,7 +2077,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("78401b55705dfe6eae7e8b01a89612f48559dadae5b6e27ef19cc9a583f13402", _build, [])
+        return ("6769161fe0cb2ccbe9719bee5d8d1b7b19509ac6d97d655029befb591a1b7ff8", _build, [])
     }
 
     @_documentation(visibility: internal)

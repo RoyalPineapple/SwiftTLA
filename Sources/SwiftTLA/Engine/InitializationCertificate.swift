@@ -1436,17 +1436,17 @@ package struct InitializationCertificate {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .nextToAdmit, for: selected, visit)
+            return try _visitSystemTurn(of: .nextToAdmit, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_6, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .admit, for: selected, visit)
+            return try _visitSystemTurn(of: .admit, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_6, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .cover, for: selected, visit)
+            return try _visitSystemTurn(of: .cover, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_6, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .certify, for: selected, visit)
+            return try _visitSystemTurn(of: .certify, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_6, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -1898,7 +1898,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("abd34ad2e511540187e99c983312a905f76dbc86559b4398765eb71598fb1db2", _build, [])
+        return ("351b2bffdeb5fb3e9306d78562c94a55881d027c496d825e00d1d830b22fe0ea", _build, [])
     }
 
     @_documentation(visibility: internal)

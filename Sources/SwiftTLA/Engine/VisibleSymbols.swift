@@ -1720,17 +1720,17 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .nextModule, for: selected, visit)
+            return try _visitSystemTurn(of: .nextModule, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .nextSymbol, for: selected, visit)
+            return try _visitSystemTurn(of: .nextSymbol, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .qualify, for: selected, visit)
+            return try _visitSystemTurn(of: .qualify, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .insert, for: selected, visit)
+            return try _visitSystemTurn(of: .insert, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -2243,7 +2243,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2200887c6c55739235db9b2b95328b1ddca578f6338819508eaa9fd8dbf305dc", _build, [])
+        return ("289d85a061ac3acaaba16af75a77e1f0758157f3dc0c97df001ed9491e5f0069", _build, [])
     }
 
     @_documentation(visibility: internal)

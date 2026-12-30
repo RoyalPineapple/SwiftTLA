@@ -1520,17 +1520,17 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .takeRequest, for: selected, visit)
+            return try _visitSystemTurn(of: .takeRequest, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .startWalk, for: selected, visit)
+            return try _visitSystemTurn(of: .startWalk, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .walk, for: selected, visit)
+            return try _visitSystemTurn(of: .walk, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .answer, for: selected, visit)
+            return try _visitSystemTurn(of: .answer, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -2184,7 +2184,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("d1b364a696c5d1fe12286d786fd5f52ab98322b0f960a5d8d1a6c84511fd727e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7f4c70fb86830a541618a647f6875b68cb4416705bab4bc7b2ecb6defd6f37ad", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1203,11 +1203,11 @@ package struct InsideRun {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .advance, for: selected, visit)
+            return try _visitSystemTurn(of: .advance, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_9, _ControlLocation.location0), visit)
         default:
             return
         }
@@ -1616,7 +1616,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("30af4618246d38ca559a1872fb70773d81a3392100254c5c61bd402c7627a30d", _build, [])
+        return ("a4ccfc10e5c2e41e067b94d7ba54dfce73e0cb96a92b6b4a1afbc602e817a2b9", _build, [])
     }
 
     @_documentation(visibility: internal)

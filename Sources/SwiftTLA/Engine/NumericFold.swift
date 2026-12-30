@@ -1163,13 +1163,13 @@ package struct NumericFold {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .cancel, for: selected, visit)
+            return try _visitSystemTurn(of: .cancel, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_5, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .accumulate, for: selected, visit)
+            return try _visitSystemTurn(of: .accumulate, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_5, _ControlLocation.location1), visit)
         default:
             return
         }
@@ -1545,7 +1545,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("4da209e83b8e8ae4cb7cb1a5c9b1656b4d8440f67491ee7ca72b9d61f3b6d9b0", _build, [])
+        return ("fcf42e22b52321a6ef3eeb65117b0960f4798d4b1ea94f3d6002c6fa64fd7745", _build, [])
     }
 
     @_documentation(visibility: internal)

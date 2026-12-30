@@ -1588,15 +1588,15 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .walk, for: selected, visit)
+            return try _visitSystemTurn(of: .walk, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, visit)
+            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .copy, for: selected, visit)
+            return try _visitSystemTurn(of: .copy, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
         default:
             return
         }
@@ -2061,7 +2061,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("328ae6ec5dad7b92d4559cec50c932d91ab3c4bf655de2620a179d6e3ca896bd", _build, [])
+        return ("930ef0ce5a8b1f534eeac7429ab6e97200e81d287729d9e445171aef84b3f53d", _build, [])
     }
 
     @_documentation(visibility: internal)

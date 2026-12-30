@@ -2046,17 +2046,17 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .start, for: selected, visit)
+            return try _visitSystemTurn(of: .start, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .take, for: selected, visit)
+            return try _visitSystemTurn(of: .take, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .scan, for: selected, visit)
+            return try _visitSystemTurn(of: .scan, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .write, for: selected, visit)
+            return try _visitSystemTurn(of: .write, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -2907,7 +2907,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("09f0c987175009be3794e414a537ed09d8f01b92d747770911fde83469206457", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e8e9c7a0fa65b864c37adf8ee637b870da9eb0deef11c076e3f5aede1aeb19b3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

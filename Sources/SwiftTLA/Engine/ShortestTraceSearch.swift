@@ -1935,19 +1935,19 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil,
+                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .admit, for: selected, visit)
+            return try _visitSystemTurn(of: .admit, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .take, for: selected, visit)
+            return try _visitSystemTurn(of: .take, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .scan, for: selected, visit)
+            return try _visitSystemTurn(of: .scan, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .startTrace, for: selected, visit)
+            return try _visitSystemTurn(of: .startTrace, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location3), visit)
         case 5:
-            return try _visitSystemTurn(of: .extendTrace, for: selected, visit)
+            return try _visitSystemTurn(of: .extendTrace, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location4), visit)
         default:
             return
         }
@@ -2519,7 +2519,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("722e012231240fb0649397da256baac850708e1a746781fe1f3288b0d703a0e8", _build, [])
+        return ("8dbe58cb09ad72e76dfdcd1fde84705b4d7fbcb6a68a11e6eca4c33cc08b7058", _build, [])
     }
 
     @_documentation(visibility: internal)
