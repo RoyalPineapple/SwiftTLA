@@ -278,14 +278,11 @@ extension SystemSnapshot {
                     do {
                         let (accepted, failure, handlers) = try _firstFailedAssert(resuming: cursor) { assertions in
                             if let action, turn == nil, Self._hasReply(action) {
-                                guard let own = Spec._ownAction(action) else {
-                                    throw ModelCompositionError.unsupportedInput(Spec.Model.self, action)
-                                }
                                 guard var model = next as? Spec.Model else {
                                     throw ModelCompositionError.typeMismatch("reply owner", Spec.Model.self, Root.self)
                                 }
                                 do {
-                                    reply = try Spec.perform(own, on: &model, choices: script, assertions: assertions)
+                                    reply = try Spec.perform(action, on: &model, choices: script, assertions: assertions)
                                 } catch let refusal as Refusal {
                                     script.refusals?.record(refusal.reason)
                                     return false
@@ -377,7 +374,7 @@ extension SystemSnapshot {
                 case .value(let root):
                     try apply(root, action, ordinal: ordinal)
                 case .linked(let models, let shape):
-                    guard let own = Spec._ownAction(action) else {
+                    guard Spec._isInput(action) else {
                         throw ModelCompositionError.unsupportedInput(Spec.Model.self, action)
                     }
                     guard try admits(demand: Spec._sends(action), on: shape.wires, from: models) else {
@@ -387,7 +384,7 @@ extension SystemSnapshot {
                     try evaluating(action) {
                         var reply: TransitionEffectObservation?
                         try Spec.visitOwn(models, resuming: cursor ?? fronts?.choiceAttempt, services: services, {
-                            reply = try Spec.perform(own, on: &$0, choices: $1, assertions: $2)
+                            reply = try Spec.perform(action, on: &$0, choices: $1, assertions: $2)
                         }) { event in
                             var result = event
                             if case .step(var step, let branch, let taken, let nested) = event {

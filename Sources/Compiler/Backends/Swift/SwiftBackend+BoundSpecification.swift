@@ -66,7 +66,7 @@ extension SwiftBackend {
                         throw SwiftTLA.ModelCompositionError.missingBinding(Model.self, "linked load")
                     }
                     // Bound holders have no wires or directed replies. All inputs run through _apply.
-                    public static func perform(_: OwnAction, on _: inout Model, choices _: SwiftTLA.ChoiceScript?,
+                    public static func perform(_: Action, on _: inout Model, choices _: SwiftTLA.ChoiceScript?,
                                                assertions _: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TransitionEffectObservation? {
                         throw SwiftTLA.ModelCompositionError.missingBinding(Model.self, "linked input")
                     }

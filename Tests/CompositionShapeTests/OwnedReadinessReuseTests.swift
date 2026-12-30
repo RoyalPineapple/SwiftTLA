@@ -1583,8 +1583,10 @@ private enum Polling: SystemSpecification {
         throw ModelCompositionError.missingBinding(Model.self, "output")
     }
     static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
-    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
-                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
+    static func perform(_ action: Action, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
+        throw ModelCompositionError.unsupportedInput(Model.self, action)
+    }
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { [] }
 }
 
@@ -1629,9 +1631,8 @@ private enum BlockedPolling: PollingNetwork {
     }
     static var wires: [SystemWire<Self>] {
         [SystemWire(sendingTo: 1, StartingBell._checkerSubject, from: 2, role: "bell", port: 1, capacity: 1,
-                    delivery: 3, receiver: StartingBell.self, input: StartingBell._deliveryInput,
-                    action: StartingBell._deliveryAction, operation: StartingBell._deliveryOperation,
-                    reply: StartingBell._stepResponse)]
+                    delivery: 3, receiver: StartingBell.self, input: StartingBell._stepInput,
+                    operation: StartingBell._deliveryOperation)]
     }
     static func _sends(_ site: _OwnedTurn) -> LinkSlots {
         site.box == 1 && site.turn == 1 ? LinkSlots([0, 2]) : .none
@@ -1706,8 +1707,10 @@ extension PollingNetwork {
         throw ModelCompositionError.missingBinding(Model.self, "output")
     }
     static func load(_ models: SystemModels) throws -> Model { Model(models.members) }
-    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
-                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
+    static func perform(_ action: Action, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
+        throw ModelCompositionError.unsupportedInput(Model.self, action)
+    }
     static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
 }
 
@@ -1742,7 +1745,7 @@ extension BellNetwork {
                       action: { _ in 2 }, memberAction: { _ in nil }, property: lift)]
     }
     static var wires: [SystemWire<Self>] {
-        [SystemWire(from: 0, receiver: StartingBell.self, reply: StartingBell._stepResponse,
+        [SystemWire(from: 0, receiver: StartingBell.self,
                     method: "receive", location: nil, handler: { root, _, choices, _ in
                         guard let receive = root.receive else {
                             throw ModelCompositionError.invalidWire(role: "bell", copy: nil, problem: .missingHandler)

@@ -139,9 +139,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// Both paths use the same typed outbox, including directed results.
     private static func publications<M: Model>(
         of _: M.Type, dropping dropped: Set<Int> = [],
-        reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         receive: (@Sendable (Self, SystemModels, M.Output, ReceiverDemand, _AuthoredCursor?, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
-    ) -> (Post, Label, Deliver) {
+    ) -> (Post, Label, Deliver) where M.StepReply: _LinkedReply {
         typealias Outbox = Mailbox<Driver<M>.Publication>
         let post: Post = { physical, message in
             guard let driver = physical as? Driver<M> else {
@@ -164,7 +163,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 guard let address = leases.completion(call) else {
                     throw ModelCompositionError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .noMatchingCompletion)
                 }
-                guard var message = try reply(value, address.operation, true) else {
+                guard var message = try value._observation(matching: address.operation, recording: true) else {
                     throw ModelCompositionError.wrongReply(expected: address.operation, actual: nil)
                 }
                 message.lease = call
@@ -310,8 +309,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public init<M: Model>(returningFrom sender: Int, capacity: Int, delivery: Spec.Action, receiver: M.Type,
-                          reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?) {
+    public init<M: Model>(returningFrom sender: Int, capacity: Int, delivery: Spec.Action, receiver: M.Type)
+        where M.StepReply: _LinkedReply {
         self.sender = sender
         carried = nil
         dropped = []
@@ -320,7 +319,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
-        (post, label, deliver) = Self.publications(of: receiver, reply: reply)
+        (post, label, deliver) = Self.publications(of: receiver)
     }
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
@@ -329,11 +328,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, port: Int, capacity: Int,
         copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action,
         receiver _: M.Type,
-        input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
-        action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
-        operation: @escaping @Sendable (M.StepInput) -> Int,
-        reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?
-    ) where Receiver.SystemModel == M {
+        input: @escaping @Sendable (Receiver.Action) -> M.StepInput?,
+        operation: @escaping @Sendable (M.StepInput) -> (index: Int, action: Receiver.Action)
+    ) where Receiver.SystemModel == M, M.StepReply: _LinkedReply {
         self.sender = sender
         self.port = copy == nil ? port : nil
         install = Driver<M>.install
@@ -342,12 +339,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 throw ModelCompositionError.typeMismatch(role, Mailbox<Driver<M>.Request>.self, type(of: queue))
             }
             guard let head = inbox.pending.first else { throw ModelCompositionError.emptyMailbox(member: receiver, output: false) }
-            return operation(head.input)
+            return operation(head.input).index
         }
         post = { physical, message in
             let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
-            let bound = try input(sent)
-            guard try action(bound) == sent else { throw ModelCompositionError.unsupportedInput(M.self, sent) }
+            guard let bound = input(sent) else { throw ModelCompositionError.unsupportedInput(M.self, sent) }
             guard var driver = physical as? Driver<M> else {
                 throw ModelCompositionError.typeMismatch(role, Driver<M>.self, type(of: physical))
             }
@@ -365,7 +361,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 throw ModelCompositionError.typeMismatch(role, Mailbox<Driver<M>.Request>.self, type(of: queue))
             }
             let request = inbox.pending[index]
-            let sent = try action(request.input)
+            let sent = operation(request.input).action
             var message = try TransitionEffectObservation.door(sent, to: .member(receiver, role), call: Receiver._systemFormalCall(for: sent))
             if let ticket = request.ticket {
                 let (call, address) = try leases.request(at: endpoint, ticket: ticket)
@@ -402,7 +398,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 throw ModelCompositionError.invalidWire(role: role, copy: wire.copyNumber, problem: .missingDriver)
             }
             try driver.visitDelivery(machine, box: receiver, demand: demand, resuming: cursor, services: services,
-                action: action, returnPath: ({ try wire.endpoint }, models.leases), reply: reply,
+                action: { operation($0).action }, returnPath: ({ try wire.endpoint }, models.leases),
                 replacing: { subject, requests in
                     if let index { return state.replacing(index, with: subject, requests: requests) }
                     return SystemMemberStep(member: SystemMemberState(subject), requests: requests)
@@ -414,12 +410,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// method on the whole model with the output as the member's typed `Output`, inside the same authored turn.
     public init<M: Model>(
         from sender: Int, receiver: M.Type,
-        reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, M.Output, ChoiceScript?, _AuthoredAssertions?) throws -> Void,
         dropping dropped: [_OutputCase<M.Output>] = [], capacity: Int, delivery: Spec.Action,
         outputPort: Int
-    ) {
+    ) where M.StepReply: _LinkedReply {
         self.sender = sender
         handlerName = method
         self.outputPort = outputPort
@@ -431,7 +426,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.delivery = delivery
         install = Driver<M>.install
         (post, label, deliver) = Self.publications(
-            of: receiver, dropping: droppedIndices, reply: reply
+            of: receiver, dropping: droppedIndices
         ) { wire, models, output, demand, cursor, services, visit in
             try Spec.visitOwn(models, receiving: demand, resuming: cursor, services: services, {
                 $2?.consumed(M._Outputs._observation(output), from: wire.path(in: Spec.members),

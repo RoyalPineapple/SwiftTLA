@@ -114,8 +114,8 @@ public protocol SystemSpecification: Sendable {
     static func _refinementConfiguration(of model: Model) -> Configuration
     /// A dictionary client may use the links supplied by its holder.
     static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>)
-    /// Runs the author's method of the own action `action` on `model`.
-    static func perform(_ action: OwnAction, on model: inout Model, choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> TransitionEffectObservation?
+    /// Runs the owner's input on its stored value. Deliveries and process turns cannot enter here.
+    static func perform(_ action: Action, on model: inout Model, choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> TransitionEffectObservation?
     /// Each member's machine in declaration order.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model.

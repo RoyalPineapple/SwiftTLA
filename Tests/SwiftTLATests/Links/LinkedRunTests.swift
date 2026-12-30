@@ -56,32 +56,34 @@ struct LinkedRunTests {
         let summer = try HeldSummer(configuredWith: .init())
         let sent = HeldSummer.Action.sum(values: [2, 5])
         #expect(try !summer.actionCandidates().contains(sent))
-        let input = try HeldSummer._deliveryInput(sent)
+        let input = try #require(HeldSummer._stepInput(sent))
+        #expect(HeldSummer._stepInput(.add) == nil)
         var accepted: [[Int]] = []
         var inbox = SwiftTLA.Mailbox<Driver<HeldSummer>.Request>(capacity: 3)
         inbox.append(.init(ticket: nil, input: input))
         let second = HeldSummer.Action.sum(values: [7])
-        inbox.append(.init(ticket: nil, input: try HeldSummer._deliveryInput(second)))
+        let next = try #require(HeldSummer._stepInput(second))
+        inbox.append(.init(ticket: nil, input: next))
         let outbox = SwiftTLA.Mailbox<Driver<HeldSummer>.Publication>(capacity: 1)
         let driver = Driver(receiver: summer, inbox: inbox, outbox: outbox, offers: [], tickets: [])
         var decoded: [HeldSummer.Action] = []
-        func decode(_ input: HeldSummer.StepInput) throws -> HeldSummer.Action {
-            let action = try HeldSummer._deliveryAction(input)
+        func decode(_ input: HeldSummer.StepInput) -> HeldSummer.Action {
+            let action = HeldSummer._deliveryOperation(input).action
             decoded.append(action)
             return action
         }
         try driver.visitDelivery(summer, box: 0, demand: .delivery, services: nil,
-            action: decode, returnPath: ({ 0 }, LinkedLeases()), reply: { _, _, _ in
-                Issue.record("An unticketed request must not publish a directed result")
-                throw ModelCompositionError.unexpectedReply(member: 0)
-            }, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
+            action: decode, returnPath: ({ 0 }, LinkedLeases()),
+            replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
                 guard case .step(let step, _, _, _) = event else {
                     Issue.record("Unexpected delivery event")
                     return
                 }
-                let rest = try #require(step.driver as? Driver<HeldSummer>).inbox
+                let installed = try #require(step.driver as? Driver<HeldSummer>)
+                #expect(installed.outbox.pending.isEmpty)
+                let rest = installed.inbox
                 try #require(rest.capacity == 3 && rest.pending.count == 1)
-                #expect(try HeldSummer._deliveryAction(rest.pending[0].input) == second)
+                #expect(HeldSummer._deliveryOperation(rest.pending[0].input).action == second)
                 let moved = try step.members[0].member.machine(as: HeldSummer.self)
                 accepted.append(try moved._systemModelForStep().values)
             }

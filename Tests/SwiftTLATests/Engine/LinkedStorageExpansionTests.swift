@@ -301,11 +301,11 @@ extension LinkedStorageExpansionTests {
         let entry = try #require(functions.first { $0.name.text == "perform" })
         let body = try #require(entry.body)
         let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(tokens.contains("guardlet_request=Owner._stepInput(_action)else{throw"))
+        #expect(tokens.contains("guardcase._input(let_request)=_actionelse{throw"))
         #expect(tokens.contains("try_model._performStep(_request,choices:_choices,assertions:_assertions)"))
         let inputs = try #require(functions.first { $0.name.text == "_visitOwnerInputs" })
         let offered = inputs.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(offered.contains("tryModel._visitActionCandidates(model:model){try_visit(._input($0))}"))
+        #expect(offered.contains("tryModel._visitActionCandidates(model:model,pools:pools){try_visit(._input($0))}"))
         let take = try #require(owner.memberBlock.members.compactMap {
             $0.decl.as(FunctionDeclSyntax.self)
         }.first { $0.name.text == "_take" })

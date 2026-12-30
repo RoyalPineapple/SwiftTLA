@@ -48,7 +48,7 @@ struct NestedChangedBehaviorTests {
             #expect(chime.receiver.debugLimit == 2 && chime.receiver.reply == 2)
             try #require(chime.inbox.pending.count == 1)
             let request = chime.inbox.pending[0]
-            #expect(try ConfiguredBoundaryChime._deliveryAction(request.input) == .ring)
+            #expect(request.input == .ring)
             let restored = try step.successor._systemStored(model)
             #expect(restored.snapshot == step.successor.snapshot)
             let chimes = try restored.steps()

@@ -34,8 +34,10 @@ private extension ManualRoot {
         throw ModelCompositionError.missingBinding(Model.self, "output")
     }
     static func load(_: SystemModels) throws -> Model { throw ModelCompositionError.missingBinding(Model.self, "load") }
-    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
-                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
+    static func perform(_ action: Action, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
+        throw ModelCompositionError.unsupportedInput(Model.self, action)
+    }
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] {
         throw ModelCompositionError.missingBinding(Model.self, "store")
     }

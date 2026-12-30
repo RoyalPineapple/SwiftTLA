@@ -318,9 +318,20 @@ struct LiveReadinessTests {
         typealias Machine = _CheckedSubject<LinkedOwnerPoll>
         let poll = Machine.Action._inside_self(.poll)
         let start = try Machine(configuredWith: .init())
+        let request = LinkedOwnerPoll.StepInput.arm(post: false)
+        let external = Machine.Action._input(request)
+        #expect(external == .arm(post: false))
+        #expect(LinkedOwnerPoll._stepInput(external) == request)
+        #expect(LinkedOwnerPoll._stepInput(poll) == nil)
+        #expect(LinkedOwnerPoll._stepInput(._inside_self(.arm(post: false))) == nil)
         #expect(try start.isIdle)
         var silent = start
-        try silent.send(.arm(post: false))
+        try silent.send(external)
+        var armed = try silent._systemModelForStep()
+        #expect(armed.armed && !armed.posted)
+        #expect(throws: ModelCompositionError.unsupportedInput(LinkedOwnerPoll.self, poll)) {
+            try LinkedOwnerPoll._SwiftTLASystem.perform(poll, on: &armed, choices: nil, assertions: nil)
+        }
         #expect(try !silent.isIdle)
         #expect(try !silent.isEnabled(poll))
         #expect(try silent.successors().isEmpty)
@@ -348,6 +359,8 @@ struct LiveReadinessTests {
 
         var posting = start
         try posting.step(.arm(post: true))
+        let delivery = try #require(posting.wires.first?.delivery)
+        #expect(LinkedOwnerPoll._stepInput(delivery) == nil)
         #expect(posting.snapshot.queues.map(\.pending.count) == [1])
         #expect(try posting.isEnabled(poll))
         try posting.step(poll)
@@ -517,8 +530,10 @@ private enum TwinSites: AliasedSites {
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
     static func _isInput(_: Action) -> Bool { false }
     static func _acceptsArguments(_: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { false }
-    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
-                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
+    static func perform(_ action: Action, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
+        throw ModelCompositionError.unsupportedInput(Model.self, action)
+    }
     typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
 }

@@ -45,7 +45,7 @@ struct DirectedCallsTests {
         #expect(asked.receiver.factor == 3 && asked.outbox.pending.isEmpty)
         let request = try #require(inbox.pending.first)
         #expect(request.ticket == captured.address.ticket)
-        #expect(try MeterService._deliveryAction(request.input) == .measure(sample: 2))
+        #expect(request.input == .measure(sample: 2))
         #expect(sent.snapshot.leases.disposition(captured) == .resume)
         let served = try advanceMeter(sent)
         #expect(served.snapshot.queues.map(\.pending.count) == [2, 0])

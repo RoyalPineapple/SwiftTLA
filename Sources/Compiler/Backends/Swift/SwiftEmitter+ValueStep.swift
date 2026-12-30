@@ -7,7 +7,6 @@ import enum SwiftTLAGateCore.Gate
 /// receiver use the same Swift dispatch, including isolation of refused writes.
 private struct ValueStep {
     var requests: [String] = []
-    private var operations: [(method: String, input: String)] = []
     private var replies: [String] = []
     private var bodies: [String] = []
 
@@ -20,7 +19,6 @@ private struct ValueStep {
         isolated: Bool, chooses: Bool, admission: String
     ) -> String {
         let values = labels.indices.map { "_v\($0)" }
-        operations.append((Name.unescaped(method), name))
         let pattern = ".\(name)" + Self.payload(values.map { "let " + $0 })
         let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
         let hasReply = result != nil
@@ -50,30 +48,53 @@ private struct ValueStep {
         return pattern
     }
 
-    var requestType: String {
-        """
-        public enum StepInput: Sendable {
+    func requestType(owner: String? = nil, lifts: [String] = []) -> String {
+        // A composed action hashes its actual input with the owner's formal identity.
+        let identity = owner.map { type in
+            """
+            fileprivate var _ownerAction: \(type) {
+                switch self {
+                \(lifts.joined(separator: "\n"))
+                }
+            }
+            public static func == (lhs: Self, rhs: Self) -> Swift.Bool { lhs._ownerAction == rhs._ownerAction }
+            public func hash(into hasher: inout Swift.Hasher) { hasher.combine(_ownerAction) }
+            """
+        } ?? ""
+        return """
+        public enum StepInput: \(owner == nil ? "" : "Swift.Hashable, ")Sendable {
             \(requests.joined(separator: "\n"))
+            \(identity)
         }
         """
     }
 
-    func dispatch(access: String = "") -> String {
-        // Match LinkedDelivery.Admission's canonical order even when the
-        // generated Action cases have a different declaration order.
-        let tags = operations.sorted { $0.method < $1.method }.enumerated().map { index, operation in
-            "case .\(operation.input): return \(index)"
+    func dispatch(access: String = "", answers: [String]? = nil) -> String {
+        let response: String
+        if var arms = answers, !arms.isEmpty {
+            if arms.count < replies.count {
+                arms.append("""
+                    default:
+                        if let requested { throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil) }
+                        return nil
+                    """)
+            }
+            response = """
+                @_documentation(visibility: internal)
+                public func _observation(matching requested: \(nativeStringType)?, recording: \(nativeBoolType))
+                    throws -> SwiftTLA.TransitionEffectObservation? {
+                    switch self {
+                    \(arms.joined(separator: "\n"))
+                    }
+                }
+                """
+        } else {
+            response = ""
         }
         return """
-        @_documentation(visibility: internal)
-        public static func _deliveryOperation(_ input: StepInput) -> \(nativeIntType) {
-            switch input {
-            \(tags.joined(separator: "\n"))
-            }
-        }
-
-        public enum StepReply: Sendable {
+        public enum StepReply: \(answers == nil ? "Sendable" : "SwiftTLA._LinkedReply") {
             \(replies.joined(separator: "\n"))
+            \(response)
         }
 
         @discardableResult
@@ -98,30 +119,18 @@ extension SwiftEmitter {
     // argument keeps those turns out of the public interface.
     static let noInputStep = """
         public enum StepInput: Sendable {}
-        public enum StepReply: Sendable {}
-        @_documentation(visibility: internal)
-        public static func _deliveryOperation(_ input: StepInput) -> \(nativeIntType) {}
+        public enum StepReply: SwiftTLA._LinkedReply {}
         public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                                   _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {}
         """
 
-    private static let responseSignature = """
-        public static func _stepResponse(_ reply: StepReply, matching requested: \(nativeStringType)?, recording: \(nativeBoolType))
-            throws -> SwiftTLA.TransitionEffectObservation?
-        """
-
     /// A process-only receiver has a roster but no deliverable action.
-    /// Keep the conversion total in the uninhabited directions.
     static func noInputReceiver(action: String, hasCases: Bool = true) -> String {
         noInputStep + "\n" + """
         @_documentation(visibility: internal)
-        public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
-            \(hasCases ? "throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)" : "")
-        }
+        public static func _stepInput(_ action: \(action)) -> StepInput? { \(hasCases ? "nil" : "") }
         @_documentation(visibility: internal)
-        public static func _deliveryAction(_ input: StepInput) throws -> \(action) {}
-        @_documentation(visibility: internal)
-        \(Self.responseSignature) {}
+        public static func _deliveryOperation(_ input: StepInput) -> (index: \(nativeIntType), action: \(action)) {}
         """
     }
 
@@ -143,7 +152,8 @@ extension SwiftEmitter {
         }
         let allInputs = usesActionAsStepInput
         var steps = ValueStep()
-        var lifts: [String] = [], actions: [String] = [], answers: [String] = []
+        var lifts: [String] = [], answers: [String] = []
+        var operations: [(name: String, pattern: String, action: String)] = []
         for (api, method) in inputs {
             let bindings = api.bindings.filter(\.isPublic)
             let name = api.swiftIdentifier
@@ -160,24 +170,25 @@ extension SwiftEmitter {
             let pattern = steps.append(name, method: method.name, labels: method.labels,
                 result: returnsValue(method.name) ? "_LinkedResult_\(method.name)" : nil,
                 isolated: isolated, chooses: reaches || chooses, admission: admission)
-            if holder != nil || !allInputs {
-                let arguments = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
-                let own = ".\(name)\(ValueStep.payload(arguments))"
-                let action = holder == nil ? own : "._input(\(own))"
-                actions.append("case \(pattern): return \(action)")
-            }
+            let arguments = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
+            let own = ".\(name)\(ValueStep.payload(arguments))"
             if !allInputs {
                 let fields = try bindings.map { binding in
                     "\(binding.declarationPrefix)\(try swiftType(bindingType(binding.binder)))"
                 }
-                let carried = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
                 steps.requests.append("case \(name)\(ValueStep.payload(fields))")
-                lifts.append("case \(pattern): return .\(name)\(ValueStep.payload(carried))")
+                lifts.append("case \(pattern): return \(own)")
+            }
+            let tag = Name.unescaped(method.name)
+            if holder != nil {
+                operations.append((tag, ".\(name)", "._input(input)"))
+            } else {
+                operations.append((tag, allInputs ? ".\(name)" : pattern, allInputs ? "input" : own))
             }
             if returnsValue(method.name) {
                 answers.append("""
                     case .\(name)(let _value):
-                    let operation = Self._LinkedOperation_\(method.name)
+                    let operation = \(model.typeName)._LinkedOperation_\(method.name)
                     if let requested, requested != operation {
                         throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
                     }
@@ -185,58 +196,44 @@ extension SwiftEmitter {
                     """)
             }
         }
-        let request = allInputs ? "public typealias StepInput = \(model.inputActionType)" : steps.requestType
-        let bridge = allInputs ? "_action" : """
+        let request = allInputs ? "public typealias StepInput = \(model.inputActionType)"
+            : steps.requestType(owner: holder == nil ? nil : model.inputActionType, lifts: lifts)
+        let leaf = allInputs ? "_action" : """
             switch _action {
             \(lifts.joined(separator: "\n"))
             default: return nil
             }
             """
-        var members = try nativeDeclarations("""
-            \(request)
-            fileprivate static func _stepInput(_ _action: \(model.inputActionType)) -> StepInput? {
-                \(bridge)
-            }
-
-            \(steps.dispatch())
-            """)
-        if holder != nil || !allInputs {
-            let action = holder == nil ? model.inputActionType : "_SwiftTLASystem.Action"
-            let unwrap = holder == nil ? "let own = action" :
-                "guard let own = _SwiftTLASystem._ownAction(action) else { throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action) }"
-            members += try nativeDeclarations("""
-                @_documentation(visibility: internal)
-                public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
-                    \(unwrap)
-                    guard let input = Self._stepInput(own) else { throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action) }
-                    return input
-                }
-                @_documentation(visibility: internal)
-                public static func _deliveryAction(_ input: StepInput) throws -> \(action) {
-                    switch input {
-                    \(actions.joined(separator: "\n"))
-                    }
-                }
-                """)
-        }
-        let body: String
-        let noReply = """
-            if let requested { throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil) }
-            return nil
+        let action = holder == nil ? model.inputActionType : "_SwiftTLASystem.Action"
+        let extract = holder == nil ? leaf : """
+            guard case ._input(let selected) = _action else { return nil }
+            return selected
             """
-        if answers.isEmpty {
-            body = noReply
-        } else {
-            if answers.count < inputs.count { answers.append("default: " + noReply) }
-            body = "switch reply {\n" + answers.joined(separator: "\n") + "\n}"
+        // LinkedDelivery.Admission uses canonical method order. Keep the action
+        // used by formal labels and nested room checks with that same selection.
+        let tags = operations.sorted { $0.name < $1.name }.enumerated().map { index, operation in
+            "case \(operation.pattern): return (\(index), \(operation.action))"
         }
-        members += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            \(Self.responseSignature) {
-                \(body)
+        let query = holder != nil && ownerQueries && !allInputs ? """
+            fileprivate static func _stepInput(_ _action: \(model.inputActionType)) -> StepInput? {
+                \(leaf)
             }
+            """ : ""
+        return try nativeDeclarations("""
+            \(request)
+            \(query)
+            @_documentation(visibility: internal)
+            public static func _stepInput(_ _action: \(action)) -> StepInput? {
+                \(extract)
+            }
+            @_documentation(visibility: internal)
+            public static func _deliveryOperation(_ input: StepInput) -> (index: \(nativeIntType), action: \(action)) {
+                switch input {
+                \(tags.joined(separator: "\n"))
+                }
+            }
+            \(steps.dispatch(answers: answers))
             """)
-        return members
     }
 }
 
@@ -262,7 +259,7 @@ extension SwiftBackend {
                 result: action.result?.trimmedDescription, isolated: true, chooses: false,
                 admission: "")
         }
-        return try nativeDeclarations(steps.requestType + "\n" + steps.dispatch(access: "@_spi(SwiftTLABinding) public "))
+        return try nativeDeclarations(steps.requestType() + "\n" + steps.dispatch(access: "@_spi(SwiftTLABinding) public "))
     }
 
     /// Validate the ingress bridge against the checked specialization. Both the

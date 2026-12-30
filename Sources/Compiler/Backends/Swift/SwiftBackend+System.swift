@@ -105,11 +105,19 @@ extension SwiftBackend {
     private static func ownerEnabledness(_ own: MacroCompilation?, targetBinding: Bool) -> String {
         guard let own else { return "" }
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
-        var cases = own.inputActions.map { "case .\($0.action.swiftIdentifier): _selected = ._input(_action)" }
+        var cases: [String] = []
+        let inputs = own.inputActions.map { ".\($0.action.swiftIdentifier)" }
+        if !inputs.isEmpty {
+            let select = SwiftEmitter(model: own).usesActionAsStepInput ? "_selected = ._input(_action)" : """
+                guard let input = Self._stepInput(_action) else { return false }
+                _selected = ._input(input)
+                """
+            cases.append("case " + inputs.joined(separator: ", ") + ":\n" + select)
+        }
         for site in own.insideTurnActions {
             cases.append("case .\(site.swiftIdentifier): _selected = .`\(inside)`(_action)")
         }
-        if cases.count != own.api.actions.count {
+        if inputs.count + own.insideTurnActions.count != own.api.actions.count {
             cases.append("default: return false")
         }
         return """
@@ -572,18 +580,17 @@ extension SwiftBackend {
             """
     }
 
-    private static func performSource(_ compiled: MacroCompilation?, owner: String) -> String {
-        // Never and an empty Action enum are both uninhabited. A process-only
-        // owner has turn cases, but none may enter through the input route.
-        guard let compiled, !compiled.api.actions.isEmpty || !compiled.surface.actionCases.isEmpty else { return "" }
-        guard !compiled.inputActions.isEmpty else { return "throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)" }
+    private static func performSource(_ compiled: MacroCompilation?) -> String {
+        guard let compiled, !compiled.inputActions.isEmpty else {
+            return "throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)"
+        }
         let emitter = SwiftEmitter(model: compiled)
         let returns = compiled.inputActions.contains { emitter.returnsValue($0.method.name) }
         let step = "_model._performStep(_request, choices: _choices, assertions: _assertions)"
-        let result = returns ? "return try Model._stepResponse(\(step), matching: nil, recording: true)"
+        let result = returns ? "return try \(step)._observation(matching: nil, recording: true)"
             : "_ = try \(step)\nreturn nil"
         return """
-            guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action) }
+            guard case ._input(let _request) = _action else { throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action) }
             \(result)
             """
     }
@@ -653,12 +660,9 @@ extension SwiftBackend {
             let formal = compiled.program[api.compiledAction].renderedName
             return "\(String(reflecting: formal)): \(String(reflecting: method.name))"
         }
+        let lift = emitter.usesActionAsStepInput ? "" : "._ownerAction"
         if !inputs.isEmpty {
-            let names = compiled.inputActions.map { ".\($0.action.swiftIdentifier)" }.joined(separator: ", ")
-            let full = compiled.inputActions.count == compiled.api.actions.count
-                && compiled.surface.actionCases.count <= compiled.api.actions.count
-            let match = full ? "return value" : "switch value { case \(names): return value; default: return nil }"
-            cases.append("case ._input(let value): \(match)")
+            cases.append("case ._input(let value): return value\(lift)")
         }
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
         if !compiled.insideTurnActions.isEmpty {
@@ -710,7 +714,7 @@ extension SwiftBackend {
         } else {
             let check = "return Model._admits(input, on: model, refusals: _refusals)"
             let names = external.map { ".\($0.action.swiftIdentifier)" }.joined(separator: ", ")
-            let all = external.count == compiled.api.actions.count && compiled.surface.actionCases.count <= external.count
+            let all = external.count == inputs.count
             let match = all ? check : "switch input { case \(names): \(check); default: return false }"
             accepts = """
                 switch action {
@@ -725,7 +729,7 @@ extension SwiftBackend {
             }
             public static func _isInput(_ action: Action) -> Swift.Bool {
                 \(actionCount > 1 ? "guard case ._input = action else { return false }" : "")
-                return _ownAction(action) != nil
+                return true
             }
             public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
                 \(accepts)
@@ -884,7 +888,6 @@ extension SwiftBackend {
                 try addWire(wire, delivery) { box in
                     """
                     SwiftTLA.SystemWire(from: \(box), receiver: \(member.typeName).self,
-                        reply: \(member.typeName)._stepResponse,
                         method: \(String(reflecting: handler.method)), location: \(sites.handlers[handler.memberHandle] ?? "nil"),
                         handler: { _model, _output, _choices, _assertions in
                             try SwiftTLA._authoredStep(_model.\(name(system.handlerCall(handler.method)))(_output\(many ? ", from: _id" : ""),
@@ -906,10 +909,8 @@ extension SwiftBackend {
                         role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.widths.inbox),
                         \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""),
                         receiver: \(member.typeName).self,
-                        input: \(member.typeName)._deliveryInput,
-                        action: \(member.typeName)._deliveryAction,
-                        operation: \(member.typeName)._deliveryOperation,
-                        reply: \(member.typeName)._stepResponse)
+                        input: \(member.typeName)._stepInput,
+                        operation: \(member.typeName)._deliveryOperation)
                     """
                 }
             case .reply:
@@ -917,7 +918,7 @@ extension SwiftBackend {
                     """
                     SwiftTLA.SystemWire<\(specification)>(
                         returningFrom: \(box), capacity: \(member.widths.outbox), delivery: .\(name(delivery)),
-                        receiver: \(member.typeName).self, reply: \(member.typeName)._stepResponse)
+                        receiver: \(member.typeName).self)
                     """
                 }
             }
@@ -970,7 +971,7 @@ extension SwiftBackend {
             surface.inside(box.handle, machine: box.machine, index: box.handle == ownRole ? nil : try position(box.handle),
                            copies: copies.contains(box.handle))
         }
-        if let compiled { surface.inputs(try SwiftEmitter(model: compiled).publicInputs()) }
+        if let compiled { surface.inputs(try SwiftEmitter(model: compiled).publicInputs(), payload: "Model.StepInput") }
         // An @Outputs handler must cover every case. A member without one must have no effects.
         let handled = Set(system.handlers.map(\.memberHandle))
         let everyEffect = boxes.filter { !handled.contains($0.handle) }.map { member in
@@ -1135,7 +1136,6 @@ extension SwiftBackend {
                 : "try _models.stored(\(position), as: \(member.machine).self, _model"
                 + ".\(name(storage(member.handle))))"
         }
-        let ownAction = system.own == nil ? "Never" : "OwnAction"
         let effectFamily = system.own == nil ? "SwiftTLA.NoWiredEffects" : "Model.SystemEffects"
         let outputDeclaration = """
             public typealias Output = \(compiled?.effectsType.map { $0 + ".Declaration" } ?? "Never")
@@ -1246,10 +1246,10 @@ extension SwiftBackend {
             }
             """ : "")
 
-            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName),
+            public static func perform(_ _action: Action, on _model: inout \(typeName),
                                        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
                 throws -> SwiftTLA.TransitionEffectObservation? {
-                \(performSource(compiled, owner: typeName))
+                \(performSource(compiled))
             }
 
             public static func store(_ _model: \(typeName), into _models: SwiftTLA.SystemModels) throws
@@ -1416,9 +1416,8 @@ extension SwiftBackend {
 
         guard system.own?.actions.isEmpty == false else { return (take, "return false") }
         let apply = """
-            guard case ._input(let _own) = _input,
-                  _admitted || \(systemSpecificationName)._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
-                  let _request = Self._stepInput(_own) else { return false }
+            guard case ._input(let _request) = _input,
+                  _admitted || \(systemSpecificationName)._acceptsArguments(_input, on: self, refusals: _choices?.refusals) else { return false }
             return SwiftTLA._stepInPlace(choices: _choices) {
                 _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
                 return true
@@ -1745,7 +1744,7 @@ extension SwiftBackend {
         // A purely owned holder with no output has no destination to reserve.
         let operations = system.own?.actions ?? []
         let sendCases = says && !operations.isEmpty ? """
-            if case ._input(let _own) = _input, let _request = Self._stepInput(_own) {
+            if case ._input(let _request) = _input {
                 return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
             }
             """ : ""
@@ -1864,9 +1863,9 @@ struct WiredActionSurface {
 
     /// One typed input distinguishes external calls from deliveries and turns.
     /// Keep the authored action's equality, including formal enum aliases.
-    mutating func inputs(_ operations: [SwiftEmitter.PublicInput]) {
+    mutating func inputs(_ operations: [SwiftEmitter.PublicInput], payload: String = "OwnAction") {
         guard !operations.isEmpty else { return }
-        actionCases.append("case _input(OwnAction)")
+        actionCases.append("case _input(\(payload))")
         descriptions.append("case ._input(let action): SwiftTLA._reportValue(action)")
         for operation in operations {
             let name = operation.name

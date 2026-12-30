@@ -83,10 +83,16 @@ public extension Model where Output == Never {
     }
 }
 
-// With no process or delivery cases the request is already the complete action.
-extension Model where Self: SystemMemberModel, _SwiftTLACheckerSubject.Action == StepInput {
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: StepInput) throws -> StepInput { action }
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> StepInput { input }
+/// A checked reply validates the reserved operation even when no observer
+/// needs its value. A receiver with only void methods cannot answer a ticket.
+@_documentation(visibility: internal)
+public protocol _LinkedReply: Sendable {
+    func _observation(matching requested: String?, recording: Bool) throws -> TransitionEffectObservation?
+}
+
+extension _LinkedReply {
+    public func _observation(matching requested: String?, recording: Bool) throws -> TransitionEffectObservation? {
+        if let requested { throw ModelCompositionError.wrongReply(expected: requested, actual: nil) }
+        return nil
+    }
 }

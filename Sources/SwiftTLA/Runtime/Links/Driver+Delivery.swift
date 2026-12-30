@@ -62,14 +62,12 @@ extension Driver: PhysicalDriver {
     /// including any saved program counters. Only deliver executes the operation.
     func visitDelivery<Receiver: SystemMemberMachine>(
         _ machine: Receiver, box: Int, demand: ReceiverDemand, resuming cursor: _AuthoredCursor? = nil, services: ServiceCalls?,
-        action: (M.StepInput) throws -> Receiver.Action,
+        action: (M.StepInput) -> Receiver.Action,
         returnPath: (endpoint: () throws -> Int, leases: LinkedLeases),
-        reply: (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
-    ) throws where Receiver.SystemModel == M {
+    ) throws where Receiver.SystemModel == M, M.StepReply: _LinkedReply {
         guard let request = inbox.pending.first else { throw ModelCompositionError.emptyMailbox(member: box, output: false) }
-        let selected = try action(request.input)
         let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
         let plan: PublicationPlan
         switch demand {
@@ -80,7 +78,7 @@ extension Driver: PhysicalDriver {
         switch demand {
         case .acceptance: break
         case .delivery, .retained, .unpublished:
-            guard try machine._hasDeliveryRoom(selected) else { return try visit(.capacityRejected(nil)) }
+            guard try machine._hasDeliveryRoom(action(request.input)) else { return try visit(.capacityRejected(nil)) }
         }
         // The driver already owns the receiver at this occurrence. The member
         // above supplies only the capacity of links nested in that receiver.
@@ -108,7 +106,7 @@ extension Driver: PhysicalDriver {
                 }
                 // Validate the case against the reserved operation even when no
                 // observer needs to see the payload or the caller's address.
-                var result = try reply(value, address.operation, handlers != nil)
+                var result = try value._observation(matching: address.operation, recording: handlers != nil)
                 result?.address = address
                 result?.lease = call
                 var next = returnPath.leases

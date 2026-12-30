@@ -71,14 +71,14 @@ struct RetiredCallerTests {
 
         // Both replies carry Bool. Only reserve can complete this suspension.
         let response = Inventory.StepReply.reserve(true)
-        let received = try Inventory._stepResponse(response, matching: sent.operation, recording: false)
+        let received = try response._observation(matching: sent.operation, recording: false)
         #expect(received == nil)
         for recording in [false, true] {
             #expect(throws: ModelCompositionError.wrongReply(expected: sent.operation, actual: Inventory._LinkedOperation_remove)) {
-                try Inventory._stepResponse(.remove(true), matching: sent.operation, recording: recording)
+                try Inventory.StepReply.remove(true)._observation(matching: sent.operation, recording: recording)
             }
         }
-        let label = try #require(try Inventory._stepResponse(response, matching: sent.operation, recording: true))
+        let label = try #require(try response._observation(matching: sent.operation, recording: true))
         #expect(label.baseName == "_return_reserve")
         #expect(try label.value(as: Bool.self))
         var buyer = try caller(machine, id: id)._systemModelForStep()

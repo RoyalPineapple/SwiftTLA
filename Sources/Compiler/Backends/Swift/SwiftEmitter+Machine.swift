@@ -2147,7 +2147,7 @@ extension SwiftEmitter {
                 }
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
-            if !checks.isEmpty {
+            if !checks.isEmpty, !model.directOwner || inputs.contains(api.compiledAction) {
                 // Load only for the selected action's state-dependent domains. In particular a finite
                 // argument can refuse before the visitor needs a projection of the execution.
                 if loadsModel {
@@ -2228,13 +2228,15 @@ extension SwiftEmitter {
             return false
         }
         """ : ""
-        let input = model.surface.isOwnPart ? model.inputActionType : "Action"
+        let input = model.directOwner ? "StepInput" : "Action"
         func admits(_ reasons: String) -> String {
             "\(admissionOwner)._admits(action, on: self, refusals: \(reasons))"
         }
         let selectedAdmission = admitCases.isEmpty ? "" : "guard selected == nil || \(admits("_cursor?.refusals")) else { return }"
         let sendAdmission = admitCases.isEmpty ? "" : "guard \(admits("_cursor?.refusals")) else { return .none }"
-        if !admitCases.isEmpty, hasUnmodeledCases || admitCases.count < model.api.actions.count {
+        let incomplete = model.directOwner ? admitCases.count < inputs.count
+            : hasUnmodeledCases || admitCases.count < model.api.actions.count
+        if !admitCases.isEmpty, incomplete {
             admitCases.append("default: return true")
         }
         let allowed = admitCases.isEmpty ? "true" : """
