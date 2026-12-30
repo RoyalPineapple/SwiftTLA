@@ -392,8 +392,8 @@ struct OwnedReadinessReuseTests {
         let owner = Owner(members: parts, configuration: child.snapshot.configuration,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
+        let capture = try #require(source.linkedIdle)
         func check() throws {
-            let capture = try #require(source.linkedIdle)
             capture.requestIdle()
             #expect(root.attempts.isEmpty && capture.observedIdle == nil)
             for _ in 0..<2 {
