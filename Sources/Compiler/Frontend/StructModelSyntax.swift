@@ -552,8 +552,14 @@ package struct StructModelSyntax {
     /// The same position type used by the process loader. Explicit refinements can change
     /// the waiting step of each family member when they translate one algorithm into another.
     package var refinementPositionType: String? {
-        guard let parameter = soleProcess?.parameter, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
-        return "[\(parameter.type.trimmedDescription): Position]"
+        Self.refinementPositionType(for: model, position: soleProcess?.position)
+    }
+
+    package static func refinementPositionType(
+        for model: StructDeclSyntax, position: Gate.NativeStorage.Position?
+    ) -> String? {
+        guard let position, position.family != nil, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
+        return position.storedType
     }
 
     /// The action enum and the dispatch table share the same case names and labels.

@@ -204,8 +204,13 @@ extension ModelExpansion {
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
            let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
+            // A model that refines another can itself be the target of a mapping.
+            // Its sole process family accepts explicitly translated positions.
+            let positions = Gate.NativeStorage(model, checked: checked).positions
+            let positionType = StructModelSyntax.refinementPositionType(
+                for: model, position: system == nil && positions.count == 1 ? positions.first : nil)
             let storage = try modelInitializers(model, system: system, projectsState: system == nil,
-                                                executable: system == nil, targetBinding: true)
+                executable: system == nil, positionType: positionType, carriesStorage: positionType != nil, targetBinding: true)
             var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
                 + bindingAccess(in: model, header: header, withinModule: true)
             if var system {
@@ -254,7 +259,7 @@ extension ModelExpansion {
             if !header.processes.isEmpty {
                 access.append("var _swiftTLALocals = _SwiftTLALocals()")
             }
-            for position in Gate.NativeStorage(model, checked: checked).positions {
+            for position in positions {
                 let initial = position.family == nil ? "Self._swiftTLAEntry" + position.suffix : "[:]"
                 access.append("var \(raw: position.storage): \(raw: position.storedType) = \(raw: initial)")
             }
