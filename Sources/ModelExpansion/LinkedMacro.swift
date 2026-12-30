@@ -172,6 +172,30 @@ extension OwnedExpansion {
         let (name, _, binding) = try ownedProperty(declaration)
         let copy = Gate.copyModel(in: binding)
         let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
+        var accessors: [AccessorDeclSyntax] = [
+            "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
+            storageGetter(declaration, field: "_" + name),
+            // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
+            "set { _\(raw: name) = newValue\(raw: start) }",
+            "_modify { yield &self[_swiftTLAChild_\(raw: name): nil, assertions: nil] }"
+        ]
+        if binding.initializer != nil { accessors.removeFirst() }
+        return accessors
+    }
+
+    /// One lending accessor covers both direct application calls and checked calls.
+    static func childAccess(in declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+        try declaration.memberBlock.members.compactMap { item in
+            guard let variable = item.decl.as(VariableDeclSyntax.self), variable.attributes.contains(where: {
+                $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Owned"
+            }) else { return nil }
+            return try childAccess(for: variable)
+        }
+    }
+
+    private static func childAccess(for declaration: VariableDeclSyntax) throws -> DeclSyntax {
+        let (name, type, binding) = try ownedProperty(declaration)
+        let copy = Gate.copyModel(in: binding)
         let begin: String, collect: String
         if copy == nil {
             begin = "_\(name)._swiftTLARequests = _swiftTLARequests?.child"
@@ -188,12 +212,10 @@ extension OwnedExpansion {
                 }
                 """
         }
-        var accessors: [AccessorDeclSyntax] = [
-            "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
-            storageGetter(declaration, field: "_" + name),
-            // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
-            "set { _\(raw: name) = newValue\(raw: start) }",
-            """
+        return """
+        subscript(_swiftTLAChild_\(raw: name) _choices: SwiftTLA.ChoiceScript?,
+                          assertions _assertions: SwiftTLA._AuthoredAssertions?) -> \(raw: type) {
+            get { _\(raw: name) }
             _modify {
                 do {
                     if _swiftTLARequests != nil { \(raw: begin) }
@@ -204,12 +226,10 @@ extension OwnedExpansion {
                     }
                     yield &_\(raw: name)
                 }
-                _swiftTLATakeOutputs_\(raw: name)()
+                _swiftTLATakeOutputs_\(raw: name)(choices: _choices, assertions: _assertions)
             }
-            """
-        ]
-        if binding.initializer != nil { accessors.removeFirst() }
-        return accessors
+        }
+        """
     }
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,

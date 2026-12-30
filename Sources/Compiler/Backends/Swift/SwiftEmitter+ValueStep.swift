@@ -20,7 +20,8 @@ private struct ValueStep {
     ) -> String {
         let values = labels.indices.map { "_v\($0)" }
         let pattern = ".\(name)" + Self.payload(values.map { "let " + $0 })
-        let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+        var arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+        arguments += ["_swiftTLAChoices: _choices", "_swiftTLAAssertions: _assertions"]
         let hasReply = result != nil
         let target = isolated ? "_candidate" : "self"
         let call = "\(target).`\(method)`(\(arguments.joined(separator: ", ")))"
@@ -29,14 +30,14 @@ private struct ValueStep {
             let body = hasReply ? "let _reply = \(invoke)" : invoke
             let result = hasReply ? "\nreturn _reply" : ""
             invoke = """
-                try SwiftTLA._pickInPlace\(admission) {
+                try SwiftTLA._pickInPlace(choices: _choices\(admission)) { _choices in
                     var _candidate = self
                     \(body)
                     self = _candidate\(result)
                 }
                 """
         } else if chooses {
-            invoke = "try SwiftTLA._pickInPlace\(admission) { \(invoke) }"
+            invoke = "try SwiftTLA._pickInPlace(choices: _choices\(admission)) { _choices in \(invoke) }"
         }
         if let result {
             replies.append("case \(name)(\(result))")
@@ -63,12 +64,14 @@ private struct ValueStep {
         }
 
         @discardableResult
-        public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
-            try SwiftTLA._refusing { try _performStep(input) }
+        public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                                  _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
+            try SwiftTLA._refusing { try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions) }
         }
 
         // Internal checking callers must see errors other than a modeled refusal.
-        \(access)mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        \(access)mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                           assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
             switch input {
             \(bodies.joined(separator: "\n"))
             }
@@ -83,7 +86,8 @@ extension SwiftEmitter {
     static let noInputStep = """
         public enum StepInput: Sendable {}
         public enum StepReply: Sendable {}
-        public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {}
+        public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                                  _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {}
         """
 
     private static let responseSignature = """
@@ -137,7 +141,7 @@ extension SwiftEmitter {
                 && (reaches || authored?.pickingSteps.contains(method.name) != true)
             // One script covers the receiver and its synchronous output handlers.
             // Live wires can carry choices beyond the owned operation summary.
-            let admission = reaches && !chooses && holder?.holdsOnlyOwned == true ? "(when: Self._inputCanChoose)" : ""
+            let admission = reaches && !chooses && holder?.holdsOnlyOwned == true ? ", when: Self._inputCanChoose" : ""
             let pattern = steps.append(name, method: method.name, labels: method.labels,
                 result: returnsValue(method.name) ? "_LinkedResult_\(method.name)" : nil,
                 isolated: isolated, chooses: reaches || chooses, admission: admission)
