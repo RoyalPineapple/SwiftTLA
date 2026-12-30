@@ -39,7 +39,7 @@ package struct BakeryModel {
         while true {
             try await outside(id)
             try await beginChoosing(id)
-            try await findMaximum(id)
+            while try await findMaximum(id) {}
             while try await chooseTicket(id) {}
             try await finishChoosing(id)
             while let peer = try await selectPeer(id) {
@@ -70,16 +70,16 @@ package struct BakeryModel {
     }
 
     @TLAName("e2")
-    @Step private mutating func findMaximum(_ id: Int) throws -> Progress<Void> {
+    @Step private mutating func findMaximum(_ id: Int) throws -> Bool {
         if unchecked[id].isEmpty {
-            return .completed()
+            return false
         } else {
             let other = try #oneOf(unchecked[id])
             unchecked[id].remove(other)
             if numbers[other] > maxima[id] {
                 maxima[id] = numbers[other]
             }
-            return .pending
+            return true
         }
     }
 
