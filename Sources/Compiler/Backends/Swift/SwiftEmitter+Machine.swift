@@ -1381,9 +1381,9 @@ extension SwiftEmitter {
             /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
             public init(\(configured ? setting + ", " : "")using generator:
                 inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-                self = try SwiftTLA._randomNativeOutcome(
+                try self.init(_swiftTLAStarts:
                     Self._initialStates(_selectedInitial: nil as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
-                    missing: .noInitialState, using: &generator)
+                    using: &generator)
             }
             """
         }
@@ -1397,9 +1397,8 @@ extension SwiftEmitter {
         }
         \(randomStart)
         public init(validating initial: Self\(configured ? ", " + setting : "")) throws {
-            self = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+            try self.init(_swiftTLAValidating:
+                Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(selection)\(appendedArguments)) as [Self])
         }
         """)
         if hasRandomSubset {

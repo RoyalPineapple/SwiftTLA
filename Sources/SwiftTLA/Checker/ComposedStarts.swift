@@ -93,8 +93,8 @@ extension SystemSnapshot {
     public init(configuredWith configuration: Spec.Configuration,
                 using generator: inout some RandomNumberGenerator) throws {
         var checking: _FixedConfiguration?
-        self = try _randomNativeOutcome(Self._memberStarts(configuration: configuration, binding: .root, checking: &checking),
-                                        missing: .noInitialState, using: &generator)
+        try self.init(_swiftTLAStarts: Self._memberStarts(configuration: configuration, binding: .root, checking: &checking),
+                      using: &generator)
     }
 
     private static func boundMembers<Part>(

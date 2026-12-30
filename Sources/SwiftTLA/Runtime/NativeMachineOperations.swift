@@ -232,18 +232,6 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     }
 }
 
-/// Select one generated outcome without calling caller collection overloads.
-@_documentation(visibility: internal)
-public func _singleNativeOutcome<Outcome: Sendable>(
-    _ outcomes: [Outcome], missing: GeneratedMachineError, ambiguous: GeneratedMachineError
-) throws -> Outcome {
-    switch OutcomeDispatch.classify(successes: outcomes.count) {
-    case .missing: throw missing
-    case .ambiguous: throw ambiguous
-    case .one: return outcomes[0]
-    }
-}
-
 /// The standard library's generator protocol and system generator, named in library scope: a model's own `Swift` type
 /// would hide them in generated code.
 @_documentation(visibility: internal)
@@ -251,16 +239,25 @@ public typealias _NativeRandomNumberGenerator = RandomNumberGenerator
 @_documentation(visibility: internal)
 public typealias _NativeSystemGenerator = SystemRandomNumberGenerator
 
-/// One of `outcomes`, each equally likely, drawn from `generator`: an application's start of a model with several
-/// initial states. None throws `missing`.
-@_documentation(visibility: internal)
-public func _randomNativeOutcome<Outcome: Sendable>(
-    _ outcomes: [Outcome], missing: GeneratedMachineError, using generator: inout some RandomNumberGenerator
-) throws -> Outcome {
-    switch OutcomeDispatch.classify(successes: outcomes.count) {
-    case .missing: throw missing
-    case .one: return outcomes[0]
-    case .ambiguous: return outcomes[Int.random(in: 0..<outcomes.count, using: &generator)]
+// Delegate initialization to a generic context. Assigning self inside a concrete
+// model initializer would initialize an authored let with a default twice.
+extension StateMachine {
+    @_documentation(visibility: internal)
+    public init(_swiftTLAValidating starts: [Self]) throws {
+        switch OutcomeDispatch.classify(successes: starts.count) {
+        case .missing: throw GeneratedMachineError.invalidInitialState
+        case .ambiguous: throw GeneratedMachineError.ambiguousInitialState
+        case .one: self = starts[0]
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public init(_swiftTLAStarts starts: [Self], using generator: inout some RandomNumberGenerator) throws {
+        switch OutcomeDispatch.classify(successes: starts.count) {
+        case .missing: throw GeneratedMachineError.noInitialState
+        case .one: self = starts[0]
+        case .ambiguous: self = starts[Int.random(in: 0..<starts.count, using: &generator)]
+        }
     }
 }
 

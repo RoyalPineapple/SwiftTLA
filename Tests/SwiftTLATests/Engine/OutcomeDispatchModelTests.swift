@@ -83,12 +83,10 @@ struct OutcomeDispatchModelTests {
             visit(1, nil)
         }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try replies.selected(reason: "missing") }
-        let missing = GeneratedMachineError.noMatchingSuccessor(reason: "No outcome")
-        #expect(throws: missing) { try _singleNativeOutcome([Int](), missing: missing, ambiguous: .ambiguousAction) }
-        #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try _singleNativeOutcome([1, 2], missing: missing, ambiguous: .ambiguousAction)
-        }
-        #expect(try _singleNativeOutcome([1], missing: missing, ambiguous: .ambiguousAction) == 1)
+        let start = Replay()
+        #expect(throws: GeneratedMachineError.invalidInitialState) { try Replay(_swiftTLAValidating: []) }
+        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try Replay(_swiftTLAValidating: [start, start]) }
+        #expect(try Replay(_swiftTLAValidating: [start]) == start)
     }
 }
 
