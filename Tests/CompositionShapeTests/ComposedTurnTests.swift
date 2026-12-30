@@ -6,11 +6,9 @@ struct ComposedTurnTests {
         typealias Machine = ProductInspector.Interleaving
         let start = try Machine.makeMachine()
         var steps: [MachineStep<Machine>] = []
-        try TurnReceipt.recording {
-            try PendingSource(start).visit { outcome in
-                if case .step(let step) = outcome { steps.append(step) }
-                return true
-            }
+        try PendingSource(start).visit { outcome in
+            if case .step(let step) = outcome { steps.append(step) }
+            return true
         }
         try #require(steps.count == 3)
         let input = steps[0]
@@ -37,11 +35,9 @@ struct ComposedTurnTests {
     @Test func bothHandlersShareTheTurnAndKeepTheirSends() throws {
         let start = try ProductPairHolder.Interleaving.makeMachine()
         var steps: [MachineStep<ProductPairHolder.Interleaving>] = []
-        try TurnReceipt.recording {
-            try start.visitOutcomes(for: nil) { outcome in
-                if case .step(let step) = outcome { steps.append(step) }
-                return true
-            }
+        try start.visitOutcomes(for: nil) { outcome in
+            if case .step(let step) = outcome { steps.append(step) }
+            return true
         }
         // The second handler sees the first write and both sends stay on the same turn.
         #expect(try steps.map { try $0.successor._systemModelForStep().result } == [13, 14, 23, 24])
@@ -57,7 +53,7 @@ struct ComposedTurnTests {
             #expect(try receipt.taken.map { try $0.output.value(as: ProductPair.Output.self) }
                 == [.measured(value: 1), .measured(value: 3)])
             var delivered = 0
-            try start.replayOccurrence(step.action, choice: script, recording: true) { replay in
+            try start.replayOccurrence(step.action, choice: script) { replay in
                 delivered += 1
                 #expect(replay.successor.snapshot == step.successor.snapshot)
                 #expect(replay.receipt == receipt)
@@ -87,7 +83,7 @@ struct ComposedTurnTests {
         #expect(try steps.map { try $0.successor._systemModelForStep().result } == [13, 14, 15, 23, 24, 25])
         for (step, script) in zip(steps, tapes) {
             var delivered = 0
-            try start.replayOccurrence(step.action, choice: script, recording: false) { replay in
+            try start.replayOccurrence(step.action, choice: script) { replay in
                 delivered += 1
                 #expect(replay.successor.snapshot == step.successor.snapshot)
                 #expect(replay.recordedBinding().choice == script)
@@ -105,7 +101,7 @@ struct ComposedTurnTests {
         ]
         for script in invalid {
             #expect(throws: RecordedChoiceError.mismatch) {
-                try start.replayOccurrence(first.action, choice: script, recording: false) { _ in
+                try start.replayOccurrence(first.action, choice: script) { _ in
                     Issue.record("Invalid composed script delivered a turn")
                     return true
                 }

@@ -83,13 +83,9 @@ extension Driver: PhysicalDriver {
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
         let start = binding(receiver, plan: plan)
-        let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, events: visit, receiving: demand, resuming: cursor, { driver, choices, assertions in
-            capture?.withLock { $0 = _TakenOutputs.Capture() }
-            try _TakenOutputs.capture(in: capture) {
-                try driver._swiftTLAStep_deliver(_swiftTLAChoices: choices, _swiftTLAAssertions: assertions)
-            }
-        }, said: { _ in [] }, requests: { after, effects, choices in
+            try driver._swiftTLAStep_deliver(_swiftTLAChoices: choices, _swiftTLAAssertions: assertions)
+        }, said: { _ in [] }, requests: { after, effects, choices, handlers in
             try demand.accepted()
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == Self._swiftTLAMember_receiver else { throw SystemMachineError.memberMismatch }
@@ -104,7 +100,7 @@ extension Driver: PhysicalDriver {
                 }
                 // Validate the case against the reserved operation even when no
                 // observer needs to see the payload or the caller's address.
-                var result = try reply(value, address.operation, capture != nil)
+                var result = try reply(value, address.operation, handlers != nil)
                 result?.address = address
                 result?.lease = call
                 var next = returnPath.leases
@@ -112,7 +108,7 @@ extension Driver: PhysicalDriver {
                 return (next, result)
             }
             var labels: [TransitionEffectObservation] = []
-            if capture != nil {
+            if handlers != nil {
                 for publication in additions {
                     guard case .event(let event) = publication else { throw SystemMachineError.memberMismatch }
                     labels.append(M._Outputs._observation(event))
@@ -122,13 +118,11 @@ extension Driver: PhysicalDriver {
             var installed = after.receiver
             try bind?(&installed, nil)
             let next = try machine._systemStored(installed)
-            let taken = capture?.withLock { log in
-                log.taken.compactMap { handler -> HandlerInvocation? in
-                    guard !handler.owner.isEmpty else { return nil }
-                    let owner = handler.owner == "receiver" ? "" : String(handler.owner.dropFirst("receiver.".count))
-                    return HandlerInvocation(owner: owner, sender: handler.sender, method: handler.method,
-                                             location: handler.location, output: handler.output)
-                }
+            let taken = handlers?.compactMap { handler -> HandlerInvocation? in
+                guard !handler.owner.isEmpty else { return nil }
+                let owner = handler.owner == "receiver" ? "" : String(handler.owner.dropFirst("receiver.".count))
+                return HandlerInvocation(owner: owner, sender: handler.sender, method: handler.method,
+                                         location: handler.location, output: handler.output)
             } ?? []
             let accepted: Receiver
             let routed: [TransitionEffectObservation]
@@ -137,7 +131,7 @@ extension Driver: PhysicalDriver {
                 (accepted, routed, posts) = (next, [], [])
             } else {
                 guard let owner = next as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
-                let result = try owner.posting(outgoing)
+                let result = try owner.posting(outgoing, includePosts: handlers != nil)
                 guard let subject = result.member as? Receiver else { throw SystemMachineError.memberMismatch }
                 (accepted, routed, posts) = (subject, result.outputs, result.posts)
             }

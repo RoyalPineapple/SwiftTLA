@@ -69,11 +69,9 @@ struct OwnedTurnReplayTests {
         let ready = firstSteps[0].machine
         func observed(_ source: Machine) throws -> MachineStep<Machine> {
             var steps: [MachineStep<Machine>] = []
-            try TurnReceipt.recording {
-                try source.visitOutcomes(for: nil) { outcome in
-                    if case .step(let step) = outcome { steps.append(step) }
-                    return true
-                }
+            try source.visitOutcomes(for: nil) { outcome in
+                if case .step(let step) = outcome { steps.append(step) }
+                return true
             }
             guard steps.count == 1, let step = steps.first else {
                 struct UnexpectedCount: Error { let actual: Int }

@@ -68,9 +68,7 @@ struct NestedChangedBehaviorTests {
 
     private func check(_ root: Machine, plan: LinkedSearch, request: CheckRequest<Machine>, expected: Int) throws {
         let concrete = try request.checkReport(initial: [root], maximumStates: 500)
-        let reduced = try TurnReceipt.recording {
-            try request.checkReport(initial: [root], maximumStates: 500, plan: plan)
-        }
+        let reduced = try request.checkReport(initial: [root], maximumStates: 500, plan: plan)
         let selection = try ClaimSelection<Machine>(model: request.name, selection: [])
         let report = try SwiftTLATesting.CheckReport(model: request.name, search: reduced, describedBy: root, claims: selection)
         guard case .exhausted(let full) = concrete.outcome,

@@ -78,9 +78,7 @@ struct ServiceClaimSelectionTests {
     func renderingUsesRecordedAnswer() throws {
         let machine = ReplyProbe(failOnAnswer: true)
         let selection = try ClaimSelection<ReplyProbe>(model: "ReplyProbe", selection: ["safe"])
-        let search = try TurnReceipt.recording {
-            try machine.checkReport(properties: selection.checked, checkDeadlock: false, maximumStates: 2)
-        }
+        let search = try machine.checkReport(properties: selection.checked, checkDeadlock: false, maximumStates: 2)
         let attempts = machine.entries.withLock { $0 }
         try #require(attempts >= 2)
         for _ in 0..<2 {

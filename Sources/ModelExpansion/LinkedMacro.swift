@@ -219,9 +219,9 @@ extension OwnedExpansion {
             _modify {
                 do {
                     if _swiftTLARequests != nil { \(raw: begin) }
-                    SwiftTLA._enterOwned(\(literal: name))
+                    _assertions?.enterOwned(\(literal: name))
                     defer {
-                        SwiftTLA._leaveOwned()
+                        _assertions?.leaveOwned()
                         if _swiftTLARequests != nil { \(raw: collect) }
                     }
                     yield &_\(raw: name)

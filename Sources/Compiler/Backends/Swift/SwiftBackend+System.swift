@@ -207,7 +207,7 @@ extension SwiftBackend {
             // What the member said is on the member, typed: each goes to the author's method as it is.
             let outbox = "_\(member.handle)._swiftTLAOutputs"
             let take = """
-                SwiftTLA._observeTakenOutput(_output, of: \(outbox), from: \(String(reflecting: member.handle)),
+                _assertions?.consumed(_output, of: \(outbox), from: \(String(reflecting: member.handle)),
                     handler: \(String(reflecting: handler.method)), location: \(sites[member.handle] ?? "nil"))
                 do {
                     try SwiftTLA._authoredStep(\(escaped(handler.method))(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1268,7 +1268,7 @@ extension SwiftBackend {
                     let _said = _binding._said
                     \(storage)[_id]!._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
                     for _output in _said {
-                        SwiftTLA._observeTakenOutput(_output, of: _binding,
+                        _assertions?.consumed(_output, of: _binding,
                             from: \(String(reflecting: member.handle)), handler: \(String(reflecting: handler.method)),
                             location: \(location ?? "nil"), copy: _id.description)
                         do {

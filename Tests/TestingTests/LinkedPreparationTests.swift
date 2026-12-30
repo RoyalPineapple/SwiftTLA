@@ -115,9 +115,7 @@ struct LinkedPreparationTests {
     ) throws -> Evidence<Spec.Action> {
         typealias Machine = SystemMachine<Spec>
         let root = try #require(starts.first)
-        let search = try TurnReceipt.recording {
-            try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
-        }
+        let search = try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
         guard case .exhausted(let graph) = search.outcome else {
             Issue.record("The preparation comparison's root search did not exhaust")
             throw LinkedPlanError.incomplete

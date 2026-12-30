@@ -445,7 +445,7 @@ extension SystemSpecification {
 
     /// Post requests to their bound drivers, retaining the owner's own outputs in order.
     static func route(_ requests: [SystemBoxRequest], into states: inout [SystemMemberState],
-                      routes: SystemRoutes<Self>, leases: inout LinkedLeases) throws
+                      routes: SystemRoutes<Self>, leases: inout LinkedLeases, includePosts: Bool) throws
         -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
         guard !requests.isEmpty else { return ([], []) }
         let members = Self.members
@@ -505,7 +505,7 @@ extension SystemSpecification {
                 try states[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, driver in
                     guard let driver else { throw SystemMachineError.memberMismatch }
                     guard let next = try wire.post(driver, request) else { return driver }
-                    if _TakenOutputs.recording { posts.append(wire.publication(request, in: members)) }
+                    if includePosts { posts.append(wire.publication(request, in: members)) }
                     return next
                 }
             } else if door || request.address != nil {
@@ -544,7 +544,7 @@ extension SystemSpecification {
             }
             let nested = _AuthoredRequest(owner: made.owner.dropFirst(), callerCopy: copy == nil ? made.callerCopy : nil,
                                           output: made.request)
-            let result = try states[box].post(nested, at: place, role: members[box].role)
+            let result = try states[box].post(nested, at: place, role: members[box].role, includePosts: includePosts)
             posts += result.posts
             for var message in result.outputs {
                 if let copy { message.copyNumber = copy }
@@ -576,7 +576,6 @@ extension SystemSpecification {
     static func visitOwn(_ models: SystemModels, continuing sender: ChoiceScript? = nil, receiving: ReceiverDemand? = nil,
                          resuming cursor: _AuthoredCursor? = nil, services: ServiceCalls?,
                          _ body: (inout Model, ChoiceScript, _AuthoredAssertions?) throws -> Void, _ visit: SystemBoxVisitor) throws {
-        let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
         // All other operations already start from the bound root.
         let root = try sender != nil ? load(models) : models._root(as: Model.self)
@@ -584,27 +583,18 @@ extension SystemSpecification {
         try _forEachAuthoredSuccessor(of: root, events: visit, continuing: sender,
                                       receiving: receiving, resuming: cursor, { model, choices, assertions in
             try visit(.attempt)
-            taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try bind?(&model, services)
-            try _TakenOutputs.capture(in: taken) { try body(&model, choices, assertions) }
+            try body(&model, choices, assertions)
             try bind?(&model, nil)
-        }, said: _said, requests: { next, made, choices in
+        }, said: _said, requests: { next, made, choices, taken in
             try receiving?.accepted()
-            try visitStored(next, made, models, choices: choices) { event in
-                guard let taken, case .step(let step, let branch, _, let nested) = event else { return try visit(event) }
-                try visit(.step(step, branch: branch, taken: taken.withLock { $0.taken }, nested: nested))
-            }
+            let stored = try store(next, into: models)
+            let changes = stored.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) }
+            var step = SystemBoxStep(members: changes, requests: made.map { SystemBoxRequest(box: stored.count, made: $0) })
+            step.choices = choices
+            step.owner = NetworkOwner(next)
+            try visit(.step(step, taken: taken ?? []))
         })
-    }
-
-    @inline(__always)
-    static func visitStored(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, choices: ChoiceScript, _ visit: SystemBoxVisitor) throws {
-        let stored = try store(next, into: models)
-        let changes = stored.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) }
-        var step = SystemBoxStep(members: changes, requests: made.map { SystemBoxRequest(box: stored.count, made: $0) })
-        step.choices = choices
-        step.owner = NetworkOwner(next)
-        try visit(.step(step))
     }
 
     /// One member turn can carry both sends to supplied doors and a batch of
@@ -628,7 +618,7 @@ extension SystemSpecification {
         for box in step.members { current[box.box] = box.member }
         let parts = SystemModels(members: current, configuration: models.configuration,
                                  owner: step.owner ?? models.owner, leases: models.leases)
-        try handler.run(parts, batch, services, step.choices ?? ChoiceScript(), cursor?.isApplication == true ? cursor : nil) { event in
+        try handler.run(parts, batch, services, step.choices ?? ChoiceScript(), cursor?.handler) { event in
             guard case .step(var next, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
                 return
@@ -771,11 +761,11 @@ public struct SystemMemberState: Hashable, Sendable {
         })
     }
 
-    mutating func post(_ request: _AuthoredRequest, at place: Int?, role: String) throws
+    mutating func post(_ request: _AuthoredRequest, at place: Int?, role: String, includePosts: Bool) throws
         -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
         let subject = place.map { copies[$0].machine } ?? base
         guard let owner = subject as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
-        let result = try owner.posting([request])
+        let result = try owner.posting([request], includePosts: includePosts)
         let path: String
         if let place {
             let number = copies[place].number
@@ -1199,8 +1189,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 return true
             }
             let resumed: _AuthoredCursor?
-            if cursor == nil, services == nil, let parent = site.parent, selected == nil || parent.order != .declared,
-               _TakenOutputs.observer == nil {
+            if cursor == nil, services == nil, let parent = site.parent, selected == nil || parent.order != .declared {
                 resumed = try parent.member(source, box: site.box, copy: site.copy)?.cursor
             } else {
                 resumed = cursor
@@ -2063,10 +2052,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         install = Driver<M>.install
         (post, label, deliver) = Self.publications(of: receiver, dropping: dropped, reply: reply) { models, output, demand, cursor, services, visit in
             try Spec.visitOwn(models, receiving: demand, resuming: cursor, services: services, {
-                if _TakenOutputs.observer != nil {
-                    _TakenOutputs.record(M._Outputs._observation(output), from: Spec.members[sender].role,
-                                         handler: method, location: location)
-                }
+                $2?.consumed(M._Outputs._observation(output), from: Spec.members[sender].role,
+                             handler: method, location: location)
                 try handler(&$0, output, $1, $2)
             }, visit)
         }

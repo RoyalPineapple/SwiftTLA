@@ -135,18 +135,19 @@ func _forEachAuthoredSuccessor<Model: _MemberSender>(
     of model: Model, events: SystemBoxVisitor, continuing sender: ChoiceScript? = nil,
     receiving: ReceiverDemand? = nil, resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model, ChoiceScript, _AuthoredAssertions?) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
-    requests visit: (Model, [_AuthoredRequest], ChoiceScript) throws -> Void
+    requests visit: (Model, [_AuthoredRequest], ChoiceScript, [HandlerInvocation]?) throws -> Void
 ) throws {
     let accepting: Bool
     if case .acceptance? = receiving { accepting = true } else { accepting = false }
-    let log = _AuthoredCursor.assertions(for: cursor, sites: [])
+    let log = _AuthoredCursor.assertions(for: cursor, sites: [], effects: !accepting)
+    var handlers: [HandlerInvocation]?
     try forEachSuccessor(of: model, continuing: sender, resuming: cursor, { next, choices in
         next._swiftTLARequests = .init(accepting: accepting)
         // An accessor reports a failure when it returns. A direct send throws
         // at the call site. Both reject exactly the current choice.
         do {
             if let log {
-                try _checkingAssertions(log, resuming: cursor) { try body(&next, choices, $0) }
+                handlers = try _checkingAssertions(log, resuming: cursor) { try body(&next, choices, $0) }
             } else {
                 try body(&next, choices, nil)
             }
@@ -163,7 +164,7 @@ func _forEachAuthoredSuccessor<Model: _MemberSender>(
         var requests = next._swiftTLARequests?.items ?? []
         next._swiftTLARequests = nil
         for output in said(&next) { requests.append(.init(output: output)) }
-        try visit(next, requests, choices)
+        try visit(next, requests, choices, handlers)
     })
 }
 
@@ -199,16 +200,26 @@ public func _dropOwnedOutputs<Member>(_ member: inout Member) {}
 @inlinable
 public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs._said.removeAll() }
 
-/// The first failed assertion in one checked attempt. Outside checking a false
-/// assertion stops the program at the authored site.
+/// One checked attempt owns its first failed assertion and the ordered outputs
+/// consumed by its handlers. Live application calls have no such record.
 @_documentation(visibility: internal)
 public final class _AuthoredAssertions: Sendable {
-    private let failed = Locked<Result<AssertionPlace, NativeMachineEvaluationError>?>(nil)
+    private struct Attempt: Sendable {
+        var first: Result<AssertionPlace, NativeMachineEvaluationError>?
+        var path: [String] = []
+        var taken: [HandlerInvocation] = []
+    }
+    private let attempt = Locked(Attempt())
     /// The asserts the step's claims know, by where their calls are; nil when any assert of the step counts.
     let sites: [AuthoredBranchLocation]?
 
+    private let effects: Bool
+
     @usableFromInline
-    init(sites: [AuthoredBranchLocation]?) { self.sites = sites }
+    init(sites: [AuthoredBranchLocation]?, effects: Bool = false) {
+        self.sites = sites
+        self.effects = effects
+    }
 
     /// Whether the assert in `file` (its `#fileID`) at `line` and `column` has a claim of its own.
     func knows(file: String, line: UInt, column: UInt) -> Bool {
@@ -231,17 +242,46 @@ public final class _AuthoredAssertions: Sendable {
     }
 
     func record(_ result: Result<AssertionPlace, NativeMachineEvaluationError>) {
-        failed.withLock { first in
-            if first == nil { first = result }
+        attempt.withLock {
+            if $0.first == nil { $0.first = result }
         }
     }
 
     /// A nested probe has already classified its assertion against the probed
     /// operation's sites. Keep its failure intact, even if the caller refused.
-    func take() throws -> AssertionPlace? {
-        try failed.withLock { first in
-            defer { first = nil }
-            return try first?.get()
+    func take() throws -> (failure: AssertionPlace?, handlers: [HandlerInvocation]?) {
+        try attempt.withLock { state in
+            defer { state = Attempt() }
+            return try (state.first?.get(), effects ? state.taken : nil)
+        }
+    }
+
+    /// The caller resumes its own path before it consumes the child's outputs.
+    public func enterOwned(_ role: String) {
+        guard effects else { return }
+        attempt.withLock { $0.path.append(role) }
+    }
+
+    public func leaveOwned() {
+        guard effects else { return }
+        attempt.withLock { _ = $0.path.removeLast() }
+    }
+
+    public func consumed<Binding: _OutputBinding>(
+        _ output: Binding.Output, of _: Binding, from role: String, handler: String,
+        location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil
+    ) {
+        consumed(Binding._observation(output), from: role, handler: handler, location: location, copy: copy())
+    }
+
+    func consumed(_ value: @autoclosure () -> TransitionEffectObservation, from role: @autoclosure () -> String, handler: String,
+                  location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil) {
+        guard effects else { return }
+        let output = value()
+        let sender = role() + (copy().map { "[" + $0 + "]" } ?? "")
+        attempt.withLock { state in
+            state.taken.append(.init(owner: state.path.joined(separator: "."), sender: sender,
+                                     method: handler, location: location, output: output))
         }
     }
 
@@ -293,29 +333,35 @@ public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, 
 /// leaves it without a successor, as the TLA+ action guards each path; the first one counts, since the program stops
 /// there. One a claim knows is the claim's to report. Any other fails the step at its line.
 @usableFromInline
-func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil, _ body: (_AuthoredAssertions) throws -> Void) throws {
+@discardableResult
+func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil,
+                         _ body: (_AuthoredAssertions) throws -> Void) throws -> [HandlerInvocation]? {
     var thrown: (any Error)?
     do { try body(log) } catch { thrown = error }
-    if let first = try log.take() {
+    let evidence = try log.take()
+    if let first = evidence.failure {
         guard first.known else { throw first.failure }
         try cursor?.rejected(first)
         throw Refusal(reason: "An assert on this path fails")
     }
     if let thrown { throw thrown }
+    return evidence.handlers
 }
 
 /// An owned turn nested inside a linked member still belongs to the calling
 /// operation. Only checked turns record their first failed assertion.
 func _firstFailedAssert(resuming cursor: _AuthoredCursor?,
-                        _ body: (_AuthoredAssertions?) throws -> Bool) throws -> (Bool, _AuthoredAssertions.AssertionPlace?) {
-    guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(nil), nil) }
+                        _ body: (_AuthoredAssertions?) throws -> Bool
+) throws -> (Bool, _AuthoredAssertions.AssertionPlace?, [HandlerInvocation]?) {
+    guard let log = _AuthoredCursor.assertions(for: cursor, sites: [], effects: true) else { return (try body(nil), nil, nil) }
     let result: Bool
     do { result = try body(log) } catch {
         // The failed assertion preceded this error. Keep its original site.
-        if let first = try log.take() { return (false, first) }
+        if let first = try log.take().failure { return (false, first, nil) }
         throw error
     }
-    return (result, try log.take())
+    let evidence = try log.take()
+    return (result, evidence.failure, evidence.handlers)
 }
 
 /// Where each member of a process family stands, from the machine's stored program counter.
@@ -370,73 +416,4 @@ public protocol _OutputBinding {
     associatedtype Output
     var _said: [Output] { get set }
     static func _observation(_ output: Output) -> TransitionEffectObservation
-}
-
-/// Who watches the outputs that `@Owned` accessors hand to `@Outputs(of:)` methods: nobody while an app runs. The
-/// checker watches the original attempt only when its report requests handler details.
-enum _TakenOutputs {
-    struct Capture: Sendable {
-        var path: [String] = []
-        var taken: [HandlerInvocation] = []
-    }
-    private enum Scope: Sendable { case report, attempt(Locked<Capture>) }
-    @TaskLocal private static var scope: Scope?
-
-    static var recording: Bool {
-        if case .report = scope { return true }
-        return false
-    }
-
-    /// A nested probe can supply the next physical turn. Keep recording its
-    /// handlers on that turn's receipt, separate from the enclosing attempt.
-    static func isolating<R>(_ body: () throws -> R) rethrows -> R {
-        guard case .attempt = scope else { return try body() }
-        return try reporting(body)
-    }
-
-    static var observer: Locked<Capture>? {
-        guard case .attempt(let watch) = scope else { return nil }
-        return watch
-    }
-
-    static func reporting<R>(_ body: () throws -> R) rethrows -> R {
-        try $scope.withValue(.report, operation: body)
-    }
-
-    /// One attempt owns the observations, including any requests from nested accessors.
-    static func capture<R>(in log: Locked<Capture>?, _ body: () throws -> R) rethrows -> R {
-        guard let log else { return try body() }
-        return try $scope.withValue(.attempt(log), operation: body)
-    }
-
-    static func record(_ output: @autoclosure () -> TransitionEffectObservation, from role: @autoclosure () -> String,
-                       handler: String, location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil) {
-        guard let log = observer else { return }
-        let sender = role() + (copy().map { "[" + $0 + "]" } ?? "")
-        let message = output()
-        log.withLock {
-            $0.taken.append(.init(owner: $0.path.joined(separator: "."), sender: sender,
-                                  method: handler, location: location, output: message))
-        }
-    }
-}
-
-/// A member's own handlers run under its role. Its parent consumes
-/// the member's output after the access has ended.
-@_documentation(visibility: internal)
-public func _enterOwned(_ role: String) {
-    _TakenOutputs.observer?.withLock { $0.path.append(role) }
-}
-
-@_documentation(visibility: internal)
-public func _leaveOwned() {
-    _TakenOutputs.observer?.withLock { _ = $0.path.removeLast() }
-}
-
-@_documentation(visibility: internal)
-public func _observeTakenOutput<Binding: _OutputBinding>(
-    _ output: Binding.Output, of _: Binding, from role: String, handler: String,
-    location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil
-) {
-    _TakenOutputs.record(Binding._observation(output), from: role, handler: handler, location: location, copy: copy())
 }

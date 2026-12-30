@@ -177,7 +177,6 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     /// A receiver can accept a message even when delivery lacks room.
     /// Keep the claim answer separate from the event owed to the row.
     struct Receipt: Sendable {
-        let recording = _TakenOutputs.recording
         let plan: ReceiverDemand
         let accepted: Bool
         let first: SystemBoxEvent?
@@ -187,17 +186,17 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 
     var observation: Observation? {
         demand.withLock { state in
-            guard let prior = state.prior, prior.recording == _TakenOutputs.recording else { return nil }
+            guard let prior = state.prior else { return nil }
             return (prior.fronts, prior.idle)
         }
     }
 
     func observed(_ index: Int) -> Machine.Front? {
         demand.withLock { state in
-            if let prior = state.prior, prior.recording == _TakenOutputs.recording {
+            if let prior = state.prior {
                 return prior.fronts.first { $0.0 == index }?.1
             }
-            guard let receipt = state.fronts[index], receipt.recording == _TakenOutputs.recording else { return nil }
+            guard let receipt = state.fronts[index] else { return nil }
             return receipt.accepted ? .accepted : .refused
         }
     }
@@ -224,12 +223,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     }
 
     func takeFront(_ index: Int) -> Receipt? {
-        demand.withLock { state in
-            guard let receipt = state.fronts.removeValue(forKey: index), receipt.recording == _TakenOutputs.recording else {
-                return nil
-            }
-            return receipt
-        }
+        demand.withLock { $0.fronts.removeValue(forKey: index) }
     }
 
     func requestIdle() { demand.withLock { $0.requested = true } }
@@ -240,7 +234,6 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     }
 
     struct Demand: Sendable {
-        let recording = _TakenOutputs.recording
         var fronts: [(Int, Machine.Front)] = []
         var idle = LinkedReadiness(isIdle: false)
         // Expansion moves the events out once. Arrival predicates can still
@@ -296,16 +289,12 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     func take(for action: Spec.Action?) -> (prior: Events?, requested: Bool) {
         demand.withLock { state in
             if let action {
-                guard order == .sampled, let prior = state.prior, prior.recording == _TakenOutputs.recording else {
+                guard order == .sampled, let prior = state.prior else {
                     return (nil, false)
                 }
                 return (prior.events?.selection(action), false)
             }
             guard order == .declared else { return (nil, false) }
-            guard state.prior?.recording == _TakenOutputs.recording else {
-                state.prior = nil
-                return (nil, state.requested)
-            }
             defer { state.prior?.events = nil }
             return (state.prior?.events, state.requested)
         }
@@ -346,9 +335,7 @@ extension SystemMachine: CollectingOwner {
     public func _ownedEnabled(_ action: Action, query: _AuthoredCursor.Query = .observation) throws -> Bool {
         guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
         do {
-            return try _TakenOutputs.isolating {
-                try hasOwnedBinding(root, selected: action, reuse: turns(for: query.binding), query: query)
-            }
+            return try hasOwnedBinding(root, selected: action, reuse: turns(for: query.binding), query: query)
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason
         }
@@ -360,8 +347,7 @@ extension SystemMachine: CollectingOwner {
     }
 
     private func matchesLinked(_ source: LinkedSource<Spec>) -> Bool {
-        _TakenOutputs.observer == nil
-            && source.machine.snapshot == snapshot && source.machine.hasSameConfiguration(as: self)
+        source.machine.snapshot == snapshot && source.machine.hasSameConfiguration(as: self)
     }
 
     /// The prior endpoint can lend its observations, never a producer.

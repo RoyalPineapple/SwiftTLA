@@ -18,9 +18,7 @@ struct RootShortestStopTests {
 
         let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
         let request = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: .satisfied)
-        let search = try TurnReceipt.recording {
-            try request.checkReport(initial: starts, maximumStates: 100)
-        }
+        let search = try request.checkReport(initial: starts, maximumStates: 100)
         guard case .counterexample(let witness) = search.outcome else {
             Issue.record("Expected a stopped process")
             return
@@ -55,9 +53,7 @@ struct RootShortestStopTests {
 
         // With stopping unselected, the first source's next turn really does fail.
         let safety = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: nil)
-        let longer = try TurnReceipt.recording {
-            try safety.checkReport(initial: starts, maximumStates: 100)
-        }
+        let longer = try safety.checkReport(initial: starts, maximumStates: 100)
         let violation = try SwiftTLATesting.CheckReport(model: safety.name, search: longer, describedBy: root, claims: selection)
         #expect(violation.outcome == .violated("neverFinished"))
         #expect(violation.trace?.steps.count == 3)

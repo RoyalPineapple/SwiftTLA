@@ -11,11 +11,9 @@ struct ProcessCopiesTests {
         #expect(machine.layout.count == 2)
         for _ in 0..<2 {
             var steps: [MachineStep<OwnedShift.Interleaving>] = []
-            try TurnReceipt.recording {
-                _ = try machine.visitVisible(for: nil) { step in
-                    steps.append(step)
-                    return true
-                }
+            _ = try machine.visitVisible(for: nil) { step in
+                steps.append(step)
+                return true
             }
             #expect(steps.filter { $0.inside == nil }.map(\.action) == [.hire(id: ids[0])])
             let worker = steps.filter { $0.inside != nil }

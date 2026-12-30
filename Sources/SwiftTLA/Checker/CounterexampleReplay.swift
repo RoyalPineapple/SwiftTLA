@@ -108,7 +108,7 @@ private func applyReplayAction<Machine: StateMachine>(
 extension StateMachine {
     /// Replay asks the checking producer for a physical occurrence, including
     /// silent turns. It must not consume application replies or random draws.
-    package func replayOccurrence(_ action: Action, choice: RecordedChoice?, recording: Bool,
+    package func replayOccurrence(_ action: Action, choice: RecordedChoice?,
                                   _ accept: (MachineStep<Self>) throws -> Bool) throws {
         func visit(_ cursor: _AuthoredCursor?) throws {
             try visitOutcomes(for: action, resuming: cursor) { event in
@@ -123,11 +123,8 @@ extension StateMachine {
                 return try accept(step)
             }
         }
-        func execute() throws {
-            guard let choice else { return try visit(nil) }
-            try withRecordedChoice(choice) { try visit($0) }
-        }
-        if recording { try TurnReceipt.recording(execute) } else { try execute() }
+        guard let choice else { return try visit(nil) }
+        try withRecordedChoice(choice) { try visit($0) }
     }
 }
 
@@ -163,7 +160,7 @@ struct ConcreteReplay<Machine: StateMachine> {
         // A selected visitor delivers only the bound occurrence. Unscripted
         // moves still count successful callbacks of this action from one.
         var index = choice?.ordinal ?? 1
-        try source.replayOccurrence(action, choice: choice?.script, recording: receipt != nil) { step in
+        try source.replayOccurrence(action, choice: choice?.script) { step in
             guard index == ordinal else {
                 index += 1
                 return true
@@ -230,7 +227,7 @@ extension SystemMachine {
         }
         var chosen: (step: MachineStep<Self>, turn: RecordedTurn)?
         do {
-            try replayOccurrence(action, choice: choice, recording: true) { step in
+            try replayOccurrence(action, choice: choice) { step in
                 guard let receipt = step.receipt, receipt.choice == choice,
                       let turn = try _recordedTurn(action, from: snapshot,
                                                    to: step.successor.snapshot, receipt: receipt),

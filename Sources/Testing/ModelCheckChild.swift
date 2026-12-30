@@ -120,9 +120,7 @@ private func settling<Running: ActorMachine, Subject: StateMachine>(
         return try SearchTraces<Running>.trace(steps, receipts: receipts, cycleStart: cycleStart, describedBy: first)
     }
     var report = report
-    let verdict = try TurnReceipt.recording {
-        try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured)
-    }
+    let verdict = try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured)
     switch verdict {
     case .settles(let longest):
         report.longestRun = longest
@@ -159,14 +157,12 @@ private func linkedReport<Machine: StateMachine>(
     func run(_ initialPlan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
         plan = initialPlan
-        let search = try TurnReceipt.recording {
-            try request.checkReport(initial: initial, maximumStates: maximumStates, plan: initialPlan, capture: recording) { event in
-                switch event {
-                case .began: writeUnbuffered(ReportOutput.discovery, to: 1)
-                case .finished(let resolved):
-                    plan = resolved
-                    writeUnbuffered(ReportOutput.discovered, to: 1)
-                }
+        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: initialPlan, capture: recording) { event in
+            switch event {
+            case .began: writeUnbuffered(ReportOutput.discovery, to: 1)
+            case .finished(let resolved):
+                plan = resolved
+                writeUnbuffered(ReportOutput.discovered, to: 1)
             }
         }
         runs = search.runs

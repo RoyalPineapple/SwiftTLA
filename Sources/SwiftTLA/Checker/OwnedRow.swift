@@ -132,7 +132,7 @@ extension SystemMachine {
         let replay = cursor?.replay
         if case .linked = row, !qualified { replay?.settlingOutputs() }
         let shared: Reuse? = reuse.flatMap { pending in
-            guard cursor == nil, source == .roster, _TakenOutputs.observer == nil else { return nil }
+            guard cursor == nil, source == .roster else { return nil }
             return pending
         }
         defer {
@@ -142,7 +142,6 @@ extension SystemMachine {
             }
         }
         let reading = shared.map { OwnedSource(machine: self, order: .declared, observingIdle: observingIdle, turns: $0) }
-        let reporting = _TakenOutputs.recording
         // Keep a consumer's failure outside the scope of authored evaluation.
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
             if case .linked = row, !qualified, case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
@@ -262,30 +261,32 @@ extension SystemMachine {
                     var next = root
                     try bind?(&next, services)
                     var reply: TransitionEffectObservation?
-                    let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
+                    let taken: [HandlerInvocation]?
                     let took: Bool
                     do {
-                        let (accepted, failure) = try _firstFailedAssert(resuming: cursor ?? query.probe) { assertions in
-                            try _TakenOutputs.capture(in: taken) {
-                                if let action, turn == nil, Self._hasReply(action) {
-                                    guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
-                                        throw SystemMachineError.memberMismatch
-                                    }
-                                    do {
-                                        reply = try Spec.perform(own, on: &model, choices: script, assertions: assertions)
-                                    } catch let refusal as Refusal {
-                                        script.refusals?.record(refusal.reason)
-                                        return false
-                                    }
-                                    guard let result = model as? Root, reply != nil else {
-                                        throw SystemMachineError.memberMismatch
-                                    }
-                                    next = result
-                                    return true
+                        // A pending getter can supply a real successor. It needs the
+                        // same evidence as a direct expansion, even without a caller log.
+                        let attemptCursor = shared == nil ? cursor ?? query.probe : cursor
+                        let (accepted, failure, handlers) = try _firstFailedAssert(resuming: attemptCursor) { assertions in
+                            if let action, turn == nil, Self._hasReply(action) {
+                                guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
+                                    throw SystemMachineError.memberMismatch
                                 }
-                                return try operation(&next, script, assertions)
+                                do {
+                                    reply = try Spec.perform(own, on: &model, choices: script, assertions: assertions)
+                                } catch let refusal as Refusal {
+                                    script.refusals?.record(refusal.reason)
+                                    return false
+                                }
+                                guard let result = model as? Root, reply != nil else {
+                                    throw SystemMachineError.memberMismatch
+                                }
+                                next = result
+                                return true
                             }
+                            return try operation(&next, script, assertions)
                         }
+                        taken = handlers
                         if let failure {
                             // Remaining arms failing a reported assertion are
                             // refusals. An unrelated fault still stops the row.
@@ -313,8 +314,7 @@ extension SystemMachine {
                     if enabled != nil {
                         if collecting {
                             let run = script.run.withLock { $0 }
-                            let handlers = taken?.withLock { $0.taken }
-                            prefix.successes.append(.init(attempt: prefix.attempts, value: next, reply: reply, run: run, taken: handlers))
+                            prefix.successes.append(.init(attempt: prefix.attempts, value: next, reply: reply, run: run, taken: taken))
                         }
                         if !exhaustive {
                             if let shared, let key {
@@ -329,7 +329,7 @@ extension SystemMachine {
                     }
                     if !ready, let shared, let key { shared.sites.withLock { $0[key] = .consumed(true) } }
                     ready = true
-                    try deliver(next, reply: reply, taken: taken?.withLock { $0.taken })
+                    try deliver(next, reply: reply, taken: taken)
                 } while script.advance()
             }
             if let shared, let key {

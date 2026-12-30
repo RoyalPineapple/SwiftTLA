@@ -652,7 +652,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         if case .capacityRejected = event { try yield(.capacityRejected(action)) }
                         return
                     }
-                    let routed = try routing(settled, from: models, on: routes, delivered: delivered, leases: leases)
+                    let checked = cursor?.carriesReceipt != false
+                    let routed = try routing(settled, from: models, on: routes, delivered: delivered, leases: leases, includePosts: checked)
                     // The owner's process can move through a handler or a queued send alone.
                     // Keep raw successes for readiness and replay, and explicit member loops visible.
                     let visible = !ownerTurn || SystemScheduling.isMove(
@@ -660,7 +661,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
                                                    outputs: routed.outputs, reply: step.reply, branch: branch,
                                                    visible: visible, choices: settled.choices)
-                    if _TakenOutputs.recording {
+                    if checked {
                         var posts = routed.posts
                         if let outbox, !step.published.isEmpty {
                             let members = Spec.members
@@ -680,18 +681,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The child operation and its handlers have already finished. Only
     /// apply the recorded sends at the enclosing recipient.
-    func posting(_ requests: [_AuthoredRequest]) throws
+    func posting(_ requests: [_AuthoredRequest], includePosts: Bool) throws
         -> (member: any SystemMemberMachine, outputs: [TransitionEffectObservation], posts: [_WirePost]) {
         let models = snapshot.installed
         let box = Spec.members.count
         let step = SystemBoxStep(members: [], requests: requests.map { SystemBoxRequest(box: box, made: $0) })
-        let result = try routing(step, from: models, on: shape(for: models.members).routes, delivered: nil, leases: snapshot.leases)
+        let result = try routing(step, from: models, on: shape(for: models.members).routes,
+                                 delivered: nil, leases: snapshot.leases, includePosts: includePosts)
         return (result.member, result.outputs, result.posts)
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
     private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: SystemRoutes<Spec>,
-                         delivered: (SystemWire<Spec>, any PhysicalDriver)?, leases: LinkedLeases) throws -> Routed {
+                         delivered: (SystemWire<Spec>, any PhysicalDriver)?, leases: LinkedLeases, includePosts: Bool) throws -> Routed {
         var members = models.members
         for box in settled.members { members[box.box] = box.member }
         var routes = original
@@ -705,7 +707,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             try members[box].installDrivers(at: box, from: models.members[box], on: routes)
         }
         var leases = leases
-        var routed = try Spec.route(settled.requests, into: &members, routes: routes, leases: &leases)
+        var routed = try Spec.route(settled.requests, into: &members, routes: routes, leases: &leases, includePosts: includePosts)
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }

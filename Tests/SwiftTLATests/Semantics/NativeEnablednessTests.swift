@@ -275,7 +275,7 @@ extension NativeEnablednessTests {
         }
         for (index, receipt) in receipts.enumerated() {
             var replay: [Int] = []
-            try machine.replayOccurrence(.choose, choice: receipt, recording: false) { step in
+            try machine.replayOccurrence(.choose, choice: receipt) { step in
                 #expect(step.recordedBinding().choice == receipt)
                 let holds = try machine.isEnabled(.choose)
                 #expect(holds)

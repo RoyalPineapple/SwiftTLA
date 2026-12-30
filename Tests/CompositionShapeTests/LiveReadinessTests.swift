@@ -331,7 +331,7 @@ struct LiveReadinessTests {
         let script = RecordedChoice(taken: [], sizes: [], inside: 2)
         #expect(choices == [script])
         var replayed = 0
-        try silent.replayOccurrence(poll, choice: script, recording: true) { step in
+        try silent.replayOccurrence(poll, choice: script) { step in
             #expect(step.successor.snapshot == silent.snapshot && !step.visible)
             #expect(step.inside == script.inside)
             replayed += 1

@@ -96,9 +96,7 @@ struct BoundRouteAdmissionTests {
                 #expect(routes.destination(of: event, sender: pair.index, owner: Spec.members.count) == slot)
                 return SystemBoxRequest(box: pair.index, made: _AuthoredRequest(output: event))
             }
-            let result = try TurnReceipt.recording {
-                try Spec.route(requests, into: &members, routes: routes, leases: &leases)
-            }
+            let result = try Spec.route(requests, into: &members, routes: routes, leases: &leases, includePosts: true)
             let driver = try #require(members[pair.index].driver(for: nil) as? Driver<TwoPosts>)
             let queued = try driver.outbox.pending.indices.map {
                 try routes.wires[slot].read(driver.outbox, $0, leases).baseName
@@ -425,17 +423,15 @@ struct BoundRouteAdmissionTests {
         var recorded: TurnReceipt?
         var forged: TurnReceipt?
         var target: SystemSnapshot?
-        try TurnReceipt.recording {
-            try start.visitOutcomes(for: .post) { event in
-                guard case .step(let step) = event else { return true }
-                let receipt = try #require(step.receipt)
-                recorded = receipt
-                target = step.successor.snapshot
-                forged = TurnReceipt(taken: receipt.taken, nested: receipt.nested, inside: receipt.inside,
-                                     outputs: receipt.outputs, posts: receipt.posts.reversed(), reply: receipt.reply,
-                                     choice: receipt.choice)
-                return false
-            }
+        try start.visitOutcomes(for: .post) { event in
+            guard case .step(let step) = event else { return true }
+            let receipt = try #require(step.receipt)
+            recorded = receipt
+            target = step.successor.snapshot
+            forged = TurnReceipt(taken: receipt.taken, nested: receipt.nested, inside: receipt.inside,
+                                 outputs: receipt.outputs, posts: receipt.posts.reversed(), reply: receipt.reply,
+                                 choice: receipt.choice)
+            return false
         }
         let first = try #require(recorded)
         let swapped = try #require(forged)

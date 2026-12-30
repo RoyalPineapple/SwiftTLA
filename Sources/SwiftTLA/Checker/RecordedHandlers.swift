@@ -1,4 +1,5 @@
 /// Defer formatting until a report needs this particular occurrence.
+@usableFromInline
 struct HandlerInvocation: Equatable, Sendable {
     let owner: String
     let sender: String
@@ -14,8 +15,8 @@ struct HandlerInvocation: Equatable, Sendable {
     }
 }
 
-/// Evidence of the actual binding. A nil receipt means observation was off,
-/// whereas an empty list records an observed turn with no consumed outputs.
+/// Evidence of the actual binding. A checked system turn retains its site
+/// even if it consumed no outputs.
 package struct TurnReceipt: Equatable, Sendable {
     let taken: [HandlerInvocation]
     let nested: [Int: TurnReceipt]
@@ -36,31 +37,25 @@ package struct TurnReceipt: Equatable, Sendable {
         self.outputs = outputs
         self.choice = choice
     }
-
-    package static func recording<R>(_ body: () throws -> R) rethrows -> R {
-        try _TakenOutputs.reporting(body)
-    }
 }
 
 extension MachineStep {
     /// A leaf has no handler cascade. Preserve its selected bindings at the
     /// same callback as an enclosing holder, before the next odometer advance.
     func recordedBinding() -> (receipt: TurnReceipt?, choice: RecordedChoice?) {
+        let script: RecordedChoice?
         switch binding {
-        case .observed(let receipt): return (receipt, receipt.choice)
-        case .settled(let choice): return (nil, choice)
-        case .live(_, let receipt?): return (receipt, receipt.choice)
-        case .live: break
+        case .observed(let receipt), .live(_, let receipt?): return (receipt, receipt.choice)
+        case .settled(let choice): script = choice
+        case .live(let choices, nil): script = choices?.recorded(inside: inside)
         }
-        let binding = sender?.recorded(inside: inside)
-        guard _TakenOutputs.recording, let choice = binding,
-              !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, binding) }
+        guard let choice = script,
+              !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, script) }
         return (TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice), choice)
     }
 
     package func recordedReceipt() -> TurnReceipt? {
-        guard _TakenOutputs.recording else { return receipt }
-        return recordedBinding().receipt
+        recordedBinding().receipt
     }
 }
 

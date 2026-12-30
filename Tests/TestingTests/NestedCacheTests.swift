@@ -29,9 +29,7 @@ struct NestedCacheTests {
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         let limit = 1_000_000
-        let concrete = try TurnReceipt.recording {
-            try request.checkReport(initial: starts, maximumStates: limit)
-        }
+        let concrete = try request.checkReport(initial: starts, maximumStates: limit)
         guard case .exhausted(let full) = concrete.outcome else {
             Issue.record("The concrete ThreeLevels search must exhaust")
             return
@@ -83,9 +81,7 @@ struct NestedCacheTests {
             let summaries = plan.roles.compactMap(\.reduction)
             #expect(summaries.compactMap(\.handle) == handles)
             #expect(summaries.compactMap(\.behavior) == behaviors)
-            let search = try TurnReceipt.recording {
-                try request.checkReport(initial: starts, maximumStates: limit, plan: plan)
-            }
+            let search = try request.checkReport(initial: starts, maximumStates: limit, plan: plan)
             guard case .exhausted(let graph) = search.outcome else {
                 Issue.record("The projected ThreeLevels search must exhaust")
                 return

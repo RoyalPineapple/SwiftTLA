@@ -54,7 +54,7 @@ public func _replayDiscovery<Machine: StateMachine>(
             }, applying: { source, action, index in
                 guard let choice = path[index].choice else { throw ExplorationError.configurationMismatch }
                 var next: Machine?
-                try source.replayOccurrence(action, choice: choice, recording: true) { step in
+                try source.replayOccurrence(action, choice: choice) { step in
                     guard next == nil else { throw ExplorationError.configurationMismatch }
                     next = step.successor
                     arrival = step.recordedReceipt()

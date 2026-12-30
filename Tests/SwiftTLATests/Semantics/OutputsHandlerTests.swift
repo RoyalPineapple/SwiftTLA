@@ -116,9 +116,12 @@ extension OutputsHandlerTests {
             if arm == 2 { throw Refusal(reason: "discard all three sends") }
             if arm == 3 { throw Refusal.outboxFull(1) }
             if arm == 4 { _failOwnedOutputs(Refusal.outboxFull(1), in: &panel._swiftTLARequests) }
-        }, said: { _ in [] }, requests: { panel, requests, choices in
+        }, said: { _ in [] }, requests: { panel, requests, choices, handlers in
             let arm = try #require(attempts.last)
             #expect(choices.recorded() == RecordedChoice(taken: [arm - 1], sizes: [5], values: [.int(arm)]))
+            let taken = try #require(handlers)
+            #expect(taken.map(\.sender) == ["bell", "chime"])
+            #expect(taken.map(\.method) == ["bellSaid", "chimeSaid"])
             published.append(arm)
             #expect(panel._swiftTLARequests == nil)
             #expect(panel.bell.rings == 1 && panel.chime.heard == 1)
@@ -137,18 +140,26 @@ extension OutputsHandlerTests {
         typealias Machine = HandledLinkedDoorbell.Interleaving
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
         let source = try Machine.makeMachine()
-        var successful = 0
+        var live: [MachineStepKey<Machine>] = []
+        try source.visitLive(.press, inputOnly: true, resuming: .init(picking: nil)) { step in
+            #expect(step.receipt == nil)
+            live.append(MachineStepKey(step))
+            return true
+        }
+        try #require(live.count == 1)
+        var checked: [MachineStepKey<Machine>] = []
         try source.visitOutcomes(for: .press) { event in
             if case .step(let step) = event {
-                successful += 1
-                #expect(step.receipt == nil)
+                let receipt = try #require(step.receipt)
+                #expect(receipt.taken.isEmpty)
+                #expect(receipt.posts.count == 1)
+                checked.append(MachineStepKey(step))
                 #expect(step.successor.snapshot.queues.map(\.pending.count) == [0, 1])
             }
             return true
         }
-        #expect(successful == 1)
+        #expect(checked == live)
 
-        #expect(_TakenOutputs.observer == nil)
         var machine = try Machine.makeMachine()
         _ = try machine.send(.press)
         #expect(try machine._liveState.chimes == 1)
@@ -160,6 +171,5 @@ extension OutputsHandlerTests {
         let settled = try await actor.model
         #expect(settled.chimes == 1)
         #expect(settled._swiftTLARequests == nil)
-        #expect(_TakenOutputs.observer == nil)
     }
 }

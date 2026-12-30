@@ -220,16 +220,31 @@ public struct _AuthoredCursor: Sendable {
     /// A nested question has its own diagnostic record if its caller is
     /// collecting assertions. Otherwise assert still stops at the authored line.
     @usableFromInline
-    static func assertions(for cursor: Self?, sites: [AuthoredBranchLocation]?) -> _AuthoredAssertions? {
+    static func assertions(for cursor: Self?, sites: [AuthoredBranchLocation]?, effects: Bool = false) -> _AuthoredAssertions? {
         switch cursor?.source {
         case .application, .probe(false): return nil
-        case .collecting, .probe(true), .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
+        case .collecting, .probe(true), .resuming, .inspecting, .selecting, nil:
+            return _AuthoredAssertions(sites: sites, effects: effects && cursor?.carriesReceipt != false)
         }
     }
 
-    @usableFromInline var isApplication: Bool {
-        if case .application = source { return true }
-        return false
+    /// An application or a standalone predicate doesn't publish evidence.
+    /// A suspended producer and its replay both own the physical turn.
+    var carriesReceipt: Bool {
+        switch source {
+        case .application, .selecting, .probe: false
+        case .collecting, .resuming, .inspecting: true
+        }
+    }
+
+    /// A handler continues its sender's script. It must not start a second
+    /// replay or collect the sender's pending occurrence a second time.
+    var handler: Self? {
+        switch source {
+        case .application, .probe: self
+        case .selecting: Self(.probe(checked: true), refusals: refusals)
+        case .collecting, .resuming, .inspecting: nil
+        }
     }
 
     @usableFromInline var script: ChoiceScript? {

@@ -207,11 +207,9 @@ struct OwnedReadinessReuseTests {
         let machine = try start()
         let root = try machine._systemModelForStep()
         var steps: [MachineStep<Machine>] = []
-        try TurnReceipt.recording {
-            try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false) { event in
-                if case .step(let step) = event { steps.append(step) }
-                return true
-            }
+        try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false) { event in
+            if case .step(let step) = event { steps.append(step) }
+            return true
         }
         try #require(steps.count == 2)
         try #require(root.attempts == [1, 1])
@@ -443,94 +441,83 @@ struct OwnedReadinessReuseTests {
             #expect(turn.events.delivered.first?.sender == "bell")
             #expect(handlers.first?.output == turn.events.delivered.first)
         }
-        try TurnReceipt.recording {
-            for _ in 0..<2 {
-                let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
-                #expect(failures == (mode == .refused ? [.field] : []))
-                #expect(calls.withLock { $0 } == (mode == .refused ? [0, 1, 2] : [0, 1]))
+        for _ in 0..<2 {
+            let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
+            #expect(failures == (mode == .refused ? [.field] : []))
+            #expect(calls.withLock { $0 } == (mode == .refused ? [0, 1, 2] : [0, 1]))
+        }
+        var receipts: [RecordedChoice] = []
+        var steps: [MachineStep<SystemMachine<QueuedPolling>>] = []
+        do {
+            try source.visit { event in
+                guard case .step(let step) = event else { return true }
+                #expect(step.action == 1 && step.inside == 1)
+                #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
+                #expect(step.receipt?.taken.map(\.method) == ["receive"])
+                steps.append(step)
+                receipts.append(try #require(step.recordedBinding().choice))
+                return mode != .stopped
             }
-            var receipts: [RecordedChoice] = []
-            var steps: [MachineStep<SystemMachine<QueuedPolling>>] = []
+            #expect(mode != .lateFault)
+        } catch let failure as MachineActionEvaluationFailure<Int> {
+            #expect(mode == .lateFault && failure.action == 1 && failure.reason == .divisionByZero)
+        }
+        let accepted: [Int] = mode == .refused ? [] : mode == .both ? [1, 2] : [1]
+        #expect(receipts == accepted.map { RecordedChoice(taken: [$0], sizes: [3], values: [.int($0)], inside: 1) })
+        #expect(calls.withLock { $0 } == (mode == .stopped ? [0, 1] : [0, 1, 2]))
+        if mode == .both {
+            try #require(steps.count == 2)
+            #expect(steps[0].successor.snapshot == steps[1].successor.snapshot)
+            for index in [1, 0, 1] {
+                let step = steps[index]
+                try render(owner.snapshot, step.successor.snapshot, receipt: step.receipt, choice: receipts[index])
+            }
+            #expect(calls.withLock { $0 } == [0, 1, 2])
+            // A missing script must fail before even the first refused arm.
+            let initial = try #require(try owner._recordedTurn(nil, from: nil, to: owner.snapshot))
+            var missing = try #require(try owner._recordedTurn(1, from: owner.snapshot,
+                to: steps[1].successor.snapshot, receipt: steps[1].receipt))
+            missing.choice = nil
+            var subject = try SystemMachine<QueuedPolling>.replayStart(in: [owner], matching: initial)
             do {
-                try source.visit { event in
-                    guard case .step(let step) = event else { return true }
-                    #expect(step.action == 1 && step.inside == 1)
-                    #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
-                    #expect(step.receipt?.taken.map(\.method) == ["receive"])
-                    steps.append(step)
-                    receipts.append(try #require(step.recordedBinding().choice))
-                    return mode != .stopped
-                }
-                #expect(mode != .lateFault)
-            } catch let failure as MachineActionEvaluationFailure<Int> {
-                #expect(mode == .lateFault && failure.action == 1 && failure.reason == .divisionByZero)
+                try subject.replay(afterStart: [missing], cycleStart: nil, property: .observed)
+                Issue.record("Accepted a delivery without a script")
+            } catch CounterexampleReplayError.turnMismatch(let index) {
+                #expect(index == 1)
             }
-            let accepted: [Int] = mode == .refused ? [] : mode == .both ? [1, 2] : [1]
-            #expect(receipts == accepted.map { RecordedChoice(taken: [$0], sizes: [3], values: [.int($0)], inside: 1) })
-            #expect(calls.withLock { $0 } == (mode == .stopped ? [0, 1] : [0, 1, 2]))
-            if mode == .both {
-                try #require(steps.count == 2)
-                #expect(steps[0].successor.snapshot == steps[1].successor.snapshot)
-                for index in [1, 0, 1] {
-                    let step = steps[index]
-                    try render(owner.snapshot, step.successor.snapshot, receipt: step.receipt, choice: receipts[index])
+            #expect(subject.snapshot == owner.snapshot)
+            #expect(calls.withLock { $0 } == [0, 1, 2])
+            for receipt in receipts.reversed() {
+                try owner.replayOccurrence(1, choice: receipt) { step in
+                    #expect(step.receipt?.choice == receipt)
+                    return true
                 }
-                #expect(calls.withLock { $0 } == [0, 1, 2])
-                // A missing script must fail before even the first refused arm.
-                let initial = try #require(try owner._recordedTurn(nil, from: nil, to: owner.snapshot))
-                var missing = try #require(try owner._recordedTurn(1, from: owner.snapshot,
-                    to: steps[1].successor.snapshot, receipt: steps[1].receipt))
-                missing.choice = nil
-                var subject = try SystemMachine<QueuedPolling>.replayStart(in: [owner], matching: initial)
-                do {
-                    try subject.replay(afterStart: [missing], cycleStart: nil, property: .observed)
-                    Issue.record("Accepted a delivery without a script")
-                } catch CounterexampleReplayError.turnMismatch(let index) {
-                    #expect(index == 1)
-                }
-                #expect(subject.snapshot == owner.snapshot)
-                #expect(calls.withLock { $0 } == [0, 1, 2])
-                for receipt in receipts.reversed() {
-                    try owner.replayOccurrence(1, choice: receipt, recording: true) { step in
-                        #expect(step.receipt?.choice == receipt)
-                        return true
-                    }
-                }
-                #expect(calls.withLock { $0 } == [0, 1, 2, 2, 1])
             }
+            #expect(calls.withLock { $0 } == [0, 1, 2, 2, 1])
         }
 
         guard mode == .both else { return }
-        func check() throws -> CheckReport<SystemMachine<QueuedPolling>> {
-            try owner.checkReport(properties: [.observed], checkDeadlock: false, maximumStates: 2)
+        calls.withLock { $0.removeAll() }
+        let report = try owner.checkReport(properties: [.observed], checkDeadlock: false, maximumStates: 2)
+        guard case .counterexample(let witness) = report.outcome else {
+            Issue.record("The excluded handler must still refute the queued-message invariant")
+            return
         }
-        for record in [false, true] {
-            calls.withLock { $0.removeAll() }
-            let report = try record ? TurnReceipt.recording(check) : check()
-            guard case .counterexample(let witness) = report.outcome else {
-                Issue.record("The excluded handler must still refute the queued-message invariant")
-                return
-            }
-            #expect(witness.violations == [.invariant(.observed)])
-            #expect(witness.admission == .excludedByActionConstraint)
-            try #require(witness.trace.count == 2)
-            #expect(witness.trace[0].state == owner.snapshot)
-            #expect(witness.trace[1].action == 1)
-            #expect(witness.trace[1].state.physicalQueues.map(\.count) == [0])
-            #expect(calls.withLock { $0 } == [0, 1])
-            if record {
-                let receipt = try #require(witness.turnReceipts[1])
-                let choice = RecordedChoice(taken: [1], sizes: [3], values: [.int(1)], inside: 1)
-                try render(witness.trace[0].state, witness.trace[1].state, receipt: receipt, choice: choice)
-                #expect(calls.withLock { $0 } == [0, 1])
-            } else {
-                #expect(witness.turnReceipts.isEmpty)
-            }
-        }
+        #expect(witness.violations == [.invariant(.observed)])
+        #expect(witness.admission == .excludedByActionConstraint)
+        try #require(witness.trace.count == 2)
+        #expect(witness.trace[0].state == owner.snapshot)
+        #expect(witness.trace[1].action == 1)
+        #expect(witness.trace[1].state.physicalQueues.map(\.count) == [0])
+        #expect(calls.withLock { $0 } == [0, 1])
+        let receipt = try #require(witness.turnReceipts[1])
+        let choice = RecordedChoice(taken: [1], sizes: [3], values: [.int(1)], inside: 1)
+        try render(witness.trace[0].state, witness.trace[1].state, receipt: receipt, choice: choice)
+        #expect(calls.withLock { $0 } == [0, 1])
     }
 
-    @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion", arguments: [false, true])
-    func expandLinkedPolls(record: Bool) throws {
+    @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion")
+    func expandLinkedPolls() throws {
         typealias Owner = SystemMachine<LinkedPolling>
         let child = try start()
         let root = try child._systemModelForStep()
@@ -539,30 +526,27 @@ struct OwnedReadinessReuseTests {
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         let capture = try #require(source.linkedIdle)
-        func check() throws {
-            capture.requestIdle()
-            #expect(root.attempts.isEmpty && capture.observedIdle == nil)
-            for _ in 0..<2 {
-                let idle = try source.collect { try owner.isIdle }
-                #expect(!idle)
-                #expect(root.attempts == [1, 1, 2])
-            }
-            var yields: [RecordedChoice] = []
-            try source.visit { event in
-                if case .step(let step) = event {
-                    #expect(step.action == 1 && step.successor.snapshot == owner.snapshot)
-                    try checkGuestPolls()
-                    let script = try #require(step.recordedBinding().choice)
-                    #expect(step.receipt?.nested[0]?.choice == (record ? binding(yields.count) : nil))
-                    yields.append(script)
-                }
-                return true
-            }
-            #expect(yields == [binding(0), binding(1)])
+        capture.requestIdle()
+        #expect(root.attempts.isEmpty && capture.observedIdle == nil)
+        for _ in 0..<2 {
+            let idle = try source.collect { try owner.isIdle }
+            #expect(!idle)
             #expect(root.attempts == [1, 1, 2])
-            #expect(capture.observedIdle == false)
         }
-        if record { try TurnReceipt.recording(check) } else { try check() }
+        var yields: [RecordedChoice] = []
+        try source.visit { event in
+            if case .step(let step) = event {
+                #expect(step.action == 1 && step.successor.snapshot == owner.snapshot)
+                try checkGuestPolls()
+                let script = try #require(step.recordedBinding().choice)
+                #expect(step.receipt?.nested[0]?.choice == binding(yields.count))
+                yields.append(script)
+            }
+            return true
+        }
+        #expect(yields == [binding(0), binding(1)])
+        #expect(root.attempts == [1, 1, 2])
+        #expect(capture.observedIdle == false)
         // A different concrete frontier cannot borrow the previous one's observations.
         let next = PendingSource(owner)
         try next.visit { event in
@@ -673,12 +657,12 @@ struct OwnedReadinessReuseTests {
         #expect(secondCopy.allSatisfy { $0.inside == 3 })
         let script = secondCopy[1]
         #expect(throws: RecordedChoiceError.mismatch) {
-            try owner.replayOccurrence(11, choice: script, recording: true) { _ in
+            try owner.replayOccurrence(11, choice: script) { _ in
                 Issue.record("Wrong copy delivered")
                 return false
             }
         }
-        try owner.replayOccurrence(31, choice: script, recording: true) { step in
+        try owner.replayOccurrence(31, choice: script) { step in
             #expect(step.receipt?.choice == script)
             #expect(step.receipt?.nested[0]?.choice == binding(1))
             return true
@@ -696,12 +680,10 @@ struct OwnedReadinessReuseTests {
         let owner = Owner(members: parts, configuration: child.snapshot.configuration,
                           owner: NetworkOwner(SerialSites(parts)))
         var steps: [MachineStep<Owner>] = []
-        try TurnReceipt.recording {
-            for site in [1, 2] {
-                try owner._visitSystemInside(site, for: site, resuming: nil, services: nil, room: { true }) { event in
-                    if case .step(let step) = event { steps.append(step) }
-                    return true
-                }
+        for site in [1, 2] {
+            try owner._visitSystemInside(site, for: site, resuming: nil, services: nil, room: { true }) { event in
+                if case .step(let step) = event { steps.append(step) }
+                return true
             }
         }
         try #require(steps.map(\.action) == [1, 1])
