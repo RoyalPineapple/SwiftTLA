@@ -109,9 +109,19 @@ struct FairLoopSearchTests {
         let graph = SwiftTLAEngineModels.StateGraph(count: 4, offsets: [0, 1, 2, 2, 2], targets: [2, 1], initial: [])
         let promise = SwiftTLAEngineModels.Fairness(strong: [true], takes: [false, false],
                                                     enabled: [false, true, true, false])
-        let first = try machine.send(.search(graph: graph, fairness: promise, within: all, meeting: last))
+        // The graph and filtering masks are bound by the caller of this engine child.
+        func ask(within: SwiftTLAEngineModels.StateSet, meeting: SwiftTLAEngineModels.StateSet) throws -> [Search.Output] {
+            let question = Search.Action.search(graph: graph, fairness: promise, within: within, meeting: meeting)
+            var replies: [Search.Output] = []
+            var generator = SystemRandomNumberGenerator()
+            try MachineRun.run(&machine, input: question, picking: ChoicePicker(using: &generator), admitted: true) { batch, _ in
+                replies += batch
+            }
+            return replies
+        }
+        let first = try ask(within: all, meeting: last)
         #expect(first == [.found(groups: [[4]], rejected: [[1, 2], [3]])])
-        let second = try machine.send(.search(graph: graph, fairness: promise, within: last, meeting: all))
+        let second = try ask(within: last, meeting: all)
         #expect(second == [.found(groups: [[4]], rejected: [])])
     }
 
@@ -151,7 +161,7 @@ struct FairLoopSearchTests {
             #expect(roster.map(\.turn) == [1, 1, 2, 3, 4])
             let before = inPlace
             var started: Search?
-            try machine.visitLive(action, inputOnly: true) { step in
+            try machine.visitLive(action, inputOnly: true, admitted: true) { step in
                 try #require(started == nil)
                 started = step.successor
                 return true

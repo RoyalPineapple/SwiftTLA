@@ -15,7 +15,8 @@ struct LassoAnchorTests {
         var machine = try _CheckedSubject<LassoSearch>(configuredWith: .init())
         var replies: [LassoSearch.Output] = []
         let question = _CheckedSubject<LassoSearch>.Action.find(input: input, groups: [[3], [1, 2]], region: region)
-        try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
+        // Supply the same bound graph and region that TemporalJudge passes to its child.
+        try MachineRun.run(&machine, input: question, guarded: false, admitted: true) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         let state = try machine._systemModelForStep()

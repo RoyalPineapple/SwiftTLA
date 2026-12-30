@@ -6,6 +6,8 @@ import Testing
 /// counterexample would come back with a longer prefix than the shortest one, or not at all. These tests compute that
 /// shortest prefix independently, with a breadth-first search over the edge rows, and require the counterexample to
 /// have it, on every graph of three states and a fixed sample of graphs of four.
+/// The direct LassoSearch and TemporalJudge probes supply the packets their
+/// holders bind. These operations have no standalone input domain.
 struct LivenessRootSkipTests {
     @Test("Missing layers cannot erase the single initial state's fair stutter")
     func reusedInitialLayer() throws {
@@ -17,16 +19,23 @@ struct LivenessRootSkipTests {
             .reuse(input: input, groups: [[1]], region: region, queue: [1], ends: ends, parent: [0], via: [0])
         }
         var machine = try _CheckedSubject<LassoSearch>(configuredWith: .init())
-        // reuse receives its arguments from the owning judge. The checker has no
-        // standalone @In domain for it. Supply the actual packet as its caller does.
+        // The graph is supplied by the owning judge. The same well-formed
+        // packet must still be refused at the standalone public boundary.
+        let original = machine
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained)) {
+            try machine.send(request([1]))
+        }
+        #expect(machine == original)
+
+        // A bound input still executes the authored layer guards.
         var malformed = 0
-        try machine.visitLive(request([]), inputOnly: true) { _ in malformed += 1; return true }
+        try machine.visitLive(request([]), inputOnly: true, admitted: true) { _ in malformed += 1; return true }
         #expect(malformed == 0)
         var offered = 0
-        try machine.visitLive(request([1]), inputOnly: true) { _ in offered += 1; return true }
+        try machine.visitLive(request([1]), inputOnly: true, admitted: true) { _ in offered += 1; return true }
         #expect(offered == 1)
         var replies: [LassoSearch.Output] = []
-        try MachineRun.run(&machine, input: request([1]), guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: request([1]), guarded: false, admitted: true) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         #expect(replies == [.answer(trace: Trace(path: [1], loop: [1], edges: [0]))])
@@ -45,7 +54,7 @@ struct LivenessRootSkipTests {
             let action = _CheckedSubject<LassoSearch>.Action.reuse(input: input, groups: [[4]], region: region,
                                                              queue: queue, ends: ends, parent: parent, via: via)
             var offered = 0
-            try machine.visitLive(action, inputOnly: true) { _ in offered += 1; return true }
+            try machine.visitLive(action, inputOnly: true, admitted: true) { _ in offered += 1; return true }
             try #require(offered <= 1)
             return offered == 1
         }
@@ -80,7 +89,7 @@ struct LivenessRootSkipTests {
         let question = _CheckedSubject<LassoSearch>.Action.find(input: input, groups: groups, region: region)
         var machine = try _CheckedSubject<LassoSearch>(configuredWith: .init())
         var replies: [LassoSearch.Output] = []
-        try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: question, guarded: false, admitted: true) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         let answer = try machine._systemModelForStep()
@@ -95,7 +104,7 @@ struct LivenessRootSkipTests {
         var machine = try _CheckedSubject<LassoSearch>(configuredWith: .init())
         var replies: [LassoSearch.Output] = []
         let question = _CheckedSubject<LassoSearch>.Action.find(input: input, groups: groups, region: region)
-        try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: question, guarded: false, admitted: true) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         let answer = try machine._systemModelForStep()
@@ -150,7 +159,7 @@ struct LivenessRootSkipTests {
             let query = _CheckedSubject<TemporalJudge>.Action.judge(input: input, formula: [clause],
                                                            safetyPrefixes: true, fairnessAvailable: true)
             var replies: [TemporalJudge.Output] = []
-            try MachineRun.run(&machine, input: query, schedule: &schedule) { outputs, _ in
+            try MachineRun.run(&machine, input: query, schedule: &schedule, admitted: true) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let first = schedule.execution.committed + 1
@@ -158,7 +167,7 @@ struct LivenessRootSkipTests {
             replies.removeAll()
             let node = TemporalNode(kind: kind, children: 0, states: empty, moves: [], trigger: [])
             let reply = _CheckedSubject<TemporalJudge>.Action.evaluated(node: node)
-            try MachineRun.run(&machine, input: reply, schedule: &schedule) { outputs, _ in
+            try MachineRun.run(&machine, input: reply, schedule: &schedule, admitted: true) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let answer = try machine._systemModelForStep()
@@ -201,7 +210,7 @@ struct LivenessRootSkipTests {
         var steps = 0
         var rows = 0
         var replies: [LassoSearch.Output] = []
-        try MachineRun.run(&machine, input: question, guarded: false, everyStep: true) { outputs, after in
+        try MachineRun.run(&machine, input: question, guarded: false, admitted: true, everyStep: true) { outputs, after in
             steps += 1
             let model = try after._systemModelForStep()
             if model.phase == .row { rows += 1 }
@@ -414,7 +423,7 @@ struct LivenessRootSkipTests {
                                                               safetyPrefixes: true, fairnessAvailable: true)
             var machine = try _CheckedSubject<TemporalJudge>(configuredWith: .init())
             var replies: [TemporalJudge.Output] = []
-            try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: question, guarded: false, admitted: true) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let scope = StateSet(members: Array(repeating: true, count: graph.count))
@@ -422,7 +431,7 @@ struct LivenessRootSkipTests {
             replies.removeAll()
             let node = TemporalNode(kind: .always, children: 0, states: states, moves: moves, trigger: [])
             let reply = _CheckedSubject<TemporalJudge>.Action.evaluated(node: node)
-            try MachineRun.run(&machine, input: reply, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: reply, guarded: false, admitted: true) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let answer = try machine._systemModelForStep()
@@ -477,7 +486,7 @@ struct LivenessRootSkipTests {
         var prior = 0
         func send(_ action: _CheckedSubject<TemporalJudge>.Action) throws {
             let before = steps
-            try MachineRun.run(&machine, input: action, guarded: false, everyStep: true) { outputs, after in
+            try MachineRun.run(&machine, input: action, guarded: false, admitted: true, everyStep: true) { outputs, after in
                 steps += 1
                 let model = try after._systemModelForStep()
                 let head = model.paths.head
@@ -514,7 +523,7 @@ struct LivenessRootSkipTests {
             let query = _CheckedSubject<TemporalJudge>.Action.judge(input: input, formula: [clause],
                                                            safetyPrefixes: false, fairnessAvailable: available)
             var replies: [TemporalJudge.Output] = []
-            try MachineRun.run(&machine, input: query, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: query, guarded: false, admitted: true) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             if available {
@@ -524,7 +533,7 @@ struct LivenessRootSkipTests {
                 #expect(replies == [.evaluate(index: 1, on: StateSet(members: [true, true, true]), safety: false)])
                 replies.removeAll()
                 let reply = _CheckedSubject<TemporalJudge>.Action.evaluated(node: node)
-                try MachineRun.run(&machine, input: reply, guarded: false) { outputs, _ in
+                try MachineRun.run(&machine, input: reply, guarded: false, admitted: true) { outputs, _ in
                     replies.append(contentsOf: outputs)
                 }
             }
