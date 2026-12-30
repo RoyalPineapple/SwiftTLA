@@ -93,10 +93,12 @@ struct LinkedStorageExpansionTests {
 
     @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
         ("@Linked var `class` = Chime()", ["_class", "$class"], "Use the linked door $class"),
-        ("@Owned private(set) var `class` = Bell()", ["_class"], "_swiftTLATakeOutputs_class()")
+        ("@Owned private(set) var `class` = Bell()", ["_class"], "_swiftTLATakeOutputs_class")
     ])
     func escapedMemberName(source: String, peers: [String], accessor: String) throws {
-        let variable = try #require(Parser.parse(source: source).statements.first?.item.as(VariableDeclSyntax.self))
+        let file = Parser.parse(source: "struct Owner { \(source) }")
+        let owner = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let variable = try #require(owner.memberBlock.members.first?.decl.as(VariableDeclSyntax.self))
         let mark = try #require(variable.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext()
         let linked = mark.attributeName.trimmedDescription == "Linked"
@@ -111,7 +113,33 @@ struct LinkedStorageExpansionTests {
         #expect(fields.map { $0.pattern.trimmedDescription } == peers)
         #expect(fields.compactMap { $0.typeAnnotation?.type.trimmedDescription } ==
             peers.map { _ in linked ? "SwiftTLA.LinkedDoor<Chime>" : "Bell" })
-        #expect(accessors.contains { $0.trimmedDescription.contains(accessor) }, "\(accessors.map(\.trimmedDescription))")
+        if linked {
+            let read = try #require(accessors.first { $0.accessorSpecifier.text == "get" })
+            #expect(read.attributes.trimmedDescription.contains(accessor))
+            return
+        }
+
+        // Follow the lending subscript used by the property through to its output handler.
+        let modify = try #require(accessors.first { $0.accessorSpecifier.text == "_modify" })
+        let yielded = try #require(modify.body?.statements.first?.item.as(YieldStmtSyntax.self))
+        guard case .single(let value) = yielded.yieldedExpressions else {
+            Issue.record("Expected one owned member")
+            return
+        }
+        let loan = try #require(value.as(InOutExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self))
+        let children = try MacroExpansionHost.OwnedMacro.childAccess(in: owner)
+        let child = try #require(children.first?.as(SubscriptDeclSyntax.self))
+        let parameters = child.parameterClause.parameters
+        #expect(loan.arguments.compactMap { $0.label?.text } == parameters.map(\.firstName.text))
+        guard case .accessors(let methods)? = child.accessorBlock?.accessors else {
+            Issue.record("Missing owned member accessors")
+            return
+        }
+        let write = try #require(methods.first { $0.accessorSpecifier.text == "_modify" })
+        let collect = try #require(write.body?.statements.last?.item.as(FunctionCallExprSyntax.self))
+        #expect(collect.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == accessor)
+        #expect(collect.arguments.compactMap { $0.label?.text } == ["choices", "assertions"])
+        #expect(collect.arguments.map { $0.expression.trimmedDescription } == parameters.compactMap { $0.secondName?.text })
     }
 
     @Test("An injected link starts with its required role")
@@ -159,7 +187,15 @@ struct LinkedStorageExpansionTests {
         #expect(call.calledExpression.trimmedDescription == ".init")
         #expect(call.arguments.count == 1)
         #expect(call.arguments.first?.label?.text == "_requiring")
-        #expect(call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue == "inventory")
+        let role = try #require(call.arguments.first?.expression.as(MemberAccessExprSyntax.self))
+        #expect(role.base?.trimmedDescription == "Self")
+        let target = try field(role.declName.baseName.text, in: client.memberBlock)
+        #expect(target.typeAnnotation?.type.trimmedDescription == "SwiftTLA._LinkTarget")
+        let requirement = try #require(getter(target)?.as(FunctionCallExprSyntax.self))
+        #expect(requirement.calledExpression.trimmedDescription == ".requirement")
+        try #require(requirement.arguments.count == 2)
+        #expect(requirement.arguments.first?.expression.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
+        #expect(requirement.arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue == "inventory")
     }
 
     @Test("A link built in init leaves its backing storage for the authored constructor")
