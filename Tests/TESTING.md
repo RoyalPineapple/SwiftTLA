@@ -5,8 +5,8 @@ locks the resources each command writes, isolates build artifacts, and stops uns
 memory pressure. Hosted CI remains the admission authority; local runs are
 diagnostic.
 
-`LinkedCompositionTests` depends only on the SwiftTLA runtime. Its
-`LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in full CI.
+`LinkedCompositionTests` runs `LivenessRootSkipTests` and `LivenessSelfCheckTests`
+on the `ordinary-temporal` runner in an optimized build with assertions enabled.
 Swift Testing schedules 16 disjoint ranges of 32 edge masks. The TLC supplement does
 not repeat them. This keeps all 122,880 three-state judgments and
 the four-state sample separate from building the compiler fixtures.
@@ -129,7 +129,7 @@ Each product runs in exactly one group and must pass at least one test.
   It runs LinkedRunTests and ConcurrentNativeCheckTests serially from the same build to keep their
   deadlines independent of the parallel queue, then runs the semantic probes.
 - `ordinary-testing` runs SwiftTLATestingTests and CompositionShapeTests.
-- `ordinary-temporal` runs LivenessRootSkipTests with the runtime alone.
+- `ordinary-temporal` runs both bounded temporal graph sweeps.
 
 A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
 machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
@@ -205,7 +205,7 @@ to find the broken result and refused message in the mutated services.
   ConcurrentNativeCheckTests. The tool-enabled run checks scheduling and the 34 Checker
   batches together in one serial invocation. It cannot replace a full CI result.
   - `LivenessSelfCheckTests` splits 512 masks across 16 ranges. Each mask
-    keeps all eight goals. The ordinary job checks all 4,096 row identities.
+    keeps all eight goals. The temporal job checks all 4,096 row identities.
   - `CheckerSelfCheckTests` checks all 4,128 inputs natively. Compare the 34 ordered
     input vectors and state counts from both runs with the existing
     `reconcile` check in `scripts/check-semantic-probes.py`. Both progress claims and all invariants must pass.

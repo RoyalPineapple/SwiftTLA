@@ -127,11 +127,11 @@ class PartitionEvidenceTests(unittest.TestCase):
 
     def reconcile(self, native=None, tlc=None, live=None):
         self.native.write_text("\n".join([
-            *(self.live if live is None else live),
             *(f"Checker batch native {b}" for b in (self.batches if native is None else native)),
         ]))
         self.tlc.write_text("\n".join(f"Checker batch tlc {b}" for b in (self.batches if tlc is None else tlc)))
         with contextlib.redirect_stdout(io.StringIO()):
+            probes["liveness_rows"](self.live if live is None else live)
             probes["reconcile"](self.native, self.tlc)
 
     def test_completion_order_is_independent_of_instance_order(self):
@@ -176,6 +176,13 @@ class PartitionEvidenceTests(unittest.TestCase):
             with self.subTest(owner=owner), self.assertRaises(ValueError):
                 probes["reconcile"](self.native, self.tlc)
             path.write_text(log)
+
+    def test_liveness_runs_in_temporal_job_only(self):
+        for path in (self.native, self.tlc):
+            self.reconcile()
+            path.write_text(path.read_text() + "\n" + self.live[0])
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "repeated"):
+                probes["reconcile"](self.native, self.tlc)
 
     def test_liveness_partition_and_exact_keys(self):
         head = self.live[0]

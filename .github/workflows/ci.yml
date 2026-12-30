@@ -474,16 +474,15 @@ jobs:
               # Keep the one-minute service, cancellation and lock deadlines independent of the parallel queue.
               serial=(cannotLaunchAfterStop writeWhileSuspended WorkerCancellationTests abandonedLock)
               serial_product=(--test-product SwiftTLATestingTests) ;;
-            # Run every bounded prefix check against the runtime without first building the compiler fixtures.
-            # The Linux SwiftBuild aggregate links a separate launcher as well as the test bundle.
-            ordinary-temporal) configuration=debug; selection=(--filter LivenessRootSkipTests)
+            # Run both bounded graph sweeps once, optimized with assertions enabled.
+            ordinary-temporal) configuration=release; selection=(--filter 'LivenessRootSkipTests|LivenessSelfCheckTests')
               export SWIFTTLA_TEMPORAL_TESTS_ONLY=1 ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
               # Record the current full selection once before cutting over to the disjoint selectors.
-              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests' --skip 'LivenessSelfCheckTests/everyThreeStateGraph')
+              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
               serial_tlc=$(python3 scripts/check-semantic-probes.py --serial-tlc)
               test -n "$serial_tlc"
               serial=(LinkedRunTests ConcurrentNativeCheckTests "$serial_tlc")
@@ -530,8 +529,7 @@ jobs:
           fi
           flags=(--configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}")
           # Optimize the build-time tools (the manifest and the package plugins' executables), keeping their
-          # assertions; the code under test stays a debug build. Since Swift 6.4 this flag no longer reaches the
-          # macro plugins or the swift-syntax they link: those build with -Onone like the rest of a debug build.
+          # assertions. Since Swift 6.4 this flag no longer reaches the macro plugins or swift-syntax.
           flags+=(-Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug)
           # The product tests run in parallel; a suite that needs order says so with `.serialized`. By default
           # Swift Testing starts every test at once, so an asynchronous test queues behind thousands of others and
@@ -544,6 +542,8 @@ jobs:
             ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
             # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
             ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
+            # Linux SwiftBuild needs the aggregate launcher for this bundle.
+            ordinary-temporal) flags+=(-Xswiftc -enable-testing) ;;
             # A runtime filter still builds unrelated test products. Only these two contain TLC-gated tests.
             tlc-backed) products=(SwiftTLATests SwiftTLAGateTests) ;;
             # The two published port suites live in SwiftTLATests. The remaining examples live in parity.
@@ -554,10 +554,8 @@ jobs:
             for product in "${products[@]}"; do
               echo "::group::$product"
               events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
-              # Retain all liveness rows for reconciliation and stream the short partition progress to CI.
               "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${events[@]}" "${selection[@]}" \
-                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log" \
-                  | awk '!/^Liveness rows [0-9]+ / { print; fflush() }'
+                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log"
               echo "::endgroup::"
               cat ".build/test-diagnostics/swift-test-$product.log" >> .build/test-diagnostics/swift-test.log
               # Every product must run at least one test.
@@ -567,9 +565,11 @@ jobs:
             # Keep full method and parameter identities for the temporal and parity runs too.
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
               --event-stream-output-path .build/test-diagnostics/${{ matrix.suite }}.jsonl --event-stream-version 0 \
-              2>&1 | tee .build/test-diagnostics/swift-test.log
+              2>&1 | tee .build/test-diagnostics/swift-test.log \
+                | awk '!/^Liveness rows [0-9]+ / { print; fflush() }'
           fi
           if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
+            python3 scripts/check-semantic-probes.py --liveness .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
             for test in 'every three-state graph' 'on four-state graphs'; do
               grep -F "$test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
             done

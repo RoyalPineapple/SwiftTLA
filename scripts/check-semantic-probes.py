@@ -345,7 +345,8 @@ def liveness_rows(lines):
 
 def reconcile(native, formal=None):
     lines = native.read_text().splitlines()
-    liveness_rows(lines)
+    if any(line.startswith("Liveness rows ") for line in lines):
+        raise ValueError("Ordinary job repeated the temporal suite")
     states = checker_batches(lines, "native")
     if formal is not None:
         formal_lines = formal.read_text().splitlines()
@@ -514,6 +515,7 @@ if __name__ == "__main__":
     mode.add_argument("--filter", action="store_true")
     mode.add_argument("--serial-tlc", action="store_true")
     mode.add_argument("--log", type=Path)
+    mode.add_argument("--liveness", type=Path)
     mode.add_argument("--native", type=Path)
     mode.add_argument("--supplement", type=Path, metavar="ORDINARY")
     parser.add_argument("--observed", type=Path, metavar="EVENTS")
@@ -524,6 +526,8 @@ if __name__ == "__main__":
         print(exact_filter({test for test, _ in cases()}))
     elif args.serial_tlc:
         print(exact_filter(SERIAL_TLC))
+    elif args.liveness:
+        liveness_rows(args.liveness.read_text().splitlines())
     elif args.native:
         reconcile(args.native)
         directory = args.native.parent

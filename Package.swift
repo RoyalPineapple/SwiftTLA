@@ -99,9 +99,9 @@ let package = Package(
             .product(name: "SwiftParser", package: "swift-syntax"), .product(name: "SwiftSyntax", package: "swift-syntax")],
             path: "Tests/CompositionShapeTests", exclude: ["shapes.json"], swiftSettings: settings,
             plugins: [.plugin(name: "SwiftTLAGate")]),
-        // The checker's composer of linked models, held to TLC's graphs of the linked shapes, with conformances
-        // written by hand as the macro will write them.
-        .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA"], path: "Tests/LinkedCompositionTests",
+        // Keep exhaustive graph comparisons together, independent of the larger compiler fixture suites.
+        .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA", "SwiftTLAEngineModels"],
+            path: "Tests/LinkedCompositionTests",
             swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "CheckFixtures", "GateRecordFixtures", "ParityModels", "ModelRunSupport",
