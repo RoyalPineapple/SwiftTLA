@@ -340,16 +340,7 @@ struct ArrivalReview {
     }
 
     init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool) {
-        self._review = Self._swiftTLAStart_review
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_excluded = Self._swiftTLAStart_excluded
-        self._swiftTLAState_initial = Self._swiftTLAStart_initial
-        self._swiftTLAState_redirected = Self._swiftTLAStart_redirected
-        self._swiftTLAState_decision = Self._swiftTLAStart_decision
-        self._swiftTLAState_seenState = Self._swiftTLAStart_seenState
-        self.usesView = usesView
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
+        self.init(_swiftTLAMembers: nil, usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
     }
 
     /// Initial states always answer the constraint first. With no view, even a repeated start
@@ -558,7 +549,7 @@ struct ArrivalReview {
     }
 
     private static var _swiftTLAStart_review: ClaimReview {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._review ?? ClaimReview()
+        ClaimReview()
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -939,8 +930,7 @@ struct ArrivalReview {
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -950,9 +940,7 @@ struct ArrivalReview {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                ArrivalReview(usesView: configuration.`usesView`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`)
-            }
+            let _model = ArrivalReview(_swiftTLAMembers: _members, usesView: configuration.`usesView`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`)
             let _value__swiftTLA_effects_6: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_6
@@ -1743,6 +1731,19 @@ struct ArrivalReview {
         0
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?, usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool) {
+        self._review = _swiftTLAMembers?._review ?? Self._swiftTLAStart_review
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_excluded = Self._swiftTLAStart_excluded
+        self._swiftTLAState_initial = Self._swiftTLAStart_initial
+        self._swiftTLAState_redirected = Self._swiftTLAStart_redirected
+        self._swiftTLAState_decision = Self._swiftTLAStart_decision
+        self._swiftTLAState_seenState = Self._swiftTLAStart_seenState
+        self.usesView = usesView
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+    }
+
     private func _swiftTLADomain_arrive_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
@@ -1823,7 +1824,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("8aee0d71c99c3ebbfc1f05663b36e16b0478d97039965fd2d8136e41b2dd9232", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("34c71831b37fd43b7ad5f79991642dbfc5776b944bd8dc294fec371b4fcf58f1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

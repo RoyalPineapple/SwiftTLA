@@ -209,7 +209,7 @@ struct ClaimReview {
     }
 
     private static var _swiftTLAStart_inspection: ClaimInspection {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._inspection ?? ClaimInspection()
+        ClaimInspection()
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -474,8 +474,7 @@ struct ClaimReview {
     }
 
     private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -485,9 +484,7 @@ struct ClaimReview {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                ClaimReview()
-            }
+            let _model = ClaimReview(_swiftTLAMembers: _members)
             let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_2
@@ -1076,9 +1073,7 @@ struct ClaimReview {
     }
 
     init() {
-        self._inspection = Self._swiftTLAStart_inspection
-        self._swiftTLAState_stopOnViolation = Self._swiftTLAStart_stopOnViolation
-        self._swiftTLAState_stopOnReachability = Self._swiftTLAStart_stopOnReachability
+        self.init(_swiftTLAMembers: nil)
     }
 
     init(inspection: ClaimInspection, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType) {
@@ -1101,6 +1096,12 @@ struct ClaimReview {
 
     private static var _swiftTLAStart_stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType {
         false
+    }
+
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?) {
+        self._inspection = _swiftTLAMembers?._inspection ?? Self._swiftTLAStart_inspection
+        self._swiftTLAState_stopOnViolation = Self._swiftTLAStart_stopOnViolation
+        self._swiftTLAState_stopOnReachability = Self._swiftTLAStart_stopOnReachability
     }
 
     private func _swiftTLADomain_begin_0() -> [Bool] {
@@ -1167,7 +1168,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("5e035315f7fc0eee1fc2dec7fc885f8636f2f8c2da21621470fd19bfcd3b5335", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("a97079dfd6887781231cda3599c5077a355b06ac8443ea92b8307f28db70d822", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

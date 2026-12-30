@@ -510,46 +510,7 @@ struct Explore {
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
          stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool) {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_limited = Self._swiftTLAStart_limited
-        self._swiftTLAState_roots = Self._swiftTLAStart_roots
-        self._swiftTLAState_occurrences = Self._swiftTLAStart_occurrences
-        self._swiftTLAState_redirects = Self._swiftTLAStart_redirects
-        self._swiftTLAState_reached = Self._swiftTLAStart_reached
-        self._swiftTLAState_firstHits = Self._swiftTLAStart_firstHits
-        self._swiftTLAState_unfrozenMove = Self._swiftTLAStart_unfrozenMove
-        self._swiftTLAState_moved = Self._swiftTLAStart_moved
-        self._swiftTLAState_sources = Self._swiftTLAStart_sources
-        self._swiftTLAState_firstBreaks = Self._swiftTLAStart_firstBreaks
-        self._swiftTLAState_stop = Self._swiftTLAStart_stop
-        self._swiftTLAState_stopLeads = Self._swiftTLAStart_stopLeads
-        self._swiftTLAState_shorterStop = Self._swiftTLAStart_shorterStop
-        self._swiftTLAState_window = Self._swiftTLAStart_window
-        self._swiftTLAState_full = Self._swiftTLAStart_full
-        self._swiftTLAState_overBudget = Self._swiftTLAStart_overBudget
-        self.budget = budget
-        self.goals = goals
-        self.invariants = invariants
-        self.usesView = usesView
-        self.frozenFields = frozenFields
-        self.shorterStops = shorterStops
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
-        self.retainGraph = retainGraph
-        if let _selected = Self._swiftTLAStart_exploration {
-
-                    exploration  = _selected
-        } else {
-
-                    exploration = ExplorationControl(budget: budget)
-        }
-        if let _selected = Self._swiftTLAStart_arrival {
-
-                    arrival  = _selected
-        } else {
-
-                    arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
-        }
+        self.init(_swiftTLAMembers: nil, budget: budget, goals: goals, invariants: invariants, usesView: usesView, frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, retainGraph: retainGraph)
     }
 
     mutating func start() throws {
@@ -894,14 +855,6 @@ struct Explore {
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _exploration: ExplorationControl
         let _arrival: ArrivalReview
-    }
-
-    private static var _swiftTLAStart_exploration: ExplorationControl? {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._exploration
-    }
-
-    private static var _swiftTLAStart_arrival: ArrivalReview? {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._arrival
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -1446,8 +1399,7 @@ struct Explore {
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -1457,9 +1409,7 @@ struct Explore {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                Explore(budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`)
-            }
+            let _model = Explore(_swiftTLAMembers: _members, budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`)
             let _value__swiftTLA_effects_17: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_17
@@ -2451,6 +2401,45 @@ struct Explore {
         false
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?, budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_limited = Self._swiftTLAStart_limited
+        self._swiftTLAState_roots = Self._swiftTLAStart_roots
+        self._swiftTLAState_occurrences = Self._swiftTLAStart_occurrences
+        self._swiftTLAState_redirects = Self._swiftTLAStart_redirects
+        self._swiftTLAState_reached = Self._swiftTLAStart_reached
+        self._swiftTLAState_firstHits = Self._swiftTLAStart_firstHits
+        self._swiftTLAState_unfrozenMove = Self._swiftTLAStart_unfrozenMove
+        self._swiftTLAState_moved = Self._swiftTLAStart_moved
+        self._swiftTLAState_sources = Self._swiftTLAStart_sources
+        self._swiftTLAState_firstBreaks = Self._swiftTLAStart_firstBreaks
+        self._swiftTLAState_stop = Self._swiftTLAStart_stop
+        self._swiftTLAState_stopLeads = Self._swiftTLAStart_stopLeads
+        self._swiftTLAState_shorterStop = Self._swiftTLAStart_shorterStop
+        self._swiftTLAState_window = Self._swiftTLAStart_window
+        self._swiftTLAState_full = Self._swiftTLAStart_full
+        self._swiftTLAState_overBudget = Self._swiftTLAStart_overBudget
+        self.budget = budget
+        self.goals = goals
+        self.invariants = invariants
+        self.usesView = usesView
+        self.frozenFields = frozenFields
+        self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
+        if let _selected = _swiftTLAMembers?._exploration {
+            exploration = _selected
+        } else {
+            exploration = ExplorationControl(budget: budget)
+        }
+        if let _selected = _swiftTLAMembers?._arrival {
+            arrival = _selected
+        } else {
+            arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
+        }
+    }
+
     private func _swiftTLADomain_arrive_0() -> [FieldSet] {
         SwiftTLA._authoredDomain([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])])
     }
@@ -2563,7 +2552,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("aeb219502dd082b556c9adf7f6b7953b8c87dc95a47f770b4ce46d5e7da78977", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("589442b4beddd6a71e7fe9fbd17b41c3b8ab31a473e00e74fb7680a9cb3b0823", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

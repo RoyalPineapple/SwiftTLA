@@ -123,24 +123,7 @@ struct RetainedClaims {
 
     init(initialAllowed: [Bool], offsets: [Int], targets: [Int], redirects: Set<Int>, projections: [Int],
          fairnessCount: Int, scope: ProjectionScope, fairnessUnavailable: Bool) {
-        self._swiftTLAState_published = Self._swiftTLAStart_published
-        self.initialAllowed = initialAllowed
-        self.offsets = offsets
-        self.targets = targets
-        self.redirects = redirects
-        self.projections = projections
-        self.fairnessCount = fairnessCount
-        self.scope = scope
-        self.fairnessUnavailable = fairnessUnavailable
-        if let _selected = Self._swiftTLAStart_review {
-
-                    review  = _selected
-        } else {
-
-                    review = ProjectionReview(initialAllowed: initialAllowed, offsets: offsets, targets: targets,
-                        redirects: redirects, projections: projections, fairnessCount: fairnessCount, scope: scope,
-                        fairnessUnavailable: fairnessUnavailable)
-        }
+        self.init(_swiftTLAMembers: nil, initialAllowed: initialAllowed, offsets: offsets, targets: targets, redirects: redirects, projections: projections, fairnessCount: fairnessCount, scope: scope, fairnessUnavailable: fairnessUnavailable)
     }
 
     private static func run() async throws {
@@ -250,10 +233,6 @@ struct RetainedClaims {
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _review: ProjectionReview
-    }
-
-    private static var _swiftTLAStart_review: ProjectionReview? {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._review
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -512,8 +491,7 @@ struct RetainedClaims {
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -523,9 +501,7 @@ struct RetainedClaims {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                RetainedClaims(initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
-            }
+            let _model = RetainedClaims(_swiftTLAMembers: _members, initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
             let _value__swiftTLA_effects_1: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_1
@@ -1320,6 +1296,25 @@ struct RetainedClaims {
         false
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?, initialAllowed: [Bool], offsets: [Int], targets: [Int], redirects: Set<Int>, projections: [Int], fairnessCount: Int, scope: ProjectionScope, fairnessUnavailable: Bool) {
+        self._swiftTLAState_published = Self._swiftTLAStart_published
+        self.initialAllowed = initialAllowed
+        self.offsets = offsets
+        self.targets = targets
+        self.redirects = redirects
+        self.projections = projections
+        self.fairnessCount = fairnessCount
+        self.scope = scope
+        self.fairnessUnavailable = fairnessUnavailable
+        if let _selected = _swiftTLAMembers?._review {
+            review = _selected
+        } else {
+            review = ProjectionReview(initialAllowed: initialAllowed, offsets: offsets, targets: targets,
+                    redirects: redirects, projections: projections, fairnessCount: fairnessCount, scope: scope,
+                    fairnessUnavailable: fairnessUnavailable)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1328,7 +1323,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("35dc27d429d48e4eb4f762bb1bafcdf5b396d7cb93add6fe4216acfc2b66ac60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("38a28732c2a2633ebabdc632f6692a19b11cff887934039b4a0787e76b17bb13", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

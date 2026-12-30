@@ -353,11 +353,11 @@ struct FairLoopSearch {
     }
 
     private static var _swiftTLAStart_splitter: TarjanSplitter {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._splitter ?? TarjanSplitter()
+        TarjanSplitter()
     }
 
     private static var _swiftTLAStart_judge: GroupJudge {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._judge ?? GroupJudge()
+        GroupJudge()
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -555,8 +555,7 @@ struct FairLoopSearch {
     }
 
     private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -566,9 +565,7 @@ struct FairLoopSearch {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                FairLoopSearch()
-            }
+            let _model = FairLoopSearch(_swiftTLAMembers: _members)
             let _value__swiftTLA_effects_8: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_8
@@ -1552,16 +1549,7 @@ struct FairLoopSearch {
     }
 
     init() {
-        self._splitter = Self._swiftTLAStart_splitter
-        self._judge = Self._swiftTLAStart_judge
-        self._swiftTLAState_searching = Self._swiftTLAStart_searching
-        self._swiftTLAState_graph = Self._swiftTLAStart_graph
-        self._swiftTLAState_fairness = Self._swiftTLAStart_fairness
-        self._swiftTLAState_meeting = Self._swiftTLAStart_meeting
-        self._swiftTLAState_waiting = Self._swiftTLAStart_waiting
-        self._swiftTLAState_retry = Self._swiftTLAStart_retry
-        self._swiftTLAState_fair = Self._swiftTLAStart_fair
-        self._swiftTLAState_rejected = Self._swiftTLAStart_rejected
+        self.init(_swiftTLAMembers: nil)
     }
 
     init(splitter: TarjanSplitter, judge: GroupJudge, searching: SwiftTLA.TLAValue.BooleanLiteralType, graph: StateGraph, fairness: Fairness, meeting: [Bool], waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1633,6 +1621,19 @@ struct FairLoopSearch {
         []
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?) {
+        self._splitter = _swiftTLAMembers?._splitter ?? Self._swiftTLAStart_splitter
+        self._judge = _swiftTLAMembers?._judge ?? Self._swiftTLAStart_judge
+        self._swiftTLAState_searching = Self._swiftTLAStart_searching
+        self._swiftTLAState_graph = Self._swiftTLAStart_graph
+        self._swiftTLAState_fairness = Self._swiftTLAStart_fairness
+        self._swiftTLAState_meeting = Self._swiftTLAStart_meeting
+        self._swiftTLAState_waiting = Self._swiftTLAStart_waiting
+        self._swiftTLAState_retry = Self._swiftTLAStart_retry
+        self._swiftTLAState_fair = Self._swiftTLAStart_fair
+        self._swiftTLAState_rejected = Self._swiftTLAStart_rejected
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
         "FairLoopSearch takes values only its holder sends (`search`'s `graph`, `search`'s `fairness`, `search`'s `within` and `search`'s `meeting`), so it is checked inside the model that holds it: check that model. To check FairLoopSearch alone, give each such parameter the values to try with `@In(...)`."
@@ -1646,7 +1647,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("41c0b8cbac9a69b4e0bf9fade3d01a6c117077b5c51b6f40f8ba1bb4c1bfb377", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("8dabe3452892526713e09d0f871cb86119236ee67ea69f3233e9083e50043bbe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

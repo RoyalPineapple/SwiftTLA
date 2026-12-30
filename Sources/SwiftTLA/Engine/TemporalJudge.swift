@@ -1089,15 +1089,15 @@ struct TemporalJudge {
     }
 
     private static var _swiftTLAStart_paths: PathSearch {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._paths ?? PathSearch()
+        PathSearch()
     }
 
     private static var _swiftTLAStart_loops: FairLoopSearch {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._loops ?? FairLoopSearch()
+        FairLoopSearch()
     }
 
     private static var _swiftTLAStart_lassos: LassoSearch {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._lassos ?? LassoSearch()
+        LassoSearch()
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -1418,8 +1418,7 @@ struct TemporalJudge {
     }
 
     private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -1429,9 +1428,7 @@ struct TemporalJudge {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                TemporalJudge()
-            }
+            let _model = TemporalJudge(_swiftTLAMembers: _members)
             let _value__swiftTLA_effects_29: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_29
@@ -2980,38 +2977,7 @@ struct TemporalJudge {
     }
 
     init() {
-        self._paths = Self._swiftTLAStart_paths
-        self._loops = Self._swiftTLAStart_loops
-        self._lassos = Self._swiftTLAStart_lassos
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_asking = Self._swiftTLAStart_asking
-        self._swiftTLAState_cycleRegion = Self._swiftTLAStart_cycleRegion
-        self._swiftTLAState_input = Self._swiftTLAStart_input
-        self._swiftTLAState_formula = Self._swiftTLAStart_formula
-        self._swiftTLAState_safety = Self._swiftTLAStart_safety
-        self._swiftTLAState_available = Self._swiftTLAStart_available
-        self._swiftTLAState_stack = Self._swiftTLAStart_stack
-        self._swiftTLAState_cursor = Self._swiftTLAStart_cursor
-        self._swiftTLAState_skipping = Self._swiftTLAStart_skipping
-        self._swiftTLAState_returning = Self._swiftTLAStart_returning
-        self._swiftTLAState_current = Self._swiftTLAStart_current
-        self._swiftTLAState_roots = Self._swiftTLAStart_roots
-        self._swiftTLAState_reachable = Self._swiftTLAStart_reachable
-        self._swiftTLAState_node = Self._swiftTLAStart_node
-        self._swiftTLAState_negative = Self._swiftTLAStart_negative
-        self._swiftTLAState_triggers = Self._swiftTLAStart_triggers
-        self._swiftTLAState_inhabited = Self._swiftTLAStart_inhabited
-        self._swiftTLAState_fair = Self._swiftTLAStart_fair
-        self._swiftTLAState_rejected = Self._swiftTLAStart_rejected
-        self._swiftTLAState_offsets = Self._swiftTLAStart_offsets
-        self._swiftTLAState_targets = Self._swiftTLAStart_targets
-        self._swiftTLAState_takes = Self._swiftTLAStart_takes
-        self._swiftTLAState_source = Self._swiftTLAStart_source
-        self._swiftTLAState_edge = Self._swiftTLAStart_edge
-        self._swiftTLAState_start = Self._swiftTLAStart_start
-        self._swiftTLAState_suffix = Self._swiftTLAStart_suffix
-        self._swiftTLAState_best = Self._swiftTLAStart_best
-        self._swiftTLAState_result = Self._swiftTLAStart_result
+        self.init(_swiftTLAMembers: nil)
     }
 
     init(paths: PathSearch, loops: FairLoopSearch, lassos: LassoSearch, phase: Phase, asking: SwiftTLA.TLAValue.BooleanLiteralType, cycleRegion: [Bool], input: TemporalGraph, formula: [TemporalClause], safety: SwiftTLA.TLAValue.BooleanLiteralType, available: SwiftTLA.TLAValue.BooleanLiteralType, stack: [TemporalFrame], cursor: SwiftTLA.TLAValue.IntegerLiteralType, skipping: SwiftTLA.TLAValue.IntegerLiteralType, returning: SwiftTLA.TLAValue.BooleanLiteralType, current: SwiftTLA.TLAValue.IntegerLiteralType, roots: [Int], reachable: [Bool], node: TemporalNode, negative: [Bool], triggers: [Bool], inhabited: SwiftTLA.TLAValue.BooleanLiteralType, fair: [Set<Int>], rejected: [Set<Int>], offsets: [Int], targets: [Int], takes: [Bool], source: SwiftTLA.TLAValue.IntegerLiteralType, edge: SwiftTLA.TLAValue.IntegerLiteralType, start: SwiftTLA.TLAValue.IntegerLiteralType, suffix: Trace, best: Trace, result: TemporalResult) {
@@ -3237,6 +3203,41 @@ struct TemporalJudge {
                 conjunct: 0, fair: [], rejected: [], reportsFairness: false)
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?) {
+        self._paths = _swiftTLAMembers?._paths ?? Self._swiftTLAStart_paths
+        self._loops = _swiftTLAMembers?._loops ?? Self._swiftTLAStart_loops
+        self._lassos = _swiftTLAMembers?._lassos ?? Self._swiftTLAStart_lassos
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_asking = Self._swiftTLAStart_asking
+        self._swiftTLAState_cycleRegion = Self._swiftTLAStart_cycleRegion
+        self._swiftTLAState_input = Self._swiftTLAStart_input
+        self._swiftTLAState_formula = Self._swiftTLAStart_formula
+        self._swiftTLAState_safety = Self._swiftTLAStart_safety
+        self._swiftTLAState_available = Self._swiftTLAStart_available
+        self._swiftTLAState_stack = Self._swiftTLAStart_stack
+        self._swiftTLAState_cursor = Self._swiftTLAStart_cursor
+        self._swiftTLAState_skipping = Self._swiftTLAStart_skipping
+        self._swiftTLAState_returning = Self._swiftTLAStart_returning
+        self._swiftTLAState_current = Self._swiftTLAStart_current
+        self._swiftTLAState_roots = Self._swiftTLAStart_roots
+        self._swiftTLAState_reachable = Self._swiftTLAStart_reachable
+        self._swiftTLAState_node = Self._swiftTLAStart_node
+        self._swiftTLAState_negative = Self._swiftTLAStart_negative
+        self._swiftTLAState_triggers = Self._swiftTLAStart_triggers
+        self._swiftTLAState_inhabited = Self._swiftTLAStart_inhabited
+        self._swiftTLAState_fair = Self._swiftTLAStart_fair
+        self._swiftTLAState_rejected = Self._swiftTLAStart_rejected
+        self._swiftTLAState_offsets = Self._swiftTLAStart_offsets
+        self._swiftTLAState_targets = Self._swiftTLAStart_targets
+        self._swiftTLAState_takes = Self._swiftTLAStart_takes
+        self._swiftTLAState_source = Self._swiftTLAStart_source
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
+        self._swiftTLAState_start = Self._swiftTLAStart_start
+        self._swiftTLAState_suffix = Self._swiftTLAStart_suffix
+        self._swiftTLAState_best = Self._swiftTLAStart_best
+        self._swiftTLAState_result = Self._swiftTLAStart_result
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
         "TemporalJudge takes values only its holder sends (`judge`'s `input`, `judge`'s `formula`, `collected`'s `prefix` and `evaluated`'s `node`), so it is checked inside the model that holds it: check that model. To check TemporalJudge alone, give each such parameter the values to try with `@In(...)`."
@@ -3250,7 +3251,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("055023f87ba83562a4dc75d6db11ddbebd1d4cf2ecf9b1789c8b40159a1716e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("ea36a73f849c2cfd40bb0089ab174a979f71f5a340a132fbf654b7d41eb7252d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

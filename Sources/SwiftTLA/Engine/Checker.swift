@@ -541,40 +541,7 @@ struct Checker {
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
          stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int) {
-        self._paths = Self._swiftTLAStart_paths
-        self._replay = Self._swiftTLAStart_replay
-        self._judge = Self._swiftTLAStart_judge
-        self._swiftTLAState_claim = Self._swiftTLAStart_claim
-        self._swiftTLAState_acceptsFinite = Self._swiftTLAStart_acceptsFinite
-        self._swiftTLAState_decisiveMoves = Self._swiftTLAStart_decisiveMoves
-        self._swiftTLAState_boundaryVisit = Self._swiftTLAStart_boundaryVisit
-        self._swiftTLAState_boundarySource = Self._swiftTLAStart_boundarySource
-        self._swiftTLAState_visits = Self._swiftTLAStart_visits
-        self._swiftTLAState_projected = Self._swiftTLAStart_projected
-        self._swiftTLAState_graph = Self._swiftTLAStart_graph
-        self._swiftTLAState_tracing = Self._swiftTLAStart_tracing
-        self._swiftTLAState_leadTrace = Self._swiftTLAStart_leadTrace
-        self._swiftTLAState_temporalStatus = Self._swiftTLAStart_temporalStatus
-        self._swiftTLAState_temporalTrace = Self._swiftTLAStart_temporalTrace
-        self.budget = budget
-        self.goals = goals
-        self.invariants = invariants
-        self.usesView = usesView
-        self.frozenFields = frozenFields
-        self.shorterStops = shorterStops
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
-        self.retainGraph = retainGraph
-        self.temporalClaims = temporalClaims
-        if let _selected = Self._swiftTLAStart_explore {
-
-                    explore  = _selected
-        } else {
-
-                    explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
-                                      frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
-                                      stopOnReachability: stopOnReachability, retainGraph: retainGraph)
-        }
+        self.init(_swiftTLAMembers: nil, budget: budget, goals: goals, invariants: invariants, usesView: usesView, frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, retainGraph: retainGraph, temporalClaims: temporalClaims)
     }
 
     /// Temporal judgment reads the complete retained graph.
@@ -1044,20 +1011,16 @@ struct Checker {
         let _judge: TemporalJudge
     }
 
-    private static var _swiftTLAStart_explore: Explore? {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._explore
-    }
-
     private static var _swiftTLAStart_paths: PathSearch {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._paths ?? PathSearch()
+        PathSearch()
     }
 
     private static var _swiftTLAStart_replay: Replay {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._replay ?? Replay()
+        Replay()
     }
 
     private static var _swiftTLAStart_judge: TemporalJudge {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._judge ?? TemporalJudge()
+        TemporalJudge()
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -1865,8 +1828,7 @@ struct Checker {
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -1876,9 +1838,7 @@ struct Checker {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                Checker(budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`, temporalClaims: configuration.`temporalClaims`)
-            }
+            let _model = Checker(_swiftTLAMembers: _members, budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`, temporalClaims: configuration.`temporalClaims`)
             let _value__swiftTLA_effects_12: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
             _root._swiftTLAArriving = _value__swiftTLA_effects_12
@@ -3373,6 +3333,41 @@ struct Checker {
         Trace(path: [], loop: [], edges: [])
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?, budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int) {
+        self._paths = _swiftTLAMembers?._paths ?? Self._swiftTLAStart_paths
+        self._replay = _swiftTLAMembers?._replay ?? Self._swiftTLAStart_replay
+        self._judge = _swiftTLAMembers?._judge ?? Self._swiftTLAStart_judge
+        self._swiftTLAState_claim = Self._swiftTLAStart_claim
+        self._swiftTLAState_acceptsFinite = Self._swiftTLAStart_acceptsFinite
+        self._swiftTLAState_decisiveMoves = Self._swiftTLAStart_decisiveMoves
+        self._swiftTLAState_boundaryVisit = Self._swiftTLAStart_boundaryVisit
+        self._swiftTLAState_boundarySource = Self._swiftTLAStart_boundarySource
+        self._swiftTLAState_visits = Self._swiftTLAStart_visits
+        self._swiftTLAState_projected = Self._swiftTLAStart_projected
+        self._swiftTLAState_graph = Self._swiftTLAStart_graph
+        self._swiftTLAState_tracing = Self._swiftTLAStart_tracing
+        self._swiftTLAState_leadTrace = Self._swiftTLAStart_leadTrace
+        self._swiftTLAState_temporalStatus = Self._swiftTLAStart_temporalStatus
+        self._swiftTLAState_temporalTrace = Self._swiftTLAStart_temporalTrace
+        self.budget = budget
+        self.goals = goals
+        self.invariants = invariants
+        self.usesView = usesView
+        self.frozenFields = frozenFields
+        self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
+        self.temporalClaims = temporalClaims
+        if let _selected = _swiftTLAMembers?._explore {
+            explore = _selected
+        } else {
+            explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
+                                  frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
+                                  stopOnReachability: stopOnReachability, retainGraph: retainGraph)
+        }
+    }
+
     private func _swiftTLADomain_scopes_0() -> [GoalSet] {
         SwiftTLA._authoredDomain([GoalSet(members: [false]), GoalSet(members: [true])])
     }
@@ -3613,7 +3608,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("ee9a225a8588e84101790d275d1d9e0d522c8d32c3cf869e87dcc2c3e79deb9b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("fa5c1afaeb44a09212a15fb8b212348b23c2e4eb6457cc16ac64a7659d7d2c79", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

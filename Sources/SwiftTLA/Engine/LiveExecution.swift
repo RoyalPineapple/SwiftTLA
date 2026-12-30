@@ -407,13 +407,7 @@ package struct LiveExecution {
     }
 
     init(stepLimit: Int) {
-        self._scheduler = Self._swiftTLAStart_scheduler
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_inputCommitted = Self._swiftTLAStart_inputCommitted
-        self._swiftTLAState_committed = Self._swiftTLAStart_committed
-        self._swiftTLAState_failure = Self._swiftTLAStart_failure
-        self._swiftTLAState_everStopped = Self._swiftTLAStart_everStopped
-        self.stepLimit = stepLimit
+        self.init(_swiftTLAMembers: nil, stepLimit: stepLimit)
     }
 
     var validLimit: Bool { stepLimit > 0 }
@@ -549,7 +543,7 @@ package struct LiveExecution {
     }
 
     private static var _swiftTLAStart_scheduler: Scheduler {
-        SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._scheduler ?? Scheduler()
+        Scheduler()
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
@@ -837,8 +831,7 @@ package struct LiveExecution {
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
-        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil, selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
         let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
@@ -848,9 +841,7 @@ package struct LiveExecution {
             guard let _members = try _select(_choices) else {
                 continue
             }
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                LiveExecution(stepLimit: configuration.`stepLimit`)
-            }
+            let _model = LiveExecution(_swiftTLAMembers: _members, stepLimit: configuration.`stepLimit`)
             result.append(_model)
 
         } while _choices.advance()
@@ -1689,6 +1680,16 @@ package struct LiveExecution {
         false
     }
 
+    private init(_swiftTLAMembers: _SwiftTLAInitialMembers?, stepLimit: Int) {
+        self._scheduler = _swiftTLAMembers?._scheduler ?? Self._swiftTLAStart_scheduler
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_inputCommitted = Self._swiftTLAStart_inputCommitted
+        self._swiftTLAState_committed = Self._swiftTLAStart_committed
+        self._swiftTLAState_failure = Self._swiftTLAStart_failure
+        self._swiftTLAState_everStopped = Self._swiftTLAStart_everStopped
+        self.stepLimit = stepLimit
+    }
+
     private func _swiftTLADomain_begin_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
@@ -1737,7 +1738,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("3a512b3d123abe8c4f86e164202d6a90e4bc4a15469c97b09c5cfc7c352a7fed", _build, [Scheduler.self])
+        return ("e0ef1efe10882e54be8e558d0b2a8bda3456b420c1ffa83b6cbcd11df8d7040c", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)
