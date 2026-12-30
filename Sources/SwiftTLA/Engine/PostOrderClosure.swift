@@ -309,9 +309,10 @@ package struct PostOrderClosure {
     // has leads to a node finished before it. Every entered node off the stack is finished.
     var finishedEdgesLeadToEarlierNodes: Bool {
         (0..<order.count).allSatisfy { slot in
-            discovered[order[slot] - 1] > 0 && onStack[order[slot] - 1] == 0
-                && order.filter { number in number == order[slot] }.count == 1
-                && (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+            let node: Int = order[slot]
+            return discovered[node - 1] > 0 && onStack[node - 1] == 0
+                && order.filter { number in number == node }.count == 1
+                && (offsets[node - 1]..<offsets[node]).allSatisfy { edge in
                     (1..<(slot + 1)).contains { earlier in
                         order[earlier - 1] == targets[edge]
                     }
@@ -503,7 +504,7 @@ package struct PostOrderClosure {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
+        "737762e40c74b1cd52c41bbe54a5e68522909aa766f753a5369316e98ad4012f"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -588,10 +589,10 @@ package struct PostOrderClosure {
             .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 200, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
             .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 219, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
             .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 241, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-            .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 259, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-            .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 277, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-            .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 299, column: 5, endLine: 306, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-            .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 308, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+            .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 259, column: 5, endLine: 273, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 278, column: 5, endLine: 298, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 300, column: 5, endLine: 307, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 309, column: 5, endLine: 318, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -599,7 +600,7 @@ package struct PostOrderClosure {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
+        "737762e40c74b1cd52c41bbe54a5e68522909aa766f753a5369316e98ad4012f"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2128,16 +2129,16 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("0cc1840ae26afe52f24880fdff43b8b10aa8b3bc78ee259aca5725dd782f39bb", _build, [])
+        return ("12d6b3438861b3a2cbed83d48e8e4dbe2c622c2a300e4bc52875142d4f2deb71", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PostOrderClosure", "5213f9ad5370f38f")
+        ("PostOrderClosure", "b79f84fab7965bb0")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "PostOrderClosure", digest: "5213f9ad5370f38f",
+        .init(name: "PostOrderClosure", digest: "b79f84fab7965bb0",
               symmetry: .init(enums: [.init(cases: [.string("walk"), .string("stoppedAtCycle"), .string("copy"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"]))
     }
 }

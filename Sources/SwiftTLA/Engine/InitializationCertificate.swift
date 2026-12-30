@@ -246,8 +246,9 @@ package struct InitializationCertificate {
                 && (0..<declared).allSatisfy { number in initializedBy[number] > 0 }
                 && (1..<cursor).allSatisfy { entry in
                     (1..<entries[entry - 1]).allSatisfy { earlier in
-                        initializedBy[earlier - 1] < entry || !independent[initializedBy[earlier - 1] - 1]
-                            || !(offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                        let producer: Int = initializedBy[earlier - 1]
+                        return producer < entry || !independent[producer - 1]
+                            || !(offsets[producer - 1]..<offsets[producer])
                                 .allSatisfy { read in initializedBy[reads[read] - 1] < entry }
                     }
                 }
@@ -431,7 +432,7 @@ package struct InitializationCertificate {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "646963869569d136ca8a21347307081216424b47665de478062a6b519217b09d"
+        "6778d73c6195e605cde316e7553a4baa3a23464f75ea6819d166cbc7bd90d7f3"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -509,8 +510,8 @@ package struct InitializationCertificate {
         [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 183, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
             .initializedByRecordsTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 193, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
             .eachAdmittedEntryReadsOnlyEarlierEntries: .init(file: "InitializationCertificate.swift", line: 204, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-            .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 215, column: 5, endLine: 227, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-            .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 230, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
+            .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 215, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+            .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 231, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -518,7 +519,7 @@ package struct InitializationCertificate {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "646963869569d136ca8a21347307081216424b47665de478062a6b519217b09d"
+        "6778d73c6195e605cde316e7553a4baa3a23464f75ea6819d166cbc7bd90d7f3"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1969,16 +1970,16 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("1dfff3ee88519dd465a6a09e35739cd065339868a292634f835e542dd694c9f5", _build, [])
+        return ("ec01925cbfdf5b104476005579cd271e1ea911427741f033557e144e460a7c6d", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("InitializationCertificate", "9a752d5614aa76db")
+        ("InitializationCertificate", "afb038692a9bda47")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "InitializationCertificate", digest: "9a752d5614aa76db",
+        .init(name: "InitializationCertificate", digest: "afb038692a9bda47",
               symmetry: .init(enums: [.init(cases: [.string("nextToAdmit"), .string("admit"), .string("cover"), .string("certify"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "admit", "certify", "cover", "nextToAdmit"]))
     }
 }

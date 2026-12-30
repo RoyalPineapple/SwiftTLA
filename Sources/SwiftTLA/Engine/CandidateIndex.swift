@@ -232,9 +232,10 @@ package struct CandidateIndex {
 
     var representativesAreUnique: Bool {
         (0..<kept.count).allSatisfy { member in
-            kept[member] >= 1 && kept[member] <= hashes.count
+            let representative: Int = kept[member]
+            return representative >= 1 && representative <= hashes.count
                 && (0..<member).allSatisfy { earlier in
-                    kept[earlier] < kept[member] && identities[kept[earlier] - 1] != identities[kept[member] - 1]
+                    kept[earlier] < representative && identities[kept[earlier] - 1] != identities[representative - 1]
                 }
         }
     }
@@ -416,7 +417,7 @@ package struct CandidateIndex {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "b86d1a469bac9ca1342ea2caad38bf75ad643d3bd56e12c58c9fc2e26d8e7555"
+        "269a886ed79e728d48e34910a3df67269d870b791f08e86287c37a5dc935a6d5"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -491,13 +492,13 @@ package struct CandidateIndex {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.representativesAreUnique: .init(file: "CandidateIndex.swift", line: 191, column: 5, endLine: 198, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
-            .representativesBelongToConsideredPrefix: .init(file: "CandidateIndex.swift", line: 199, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
-            .everyConsideredValueIsKept: .init(file: "CandidateIndex.swift", line: 204, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
-            .completedIndexHasEveryValue: .init(file: "CandidateIndex.swift", line: 211, column: 5, endLine: 211, endColumn: 100, fileID: "SwiftTLA/CandidateIndex.swift"),
-            .occupiedSlotsAreUnique: .init(file: "CandidateIndex.swift", line: 212, column: 5, endLine: 216, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
-            .completedTableHasRoomAndAllEntries: .init(file: "CandidateIndex.swift", line: 217, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
-            .keptCandidatesHaveReachableSlots: .init(file: "CandidateIndex.swift", line: 226, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift")]
+        [.representativesAreUnique: .init(file: "CandidateIndex.swift", line: 191, column: 5, endLine: 199, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+            .representativesBelongToConsideredPrefix: .init(file: "CandidateIndex.swift", line: 200, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+            .everyConsideredValueIsKept: .init(file: "CandidateIndex.swift", line: 205, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+            .completedIndexHasEveryValue: .init(file: "CandidateIndex.swift", line: 212, column: 5, endLine: 212, endColumn: 100, fileID: "SwiftTLA/CandidateIndex.swift"),
+            .occupiedSlotsAreUnique: .init(file: "CandidateIndex.swift", line: 213, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+            .completedTableHasRoomAndAllEntries: .init(file: "CandidateIndex.swift", line: 218, column: 5, endLine: 221, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+            .keptCandidatesHaveReachableSlots: .init(file: "CandidateIndex.swift", line: 227, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -505,7 +506,7 @@ package struct CandidateIndex {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "b86d1a469bac9ca1342ea2caad38bf75ad643d3bd56e12c58c9fc2e26d8e7555"
+        "269a886ed79e728d48e34910a3df67269d870b791f08e86287c37a5dc935a6d5"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1735,16 +1736,16 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("db16fdd2d5b929fde4102916936965e151d0250791807ac85bee3fb2ca01cbe0", _build, [])
+        return ("5230204206af2c9280db889f2696d5ba7b80198ab188aa3dedf8d7db3268314a", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("CandidateIndex", "f0d6967149326fa0")
+        ("CandidateIndex", "82e5d37c258e5ff2")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "CandidateIndex", digest: "f0d6967149326fa0",
+        .init(name: "CandidateIndex", digest: "82e5d37c258e5ff2",
               symmetry: .init(enums: [.init(cases: [.string("start"), .string("scan"), .string("probe"), .string("append"), .string("rebuild"), .string("place"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "append", "begin", "done", "place", "probe", "rebuild", "scan", "start"]))
     }
 }

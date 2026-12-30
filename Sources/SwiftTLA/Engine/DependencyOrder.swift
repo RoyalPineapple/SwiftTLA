@@ -276,9 +276,10 @@ package struct DependencyOrder {
                     rank[path[slot] - 1] == 0 && onPath[path[slot] - 1] == (slot + 1)
                 }
                 && (1..<path.count).allSatisfy { slot in
-                    (offsets[path[slot - 1] - 1]..<offsets[path[slot - 1]]).contains { edge in
+                    let previous: Int = path[slot - 1]
+                    return (offsets[previous - 1]..<offsets[previous]).contains { edge in
                         targets[edge] == path[slot]
-                            && (offsets[path[slot - 1] - 1] + 1..<(edge + 1))
+                            && (offsets[previous - 1] + 1..<(edge + 1))
                                 .allSatisfy { before in rank[targets[before - 1] - 1] > 0 }
                     }
                 }
@@ -447,7 +448,7 @@ package struct DependencyOrder {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "a6076a43f80b2ff313b0b6ce5a2082791bea151ae046147740c8ceb101e333d8"
+        "0f0722c67795717e307ed01ecda27797d3fdb628b9536a1e6aaf55b012488bff"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -531,9 +532,9 @@ package struct DependencyOrder {
             .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 183, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
             .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 192, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
             .lowestIsTheFirstUnplacedDeclaration: .init(file: "DependencyOrder.swift", line: 207, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 214, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 237, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 253, column: 5, endLine: 263, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+            .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 214, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 238, column: 5, endLine: 250, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 254, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -541,7 +542,7 @@ package struct DependencyOrder {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "a6076a43f80b2ff313b0b6ce5a2082791bea151ae046147740c8ceb101e333d8"
+        "0f0722c67795717e307ed01ecda27797d3fdb628b9536a1e6aaf55b012488bff"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2073,16 +2074,16 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("ca8671eeae1009cdeb1924d373b435aa24ad216dc0ca89d2791b46100029ba73", _build, [])
+        return ("f54a4151c0e0c631c01bd6251fa402cb0dc0404b97ce0d31fe234141ee1e5104", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("DependencyOrder", "b3fbac85248c91eb")
+        ("DependencyOrder", "3f40a6fe097946fa")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "DependencyOrder", digest: "b3fbac85248c91eb",
+        .init(name: "DependencyOrder", digest: "3f40a6fe097946fa",
               symmetry: .init(enums: [.init(cases: [.string("placeFirstReady"), .string("startCycle"), .string("extendPath"), .string("copy"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"]))
     }
 }
