@@ -76,3 +76,45 @@ struct GateScopeTests {
         #expect(result.declarations.isEmpty && result.memberRecords.isEmpty && result.bindings.isEmpty)
     }
 }
+
+extension GateScopeTests {
+    @Test(arguments: [
+        ("public ", "", false),
+        ("public ", "package ", false),
+        ("package ", "", false),
+        ("public ", "public ", true),
+        ("package ", "package ", true),
+        ("", "", true)
+    ])
+    func linkedMemberVisibility(_ owner: String, _ member: String, _ accepted: Bool) throws {
+        let bell = """
+            @TLAModel \(member)struct Bell {
+                private(set) var rang = false
+                @Action mutating func ring() { rang = true }
+            }
+            """
+        let door = """
+            @TLAModel \(owner)struct Door {
+                @Linked var bell = Bell()
+                private(set) var pressed = false
+                @Action mutating func press() throws {
+                    try $bell.send(.ring)
+                    pressed = true
+                }
+            }
+            """
+        let checked = Gate.check(sources: [("Door.swift", door), ("Bell.swift", bell)])
+        #expect(checked.models.contains { $0.name.swift == "Bell" })
+        #expect(checked.models.contains { $0.name.swift == "Door" } == accepted)
+        if accepted {
+            #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        } else {
+            #expect(checked.diagnostics.map(\.message) == [
+                "The @Linked model `Bell` must be at least as visible as its holder `Door`."
+            ])
+            let refusal = try #require(checked.diagnostics.first)
+            #expect(refusal.span.file == "Door.swift")
+            #expect(String(decoding: Array(door.utf8)[refusal.span.utf8], as: UTF8.self) == "bell")
+        }
+    }
+}

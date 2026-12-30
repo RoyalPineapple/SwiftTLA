@@ -22,7 +22,21 @@ extension Gate {
         package let canExtend: Bool
         /// A separate-file conformance has the visibility of the concrete
         /// receiver, even when a nested step enum is declared public.
-        package let witnessAccess: String
+        private enum Access: String, Sendable {
+            case module = ""
+            case package = "package "
+            case exported = "public "
+        }
+        private let access: Access
+        package var witnessAccess: String { access.rawValue }
+
+        func canExpose(_ member: Self) -> Bool {
+            switch access {
+            case .module: true
+            case .package: member.access != .module
+            case .exported: member.access == .exported
+            }
+        }
 
         package static func stepAccess(_ name: String) -> String { "_swiftTLAStep_" + name }
 
@@ -77,14 +91,14 @@ extension Gate {
             let ancestry = sequence(first: Syntax(model), next: \.parent)
             canNameMachine = ancestry.allSatisfy { Self.namesMachine($0) }
             canExtend = ancestry.allSatisfy(Self.canExtend)
-            witnessAccess = ancestry.reduce(into: "public ") { access, node in
-                guard !access.isEmpty, node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self),
+            access = ancestry.reduce(into: Access.exported) { access, node in
+                guard access != .module, node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self),
                       let declaration = node.asProtocol(WithModifiersSyntax.self) else { return }
                 let levels = declaration.modifiers.map { $0.name.text }
                 if levels.contains("package") {
-                    access = "package "
+                    access = .package
                 } else if !levels.contains("public") && !levels.contains("open") {
-                    access = ""
+                    access = .module
                 }
             }
             let filename = file.split(separator: "/").last ?? ""

@@ -408,6 +408,9 @@ public enum Gate {
                 for (name, id) in dependencies[declaration.id, default: [:]] {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
+                    if let child = identities[id], !record.canExpose(child) {
+                        reader.lessVisibleTypes.insert(name)
+                    }
                 }
                 guard let header = headers[declaration.id] else { continue }
                 let nested = owners[declaration.id].map(modelIDs.contains) ?? false

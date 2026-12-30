@@ -42,6 +42,7 @@ struct ModelReader {
     private(set) var needsTargetBody = false
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
+    var lessVisibleTypes: Set<String> = []
     var boundValues: [String: ModelType] = [:]
     private(set) var receiverValues: [String: [Gate.Result.StoredFamily]] = [:]
     typealias Template = (declaration: StructDeclSyntax, header: Gate.ModelHeader, receivers: [Int: String])
@@ -360,6 +361,13 @@ struct ModelReader {
                             constructor = (type, bound.settings)
                             member = found
                             key = nil
+                        }
+                        // Installed links appear in the holder's generated Actions and Services.
+                        // A required link instead belongs to the installing model.
+                        if role.isLinked, let type = constructor?.type ?? header.copyType(of: name)?.trimmedDescription,
+                           lessVisibleTypes.contains(type) {
+                            refusals.append(expressions.refuse(binding.pattern,
+                                "The @Linked model `\(type)` must be at least as visible as its holder `\(declaration.name.text)`."))
                         }
                         let door = role.isLinked ? "$" + name : name
                         func store(_ label: Name, _ type: ModelType, start: Expr?) throws(Refusal) -> FieldID {
