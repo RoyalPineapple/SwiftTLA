@@ -922,7 +922,7 @@ extension Expr {
     }
 
     /// The value of `3` or `-3` as written.
-    fileprivate var writtenNumber: Int? {
+    var writtenNumber: Int? {
         switch kind {
         case .int(let value): value
         case .apply(.intNegate, let operands): operands[0].writtenNumber.flatMap { $0 == .min ? nil : -$0 }
