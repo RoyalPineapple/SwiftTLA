@@ -17,20 +17,24 @@ struct AssertingMemberTests {
         #expect(try !live._liveState.isIdle)
         #expect(live.snapshot == before)
         let delivery = try #require(try live.actionCandidates().first { !Machine._isInput($0) })
-        for check in [true, false] {
-            do {
-                if check {
-                    _ = try live.isIdle
-                } else {
-                    try live.visitOutcomes(for: nil) { _ in true }
-                }
-                Issue.record("The third delivery must reach the receiver assertion")
-            } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
-                #expect(failure.action == delivery)
-                guard case .assertionFailed(let place, _) = failure.reason else { Issue.record("Wrong evaluation fault"); return }
-                #expect(place.contains("AssertingMemberFixtures.swift:"))
-            }
+        let failure = try #require(throws: MachineActionEvaluationFailure<Machine.Action>.self) {
+            _ = try live.isIdle
         }
+        #expect(failure.action == delivery)
+        guard case .assertionFailed(let place, _) = failure.reason else {
+            Issue.record("The third delivery must reach the receiver assertion")
+            return
+        }
+        #expect(place.contains("AssertingMemberFixtures.swift:"))
+        #expect(throws: failure) { try live.visitOutcomes(for: nil) { _ in true } }
+        #expect(live.snapshot == before)
+
+        // Selecting this queued delivery must surface the same assertion as the
+        // checked row, including its exact source site. The request stays queued.
+        #expect(throws: failure.reason) { try live.step(delivery) }
+        #expect(live.snapshot == before)
+        var generator = SeededRandom(seed: 17)
+        #expect(throws: failure.reason) { try live.step(delivery, using: &generator) }
         #expect(live.snapshot == before)
     }
 
