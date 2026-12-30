@@ -777,7 +777,8 @@ package struct LiveExecution {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "begin" where call.arguments.count == 1:
             return ._input(.begin(inDomain: try call._recordedArgument(0)))
@@ -1229,8 +1230,8 @@ package struct LiveExecution {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1700,7 +1701,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("ecf75a9e79e614ed9182f9e90a92013026e1103a1f9466e896eeda63af81b2ec", _build, [Scheduler.self])
+        return ("b609f908c60863db9fc50403083629659dec198d1c2b51fda75a03c53b37963e", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

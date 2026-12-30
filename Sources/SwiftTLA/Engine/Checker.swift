@@ -1703,7 +1703,8 @@ struct Checker {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "scopes" where call.arguments.count == 2:
             return ._input(.scopes(finite: try call._recordedArgument(0), moves: try call._recordedArgument(1)))
@@ -2593,8 +2594,8 @@ struct Checker {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -3577,7 +3578,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("a6ce923aebadf28900cd7a6582bffdd15eab234587da71d9a3a22ca6bd971608", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("19fab9fde48e70e75bcccb7f3bb24ea2137d164f7e6435b08b77408f67711ed1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

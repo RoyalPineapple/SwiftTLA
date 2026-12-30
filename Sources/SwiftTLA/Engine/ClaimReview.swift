@@ -426,7 +426,8 @@ struct ClaimReview {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "begin" where call.arguments.count == 4:
             return ._input(.begin(excluded: try call._recordedArgument(0), redirected: try call._recordedArgument(1), violations: try call._recordedArgument(2), goals: try call._recordedArgument(3)))
@@ -731,8 +732,8 @@ struct ClaimReview {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1164,7 +1165,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("b450e0884891d827f974e9cff08a01854e0577fb21ac4cd7b03098967229a906", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("a41ca85fd1d6ce1984905ed9ef7449adc7c2f84c70b70f3246269973d708babd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

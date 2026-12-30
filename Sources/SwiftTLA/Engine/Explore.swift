@@ -1344,7 +1344,8 @@ struct Explore {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "start" where call.arguments.count == 0:
             return ._input(.start)
@@ -1870,8 +1871,8 @@ struct Explore {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -2550,7 +2551,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("ff2bdec2243a70ed85a2ccce6e1971e1d63a676bf4425d119a189aefd8f9a9dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("976d1f9e16900d08fc87d072f36715c9bc8d9ccfe6a21930c5c8c3997984c0b7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

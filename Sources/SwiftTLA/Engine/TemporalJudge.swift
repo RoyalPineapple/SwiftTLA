@@ -1358,7 +1358,8 @@ struct TemporalJudge {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "judge" where call.arguments.count == 4:
             return ._input(.judge(input: try call._recordedArgument(0), formula: try call._recordedArgument(1), safetyPrefixes: try call._recordedArgument(2), fairnessAvailable: try call._recordedArgument(3)))
@@ -2427,8 +2428,8 @@ struct TemporalJudge {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -3225,7 +3226,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("0936980aca9e4a35926734eba3c5cdb0f95f07a9e1ffa88985db6ee6b60eb7bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("aec918136d7573cc3b276b7efa6db23fa21d3581f4645b42d7c554566bb47656", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

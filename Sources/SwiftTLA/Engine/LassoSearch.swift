@@ -976,7 +976,8 @@ struct LassoSearch {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "find" where call.arguments.count == 3:
             return ._input(.find(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2)))
@@ -1723,8 +1724,8 @@ struct LassoSearch {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -2415,7 +2416,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("c48f424faf33e448052aca95a9a8cc37011a83f4be28e062654048651c665aaf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("7984d39fa399231d619df0de0fa1f58ab598b7a41cb9950f0dbdfb840dc44a26", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

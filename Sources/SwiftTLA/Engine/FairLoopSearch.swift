@@ -513,7 +513,8 @@ struct FairLoopSearch {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "search" where call.arguments.count == 4:
             return ._input(.search(graph: try call._recordedArgument(0), fairness: try call._recordedArgument(1), within: try call._recordedArgument(2), meeting: try call._recordedArgument(3)))
@@ -1076,8 +1077,8 @@ struct FairLoopSearch {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1605,7 +1606,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("d9d37e37734b790a3929ed2c5befd1dad4cc537f4fd0dbf9615f9251c0458545", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4dfdf9816d3a4ba76a15b13766aca904d86e47b8ff0ec5a3c6bc829c15e6c765", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -464,7 +464,8 @@ struct RetainedClaims {
 
     }
 
-    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
         switch call.name {
         case "answerTransition" where call.arguments.count == 1:
             return ._input(.answerTransition(allowed: try call._recordedArgument(0)))
@@ -879,8 +880,8 @@ struct RetainedClaims {
             return nil
             }
         }
-        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            try Model._recordedOwnerAction(call)
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+            try Model._recordedOwnerAction(call, pools: pools)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1295,7 +1296,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("935649d5d218ef6cb6f81d9cf706a09847650a77682209baef8ea71ddff19a25", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("9ca4126bc7bc416176c9eeffc4fb7b8b25538168add6ff28c6a631b7e1532168", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)
