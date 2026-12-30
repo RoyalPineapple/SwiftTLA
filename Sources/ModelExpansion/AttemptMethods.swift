@@ -40,6 +40,7 @@ package enum AttemptMethods {
         let writer = Writer(plan: plan, context: context)
         return model.memberBlock.members.compactMap { item in
             if let method = item.decl.as(FunctionDeclSyntax.self),
+               method.signature.effectSpecifiers?.asyncSpecifier == nil,
                plan.includes(method) || plan.reads.contains(method.name.sourceIdentifierName) {
                 return DeclSyntax(writer.implementation(method))
             }

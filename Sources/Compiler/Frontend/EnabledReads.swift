@@ -19,7 +19,8 @@ extension Gate {
             for member in owner.memberBlock.members {
                 let name: String
                 let body: CodeBlockItemListSyntax
-                if let method = member.decl.as(FunctionDeclSyntax.self), let statements = method.body?.statements {
+                if let method = member.decl.as(FunctionDeclSyntax.self),
+                   method.signature.effectSpecifiers?.asyncSpecifier == nil, let statements = method.body?.statements {
                     name = method.name.sourceIdentifierName
                     body = statements
                 } else if let binding = member.decl.as(VariableDeclSyntax.self)?.bindings.first,
@@ -55,9 +56,17 @@ extension Gate {
         private final class References: SyntaxVisitor {
             var names = Set<String>()
             init() { super.init(viewMode: .sourceAccurate) }
+            override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+                let name = node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName
+                    ?? node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName
+                if name?.sourceIdentifierName == "isEnabled" { names.insert("isEnabled") }
+                return .visitChildren
+            }
+
             override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
                 if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id,
                    member.base == nil { return .skipChildren }
+                guard node.baseName.sourceIdentifierName != "isEnabled" else { return .skipChildren }
                 names.insert(node.baseName.sourceIdentifierName)
                 return .visitChildren
             }
