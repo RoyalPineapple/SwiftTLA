@@ -176,26 +176,28 @@ jobs:
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
 
-  # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's models, checks
-  # and actor runs are tests there. Its whole-deli checks take minutes each in a debug build, so it runs
-  # beside the other Ubuntu jobs rather than after them.
+  # SwiftPM runs the Deli test products in sequence. Give each chapter its own
+  # runner and run its complete product serially, even if another chapter fails.
   infinite-deli:
-    name: Build The Infinite Deli and run its chapter tests
+    name: The Infinite Deli · ${{ matrix.chapter }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && !inputs.upstream_examples && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [Chapter01, Chapter02, Chapter03, Chapter04]
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Build The Infinite Deli and run its chapter tests
+      - name: Build and run the chapter tests
         working-directory: Documentation/TheInfiniteDeli
         run: |
           set -euo pipefail
           swift --version
-          swift build --build-tests -j 3
-          swift test --skip-build 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
+          swift test -j 3 --test-product "${{ matrix.chapter }}" --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
 
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
@@ -677,6 +679,7 @@ jobs:
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
           DELI: ${{ needs.infinite-deli.result }}
+          UPSTREAM: ${{ inputs.upstream_examples }}
           CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
@@ -704,7 +707,12 @@ jobs:
           fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
-          test "$DELI" = "$expected"
+          # The upstream supplement runs ports and scenarios. Ordinary CI owns the Deli.
+          if [ "$UPSTREAM" = true ]; then
+            test "$DELI" = skipped
+          else
+            test "$DELI" = "$expected"
+          fi
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
