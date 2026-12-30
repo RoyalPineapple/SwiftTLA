@@ -13,7 +13,7 @@ extension SystemMemberMachine {
 
     func siteBindings(_ number: Int) throws -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
         var result: [(action: Action, member: Self, requests: [TransitionEffectObservation])] = []
-        try _visitSystemInside(number, for: nil, services: nil) { event in
+        try _visitSystemInside(number, for: nil, services: nil, room: { true }) { event in
             if case .step(let move) = event {
                 let step = try move.memberResult()
                 result.append((move.action, step.member, step.requests))
@@ -27,7 +27,7 @@ extension SystemMemberMachine {
 extension SystemMachine {
     func insideStep(_ number: Int) throws -> [Step] {
         var result: [Step] = []
-        try _visitSystemInside(number, for: nil, services: nil) { event in
+        try _visitSystemInside(number, for: nil, services: nil, room: { true }) { event in
             if case .step(let step) = event {
                 result.append(.init(action: step.action, machine: step.successor, outputs: step.outputs, inside: number))
             }

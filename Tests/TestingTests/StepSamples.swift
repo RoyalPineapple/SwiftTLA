@@ -19,7 +19,7 @@ extension SystemMemberMachine {
 extension SystemMachine {
     func insideStep(_ number: Int) throws -> [Step] {
         var result: [Step] = []
-        try _visitSystemInside(number, for: nil, services: nil) { event in
+        try _visitSystemInside(number, for: nil, services: nil, room: { true }) { event in
             if case .step(let step) = event {
                 result.append(.init(action: step.action, machine: step.successor, outputs: step.outputs, inside: number))
             }

@@ -63,7 +63,7 @@ extension SystemMachine {
 
     func candidates(inputsOnly: Bool) throws -> [Action] {
         var result: [Action] = []
-        try visitBindings(row, selected: nil, candidatesOnly: true, inputsOnly: inputsOnly) { event in
+        try visitBindings(row, selected: nil, room: { true }, candidatesOnly: true, inputsOnly: inputsOnly) { event in
             if case .attempt(let action) = event { result.append(action) }
             return true
         }
@@ -76,7 +76,7 @@ extension SystemMachine {
         _ root: Root, exhaustive: Bool, reuse: OwnedReadinessReuse<Spec>? = nil
     ) throws -> _OwnedReadiness {
         var enabled: [_OwnedTurn] = []
-        try visitBindings(.value(root), selected: nil, inputs: false, reuse: reuse,
+        try visitBindings(.value(root), selected: nil, room: { true }, inputs: false, reuse: reuse,
                        exhaustive: exhaustive, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
         return _OwnedReadiness(turns: enabled)
     }
@@ -86,7 +86,7 @@ extension SystemMachine {
         _ root: Root, selected action: Action, inside: Int? = nil, reuse: OwnedReadinessReuse<Spec>? = nil
     ) throws -> Bool {
         var found = false
-        try visitBindings(.value(root), selected: action, inside: inside, reuse: reuse,
+        try visitBindings(.value(root), selected: action, room: { true }, inside: inside, reuse: reuse,
                        enabled: { _ in found = true }) { _ in true }
         return found
     }
@@ -97,7 +97,7 @@ extension SystemMachine {
 
     /// Visit outside bindings first, then each declared turn in roster order.
     func visitBindings(
-        _ row: Row, selected: Action?, inside: Int? = nil, inputs: Bool = true,
+        _ row: Row, selected: Action?, room: () throws -> Bool, inside: Int? = nil, inputs: Bool = true,
         source: InputSource = .roster, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
@@ -364,6 +364,7 @@ extension SystemMachine {
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 if let replay, !qualified && replay.expectedSite != site.number { return }
+                guard try room() else { return try yield(.capacityRejected(action)) }
                 try outcomes(root, action, turn: site) {
                     try $0._take(turn, includeStutters: true)
                 }
@@ -404,7 +405,7 @@ extension SystemMachine {
                     readiness?.inspect(box, successful)
                 }
                 func take(_ site: Int) throws {
-                    try visitInside(site, from: models, on: shape, for: selected, services: services,
+                    try visitInside(site, from: models, on: shape, for: selected, room: room, services: services,
                                     fronts: source ?? fronts, inspected: inspection, reception: reception) { event in
                         readiness?.observe(event)
                         return try visit(event)

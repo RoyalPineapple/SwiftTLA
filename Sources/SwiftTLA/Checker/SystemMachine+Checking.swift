@@ -149,7 +149,7 @@ extension SystemMachine {
 
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let consuming = selected == nil || _AuthoredEnabledness.owner?.order == .sampled
-        try visitBindings(row, selected: selected, reuse: consuming ? collectedTurns : nil,
+        try visitBindings(row, selected: selected, room: { true }, reuse: consuming ? collectedTurns : nil,
                           consuming: consuming, visit)
     }
 
@@ -751,14 +751,14 @@ extension SystemMachine: SystemMemberMachine {
         Spec.members.flatMap(\.copyRoles)
     }
 
-    public func _visitSystemInside(_ number: Int, for selected: Action?, services: ServiceCalls?,
+    public func _visitSystemInside(_ number: Int, for selected: Action?, services: ServiceCalls?, room: () throws -> Bool,
                                    _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitSite(number, for: selected, services: services, visit)
+        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false,
+                          qualified: true, services: services, visit)
     }
 
     func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitBindings(row, selected: selected, inside: number, inputs: false,
-                          qualified: true, services: services, visit)
+        try _visitSystemInside(number, for: selected, services: services, room: { true }, visit)
     }
 
     public func _systemModel() throws -> Spec.Model {

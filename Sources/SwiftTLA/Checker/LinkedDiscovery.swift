@@ -500,7 +500,7 @@ extension SystemMachine {
     func visitReduction(allowing input: (any Sendable) throws -> FormalActionCall?,
                         _ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws {
         var offered: FormalActionCall?
-        try visitBindings(row, selected: nil, qualified: true, includeInput: { action in
+        try visitBindings(row, selected: nil, room: { true }, qualified: true, includeInput: { action in
             offered = try input(action)
             return offered != nil
         }, reuse: collectedTurns, consuming: true) { event in

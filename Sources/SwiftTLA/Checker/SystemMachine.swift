@@ -445,7 +445,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
-    func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
+    func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, room: () throws -> Bool,
+                     services: ServiceCalls? = nil,
                      fronts: LinkedSource<Spec>? = nil, inspected: ((Int, Bool) -> Void)? = nil,
                      reception: (Int, Front) -> Void = { _, _ in },
                      _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -453,7 +454,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard number > wires.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
-            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, services: services, fronts: fronts, visit) {
+            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, room: room, services: services, fronts: fronts, visit) {
                 reception(number - 1, front)
             }
             return
@@ -461,7 +462,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var rest = number - wires.count
         if rest <= Spec._ownerTurnCount {
             try Spec.visitOwnerTurns(_systemModelForStep(), at: rest, for: selected) { turn, action in
-                guard try admits(demand: Spec._sends(action), on: wires, from: models) else {
+                guard try room(), try admits(demand: Spec._sends(action), on: wires, from: models) else {
                     if try !visit(.capacityRejected(action)) { throw EndOfRow.stop }
                     return
                 }
@@ -485,14 +486,22 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             // output handler. Its owner has already resolved shared destinations.
             let publishing = member.isLinked ? shape.routes.outbox(for: box, copy: position.copy) : nil
             // An owned turn's output can call a sibling even when this owner has no wires of its own.
+            let demand: LinkSlots
             if !member.isLinked || publishing != nil || shape.routes.hasBindings(for: box) {
-                guard let site = try position.address(number, box: box),
-                      try admits(demand: Spec._sends(site), on: wires, from: models, publishing: publishing) else { return }
+                guard let site = try position.address(number, box: box) else { return }
+                demand = Spec._sends(site)
+            } else {
+                demand = .none
+            }
+            // Only the member knows which typed bindings the selected site offers.
+            // Admit each there, before the turn starts, preserving the copy and action.
+            func memberRoom() throws -> Bool {
+                try room() && admits(demand: demand, on: wires, from: models, publishing: publishing)
             }
             var attempted = false
             var blocked = false
             var successful = false
-            try member.inside(models.members[box], box, rest, selected, services) { action, event in
+            try member.inside(models.members[box], box, rest, selected, services, memberRoom) { action, event in
                 switch event {
                 case .attempt: attempted = true
                 case .capacityRejected: blocked = true
@@ -503,7 +512,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
             // An intermediate network may decline room before entering
             // the member. Never count that as a completed receiver guard.
-            if let inspected, (attempted && !blocked) || models.members[box].turnsDecideIdleness {
+            if let inspected, !blocked, attempted || models.members[box].turnsDecideIdleness {
                 inspected(box, successful)
             }
             return
@@ -568,13 +577,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try ReceiverDemand(publishing: target.map { wires[$0] }, bounds: bounds)
     }
 
-    private func delivery(on index: Int, from models: SystemModels, routes: SystemRoutes<Spec>, services: ServiceCalls?,
+    private func delivery(on index: Int, from models: SystemModels, routes: SystemRoutes<Spec>, room: () throws -> Bool,
+                          services: ServiceCalls?,
                           fronts: LinkedSource<Spec>?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
         let wire = routes.wires[index]
         guard try visit(.attempt(wire.delivery)) else { throw EndOfRow.stop }
         guard models.queues[index].count > 0 else { return nil }
         let prior = fronts?.takeFront(index)
-        guard let demand = try prior?.plan ?? receiverPlan(index, from: models, on: routes.wires) else {
+        guard try room(), let demand = try prior?.plan ?? receiverPlan(index, from: models, on: routes.wires) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfRow.stop }
             return .noRoom
         }
@@ -759,7 +769,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var demand = source.map { LinkedSource<Spec>.Demand(order: $0.order) }
         var readiness = RowReadiness(models)
-        try visitBindings(.linked(models, shape), selected: nil, inputs: false, qualified: true, fronts: source, reception: { index, front in
+        try visitBindings(.linked(models, shape), selected: nil, room: { true }, inputs: false, qualified: true,
+                          fronts: source, reception: { index, front in
             demand?.fronts.append((index, front))
             reception(index, front)
         }, inspected: { readiness.inspect($0, $1) }) { event in
@@ -823,7 +834,7 @@ extension SystemMachine: LiveMachine {
         }
         do {
             guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-            try visitBindings(row, selected: action, source: admitted ? .bound : .external,
+            try visitBindings(row, selected: action, room: { true }, source: admitted ? .bound : .external,
                               inputsOnly: inputOnly, services: services, visit)
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }

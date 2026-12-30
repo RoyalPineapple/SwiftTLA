@@ -35,9 +35,30 @@ struct BoundRouteAdmissionTests {
         var machine = try SiblingRoom.Interleaving.makeMachine()
         try machine.step(._inside_chime(.first))
         let assertions = _AuthoredAssertions(sites: [])
+        typealias Action = SiblingRoom.Interleaving.Action
+        let full = machine.snapshot
+        let blocked = Action._inside_chime(.second)
+        let drain = Action._inside_entry(.deliver_self__send_sink)
         try _checkingAssertions(assertions) {
-            let actions = try machine.successors().map(\.action)
-            #expect(actions == [._inside_entry(.deliver_self__send_sink)])
+            func check(_ selected: Action?, rejected: [Action], legal: [Action]) throws {
+                var rejections: [Action] = []
+                var steps: [Action] = []
+                try machine.visitOutcomes(for: selected) { event in
+                    switch event {
+                    case .attempt(let action): #expect(action != blocked)
+                    case .capacityRejected(let action): rejections.append(action)
+                    case .step(let step): steps.append(step.action)
+                    }
+                    return true
+                }
+                #expect(rejections == rejected)
+                #expect(steps == legal)
+                #expect(machine.snapshot == full)
+            }
+            try check(nil, rejected: [blocked], legal: [drain])
+            try check(blocked, rejected: [blocked], legal: [])
+            try check(._inside_chime(.first), rejected: [], legal: [])
+            try check(drain, rejected: [], legal: [drain])
         }
         try machine.step(._inside_entry(.deliver_self__send_sink))
         #expect(try machine._systemModelForStep().entry.$sink.member.received == 1)

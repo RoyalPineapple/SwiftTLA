@@ -20,7 +20,7 @@ struct OwnedReadinessReuseTests {
         var root = try start()._systemModelForStep()
         root.admission = log
         let machine = try Machine._ownedProjection(root, binding: .root)
-        try machine.visitBindings(machine.row, selected: nil, inputsOnly: true) { _ in true }
+        try machine.visitBindings(machine.row, selected: nil, room: { true }, inputsOnly: true) { _ in true }
         #expect(log.withLock { $0 } == [true])
         // Classifying an operation cannot read its arguments or render a call.
         let rendered = Locked<[Int]>([])
@@ -52,7 +52,7 @@ struct OwnedReadinessReuseTests {
 
         var actions: [Int] = []
         var receipts: [RecordedChoice] = []
-        try machine.visitBindings(.value(root), selected: nil, reuse: reuse, consuming: true) { event in
+        try machine.visitBindings(.value(root), selected: nil, room: { true }, reuse: reuse, consuming: true) { event in
             switch event {
             case .attempt(let action): actions.append(action)
             case .step(let step):
@@ -70,7 +70,7 @@ struct OwnedReadinessReuseTests {
 
         var replayed: [RecordedChoice] = []
         try withRecordedChoice(receipts[1]) {
-            try machine.visitBindings(.value(root), selected: 1, inside: 1, inputs: false, reuse: reuse) { event in
+            try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false, reuse: reuse) { event in
                 if case .step(let step) = event {
                     let receipt = try #require(recordedChoice(inside: step.inside))
                     replayed.append(receipt)
@@ -194,7 +194,7 @@ struct OwnedReadinessReuseTests {
         let root = try machine._systemModelForStep()
         var steps: [MachineStep<Machine>] = []
         try TurnReceipt.recording {
-            try machine.visitBindings(.value(root), selected: 1, inside: 1, inputs: false) { event in
+            try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false) { event in
                 if case .step(let step) = event { steps.append(step) }
                 return true
             }
@@ -497,7 +497,7 @@ struct OwnedReadinessReuseTests {
         var steps: [MachineStep<Owner>] = []
         try TurnReceipt.recording {
             for site in [1, 2] {
-                try owner._visitSystemInside(site, for: site, services: nil) { event in
+                try owner._visitSystemInside(site, for: site, services: nil, room: { true }) { event in
                     if case .step(let step) = event { steps.append(step) }
                     return true
                 }

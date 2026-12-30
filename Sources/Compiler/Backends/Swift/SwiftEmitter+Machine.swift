@@ -257,11 +257,33 @@ extension SwiftEmitter {
         let turns = try checkedMemberTurns()
         // A turn without parameters is its own one candidate: listing every candidate would enumerate the domains of
         // the model's inputs, which can be every subset of a set, to find it.
-        let insideCases = turns.enumerated().map { index, action in
-            action.bindings.isEmpty
-                ? "case \(index + 1): return try _visitSystemTurn(of: .\(action.swiftIdentifier), for: selected, visit)"
-                : "case \(index + 1): return try _visitSystemTurn(for: selected, visit) "
-                    + "{ if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
+        let insideCases = try turns.enumerated().map { index, action in
+            guard let place = authoredMethod(of: action.compiledAction)?.turn else {
+                throw unsupported("a member turn without a process")
+            }
+            // Only a blocked binding needs to ask where the process stands here.
+            // On admission its normal step already applies this same guard.
+            let current = try counter(of: place.process).map { pc in
+                let key = try processKey(action.bindings.first?.binder, for: pc.id)
+                return try turnPosition("self." + variable(pc.id), key: key, at: location(ofTurn: place))
+            }
+            let name = action.swiftIdentifier
+            guard let input = action.bindings.first else {
+                return "case \(index + 1): return try _visitSystemTurn(of: .\(name), for: selected, room: room, current: \(current ?? "true"), visit)"
+            }
+            let check = current.map { position in
+                """
+                action in
+                guard case .\(name)(\(input.argumentPrefix)let \(binder(input.binder))) = action else { return false }
+                return \(position)
+                """
+            } ?? "_ in true"
+            return """
+            case \(index + 1):
+                return try _visitSystemTurn(for: selected, room: room, current: { \(check) }, visit) {
+                    if case .\(name) = $0 { true } else { false }
+                }
+            """
         }
         let canHold = holdsControls
         let held = try canHold ? heldSource(capturesOutputs: slot != nil && model.effectsType != nil, turns: turns.count) : ""
@@ -276,7 +298,7 @@ extension SwiftEmitter {
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
             @_documentation(visibility: internal)
             public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                             services _: SwiftTLA.ServiceCalls? = nil,
+                                             services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> \(nativeBoolType),
                                              _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
                 switch number {
                 \(insideCases.joined(separator: "\n"))
@@ -1857,6 +1879,11 @@ extension SwiftEmitter {
         return authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true
     }
 
+    private func turnPosition(_ slot: String, key: String?, at here: ControlLocationID) -> String {
+        let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
+        return "SwiftTLA._nativeEqual(\(standing), _ControlLocation.location\(here.ordinal))"
+    }
+
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.id) else { return nil }
@@ -1900,9 +1927,8 @@ extension SwiftEmitter {
                     }
                     let binding = action.bindings.first?.binder
                     let key = try processKey(binding, for: counter.id)
-                    let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                     entry = """
-                        guard SwiftTLA._nativeEqual(\(standing), _ControlLocation.location\(here.ordinal)) else {
+                        guard \(turnPosition(slot, key: key, at: here)) else {
                             SwiftTLA._noteRefusal("The process is not at this step")
                             return
                         }
