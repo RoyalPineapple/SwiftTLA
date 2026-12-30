@@ -381,7 +381,7 @@ struct Checker {
             yield &_swiftTLAState_decisiveMoves
         }
     }
-    /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
+    /// A positive visit records the first concrete failure of the earliest broken leaf.
     private(set) var boundaries: [BoundaryReceipt] {
         @_transparent get {
             _swiftTLAState_boundaries
@@ -522,7 +522,7 @@ struct Checker {
     /// The probe reads the root's safety predicates at the actual endpoint, before projection.
     /// Bind this report to its claim and to the one pending arrival, including excluded starts.
     mutating func observedBoundary(
-        @In([GoalSet(members: [false]), GoalSet(members: [true])]) failed: GoalSet,
+        @In(Set<[Int]>([[0], [1]])) failed: [Int],
         @In([GoalSet(members: [false]), GoalSet(members: [true])]) leading: GoalSet
     ) throws {
         return try self.observedBoundary(failed: failed, leading: leading, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
@@ -698,7 +698,7 @@ struct Checker {
     var receiptBoundToAnArrival: Bool {
         acceptsFinite.isEmpty || (acceptsFinite.count == temporalClaims && boundaries.count == temporalClaims
             && (0..<temporalClaims).allSatisfy { claim in
-                boundaries[claim].visit == 0 || (acceptsFinite[claim] && boundaries[claim].visit <= visits
+                boundaries[claim].visit == 0 || (acceptsFinite[claim] && boundaries[claim].leaf > 0 && boundaries[claim].visit <= visits
                     && boundaries[claim].source >= 0 && boundaries[claim].source <= explore.exploration.discovered)
             })
     }
@@ -718,7 +718,7 @@ struct Checker {
         case constraint(holds: Bool)
         case identity(seen: Int, moved: Bool)
         case probed
-        case observedBoundary(failed: GoalSet, leading: GoalSet)
+        case observedBoundary(failed: [Int], leading: GoalSet)
         case observedGoals(found: GoalSet)
         case safety(broken: InvariantSet)
         case evaluationFailed
@@ -785,7 +785,7 @@ struct Checker {
             decisiveMoves = moves.members
             acceptsFinite = finite.members
             boundaries = (0 ..< temporalClaims).map { _ in
-                BoundaryReceipt(visit: 0, source: 0, leading: false)
+                BoundaryReceipt(visit: 0, source: 0, leaf: 0, leading: false)
             }
         }
 
@@ -818,13 +818,14 @@ struct Checker {
             try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].probed(violation: false, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
         }
 
-    mutating func observedBoundary(failed: GoalSet, leading: GoalSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
+    mutating func observedBoundary(failed: [Int], leading: GoalSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
         ) throws {
             try SwiftTLA._when(!acceptsFinite.isEmpty && visits > 0
-                      && failed.members.count == temporalClaims && leading.members.count == temporalClaims
+                      && failed.count == temporalClaims && leading.members.count == temporalClaims
                       && (0 ..< temporalClaims).allSatisfy { claim in
-                          (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim])
-                      }, "!acceptsFinite.isEmpty && visits > 0 && failed.members.count == temporalClaims && leading.members.count == temporalClaims && (0..<temporalClaims).allSatisfy { claim in (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim]) } does not hold")
+                          failed[claim] >= 0 && (failed[claim] == 0 || acceptsFinite[claim])
+                              && (!leading.members[claim] || failed[claim] > 0)
+                      }, "!acceptsFinite.isEmpty && visits > 0 && failed.count == temporalClaims && leading.members.count == temporalClaims && (0..<temporalClaims).allSatisfy { claim in failed[claim] >= 0 && (failed[claim] == 0 || acceptsFinite[claim]) && (!leading.members[claim] || failed[claim] > 0) } does not hold")
             let source = explore.arrival.initial ? 0 : explore.exploration.head
             // Excluded starts still need the independent root confirmation.
             let broken = !explore.arrival.initial && (0 ..< temporalClaims).contains { claim in
@@ -832,8 +833,8 @@ struct Checker {
             }
             try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].probed(violation: broken, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
             boundaries = (0 ..< temporalClaims).map { claim in
-                failed.members[claim] && boundaries[claim].visit == 0
-                    ? BoundaryReceipt(visit: visits, source: source, leading: leading.members[claim])
+                failed[claim] > 0 && (boundaries[claim].visit == 0 || failed[claim] < boundaries[claim].leaf)
+                    ? BoundaryReceipt(visit: visits, source: source, leaf: failed[claim], leading: leading.members[claim])
                     : boundaries[claim]
             }
         }
@@ -868,7 +869,7 @@ struct Checker {
 
     mutating func analyze(input: TemporalGraph, formula: [TemporalClause], safetyPrefixes: Bool, fairnessAvailable: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
         ) throws {
-            try SwiftTLA._when(judge.phase == .idle && !formula.isEmpty, "judge.phase == .idle && !formula.isEmpty does not hold")
+            try SwiftTLA._when(judge.phase == .idle && !formula.isEmpty && !earlierFairFailure, "judge.phase == .idle && !formula.isEmpty && !earlierFairFailure does not hold")
             try SwiftTLA._when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
                       || (temporalClaims == 0 && explore.phase == .idle && retainGraph), "(claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial) || (temporalClaims == 0 && explore.phase == .idle && retainGraph) does not hold")
             // A retained claim needs its own declared finite scope. A standalone client
@@ -903,7 +904,7 @@ struct Checker {
         }
 
     mutating func checkedPrefix(trace: Trace, boundary: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
-            try SwiftTLA._when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle, "claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle does not hold")
+            try SwiftTLA._when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle && !earlierFairFailure, "claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle && !earlierFairFailure does not hold")
             try SwiftTLA._when(acceptsFinite[claim - 1], "acceptsFinite[claim - 1] does not hold")
             try SwiftTLA._when(trace.loop.isEmpty
                 && ((boundary > 0 && boundary == boundaries[claim - 1].visit
@@ -1493,26 +1494,26 @@ struct Checker {
     public typealias SystemEffects = OutputRequests
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["analyze": .init(file: "Checker.swift", line: 193, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+        ["analyze": .init(file: "Checker.swift", line: 194, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "arrive": .init(file: "Checker.swift", line: 131, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "checkedPrefix": .init(file: "Checker.swift", line: 235, column: 5, endLine: 257, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "checkedStop": .init(file: "Checker.swift", line: 182, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "checkedPrefix": .init(file: "Checker.swift", line: 236, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "checkedStop": .init(file: "Checker.swift", line: 183, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "constraint": .init(file: "Checker.swift", line: 137, column: 5, endLine: 137, endColumn: 117, fileID: "SwiftTLA/Checker.swift"),
-            "evaluationFailed": .init(file: "Checker.swift", line: 179, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "expanded": .init(file: "Checker.swift", line: 186, column: 5, endLine: 188, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "evaluationFailed": .init(file: "Checker.swift", line: 180, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "expanded": .init(file: "Checker.swift", line: 187, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "identity": .init(file: "Checker.swift", line: 138, column: 5, endLine: 144, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "initialsDone": .init(file: "Checker.swift", line: 185, column: 5, endLine: 185, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
-            "judged": .init(file: "Checker.swift", line: 261, column: 5, endLine: 283, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "observedBoundary": .init(file: "Checker.swift", line: 152, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "observedGoals": .init(file: "Checker.swift", line: 173, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "observedLeaf": .init(file: "Checker.swift", line: 209, column: 5, endLine: 213, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "observedPrefix": .init(file: "Checker.swift", line: 215, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "initialsDone": .init(file: "Checker.swift", line: 186, column: 5, endLine: 186, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
+            "judged": .init(file: "Checker.swift", line: 262, column: 5, endLine: 284, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "observedBoundary": .init(file: "Checker.swift", line: 152, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "observedGoals": .init(file: "Checker.swift", line: 174, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "observedLeaf": .init(file: "Checker.swift", line: 210, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "observedPrefix": .init(file: "Checker.swift", line: 216, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "probed": .init(file: "Checker.swift", line: 145, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "safety": .init(file: "Checker.swift", line: 176, column: 5, endLine: 178, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "safety": .init(file: "Checker.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "scopes": .init(file: "Checker.swift", line: 114, column: 5, endLine: 125, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "sealed": .init(file: "Checker.swift", line: 340, column: 5, endLine: 367, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "sealed": .init(file: "Checker.swift", line: 341, column: 5, endLine: 368, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "start": .init(file: "Checker.swift", line: 127, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "stepped": .init(file: "Checker.swift", line: 189, column: 5, endLine: 189, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
+            "stepped": .init(file: "Checker.swift", line: 190, column: 5, endLine: 190, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
     }
 
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "claim")!, SwiftTLA._nativeFormalProjectionToken(validating: "acceptsFinite")!, SwiftTLA._nativeFormalProjectionToken(validating: "decisiveMoves")!, SwiftTLA._nativeFormalProjectionToken(validating: "boundaries")!, SwiftTLA._nativeFormalProjectionToken(validating: "earlierFairFailure")!, SwiftTLA._nativeFormalProjectionToken(validating: "visits")!, SwiftTLA._nativeFormalProjectionToken(validating: "projected")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "tracing")!, SwiftTLA._nativeFormalProjectionToken(validating: "leadTrace")!, SwiftTLA._nativeFormalProjectionToken(validating: "temporalStatus")!, SwiftTLA._nativeFormalProjectionToken(validating: "temporalTrace")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
@@ -1658,118 +1659,118 @@ struct Checker {
                 return false
             }
             return true
-        case .observedBoundary(failed: let _failed_26, leading: let _leading_28):
+        case .observedBoundary(failed: let _failed_25, leading: let _leading_27):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedBoundary_0(contains: _failed_26) else {
+            guard _model._swiftTLADomain_observedBoundary_0(contains: _failed_25) else {
                 _refusals?.record("failed is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_observedBoundary_1(contains: _leading_28) else {
+            guard _model._swiftTLADomain_observedBoundary_1(contains: _leading_27) else {
                 _refusals?.record("leading is not one of its @In values")
                 return false
             }
             return true
-        case .observedGoals(found: let _found_30):
+        case .observedGoals(found: let _found_29):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoals_0(contains: _found_30) else {
+            guard _model._swiftTLADomain_observedGoals_0(contains: _found_29) else {
                 _refusals?.record("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(broken: let _broken_32):
+        case .safety(broken: let _broken_31):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _broken_32) else {
+            guard _model._swiftTLADomain_safety_0(contains: _broken_31) else {
                 _refusals?.record("broken is not one of its @In values")
                 return false
             }
             return true
-        case .checkedStop(stopped: let _stopped_34):
+        case .checkedStop(stopped: let _stopped_33):
             let _model = try _load()
-            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_34) else {
+            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_33) else {
                 _refusals?.record("stopped is not one of its @In values")
                 return false
             }
             return true
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_36, stoppedWithout: let _stoppedWithout_38):
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_35, stoppedWithout: let _stoppedWithout_37):
             let _model = try _load()
-            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_36) else {
+            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_35) else {
                 _refusals?.record("stoppedWithMoves is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_38) else {
+            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_37) else {
                 _refusals?.record("stoppedWithout is not one of its @In values")
                 return false
             }
             return true
-        case .stepped(taken: let _taken_40):
+        case .stepped(taken: let _taken_39):
             let _model = try _load()
-            guard _model._swiftTLADomain_stepped_0(contains: _taken_40) else {
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_39) else {
                 _refusals?.record("taken is not one of its @In values")
                 return false
             }
             return true
-        case .analyze(input: let _input_42, formula: let _formula_43, safetyPrefixes: let _safetyPrefixes_45, fairnessAvailable: let _fairnessAvailable_47):
+        case .analyze(input: let _input_41, formula: let _formula_42, safetyPrefixes: let _safetyPrefixes_44, fairnessAvailable: let _fairnessAvailable_46):
             let _model = try _load()
-            guard _model._swiftTLADomain_analyze_0(contains: _input_42) else {
+            guard _model._swiftTLADomain_analyze_0(contains: _input_41) else {
                 _refusals?.record("input is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_analyze_1(contains: _formula_43) else {
+            guard _model._swiftTLADomain_analyze_1(contains: _formula_42) else {
                 _refusals?.record("formula is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_analyze_2(contains: _safetyPrefixes_45) else {
+            guard _model._swiftTLADomain_analyze_2(contains: _safetyPrefixes_44) else {
                 _refusals?.record("safetyPrefixes is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_analyze_3(contains: _fairnessAvailable_47) else {
+            guard _model._swiftTLADomain_analyze_3(contains: _fairnessAvailable_46) else {
                 _refusals?.record("fairnessAvailable is not one of its @In values")
                 return false
             }
             return true
-        case .observedLeaf(node: let _node_49):
+        case .observedLeaf(node: let _node_48):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedLeaf_0(contains: _node_49) else {
+            guard _model._swiftTLADomain_observedLeaf_0(contains: _node_48) else {
                 _refusals?.record("node is not one of its @In values")
                 return false
             }
             return true
-        case .observedPrefix(prefix: let _prefix_51):
+        case .observedPrefix(prefix: let _prefix_50):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedPrefix_0(contains: _prefix_51) else {
+            guard _model._swiftTLADomain_observedPrefix_0(contains: _prefix_50) else {
                 _refusals?.record("prefix is not one of its @In values")
                 return false
             }
             return true
-        case .checkedPrefix(trace: let _trace_53, boundary: let _boundary_54):
+        case .checkedPrefix(trace: let _trace_52, boundary: let _boundary_53):
             let _model = try _load()
-            guard _model._swiftTLADomain_checkedPrefix_0(contains: _trace_53) else {
+            guard _model._swiftTLADomain_checkedPrefix_0(contains: _trace_52) else {
                 _refusals?.record("trace is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_checkedPrefix_1(contains: _boundary_54) else {
+            guard _model._swiftTLADomain_checkedPrefix_1(contains: _boundary_53) else {
                 _refusals?.record("boundary is not one of its @In values")
                 return false
             }
             return true
-        case .judged(status: let _status_56, trace: let _trace_58):
+        case .judged(status: let _status_55, trace: let _trace_57):
             let _model = try _load()
-            guard _model._swiftTLADomain_judged_0(contains: _status_56) else {
+            guard _model._swiftTLADomain_judged_0(contains: _status_55) else {
                 _refusals?.record("status is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_judged_1(contains: _trace_58) else {
+            guard _model._swiftTLADomain_judged_1(contains: _trace_57) else {
                 _refusals?.record("trace is not one of its @In values")
                 return false
             }
             return true
-        case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_60, projected: let ___binder_4_1_56_0_4_0_1_1_s0_61):
+        case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_59, projected: let ___binder_4_1_56_0_4_0_1_1_s0_60):
             let _model = try _load()
-            guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_56_0_4_0_1_0_s0_60) else {
+            guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_56_0_4_0_1_0_s0_59) else {
                 _refusals?.record("graph is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_56_0_4_0_1_1_s0_61) else {
+            guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_56_0_4_0_1_1_s0_60) else {
                 _refusals?.record("projected is not one of its @In values")
                 return false
             }
@@ -1821,22 +1822,22 @@ struct Checker {
         }
 
         do {
-            for _failed_26 in _model._swiftTLADomain_observedBoundary_0() {
-                for _leading_28 in _model._swiftTLADomain_observedBoundary_1() {
-                    try visit(.observedBoundary(failed: _failed_26, leading: _leading_28))
+            for _failed_25 in _model._swiftTLADomain_observedBoundary_0() {
+                for _leading_27 in _model._swiftTLADomain_observedBoundary_1() {
+                    try visit(.observedBoundary(failed: _failed_25, leading: _leading_27))
                 }
             }
         }
 
         do {
-            for _found_30 in _model._swiftTLADomain_observedGoals_0() {
-                try visit(.observedGoals(found: _found_30))
+            for _found_29 in _model._swiftTLADomain_observedGoals_0() {
+                try visit(.observedGoals(found: _found_29))
             }
         }
 
         do {
-            for _broken_32 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(broken: _broken_32))
+            for _broken_31 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(broken: _broken_31))
             }
         }
 
@@ -1845,8 +1846,8 @@ struct Checker {
         }
 
         do {
-            for _stopped_34 in _model._swiftTLADomain_checkedStop_0() {
-                try visit(.checkedStop(stopped: _stopped_34))
+            for _stopped_33 in _model._swiftTLADomain_checkedStop_0() {
+                try visit(.checkedStop(stopped: _stopped_33))
             }
         }
 
@@ -1855,25 +1856,25 @@ struct Checker {
         }
 
         do {
-            for _stoppedWithMoves_36 in _model._swiftTLADomain_expanded_0() {
-                for _stoppedWithout_38 in _model._swiftTLADomain_expanded_1() {
-                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_36, stoppedWithout: _stoppedWithout_38))
+            for _stoppedWithMoves_35 in _model._swiftTLADomain_expanded_0() {
+                for _stoppedWithout_37 in _model._swiftTLADomain_expanded_1() {
+                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_35, stoppedWithout: _stoppedWithout_37))
                 }
             }
         }
 
         do {
-            for _taken_40 in _model._swiftTLADomain_stepped_0() {
-                try visit(.stepped(taken: _taken_40))
+            for _taken_39 in _model._swiftTLADomain_stepped_0() {
+                try visit(.stepped(taken: _taken_39))
             }
         }
 
         do {
-            for _input_42 in _model._swiftTLADomain_analyze_0() {
-                for _formula_43 in _model._swiftTLADomain_analyze_1() {
-                    for _safetyPrefixes_45 in _model._swiftTLADomain_analyze_2() {
-                        for _fairnessAvailable_47 in _model._swiftTLADomain_analyze_3() {
-                            try visit(.analyze(input: _input_42, formula: _formula_43, safetyPrefixes: _safetyPrefixes_45, fairnessAvailable: _fairnessAvailable_47))
+            for _input_41 in _model._swiftTLADomain_analyze_0() {
+                for _formula_42 in _model._swiftTLADomain_analyze_1() {
+                    for _safetyPrefixes_44 in _model._swiftTLADomain_analyze_2() {
+                        for _fairnessAvailable_46 in _model._swiftTLADomain_analyze_3() {
+                            try visit(.analyze(input: _input_41, formula: _formula_42, safetyPrefixes: _safetyPrefixes_44, fairnessAvailable: _fairnessAvailable_46))
                         }
                     }
                 }
@@ -1881,37 +1882,37 @@ struct Checker {
         }
 
         do {
-            for _node_49 in _model._swiftTLADomain_observedLeaf_0() {
-                try visit(.observedLeaf(node: _node_49))
+            for _node_48 in _model._swiftTLADomain_observedLeaf_0() {
+                try visit(.observedLeaf(node: _node_48))
             }
         }
 
         do {
-            for _prefix_51 in _model._swiftTLADomain_observedPrefix_0() {
-                try visit(.observedPrefix(prefix: _prefix_51))
+            for _prefix_50 in _model._swiftTLADomain_observedPrefix_0() {
+                try visit(.observedPrefix(prefix: _prefix_50))
             }
         }
 
         do {
-            for _trace_53 in _model._swiftTLADomain_checkedPrefix_0() {
-                for _boundary_54 in _model._swiftTLADomain_checkedPrefix_1() {
-                    try visit(.checkedPrefix(trace: _trace_53, boundary: _boundary_54))
+            for _trace_52 in _model._swiftTLADomain_checkedPrefix_0() {
+                for _boundary_53 in _model._swiftTLADomain_checkedPrefix_1() {
+                    try visit(.checkedPrefix(trace: _trace_52, boundary: _boundary_53))
                 }
             }
         }
 
         do {
-            for _status_56 in _model._swiftTLADomain_judged_0() {
-                for _trace_58 in _model._swiftTLADomain_judged_1() {
-                    try visit(.judged(status: _status_56, trace: _trace_58))
+            for _status_55 in _model._swiftTLADomain_judged_0() {
+                for _trace_57 in _model._swiftTLADomain_judged_1() {
+                    try visit(.judged(status: _status_55, trace: _trace_57))
                 }
             }
         }
 
         do {
-            for ___binder_4_1_56_0_4_0_1_0_s0_60 in _model._swiftTLADomain_sealed_0() {
-                for ___binder_4_1_56_0_4_0_1_1_s0_61 in _model._swiftTLADomain_sealed_1() {
-                    try visit(.sealed(graph: ___binder_4_1_56_0_4_0_1_0_s0_60, projected: ___binder_4_1_56_0_4_0_1_1_s0_61))
+            for ___binder_4_1_56_0_4_0_1_0_s0_59 in _model._swiftTLADomain_sealed_0() {
+                for ___binder_4_1_56_0_4_0_1_1_s0_60 in _model._swiftTLADomain_sealed_1() {
+                    try visit(.sealed(graph: ___binder_4_1_56_0_4_0_1_0_s0_59, projected: ___binder_4_1_56_0_4_0_1_1_s0_60))
                 }
             }
         }
@@ -1980,34 +1981,34 @@ struct Checker {
             return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_22), SwiftTLA.TLAValue.bool(_moved_24)])
         case .probed:
             return FormalActionCall(name: "probed", arguments: [])
-        case .observedBoundary(failed: let _failed_26, leading: let _leading_28):
-            return FormalActionCall(name: "observedBoundary", arguments: [try Checker._nativeFormalValue17(_failed_26), try Checker._nativeFormalValue17(_leading_28)])
-        case .observedGoals(found: let _found_30):
-            return FormalActionCall(name: "observedGoals", arguments: [try Checker._nativeFormalValue17(_found_30)])
-        case .safety(broken: let _broken_32):
-            return FormalActionCall(name: "safety", arguments: [try Checker._nativeFormalValue19(_broken_32)])
+        case .observedBoundary(failed: let _failed_25, leading: let _leading_27):
+            return FormalActionCall(name: "observedBoundary", arguments: [try Checker._nativeFormalValue19(_failed_25), try Checker._nativeFormalValue17(_leading_27)])
+        case .observedGoals(found: let _found_29):
+            return FormalActionCall(name: "observedGoals", arguments: [try Checker._nativeFormalValue17(_found_29)])
+        case .safety(broken: let _broken_31):
+            return FormalActionCall(name: "safety", arguments: [try Checker._nativeFormalValue20(_broken_31)])
         case .evaluationFailed:
             return FormalActionCall(name: "evaluationFailed", arguments: [])
-        case .checkedStop(stopped: let _stopped_34):
-            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_34)])
+        case .checkedStop(stopped: let _stopped_33):
+            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_33)])
         case .initialsDone:
             return FormalActionCall(name: "initialsDone", arguments: [])
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_36, stoppedWithout: let _stoppedWithout_38):
-            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_36), SwiftTLA.TLAValue.bool(_stoppedWithout_38)])
-        case .stepped(taken: let _taken_40):
-            return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_40)])
-        case .analyze(input: let _input_42, formula: let _formula_43, safetyPrefixes: let _safetyPrefixes_45, fairnessAvailable: let _fairnessAvailable_47):
-            return FormalActionCall(name: "analyze", arguments: [try Checker._nativeFormalValue23(_input_42), try Checker._nativeFormalValue26(_formula_43), SwiftTLA.TLAValue.bool(_safetyPrefixes_45), SwiftTLA.TLAValue.bool(_fairnessAvailable_47)])
-        case .observedLeaf(node: let _node_49):
-            return FormalActionCall(name: "observedLeaf", arguments: [try Checker._nativeFormalValue27(_node_49)])
-        case .observedPrefix(prefix: let _prefix_51):
-            return FormalActionCall(name: "observedPrefix", arguments: [try Checker._nativeFormalValue28(_prefix_51)])
-        case .checkedPrefix(trace: let _trace_53, boundary: let _boundary_54):
-            return FormalActionCall(name: "checkedPrefix", arguments: [try Checker._nativeFormalValue28(_trace_53), SwiftTLA._nativeFormalInt(_boundary_54)])
-        case .judged(status: let _status_56, trace: let _trace_58):
-            return FormalActionCall(name: "judged", arguments: [try Checker._nativeFormalValue29(_status_56), try Checker._nativeFormalValue28(_trace_58)])
-        case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_60, projected: let ___binder_4_1_56_0_4_0_1_1_s0_61):
-            return FormalActionCall(name: "sealed", arguments: [try Checker._nativeFormalValue21(___binder_4_1_56_0_4_0_1_0_s0_60), try Checker._nativeFormalValue20(___binder_4_1_56_0_4_0_1_1_s0_61)])
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_35, stoppedWithout: let _stoppedWithout_37):
+            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_35), SwiftTLA.TLAValue.bool(_stoppedWithout_37)])
+        case .stepped(taken: let _taken_39):
+            return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_39)])
+        case .analyze(input: let _input_41, formula: let _formula_42, safetyPrefixes: let _safetyPrefixes_44, fairnessAvailable: let _fairnessAvailable_46):
+            return FormalActionCall(name: "analyze", arguments: [try Checker._nativeFormalValue23(_input_41), try Checker._nativeFormalValue26(_formula_42), SwiftTLA.TLAValue.bool(_safetyPrefixes_44), SwiftTLA.TLAValue.bool(_fairnessAvailable_46)])
+        case .observedLeaf(node: let _node_48):
+            return FormalActionCall(name: "observedLeaf", arguments: [try Checker._nativeFormalValue27(_node_48)])
+        case .observedPrefix(prefix: let _prefix_50):
+            return FormalActionCall(name: "observedPrefix", arguments: [try Checker._nativeFormalValue28(_prefix_50)])
+        case .checkedPrefix(trace: let _trace_52, boundary: let _boundary_53):
+            return FormalActionCall(name: "checkedPrefix", arguments: [try Checker._nativeFormalValue28(_trace_52), SwiftTLA._nativeFormalInt(_boundary_53)])
+        case .judged(status: let _status_55, trace: let _trace_57):
+            return FormalActionCall(name: "judged", arguments: [try Checker._nativeFormalValue29(_status_55), try Checker._nativeFormalValue28(_trace_57)])
+        case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_59, projected: let ___binder_4_1_56_0_4_0_1_1_s0_60):
+            return FormalActionCall(name: "sealed", arguments: [try Checker._nativeFormalValue21(___binder_4_1_56_0_4_0_1_0_s0_59), try Checker._nativeFormalValue19(___binder_4_1_56_0_4_0_1_1_s0_60)])
         }
     }
 
@@ -2212,7 +2213,7 @@ struct Checker {
         try out.sequence(value, Checker._nativeFormalVisit0)
     }
 
-    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["visit", "source", "leading"])
+    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["visit", "source", "leaf", "leading"])
 
     private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
         try out.integer(value)
@@ -2226,6 +2227,8 @@ struct Checker {
             case 1:
                 try Checker._nativeFormalVisit3(value.`source`, &child)
             case 2:
+                try Checker._nativeFormalVisit3(value.`leaf`, &child)
+            case 3:
                 try Checker._nativeFormalVisit0(value.`leading`, &child)
             default:
                 throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
@@ -2312,18 +2315,18 @@ struct Checker {
         return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue16(value.`members`))]))
     }
 
-    private static func _nativeFormalValue19(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue16(value.`members`))]))
-    }
-
-    private static func _nativeFormalValue20(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue19(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             })
     }
 
+    private static func _nativeFormalValue20(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue16(value.`members`))]))
+    }
+
     private static func _nativeFormalValue21(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try Checker._nativeFormalValue20(value.`offsets`)), .init("targets", try Checker._nativeFormalValue20(value.`targets`)), .init("initial", try Checker._nativeFormalValue20(value.`initial`))]))
+        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try Checker._nativeFormalValue19(value.`offsets`)), .init("targets", try Checker._nativeFormalValue19(value.`targets`)), .init("initial", try Checker._nativeFormalValue19(value.`initial`))]))
     }
 
     private static func _nativeFormalValue22(_ value: Fairness) throws -> SwiftTLA.TLAValue {
@@ -2331,7 +2334,7 @@ struct Checker {
     }
 
     private static func _nativeFormalValue23(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try Checker._nativeFormalValue21(value.`graph`)), .init("fairness", try Checker._nativeFormalValue22(value.`fairness`)), .init("stateRanks", try Checker._nativeFormalValue20(value.`stateRanks`)), .init("actionRanks", try Checker._nativeFormalValue20(value.`actionRanks`))]))
+        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try Checker._nativeFormalValue21(value.`graph`)), .init("fairness", try Checker._nativeFormalValue22(value.`fairness`)), .init("stateRanks", try Checker._nativeFormalValue19(value.`stateRanks`)), .init("actionRanks", try Checker._nativeFormalValue19(value.`actionRanks`))]))
     }
 
     private static func _nativeFormalValue24(_ value: TemporalKind) throws -> SwiftTLA.TLAValue {
@@ -2380,7 +2383,7 @@ struct Checker {
     }
 
     private static func _nativeFormalValue28(_ value: Trace) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Checker._nativeFormalValue20(value.`path`)), .init("loop", try Checker._nativeFormalValue20(value.`loop`)), .init("edges", try Checker._nativeFormalValue20(value.`edges`))]))
+        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Checker._nativeFormalValue19(value.`path`)), .init("loop", try Checker._nativeFormalValue19(value.`loop`)), .init("edges", try Checker._nativeFormalValue19(value.`edges`))]))
     }
 
     private static func _nativeFormalValue29(_ value: TemporalStatus) throws -> SwiftTLA.TLAValue {
@@ -2464,7 +2467,7 @@ struct Checker {
         if _explore._swiftTLAOutputs._said.count == 1 {
             let _output = _explore._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: _explore._swiftTLAOutputs, from: "explore",
-        handler: "explored", location: .init(file: "Checker.swift", line: 285, column: 5, endLine: 307, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "explored", location: .init(file: "Checker.swift", line: 286, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2477,7 +2480,7 @@ struct Checker {
         _explore._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: _explore._swiftTLAOutputs, from: "explore",
-        handler: "explored", location: .init(file: "Checker.swift", line: 285, column: 5, endLine: 307, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "explored", location: .init(file: "Checker.swift", line: 286, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2503,7 +2506,7 @@ struct Checker {
         if _paths._swiftTLAOutputs._said.count == 1 {
             let _output = _paths._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
-        handler: "found", location: .init(file: "Checker.swift", line: 429, column: 5, endLine: 436, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "found", location: .init(file: "Checker.swift", line: 430, column: 5, endLine: 437, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2516,7 +2519,7 @@ struct Checker {
         _paths._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
-        handler: "found", location: .init(file: "Checker.swift", line: 429, column: 5, endLine: 436, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "found", location: .init(file: "Checker.swift", line: 430, column: 5, endLine: 437, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2542,7 +2545,7 @@ struct Checker {
         if _replay._swiftTLAOutputs._said.count == 1 {
             let _output = _replay._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: _replay._swiftTLAOutputs, from: "replay",
-        handler: "replayed", location: .init(file: "Checker.swift", line: 438, column: 5, endLine: 458, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "replayed", location: .init(file: "Checker.swift", line: 439, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2555,7 +2558,7 @@ struct Checker {
         _replay._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: _replay._swiftTLAOutputs, from: "replay",
-        handler: "replayed", location: .init(file: "Checker.swift", line: 438, column: 5, endLine: 458, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "replayed", location: .init(file: "Checker.swift", line: 439, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2581,7 +2584,7 @@ struct Checker {
         if _judge._swiftTLAOutputs._said.count == 1 {
             let _output = _judge._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
-        handler: "analyzed", location: .init(file: "Checker.swift", line: 221, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "analyzed", location: .init(file: "Checker.swift", line: 222, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`analyzed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2594,7 +2597,7 @@ struct Checker {
         _judge._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
-        handler: "analyzed", location: .init(file: "Checker.swift", line: 221, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "analyzed", location: .init(file: "Checker.swift", line: 222, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`analyzed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2899,7 +2902,7 @@ struct Checker {
         public static var probed: Self {
             ._input(.probed)
         }
-        public static func observedBoundary(failed _a0: GoalSet, leading _a1: GoalSet) -> Self {
+        public static func observedBoundary(failed _a0: [SwiftTLA.TLAValue.IntegerLiteralType], leading _a1: GoalSet) -> Self {
             ._input(.observedBoundary(failed: _a0, leading: _a1))
         }
         public static func observedGoals(found _a0: GoalSet) -> Self {
@@ -3703,12 +3706,12 @@ struct Checker {
         ([false, true]).contains(_swiftTLAValue)
     }
 
-    private func _swiftTLADomain_observedBoundary_0() -> [GoalSet] {
-        SwiftTLA._authoredDomain([GoalSet(members: [false]), GoalSet(members: [true])])
+    private func _swiftTLADomain_observedBoundary_0() -> [[Int]] {
+        SwiftTLA._authoredDomain(Set<[Int]>([[0], [1]]))
     }
 
-    private func _swiftTLADomain_observedBoundary_0(contains _swiftTLAValue: GoalSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
+    private func _swiftTLADomain_observedBoundary_0(contains _swiftTLAValue: [Int]) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        (Set<[Int]>([[0], [1]])).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_observedBoundary_1() -> [GoalSet] {
@@ -3879,16 +3882,16 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("f1fe5b0e33a6981d06a25254cb51b4d45a155b52d0bf30cb4c1fa6284be08982", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("da98564566cf88bdacb5dd0490b5fc10a5ae14873f4597bec3943e790b31ed48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "c595a51b53073c89")
+        ("Checker", "2d95d61f1b4c31ff")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "Checker", digest: "c595a51b53073c89",
+        .init(name: "Checker", digest: "2d95d61f1b4c31ff",
               symmetry: .init(enums: [.init(cases: [.string("admitting"), .string("expanding"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("running"), .string("exhausted"), .string("violation"), .string("reachability"), .string("evaluationFailure"), .string("stateLimit"), .string("noInitialStates")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("boundary"), .string("identity"), .string("probing"), .string("admission"), .string("claims"), .string("move")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("none"), .string("skip"), .string("retain"), .string("admit"), .string("violation"), .string("goal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("admitting"), .string("expanding"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("starting"), .string("searching"), .string("writing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("start"), .string("take"), .string("scan"), .string("write"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("takeRequest"), .string("startWalk"), .string("walk"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("judgeNext"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("start"), .string("take"), .string("scan"), .string("startCycle"), .string("extendCycle"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("distance"), .string("layer"), .string("group"), .string("row"), .string("root"), .string("cycle"), .string("prefix"), .string("first"), .string("second")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("advance"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("enter"), .string("returning"), .string("skipping"), .string("reading"), .string("reachable"), .string("population"), .string("triggerRegion"), .string("readTrigger"), .string("afterTrigger"), .string("restricted"), .string("filtering"), .string("searching"), .string("nextMove"), .string("path"), .string("suffix"), .string("safetyLayer")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("always"), .string("eventually"), .string("alwaysEventually"), .string("eventuallyAlways"), .string("leadsTo"), .string("eventuallyIfEver"), .string("all"), .string("conditional"), .string("collected"), .string("fairBehavior"), .string("weakPromise"), .string("strongPromise")], fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], claims: ["confirmationMatchesGraph": [], "explore.arrival.admitsOnlyNewIncludedStates": [], "explore.arrival.probesOnlyRedirects": [], "explore.arrival.retainsOnlyKnownStates": [], "explore.arrival.review.beginsWithoutAnswers": [], "explore.arrival.review.inspection.noEarlyFailure": [], "explore.arrival.review.inspection.probeWasRequested": [], "explore.arrival.review.inspection.requiredProbeRan": [], "explore.arrival.reviewsOnlyInClaims": [], "explore.endsWithTheExploration": [], "explore.exploration.admissionHasNoActiveLayer": [], "explore.exploration.completedSearchHasFinishedLayer": [], "explore.exploration.doneHasOutcome": [], "explore.exploration.everyLayerIsNonempty": [], "explore.exploration.exhaustedMeansNothingPending": [], "explore.exploration.failureClosesTheSearch": [], "explore.exploration.heldViolationStaysInItsLevel": [], "explore.exploration.initialAbsenceHasNoAdmissions": [], "explore.exploration.ordered": [], "explore.exploration.startedLayerContainsASource": [], "explore.exploration.stateLimitRequiresFullBudget": [], "explore.exploration.terminates": [], "explore.exploration.visitingOnlyWhileExpanding": [], "explore.reviewsOnlyArrivals": [], "explore.streamsWithoutEdges": [], "judge.lassos.answers": [], "judge.lassos.cycles.completionsMatchFairnessDefinition": [], "judge.lassos.cycles.configurationsAreNumberedOnce": [], "judge.lassos.cycles.configurationsDescribeTheirWalks": [], "judge.lassos.cycles.configurationsFollowTheirEdge": [], "judge.lassos.cycles.expandedEdgesAreAccountedFor": [], "judge.lassos.cycles.finishedCycleIsAFairClosedWalk": [], "judge.lassos.cycles.finishedCycleIsFairByDefinition": [], "judge.lassos.cycles.finishedCycleIsTheKeptCompletion": [], "judge.lassos.cycles.foundExpandedTheWinningLevel": [], "judge.lassos.cycles.keptCompletionIsFair": [], "judge.lassos.cycles.keptCompletionIsShortest": [], "judge.lassos.cycles.notFoundMeansNoFairCycle": [], "judge.lassos.cycles.queueCursorsAreValid": [], "judge.lassos.cycles.queueIsInLevelOrder": [], "judge.lassos.cycles.startsWithTheRootConfiguration": [], "judge.lassos.paths.pathFollowsMoves": [], "judge.lassos.witnessCloses": [], "judge.loops.fairGroupsAreFair": [], "judge.loops.finishes": [], "judge.loops.retriesShrink": [], "judge.loops.splitter.answerCoversTheRequest": [], "judge.loops.splitter.groupsAreComponents": [], "judge.loops.splitter.pathIsInDiscoveryOrder": [], "judge.loops.splitter.stackHoldsOpenStates": [], "judge.paths.pathFollowsMoves": [], "judge.readsAnExistingNode": [], "judge.verdictHasEvidence": [], "paths.pathFollowsMoves": [], "receiptBoundToAnArrival": [], "replay.asksOnlyMoves": [], "temporalOrder": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("satisfied"), .string("violated"), .string("unavailable"), .string("vacuous")], fixed: [0, 1, 2, 3], claims: ["confirmationMatchesGraph": [], "explore.arrival.admitsOnlyNewIncludedStates": [], "explore.arrival.probesOnlyRedirects": [], "explore.arrival.retainsOnlyKnownStates": [], "explore.arrival.review.beginsWithoutAnswers": [], "explore.arrival.review.inspection.noEarlyFailure": [], "explore.arrival.review.inspection.probeWasRequested": [], "explore.arrival.review.inspection.requiredProbeRan": [], "explore.arrival.reviewsOnlyInClaims": [], "explore.endsWithTheExploration": [], "explore.exploration.admissionHasNoActiveLayer": [], "explore.exploration.completedSearchHasFinishedLayer": [], "explore.exploration.doneHasOutcome": [], "explore.exploration.everyLayerIsNonempty": [], "explore.exploration.exhaustedMeansNothingPending": [], "explore.exploration.failureClosesTheSearch": [], "explore.exploration.heldViolationStaysInItsLevel": [], "explore.exploration.initialAbsenceHasNoAdmissions": [], "explore.exploration.ordered": [], "explore.exploration.startedLayerContainsASource": [], "explore.exploration.stateLimitRequiresFullBudget": [], "explore.exploration.terminates": [], "explore.exploration.visitingOnlyWhileExpanding": [], "explore.reviewsOnlyArrivals": [], "explore.streamsWithoutEdges": [], "judge.lassos.answers": [], "judge.lassos.cycles.completionsMatchFairnessDefinition": [], "judge.lassos.cycles.configurationsAreNumberedOnce": [], "judge.lassos.cycles.configurationsDescribeTheirWalks": [], "judge.lassos.cycles.configurationsFollowTheirEdge": [], "judge.lassos.cycles.expandedEdgesAreAccountedFor": [], "judge.lassos.cycles.finishedCycleIsAFairClosedWalk": [], "judge.lassos.cycles.finishedCycleIsFairByDefinition": [], "judge.lassos.cycles.finishedCycleIsTheKeptCompletion": [], "judge.lassos.cycles.foundExpandedTheWinningLevel": [], "judge.lassos.cycles.keptCompletionIsFair": [], "judge.lassos.cycles.keptCompletionIsShortest": [], "judge.lassos.cycles.notFoundMeansNoFairCycle": [], "judge.lassos.cycles.queueCursorsAreValid": [], "judge.lassos.cycles.queueIsInLevelOrder": [], "judge.lassos.cycles.startsWithTheRootConfiguration": [], "judge.lassos.paths.pathFollowsMoves": [], "judge.lassos.witnessCloses": [], "judge.loops.fairGroupsAreFair": [], "judge.loops.finishes": [], "judge.loops.retriesShrink": [], "judge.loops.splitter.answerCoversTheRequest": [], "judge.loops.splitter.groupsAreComponents": [], "judge.loops.splitter.pathIsInDiscoveryOrder": [], "judge.loops.splitter.stackHoldsOpenStates": [], "judge.paths.pathFollowsMoves": [], "judge.readsAnExistingNode": [], "judge.verdictHasEvidence": [1, 3], "paths.pathFollowsMoves": [], "receiptBoundToAnArrival": [], "replay.asksOnlyMoves": [], "temporalOrder": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("reachability"), .string("invariants"), .string("temporal"), .string("violation"), .string("goal"), .string("keepGoing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "admission", "admit", "admitted", "admitting", "advance", "afterTrigger", "all", "always", "alwaysEventually", "analyze", "answer", "arrive", "boundary", "checkConstraint", "checkedPrefix", "checkedStop", "claims", "collected", "complete", "conditional", "confirm", "confirmed", "constraint", "cycle", "distance", "diverged", "done", "enter", "evaluate", "evaluationFailed", "evaluationFailure", "eventually", "eventuallyAlways", "eventuallyIfEver", "exhausted", "expand", "expanded", "expanding", "explored", "extendCycle", "fair", "fairBehavior", "filtering", "finished", "first", "found", "goal", "group", "identity", "idle", "initialStates", "initialsDone", "invariant", "invariants", "judgeNext", "judge_advance", "judge_lassos_advance", "judge_lassos_cycles_answer", "judge_lassos_cycles_extendCycle", "judge_lassos_cycles_scan", "judge_lassos_cycles_start", "judge_lassos_cycles_startCycle", "judge_lassos_cycles_take", "judge_lassos_paths_scan", "judge_lassos_paths_start", "judge_lassos_paths_take", "judge_lassos_paths_write", "judge_loops_judgeNext", "judge_loops_splitter_answer", "judge_loops_splitter_startWalk", "judge_loops_splitter_takeRequest", "judge_loops_splitter_walk", "judge_paths_scan", "judge_paths_start", "judge_paths_take", "judge_paths_write", "judged", "keepGoing", "layer", "leadsTo", "lookUpIdentity", "move", "nextMove", "noInitialStates", "none", "observedBoundary", "observedGoals", "observedLeaf", "observedPrefix", "path", "paths_scan", "paths_start", "paths_take", "paths_write", "population", "prefix", "probeStop", "probeTemporal", "probed", "probing", "reachability", "reachable", "reached", "readTrigger", "reading", "restricted", "retain", "retained", "retry", "returning", "root", "row", "running", "safety", "safetyLayer", "satisfied", "scan", "scopes", "sealed", "searching", "second", "skip", "skipped", "skipping", "split", "start", "startCycle", "startWalk", "starting", "stateLimit", "stepped", "strongPromise", "suffix", "take", "takeRequest", "temporal", "trigger", "triggerRegion", "unavailable", "unfair", "unreachable", "vacuous", "violated", "violation", "walk", "weakPromise", "write", "writing"]))
     }
 }
