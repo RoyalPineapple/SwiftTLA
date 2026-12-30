@@ -468,9 +468,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var rest = number - wires.count
         if rest <= Spec._ownerTurnCount {
-            try Spec.visitOwnerTurns(_systemModelForStep(), at: rest, for: selected) { turn, action in
+            let model = try _systemModelForStep()
+            try Spec.visitOwnerTurns(model, at: rest, for: selected) { turn, action in
                 guard try room(), try admits(demand: Spec._sends(action), on: wires, from: models) else {
-                    if try !visit(.capacityRejected(action)) { throw EndOfRow.stop }
+                    guard let owner = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+                    if owner._turnIsCurrent(turn), try !visit(.capacityRejected(action)) { throw EndOfRow.stop }
                     return
                 }
                 try evaluating(action) {

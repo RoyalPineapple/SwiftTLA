@@ -59,33 +59,56 @@ struct OwnedFamilySiteTests {
         let site = try #require(row.first { $0.action == left }?.inside)
         #expect(row.filter { $0.inside == site }.map(\.action) == [left, right])
 
-        func blocked(_ selected: Owner.Action?, checks: Int, stop: Bool = false) throws -> [Owner.Action] {
-            var rejected: [Owner.Action] = []
-            var admissions = 0
-            try owner._visitSystemInside(site, for: selected, services: nil, room: {
-                admissions += 1
-                return false
-            }) { event in
-                guard case .capacityRejected(let action) = event else {
-                    Issue.record("A blocked family turn must not enter the worker")
-                    return false
-                }
-                rejected.append(action)
-                return !stop
-            }
-            #expect(admissions == checks)
-            return rejected
-        }
-        #expect(try blocked(nil, checks: 2) == [left, right])
-        #expect(try blocked(nil, checks: 1, stop: true) == [left])
-        #expect(try blocked(right, checks: 1) == [right])
-        #expect(try blocked(._inside_workers(MemberID(number: 1), .record(process: true)), checks: 0).isEmpty)
+        #expect(try blocked(owner, at: site, checks: 2) == [left, right])
+        #expect(try blocked(owner, at: site, checks: 1, stop: true) == [left])
+        #expect(try blocked(owner, at: site, for: right, checks: 1) == [right])
+        #expect(try blocked(owner, at: site, for: ._inside_workers(MemberID(number: 1), .record(process: true)), checks: 0).isEmpty)
         try owner.step(left)
         try owner.step(.resume(id: id))
         try owner.step(.deliver_self__send_workers(id))
-        #expect(try blocked(nil, checks: 2) == [right])
+        #expect(try blocked(owner, at: site, checks: 2) == [right])
         try owner.step(right)
         #expect(try owner._liveState.$workers[id]?.member.order == [false, true])
+    }
+
+    private func blocked<S: SystemSpecification>(
+        _ owner: SystemMachine<S>, at site: Int, for selected: S.Action? = nil, checks: Int, stop: Bool = false
+    ) throws -> [S.Action] {
+        var rejected: [S.Action] = []
+        var admissions = 0
+        try owner._visitSystemInside(site, for: selected, services: nil, room: {
+            admissions += 1
+            return false
+        }) { event in
+            guard case .capacityRejected(let action) = event else {
+                Issue.record("A blocked family turn must not enter the worker")
+                return false
+            }
+            rejected.append(action)
+            return !stop
+        }
+        #expect(admissions == checks)
+        return rejected
+    }
+
+    @Test("An owner with a linked member reports only bindings still at the blocked site")
+    func blockedOwnerBindings() throws {
+        typealias Owner = LinkedFamilyOwner.Interleaving
+        let start = try Owner.makeMachine()
+        let left = Owner.Action._inside_self(.record(process: false))
+        let right = Owner.Action._inside_self(.record(process: true))
+        let row = try start.steps()
+        let site = try #require(row.first { $0.action == left }?.inside)
+        #expect(try blocked(start, at: site, checks: 2) == [left, right])
+        for (finished, pending) in [(left, right), (right, left)] {
+            var owner = start
+            try owner.step(finished)
+            #expect(try blocked(owner, at: site, checks: 2) == [pending])
+            #expect(try blocked(owner, at: site, for: finished, checks: 1).isEmpty)
+            #expect(try blocked(owner, at: site, for: pending, checks: 1) == [pending])
+            // The remaining binding is current, but the authored order guard refuses it.
+            #expect(try owner.successors().isEmpty)
+        }
     }
 
     private struct State: Equatable {
@@ -164,9 +187,13 @@ struct OwnedFamilySiteTests {
         for first in [false, true] {
             var remaining = start
             try remaining.step(record(first))
+            #expect(try self.blocked(remaining, at: 1, checks: 2) == [record(!first)])
+            #expect(try self.blocked(remaining, at: 1, for: record(first), checks: 1).isEmpty)
             let rest = try remaining.successors()
             #expect(rest.map(\.action) == [input, record(!first), finish])
             try remaining.sendTakingOnlyOutcome(input)
+            #expect(try self.blocked(remaining, at: 1, checks: 2).isEmpty)
+            #expect(try self.blocked(remaining, at: 2, checks: 1).isEmpty)
             #expect(try read(remaining._liveState) == State([first, !first], true, true))
         }
 

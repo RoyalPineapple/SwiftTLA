@@ -791,6 +791,7 @@ private struct CountedTree: _LinkedComposable {
     var _linkedFormal: TLAValue { tree._linkedFormal }
     var _finished: Bool { tree._finished }
     static func _ownedAction(_ turn: _Turn) -> Int? { turn.number }
+    func _turnIsCurrent(_ turn: _OwnedTurn) -> Bool { tree._turnIsCurrent(turn) }
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try tree._turns(visit) }
     mutating func _observeOwned(_ enabled: _OwnedReadiness) { tree._observeOwned(enabled) }
     mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?) throws -> Bool {

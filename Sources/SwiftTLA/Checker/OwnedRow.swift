@@ -369,7 +369,10 @@ extension SystemMachine {
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 if let replay, !qualified && replay.expectedSite != site.number { return }
-                guard try room() else { return try yield(.capacityRejected(action)) }
+                guard try room() else {
+                    if root._turnIsCurrent(site) { try yield(.capacityRejected(action)) }
+                    return
+                }
                 try outcomes(root, action, turn: site) {
                     try $0._take(turn, includeStutters: true)
                 }

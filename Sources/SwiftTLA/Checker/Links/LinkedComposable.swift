@@ -12,6 +12,9 @@ public protocol _LinkedComposable: _LinkedModel, _HeldFields {
     associatedtype _Action
     /// The public action of a process turn, when it belongs to a pure owned tree.
     static func _ownedAction(_ turn: _Turn) -> _Action?
+    /// A blocked turn reports capacity only at its current process position.
+    /// This does not evaluate the step, its guards or its choices.
+    func _turnIsCurrent(_ turn: _OwnedTurn) -> Bool
     mutating func _observeOwned(_ enabled: _OwnedReadiness)
     /// The ordered observation that leaves the root on this turn.
     static func _ownedObservation(_ output: _Said) -> TransitionEffectObservation?
