@@ -300,17 +300,26 @@ extension ModelExpansion {
             return lexical + access + checkingMembers(of: model, header: header, checked: nil,
                 target: links.target != nil, binding: receipt)
         }
+        // The generator expands the surface first. Keep that order when the compiler
+        // requests all members together, including the authored attempt overloads.
+        var surface: [DeclSyntax] = []
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system, links: links,
-            separateSurface: separateSurface, receipt: receipt, in: context)
-        guard !members.isEmpty else { return [] }
-        if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
+            separateSurface: { surface = $0 }, receipt: receipt, in: context)
+        guard !members.isEmpty || !surface.isEmpty else { return [] }
+        if let model = original.as(StructDeclSyntax.self),
+           let token = InvariantQueryCollision.first(in: model, generated: surface + members) {
             let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
             host.diagnose(Diagnostic(node: Syntax(token), message: ModelDiagnostic("invariant-query-collision", message: message)))
             return []
         }
-        guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return lexical + members + checkingMembers(of: model, header: header, checked: checked?.model,
-                                     target: links.target != nil, binding: receipt)
+        separateSurface?(surface)
+        var result = separateSurface == nil ? surface : []
+        guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return result + members }
+        result += lexical
+        result += members
+        result += checkingMembers(of: model, header: header, checked: checked?.model,
+                                  target: links.target != nil, binding: receipt)
+        return result
     }
 
     /// A payload without a checking receipt still has a Swift input signature.
