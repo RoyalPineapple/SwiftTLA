@@ -80,14 +80,13 @@ struct SpecializedDeliveryPortTests {
                     }
                     try compare(exported.tla, variant: "")
                     if code == 3 && stock == 2 {
-                        // Change the Swift operation and re-export it. The independent contract is unchanged.
-                        let (variant, original, replacement) = ticketMutations[capacity - 1]
-                        let changed = holder.source.replacingOccurrences(of: original, with: replacement)
-                        try #require(changed != holder.source)
-                        let broken = Gate.check(sources: [client], libraries: ["RelayKit": [(holder.file, changed)]])
+                        let subject = TicketSubject.controls[capacity - 1]
+                        let control = try subject.holder()
+                        try #require(control.source != holder.source)
+                        let broken = Gate.check(sources: [client], libraries: ["RelayKit": [control]])
                         try #require(broken.diagnostics.isEmpty, "\(broken.diagnostics)")
                         let wrong = try #require(broken.models.first { $0.name.swift == name })
-                        try compare(wrong.exported().tla, variant: "-" + variant)
+                        try compare(wrong.exported().tla, variant: "-" + subject.rawValue)
                     }
                     print("Ticket \(id): \(delivered) deliveries, \(6 - delivered) disabled")
                 }

@@ -266,7 +266,7 @@ private func verifyEdges<S: SystemSpecification, M: SwiftTLA.Model>(
     return accepted
 }
 
-private func requireSubmission(_ step: SwiftTLATesting.CheckReport.Step, amount: Int, ticket: Int?) throws {
+func requireSubmission(_ step: SwiftTLATesting.CheckReport.Step, amount: Int, ticket: Int?) throws {
     let move = try #require(step.turn?.events.moves.first)
     let address = ticket.map { String($0) } ?? "nil"
     #expect(move.kind == .parent)
@@ -275,7 +275,7 @@ private func requireSubmission(_ step: SwiftTLATesting.CheckReport.Step, amount:
     #expect(step.arguments == ["amount": String(amount), "ticket": address])
 }
 
-private func requireDelivery(_ step: SwiftTLATesting.CheckReport.Step, amount: Int) throws {
+func requireDelivery(_ step: SwiftTLATesting.CheckReport.Step, amount: Int) throws {
     let moves = try #require(step.turn?.events.moves)
     try #require(moves.count == 2)
     #expect(moves.map(\.kind) == [.member, .handler])
