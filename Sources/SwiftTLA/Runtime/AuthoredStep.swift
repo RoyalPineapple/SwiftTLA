@@ -200,6 +200,7 @@ final class _AuthoredAssertions: Sendable {
     }
 
     struct AssertionPlace: Sendable {
+        let owner: ObjectIdentifier?
         let file: String
         let line: UInt
         let column: UInt
@@ -238,14 +239,14 @@ extension _AuthoredStepAssertions {
     @_transparent
     public func assert(_ condition: @autoclosure () -> Bool, _ message: @autoclosure () -> String = String(),
                        file: StaticString = #fileID, line: UInt = #line, column: UInt = #column) {
-        if !condition() { _authoredAssertionFailed(message(), file: file, line: line, column: column) }
+        if !condition() { _authoredAssertionFailed(message(), owner: Self.self, file: file, line: line, column: column) }
     }
 
     /// `assert` in a static method of a model, as in an instance method.
     @_transparent
     public static func assert(_ condition: @autoclosure () -> Bool, _ message: @autoclosure () -> String = String(),
                               file: StaticString = #fileID, line: UInt = #line, column: UInt = #column) {
-        if !condition() { _authoredAssertionFailed(message(), file: file, line: line, column: column) }
+        if !condition() { _authoredAssertionFailed(message(), owner: Self.self, file: file, line: line, column: column) }
     }
 }
 
@@ -255,11 +256,11 @@ extension _AuthoredStepAssertions {
 /// failure of the step at its line. Outside the checker's steps, as in an app, it stops the program at the author's line.
 @_documentation(visibility: internal)
 @inline(never)
-public func _authoredAssertionFailed(_ message: String, file: StaticString, line: UInt, column: UInt) {
+public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, file: StaticString, line: UInt, column: UInt) {
     let text = message.isEmpty ? "" : ": " + message
     guard let log = _AuthoredAssertions.current else { preconditionFailure("assert failed\(text)", file: file, line: line) }
     let known = log.knows(file: "\(file)", line: line, column: column)
-    log.record(.init(file: "\(file)", line: line, column: column, message: message, known: known))
+    log.record(.init(owner: owner.map(ObjectIdentifier.init), file: "\(file)", line: line, column: column, message: message, known: known))
     let place = "\(file):\(line):\(column)"
     if _AuthoredAssertions.written.withLock({ $0.insert(place).inserted }) {
         FileHandle.standardError.write(Data("SwiftTLA: assert failed at \(place)\(text); this way through the step has no successor.\n".utf8))
@@ -284,15 +285,15 @@ func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredC
 
 /// An owned turn nested inside a linked member still belongs to the calling
 /// operation. Only checked turns record their first failed assertion.
-func _firstFailedAssert<Result>(resuming cursor: _AuthoredCursor?,
-                                _ body: () throws -> Result) rethrows -> (Result, NativeMachineEvaluationError?) {
+func _firstFailedAssert(resuming cursor: _AuthoredCursor?,
+                        _ body: () throws -> Bool) throws -> (Bool, _AuthoredAssertions.AssertionPlace?) {
     guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(), nil) }
     do {
         let result = try _AuthoredAssertions.$current.withValue(log) { try body() }
-        return (result, log.take().first?.failure)
+        return (result, log.take().first)
     } catch {
         // The failed assertion preceded this error. Keep its original site.
-        if let first = log.take().first { throw first.failure }
+        if let first = log.take().first { return (false, first) }
         throw error
     }
 }

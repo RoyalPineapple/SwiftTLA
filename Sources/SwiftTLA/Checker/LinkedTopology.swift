@@ -251,7 +251,7 @@ extension SystemMachine: LinkedProvider {
                 }
                 guard try member.holdsConstraints(state) else { throw LinkedPlanError.unsupported }
                 return LinkedObservation(refused: [],
-                    failed: Set(try member.violated(state, selected, 1).compactMap { member.claims.properties.firstIndex(of: $0) }),
+                    failed: Set(try member.violated(state, selected, 1, index).compactMap { member.claims.properties.firstIndex(of: $0) }),
                     reached: Set(try member.reached(state, selected).compactMap { member.claims.properties.firstIndex(of: $0) }),
                     idle: try member.idle(state), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
                     queues: (state.base?.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])

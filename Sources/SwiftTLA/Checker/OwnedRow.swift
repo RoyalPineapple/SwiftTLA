@@ -17,6 +17,8 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
     fileprivate struct Prefix: Sendable {
         var attempts = 0
         var successes: [Success?] = []
+        var failures: [_AuthoredAssertions.AssertionPlace] = []
+        var continuation: ChoiceScript.Run?
         var exhausted = false
     }
 
@@ -103,7 +105,8 @@ extension SystemMachine {
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
-        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
+        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], assertion: OwnedAssertion? = nil,
+        enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
         reception: (Int, Front) -> Void = { _, _ in }, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
         _ receive: (MachineOutcome<Self>) throws -> Bool
@@ -174,10 +177,17 @@ extension SystemMachine {
                 try ChoicePicker.$current.withValue(ChoicePicker.never) {
                     var prefix = Reuse.Prefix()
                     if let shared, let key {
-                        if enabled != nil, let answer = shared.sites.withLock({ entries -> Bool? in
+                        if enabled != nil, let answer = try shared.sites.withLock({ entries -> Bool? in
                             switch entries[key] {
                             case .consumed(let result): return result
-                            case .pending(let prior) where prior.exhausted || !exhaustive: return !prior.successes.isEmpty
+                            case .pending(let prior):
+                                if let assertion, prior.failures.contains(where: assertion.matches) {
+                                    throw OwnedAssertion.Finding.failed
+                                }
+                                if prior.exhausted || (!exhaustive && !prior.successes.isEmpty) {
+                                    return !prior.successes.isEmpty
+                                }
+                                return nil
                             default: return nil
                             }
                         }) {
@@ -191,12 +201,10 @@ extension SystemMachine {
                             return prior
                         }
                     }
+                    let continuation = prefix.continuation
+                    prefix.continuation = nil
                     if enabled != nil {
-                        if let last = prefix.successes.last, let witness = last {
-                            try observe()
-                            ready = true
-                            script.run.withLock { $0 = witness.run }
-                        }
+                        ready = !prefix.successes.isEmpty
                     } else if prefix.attempts > 0 {
                         // Only the demanded prefix is retained. Release each
                         // successful candidate as its ordered slot is consumed.
@@ -225,10 +233,11 @@ extension SystemMachine {
                         }
                         prefix = .init()
                     }
-                    // Restore the successful run for the receipt first. Only
-                    // carry into the next arm when the consumer asks to resume.
+                    // A suspended assertion can end on a rejected arm, after
+                    // the last published success or before the very first one.
+                    if let continuation { script.run.withLock { $0 = continuation } }
                     let collecting = shared != nil && enabled != nil && key != nil
-                    if !ready || script.advance() {
+                    if continuation == nil || script.advance() {
                         repeat {
                             try attempt()
                             if collecting { prefix.attempts += 1 }
@@ -259,7 +268,18 @@ extension SystemMachine {
                                         return try operation(&next)
                                     }
                                 }
-                                if let failure { throw failure }
+                                if let failure {
+                                    guard let assertion, failure.owner == assertion.owner, let shared, let key else {
+                                        throw failure.failure
+                                    }
+                                    prefix.failures.append(failure)
+                                    if assertion.matches(failure) {
+                                        prefix.continuation = script.run.withLock { $0 }
+                                        shared.save(prefix, at: key)
+                                        throw OwnedAssertion.Finding.failed
+                                    }
+                                    continue
+                                }
                                 if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
                                 took = accepted
                             } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
@@ -275,7 +295,10 @@ extension SystemMachine {
                                     prefix.successes.append(.init(attempt: prefix.attempts, value: next, reply: reply, run: run, taken: handlers))
                                 }
                                 if !exhaustive {
-                                    if let shared, let key { shared.save(prefix, at: key) }
+                                    if let shared, let key {
+                                        prefix.continuation = script.run.withLock { $0 }
+                                        shared.save(prefix, at: key)
+                                    }
                                     try observe()
                                     return
                                 }
@@ -363,7 +386,7 @@ extension SystemMachine {
                 guard let action = Root._ownedAction(turn) as? Action else {
                     throw SystemMachineError.memberMismatch
                 }
-                guard inside == nil || inside == site.number else { return }
+                guard inside == nil || inside == site.number, assertion?.selects(site) != false else { return }
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 if let replay, !qualified && replay.expectedSite != site.number { return }

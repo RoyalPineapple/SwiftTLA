@@ -7,12 +7,13 @@ struct PendingSource<Machine: StateMachine>: Sendable {
 
     static var readsBindings: Bool { LeafSource<Machine>.required || Machine.self is any CollectingOwner.Type }
 
-    init(_ machine: Machine, order: PendingOrder = .declared, observingIdle: Bool = false) {
+    init(_ machine: Machine, order: PendingOrder = .declared, observingIdle: Bool = false,
+         enclosing: OwnedProcess<Machine.Action>? = nil) {
         self.machine = machine
-        if let owner = machine as? any CollectingOwner {
-            binding = owner.enablednessBinding(order: order, observingIdle: observingIdle)
+        if let owner = machine as? any CollectingOwner<Machine.Action> {
+            binding = owner.enablednessBinding(order: order, observingIdle: observingIdle, enclosing: enclosing)
         } else if LeafSource<Machine>.required {
-            binding = .owned(LeafSource(machine: machine, order: order))
+            binding = .owned(LeafSource(machine: machine, order: order, enclosing: enclosing))
         } else {
             binding = nil
         }
@@ -61,8 +62,8 @@ fileprivate protocol PendingMember: Sendable {
 
 extension PendingSource: PendingMember {}
 
-private protocol CollectingOwner {
-    func enablednessBinding(order: PendingOrder, observingIdle: Bool) -> _AuthoredEnabledness.Binding?
+private protocol CollectingOwner<Action>: StateMachine {
+    func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?) -> _AuthoredEnabledness.Binding?
 }
 
 protocol CollectedEnabledness: Sendable {
@@ -305,13 +306,13 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 }
 
 extension SystemMachine: CollectingOwner {
-    fileprivate func enablednessBinding(order: PendingOrder, observingIdle: Bool) -> _AuthoredEnabledness.Binding? {
+    fileprivate func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?) -> _AuthoredEnabledness.Binding? {
         guard snapshot.owned != nil else {
             let source = LinkedSource(machine: self, order: order)
             if observingIdle { source.requestIdle() }
             return .owned(source)
         }
-        return .owned(OwnedSource(machine: self, order: order, observingIdle: observingIdle))
+        return .owned(OwnedSource(machine: self, order: order, observingIdle: observingIdle, enclosing: enclosing))
     }
 
     /// An authored guard uses its actual entry value. A standalone call

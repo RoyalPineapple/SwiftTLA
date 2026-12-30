@@ -440,7 +440,7 @@ extension SystemMachine {
         let models = snapshot.models
         let parts = models.members
         for (index, member) in Spec.members.enumerated() {
-            violated += try member.violated(parts[index], checking, level)
+            violated += try member.violated(parts[index], checking, level, index)
         }
         if !models.queues.isEmpty {
             let plan = shape(for: parts)
@@ -852,7 +852,7 @@ extension SystemMachine: SystemMemberMachine {
                                    services: ServiceCalls?, room: () throws -> Bool,
                                    _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         try visitBindings(row, selected: selected, room: room, inside: number, inputs: false, resuming: cursor,
-                          qualified: true, services: services, visit)
+                          qualified: true, reuse: cursor == nil && services == nil ? collectedTurns : nil, services: services, visit)
     }
 
     func visitSite(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor? = nil,

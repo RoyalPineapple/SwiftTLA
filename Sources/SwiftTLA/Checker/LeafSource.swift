@@ -28,6 +28,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     let machine: Machine
     let order: PendingOrder
     var retaining = true
+    var enclosing: OwnedProcess<Machine.Action>?
     let bindings = Locked<[Machine.Action: Demand]>([:])
 
     static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._needsPendingSource == true }
@@ -43,7 +44,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             }
             switch question {
             case .enabled where previous.enabled: return .answer(true)
-            case .failed where previous.consumed: throw ExplorationError.configurationMismatch
+            case .failed where previous.consumed && order != .member: throw ExplorationError.configurationMismatch
             case .failed where previous.failures.contains(where: question.matches): return .answer(true)
             default: break
             }
@@ -194,6 +195,9 @@ public struct _AuthoredCursor: Sendable {
         _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
     ) throws -> Bool {
         guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
+        if let enclosing = source.enclosing {
+            return try !enclosing.failed(action, OwnedAssertion(owner: ObjectIdentifier(Machine.self), site: site))
+        }
         return try !source.answer(.failed(site), for: action) { cursor, accept in
             try withoutActuallyEscaping(accept) { try produce(action, cursor, $0) }
         }
@@ -229,12 +233,12 @@ public struct _AuthoredCursor: Sendable {
     ) throws {
         try withoutActuallyEscaping(visit) { visit in
             if let cursor { return try produce(cursor, visit) }
-            guard let source = LeafSource.collecting(machine), !selected || source.order == .sampled else {
+            guard let source = LeafSource.collecting(machine), !selected || source.order != .declared else {
                 return try produce(nil, visit)
             }
             let prior = source.bindings.withLock { bindings in
                 let prior = bindings[action]
-                bindings[action] = .init(enabled: prior?.enabled ?? false, consumed: true)
+                bindings[action] = .init(enabled: prior?.enabled ?? false, consumed: true, failures: prior?.failures ?? [])
                 return prior
             }
             var enabled = prior?.enabled ?? false
@@ -245,7 +249,19 @@ public struct _AuthoredCursor: Sendable {
                 }
                 try visit(next, reply)
             }
-            guard let prior else { return try produce(nil, deliver) }
+            // The enclosing network can ask about idle before checking its
+            // members. Preserve rejected arms too, without retaining their states.
+            func remaining(_ script: ChoiceScript?) throws {
+                if source.order == .member {
+                    let inspecting = Self(inspecting: script ?? ChoiceScript()) { first in
+                        source.bindings.withLock { $0[action]?.failures.append(first) }
+                    }
+                    try produce(inspecting, deliver)
+                } else {
+                    try produce(script.map(Self.init(script:)), deliver)
+                }
+            }
+            guard let prior else { return try remaining(nil) }
             guard !prior.consumed else {
                 if enabled { throw ExplorationError.configurationMismatch }
                 return
@@ -257,7 +273,7 @@ public struct _AuthoredCursor: Sendable {
             }
             guard let run = prior.continuation else { return }
             script.run.withLock { $0 = run }
-            if script.advance() { try produce(Self(script: script), deliver) }
+            if script.advance() { try remaining(script) }
         }
     }
 }
