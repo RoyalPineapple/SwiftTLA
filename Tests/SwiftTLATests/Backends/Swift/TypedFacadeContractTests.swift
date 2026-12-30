@@ -43,6 +43,38 @@ struct TypedFacadeContractTests {
     }
   }
 
+  @Test("Native predicates short-circuit and symbolic predicates retain their one-based reads")
+  func nativeAndSymbolicReads() throws {
+    let values = [4, 7]
+    func accepted(_ slot: Int) -> Bool {
+      slot >= 0 && slot < values.count && values[slot] == values[1] && values[slot] != values[0]
+    }
+    #expect(!accepted(-1))
+    #expect(!accepted(values.count))
+
+    let slot = Var<Int>("slot")
+    let read = values[slot + 1]
+    let same = read == Expr(7)
+    let different = read != Expr(4)
+    let predicate = same && different
+    for index in values.indices {
+      #expect(try compiledValue(predicate.raw, values: [("slot", .int(index))]) == .bool(accepted(index)))
+    }
+  }
+
+  @Test("Set comparisons accept equal and distinct formal storage types")
+  func symbolicSetComparisons() throws {
+    let left = Set([4, 7]).expr
+    let right = Set([7, 4]).expr
+    let other = SetExpr<Int>.literal(4)
+    let equal = left == right
+    let unequal = left != right
+    let differentStorage = left != other
+    #expect(try compiledValue(equal.raw) == .bool(true))
+    #expect(try compiledValue(unequal.raw) == .bool(false))
+    #expect(try compiledValue(differentStorage.raw) == .bool(true))
+  }
+
   @Test("Integer-backed identities compare within their declared domain")
   func orderedIdentityPredicates() throws {
     enum Rank: Int, FiniteTLAValueDomain {
