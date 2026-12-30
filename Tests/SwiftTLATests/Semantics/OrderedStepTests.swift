@@ -168,20 +168,18 @@ import SwiftSyntax
         try machine.step(.write)
         let pending = PendingSource(machine)
         let source = try #require(pending.leaf)
-        try pending.collect {
-            #expect(try machine.violatedInvariants(checking: [.__pcal_assert_0], atLevel: 2).isEmpty)
-            #expect(source.bindings.withLock { $0.isEmpty })
-            #expect(try machine.isEnabled(.choose))
-            #expect(try machine.violatedInvariants(checking: [.__pcal_assert_1], atLevel: 2) == [.__pcal_assert_1])
-            var values: [Int] = []
-            try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, { _, _ in
-                Issue.record("Re-executed a completed binding")
-            }, { next, _, choices in
-                values.append(next.value)
-                #expect(choices.recorded() == RecordedChoice(taken: [0], sizes: [2], values: [.int(2)]))
-            })
-            #expect(values == [3])
-        }
+        #expect(try machine.violatedInvariants(checking: [.__pcal_assert_0], atLevel: 2, reading: pending.query).isEmpty)
+        #expect(source.bindings.withLock { $0.isEmpty })
+        #expect(try machine._bindingEnabled(.choose, query: pending.query))
+        #expect(try machine.violatedInvariants(checking: [.__pcal_assert_1], atLevel: 2, reading: pending.query) == [.__pcal_assert_1])
+        var values: [Int] = []
+        try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, { _, _ in
+            Issue.record("Re-executed a completed binding")
+        }, { next, _, choices in
+            values.append(next.value)
+            #expect(choices.recorded() == RecordedChoice(taken: [0], sizes: [2], values: [.int(2)]))
+        })
+        #expect(values == [3])
     }
 
     #if os(macOS) || os(Linux)

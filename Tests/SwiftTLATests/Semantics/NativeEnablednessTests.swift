@@ -230,13 +230,11 @@ extension NativeEnablednessTests {
         let source = PendingSource(machine, order: sampled ? .sampled : .declared)
         var values: [Int] = []
         var receipts: [RecordedChoice] = []
-        try source.collect {
-            #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-            let repeated = try _AuthoredCursor.enabled(on: machine, for: .choose) { _, _ in
-                Issue.record("The admission getter did not leave its first choice on this source")
-            }
-            #expect(repeated)
+        #expect(try machine.violatedInvariants(checking: [.ready], atLevel: 1, reading: source.query).isEmpty)
+        let repeated = try _AuthoredCursor.enabled(on: machine, for: .choose, query: source.query) { _, _ in
+            Issue.record("The admission getter did not leave its first choice on this source")
         }
+        #expect(repeated)
         try source.visit(for: sampled ? .choose : nil) { outcome in
             if case .step(let step) = outcome {
                 values.append(step.successor.value)
@@ -255,24 +253,25 @@ extension NativeEnablednessTests {
         // the producer has started it. The sampled row must keep its prefix.
         let last = try #require(receipts.last)
         let pending = PendingSource(machine, order: .sampled)
-        try pending.collect {
-            try withRecordedChoice(last) { cursor in
-                #expect(try machine.isEnabled(.choose))
-                try machine.visitOutcomes(for: .choose, resuming: cursor) { event in
-                    if case .step(let step) = event {
-                        #expect(step.successor.value == 2)
-                        #expect(step.recordedBinding().choice == last)
-                    }
-                    return true
+        var selected: [Int] = []
+        try withRecordedChoice(last) { cursor in
+            #expect(try machine.isEnabled(.choose))
+            #expect(try machine._bindingEnabled(.choose, query: pending.query))
+            try machine.visitOutcomes(for: .choose, resuming: cursor) { event in
+                if case .step(let step) = event {
+                    selected.append(step.successor.value)
+                    #expect(step.recordedBinding().choice == last)
                 }
-            }
-            var resumed: [RecordedChoice] = []
-            try pending.visit(for: .choose) { event in
-                if case .step(let step) = event { resumed.append(try #require(step.recordedBinding().choice)) }
                 return true
             }
-            #expect(resumed == receipts)
         }
+        #expect(selected == [2])
+        var resumed: [RecordedChoice] = []
+        try pending.visit(for: .choose) { event in
+            if case .step(let step) = event { resumed.append(try #require(step.recordedBinding().choice)) }
+            return true
+        }
+        #expect(resumed == receipts)
         for (index, receipt) in receipts.enumerated() {
             var replay: [Int] = []
             try machine.replayOccurrence(.choose, choice: receipt) { step in
@@ -304,23 +303,21 @@ extension NativeEnablednessTests {
             }, { try emit($0, nil, $1) })
         }
         let pending = PendingSource(machine)
-        try pending.collect {
-            for _ in 0..<2 {
-                let ready = try _AuthoredCursor.enabled(on: machine, for: .choose, produce)
-                #expect(ready)
+        for _ in 0..<2 {
+            let ready = try _AuthoredCursor.enabled(on: machine, for: .choose, query: pending.query, produce)
+            #expect(ready)
+        }
+        #expect(attempts == [0, 1])
+        do {
+            try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, produce) { _, _, choices in
+                delivered.append(try #require(choices.recorded()).taken)
+                if stop { throw Abort.stop }
             }
-            #expect(attempts == [0, 1])
-            do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, produce) { _, _, choices in
-                    delivered.append(try #require(choices.recorded()).taken)
-                    if stop { throw Abort.stop }
-                }
-                Issue.record("Expected an early stop or the first evaluation fault")
-            } catch Abort.stop {
-                #expect(stop)
-            } catch NativeMachineEvaluationError.divisionByZero {
-                #expect(!stop)
-            }
+            Issue.record("Expected an early stop or the first evaluation fault")
+        } catch Abort.stop {
+            #expect(stop)
+        } catch NativeMachineEvaluationError.divisionByZero {
+            #expect(!stop)
         }
         #expect(delivered == [[1]])
         #expect(attempts == (stop ? [0, 1] : [0, 1, 2]))
@@ -351,31 +348,29 @@ extension NativeEnablednessTests {
                 if choice == 3 { throw NativeMachineEvaluationError.divisionByZero }
             }, { try emit($0, nil, $1) })
         }
+        let pending = PendingSource(machine)
         func holds(_ site: AuthoredBranchLocation) throws -> Bool {
-            try _AuthoredCursor.holds(at: site, on: machine, for: .choose) { _, cursor, emit in
+            try _AuthoredCursor.holds(at: site, on: machine, for: .choose, query: pending.query) { _, cursor, emit in
                 try produce(cursor, emit)
             }
         }
-        let pending = PendingSource(machine)
-        try pending.collect {
-            #expect(try !holds(a))
-            #expect(attempts == [0])
-            #expect(try _AuthoredCursor.enabled(on: machine, for: .choose, produce))
-            #expect(attempts == [0, 1])
-            #expect(try !holds(b))
-            #expect(try !holds(a))
-            #expect(attempts == [0, 1, 2])
-            do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, produce) { _, _, choices in
-                    delivered.append(try #require(choices.recorded()).taken)
-                    if stop { throw Stop.selected }
-                }
-                Issue.record("Expected an early stop or the first evaluation fault")
-            } catch Stop.selected {
-                #expect(stop)
-            } catch NativeMachineEvaluationError.divisionByZero {
-                #expect(!stop)
+        #expect(try !holds(a))
+        #expect(attempts == [0])
+        #expect(try _AuthoredCursor.enabled(on: machine, for: .choose, query: pending.query, produce))
+        #expect(attempts == [0, 1])
+        #expect(try !holds(b))
+        #expect(try !holds(a))
+        #expect(attempts == [0, 1, 2])
+        do {
+            try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, produce) { _, _, choices in
+                delivered.append(try #require(choices.recorded()).taken)
+                if stop { throw Stop.selected }
             }
+            Issue.record("Expected an early stop or the first evaluation fault")
+        } catch Stop.selected {
+            #expect(stop)
+        } catch NativeMachineEvaluationError.divisionByZero {
+            #expect(!stop)
         }
         #expect(delivered == [[1]])
         #expect(attempts == (stop ? [0, 1, 2] : [0, 1, 2, 3]))
@@ -385,23 +380,23 @@ extension NativeEnablednessTests {
     func refusedLeaf() throws {
         let guarded = try GuardedEnabledness.makeMachine()
         let source = PendingSource(guarded)
-        try source.collect {
-            #expect(try guarded.satisfiesStateConstraint())
-            #expect(try guarded.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
-            let leaf = try #require(LeafSource.collecting(guarded))
-            #expect(leaf.bindings.withLock { $0.isEmpty })
-        }
+        #expect(try guarded.satisfiesStateConstraint(reading: source.query))
+        #expect(try guarded.violatedInvariants(checking: [.guardedInvariant], atLevel: 1, reading: source.query).isEmpty)
+        let leaf = try #require(LeafSource.collecting(guarded, in: source.query.binding))
+        #expect(leaf.bindings.withLock { $0.isEmpty })
         let machine = try BoundStepEnabledness.makeMachine(configuration: .init(choices: [1, 2]))
         let other = try BoundStepEnabledness.makeMachine(configuration: .init(choices: []))
         let pending = PendingSource(machine)
-        try pending.collect {
-            #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-            #expect(LeafSource.collecting(other) == nil)
-            try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, resuming: pending.cursor, { _, _ in
-                Issue.record("The exhausted finish binding ran again")
-            }, { _, _, _ in Issue.record("An unavailable finish succeeded") })
+        #expect(try machine.violatedInvariants(atLevel: 1, reading: pending.query).isEmpty)
+        #expect(LeafSource.collecting(other, in: pending.query.binding) == nil)
+        try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, resuming: pending.cursor, { _, _ in
+            Issue.record("The exhausted finish binding ran again")
+        }, { _, _, _ in Issue.record("An unavailable finish succeeded") })
+        var probes = 0
+        let enabled = try _AuthoredCursor.enabled(on: machine, for: .finish, query: .observation) { _, _ in
+            probes += 1
         }
-        #expect(LeafSource.collecting(machine) == nil)
+        #expect(!enabled && probes == 1)
     }
 }
 
@@ -421,9 +416,9 @@ extension NativeEnablednessTests {
         let machine = try Machine.makeMachine(configuration: .init(choices: [1, 2]))
         var next = machine
         try next.send(.advance(amount: 2))
-        let predicate = _TemporalPredicate<Machine> { before, after in
+        let predicate = _TemporalPredicate<Machine> { before, after, query in
             func available(_ action: Machine.Action, on state: Machine) throws -> Bool {
-                try _AuthoredCursor.enabled(on: state, for: action) { _, _ in
+                try _AuthoredCursor.enabled(on: state, for: action, query: query) { _, _ in
                     Issue.record("A collected transition ran again")
                 }
             }
@@ -437,18 +432,17 @@ extension NativeEnablednessTests {
                 redirects: [], fairness: [], firstFairVisit: nil, visits: [:])
             rows.bindCompletedRows(omitting: [0: [.advance(amount: 1)]])
             let projected = predicate.project(collecting: rows.observation) { _, _ in (machine, target) }
-            #expect(try projected(0, 1))
+            #expect(try projected(0, 1, reading: .observation))
         } else {
             let from = PendingSource(machine)
             let to = PendingSource(target)
             try from.visit { _ in true }
             try to.visit { _ in true }
-            try to.collect(from: from) {
-                let holds = try predicate(machine, target)
-                #expect(holds)
-            }
-            #expect(LeafSource.collecting(machine) == nil)
-            #expect(LeafSource.collecting(target) == nil)
+            let query = to.query(from: from)
+            let holds = try predicate(machine, target, reading: query)
+            #expect(holds)
+            #expect(LeafSource.collecting(machine, in: to.query.binding) == nil)
+            #expect(LeafSource.collecting(target, in: from.query.binding) == nil)
         }
     }
 }
