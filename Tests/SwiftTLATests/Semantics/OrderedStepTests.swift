@@ -162,6 +162,28 @@ import SwiftSyntax
         #expect(try machine.successors(for: .choose).map(\.value) == [3])
     }
 
+    @Test("The selected process assertion lends its successful choice and exact receipt to expansion")
+    func processAssertionSharesItsBinding() throws {
+        var machine = try ChosenAssertionModel.makeMachine()
+        try machine.step(.write)
+        let pending = PendingSource(machine)
+        let source = try #require(pending.leaf)
+        try pending.collect {
+            #expect(try machine.violatedInvariants(checking: [.__pcal_assert_0], atLevel: 2).isEmpty)
+            #expect(source.bindings.withLock { $0.isEmpty })
+            #expect(try machine.isEnabled(.choose))
+            #expect(try machine.violatedInvariants(checking: [.__pcal_assert_1], atLevel: 2) == [.__pcal_assert_1])
+            var values: [Int] = []
+            try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, { _, _ in
+                Issue.record("Re-executed a completed binding")
+            }, { next, _ in
+                values.append(next.value)
+                #expect(recordedChoice() == RecordedChoice(taken: [0], sizes: [2], values: [.int(2)]))
+            })
+            #expect(values == [3])
+        }
+    }
+
     #if os(macOS) || os(Linux)
     // Each check runs in a child: a machine that ran the author's step into a false Swift assert would stop it.
     @Test("A false assertion in the first turn is reported, and the author's step never runs into it")

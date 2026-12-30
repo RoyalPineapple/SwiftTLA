@@ -1897,7 +1897,7 @@ extension SwiftEmitter {
         return turn?.asksEnabledness == true || program.behavior.enabledActionDependencies[action]?.isEmpty == false
     }
 
-    private var hasServiceReplies: Bool {
+    var hasServiceReplies: Bool {
         authoredProcesses.contains { $0.plan?.turns.contains(where: \.isServiceReply) == true }
     }
 
@@ -2301,7 +2301,9 @@ extension SwiftEmitter {
             return try _hasOutcome(for: action, query: query)
         }
         @_documentation(visibility: internal)
-        public static var _readsEnabledness: \(nativeBoolType) { \(!enabledActionIDs.isEmpty) }
+        public static var _needsPendingSource: \(nativeBoolType) {
+            \(!enabledActionIDs.isEmpty || authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false })
+        }
         private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> \(nativeBoolType) {
             try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
                 try _visitOutcomes(for: action\(checking), resuming: probe, accept)
@@ -2431,6 +2433,7 @@ extension SwiftEmitter {
             public func satisfiesActionConstraint(to successor: Self) throws -> \(nativeBoolType) { true }
             """)
         }
+        var checksTurns = false
         for invariant in program.behavior.invariants {
             let ordinal = invariant.id.ordinal
             let call: String
@@ -2438,7 +2441,8 @@ extension SwiftEmitter {
             // Unlike an @Invariant, it has no getter on the author's struct.
             let layout = program.layout.stateProperties[ordinal]
             if layout.reference == nil, let declaration = try turnAssertion(named: invariant.name, function: "_assertion\(ordinal)",
-                configurationParameters: configurationParameters, configurationArguments: arguments) {
+                configurationParameters: configurationParameters) {
+                checksTurns = true
                 declarations += try fragments.declarations(declaration)
                 call = "_assertion\(ordinal)(in: self\(arguments))"
             } else if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
@@ -2479,10 +2483,11 @@ extension SwiftEmitter {
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[invariant.id]!)), try !Self.\(call) "
                 + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[invariant.id]!)) }")
         }
+        let review = checks.isEmpty ? "return []" : "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result"
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func violatedInvariants(\(checking), atLevel level: \(nativeIntType)) throws -> [Property] {
-            \(checks.isEmpty ? "return []" : "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result")
+            \(checksTurns ? "return try SwiftTLA._AuthoredCursor.checkingTurns(on: self) {\n\(review)\n}" : review)
         }
         """)
         var reachabilityChecks: [String] = []

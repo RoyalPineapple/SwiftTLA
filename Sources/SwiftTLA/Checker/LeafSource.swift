@@ -1,23 +1,86 @@
 /// Each binding is a distinct action and its concrete arguments. The authored
 /// domain removes duplicate arguments, never duplicate successful choice arms.
 struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
-    enum Demand: Sendable {
-        case first(Machine, TransitionEffectObservation?, ChoiceScript.Run)
-        case answered(Bool)
+    struct Demand: Sendable {
+        var enabled = false
+        var consumed = false
+        var successes: [(Machine, TransitionEffectObservation?, ChoiceScript.Run)] = []
+        var failures: [_AuthoredAssertions.AssertionPlace] = []
+        // A stopped producer leaves the last attempted script, including
+        // a rejected arm. An exhausted producer leaves no continuation.
+        var continuation: ChoiceScript.Run?
+    }
 
-        var enabled: Bool {
-            switch self {
-            case .first: true
-            case .answered(let result): result
-            }
+    enum Question: Sendable {
+        case enabled
+        case failed(AuthoredBranchLocation?)
+
+        func matches(_ first: _AuthoredAssertions.AssertionPlace) -> Bool {
+            guard case .failed(let site) = self else { return false }
+            return site?.locates(file: first.file, line: first.line, column: first.column) ?? true
         }
+    }
+
+    private enum Next: Sendable {
+        case start, resume(ChoiceScript.Run), answer(Bool)
     }
 
     let machine: Machine
     let order: PendingOrder
+    var retaining = true
     let bindings = Locked<[Machine.Action: Demand]>([:])
 
-    static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._readsEnabledness == true }
+    static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._needsPendingSource == true }
+
+    /// Only the requested action runs. A success answers enabledness, while a
+    /// rejected choice can answer an assertion even when it yields no state.
+    func answer(_ question: Question, for action: Machine.Action,
+                _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void) throws -> Bool {
+        let next: Next = try bindings.withLock { bindings in
+            guard let previous = bindings[action] else {
+                bindings[action] = Demand()
+                return .start
+            }
+            switch question {
+            case .enabled where previous.enabled: return .answer(true)
+            case .failed where previous.consumed: throw ExplorationError.configurationMismatch
+            case .failed where previous.failures.contains(where: question.matches): return .answer(true)
+            default: break
+            }
+            if let run = previous.continuation { return .resume(run) }
+            return .answer(false)
+        }
+        let script = ChoiceScript()
+        switch next {
+        case .answer(let result): return result
+        case .start: break
+        case .resume(let run):
+            script.run.withLock { $0 = run }
+            bindings.withLock { $0[action]?.continuation = nil }
+            guard script.advance() else { return false }
+        }
+        let cursor = _AuthoredCursor(inspecting: script) { first in
+            bindings.withLock { $0[action]?.failures.append(first) }
+            if question.matches(first) { throw _AuthoredCursor.Found.first }
+        }
+        do {
+            try withoutPicking {
+                try produce(cursor) { result, reply in
+                    let run = script.run.withLock { $0 }
+                    bindings.withLock {
+                        $0[action]?.enabled = true
+                        if retaining { $0[action]?.successes.append((result, reply, run)) }
+                    }
+                    if case .enabled = question { throw _AuthoredCursor.Found.first }
+                }
+            }
+            return false
+        } catch _AuthoredCursor.Found.first {
+            let run = script.run.withLock { $0 }
+            bindings.withLock { $0[action]?.continuation = run }
+            return true
+        }
+    }
 
     static func collecting(_ value: Machine) -> Self? {
         guard ChoicePicker.picking == nil else { return nil }
@@ -65,6 +128,7 @@ public struct _AuthoredCursor: Sendable {
         case application
         case probe
         case resuming(ChoiceScript)
+        case inspecting(ChoiceScript, @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void)
     }
 
     private let source: Source
@@ -84,7 +148,7 @@ public struct _AuthoredCursor: Sendable {
         switch cursor?.source {
         case .application: return nil
         case .probe: return _AuthoredAssertions.current.map { _ in _AuthoredAssertions(sites: sites) }
-        case .resuming, nil: return _AuthoredAssertions(sites: sites)
+        case .resuming, .inspecting, nil: return _AuthoredAssertions(sites: sites)
         }
     }
 
@@ -94,13 +158,44 @@ public struct _AuthoredCursor: Sendable {
     }
 
     @usableFromInline var script: ChoiceScript? {
-        if case .resuming(let script) = source { return script }
-        return nil
+        switch source {
+        case .resuming(let script), .inspecting(let script, _): return script
+        case .application, .probe: return nil
+        }
     }
 
     @usableFromInline var replay: ChoiceScript? { script?.expectedSizes == nil ? nil : script }
 
-    private enum Found: Error { case first }
+    fileprivate enum Found: Error { case first }
+
+    func rejected(_ first: _AuthoredAssertions.AssertionPlace) throws {
+        if case .inspecting(_, let reject) = source { try reject(first) }
+    }
+
+    fileprivate init(inspecting script: ChoiceScript,
+                     reject: @escaping @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void) {
+        source = .inspecting(script, reject)
+    }
+
+    /// A standalone invariant read shares observations for its own duration,
+    /// without keeping successors. Admission already has a pending source.
+    public static func checkingTurns<Machine: StateMachine, Result>(
+        on machine: Machine, _ body: () throws -> Result
+    ) rethrows -> Result {
+        try withoutPicking {
+            if LeafSource.collecting(machine) != nil { return try body() }
+            let source = LeafSource(machine: machine, order: .declared, retaining: false)
+            return try _AuthoredEnabledness.$current.withValue(.owned(source), operation: body)
+        }
+    }
+
+    public static func holds<Machine: StateMachine>(
+        at site: AuthoredBranchLocation?, on machine: Machine, for action: Machine.Action,
+        _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
+    ) throws -> Bool {
+        guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
+        return try !source.answer(.failed(site), for: action) { try produce(action, $0, $1) }
+    }
 
     public static func enabled<Machine: StateMachine>(
         on machine: Machine, for action: Machine.Action, query: Query = .observation,
@@ -110,26 +205,15 @@ public struct _AuthoredCursor: Sendable {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
             return observed.enabled(action)
         }
-        let source = LeafSource.collecting(machine)
-        if let answer = source?.bindings.withLock({ $0[action]?.enabled }) { return answer }
-        func accept(_ next: Machine, _ reply: TransitionEffectObservation?) throws {
-            if let source {
-                guard let script = ChoiceScript.current else { throw ExplorationError.configurationMismatch }
-                let run = script.run.withLock { $0 }
-                source.bindings.withLock { $0[action] = .first(next, reply, run) }
-            }
-            throw Found.first
+        if let source = LeafSource.collecting(machine) {
+            return try source.answer(.enabled, for: action, produce)
         }
         do {
-            // Search the queried binding independently. Neither the strict
-            // single-outcome rule nor a live draw belongs to this question.
             try withoutPicking {
                 try ChoiceScript.$current.withValue(nil) {
-                    let nested = source == nil && query == .authored
-                    try produce(nested ? Self(.probe) : nil, accept)
+                    try produce(query == .authored ? Self(.probe) : nil) { _, _ in throw Found.first }
                 }
             }
-            source?.bindings.withLock { $0[action] = .answered(false) }
             return false
         } catch Found.first {
             return true
@@ -146,28 +230,32 @@ public struct _AuthoredCursor: Sendable {
             guard let source = LeafSource.collecting(machine), !selected || source.order == .sampled else {
                 return try produce(nil, visit)
             }
-            if let demand = source.bindings.withLock({ $0[action] }) {
-                switch demand {
-                case .answered(false): return
-                case .answered(true): throw ExplorationError.configurationMismatch
-                case .first(let next, let reply, let run):
-                    source.bindings.withLock { $0[action] = .answered(true) }
-                    let script = ChoiceScript()
-                    script.run.withLock { $0 = run }
-                    try ChoiceScript.$current.withValue(script) { try visit(next, reply) }
-                    if script.advance() { try produce(Self(script: script), visit) }
-                }
-            } else {
-                var enabled = false
-                try produce(nil) { next, reply in
-                    if !enabled {
-                        enabled = true
-                        source.bindings.withLock { $0[action] = .answered(true) }
-                    }
-                    try visit(next, reply)
-                }
-                if !enabled { source.bindings.withLock { $0[action] = .answered(false) } }
+            let prior = source.bindings.withLock { bindings in
+                let prior = bindings[action]
+                bindings[action] = .init(enabled: prior?.enabled ?? false, consumed: true)
+                return prior
             }
+            var enabled = prior?.enabled ?? false
+            func deliver(_ next: Machine, _ reply: TransitionEffectObservation?) throws {
+                if !enabled {
+                    enabled = true
+                    source.bindings.withLock { $0[action]?.enabled = true }
+                }
+                try visit(next, reply)
+            }
+            guard let prior else { return try produce(nil, deliver) }
+            guard !prior.consumed else {
+                if enabled { throw ExplorationError.configurationMismatch }
+                return
+            }
+            let script = ChoiceScript()
+            for (next, reply, run) in prior.successes {
+                script.run.withLock { $0 = run }
+                try ChoiceScript.$current.withValue(script) { try visit(next, reply) }
+            }
+            guard let run = prior.continuation else { return }
+            script.run.withLock { $0 = run }
+            if script.advance() { try produce(Self(script: script), deliver) }
         }
     }
 }

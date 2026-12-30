@@ -321,7 +321,7 @@ public protocol GeneratedModelMachine: StateMachine {
     static var _samplesStarts: Bool { get }
     /// The compiler identified a raw enabledness dependency in this leaf.
     @_documentation(visibility: internal)
-    static var _readsEnabledness: Bool { get }
+    static var _needsPendingSource: Bool { get }
 }
 
 extension GeneratedModelMachine {
@@ -332,7 +332,7 @@ extension GeneratedModelMachine {
     @_documentation(visibility: internal)
     public static var _samplesStarts: Bool { false }
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: Bool { false }
+    public static var _needsPendingSource: Bool { false }
 }
 
 /// A generated machine whose model declares public-action expectations (`Expect`).

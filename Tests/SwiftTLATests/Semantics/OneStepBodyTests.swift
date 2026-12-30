@@ -553,13 +553,9 @@ struct OneStepBodyTests {
         #expect(plan.assertionSites.count == assertions)
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
 
-        // The machine calls the author's method once per turn. A turn that asserts runs under the check's record of
-        // its asserts, so a false assertion removes only the path it is on; the invariant asks the same method.
+        // A selected process assertion must not generate a second call of the step.
         let generated = try model.nativeMembers().map(\.description).joined().filter { !$0.isWhitespace }
-        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2 + assertions)
-        #expect(generated.contains("_forEachAuthoredSuccessor(of:_model,sites:") == (assertions > 0))
-        #expect(!generated.contains("_swiftTLAAsserting"))
-        #expect(generated.contains("_assertionHolds") == (assertions > 0))
+        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2)
     }
 
     @Test("Compile and execute matched generated action families at increasing sizes",

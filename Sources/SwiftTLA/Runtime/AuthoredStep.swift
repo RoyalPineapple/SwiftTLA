@@ -16,7 +16,7 @@ public func _forEachAuthoredSuccessor<Model>(
     guard let log = _AuthoredCursor.assertions(for: cursor, sites: sites) else {
         return try forEachSuccessor(of: model, resuming: cursor, body, visit)
     }
-    try forEachSuccessor(of: model, resuming: cursor, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
+    try forEachSuccessor(of: model, resuming: cursor, { model in try _checkingAssertions(log, resuming: cursor) { try body(&model) } }, visit)
 }
 
 /// Marks one call of an author's method. The machine writes `try _authoredStep(model.method())` for every method:
@@ -270,12 +270,13 @@ public func _authoredAssertionFailed(_ message: String, file: StaticString, line
 /// leaves it without a successor, as the TLA+ action guards each path; the first one counts, since the program stops
 /// there. One a claim knows is the claim's to report. Any other fails the step at its line.
 @usableFromInline
-func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) throws {
+func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil, _ body: () throws -> Void) throws {
     _ = log.take()
     var thrown: (any Error)?
     do { try _AuthoredAssertions.$current.withValue(log) { try body() } } catch { thrown = error }
     if let first = log.take().first {
         guard first.known else { throw first.failure }
+        try cursor?.rejected(first)
         throw Refusal(reason: "An assert on this path fails")
     }
     if let thrown { throw thrown }
@@ -294,28 +295,6 @@ func _firstFailedAssert<Result>(resuming cursor: _AuthoredCursor?,
         if let first = log.take().first { throw first.failure }
         throw error
     }
-}
-
-/// Whether the assert at `site`, the opening parenthesis of its call, holds on every way through `step` that reaches
-/// it, one way for each combination of choices. Only the first false assert of a way counts: the program stops there.
-/// `sites` are all the asserts of the step the claims know; a `site` or `sites` the compiler could not place match any.
-@_documentation(visibility: internal)
-public func _assertionHolds<Model: _MemberSender>(
-    at site: AuthoredBranchLocation?, sites: [AuthoredBranchLocation]?, in model: Model, _ step: (inout Model) throws -> Void
-) throws -> Bool {
-    var holds = true
-    try _forEachAuthoredSuccessor(of: model, { model in
-        let log = _AuthoredAssertions(sites: sites)
-        var thrown: (any Error)?
-        do { try _AuthoredAssertions.$current.withValue(log) { try step(&model) } } catch { thrown = error }
-        guard let first = log.take().first else {
-            if let thrown { throw thrown }
-            return
-        }
-        if site.map({ $0.locates(file: first.file, line: first.line, column: first.column) }) ?? true { holds = false }
-        throw Refusal(reason: "An assert on this path fails")
-    }, said: { _ in [] }, requests: { _, _ in })
-    return holds
 }
 
 /// Where each member of a process family stands, from the machine's stored program counter.

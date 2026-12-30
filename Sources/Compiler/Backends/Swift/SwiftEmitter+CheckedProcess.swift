@@ -124,9 +124,9 @@ extension SwiftEmitter {
         return values.joined(separator: ", ")
     }
 
-    /// The assertions of a process, by the name of their property. Each asks the copy of the author's step
-    /// that leaves at a false assertion, in every state where the process waits for that step.
-    func turnAssertion(named name: String, function: String, configurationParameters: String, configurationArguments: String) throws -> String? {
+    /// Only a process waiting at this site demands its binding. The ordinary
+    /// producer reports the first failed assertion of each attempted choice.
+    func turnAssertion(named name: String, function: String, configurationParameters: String) throws -> String? {
         // The assertions are numbered across the processes in reading order.
         let assertions = authoredProcesses.enumerated().flatMap { ordinal, process in
             process.plan.map { plan in plan.turnAssertions.map { (process: ordinal, plan: plan, assertion: $0) } } ?? []
@@ -134,7 +134,8 @@ extension SwiftEmitter {
         guard let ordinal = assertions.indices.first(where: { CompilerAssertionName.algorithm(ordinal: $0) == name }) else { return nil }
         let (process, plan, (index, site)) = assertions[ordinal]
         let turn = plan.turns[index]
-        let action = program[model.processTurnActions[process][index].compiledAction]
+        let api = model.processTurnActions[process][index]
+        let action = program[api.compiledAction]
         let binding = action.bindings.first
         func value(_ id: VariableID) throws -> String {
             let whole = try stateValue(id)
@@ -147,22 +148,29 @@ extension SwiftEmitter {
             waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(here.ordinal))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
-        let answer = try assertionHolds(turn: .init(process: process, index: index), site: site, binding: binding?.binder)
-        let model = "let _model = state"
+        let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
+        let argument = binding.flatMap { value in
+            let parameter = api[value.binder]
+            return parameter.isPublic ? "(\(parameter.argumentPrefix)\(binder(value.binder)))" : nil
+        } ?? ""
+        let request = hasServiceReplies ? ", requesting: { _ in nil }" : ""
+        let answer = """
+        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(argument)) { action, cursor, accept in
+            try state._visitOutcomes(for: action\(request), resuming: cursor, accept)
+        }
+        """
         let waiting = waits.joined(separator: ", ")
         guard let binding else {
             return """
             private static func \(function)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { return true }")
-                \(model)
                 return \(answer)
             }
             """
         }
         return """
         private static func \(function)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
-            \(model)
-            for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "_model").values) {
+            for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "state").values) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { continue }")
                 let _holds = \(answer)
                 guard _holds else { return false }
@@ -170,17 +178,6 @@ extension SwiftEmitter {
             return true
         }
         """
-    }
-
-    /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`: the author's method runs under
-    /// the record of its asserts, and the site is found by where its call is.
-    func assertionHolds(
-        turn place: MacroCompilation.ProcessTurn, site: Int, binding: BinderID?
-    ) throws -> String {
-        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
-        let at = assertionLocation(plan, turn: place.index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
-        return "try SwiftTLA._assertionHolds(at: \(at), sites: \(assertionSites(place)), in: _model, "
-            + "{ \(try turnCall(turn: place, binding: binding, result: "_")) })"
     }
 
     /// Where assertion `site` of turn `turn` is, the opening parenthesis of its call, or nil when it cannot be placed: a

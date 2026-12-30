@@ -316,6 +316,60 @@ extension NativeEnablednessTests {
         #expect(attempts == (stop ? [0, 1] : [0, 1, 2]))
     }
 
+    @Test("Each attempted choice reports its first failed site before refusal and resumes only on demand",
+          arguments: [false, true])
+    func processAssertionPrefix(stop: Bool) throws {
+        enum Stop: Error { case selected }
+        let machine = try EnabledChoiceLeaf.makeMachine()
+        func site(_ line: Int) -> AuthoredBranchLocation {
+            .init(file: "Controlled.swift", line: line, column: 1, endLine: line, endColumn: 3)
+        }
+        let a = site(1), b = site(2)
+        var attempts: [Int] = []
+        var delivered: [[Int]] = []
+        func produce(_ cursor: _AuthoredCursor?,
+                     _ emit: (EnabledChoiceLeaf, TransitionEffectObservation?) throws -> Void) throws {
+            try _forEachAuthoredSuccessor(of: machine, sites: [a, b], resuming: cursor, { _ in
+                let choice = try _oneOf(0...4)
+                attempts.append(choice)
+                if choice == 0 {
+                    _authoredAssertionFailed("A", file: "Controlled.swift", line: 1, column: 1)
+                    _authoredAssertionFailed("B", file: "Controlled.swift", line: 2, column: 1)
+                    throw Refusal(reason: "after A")
+                }
+                if choice == 2 { _authoredAssertionFailed("B", file: "Controlled.swift", line: 2, column: 1) }
+                if choice == 3 { throw NativeMachineEvaluationError.divisionByZero }
+            }, { try emit($0, nil) })
+        }
+        func holds(_ site: AuthoredBranchLocation) throws -> Bool {
+            try _AuthoredCursor.holds(at: site, on: machine, for: .choose) { _, cursor, emit in
+                try produce(cursor, emit)
+            }
+        }
+        try PendingSource(machine).collect {
+            #expect(try !holds(a))
+            #expect(attempts == [0])
+            #expect(try _AuthoredCursor.enabled(on: machine, for: .choose, produce))
+            #expect(attempts == [0, 1])
+            #expect(try !holds(b))
+            #expect(try !holds(a))
+            #expect(attempts == [0, 1, 2])
+            do {
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _ in
+                    delivered.append(try #require(recordedChoice()).taken)
+                    if stop { throw Stop.selected }
+                }
+                Issue.record("Expected an early stop or the first evaluation fault")
+            } catch Stop.selected {
+                #expect(stop)
+            } catch NativeMachineEvaluationError.divisionByZero {
+                #expect(!stop)
+            }
+        }
+        #expect(delivered == [[1]])
+        #expect(attempts == (stop ? [0, 1, 2] : [0, 1, 2, 3]))
+    }
+
     @Test("Short circuiting does not probe a leaf, and an exhausted refusal is reused only at its source")
     func refusedLeaf() throws {
         let guarded = try GuardedEnabledness.makeMachine()
