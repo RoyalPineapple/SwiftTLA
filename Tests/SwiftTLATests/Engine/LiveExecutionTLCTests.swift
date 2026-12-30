@@ -10,6 +10,6 @@ struct LiveExecutionTLCTests {
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let report = try compareEngineWithTLC(scenario, declaration: "LiveExecution", id: "live-execution",
                                               importing: ["AdmissionRules", "Scheduler"])
-        #expect(report.states == 84)
+        #expect(report.states == 96)
     }
 }

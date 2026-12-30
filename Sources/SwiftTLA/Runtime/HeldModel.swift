@@ -131,7 +131,7 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(consumed)
             return true
         }
-        return try order.drive(input: apply, oldestFirst: oldest) { apply in
+        return try order.drive(input: apply) { apply in
             if let attempts {
                 return try attempts.take { trial in
                     try firstBinding(picking: trial, refusals: refusals) { try apply(&model, $0) }

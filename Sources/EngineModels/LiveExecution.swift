@@ -20,6 +20,7 @@ import SwiftTLAMacros
 ///
 /// The model configuration supplies a positive `stepLimit`. `phase` is `.idle`, `.running` or `.stopped`.
 /// `inputCommitted` records the optional input and `committed` counts only internal turns against the limit.
+/// A roster may be prepared once between commits. Only a committed input or turn can change the live sites.
 /// `failure` identifies an interrupted actor or session, and `everStopped` records the permanent stop of the actor.
 ///
 /// `begin` starts a run for an idle admitted actor. `commitInput` records an accepted input before its outputs leave.
@@ -71,6 +72,7 @@ package struct LiveExecution {
     let stepLimit: Int
     @Owned private(set) var scheduler = Scheduler()
     private(set) var phase: Phase = .idle
+    private(set) var prepared = false
     private(set) var inputCommitted: Bool = false
     private(set) var committed: Int = 0
     private(set) var failure: Failure = .none
@@ -105,25 +107,29 @@ package struct LiveExecution {
     @Action mutating func commitInput() throws {
         try #when(phase == .running && !inputCommitted && committed == 0)
         inputCommitted = true
+        prepared = false
     }
 
     /// Fixed rosters are prepared once. A changed roster supplies the old
     /// order translated into the current positions, with zero for departures.
     @Action mutating func prepare(@In([2]) count: Int, @In([[1, 2], [2, 1]]) previous: [Int]) throws {
-        try #when(phase == .running && count >= 0)
+        try #when(phase == .running && !prepared && count >= 0)
         let present = (1..<count + 1).map { position in position }
         scheduler.reconcile(present, in: previous)
+        prepared = true
     }
 
     @Action mutating func commit(@In([1, 2]) position: Int) throws {
         try #when(phase == .running && committed < stepLimit && scheduler.order.contains(position))
         scheduler.record(position)
         committed += 1
+        prepared = false
     }
 
     @Action mutating func finish() throws {
         try #when(phase == .running)
         phase = .idle
+        prepared = false
     }
 
     var hasCommitted: Bool { inputCommitted || committed > 0 }
@@ -131,6 +137,7 @@ package struct LiveExecution {
     @Action mutating func fail(@In([Failure.actor, Failure.session, Failure.drain, Failure.invalidReply]) cause: Failure) throws {
         try #when(phase == .running && cause != .none)
         failure = cause
+        prepared = false
         // The history records an irreversible failure independently of the phase transition.
         everStopped = everStopped || cause == .drain || cause == .invalidReply || (cause == .actor && (inputCommitted || committed > 0))
         let terminal = cause == .drain || cause == .invalidReply || (cause == .actor && hasCommitted)

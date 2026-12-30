@@ -16,7 +16,7 @@ struct LiveExecutionModelTests {
                 return replies[index]
             }
             let result = try order.withRun(.actor) { run in
-                try run.drive(input: input ? () : nil, oldestFirst: false, offer: { _ in try answer(.offer) }) { active in
+                try run.drive(input: input ? () : nil, offer: { _ in try answer(.offer) }) { active in
                     try active.execution.next(count: 1) { _, _ -> Int? in
                         try answer(.settle) ? 1 : nil
                     } != nil
@@ -45,7 +45,7 @@ struct LiveExecutionModelTests {
         var attempted = 0
         #expect(throws: Fault.delivery) {
             try order.withRun(.actor) { run in
-                try run.drive(input: input ? () : nil, oldestFirst: false, offer: { _ in true }, turn: { active in
+                try run.drive(input: input ? () : nil, offer: { _ in true }, turn: { active in
                     attempted += 1
                     return try active.execution.next(count: 1) { _, _ in 1 } != nil
                 }, publish: { throw Fault.delivery })
@@ -63,7 +63,7 @@ struct LiveExecutionModelTests {
         var order = _TurnOrder()
         #expect(throws: Fault.delivery) {
             try order.withRun(.session) { run in
-                try run.drive(input: nil as Void?, oldestFirst: true, offer: { _ in false }, turn: { active in
+                try run.drive(input: nil as Void?, offer: { _ in false }, turn: { active in
                     try active.execution.next(count: 2, oldestFirst: true) { _, _ in 1 } != nil
                 }, publish: { throw Fault.delivery })
             }
@@ -72,7 +72,7 @@ struct LiveExecutionModelTests {
         #expect(order.execution.scheduler.order == [2, 1])
         var tried: [Int] = []
         let accepted = try order.withRun(.session) { run in
-            try run.drive(input: (), oldestFirst: true, offer: { _ in true }, turn: { active in
+            try run.drive(input: (), offer: { _ in true }, turn: { active in
                 try active.execution.next(count: 2, oldestFirst: true) { position, _ -> Int? in
                     tried.append(position)
                     return nil
@@ -109,7 +109,7 @@ struct LiveExecutionModelTests {
         var cleanups = 0
         do {
             _ = try order.withRun(.reply) { run in
-                try run.drive(input: nil as Void?, oldestFirst: false, offer: { _ in false }, turn: { active in
+                try run.drive(input: nil as Void?, offer: { _ in false }, turn: { active in
                     try active.execution.next(count: 1) { _, _ in try reply() } != nil
                 }, publish: {
                     Issue.record("An invalid service answer committed")
@@ -137,15 +137,18 @@ struct LiveExecutionModelTests {
             checking: Set(Machine.Property.allCases), deadlock: nil)
         // Three initial orders and two per nonzero budget count. Both input flags
         // reach running, successful completion and the four distinct failures.
-        let report = try scenario.checkReport(maximumStates: 108)
+        // At each count either nonempty order can also be prepared, with or without input.
+        let report = try scenario.checkReport(maximumStates: 124)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected complete exploration, got \(report)")
             return
         }
-        #expect(graph.states.count == 108)
+        #expect(graph.states.count == 124)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
         let states = try graph.states.map { try $0._systemModelForStep() }
+        #expect(states.filter { !$0.prepared }.count == 108)
+        #expect(states.allSatisfy { !$0.prepared || $0.phase == .running })
         for failure in [LiveExecution.Failure.drain, .invalidReply] {
             #expect(states.contains { $0.failure == failure && !$0.inputCommitted && $0.committed == 0 && $0.phase == .stopped })
         }
@@ -160,9 +163,27 @@ struct LiveExecutionModelTests {
         let index = try #require(states.firstIndex { $0.phase == .stopped })
         let stopped = states[index]
         let forged = LiveExecution(stepLimit: stopped.stepLimit, scheduler: stopped.scheduler,
-                                   phase: .idle, inputCommitted: false, committed: 0, failure: .none, everStopped: stopped.everStopped)
+                                   phase: .idle, prepared: false, inputCommitted: false, committed: 0, failure: .none, everStopped: stopped.everStopped)
         let corrupted = try graph.states[index]._systemStored(forged)
         #expect(try corrupted.violatedInvariants(checking: [.stoppingIsPermanent], atLevel: 1) == [.stoppingIsPermanent])
+    }
+
+    @Test("A roster cannot keep an exhausted run alive by alternating orders")
+    func cannotReorderIndefinitely() throws {
+        var run = LiveExecution(stepLimit: 2)
+        try run.begin(inDomain: true)
+        try run.prepare(count: 2, previous: [2, 1])
+        try run.commit(position: 2)
+        try run.commit(position: 2)
+        try run.prepare(count: 2, previous: [2, 1])
+        #expect(throws: Refusal.self) { try run.prepare(count: 2, previous: [1, 2]) }
+        #expect(run.scheduler.order == [2, 1] && run.committed == 2 && run.phase == .running)
+        try run.finish()
+        try run.begin(inDomain: true)
+        try run.prepare(count: 2, previous: [1, 2])
+        try run.commitInput()
+        try run.prepare(count: 2, previous: [2, 1])
+        #expect(run.inputCommitted && run.scheduler.order == [2, 1])
     }
 
     @Test("Only a committed position spends budget and moves to the back")

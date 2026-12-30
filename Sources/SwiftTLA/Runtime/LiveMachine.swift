@@ -236,7 +236,7 @@ extension SystemSnapshot {
             self = taken.machine
             requests = taken.requests
         }
-        let accepted = try schedule.drive(input: input, oldestFirst: Self._requiresOldestFirst) { input in
+        let accepted = try schedule.drive(input: input) { input in
             do {
                 try install(run.input(input, to: self, admitted: admitted))
                 return true
@@ -287,15 +287,12 @@ extension _TurnOrder {
     /// An accepted input commits before its outputs leave. Internal turns already
     /// commit in next(), which alone spends the budget and rotates the roster.
     mutating func drive<Input>(
-        input: Input?, oldestFirst: Bool, offer: (Input) throws -> Bool,
+        input: Input?, offer: (Input) throws -> Bool,
         turn: (inout Self) throws -> Bool, publish: () throws -> Void,
         settle: (Bool) throws -> Void = { _ in }
     ) throws -> Bool {
         var settling = false
         do {
-            if !oldestFirst && !execution.scheduler.order.isEmpty {
-                try execution.prepare(count: execution.scheduler.order.count, previous: [])
-            }
             var demand: LiveExecution.Demand = input != nil ? .offer : .settle
             while true {
                 let moved: Bool
@@ -333,7 +330,9 @@ extension LiveExecution {
     mutating func next<Result>(count: Int, oldestFirst: Bool = false,
                                attempt: (Int, Bool) throws -> Result?) throws -> (number: Int, taken: Result)? {
         guard phase == .running else { throw LiveExecutionError.turnOutsideRun }
-        if scheduler.order.count != count { try prepare(count: count, previous: []) }
+        // Reset round-robin order at the first demand, when the current roster is known.
+        let reset = !oldestFirst && committed == 0 && !prepared && !scheduler.order.isEmpty
+        if reset || scheduler.order.count != count { try prepare(count: count, previous: []) }
         guard count > 0 else { return nil }
         let admitted = Self.stepAdmission(steps: committed, limit: stepLimit, cancelled: false) == .admit
         for position in SystemScheduling.tryingOrder(order: scheduler.order, oldestFirst: oldestFirst) {
