@@ -23,21 +23,21 @@ struct GeneratedStateMachineTests {
 
     @Test("@TLAModel generates a parameterized action")
     func modelParameterizedAction() throws {
-        var machine = try SingleParameterActionMachine.makeMachine()
+        var machine = try SingleParameterActionMachine(configuredWith: .init())
         try machine.step(.select(choice: 1))
         #expect(machine.value == 1)
     }
 
     @Test("Generated actions retain every declared parameter")
     func generatedActionsRetainEveryDeclaredParameter() throws {
-        var enabled = try ThreeParameterActionMachine.makeMachine()
+        var enabled = try ThreeParameterActionMachine(configuredWith: .init())
         try enabled.step(.transfer(source: 2, destination: 20, amount: 200))
         #expect(enabled.value == 1)
         let turn = try CheckedTurn(machine: ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
         let action = try #require(turn.checked.actions.first { $0.name.swift == "transfer" })
         #expect(action.parameters.map(\.name.swift) == ["source", "destination", "amount"])
 
-        var invalidMiddleParameter = try ThreeParameterActionMachine.makeMachine()
+        var invalidMiddleParameter = try ThreeParameterActionMachine(configuredWith: .init())
         let before = invalidMiddleParameter
         #expect(throws: GeneratedMachineError.self) {
             try invalidMiddleParameter._step(.transfer(source: 2, destination: 30, amount: 200))
@@ -55,7 +55,7 @@ struct GeneratedStateMachineTests {
             [.int(2), .int(20), .int(100)], [.int(2), .int(20), .int(200)]
         ]
         let turn = try CheckedTurn(machine: EndToEndThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
-        let machine = try EndToEndThreeParameterActionMachine.makeMachine()
+        let machine = try EndToEndThreeParameterActionMachine(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         let initialTransitions = try #require(graph.transitions[machine.snapshot])
         #expect(try initialTransitions.map { try machine.formalCall(for: $0.action).arguments } == expectedArguments)
@@ -77,7 +77,7 @@ struct GeneratedStateMachineTests {
             #"\E source \in {1, 2} : \E destination \in {10, 20} : \E amount \in {100, 200} : transfer(source, destination, amount)"#)
         #expect(try turn.definition(exportedName) == "value' = source + destination + amount")
 
-        var generatedMachine = try EndToEndThreeParameterActionMachine.makeMachine()
+        var generatedMachine = try EndToEndThreeParameterActionMachine(configuredWith: .init())
         let before = generatedMachine
         try generatedMachine.step(.transfer(source: 2, destination: 20, amount: 200))
         #expect(generatedMachine.value == 222)
@@ -90,7 +90,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Generated machine preserves typed actions, transitions, and state after rejection")
     func generatedMachineUsesCheckedThreeArgumentActions() throws {
-        var machine = try ThreeParameterActionMachine.makeMachine()
+        var machine = try ThreeParameterActionMachine(configuredWith: .init())
         let action = ThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
         let transitionBefore = machine
         try machine.step(action)
@@ -107,7 +107,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Sending a parameterized action updates the generated state")
     func generatedExecutionPreservesParameterizedTransition() throws {
-        var machine = try EndToEndThreeParameterActionMachine.makeMachine()
+        var machine = try EndToEndThreeParameterActionMachine(configuredWith: .init())
         let before = machine
 
         let transitionBefore = machine
@@ -122,7 +122,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Actor applies the same three-argument action as the machine")
     func actorMatchesGeneratedMachineThreeArgumentTransition() async throws {
-        var machine = try ThreeParameterActionMachine.makeMachine()
+        var machine = try ThreeParameterActionMachine(configuredWith: .init())
         let expectedBefore = machine
         try machine.step(.transfer(source: 2, destination: 20, amount: 200))
 
@@ -137,7 +137,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Rejected generated actions preserve machine and actor state")
     func rejectedActionsDoNotMutate() async throws {
-        var machine = try ThreeParameterActionMachine.makeMachine()
+        var machine = try ThreeParameterActionMachine(configuredWith: .init())
         let machineBefore = machine
         do {
             try machine._step(.transfer(source: 2, destination: 30, amount: 200))
@@ -158,7 +158,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Algorithm initialization produces the expected generated and explored states")
     func generatedAlgorithmInitialState() throws {
-        var machine = try GeneratedAlgorithmMachine.makeMachine()
+        var machine = try GeneratedAlgorithmMachine(configuredWith: .init())
         #expect(machine.pc == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let user = try #require(TLAStateProjection.Token(validating: "pc"))

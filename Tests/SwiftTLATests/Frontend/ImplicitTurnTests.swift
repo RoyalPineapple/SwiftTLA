@@ -7,7 +7,7 @@ import Testing
 
 struct ImplicitTurnTests {
     @Test func aBranchAndHelperCommitOneAnswerWithoutIntermediatePositions() throws {
-        let start = try ImplicitReservation.makeMachine()
+        let start = try ImplicitReservation(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 3)
         #expect(graph.transitions.count == 2)
         for (source, edges) in graph.transitions {
@@ -32,7 +32,7 @@ struct ImplicitTurnTests {
     }
 
     @Test func aNamedStepKeepsBothBoundariesAndTheExactSavedValue() throws {
-        var machine = try ImplicitTransfer.makeMachine()
+        var machine = try ImplicitTransfer(configuredWith: .init())
         for (balance, done) in [(7, false), (8, false), (10, true)] {
             let actions = try machine.enabledActions()
             try #require(actions.count == 1)
@@ -70,7 +70,7 @@ extension ImplicitTurnTests {
 
 extension ImplicitTurnTests {
     @Test func falseAndZeroSurviveSuspensionAndFailTheClaim() throws {
-        let start = try ImplicitDecline.makeMachine()
+        let start = try ImplicitDecline(configuredWith: .init())
         let safe = try start.checkReport(properties: [.Consistent], checkDeadlock: true, maximumStates: 6)
         guard case .exhausted = safe.outcome else {
             Issue.record("Expected every committed state to be consistent")
@@ -90,8 +90,8 @@ extension ImplicitTurnTests {
 
 extension ImplicitTurnTests {
     @Test func swiftTurnsReadPriorWritesButPublishOnlyTheFinalValues() throws {
-        let inferred = try ImplicitSettlement.makeMachine()
-        let named = try NamedSettlement.makeMachine()
+        let inferred = try ImplicitSettlement(configuredWith: .init())
+        let named = try NamedSettlement(configuredWith: .init())
         #expect(try named.enabledActions() == [.settle])
         let first = try ReachabilityGraph(initialMachines: [inferred], maximumStates: 3)
         let second = try ReachabilityGraph(initialMachines: [named], maximumStates: 3)

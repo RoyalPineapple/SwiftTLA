@@ -132,7 +132,7 @@ struct LiveExecutionModelTests {
 
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
     func checksCommitment() throws {
-        typealias Machine = LiveExecution.Interleaving
+        typealias Machine = _CheckedSubject<LiveExecution>
         let scenario = CheckRequest<Machine>("commitment", configuration: .init(stepLimit: 3),
             checking: Set(Machine.Property.allCases), deadlock: nil)
         // Three initial orders and two per nonzero budget count. Both input flags

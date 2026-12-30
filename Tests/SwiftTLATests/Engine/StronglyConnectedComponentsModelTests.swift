@@ -78,7 +78,7 @@ struct StronglyConnectedComponentsModelTests {
     @Test("a run ends before its step limit, with nothing left to do, on every graph of up to three states", arguments: 0...3)
     func endsWithinTheStepLimit(count: Int) throws {
         for graph in NumberedDependencies.all(count: count) {
-            var machine = try StronglyConnectedComponents.makeMachine(configuration: .init(successors: graph))
+            var machine = try StronglyConnectedComponents(configuredWith: .init(successors: graph))
             let bound = machine.configuration.stepBound
             #expect(try machine.runToCompletion(maximumSteps: bound) < bound, "\(graph)")
             #expect(try machine.enabledActions() == [.Terminating], "\(graph)")

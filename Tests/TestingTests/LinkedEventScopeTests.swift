@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 struct LinkedEventScopeTests {
-    private typealias Machine = ScopedDebugOwner.Interleaving
+    private typealias Machine = _CheckedSubject<ScopedDebugOwner>
 
     private struct Edge: Hashable {
         let source: Machine

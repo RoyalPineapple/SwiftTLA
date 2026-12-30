@@ -3,13 +3,13 @@
 import Testing
 
 struct CallRoutingTests {
-    private typealias Engine = CallRouting.Interleaving
+    private typealias Engine = _CheckedSubject<CallRouting>
 
     /// The router, stepped one action at a time; a refused action leaves it as it was.
     private struct Router {
         var engine: Engine
 
-        init() throws { engine = try Engine.makeMachine() }
+        init() throws { engine = try Engine(configuredWith: .init()) }
 
         mutating func take(_ action: Engine.Action) throws { try engine.step(action) }
 
@@ -114,7 +114,7 @@ struct CallRoutingTests {
 
     @Test("A slot refuses the wrong service, wrong site, and duplicate delivery without changing its state")
     func exactSlotDelivery() throws {
-        var engine = try CallSlot.makeMachine()
+        var engine = try CallSlot(configuredWith: .init())
         try engine.step(.begin(at: 1))
         let waiting = engine.snapshot
         #expect(engine.site == 1 && !engine.answered)

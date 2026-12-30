@@ -37,7 +37,7 @@ struct ServicePickerCommitTests {
         }
         let gateway = Gateway()
         let calls = ServiceCalls(gateway: gateway)
-        var machine = try OneAnswerPoll.makeMachine()
+        var machine = try OneAnswerPoll(configuredWith: .init())
         let initial = machine.snapshot
         var seed = Seed()
         let picker = ChoicePicker(using: &seed)

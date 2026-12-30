@@ -17,7 +17,7 @@ struct AuthoredStateLoadingTests {
     func firstOfferFault(order: [Int]) throws {
         typealias Machine = CheckedOfferStart
         let config = CheckedOfferStart.Configuration(order: order)
-        let selected = try Machine.makeMachine(.init(order: order, prefix: 0, value: Int.max), configuration: config)
+        let selected = try Machine(validating: .init(order: order, prefix: 0, value: Int.max), configuredWith: config)
         #expect(selected.prefix == 0 && selected.value == Int.max)
         do {
             _ = try Machine.initialMachines(configuration: config)
@@ -66,9 +66,9 @@ struct AuthoredStateLoadingTests {
     func ownedValuesSkipDefaults() async {
         await #expect(processExitsWith: .success) {
             let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
-            let restored = MissingStartPair.Interleaving._ownedModel(state)
+            let restored = _CheckedSubject<MissingStartPair>._ownedModel(state)
             precondition(restored.first.storedValue() == 17 && restored.second.storedValue() == -4)
-            let saved = MissingStartPair.Interleaving._ownedState(restored)
+            let saved = _CheckedSubject<MissingStartPair>._ownedState(restored)
             precondition(saved.first.storedValue() == 17 && saved.second.storedValue() == -4)
         }
     }
@@ -95,7 +95,7 @@ struct AuthoredStateLoadingTests {
     /// Steps from the good start and reads its claims. Any thrown error or wrong value stops the process.
     fileprivate static func stepFromDividingStart() {
         do {
-            let machineStart = try DividingStartModel.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+            let machineStart = try DividingStartModel(validating: .init(divisor: 1, quotient: 1, steps: 0))
             precondition(machineStart == .init(divisor: 1, quotient: 1, steps: 0))
             var machine = machineStart
             let initial = try machine.violatedInvariants(atLevel: 1)
@@ -112,7 +112,7 @@ struct AuthoredStateLoadingTests {
     /// Runs the process from the good start to its end and reads its claims at each state.
     fileprivate static func stepProcessFromDividingStart() {
         do {
-            let machineStart = try DividingStartProcessModel.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
+            let machineStart = try DividingStartProcessModel(validating: .init(divisor: 1, quotient: 1, visits: 0))
             precondition(machineStart.divisor == 1 && machineStart.quotient == 1 && machineStart.visits == 0)
             let saved = try machineStart.formalProjection(of: machineStart.snapshot)
             guard var machine = try DividingStartProcessModel._recordedInitial(saved) else {

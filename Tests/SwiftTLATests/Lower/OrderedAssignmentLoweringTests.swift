@@ -553,7 +553,7 @@ struct OrderedAssignmentLoweringTests {
         // The machine the macro generates from the authored struct calls its `copy` step.
         _ = try compiled.nativeMembers()
 
-        let machine = try OrderedAlgorithmCopyProofModel.makeMachine()
+        let machine = try OrderedAlgorithmCopyProofModel(configuredWith: .init())
         #expect(machine.first == 1 && machine.second == 2)
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
@@ -568,7 +568,7 @@ struct OrderedAssignmentLoweringTests {
         let written = try renderedResult(copy, roots: ["first", "second", "position"], from: "copy")
         #expect(written == ["first": .initial("second"), "second": .initial("second"), "position": .literal(.string("finish"))])
 
-        let machine = try SequentialCopyProofModel.makeMachine()
+        let machine = try SequentialCopyProofModel(configuredWith: .init())
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .string("copy"))
         let successors = try machine.successors(for: .copy)
@@ -581,7 +581,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("Successful ordered Int action supplies authored and physical assignment proof")
     func successfulIntActionSuppliesAssignmentProof() throws {
 
-        let initial = try SequentialDependentIntInitialProofModel.makeMachine()
+        let initial = try SequentialDependentIntInitialProofModel(configuredWith: .init())
         let successors = try initial.successors()
         try #require(successors.count == 1)
         let successor = try #require(successors.first)

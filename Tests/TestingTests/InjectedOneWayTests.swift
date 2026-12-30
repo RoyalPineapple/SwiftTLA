@@ -4,7 +4,7 @@ import Testing
 
 struct InjectedOneWayTests {
     private typealias Owner = InjectedOneWayOwner
-    private typealias Machine = Owner.Interleaving
+    private typealias Machine = _CheckedSubject<Owner>
 
     private func take(_ action: Machine.Action, on machine: inout Machine) throws -> RecordedTurn {
         try machine.takeObserved(action)
@@ -26,11 +26,11 @@ struct InjectedOneWayTests {
         #expect(MixedService._hasReplies)
         #expect(Owner._SwiftTLASystem.wires.count == 1)
         #expect(Machine.capacities == [2])
-        #expect(InjectedOneWayClient.Interleaving.capacities.isEmpty)
-        #expect(InjectedOneWayForwarder.Interleaving.capacities.isEmpty)
+        #expect(_CheckedSubject<InjectedOneWayClient>.capacities.isEmpty)
+        #expect(_CheckedSubject<InjectedOneWayForwarder>.capacities.isEmpty)
         try Machine.validateRoutes(routes)
 
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let initialService = try service(machine)
         #expect(!initialService.available)
 

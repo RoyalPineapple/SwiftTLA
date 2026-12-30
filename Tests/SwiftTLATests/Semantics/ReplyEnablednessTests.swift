@@ -6,7 +6,7 @@ import Testing
 
 struct ReplyEnablednessTests {
     @Test func aRefinementTargetCanReturnAValueWithoutAMemberTransport() throws {
-        let start = try ReturningTarget.makeMachine()
+        let start = try ReturningTarget(configuredWith: .init())
         let outcomes = try start.successors(for: .increment)
         #expect(outcomes.map { $0.count } == [1])
         #expect(start.count == 0)
@@ -14,7 +14,7 @@ struct ReplyEnablednessTests {
 
     @Test func aTypedReplyReadsEnablednessFromTheSourceMachine() throws {
         typealias Machine = ReplyQuery
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         let initialSnapshot = initial.snapshot
         #expect(Machine._hasReply(.ask))
         #expect(!Machine._hasReply(.switchTicket))

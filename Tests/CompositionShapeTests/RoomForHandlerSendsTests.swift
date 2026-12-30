@@ -7,7 +7,7 @@ struct RoomForHandlerSendsTests {
     /// The two alternative destinations resolve to one FIFO. The following
     /// unconditional send makes the bound two, neither one nor three.
     @Test func carriedHandlerNeedsExactlyTwoPhysicalSlots() throws {
-        typealias Subject = H8_Aliased.Interleaving
+        typealias Subject = _CheckedSubject<H8_Aliased>
         let drain = 1, receive = 2, heard = 3, emit = 4
         func take(_ state: Subject, _ site: Int) throws -> Subject {
             let steps = try state.siteBindings(site)
@@ -16,7 +16,7 @@ struct RoomForHandlerSendsTests {
             }
             return step.member
         }
-        let start = try Subject.makeMachine()
+        let start = try Subject(configuredWith: .init())
         let sent = try #require(try start.successors().first).machine
         let pending = try take(take(sent, receive), emit)
         #expect(pending.snapshot.physicalQueues[0].count == 2)
@@ -32,33 +32,33 @@ struct RoomForHandlerSendsTests {
     }
 
     @Test func checkFindsTLCsStates() throws {
-        let graph = try CompiledShape(H8.Interleaving.self, "H8").graph(nil)
+        let graph = try CompiledShape(_CheckedSubject<H8>.self, "H8").graph(nil)
         #expect(graph.states.count == 10, "#check: \(graph.states.count) states, TLC 10")
     }
 
     /// A delivered step reserves the gate's count on its receiver's links too, so `#check` refuses no message TLC accepts.
     @Test func deliveredStepFindsTLCsStates() throws {
-        let graph = try CompiledShape(D8_Top.Interleaving.self, "D8_Top").graph(nil)
+        let graph = try CompiledShape(_CheckedSubject<D8_Top>.self, "D8_Top").graph(nil)
         #expect(graph.states.count == 22, "#check: \(graph.states.count) states, TLC 22")
     }
 
     /// The check finds every claim of D8 held, as TLC does: a delivered `go` is taken, whatever its handler sends.
     @Test func deliveredStepIsNeverRefused() throws {
         // D8 stops after two kicks, which TLC's configuration does not call a deadlock either.
-        let claims = ModelChecks(properties: Set(D8_Top.Interleaving.Property.allCases), checkDeadlock: false)
-        let result = try ReachabilityGraph.check(initialMachines: D8_Top.Interleaving.initialMachines(), maximumStates: 1_000,
+        let claims = ModelChecks(properties: Set(_CheckedSubject<D8_Top>.Property.allCases), checkDeadlock: false)
+        let result = try ReachabilityGraph.check(initialMachines: _CheckedSubject<D8_Top>.initialMachines(), maximumStates: 1_000,
                                                  checking: claims)
         if case .counterexample(let witness) = result { Issue.record("#check: \(witness.violations), TLC: no error") }
     }
 
     /// A step named with backticks finds its count: start, `repeat` with a ping waiting, the ping taken.
     @Test func backtickedStepFindsItsCount() throws {
-        let graph = try CompiledShape(H8_Repeat.Interleaving.self, "H8_Repeat").graph(nil)
+        let graph = try CompiledShape(_CheckedSubject<H8_Repeat>.self, "H8_Repeat").graph(nil)
         #expect(graph.states.count == 3, "#check: \(graph.states.count) states")
     }
 
     @Test func anEmptyWireCannotAdmitAnOversizedReservation() throws {
-        let start = try UndersizedHandler.Interleaving.makeMachine()
+        let start = try _CheckedSubject<UndersizedHandler>(configuredWith: .init())
         #expect(try !start.isEnabled(.quiet))
         #expect(try start.successors().isEmpty)
         #expect(try start._systemModel().worker.count == 0)
@@ -66,7 +66,7 @@ struct RoomForHandlerSendsTests {
 
     /// The quiet turn needs two slots. Only draining the first ping can free both.
     @Test func memberCallingTurnWaitsForRoom() throws {
-        let start = try #require(try HandlerTurnReservation.Interleaving.initialMachines().first)
+        let start = try #require(try _CheckedSubject<HandlerTurnReservation>.initialMachines().first)
         let full = try #require(try start.successors().first).machine
         #expect(try full._systemModel().worker.count == 1)
         let moves = try full.successors()

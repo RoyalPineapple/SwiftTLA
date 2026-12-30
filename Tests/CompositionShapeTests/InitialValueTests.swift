@@ -3,7 +3,7 @@ import Testing
 
 struct InitialValueTests {
     @Test func restoringMixedRolesKeepsBothSelectedChoices() throws {
-        let roots = try RestoredBox.Interleaving.initialMachines()
+        let roots = try _CheckedSubject<RestoredBox>.initialMachines()
         try #require(roots.count == 6)
         var selected: [Int] = []
         for root in roots {
@@ -17,7 +17,7 @@ struct InitialValueTests {
     }
 
     @Test func networkHolderKeepsItsSelectedValueAcrossAnInputAndDelivery() throws {
-        for var machine in try RestoredBox.Interleaving.initialMachines() {
+        for var machine in try _CheckedSubject<RestoredBox>.initialMachines() {
             let start = try machine.ownedState
             let inputs = try machine.actionCandidates()
             #expect(inputs.filter { $0 == .clear }.count == 1)
@@ -39,7 +39,7 @@ struct InitialValueTests {
 
     @Test("Assigning bound before value in init orders the dependent starts before the sibling choices")
     func orderedAssignmentsWithOwnedChildren() throws {
-        let starts = try OrderedChoicePair.Interleaving.initialMachines()
+        let starts = try _CheckedSubject<OrderedChoicePair>.initialMachines()
         let children = [[0, 0], [0, 1], [1, 0], [1, 1]]
         let expected = [[2, 0], [2, 1], [1, 0]].flatMap { prefix in
             children.map { prefix + $0 }
@@ -68,7 +68,7 @@ struct InitialValueTests {
         #expect(values.allSatisfy { $0.shelf.end == 7 && $0.shelf.limit.end == 7 && $0.other.end == 5 })
         let rows = values.map { $0.place * 8 + $0.shelf.pick * 4 + $0.shelf.limit.value * 2 + $0.other.value }
         #expect(rows == Array(0...15))
-        let machines = try ChosenStore.Interleaving.initialMachines()
+        let machines = try _CheckedSubject<ChosenStore>.initialMachines()
         let recorded = try machines.map { try $0._liveState.structuralIdentity }
         #expect(recorded == values.map(\.structuralIdentity))
     }

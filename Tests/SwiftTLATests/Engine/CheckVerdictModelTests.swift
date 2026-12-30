@@ -21,7 +21,7 @@ struct CheckVerdictModelTests {
                         else { .held }
                     let config = CheckVerdict.Configuration(maximumRequirements: 0, claims: claims,
                         deadlock: deadlock, stateLimit: stateLimit)
-                    var machine = try CheckVerdict.makeMachine(configuration: config)
+                    var machine = try CheckVerdict(configuredWith: config)
                     try machine.send(.finish)
                     #expect(machine.report == expected)
                     #expect(machine.firstViolation == (firstViolation ?? -1))
@@ -39,7 +39,7 @@ struct CheckVerdictModelTests {
             for second in reports {
                 for third in reports {
                     let values = [first, second, third]
-                    var machine = try CheckVerdict.makeMachine(configuration: .init(maximumRequirements: values.count,
+                    var machine = try CheckVerdict(configuredWith: .init(maximumRequirements: values.count,
                         claims: [], deadlock: .notSelected, stateLimit: false))
                     for value in values { try machine.send(.record(observed: value, explicit: .satisfied, goal: false)) }
                     let expected: CheckVerdict.Summary = values.contains(.violated) ? .failed
@@ -59,7 +59,7 @@ struct CheckVerdictModelTests {
     func rejectsWrongSelection() throws {
         let configuration = CheckVerdict.Configuration(maximumRequirements: 1, claims: [.violated, .violated],
             deadlock: .notSelected, stateLimit: false)
-        var machine = try CheckVerdict.makeMachine(configuration: configuration)
+        var machine = try CheckVerdict(configuredWith: configuration)
         try machine.send(.record(observed: .violated, explicit: .undetermined, goal: true))
         #expect(machine.summary == .noRequirements)
         #expect(machine.lastClaim == .notReached)

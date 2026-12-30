@@ -74,13 +74,13 @@ struct InvariantQueryHostTests {
             private var canPress: Bool { isEnabled(.action(.press)) }
             @Invariant var ready: Bool { seen || isEnabled(.action(.ring)) }
             """)
-        #expect(source.contains("try Interleaving._ownedEnabled(_selected, on: _model)"))
-        #expect(source.contains("try Interleaving._ownedEnabled(_selected, on: self)"))
+        #expect(source.contains("._ownedEnabled(_selected, on: _model, query: query)"))
+        #expect(source.contains("._ownedEnabled(_selected, on: self, query: query)"))
         #expect(source.contains("_operation.selected"))
-        #expect(!source.contains("Interleaving._ownedProjection("))
+        #expect(!source.contains("._ownedProjection("))
 
         let fields = try expand("@Constraint var admitted: Bool { !rack.clock.rang }")
-        #expect(!fields.contains("Interleaving._ownedEnabled("))
+        #expect(!fields.contains("._ownedEnabled("))
     }
 
     @Test func standaloneHostSharesOneGetter() throws {

@@ -7,7 +7,7 @@ import Testing
 struct RefinementBudgetTests {
     @Test("Refinement spends the check's state limit, and a member that runs out stays concrete and says why")
     func refinementSpendsTheLimit() throws {
-        typealias Machine = ChainOwner.Interleaving
+        typealias Machine = _CheckedSubject<ChainOwner>
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
@@ -30,7 +30,7 @@ struct RefinementBudgetTests {
 
     @Test("Members that share one discovery pay for it once and split what it leaves, in the order they run")
     func sharedDiscoveryIsChargedOnce() throws {
-        typealias Machine = SharedChainOwner.Interleaving
+        typealias Machine = _CheckedSubject<SharedChainOwner>
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
@@ -104,7 +104,7 @@ struct RefinementBudgetTests {
 
     @Test("A refinement that examines every row and then cannot bind is charged the rows, through the real preparation")
     func failedRefinementIsChargedThroughPreparation() throws {
-        typealias Machine = ChainOwner.Interleaving
+        typealias Machine = _CheckedSubject<ChainOwner>
         typealias Analysis = LinkedSearch.Analysis
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
@@ -131,7 +131,7 @@ struct RefinementBudgetTests {
     }
 
     private func sharedChainNodes() throws -> [LinkedNode] {
-        typealias Machine = SharedChainOwner.Interleaving
+        typealias Machine = _CheckedSubject<SharedChainOwner>
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         return try root.topology(starts.map(\.snapshot), selection: [], prefix: "")

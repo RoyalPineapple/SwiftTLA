@@ -35,7 +35,7 @@ struct OutcomeDispatchModelTests {
     @Test("A fault after ambiguity closes dispatch before a later answer")
     func rejectsLaterFailure() throws {
         let configuration = OutcomeDispatch.Configuration(alternatives: 4)
-        var machine = try OutcomeDispatch.makeMachine(configuration: configuration)
+        var machine = try OutcomeDispatch(configuredWith: configuration)
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: false))

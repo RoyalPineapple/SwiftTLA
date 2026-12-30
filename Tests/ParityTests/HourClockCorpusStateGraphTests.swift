@@ -67,10 +67,10 @@ struct HourClockCorpusStateGraphTests {
 
     @Test("HourClock starts at a random hour without a selection and rejects out-of-domain hours")
     func rejectsInvalidInitialSelection() throws {
-        #expect((1...12).contains(try HourClockModel.makeMachine().hr))
+        #expect((1...12).contains(try HourClockModel(configuredWith: .init()).hr))
         for invalid in [0, 13] {
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try HourClockModel.makeMachine(.init(hr: invalid))
+                try HourClockModel(validating: .init(hr: invalid))
             }
         }
     }

@@ -7,8 +7,8 @@ struct SimulationControlModelTests {
     @Test("Every reachable control state keeps the model's invariants",
         arguments: zip([1, 1, 2, 3, 4], [1, 3, 1, 2, 4]))
     func everyReachableControlStateKeepsTheInvariants(traceCount: Int, maximumDepth: Int) throws {
-        let machine = try SimulationControl.makeMachine(
-            configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
+        let machine = try SimulationControl(
+            configuredWith: .init(traceCount: traceCount, maximumDepth: maximumDepth))
         let report = try machine.checkReport(
             properties: Set(SimulationControl.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
@@ -50,7 +50,7 @@ struct SimulationControlModelTests {
     private let violationObservation: SimulationControl.Action = .inspectAction(raw: true, violation: true, hasEligible: false)
 
     private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl {
-        var machine = try SimulationControl.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        var machine = try SimulationControl(configuredWith: .init(traceCount: 2, maximumDepth: 2))
         for step in steps { try machine.send(step) }
         return machine
     }
@@ -92,7 +92,7 @@ struct SimulationControlModelTests {
     }
 
     private func expectRefusal(of action: SimulationControl.Action, after prefix: [SimulationControl.Action]) throws {
-        var machine = try SimulationControl.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        var machine = try SimulationControl(configuredWith: .init(traceCount: 2, maximumDepth: 2))
         for step in prefix { try machine.send(step) }
         let before = machine.snapshot
         #expect { try machine.send(action) } throws: { error in

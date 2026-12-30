@@ -230,7 +230,7 @@ struct RecoveryPathTests {
 
     @Test("Copy recovery requires the pool, a legal creation ID and an actual current caller")
     func copyEvidence() throws {
-        typealias Machine = TicketHall.Interleaving
+        typealias Machine = _CheckedSubject<TicketHall>
         let bounds = ["clients": 2]
         let machine = try #require(try Machine.initialMachines(copies: bounds).first)
         let saved = try machine.formalProjection(of: machine.snapshot)

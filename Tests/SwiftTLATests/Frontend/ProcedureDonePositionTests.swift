@@ -4,7 +4,7 @@ import Testing
 struct ProcedureDonePositionTests {
     @Test func aProcedureStepNamedDoneDoesNotFinishItsCaller() throws {
         typealias Machine = DoneWorker
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         var locations: Set<TLAValue> = []

@@ -17,14 +17,14 @@ struct GraphEngineTLCTests {
 
     @Test("A nested member exports the splitter's exact position and no transient output storage")
     func ownedPosition() throws {
-        typealias Machine = SwiftTLAEngineModels.FairLoopSearchSelfCheck.Interleaving
+        typealias Machine = _CheckedSubject<SwiftTLAEngineModels.FairLoopSearchSelfCheck>
         let config = Machine.Configuration(offsets: [0, 1, 2], targets: [2, 1], strong: [true],
             takes: [false, false], enabled: [true, false])
         let scenario = CheckRequest<Machine>("ownedPosition", configuration: config,
             checking: Set(Machine.Property.allCases), deadlock: nil)
         _ = try checkedScenario(scenario, in: "../../Sources/EngineModels/SelfChecks/FairLoopSearchSelfCheck.swift",
             importing: ["EngineGraphs", "TarjanSplitter", "GroupJudge", "FairLoopSearch"].map { "../../Sources/EngineModels/\($0).swift" })
-        let machine = try Machine.makeMachine(configuration: config)
+        let machine = try Machine(configuredWith: config)
         let fields = try scenario.formalIdentityProjection(of: machine.snapshot, using: machine, atLevel: 0)
         let role = try #require(TLAStateProjection.Token(validating: "loops"))
         guard case .record(let loops)? = fields.value(for: role),
@@ -40,7 +40,7 @@ struct GraphEngineTLCTests {
 
     @Test("TLC agrees on strong component fairness and the first failing condition's reduction", .enabled(if: pinnedTLCIsInstalled))
     func strongFairnessReduction() throws {
-        typealias Model = SwiftTLAEngineModels.FairLoopSearchSelfCheck.Interleaving
+        typealias Model = _CheckedSubject<SwiftTLAEngineModels.FairLoopSearchSelfCheck>
         // The first strong condition is taken. Only state 1 enables the second, which is never taken.
         let scenario = CheckRequest<Model>("strongReduction", configuration: .init(
             offsets: [0, 1, 2], targets: [2, 1], strong: [true, true],
@@ -52,7 +52,7 @@ struct GraphEngineTLCTests {
 
     @Test("TLC agrees on required-state fair-cycle search and equal-length path ties", .enabled(if: pinnedTLCIsInstalled))
     func fairCycleSearch() throws {
-        typealias Model = SwiftTLAEngineModels.FairCycleSearchSelfCheck.Interleaving
+        typealias Model = _CheckedSubject<SwiftTLAEngineModels.FairCycleSearchSelfCheck>
         // A diamond whose branches converge at required node 4. The edges to node 2 arrive in reverse rank order.
         // Both branches return to root 1, taking the strong fair action on the closing edge.
         let scenario = CheckRequest<Model>("fairCycleSearch", configuration: .init(
@@ -76,8 +76,8 @@ struct GraphEngineTLCTests {
             importing: ["TemporalObservations"])
     }
 
-    private func retainedClaims() -> CheckRequest<SwiftTLAEngineModels.RetainedClaims.Interleaving> {
-        typealias Model = SwiftTLAEngineModels.RetainedClaims.Interleaving
+    private func retainedClaims() -> CheckRequest<_CheckedSubject<SwiftTLAEngineModels.RetainedClaims>> {
+        typealias Model = _CheckedSubject<SwiftTLAEngineModels.RetainedClaims>
         return CheckRequest<Model>("projection", configuration: .init(
             initialAllowed: [true], offsets: [0, 3, 3], targets: [2, 1, 2], redirects: [0], projections: [0, 1],
             fairnessCount: 1, scope: .view, fairnessUnavailable: false),

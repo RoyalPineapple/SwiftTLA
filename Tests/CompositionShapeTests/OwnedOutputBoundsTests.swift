@@ -4,7 +4,7 @@ import Testing
 struct OwnedOutputBoundsTests {
     @Test("An owned copy must wait for the real shared inbox of its enclosing holder")
     func nestedRoomBeforeAddingCopy() throws {
-        typealias Machine = WO_OC_NNS.Interleaving
+        typealias Machine = _CheckedSubject<WO_OC_NNS>
         let ids = MemberID<M_NNS>.pool(2)
         var machine = try #require(Machine.initialMachines(copies: ["p.ms": 2]).first)
         try machine.step(.add(id: ids[1]))
@@ -47,7 +47,7 @@ struct OwnedOutputBoundsTests {
         let short = _OwnedTurn(number: first.number, box: first.box, turn: first.turn, copy: first.copy)
         let incomplete = P_WL_OC_PON._sends(short)
         #expect(incomplete[0] == LinkSlots.uncountable)
-        let system = try H8.Interleaving.makeMachine()
+        let system = try _CheckedSubject<H8>(configuredWith: .init())
         #expect(try system.admits(demand: .none, on: system.wires, from: system.snapshot.models))
         #expect(throws: SystemMachineError.exceededQueueBound) {
             _ = try system.admits(demand: incomplete, on: system.wires, from: system.snapshot.models)
@@ -59,7 +59,7 @@ struct OwnedOutputBoundsTests {
     }
 
     @Test func aMixedMembersFinishReservesOnlyItsHoldersOutput() throws {
-        var machine = try T_O1_POS.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<T_O1_POS>(configuredWith: .init())
         try machine.step(.ring)
         let queues = machine.snapshot.queues
         try #require(queues.flatMap(\.pending).count == 1)
@@ -83,7 +83,7 @@ struct OwnedOutputBoundsTests {
     }
 
     @Test func aSuppliedLinkAloneStillHasAnOwnerTurn() throws {
-        var machine = try T_O1_PNS.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<T_O1_PNS>(configuredWith: .init())
         try machine.step(.ring)
         let root = try machine._systemModelForStep()
         let finish = try #require(root._turnList.first)
@@ -96,7 +96,7 @@ struct OwnedOutputBoundsTests {
 
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
         var driver = SearchDriver()
-        let start = SearchDriver.Interleaving.Action.start
+        let start = _CheckedSubject<SearchDriver>.Action.start
         #expect(SearchDriver._sends(start).sendsNothing)
         let started = driver._apply(start)
         #expect(started)

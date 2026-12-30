@@ -5,7 +5,7 @@ import Testing
 struct StructStateComparisonTests {
     @Test("a small model, a model with outputs and the largest single engine model")
     func compare() throws {
-        try check(SwiftTLAEngineModels.PublicActionVerdict.makeMachine(), states: 121, edges: 240)
+        try check(SwiftTLAEngineModels.PublicActionVerdict(configuredWith: .init()), states: 121, edges: 240)
         // Three states in a cycle, two promises: one strong, one weak.
         // The holder now supplies the graph and each group. Exercise all eight subsets of these same three states.
         var judge = SwiftTLAEngineModels.GroupJudge()
@@ -22,7 +22,7 @@ struct StructStateComparisonTests {
             next._said.removeAll()
             #expect(next.structuralIdentity == judge.structuralIdentity)
         }
-        try check(ExplorationControlSelfCheck.Interleaving.makeMachine(configuration: .init(budget: 3)), states: 136, edges: 173)
+        try check(_CheckedSubject<ExplorationControlSelfCheck>(configuredWith: .init(budget: 3)), states: 136, edges: 173)
     }
 
     private func check<M: StateMachine>(_ start: M, states: Int, edges: Int) throws {

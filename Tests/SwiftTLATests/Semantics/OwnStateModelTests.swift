@@ -36,8 +36,8 @@ struct OwnStateModelTests {
         // level 0 warns at once. A state is (level, sensor drained): (0, no), then (1 or 2, no or yes): 5 states.
         // Transitions: from the start `drain` and `batteryWarning`, each to level 1: 2. At level 1 `reset`, twice, and
         // `drain` where not drained, once: 3. At level 2 `drain` where not drained: 1. 6 in all.
-        guard let home = try graph(AlarmHome.Interleaving.makeMachine()),
-              let flat = try graph(FlatAlarmHome.Interleaving.makeMachine()) else { return }
+        guard let home = try graph(_CheckedSubject<AlarmHome>(configuredWith: .init())),
+              let flat = try graph(_CheckedSubject<FlatAlarmHome>(configuredWith: .init())) else { return }
         #expect(home.transitions.count == 5)
         #expect(edges(home) == 6)
         #expect(flat.transitions.count == home.transitions.count)
@@ -49,7 +49,7 @@ struct OwnStateModelTests {
 
     @Test("Own actions are inputs, and an owned member's output is taken inside the step that makes it")
     func ownActionsAndEffects() throws {
-        var home = try AlarmHome.Interleaving.makeMachine()
+        var home = try _CheckedSubject<AlarmHome>(configuredWith: .init())
         #expect(try home.isEnabled(.batteryWarning))
         #expect(try home.isEnabled(.drain))
         #expect(try !home.isEnabled(.reset))
@@ -63,14 +63,14 @@ struct OwnStateModelTests {
         try home.step(.reset)
 
         // Run, the model takes the input: nothing leaves.
-        var run = try AlarmHome.Interleaving.makeMachine()
+        var run = try _CheckedSubject<AlarmHome>(configuredWith: .init())
         #expect(try run.send(.drain).isEmpty)
         #expect(try run.formalCall(for: .reset).name == "reset")
     }
 
     @Test("A claim reads the own state and the members' state of one struct")
     func claimsReadOwnStateAndMembers() throws {
-        let start = try AlarmHome.Interleaving.makeMachine()
+        let start = try _CheckedSubject<AlarmHome>(configuredWith: .init())
         let report = try start.checkReport(properties: [.ringsOnlyAfterWarning, .quietAgain], checkDeadlock: false,
             maximumStates: 1_000)
         guard case .exhausted = report.outcome, case .reached? = report.goals[.quietAgain] else {
@@ -88,7 +88,7 @@ struct OwnStateModelTests {
     @Test("A model holding the model takes its own output and calls its own actions, in one step")
     func ownPartOfAMember() throws {
         // Alone, the keeper's own effect leaves it, under its own name, in the step that made it.
-        var keeper = try AlarmKeeper.Interleaving.makeMachine()
+        var keeper = try _CheckedSubject<AlarmKeeper>(configuredWith: .init())
         #expect(try keeper.send(.drain) == [.alarm])
         #expect(try keeper.send(.reset).isEmpty)
 
@@ -97,14 +97,14 @@ struct OwnStateModelTests {
         // warns the keeper, whose alarm rings the siren, all inside the step. So the states are the start, warned and
         // ringing, and reset and ringing: 3, and the transitions `drain` and then `reset`: 2. The flat estate, with
         // every model one wall in, takes the same steps.
-        guard let estate = try graph(AlarmEstate.Interleaving.makeMachine()),
-              let flat = try graph(FlatAlarmEstate.Interleaving.makeMachine()) else { return }
+        guard let estate = try graph(_CheckedSubject<AlarmEstate>(configuredWith: .init())),
+              let flat = try graph(_CheckedSubject<FlatAlarmEstate>(configuredWith: .init())) else { return }
         #expect(estate.transitions.count == 3)
         #expect(edges(estate) == 2)
         #expect(flat.transitions.count == estate.transitions.count)
         #expect(edges(flat) == edges(estate))
 
-        var run = try AlarmEstate.Interleaving.makeMachine()
+        var run = try _CheckedSubject<AlarmEstate>(configuredWith: .init())
         #expect(try !run.isEnabled(.reset))
         #expect(try run.send(.drain).isEmpty)
         let model = try run._systemModel()
@@ -127,8 +127,8 @@ struct OwnStateModelTests {
         // Transitions: `mute` (the left's, forwarded) in the 2 of the five where the left is not muted, 2 * 3 = 6;
         // `muteRight` in the 2 where the right is not muted (the right speaker's `#when` refuses it otherwise),
         // 2 * 3 = 6; `turnRight` where the level is 0, once for each of the knob's two choices, 5 * 2 = 10. 22 in all.
-        guard let stereo = try graph(Stereo.Interleaving.makeMachine()),
-              let flat = try graph(FlatStereo.makeMachine()) else { return }
+        guard let stereo = try graph(_CheckedSubject<Stereo>(configuredWith: .init())),
+              let flat = try graph(FlatStereo(configuredWith: .init())) else { return }
         #expect(stereo.transitions.count == 15)
         #expect(edges(stereo) == 22)
         #expect(flat.transitions.count == 15)
@@ -138,7 +138,7 @@ struct OwnStateModelTests {
         #expect(stereoStates == flatStates)
 
         // The own action changes the own state and the member at once, and reads the other member as it is.
-        var run = try Stereo.Interleaving.makeMachine()
+        var run = try _CheckedSubject<Stereo>(configuredWith: .init())
         try run.step(.mute)
         try run.step(.muteRight)
         let model = try run._systemModel()
@@ -150,7 +150,7 @@ struct OwnStateModelTests {
         // The step is reported as the own action.
         #expect(try run.formalCall(for: .turnRight).name == "turnRight")
 
-        let report = try Stereo.Interleaving.makeMachine().checkReport(properties: [.quietOnlyWhenBothMuted],
+        let report = try _CheckedSubject<Stereo>(configuredWith: .init()).checkReport(properties: [.quietOnlyWhenBothMuted],
             checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("the claim over the own state and both members did not hold:\n\(report)")
@@ -160,7 +160,7 @@ struct OwnStateModelTests {
 
     @Test("A member's output inside an own action is taken in the same step, and the method may pass it out")
     func memberRequestsInsideOwnAction() throws {
-        var porch = try Porch.Interleaving.makeMachine()
+        var porch = try _CheckedSubject<Porch>(configuredWith: .init())
         #expect(porch.snapshot.queues.isEmpty)
         // Each beep is logged in the step that rings.
         try porch.step(.ring)

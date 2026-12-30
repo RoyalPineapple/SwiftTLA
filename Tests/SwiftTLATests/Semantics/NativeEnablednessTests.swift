@@ -22,14 +22,14 @@ struct NativeEnablednessTests {
         #expect(rendered.contains("WF_count(\\E amount \\in choices : advance(amount))"))
         #expect(rendered.contains("SF_count(finish)"))
         let configuration = BoundStepEnabledness.Configuration(choices: [])
-        let empty = try BoundStepEnabledness.makeMachine(configuration: configuration)
+        let empty = try BoundStepEnabledness(configuredWith: configuration)
         #expect(try empty.enabledActions().isEmpty)
         #expect(try empty.violatedInvariants(atLevel: 1).isEmpty)
     }
 
     @Test("Native action guards evaluate enabledness only when demanded")
     func actionGuards() throws {
-        let machine = try GuardedEnabledness.makeMachine()
+        let machine = try GuardedEnabledness(configuredWith: .init())
         #expect(try machine.successors(for: .blocked).isEmpty)
         let next = try machine.successors(for: .guardedStay)
         #expect(next.count == 1)
@@ -38,7 +38,7 @@ struct NativeEnablednessTests {
 
     @Test("State predicates preserve short-circuit enabledness")
     func statePredicates() throws {
-        let machine = try GuardedEnabledness.makeMachine()
+        let machine = try GuardedEnabledness(configuredWith: .init())
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
@@ -50,7 +50,7 @@ struct NativeEnablednessTests {
     @Test("A state constraint alone queries a renamed input through a renamed state view")
     func constraintOnlyEnabledness() throws {
         typealias Machine = ConstraintOnlyEnabledness
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         #expect(machine.ticket == 2)
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.successors(for: .inspect(requested: 2)).count == 1)
@@ -96,7 +96,7 @@ struct NativeEnablednessTests {
     @Test("An action constraint queries current enabledness and the successor's state")
     func transitionOnlyEnabledness() throws {
         typealias Machine = TransitionOnlyEnabledness
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         var successor = initial
         try successor.send(.switchTicket)
         #expect(initial.ticket == 2)
@@ -191,7 +191,7 @@ extension NativeEnablednessTests {
     @Test("the action that divides by zero stops the process when it is asked for its successors")
     func divisionStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try GuardedEnabledness.makeMachine()
+            let machine = try GuardedEnabledness(configuredWith: .init())
             try atTrap { try machine.successors(for: .divide) }
         })
     }
@@ -201,7 +201,7 @@ extension NativeEnablednessTests {
 extension NativeEnablednessTests {
     @Test("Leaf enabledness searches past refusal independently of strict and live choices")
     func isolatedLeafQuery() throws {
-        let machine = try EnabledChoiceLeaf.makeMachine()
+        let machine = try EnabledChoiceLeaf(configuredWith: .init())
         var answers: [Int] = []
         func probe(_ picker: ChoicePicker?) throws {
             try forEachSuccessor(of: machine, resuming: .init(picking: picker), { model, choices in
@@ -226,7 +226,7 @@ extension NativeEnablednessTests {
 
     @Test("An authored getter supplies its actual prefix to the declared or sampled visit", arguments: [false, true])
     func resumesLeafChoice(sampled: Bool) throws {
-        let machine = try EnabledChoiceLeaf.makeMachine()
+        let machine = try EnabledChoiceLeaf(configuredWith: .init())
         let source = PendingSource(machine, order: sampled ? .sampled : .declared)
         var values: [Int] = []
         var receipts: [RecordedChoice] = []
@@ -290,7 +290,7 @@ extension NativeEnablednessTests {
           arguments: [false, true])
     func countedLeafPrefix(stop: Bool) throws {
         enum Abort: Error { case stop }
-        let machine = try EnabledChoiceLeaf.makeMachine()
+        let machine = try EnabledChoiceLeaf(configuredWith: .init())
         var attempts: [Int] = []
         var delivered: [[Int]] = []
         func produce(_ cursor: _AuthoredCursor?,
@@ -327,7 +327,7 @@ extension NativeEnablednessTests {
           arguments: [false, true])
     func processAssertionPrefix(stop: Bool) throws {
         enum Stop: Error { case selected }
-        let machine = try EnabledChoiceLeaf.makeMachine()
+        let machine = try EnabledChoiceLeaf(configuredWith: .init())
         func site(_ line: Int) -> AuthoredBranchLocation {
             .init(file: "Controlled.swift", line: line, column: 1, endLine: line, endColumn: 3)
         }
@@ -378,14 +378,14 @@ extension NativeEnablednessTests {
 
     @Test("Short circuiting does not probe a leaf, and an exhausted refusal is reused only at its source")
     func refusedLeaf() throws {
-        let guarded = try GuardedEnabledness.makeMachine()
+        let guarded = try GuardedEnabledness(configuredWith: .init())
         let source = PendingSource(guarded)
         #expect(try guarded.satisfiesStateConstraint(reading: source.query))
         #expect(try guarded.violatedInvariants(checking: [.guardedInvariant], atLevel: 1, reading: source.query).isEmpty)
         let leaf = try #require(LeafSource.collecting(guarded, in: source.query.binding))
         #expect(leaf.bindings.withLock { $0.isEmpty })
-        let machine = try BoundStepEnabledness.makeMachine(configuration: .init(choices: [1, 2]))
-        let other = try BoundStepEnabledness.makeMachine(configuration: .init(choices: []))
+        let machine = try BoundStepEnabledness(configuredWith: .init(choices: [1, 2]))
+        let other = try BoundStepEnabledness(configuredWith: .init(choices: []))
         let pending = PendingSource(machine)
         #expect(try machine.violatedInvariants(atLevel: 1, reading: pending.query).isEmpty)
         #expect(LeafSource.collecting(other, in: pending.query.binding) == nil)
@@ -404,7 +404,7 @@ extension NativeEnablednessTests {
     @Test("The validity check drains the same leaf row regardless of which observation comes first",
           arguments: [false, true])
     func arrivalValidity(probeFirst: Bool) throws {
-        let machine = try EnabledChoiceLeaf.makeMachine()
+        let machine = try EnabledChoiceLeaf(configuredWith: .init())
         let pending = PendingSource(machine)
         if probeFirst {
             #expect(try machine.violatedInvariants(checking: [.ready], atLevel: 1, reading: pending.query).isEmpty)
@@ -447,7 +447,7 @@ extension NativeEnablednessTests {
     @Test("Both endpoints lend collected answers without invoking the operation", arguments: [false, true])
     func delayedEnabledness(sealed: Bool) throws {
         typealias Machine = BoundStepEnabledness
-        let machine = try Machine.makeMachine(configuration: .init(choices: [1, 2]))
+        let machine = try Machine(configuredWith: .init(choices: [1, 2]))
         var next = machine
         try next.send(.advance(amount: 2))
         let predicate = _TemporalPredicate<Machine> { before, after, query in

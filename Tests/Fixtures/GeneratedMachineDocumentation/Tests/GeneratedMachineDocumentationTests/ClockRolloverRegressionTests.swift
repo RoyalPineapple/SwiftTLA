@@ -7,8 +7,8 @@ struct ClockRolloverRegressionTests {
     func midnightRollover() throws {
         // Keep the witness's typed start and action in the test after repairing the transition.
         // This regression can run without exploring the clock or rebuilding a counterexample.
-        var clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
-        let expected = try ClockModel.makeMachine(.init(hour: 0, minute: 0, second: 0))
+        var clock = try ClockModel(validating: .init(hour: 23, minute: 59, second: 59))
+        let expected = try ClockModel(validating: .init(hour: 0, minute: 0, second: 0))
         try clock.step(.tick)
 
         #expect(clock.snapshot == expected.snapshot)

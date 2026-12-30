@@ -12,7 +12,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("An external input cannot discharge the weak fairness of a single process")
     func soloProgress() throws {
-        let machine = try SoloWorker.makeMachine()
+        let machine = try SoloWorker(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         try #require(conditions.count == 1)
         #expect(!conditions[0].isStrong)
@@ -29,7 +29,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("A strong process can wait forever at an exempt step")
     func strongExemption() throws {
-        let machine = try StrongWorker.makeMachine()
+        let machine = try StrongWorker(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         try #require(conditions.count == 1)
         #expect(conditions[0].isStrong)
@@ -145,7 +145,7 @@ struct ProcessFairnessExemptionTests {
     @Test("A profile omitting all process turns removes the obligation without removing edges")
     func omitsAllProcessTurnFairness() throws {
         typealias Machine = ScenarioFairnessSelectionModel
-        let active = try Machine.makeMachine()
+        let active = try Machine(configuredWith: .init())
         let run = try #require(try ScenarioFairnessSelectionModel.scenarios().first { $0.name == "noFairness" })
         let start = try #require(try run.initialMachines().first)
         #expect(start.snapshot == active.snapshot)
@@ -167,7 +167,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("process fairness is one obligation over all eligible atomic steps")
     func groupedProcessFairness() throws {
-        let machine = try ProcessFairnessGroupModel.makeMachine()
+        let machine = try ProcessFairnessGroupModel(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
         let first = try #require(machine.successors().first)
@@ -185,7 +185,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("an exempt entry step permits a generated-machine stuttering counterexample")
     func exemptEntry() throws {
-        let machine = try ProcessFairnessExemptionModel.makeMachine()
+        let machine = try ProcessFairnessExemptionModel(configuredWith: .init())
         let native = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10,
             checking: .init(properties: [.Entered], checkDeadlock: false))
         #expect(native.transitions.count == 4)

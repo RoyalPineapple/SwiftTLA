@@ -3,7 +3,7 @@ import Testing
 
 struct DeliveryClassificationTests {
     @Test func aServiceOutputIsNotAnotherRequest() throws {
-        let start = try T_O1_PNS.Interleaving.makeMachine()
+        let start = try _CheckedSubject<T_O1_PNS>(configuredWith: .init())
         let sent = try #require(try start.successors(for: .ring).first)
         let input = try #require(sent.wires.first { $0.carried != nil })
         let received = try #require(try sent.successors(for: input.delivery).first)

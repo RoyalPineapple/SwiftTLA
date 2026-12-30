@@ -10,7 +10,7 @@ import UpstreamParity
 struct PositiveReachabilityTests {
     @Test("one native report keeps the selected invariant and the path to each positive goal")
     func reportSelectedGoals() throws {
-        let counter = try ConfiguredCounter.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
+        let counter = try ConfiguredCounter(configuredWith: .init(limit: 2, stopAtLimit: true))
         let report = try counter.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
         guard case .reached(let path, false?) = report.goals[.AtLimit] else {
             Issue.record("Expected an interior witness for AtLimit")
@@ -23,7 +23,7 @@ struct PositiveReachabilityTests {
             try counter.checkReport(properties: [.AtLimit], checkDeadlock: false, maximumStates: 0)
         }
         for target in [0, 2, 3] {
-            let start = try ReachabilityCounter.makeMachine(configuration: .init(target: target, exploredThrough: 1))
+            let start = try ReachabilityCounter(configuredWith: .init(target: target, exploredThrough: 1))
             let goal = try start.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
             #expect(goal.description.contains([0: "at start", 2: "matched at constraint boundary", 3: "UNREACHABLE"][target]!))
         }
@@ -64,8 +64,8 @@ struct PositiveReachabilityTests {
             #expect(state.count == target)
             let trace = try graph.trace(to: state)
             #expect(trace.map { $0.state.count } == Array(0...target))
-            var application = try ReachabilityCounter.makeMachine(
-                configuration: .init(target: target, exploredThrough: 2))
+            var application = try ReachabilityCounter(
+                configuredWith: .init(target: target, exploredThrough: 2))
             #expect(trace.first?.state == application.snapshot)
             for step in trace.dropFirst() {
                 try application.send(#require(step.action))

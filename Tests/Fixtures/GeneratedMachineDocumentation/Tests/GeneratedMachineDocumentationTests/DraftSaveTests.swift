@@ -17,7 +17,7 @@ struct DraftSaveTests {
             #expect(concurrent == synchronous)
         }
 
-        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: true))
         await #expect(throws: ExplorationError.invalidStateLimit(0)) {
             try await start.checkReportAsync(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 0)
         }
@@ -32,9 +32,9 @@ struct DraftSaveTests {
     @Test("The app surface connects typed starts, actions, effects, and selected checks")
     func publicDraftSaveSurface() async throws {
         let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
-        let start = try DraftSave.makeMachine(configuration: configuration)
+        let start = try DraftSave(configuredWith: configuration)
         let state: DraftSave = start
-        let restored = try DraftSave.makeMachine(state, configuration: configuration)
+        let restored = try DraftSave(validating: state, configuredWith: configuration)
         #expect(restored.snapshot == start.snapshot)
 
         let edit: DraftSave.Action = .edit
@@ -60,8 +60,8 @@ struct DraftSaveTests {
 
     @Test("Equal public starts can have different configured transitions")
     func configurationChangesBehaviorWithTheSameStartingState() throws {
-        var broken = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
-        var repaired = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        var broken = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: true))
+        var repaired = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
         try #require(broken.acknowledgeEveryEdit != repaired.acknowledgeEveryEdit)
         try #require(broken.looksSaved == repaired.looksSaved)
         for key in [\DraftSave.revision, \.savedRevision, \.nextRequest, \.firstRequest,
@@ -103,7 +103,7 @@ struct DraftSaveTests {
 
     @Test("The checker finds an acknowledgment arriving after the next edit")
     func discoversAStaleAcknowledgment() throws {
-        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: true))
         let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected an acknowledgment to hide an unsaved edit: \(report)")
@@ -125,7 +125,7 @@ struct DraftSaveTests {
 
     @Test("The repaired check exhausts the same scope and the stale acknowledgment leaves the badge dirty")
     func repairedBadgeIsTruthfulWithinTheFiniteModel() throws {
-        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
         let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048, stateComparison: .exact)
         requireDraftSaveInvariants(report, scope: .init(start: start, invariants: [.truthfulBadge], maximumStates: 2_048))
 

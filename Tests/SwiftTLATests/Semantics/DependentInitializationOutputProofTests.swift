@@ -19,11 +19,11 @@ struct DependentInitializationOutputProofTests {
             for choice in [-1, 0, 1, 2] {
                 let selected = DependentInitializationOutputProofModel(seed: seed, choice: choice)
                 if (seed == 0 && choice == 0) || (seed == 1 && (choice == 0 || choice == 1)) {
-                    let start = try DependentInitializationOutputProofModel.makeMachine(selected)
+                    let start = try DependentInitializationOutputProofModel(validating: selected)
                     #expect(start.seed == seed && start.choice == choice)
                 } else {
                     #expect(throws: GeneratedMachineError.invalidInitialState) {
-                        try DependentInitializationOutputProofModel.makeMachine(selected)
+                        try DependentInitializationOutputProofModel(validating: selected)
                     }
                 }
             }

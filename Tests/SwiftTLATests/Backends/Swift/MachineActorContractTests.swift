@@ -86,7 +86,7 @@ struct MachineActorContractTests {
 
     @Test func inputPublicationFailureStopsActorBeforeFirstTick() async throws {
         let reads = Locked<[Int]>([])
-        let machine = InterruptedCountdown(countdown: try BudgetCountdown.makeMachine(configuration: .init(start: 1)), reads: reads)
+        let machine = InterruptedCountdown(countdown: try BudgetCountdown(configuredWith: .init(start: 1)), reads: reads)
         let actor = try await MachineActor(machine: machine) { _, _, _ in Issue.record("Projection failed before delivery") }
         let stopped = MachineActorError.stopped(.failed("publication"))
         await #expect(throws: stopped) { try await actor.send(.go) }
@@ -99,7 +99,7 @@ struct MachineActorContractTests {
     @MainActor
     @Test func inputPublicationFailureLeavesSessionAvailable() throws {
         let reads = Locked<[Int]>([])
-        let machine = InterruptedCountdown(countdown: try BudgetCountdown.makeMachine(configuration: .init(start: 0)), reads: reads)
+        let machine = InterruptedCountdown(countdown: try BudgetCountdown(configuredWith: .init(start: 0)), reads: reads)
         var outputs: [BudgetCountdown.Output] = []
         let session = machine.connect { output, _ in outputs.append(output) }
         #expect(throws: InterruptedCountdown.Fault.publication) { try session.send(.go) }

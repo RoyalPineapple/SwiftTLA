@@ -3,7 +3,7 @@ import Testing
 
 struct FamilyCounterProjectionTests {
     @Test func anOwnedFamilyUsesTheCheckedLoopFieldAndPreservesBothCounters() throws {
-        func reader(_ machine: FamilyCounterHolder.Interleaving) throws -> TLARecord {
+        func reader(_ machine: _CheckedSubject<FamilyCounterHolder>) throws -> TLARecord {
             guard case .record(let state) = try machine.exportedRecord(),
                   case .record(let nested)? = state.value(named: "reader") else {
                 throw SystemMachineError.memberMismatch
@@ -13,7 +13,7 @@ struct FamilyCounterProjectionTests {
             #expect(nested.value(named: "position") == .function([.int(0): .string("add"), .int(1): .string("add")]))
             return nested
         }
-        let start = try FamilyCounterHolder.Interleaving.makeMachine()
+        let start = try _CheckedSubject<FamilyCounterHolder>(configuredWith: .init())
         let initial = try reader(start)
         #expect(initial.value(named: "round") == .function([.int(0): .int(1), .int(1): .int(1)]))
         let moves = try start.successors()
@@ -30,7 +30,7 @@ struct FamilyCounterProjectionTests {
 
 struct OwnedFrameTests {
     @Test func aPassiveMemberAddsNoSitesBeforeTheSavedProcedure() throws {
-        var model = try StampedReader.Interleaving.makeMachine()._systemModel()
+        var model = try _CheckedSubject<StampedReader>(configuredWith: .init())._systemModel()
         let turns = model._turnList
         #expect(model.stamp._turnList.isEmpty)
         #expect(turns.map(\.number) == [1, 2, 3])
@@ -52,8 +52,8 @@ struct OwnedFrameTests {
     }
 
     @Test func embeddedOwnFieldsUseTheExportedNamesAndSavedValue() throws {
-        var machine = try EmbeddedFrameHolder.Interleaving.makeMachine()
-        func check(_ state: EmbeddedFrameHolder.Interleaving, position: String, saved: TLAValue) throws {
+        var machine = try _CheckedSubject<EmbeddedFrameHolder>(configuredWith: .init())
+        func check(_ state: _CheckedSubject<EmbeddedFrameHolder>, position: String, saved: TLAValue) throws {
             guard case .record(let root) = try state.exportedRecord(),
                   case .record(let reader)? = root.value(named: "reader"),
                   case .record(let marker)? = reader.value(named: "marker") else {
@@ -90,7 +90,7 @@ struct OwnedFrameTests {
     }
 
     @Test func aProcedureKeepsItsArgumentAcrossAnOwnedTurn() throws {
-        var machine = try OwnedFrameHolder.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<OwnedFrameHolder>(configuredWith: .init())
         let start = try machine._systemModel()
         try machine.send(.acknowledge)
         let model = try machine._systemModel()
@@ -101,13 +101,13 @@ struct OwnedFrameTests {
     }
 
     @Test func equalFieldsKeepDistinctSavedReadsUntilTheyResume() throws {
-        func advance(_ machine: OwnedFrameHolder.Interleaving) throws -> OwnedFrameHolder.Interleaving {
+        func advance(_ machine: _CheckedSubject<OwnedFrameHolder>) throws -> _CheckedSubject<OwnedFrameHolder> {
             let moves = try machine.successors()
             try #require(moves.count == 1)
             return moves[0].machine
         }
 
-        let start = try OwnedFrameHolder.Interleaving.makeMachine()
+        let start = try _CheckedSubject<OwnedFrameHolder>(configuredWith: .init())
         var other = try start._systemModel()
         other.seedForFrameTest(3)
         let starts = [start, try start._systemStored(other)]

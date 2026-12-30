@@ -8,7 +8,7 @@ struct ProjectionReviewModelTests {
     func firstFailingProbe() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 3, 3],
             targets: [1, 2, 2], redirects: [], projections: [0, 1], fairnessCount: 1, scope: .view, fairnessUnavailable: true)
-        var machine = try Search.makeMachine(configuration: config)
+        var machine = try Search(configuredWith: config)
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
@@ -85,7 +85,7 @@ struct ProjectionReviewModelTests {
     func detectsFalseProgress() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1], targets: [1], redirects: [],
             projections: [0], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        var machine = try Search.makeMachine(configuration: config)
+        var machine = try Search(configuredWith: config)
         let actions: [Search.Action] = [.scanInitial, .scanInitial, .scanEdge, .scanEdge, .scanEdge]
         for action in actions {
             try machine.step(action)
@@ -106,7 +106,7 @@ struct ProjectionReviewModelTests {
         for (scope, redirects) in malformed {
             let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
                 redirects: redirects, projections: [0, 1], fairnessCount: 0, scope: scope, fairnessUnavailable: false)
-            let invalid = try Search.makeMachine(configuration: config)
+            let invalid = try Search(configuredWith: config)
             #expect(try !invalid.assumptionsHold())
             let request = CheckRequest<Search>("invalidProjection", configuration: config,
                 checking: Set(Search.Property.allCases), deadlock: nil)
@@ -118,7 +118,7 @@ struct ProjectionReviewModelTests {
     func omittedMoveCannotProveRefinement() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
             redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false)
-        var machine = try Search.makeMachine(configuration: config)
+        var machine = try Search(configuredWith: config)
         #expect(try machine.assumptionsHold())
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
@@ -137,7 +137,7 @@ struct ProjectionReviewModelTests {
 
     @Test("An omitted symmetric start limits a later mapping beyond the selected claims")
     func lateMappingNeedsEveryRepresentative() throws {
-        let machine = try Search.makeMachine(configuration: .init(
+        let machine = try Search(configuredWith: .init(
             initialAllowed: [true], offsets: [0, 0], targets: [], redirects: [], projections: [0],
             fairnessCount: 0, scope: .full, fairnessUnavailable: false))
         let checked = try CheckerRun.validate(initialMachines: [machine], maximumStates: 16,

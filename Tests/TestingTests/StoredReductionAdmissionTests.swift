@@ -12,7 +12,7 @@ import Testing
 /// A stored reduction is used only for the code that runs now and only when every row it holds is what that code
 /// does: the same observations, the same refusals and the same edges.
 struct StoredReductionAdmissionTests {
-    private typealias Machine = TripleScopeStore.Interleaving
+    private typealias Machine = _CheckedSubject<TripleScopeStore>
 
     #if os(Linux)
     /// The system library and the loader are mapped above everything else, so they are the last lines of the

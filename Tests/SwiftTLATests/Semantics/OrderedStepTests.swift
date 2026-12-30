@@ -16,7 +16,7 @@ import SwiftSyntax
 @Suite struct OrderedStepTests {
     @Test("Later reads observe earlier writes in one atomic transition")
     func orderedReadsAndRepeatedWrites() throws {
-        var machine = try OrderedCopyModel.makeMachine()
+        var machine = try OrderedCopyModel(configuredWith: .init())
         let initial = machine.snapshot
         let transitionBefore = machine
         try machine.step(.copy)
@@ -62,7 +62,7 @@ import SwiftSyntax
 
     @Test("each emitted read selects the preceding write even when both writes have the same value")
     func equalWritesRetainTheirOwnReadDeclarations() throws {
-        var machine = try EqualWriteReadModel.makeMachine()
+        var machine = try EqualWriteReadModel(configuredWith: .init())
         try machine.step(.copy)
         #expect(machine.source == 7 && machine.earlier == 7 && machine.later == 7)
 
@@ -113,7 +113,7 @@ import SwiftSyntax
     @Test("A nested addition that overflows in the author's turn stops the process")
     func nestedAdditionStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try NestedAdditionOverflowModel.makeMachine()
+            let machine = try NestedAdditionOverflowModel(configuredWith: .init())
             guard machine.count == .max - 1 else { return }
             try atTrap { try machine.successors(for: .advance) }
         })
@@ -133,7 +133,7 @@ import SwiftSyntax
 
     @Test("Choices and following statements read their current branch values")
     func orderedChoice() throws {
-        let machine = try OrderedGuardModel.makeMachine()
+        let machine = try OrderedGuardModel(configuredWith: .init())
         let successors = try machine.successors(for: .choose)
         #expect(successors.count == 1)
         let next = try #require(successors.first)
@@ -164,7 +164,7 @@ import SwiftSyntax
 
     @Test("The selected process assertion lends its successful choice and exact receipt to expansion")
     func processAssertionSharesItsBinding() throws {
-        var machine = try ChosenAssertionModel.makeMachine()
+        var machine = try ChosenAssertionModel(configuredWith: .init())
         try machine.step(.write)
         let pending = PendingSource(machine)
         let source = try #require(pending.leaf)
@@ -293,7 +293,7 @@ import SwiftSyntax
 
     @Test("Ordinary let captures at its declaration and preserves shadowed values")
     func savedValuesAreStable() throws {
-        var machine = try SavedStepValueModel.makeMachine()
+        var machine = try SavedStepValueModel(configuredWith: .init())
         try machine.step(.advance)
         #expect(machine.count == 4)
         #expect(machine.copied == 3)

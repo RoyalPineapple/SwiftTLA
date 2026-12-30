@@ -6,14 +6,14 @@ import Testing
 struct WiredSystemTests {
     @Test("The pairing model, with its members at file scope: each answer is taken inside the step that asks")
     func pairingMatchesHandWrittenSystem() throws {
-        let report = try CheckRequest<Pairing.Interleaving>("pairing", checking: Set(Pairing.Interleaving.Property.allCases))
+        let report = try CheckRequest<_CheckedSubject<Pairing>>("pairing", checking: Set(_CheckedSubject<Pairing>.Property.allCases))
             .checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
         #expect(report.description.contains("pairedMeansBound"))
-        #expect(Set(Pairing.Interleaving.Property.allCases) == [.pairedMeansBound, .requestIsAnswered])
+        #expect(Set(_CheckedSubject<Pairing>.Property.allCases) == [.pairedMeansBound, .requestIsAnswered])
         // The hand count. Every member is owned, so a tap runs the request, the check, the server's answer and the
         // device's answer inside one step: the phone ends paired with the device bound, or, when the server is
         // blocked, idle again with the device free. A state is (phone, device, blocked): (idle, free, no),
@@ -34,14 +34,14 @@ struct WiredSystemTests {
 
     @Test("An output carries its value to the @Outputs method, in the step that makes it")
     func payloadWire() throws {
-        var path = try MeteredLog.Interleaving.makeMachine()
+        var path = try _CheckedSubject<MeteredLog>(configuredWith: .init())
         try path.step(.tick)
         #expect(try path._systemModel().log.last == 1)
         try path.step(.tick)
         let model = try path._systemModel()
         #expect(model.log.last == 2 && model.log.total == 3)
 
-        let report = try MeteredLog.Interleaving.makeMachine().checkReport(properties: [.bothRecorded, .inOrder],
+        let report = try _CheckedSubject<MeteredLog>(configuredWith: .init()).checkReport(properties: [.bothRecorded, .inOrder],
             checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted = report.outcome, case .reached? = report.goals[.bothRecorded] else {
             Issue.record("the log never stored both readings in order:\n\(report)")
@@ -51,8 +51,8 @@ struct WiredSystemTests {
 
     @Test("A member's invariant is checked in the system and reported under the member's role")
     func memberInvariantIsQualified() throws {
-        #expect(TickCounting.Interleaving.propertyDisplayNames[.counter(.belowTwo)] == "counter.belowTwo")
-        let report = try TickCounting.Interleaving.makeMachine()
+        #expect(_CheckedSubject<TickCounting>.propertyDisplayNames[.counter(.belowTwo)] == "counter.belowTwo")
+        let report = try _CheckedSubject<TickCounting>(configuredWith: .init())
             .checkReport(properties: [.counter(.belowTwo)], checkDeadlock: false, maximumStates: 1_000)
         guard case .counterexample = report.outcome else {
             Issue.record("the counter reached two without a finding:\n\(report)")
@@ -63,21 +63,21 @@ struct WiredSystemTests {
 
     @Test("A forwarding action and an own output give the model public names of its own")
     func renamedPassthroughs() throws {
-        let system = try RenamedSplit.Interleaving.makeMachine()
+        let system = try _CheckedSubject<RenamedSplit>(configuredWith: .init())
         #expect(try system.isEnabled(.start))
         #expect(try system.formalCall(for: .start).name == "start")
     }
 
     @Test("A case that only breaks drops the output, and an own output leaves the model in the step that makes it")
     func ignoredEffectLeavesNoOutput() throws {
-        var quiet = try QuietSplit.Interleaving.makeMachine()
+        var quiet = try _CheckedSubject<QuietSplit>(configuredWith: .init())
         #expect(try quiet.send(.split).isEmpty)
         let model = try quiet._systemModel()
         #expect(model.splitter.acknowledged == 2 && model.left.heard == 1 && model.right.heard == 1)
 
         // The splitter's two outputs, the echoes' answers and the splitter's `bothBack` are all taken inside the step
         // of `start`, whose output is the model's own `done`.
-        var renamed = try RenamedSplit.Interleaving.makeMachine()
+        var renamed = try _CheckedSubject<RenamedSplit>(configuredWith: .init())
         let start = try renamed.steps().filter { $0.action == .start }
         #expect(start.map { $0.outputs.map { $0.swiftText() } } == [["done"]])
         #expect(try renamed.send(.start) == [.done])
@@ -290,12 +290,12 @@ struct WiredSystemTests {
     @Test("Checked by Swift: only the model's own actions are its inputs")
     func actionNotForwarded() throws {
         let passed = try typeCheckAcrossFiles(body: Self.orderedBody, client: """
-            var system = try Linked.Interleaving.makeMachine()
+            var system = try _CheckedSubject<Linked>(configuredWith: .init())
             try system.step(.tapPair)
             """)
         #expect(passed.status == 0, "\(passed.output)")
         let result = try typeCheckAcrossFiles(body: Self.orderedBody, client: """
-            var system = try Linked.Interleaving.makeMachine()
+            var system = try _CheckedSubject<Linked>(configuredWith: .init())
             try system.step(.paired)
             """)
         #expect(result.status != 0, "\(result.output)")

@@ -24,7 +24,7 @@ struct SeatInvariantTests {
         #expect(model.satisfies(.oneSeat))
         model.reserve()
         #expect(!model.satisfiesAll)
-        var machine = try BookableSeat.makeMachine()
+        var machine = try BookableSeat(configuredWith: .init())
         try machine.send(.book)
         let sold = machine.snapshot
         #expect(sold.satisfies(.oneSeat))
@@ -52,7 +52,7 @@ struct SeatInvariantTests {
         #expect(large.satisfies(.withinCapacity))
         #expect(!large.satisfies(.singleBooking))
         #expect(!large.satisfiesAll)
-        let machine = try CapacityLimit.makeMachine(configuration: small)
+        let machine = try CapacityLimit(configuredWith: small)
         #expect(machine.snapshot.satisfies(.withinCapacity))
         #expect(machine.satisfiesAll)
     }

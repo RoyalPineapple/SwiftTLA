@@ -30,7 +30,7 @@ struct CandidateTraversalTests {
 
     @Test("Generated choices finish each candidate before advancing the outer choice")
     func visitsCandidatesInOrder() throws {
-        let machine = try OrderedCandidateChoices.makeMachine()
+        let machine = try OrderedCandidateChoices(configuredWith: .init())
         let successors = try machine.successors()
         // Candidates run in hash order (only CHOOSE and replay sort), so the claim is the nesting: each outer
         // candidate's inner choices all come out before the next outer candidate starts.

@@ -23,7 +23,7 @@ struct CandidateIndexModelTests {
     @Test("a future representative and an incomplete hashed index are rejected")
     func rejectsIncompleteIndex() throws {
         let configuration = CandidateIndex.Configuration(hashes: [0, 0, 0], identities: [1, 2, 3], linearLimit: 2)
-        let machine = try CandidateIndex.makeMachine(configuration: configuration)
+        let machine = try CandidateIndex(configuredWith: configuration)
         let futureRepresentative = machine.replacing(kept: [3])
         #expect(try futureRepresentative.violatedInvariants(checking: [.representativesBelongToConsideredPrefix], atLevel: 1)
             == [.representativesBelongToConsideredPrefix])

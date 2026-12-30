@@ -35,7 +35,7 @@ struct RecursiveHelperContractTests {
     /// instead of the first element (the step fails outside the sequence's domain).
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Ledger.makeMachine()
+        var machine = try Ledger(configuredWith: .init())
         try machine.send(.settle)
         #expect(machine.balance == 3)
         #expect(machine.balance == Ledger.total(machine.entries))
@@ -82,7 +82,7 @@ struct RecursiveHelperContractTests {
     @Test("a recursive helper over an index computes Swift's lexicographic order")
     func lexicographicOrderAgreesWithSwift() throws {
         typealias Order = LexicographicOrderHelper
-        var machine = try Order.makeMachine()
+        var machine = try Order(configuredWith: .init())
         try machine.send(.compare)
         #expect(machine.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
         #expect(machine.ordered)

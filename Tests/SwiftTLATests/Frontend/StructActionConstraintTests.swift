@@ -6,7 +6,7 @@ struct StructActionConstraintTests {
     @Test("The before and after states filter checking edges while public send can still execute them")
     func filtersOnlyChecking() throws {
         typealias Model = StructTransitionCounter
-        let initial = try Model.makeMachine()
+        let initial = try Model(configuredWith: .init())
         var application = initial
         try application.send(.advance)
         try application.send(.stay)
@@ -29,7 +29,7 @@ struct StructActionConstraintTests {
         typealias Model = TwoActionConstraints
         #expect(Model.actionConstraintNames == ["belowThree", "Steady"])
         #expect(Model.stateConstraintNames == ["belowFour"])
-        let initial = try Model.makeMachine()
+        let initial = try Model(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 8,
             checking: .init(properties: [], checkDeadlock: false))
         // `belowThree` stops the step to three; `Steady` stops the jump by two.

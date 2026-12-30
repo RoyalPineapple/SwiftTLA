@@ -14,7 +14,7 @@ struct StructEnablednessTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.Progress]?.status == .satisfied)
 
-        var machine = try EnablednessCounter.makeMachine()
+        var machine = try EnablednessCounter(configuredWith: .init())
         #expect(try machine.enabledActions() == [.raise(to: 2)])
         try machine.send(.raise(to: 2))
         #expect(try machine.enabledActions() == [.next])
@@ -29,7 +29,7 @@ struct StructEnablednessTests {
     }
 
     @Test func selectedEnablednessUsesBothEndpointsOnCompletedRows() throws {
-        var machine = try EnablednessCounter.makeMachine()
+        var machine = try EnablednessCounter(configuredWith: .init())
         let claims = try machine.temporalProperties(checking: [.KeepsFinish])
         guard case .conditional(_, .always(let transition), _) = try #require(claims[.KeepsFinish]) else {
             Issue.record("Expected a conditional step predicate")
@@ -54,7 +54,7 @@ struct StructEnablednessTests {
 
     @Test("An inferred enum payload selects its declared case and formal action")
     func enumArgument() throws {
-        var machine = try EnablednessSignal.makeMachine()
+        var machine = try EnablednessSignal(configuredWith: .init())
         #expect(try machine.enabledActions() == [.receive(from: .ready)])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.send(.receive(from: .ready))

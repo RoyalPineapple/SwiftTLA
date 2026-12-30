@@ -5,11 +5,11 @@ import Testing
 /// The model of breadth-first exploration control keeps its invariants in every reachable state.
 struct ExplorationControlModelTests {
     private typealias Control = SwiftTLAEngineModels.ExplorationControl
-    private typealias Driver = ExplorationControlSelfCheck.Interleaving
+    private typealias Driver = _CheckedSubject<ExplorationControlSelfCheck>
 
     @Test("Every reachable control state keeps the model's invariants", arguments: [1, 2, 3, 5])
     func everyReachableControlStateKeepsTheInvariants(budget: Int) throws {
-        let machine = try Driver.makeMachine(configuration: .init(budget: budget))
+        let machine = try Driver(configuredWith: .init(budget: budget))
         let report = try machine.checkReport(
             properties: Set(Driver.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
@@ -29,7 +29,7 @@ struct ExplorationControlModelTests {
 
     @Test("A failed initial evaluation is terminal and can never become an empty start set")
     func rejectsMissingStartsAfterFailure() throws {
-        var driver = try Driver.makeMachine(configuration: .init(budget: 1))
+        var driver = try Driver(configuredWith: .init(budget: 1))
         _ = try driver.send(.evaluationFailed)
         let snapshot = driver.snapshot
         #expect(try driver._systemModelForStep().control.outcome == .evaluationFailure)
@@ -41,7 +41,7 @@ struct ExplorationControlModelTests {
     @Test("An evaluation failure cannot leave a probe or source active")
     func rejectsOpenFault() throws {
         let configuration = Control.Configuration(budget: 1)
-        let machine = try Control.makeMachine(configuration: configuration)
+        let machine = try Control(configuredWith: configuration)
         let changed = machine.replacing(outcome: .evaluationFailure)
         #expect(try changed.violatedInvariants(checking: [.failureClosesTheSearch], atLevel: 1) == [.failureClosesTheSearch])
     }
@@ -49,7 +49,7 @@ struct ExplorationControlModelTests {
     @Test("termination rejects a stalled expansion even when deadlock checking is disabled")
     func rejectsStalledExpansion() throws {
         let configuration = Control.Configuration(budget: 2)
-        let initial = try Control.makeMachine(configuration: configuration)
+        let initial = try Control(configuredWith: configuration)
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
         let stalled = initial.replacing(phase: .expanding, discovered: 1, head: 2, layerEnd: 1)
         let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())
@@ -63,7 +63,7 @@ struct ExplorationControlModelTests {
     @Test("The control claims reject a premature state-limit result and a source outside its active layer")
     func rejectsFalseBudgetAndLayerEvidence() throws {
         let configuration = Control.Configuration(budget: 2)
-        var machine = try Control.makeMachine(configuration: configuration)
+        var machine = try Control(configuredWith: configuration)
         try machine.step(.admitInitial)
         let budget = machine.replacing(phase: .done, outcome: .stateLimit)
         #expect(try budget.violatedInvariants(checking: [.stateLimitRequiresFullBudget], atLevel: 1) == [.stateLimitRequiresFullBudget])

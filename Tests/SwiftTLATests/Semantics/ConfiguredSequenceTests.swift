@@ -70,7 +70,7 @@ struct ConfiguredSequenceTests {
             let configuration = ConfiguredSequenceDomainMachine.Configuration(members: members, lengths: lengths)
             #expect(try ConfiguredSequenceDomainMachine.initialMachines(configuration: configuration).isEmpty)
             #expect(throws: GeneratedMachineError.noInitialState) {
-                try ConfiguredSequenceDomainMachine.makeMachine(configuration: configuration)
+                try ConfiguredSequenceDomainMachine(configuredWith: configuration)
             }
         }
     }

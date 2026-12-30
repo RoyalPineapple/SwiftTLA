@@ -11,7 +11,7 @@ import UpstreamParity
 
     @Test("A rejected divisor never runs and both valid alternatives remain available")
     func choiceSafetyIsLocalToEachAlternative() throws {
-        let start = try GuardedDivisionChoices.makeMachine()
+        let start = try GuardedDivisionChoices(configuredWith: .init())
         let next = try start.successors(for: .divide)
         #expect(next.map(\.result).sorted() == [3, 6])
         #expect(start.result == 0)

@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 struct ReducedInventoryTests {
-    private typealias Machine = ReducedInventoryStore.Interleaving
+    private typealias Machine = _CheckedSubject<ReducedInventoryStore>
     private static let selected: Set<Machine.Property> = [
         .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
     ]
@@ -32,7 +32,7 @@ struct ReducedInventoryTests {
         }
         #expect(report.replayedLinkedWitnesses == true)
 
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         for (claim, winner, loser, firstOperation, secondOperation) in [
             ("checkoutWins", "checkout", "warehouse", "reserve", "remove"),
             ("warehouseWins", "warehouse", "checkout", "remove", "reserve")
@@ -155,9 +155,9 @@ struct ReducedInventoryTests {
         let replies = witness.steps.compactMap(\.turn).flatMap(\.events.delivered).filter { $0.sender == "inventory" }
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
-        let start = try ObservableInventoryStore.Interleaving.makeMachine()
-        let property = try #require(ObservableInventoryStore.Interleaving.Property.allCases.first {
-            ObservableInventoryStore.Interleaving.formalPropertyNames[$0] == "bothWin"
+        let start = try _CheckedSubject<ObservableInventoryStore>(configuredWith: .init())
+        let property = try #require(_CheckedSubject<ObservableInventoryStore>.Property.allCases.first {
+            _CheckedSubject<ObservableInventoryStore>.formalPropertyNames[$0] == "bothWin"
         })
         try type(of: start).verify(initial: [start], property: property, turns: witness.steps.compactMap(\.turn))
     }

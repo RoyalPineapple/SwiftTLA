@@ -57,12 +57,12 @@ struct UpstreamParityTests {
             })
             var pending = try scenario.initialMachines()
             #expect(Set(pending.map(\.snapshot)) == exploration.initialStates)
-            #expect(exploration.initialStates.contains(try ChannelModel.makeMachine(configuration: configuration).snapshot))
+            #expect(exploration.initialStates.contains(try ChannelModel(configuredWith: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try ChannelModel.makeMachine(
-                    .init(dataValues: configuration.dataValues, chan: .init(ack: 1, rdy: 0, val: datum)),
-                    configuration: configuration)
+                try ChannelModel(
+                    validating: .init(dataValues: configuration.dataValues, chan: .init(ack: 1, rdy: 0, val: datum)),
+                    configuredWith: configuration)
             }
             let actions = configuration.dataValues.map { ChannelModel.Action.send(d: $0) } + [.receive]
             var states: Set<ChannelModel> = []
@@ -117,12 +117,12 @@ struct UpstreamParityTests {
             var pending = try scenario.initialMachines()
             #expect(Set(pending.map(\.snapshot)) == exploration.initialStates)
             #expect(exploration.initialStates.contains(
-                try AsynchInterfaceModel.makeMachine(configuration: configuration).snapshot))
+                try AsynchInterfaceModel(configuredWith: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try AsynchInterfaceModel.makeMachine(
-                    .init(dataValues: configuration.dataValues, value: datum, ready: 0, acknowledged: 1),
-                    configuration: configuration)
+                try AsynchInterfaceModel(
+                    validating: .init(dataValues: configuration.dataValues, value: datum, ready: 0, acknowledged: 1),
+                    configuredWith: configuration)
             }
             var states: Set<AsynchInterfaceModel> = []
             var edges: Set<Edge> = []

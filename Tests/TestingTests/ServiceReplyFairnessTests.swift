@@ -57,7 +57,7 @@ struct ServiceReplyFairnessTests {
     func independentPendingCalls() async throws {
         let report = try await #check(IndependentReplies.self, claims: \.eventuallyDone)
         #expect(report.claims == ["eventuallyDone": .held])
-        let start = try IndependentReplies.makeMachine()
+        let start = try IndependentReplies(configuredWith: .init())
         var offers: [MachineStep<IndependentReplies>] = []
         try start.visitOutcomes(for: nil) { outcome in
             if case .step(let move) = outcome { offers.append(move) }
@@ -99,7 +99,7 @@ struct ServiceReplyFairnessTests {
         let (entered, signal) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
         let (completed, finish) = AsyncStream<Void>.makeStream()
         let gateway = Delayed(entered: signal)
-        let actor = try await ReplyWithNoise.Actor(machine: ReplyWithNoise.makeMachine(), gateway: gateway, observer: { step in
+        let actor = try await ReplyWithNoise.Actor(machine: ReplyWithNoise(configuredWith: .init()), gateway: gateway, observer: { step in
             if step.after.finished { finish.yield(()) }
         }, handler: nil)
         var calls = entered.makeAsyncIterator()
@@ -147,7 +147,7 @@ struct ServiceReplyFairnessTests {
     func stateBoundary() async throws {
         let report = try await #check(ReplyStateBoundary.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
         #expect(report.constraintsApplied == ["onlyWaiting"])
-        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary.makeMachine(),
+        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary(configuredWith: .init()),
                               property: .eventuallyDone)
     }
 
@@ -162,7 +162,7 @@ struct ServiceReplyFairnessTests {
         #expect(report?.constraintsApplied == ["onlyFinish"])
         #expect(report?.claims == ["eventuallyDone": .undetermined])
         #expect(report?.trace == nil)
-        let initial = try ReplyActionBoundary.makeMachine()
+        let initial = try ReplyActionBoundary(configuredWith: .init())
         let result = try initial.checkReport(properties: [.eventuallyDone], checkDeadlock: false, maximumStates: 16)
         guard case .exhausted(let graph) = result.outcome else {
             Issue.record("Expected complete constrained exploration")
@@ -179,7 +179,7 @@ struct ServiceReplyFairnessTests {
 
     @Test("A synchronous reply must still match its recorded domain and value before the step consumes it")
     func inPlaceReplay() throws {
-        let start = try LibraryVisit.makeMachine()
+        let start = try LibraryVisit(configuredWith: .init())
         var choices: [RecordedChoice] = []
         try start.visitOutcomes(for: .visit, resuming: nil) { outcome in
             if case .step(let step) = outcome {
@@ -194,7 +194,7 @@ struct ServiceReplyFairnessTests {
         #expect(top.values == [.bool(true), LibraryVisit.Shelf.top.tlaValue])
         // ShelfVisit offers only top and missing. Carry its actual first reply into
         // the wider library. The index and value still agree, but the width changed.
-        let limited = try #require(try ShelfVisit.makeMachine().successors(for: .visit).first)
+        let limited = try #require(try ShelfVisit(configuredWith: .init()).successors(for: .visit).first)
         var first: RecordedChoice?
         try limited.visitOutcomes(for: .visit, resuming: nil) { event in
             guard case .step(let step) = event else { return true }
@@ -229,7 +229,7 @@ struct ServiceReplyFairnessTests {
 
     @Test("A nonthrowing owned request rejects a stale Bool on its sender's script")
     func inPlaceOwnedReplay() throws {
-        let start = try PublicDoor.Interleaving.makeMachine()
+        let start = try _CheckedSubject<PublicDoor>(configuredWith: .init())
         var replies: [RecordedChoice] = []
         try start.visitOutcomes(for: .press, resuming: nil) { event in
             if case .step(let step) = event {
@@ -257,7 +257,7 @@ struct ServiceReplyFairnessTests {
     @Test("Both answers at a single site remain real slots, even with identical actions and endpoints")
     func duplicateReplies() async throws {
         let report = try await #check(DuplicatePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
-        let start = try DuplicatePoll.makeMachine()
+        let start = try DuplicatePoll(configuredWith: .init())
         let choices = try serviceRefutation(report, claim: "eventuallyMarked", initial: start, property: .eventuallyMarked)
         #expect(choices.map(\.taken) == [[0]])
         #expect(choices.map(\.values) == [[.bool(false)]])

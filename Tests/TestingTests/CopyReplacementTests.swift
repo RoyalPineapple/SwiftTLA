@@ -6,11 +6,11 @@ import Testing
 /// A copy removed and opened again under the same id in one step starts fresh, as the export starts it.
 /// `CopyReplacementTLCTests` holds the export to the same goals.
 struct CopyReplacementTests {
-    private typealias Machine = TicketHall.Interleaving
+    private typealias Machine = _CheckedSubject<TicketHall>
 
-    private func client(_ machine: Machine) throws -> TicketClient.Interleaving {
+    private func client(_ machine: Machine) throws -> _CheckedSubject<TicketClient> {
         let copy = try #require(machine.snapshot.members.flatMap(\.copies).first)
-        return try #require(copy.machine as? TicketClient.Interleaving)
+        return try #require(copy.machine as? _CheckedSubject<TicketClient>)
     }
 
     private func requests(_ machine: Machine) -> Int {
@@ -44,7 +44,7 @@ struct CopyReplacementTests {
 
     @Test("A copy reopened inside an outer model starts fresh too")
     func nestedReopenedCopyStartsFresh() throws {
-        typealias Outer = NestedTicketStore.Interleaving
+        typealias Outer = _CheckedSubject<NestedTicketStore>
         var frontier = try Outer.initialMachines(copies: ["hall.clients": 1])
         var seen = Set(frontier.map(\.snapshot))
         var early = false, late = false
@@ -69,7 +69,7 @@ struct CopyReplacementTests {
 
     @Test("The holder's fair tick ignores the child's turn and a tick that only changes noise")
     func ownedFairnessProjection() throws {
-        let start = try #require(try ProjectedTicker.Interleaving.initialMachines().first)
+        let start = try #require(try _CheckedSubject<ProjectedTicker>.initialMachines().first)
         let conditions = try start.fairnessConditions().filter { $0.matches(.tick) }
         try #require(conditions.count == 1)
         let tick = conditions[0]

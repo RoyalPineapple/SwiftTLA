@@ -18,7 +18,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input that picks and calls a picking member neither traps nor leaves the check's states")
     func holderPicksAndCallsPickingMember() throws {
-        let start = try ReviewDiceTable.Interleaving.makeMachine()
+        let start = try _CheckedSubject<ReviewDiceTable>(configuredWith: .init())
         let states = try reachable(from: start)
         for seed in 0..<40 {
             var generator = ReviewSeededGenerator(state: UInt64(seed))
@@ -32,7 +32,7 @@ struct LiveMachineReviewTests {
 
     @Test("A held member's process turn that picks neither traps nor leaves the check's states")
     func heldMemberTurnPicks() throws {
-        let start = try ReviewDiceDesk.Interleaving.makeMachine()
+        let start = try _CheckedSubject<ReviewDiceDesk>(configuredWith: .init())
         let states = try reachable(from: start)
         for seed in 0..<40 {
             var generator = ReviewSeededGenerator(state: UInt64(seed))
@@ -45,7 +45,7 @@ struct LiveMachineReviewTests {
 
     @Test("The accepted input survives a silent member cycle that exceeds the step limit")
     func silentMemberCycleIsNotQuiet() throws {
-        let start = try ReviewPanel.Interleaving.makeMachine()
+        let start = try _CheckedSubject<ReviewPanel>(configuredWith: .init())
         let states = try reachable(from: start)
         var machine = start
         #expect(throws: MachineRunError.stillRunning(steps: SystemScheduling.maximumInsideSteps())) {
@@ -58,7 +58,7 @@ struct LiveMachineReviewTests {
 
     @Test("Only the gap between a and b admits press, and a send commits it exactly once")
     func pressBetweenSilentTurns() throws {
-        let start = try ReviewWalkHall.Interleaving.makeMachine()
+        let start = try _CheckedSubject<ReviewWalkHall>(configuredWith: .init())
         // The input's own guard already refuses at startup. No turn may be committed here.
         var early = start
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "w.s == 1 does not hold")) {

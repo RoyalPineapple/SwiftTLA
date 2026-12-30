@@ -8,7 +8,7 @@ struct DuplicateSuccessorDeduplicationTests {
 
     @Test("Every arm retains its physical slot and endpoint, while application dispatch offers distinct results")
     func preservesEveryArmInOrder() throws {
-        let start = try Model.makeMachine()
+        let start = try Model(configuredWith: .init())
         let first: Slot = .first(Model.Mark(label: "a", weight: 1))
         let second: Slot = .first(Model.Mark(label: "b", weight: 2))
         let empty: Slot = .second(.none)
@@ -68,7 +68,7 @@ struct DuplicateSuccessorDeduplicationTests {
     func referenceIdentity() throws {
         // ObserverIdentity.tla, using the native production key directly. The visit's
         // script and arm are evidence and do not enter the key.
-        let start = try Model.makeMachine()
+        let start = try Model(configuredWith: .init())
         typealias Move = MachineStep<Model>
         typealias Key = MachineStepKey<Model>
         func effect(_ n: Int, copy: Int? = nil) -> TransitionEffectObservation {
@@ -98,7 +98,7 @@ struct DuplicateSuccessorDeduplicationTests {
 
     @Test("A consumer stop leaves a physical prefix even when its last arm repeats the first")
     func stopsOnThirdArm() throws {
-        let start = try Model.makeMachine()
+        let start = try Model(configuredWith: .init())
         var choices: [[Int]] = []
         try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             guard case .step(let step) = outcome else { return true }

@@ -38,7 +38,7 @@ struct EnabledInPlaceTests {
 
     /// The machine path gives the same answers.
     @Test func machineAgrees() throws {
-        var machine = try AsksAboutOpening.makeMachine()
+        var machine = try AsksAboutOpening(configuredWith: .init())
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!isEnabled(.action(.open)) && count < 3 does not hold")) {
             try machine.send(.step)
         }

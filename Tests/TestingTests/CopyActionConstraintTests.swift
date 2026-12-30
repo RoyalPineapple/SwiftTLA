@@ -5,7 +5,7 @@ import Testing
 struct CopyActionConstraintTests {
     @Test("The checker admits new and removed IDs, but never a second latch beside an unchanged one")
     func retainedGraph() throws {
-        typealias Machine = AdmissionBank.Interleaving
+        typealias Machine = _CheckedSubject<AdmissionBank>
         let starts = try Machine.initialMachines(copies: ["latches": 2])
         try #require(starts.count == 1)
         let empty = try #require(starts.first)
@@ -38,7 +38,7 @@ struct CopyActionConstraintTests {
 
     @Test("Only IDs present at both ends compare their own before and after values")
     func survivingIDs() throws {
-        typealias Machine = AdmissionBank.Interleaving
+        typealias Machine = _CheckedSubject<AdmissionBank>
         let first = MemberID<AdmittedLatch>(number: 1)
         let second = MemberID<AdmittedLatch>(number: 2)
         var live = try #require(try Machine.initialMachines(copies: ["latches": 2]).first)
@@ -83,7 +83,7 @@ struct CopyActionConstraintTests {
 
     @Test("An excluded flip of a live copy still witnesses its lifted invariant")
     func excludedCopyArrival() throws {
-        typealias Machine = RawBank.Interleaving
+        typealias Machine = _CheckedSubject<RawBank>
         var live = try #require(try Machine.initialMachines(copies: ["latches": 2]).first)
         let id = MemberID<RawLatch>(number: 1)
         let safe = try #require(Machine.claimSwiftNames.first { $0.value == "latches.safe" }?.key)
@@ -105,7 +105,7 @@ struct CopyActionConstraintTests {
 
     @Test("An empty roster cannot hide the holder's false assumption", arguments: [0, 1, 2])
     func emptyRosterAdmission(width: Int) throws {
-        typealias Machine = FixedBank.Interleaving
+        typealias Machine = _CheckedSubject<FixedBank>
         let copies = ["latches": width]
         #expect(throws: ExplorationError.assumptionViolated) {
             try Machine.initialMachines(configuration: .init(count: 0), copies: copies)

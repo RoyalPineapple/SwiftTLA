@@ -132,7 +132,7 @@ struct SharedDiscoveryTests {
           arguments: [false, true])
     func ownedIndex(mapped: Bool) throws {
         try inDirectory { directory, file in
-            let machine = try ExactExplorationCounter.makeMachine(.init(value: 0))
+            let machine = try ExactExplorationCounter(validating: .init(value: 0))
             let recorder = mapped ? Recorder(directory: directory) : nil
             let frozen = try CheckBreadcrumbs.$current.withValue(recorder) {
                 var writer = Discovery.Writer(maximumStates: 3, directory: CheckBreadcrumbs.current?.beginSearch(retaining: true))

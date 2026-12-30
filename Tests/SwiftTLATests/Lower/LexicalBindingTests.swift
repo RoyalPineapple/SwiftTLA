@@ -25,7 +25,7 @@ struct LexicalBindingTests {
 
     @Test("successive saved values keep distinct identities and types after an assignment")
     func preservesSavedValues() throws {
-        var machine = try SavedValuesMachine.makeMachine()
+        var machine = try SavedValuesMachine(configuredWith: .init())
         try machine.step(.save)
         #expect(machine.value == 9)
         #expect(machine.result == 123)

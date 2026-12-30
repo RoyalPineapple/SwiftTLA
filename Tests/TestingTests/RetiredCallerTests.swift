@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 struct RetiredCallerTests {
-    private typealias Machine = RetiredCallerStore.Interleaving
+    private typealias Machine = _CheckedSubject<RetiredCallerStore>
 
     // Inspect the actual physical queues, not a reconstruction of what a request may have produced.
     private func messages(_ machine: Machine, replies: Bool) -> [TransitionEffectObservation] {
@@ -15,9 +15,9 @@ struct RetiredCallerTests {
         }
     }
 
-    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Interleaving {
+    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> _CheckedSubject<Checkout> {
         let copy = try #require(machine.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
-        return try #require(copy.machine as? Checkout.Interleaving)
+        return try #require(copy.machine as? _CheckedSubject<Checkout>)
     }
 
     private func inventory(_ machine: Machine) throws -> Inventory {

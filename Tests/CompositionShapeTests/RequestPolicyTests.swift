@@ -2,13 +2,13 @@
 import Testing
 
 struct RequestPolicyTests {
-    private typealias Machine = PendingSettlement.Interleaving
+    private typealias Machine = _CheckedSubject<PendingSettlement>
 
     @Test(arguments: [false, true])
     func reservation(room: Bool) throws {
         var before = PendingSettlement()
         if room { before.makeRoom() }
-        let machine = try Machine.makeMachine()._systemStored(before)
+        let machine = try Machine(configuredWith: .init())._systemStored(before)
         let take = Machine.Action.take
         let settle = Machine.Action._inside_search(.finish)
         let steps = try machine.successors()
@@ -38,8 +38,8 @@ struct RequestPolicyTests {
             ? [("", "IST"), ("T", "IS"), ("S", "I"), ("I", "ST"),
                ("TS", "I"), ("TI", "S"), ("SI", ""), ("TSI", "")]
             : [("", "IT"), ("T", "I"), ("I", "T"), ("TI", "")]
-        typealias Desk = SettlementDesk.Interleaving
-        let start = try Desk.makeMachine()
+        typealias Desk = _CheckedSubject<SettlementDesk>
+        let start = try Desk(configuredWith: .init())
         let wire = try #require(start.wires.first { $0.carried != nil })
         func deliver(_ input: Desk.Action, from desk: Desk) throws -> Desk? {
             let posted = try desk.successors(for: input)
@@ -73,7 +73,7 @@ struct RequestPolicyTests {
                 #expect(post.search.pending == (room && !path.contains("S")))
                 #expect(post.grants == (path.contains("T") ? 2 : 1))
                 #expect(post.observed == (path.contains("I") ? 5 : 0))
-                let external = try Machine.makeMachine()._systemStored(post)
+                let external = try Machine(configuredWith: .init())._systemStored(post)
                 #expect(try external.successors(for: .record(item: 5)).isEmpty)
                 if rows.contains(where: { $0.0 == path }) { frontier[path] = destination }
             }
@@ -82,7 +82,7 @@ struct RequestPolicyTests {
     }
 
     @Test func reservedReturnHasItsOwnSlot() throws {
-        let start = try WaitingWithRoom.Interleaving.makeMachine()
+        let start = try _CheckedSubject<WaitingWithRoom>(configuredWith: .init())
         let sent = try #require(try start.steps().first { $0.action != .makeRoom })
         let requests = sent.successor.snapshot.queues.flatMap(\.pending)
         try #require(requests.count == 1)

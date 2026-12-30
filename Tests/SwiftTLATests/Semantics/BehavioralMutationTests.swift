@@ -19,7 +19,7 @@ struct BehavioralMutationTests {
     @Test("The published HourClock's generated send distinguishes wrapping from twelve to two", arguments: [false, true])
     func nativeHourClockWrapMutation(mutated: Bool) throws {
         let observation = try nativeObservation(source: clockSource(mutated: mutated), packageInternal: true, body: #"""
-            var machine = try HourClockModel.makeMachine(.init(hr: 12))
+            var machine = try HourClockModel(validating: .init(hr: 12))
             try machine.step(.tick)
             let inRange = try machine.violatedInvariants(checking: [.HCini], atLevel: 1).isEmpty
             print("\(machine.hr),\(inRange)")
@@ -127,7 +127,7 @@ struct BehavioralMutationTests {
           arguments: [false, true])
     func nativeWrongContinuationMutation(mutated: Bool) throws {
         let observation = try nativeObservation(source: continuationSource(mutated: mutated), body: #"""
-            var machine = try ContinuationSeed.makeMachine()
+            var machine = try ContinuationSeed(configuredWith: .init())
             try machine.step(.launch)
             let key = TLAStateProjection.Token(validating: "pc")!
             guard case .string(let position)? = try machine.formalProjection(of: machine.snapshot).value(for: key) else {

@@ -4,7 +4,7 @@ import SwiftTLA
 import Testing
 
 @Test func privateMoveHelpersReadThePostedHeadAndDeliveredReply() throws {
-    let start = try TicketTrial.Interleaving.makeMachine(configuration: .init(stock: 2, capacity: 2))
+    let start = try _CheckedSubject<TicketTrial>(configuredWith: .init(stock: 2, capacity: 2))
     var posted = start
     try posted.step(.submit(amount: 2, ticket: 1))
     var delivered = posted

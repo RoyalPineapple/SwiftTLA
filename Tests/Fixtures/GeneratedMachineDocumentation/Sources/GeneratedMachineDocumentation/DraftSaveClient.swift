@@ -42,7 +42,7 @@ public final class DraftSaveClient {
     public init(restoring data: Data? = nil, persist: @escaping (Data) throws -> Void,
                 issue: @escaping (DraftSave.Output) -> Void) throws {
         journal = try Self.readJournal(data)
-        machine = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        machine = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
         self.persist = persist
         self.issue = issue
         // Sending the journal again rebuilds decision state; its requests were issued before.

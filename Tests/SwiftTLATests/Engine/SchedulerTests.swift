@@ -6,7 +6,7 @@ import Testing
 /// between any two picks; and it serves a strongly fair turn that an order kept by position starves.
 struct SchedulerTests {
     private typealias Environment = SwiftTLAEngineModels.SchedulerSelfCheck
-    private typealias Machine = Environment.Interleaving
+    private typealias Machine = _CheckedSubject<Environment>
 
     @Test("An arrival before park keeps the drain and an arrival after park starts another")
     func arrivalAtPark() throws {

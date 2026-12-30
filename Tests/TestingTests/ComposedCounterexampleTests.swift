@@ -150,7 +150,7 @@ struct ComposedCounterexampleTests {
         #expect(steps[1].turn?.events.pending.map(\.receiver) == ["left", "right"])
         #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["left", "self", "right", "self"])
         #expect(steps.last?.turn?.events.pending.isEmpty == true)
-        var reversed = try SplitLease.Interleaving.makeMachine()
+        var reversed = try _CheckedSubject<SplitLease>(configuredWith: .init())
         try reversed.step(.issue)
         try reversed.step(.deliver_self__send_right)
         #expect(try reversed._liveState.$right.member.ownsLease)

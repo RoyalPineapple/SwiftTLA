@@ -8,7 +8,7 @@ struct ClaimStrengthTests {
         // 0 and 4 both lead to 2, so they belong together.
         let configuration = LinkedPartition.Configuration(observations: [0, 0, 0, 0, 0],
             offsets: [0, 1, 2, 3, 3, 4], labels: [0, 0, 0, 0], targets: [2, 3, 3, 2])
-        var machine = try LinkedPartition.makeMachine(configuration: configuration)
+        var machine = try LinkedPartition(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(machine.blocks == [0, 1, 1, 3, 0])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
@@ -18,7 +18,7 @@ struct ClaimStrengthTests {
 
     @Test("an answer that lists a group twice fails answerCoversTheRequest")
     func tarjanSplitterRejectsDuplicateGroup() throws {
-        let machine = try TarjanSplitter.makeMachine()
+        let machine = try TarjanSplitter(configuredWith: .init())
         let wrong = try machine.replacing(graph: StateGraph(count: 2, offsets: [0, 0, 0], targets: [], initial: []),
     nodes: [1], groups: [[1], [1]])
         #expect(try wrong.violatedInvariants(atLevel: 1) == [.answerCoversTheRequest])
@@ -26,7 +26,7 @@ struct ClaimStrengthTests {
 
     @Test("an arrival that needed the probe and finished without it fails requiredProbeRan")
     func claimInspectionRejectsSkippedProbe() throws {
-        let machine = try ClaimInspection.makeMachine()
+        let machine = try ClaimInspection(configuredWith: .init())
         let wrong = try machine.replacing(probe: true)
         #expect(try wrong.violatedInvariants(atLevel: 1) == [.requiredProbeRan])
     }

@@ -71,7 +71,7 @@ struct TypedActionParameterTests {
         #expect(definition.contains("LET \(bindings.2) == \(bindings.1) IN"))
         #expect(definition.contains("value' = \(bindings.1)"))
         #expect(definition.contains("copied' = \(bindings.2)"))
-        let machine = try BoundOrderedAssignment.makeMachine()
+        let machine = try BoundOrderedAssignment(configuredWith: .init())
         #expect(try machine.actionCandidates() == [.select(member: 1), .select(member: 2)])
         for member in [1, 2] {
             var selected = machine
@@ -85,7 +85,7 @@ struct TypedActionParameterTests {
 
     @Test("A typed step argument retains its domain, formal call, and assigned result")
     func declaredParametersPreserveNativeAndFormalBindings() throws {
-        let machine = try TypedParameterSelection.makeMachine()
+        let machine = try TypedParameterSelection(configuredWith: .init())
         #expect(try machine.enabledActions() == [.choose(selection: 1), .choose(selection: 2)])
         let result = try #require(TLAStateProjection.Token(validating: "result"))
         for selection in [1, 2] {
@@ -148,7 +148,7 @@ struct TypedActionParameterTests {
 extension TypedActionParameterTests {
     @Test("collection updates accept typed keys and replacement parameters")
     func collectionUpdatesPreserveParameters() throws {
-        let machine = try CollectionParameterUpdates.makeMachine()
+        let machine = try CollectionParameterUpdates(configuredWith: .init())
         #expect(try machine.enabledActions().count == 4)
         let table = try #require(TLAStateProjection.Token(validating: "table"))
         let partial = try #require(TLAStateProjection.Token(validating: "partial"))

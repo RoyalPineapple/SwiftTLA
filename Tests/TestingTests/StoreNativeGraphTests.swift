@@ -181,28 +181,28 @@ struct StoreNativeGraphTests {
     }
 
     @Test func bothCallersMatchEveryLabeledTransition() throws {
-        try compare(Store.Interleaving.self, callers: ["checkout", "warehouse"]) {
+        try compare(_CheckedSubject<Store>.self, callers: ["checkout", "warehouse"]) {
             Observation([$0.checkout.answered, $0.warehouse.answered], [$0.checkout.reserved, $0.warehouse.removed])
         }
-        try compare(MixedStore.Interleaving.self, callers: ["checkout", "warehouse"]) {
+        try compare(_CheckedSubject<MixedStore>.self, callers: ["checkout", "warehouse"]) {
             Observation([$0.checkout.answered, $0.warehouse.answered], [$0.checkout.reserved, $0.warehouse.removed])
         }
-        try compare(TwoCounters.Interleaving.self, callers: ["first", "second"]) {
+        try compare(_CheckedSubject<TwoCounters>.self, callers: ["first", "second"]) {
             Observation([$0.first.answered, $0.second.answered], [$0.first.reserved, $0.second.reserved])
         }
     }
 
     @Test func backpressureOnDirectedReplies() throws {
-        try compare(SingleCounters.Interleaving.self, callers: ["first", "second"], inbox: 1, outbox: 1) {
+        try compare(_CheckedSubject<SingleCounters>.self, callers: ["first", "second"], inbox: 1, outbox: 1) {
             Observation([$0.first.answered, $0.second.answered], [$0.first.reserved, $0.second.reserved])
         }
-        try compare(NarrowCounters.Interleaving.self, callers: ["first", "second"], inbox: 2, outbox: 1) {
+        try compare(_CheckedSubject<NarrowCounters>.self, callers: ["first", "second"], inbox: 2, outbox: 1) {
             Observation([$0.first.answered, $0.second.answered], [$0.first.reserved, $0.second.reserved])
         }
     }
 
     @Test func independentDriversAllowEitherReplyFirst() throws {
-        try compare(IndependentInventoryStore.Interleaving.self, callers: ["checkout", "warehouse"], separate: true, inbox: 1, outbox: 1) {
+        try compare(_CheckedSubject<IndependentInventoryStore>.self, callers: ["checkout", "warehouse"], separate: true, inbox: 1, outbox: 1) {
             Observation([$0.checkout.answered, $0.warehouse.answered], [$0.checkout.reserved, $0.warehouse.reserved])
         }
     }
@@ -211,7 +211,7 @@ struct StoreNativeGraphTests {
         _ machine: SystemSnapshot<Spec>.Type, callers: [String], separate: Bool = false,
         inbox: Int = 2, outbox: Int = 2, observe: (Spec.Model) -> Observation
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        let start = try machine.makeMachine()
+        let start = try machine.init(configuredWith: .init())
         let root = Phase(callers: callers, separate: separate, inbox: inbox, outbox: outbox)
         var pending = [start]
         var phases = [start.snapshot: root]

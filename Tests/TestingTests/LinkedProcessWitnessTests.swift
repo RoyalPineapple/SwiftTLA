@@ -17,12 +17,12 @@ struct LinkedProcessWitnessTests {
             return try machine._systemModel()
         }
 
-        let direct = try #require(try ProcedureCheckoutCopies.Interleaving.initialMachines(copies: ["checkouts": 2]).first)
+        let direct = try #require(try _CheckedSubject<ProcedureCheckoutCopies>.initialMachines(copies: ["checkouts": 2]).first)
         let id = MemberID<LinkedProcedureCheckout>(number: 2)
         let first = try complete(direct, open: .open(id: id))
         #expect(first.checkouts[id]?.answered == true)
         #expect(first.checkouts[id]?.reserved == true)
-        let forwarded = try #require(try ForwardingCheckoutCopies.Interleaving.initialMachines(copies: ["checkouts": 2]).first)
+        let forwarded = try #require(try _CheckedSubject<ForwardingCheckoutCopies>.initialMachines(copies: ["checkouts": 2]).first)
         let other = MemberID<ForwardingCheckout>(number: 2)
         let second = try complete(forwarded, open: .open(id: other))
         #expect(second.checkouts[other]?.checkout.answered == true)
@@ -45,7 +45,7 @@ struct LinkedProcessWitnessTests {
         let report = try await #check(UnusedLinkedWitnessStore.self)
         #expect(report.claims["atomicCompletion"] == .held)
         #expect(report.claims["complete"] == .reached)
-        #expect(UnusedLinkedWitnessStore.Interleaving.capacities.count == 3)
+        #expect(_CheckedSubject<UnusedLinkedWitnessStore>.capacities.count == 3)
         let witness = try #require(report.witnesses["complete"])
         let deliveries = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
         #expect(deliveries.count == 2)

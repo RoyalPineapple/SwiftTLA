@@ -6,7 +6,7 @@ struct ReplyBindingTests {
     @Test("An ordinary turn cannot discharge a silent service reply at the same site")
     func occurrence() throws {
         typealias Machine = ServicePoll
-        let waiting = try Machine.makeMachine()
+        let waiting = try Machine(configuredWith: .init())
         let edges = try waiting.successors()
         #expect(edges.count == 2)
         let silent = try #require(edges.first { $0.machine.snapshot == waiting.snapshot })
@@ -27,7 +27,7 @@ struct ReplyBindingTests {
 
     @Test("Two pending calls to one method have independent weak obligations")
     func sites() throws {
-        let start = try IndependentReplies.makeMachine()
+        let start = try IndependentReplies(configuredWith: .init())
         let steps = try start.successors()
         #expect(steps.count == 2)
         let obligations = try start.fairnessConditions()
@@ -49,7 +49,7 @@ struct ReplyBindingTests {
 
     @Test("A modeled error and both Bool results consume the same reply")
     func errors() throws {
-        let start = try ThrowingPoll.makeMachine()
+        let start = try ThrowingPoll(configuredWith: .init())
         let steps = try start.successors()
         #expect(steps.count == 3)
         let silent = try #require(steps.first { $0.machine.snapshot == start.snapshot })
@@ -64,7 +64,7 @@ struct ReplyBindingTests {
 
     @Test("A blocked step enables no reply, and an unpromised timer creates no obligation")
     func blocked() throws {
-        let lock = try ServiceLock.makeMachine()
+        let lock = try ServiceLock(configuredWith: .init())
         let obligations = try lock.fairnessConditions()
         #expect(obligations.count == 2)
         let inputs = try lock.successors()
@@ -77,7 +77,7 @@ struct ReplyBindingTests {
         let promise = try #require(obligations.first { $0.matches(timer.action) })
         #expect(!promise.matches(opened.action))
 
-        let unpromised = try UnpromisedLock.makeMachine()
+        let unpromised = try UnpromisedLock(configuredWith: .init())
         let unlock = try #require(try unpromised.successors().first { $0.action == .unlock })
         let ready = try #require(try unlock.machine.successors().first)
         let answer = try #require(try ready.machine.successors().first)

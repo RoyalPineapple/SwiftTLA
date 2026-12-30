@@ -8,7 +8,7 @@ import enum SwiftTLAGateCore.Gate
 @testable import SwiftTLA
 
 struct RenamedLinkedOperationTests {
-    private typealias Machine = RenamedLinkedOwner.Interleaving
+    private typealias Machine = _CheckedSubject<RenamedLinkedOwner>
     private static let fixture = testSourceFile("../CheckFixtures/RenamedLinkedOperationFixtures.swift")
 
     @Test func declarationRetainsTheTypedSourceOperationAndNamedContinuation() throws {
@@ -73,7 +73,7 @@ struct RenamedLinkedOperationTests {
     }
 
     @Test func theCompiledClientReceivesTheRenamedOperationThroughItsBoundRole() throws {
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let sent = try advance(start)
         let request = try #require(sent.snapshot.queues.flatMap(\.pending).first)
         let address = try #require(request.address)

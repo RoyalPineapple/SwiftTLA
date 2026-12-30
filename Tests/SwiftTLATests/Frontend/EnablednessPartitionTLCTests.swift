@@ -18,7 +18,7 @@ struct EnablednessPartitionTLCTests {
     @Test("The owned pulse stays enabled through the silent turn and the observation",
           .enabled(if: pinnedTLCIsInstalled))
     func ownedPulseStaysEnabled() throws {
-        let request = CheckRequest<QueryPanel.Interleaving>("pulse-enabledness",
+        let request = CheckRequest<_CheckedSubject<QueryPanel>>("pulse-enabledness",
             checking: [.tracksSite, .pulseStaysEnabled, .observedSilent])
         let report = try capture(request, in: "../CheckFixtures/TurnEnablednessFixtures.swift", property: "pulseStaysEnabled")
         #expect(report.properties == ["tracksSite": .satisfied, "pulseStaysEnabled": .satisfied, "observedSilent": .reached])

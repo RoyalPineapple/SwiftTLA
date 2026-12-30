@@ -9,7 +9,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("authored field copies read preceding writes in the same action")
     func copiesUseTheWorkingState() throws {
-        var machine = try OrderedFieldCopyModel.makeMachine()
+        var machine = try OrderedFieldCopyModel(configuredWith: .init())
         try machine.step(.copy)
         let after = machine
         #expect(after == .init(x: 4, y: 2, z: 2))
@@ -23,7 +23,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("integer += updates once before the process ends")
     func integerAdditionAssignment() throws {
-        var machine = try SequentialCounter.makeMachine()
+        var machine = try SequentialCounter(configuredWith: .init())
         try machine.step(.advance)
         #expect(machine.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try machine.step(.advance) }
@@ -31,7 +31,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("integer += reads preceding writes")
     func additionAssignmentEvaluatesTheWholeRightOperand() throws {
-        var successful = try AdditionAssignmentModel.makeMachine(.init(value: 0))
+        var successful = try AdditionAssignmentModel(validating: .init(value: 0))
         try successful.step(.advance)
         #expect(successful.value == Int.max)
     }
@@ -67,7 +67,7 @@ struct GeneratedMachineDocumentationTests {
                       (12, 59, 59, 13, 0, 0)])
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
         let initial = ClockModel(hour: time.0, minute: time.1, second: time.2)
-        var machine = try ClockModel.makeMachine(initial)
+        var machine = try ClockModel(validating: initial)
         let transitionBefore = machine
         try machine.step(.tick)
         #expect(transitionBefore == initial)
@@ -77,7 +77,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("an inclusive hour range preserves the explicit bounds and their midnight failure")
     func hourRangePreservesBounds() throws {
-        var clock = try HourRangeFixture.makeMachine()
+        var clock = try HourRangeFixture(configuredWith: .init())
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])
         for hour in 0...23 {
             try clock.step(.tick)
@@ -129,7 +129,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("two tick sends cross midnight and advance one more second")
     func ticksAcrossMidnight() throws {
-        var clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+        var clock = try ClockModel(validating: .init(hour: 23, minute: 59, second: 59))
         try clock.step(.tick)
         let midnightAfter = clock
         #expect(midnightAfter == .init(hour: 0, minute: 0, second: 0))
@@ -142,7 +142,7 @@ struct GeneratedMachineDocumentationTests {
     @Test("guarded alternatives retain overlapping successors and skip later guards of a disabled alternative")
     func overlappingAlternatives() throws {
         for (input, expected) in [(0, [3, 4]), (1, [4, 5]), (2, [])] {
-            var machine = try OverlappingGuards.makeMachine(.init(value: input))
+            var machine = try OverlappingGuards(validating: .init(value: input))
             let before = machine.snapshot
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.value).sorted() == expected)
@@ -157,7 +157,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("bounded machine preserves state when a disabled action is rejected")
     func disabledActionRetainsSnapshot() throws {
-        var machine = try BoundedCounter.makeMachine()
+        var machine = try BoundedCounter(configuredWith: .init())
         let transitionBefore = machine
         try machine.step(.advance)
         let beforeFailure = machine
@@ -174,8 +174,8 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("The same advance repeats independently and stops at its sequential control boundary")
     func independentAndSequentialAdvance() throws {
-        var independent = try IndependentCounter.makeMachine()
-        var sequential = try SequentialCounter.makeMachine()
+        var independent = try IndependentCounter(configuredWith: .init())
+        var sequential = try SequentialCounter(configuredWith: .init())
         let atStart = sequential.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "advance is a step inside the model, not an input")) { try sequential.send(.advance) }
         #expect(sequential.snapshot == atStart)

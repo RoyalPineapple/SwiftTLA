@@ -4,7 +4,7 @@ import Testing
 struct ComposedTurnTests {
     @Test("Delivery to a sparse linked copy keeps its synchronous handler in the trace")
     func linkedCopyHandler() throws {
-        typealias Machine = T_LC_PON.Interleaving
+        typealias Machine = _CheckedSubject<T_LC_PON>
         let id = MemberID<M_PON>.pool(2)[1]
         var source = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
         try source.step(.add(id: id))
@@ -23,7 +23,7 @@ struct ComposedTurnTests {
 
     @Test("The internal turn and return from a sparse linked copy keep the same sender")
     func linkedCopyTurnAndReturn() throws {
-        typealias Machine = T_LC_PON.Interleaving
+        typealias Machine = _CheckedSubject<T_LC_PON>
         let id = MemberID<M_PON>.pool(2)[1]
         let path = "ms[\(id)]"
         var source = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
@@ -44,7 +44,7 @@ struct ComposedTurnTests {
 
     @Test("An unrelated copy keeps its pending inner message without repeating its turn")
     func linkedCopyPending() throws {
-        typealias Machine = T_LC_PLN.Interleaving
+        typealias Machine = _CheckedSubject<T_LC_PLN>
         let ids = MemberID<M_PLN>.pool(2)
         var machine = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
         try machine.step(.add(id: ids[0]))
@@ -85,8 +85,8 @@ struct ComposedTurnTests {
     }
 
     @Test func inputProbeKeepsTheHandlersOfTheSuspendedTurn() throws {
-        typealias Machine = ProductInspector.Interleaving
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ProductInspector>
+        let start = try Machine(configuredWith: .init())
         var steps: [MachineStep<Machine>] = []
         try PendingSource(start).visit { outcome in
             if case .step(let step) = outcome { steps.append(step) }
@@ -115,8 +115,8 @@ struct ComposedTurnTests {
     }
 
     @Test func bothHandlersShareTheTurnAndKeepTheirSends() throws {
-        let start = try ProductPairHolder.Interleaving.makeMachine()
-        var steps: [MachineStep<ProductPairHolder.Interleaving>] = []
+        let start = try _CheckedSubject<ProductPairHolder>(configuredWith: .init())
+        var steps: [MachineStep<_CheckedSubject<ProductPairHolder>>] = []
         try start.visitOutcomes(for: nil) { outcome in
             if case .step(let step) = outcome { steps.append(step) }
             return true
@@ -156,8 +156,8 @@ struct ComposedTurnTests {
     }
 
     @Test func outputHandlerContinuesItsSendersScript() throws {
-        let start = try ProductHolder.Interleaving.makeMachine()
-        var steps: [MachineStep<ProductHolder.Interleaving>] = []
+        let start = try _CheckedSubject<ProductHolder>(configuredWith: .init())
+        var steps: [MachineStep<_CheckedSubject<ProductHolder>>] = []
         var tapes: [RecordedChoice] = []
         try start.visitOutcomes(for: nil, resuming: nil) { outcome in
             guard case .step(let step) = outcome else { return true }

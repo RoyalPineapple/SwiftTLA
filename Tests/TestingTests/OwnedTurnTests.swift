@@ -52,7 +52,7 @@ struct OwnedTurnTests {
         #expect(turns.map { Outer._linkedName($0) } == ["middle_leaf_finish"])
         typealias Dispatch = (name: String, run: (inout Outer) -> Bool)
         let requests: [Dispatch] = try inputs.map { input in
-            (try Outer.Interleaving._systemFormalCall(for: input).name, { (model: inout Outer) in model._apply(input) })
+            (try _CheckedSubject<Outer>._systemFormalCall(for: input).name, { (model: inout Outer) in model._apply(input) })
         }
         let processes: [Dispatch] = turns.map { turn in
             (Outer._linkedName(turn), { (model: inout Outer) in model._take(turn) })
@@ -91,14 +91,14 @@ struct OwnedTurnTests {
 
     @MainActor
     @Test func liveSinkSeesTheCommittedPairInOrder() throws {
-        var events: [Outer.Interleaving.Output] = []
+        var events: [_CheckedSubject<Outer>.Output] = []
         var states: [[Int]] = []
-        let session = try Outer.Interleaving.makeMachine().connect { event, model in
+        let session = try _CheckedSubject<Outer>(configuredWith: .init()).connect { event, model in
             assertWaiting(model.middle.leaf)
             events.append(event)
             states.append(fields(model))
         }
-        func refuse(_ action: Outer.Interleaving.Action) throws {
+        func refuse(_ action: _CheckedSubject<Outer>.Action) throws {
             let before = session.machine.snapshot
             let count = events.count
             do {
@@ -116,13 +116,13 @@ struct OwnedTurnTests {
         try refuse(.start)
         try session.send(.reset)
         #expect(events == [.first, .second])
-        #expect(try session.machine.snapshot == Outer.Interleaving.makeMachine().snapshot)
+        #expect(try session.machine.snapshot == _CheckedSubject<Outer>(configuredWith: .init()).snapshot)
         print("OwnedTurn live \(events) \(states)")
     }
 
     @Test func publicMachineGraphKeepsTheTwoCommitsSeparate() throws {
-        typealias Machine = Outer.Interleaving
-        let root = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<Outer>
+        let root = try Machine(configuredWith: .init())
         let report = try root.checkReport(properties: [], checkDeadlock: false, maximumStates: 32)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Public machine exploration failed to exhaust: \(report)")

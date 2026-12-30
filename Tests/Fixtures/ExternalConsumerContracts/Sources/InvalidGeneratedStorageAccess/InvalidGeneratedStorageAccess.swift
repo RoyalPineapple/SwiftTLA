@@ -15,7 +15,7 @@ struct GeneratedStorageAccess {
     }
 }
 
-var model = try GeneratedStorageAccess.makeMachine()
+var model = try GeneratedStorageAccess(configuredWith: .init())
 model.snapshot = model
 model.position = .finished
 

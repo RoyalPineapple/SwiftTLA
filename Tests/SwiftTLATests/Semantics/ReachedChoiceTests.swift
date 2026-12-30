@@ -8,7 +8,7 @@ import UpstreamParity
 struct ReachedChoiceTests {
     @Test func qualifiedChoiceOnlyRunsAfterPrefix() throws {
         for (ready, choices, expected) in [(false, [], [2]), (true, [], []), (true, [false, true], [1, 2])] {
-            var machine = try ReachedChoiceModel.makeMachine(configuration: .init(allowsPreparation: ready))
+            var machine = try ReachedChoiceModel(configuredWith: .init(allowsPreparation: ready))
             if ready { try machine.send(.prepare(populated: !choices.isEmpty)) }
             try #require(machine.ready == ready && machine.choices == choices)
             let successors = try machine.successors(for: .step)
@@ -64,7 +64,7 @@ struct ReachedChoiceTests {
     private func preparedChain(
         preferred: Bool = false, divisor: Int = 1, first: [Bool], second: [Bool]
     ) throws -> ChainedChoiceModel {
-        var machine = try ChainedChoiceModel.makeMachine()
+        var machine = try ChainedChoiceModel(configuredWith: .init())
         try machine.send(.prepare(prefer: preferred, input: divisor, firstSize: first.count, populateSecond: !second.isEmpty))
         let state = machine
         try #require(state.preferred == preferred && state.divisor == divisor && state.first == first && state.second == second)
@@ -76,7 +76,7 @@ struct ReachedChoiceTests {
 extension ReachedChoiceTests {
     @Test func elseIfConditionThatDividesByZeroStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ChainedChoiceModel.makeMachine()
+            var machine = try ChainedChoiceModel(configuredWith: .init())
             _ = try machine.send(.prepare(prefer: false, input: 0, firstSize: 0, populateSecond: false))
             guard !machine.preferred, machine.divisor == 0, machine.first.isEmpty else { return }
             try atTrap { try machine.successors(for: .step) }

@@ -345,7 +345,7 @@ struct GuardedStepExecutionTests {
 
     @Test("Whole-step guards precede body evaluation and preserve every enabled branch", arguments: [0, 1])
     func guardsAlgorithmExecution(ready: Int) throws {
-        var machine = try GuardedAlgorithm.makeMachine(.init(ready: ready, value: 0))
+        var machine = try GuardedAlgorithm(validating: .init(ready: ready, value: 0))
         let initial = machine.snapshot
         let successors = try machine.successors(for: .choose)
         #expect(try machine.isEnabled(.choose) == (ready == 1))
@@ -379,7 +379,7 @@ struct GuardedStepExecutionTests {
 
     @Test("A step guard that can overflow commits when it holds and keeps the exported evaluation check")
     func guardOverflowKeepsEvaluationCheck() throws {
-        var successful = try CheckedGuardOverflow.makeMachine(.init(count: 1))
+        var successful = try CheckedGuardOverflow(validating: .init(count: 1))
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 1 && successful.count == 0)
@@ -398,7 +398,7 @@ extension GuardedStepExecutionTests {
     @Test("A step guard that overflows stops the process")
     func guardOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try CheckedGuardOverflow.makeMachine(.init(count: Int.max))
+            let machine = try CheckedGuardOverflow(validating: .init(count: Int.max))
             guard machine.count == .max else { return }
             try atTrap { try machine.successors(for: .advance) }
         })

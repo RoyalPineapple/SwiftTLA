@@ -25,7 +25,7 @@ struct AuthoredTemporalClaimTests {
 
     @Test("The leaf selects each endpoint with its own offset and reads the predicate on the source")
     func selectedLeaf() throws {
-        var machine = try TypedStepLeaf.makeMachine()
+        var machine = try TypedStepLeaf(configuredWith: .init())
         let ids = try machine.temporalPropertyIds(checking: [.shiftedBounds])
         #expect(ids[.shiftedBounds] == ["1", "2"])
         let formulas = try machine.temporalProperties(checking: [.shiftedBounds])

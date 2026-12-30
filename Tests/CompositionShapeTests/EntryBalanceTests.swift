@@ -13,7 +13,7 @@ struct EntryBalanceTests {
 
     @Test("An enabled internal debit cannot bypass the external domain on the same row", arguments: [4, 5])
     func rawDebitBeforeAdmission(_ amount: Int) throws {
-        let machine = try EntryBalance.makeMachine()
+        let machine = try EntryBalance(configuredWith: .init())
         let input = EntryBalance.Action.debit(amount: amount)
         // Supply a member row explicitly. This leaf has no claims that would
         // otherwise ask the checker to retain its early enabledness reads.
@@ -55,7 +55,7 @@ struct EntryBalanceTests {
 
     @Test(arguments: 0...5)
     func quietInputFinishesInOneRun(_ amount: Int) throws {
-        var machine = try EntryBalance.makeMachine()
+        var machine = try EntryBalance(configuredWith: .init())
         let input = EntryBalance.Action.debit(amount: amount)
         var schedule = _TurnOrder()
         var balances: [Int] = []
@@ -90,7 +90,7 @@ struct EntryBalanceTests {
         let after = await actor.state
         #expect(after.balance == external[amount])
 
-        var machine = try EntryBalance.makeMachine()
+        var machine = try EntryBalance(configuredWith: .init())
         if external[amount] == 5 {
             #expect(throws: refusal(amount)) { try machine.send(input) }
         } else {

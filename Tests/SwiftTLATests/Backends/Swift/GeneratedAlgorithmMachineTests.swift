@@ -15,7 +15,7 @@ struct GeneratedAlgorithmMachineTests {
         let dashed = SanitizedActionModel.Action.step_2
         #expect((dotted == underscored) == false)
         #expect((underscored == dashed) == false)
-        let machine = try SanitizedActionModel.makeMachine()
+        let machine = try SanitizedActionModel(configuredWith: .init())
         #expect(try machine.formalCall(for: dotted).name == "procedure_work_enter")
         #expect(try machine.formalCall(for: underscored).name == "procedure_work_enter__2")
         #expect(try machine.formalCall(for: dashed).name == "step_2")
@@ -24,7 +24,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("A source action named Terminating remains executable")
     func terminationNameDoesNotHideAction() throws {
-        var machine = try SanitizedActionModel.makeMachine()
+        var machine = try SanitizedActionModel(configuredWith: .init())
         #expect(try machine.enabledActions().contains(.Terminating))
         let call = try machine.formalCall(for: .Terminating)
         #expect(call.name == "Terminating")
@@ -44,7 +44,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(Counter.Action.allCases.map(label) == ["advance", "Terminating"])
         #expect(Counter.Action(rawValue: "Terminating") == .Terminating)
 
-        var machine = try Counter.makeMachine()
+        var machine = try Counter(configuredWith: .init())
         let scopes = try machine.fairnessConditions()
         #expect(scopes.map(\.name) == ["Next", "advance"])
         let whole = try #require(scopes.first { $0.name == "Next" })
@@ -88,7 +88,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("a bounded Algorithm generates the ordinary typed state machine")
     func generatedAlgorithmUsesTheSharedLowering() throws {
-        var machine = try GeneratedAlgorithmCounter.makeMachine()
+        var machine = try GeneratedAlgorithmCounter(configuredWith: .init())
         #expect(machine.count == 0)
         let action = GeneratedAlgorithmCounter.Action.increment(process: .left)
         let transitionBefore = machine
@@ -99,7 +99,7 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("a generated machine accepts one declared initial state")
     func generatedMachineAcceptsDeclaredInitialState() throws {
-        var machine = try SeededCounterMachine.makeMachine(.init(value: 2))
+        var machine = try SeededCounterMachine(validating: .init(value: 2))
 
         #expect(machine.value == 2)
         try machine.step(.advance)
@@ -109,7 +109,7 @@ struct GeneratedAlgorithmMachineTests {
     @Test("a generated machine rejects an initial state outside Init")
     func generatedMachineRejectsUndeclaredInitialState() {
         do {
-            _ = try SeededCounterMachine.makeMachine(.init(value: 3))
+            _ = try SeededCounterMachine(validating: .init(value: 3))
             Issue.record("Expected an invalid initial state error")
         } catch GeneratedMachineError.invalidInitialState {
         } catch {
@@ -121,6 +121,6 @@ struct GeneratedAlgorithmMachineTests {
     func generatedMachineStartsFromOneOfSeveral() throws {
         let starts = Set(try SeededCounterMachine.initialMachines().map(\.snapshot))
         #expect(starts.count > 1)
-        #expect(starts.contains(try SeededCounterMachine.makeMachine().snapshot))
+        #expect(starts.contains(try SeededCounterMachine(configuredWith: .init()).snapshot))
     }
 }

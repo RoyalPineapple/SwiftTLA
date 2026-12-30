@@ -29,7 +29,7 @@ private func runStep(_ name: String, in report: MachineExecutionReport) -> Machi
 struct SequentialRunToCompletionTests {
     @Test("send and checking publish the reached arm's collection write", arguments: [[3, 5], [3, 5, 7]])
     func publishesCapturedCollection(input: [Int]) throws {
-        let start = try ConditionalCapturedCollection.makeMachine(configuration: .init(input: input))
+        let start = try ConditionalCapturedCollection(configuredWith: .init(input: input))
         var sent = start
         let successors = try start.successors(for: .advance)
         #expect(successors.count == 1)
@@ -44,7 +44,7 @@ struct SequentialRunToCompletionTests {
           arguments: [[Int](), [2], [3, 1, 2, 3, 0, -1], [-1, -1, 3, 3, 3, 2, 0, 1]])
     func sumsInput(input: [Int]) throws {
         typealias Machine = SequentialInputSum
-        let start = try Machine.makeMachine(configuration: .init(input: input))
+        let start = try Machine(configuredWith: .init(input: input))
 
         var stepped = start
         // One `add` for each element, one more `add` to leave the loop, then `record`.
@@ -70,7 +70,7 @@ struct SequentialRunToCompletionTests {
 
     @Test("two arms that can both run: the run picks one and finishes")
     func picksBetweenTwoArms() throws {
-        let start = try SequentialTwoArmStep.makeMachine()
+        let start = try SequentialTwoArmStep(configuredWith: .init())
         var stepped = start
         try stepped.step(.prepare)
         let arms = Set(try stepped.successors(for: .fork).map(\.value))
@@ -86,7 +86,7 @@ struct SequentialRunToCompletionTests {
 
     @Test("a choice over two members: the run picks one and finishes")
     func picksBetweenTwoMembers() throws {
-        let start = try SequentialTwoMemberChoice.makeMachine()
+        let start = try SequentialTwoMemberChoice(configuredWith: .init())
         var stepped = start
         try stepped.step(.prepare)
         let members = Set(try stepped.successors(for: .pick).map(\.value))
@@ -103,7 +103,7 @@ struct SequentialRunToCompletionTests {
 
     @Test("a step that cannot run before the end stops the run and keeps the state before it")
     func stopsAtBlockedStep() throws {
-        var machine = try SequentialBlockedStep.makeMachine()
+        var machine = try SequentialBlockedStep(configuredWith: .init())
         var stepped = machine
         try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.deadlock(location: "wait")) {
@@ -117,7 +117,7 @@ struct SequentialRunToCompletionTests {
     @Test("a run stops at its step limit with the steps it took applied")
     func stopsAtStepLimit() throws {
         typealias Machine = SequentialDoubling
-        let start = try Machine.makeMachine(.init(value: 1, rounds: 0))
+        let start = try Machine(validating: .init(value: 1, rounds: 0))
 
         var limited = start
         // grow to 2, grow to 4: the run stands at `grow` again when its two steps are used.
@@ -145,7 +145,7 @@ struct SequentialRunToCompletionTests {
     @Test("a run in a cancelled task takes no step")
     func stopsWhenCancelled() async throws {
         typealias Machine = SequentialDoubling
-        let start = try Machine.makeMachine(.init(value: 1, rounds: 0))
+        let start = try Machine(validating: .init(value: 1, rounds: 0))
         let (cancelled, after) = await Task { () -> (Bool, Machine.Identity) in
             withUnsafeCurrentTask { $0?.cancel() }
             var machine = start
@@ -202,7 +202,7 @@ struct SequentialRunToCompletionTests {
         func address(_ machine: Machine) -> UnsafeRawPointer? {
             machine.items.withUnsafeBufferPointer { $0.baseAddress.map(UnsafeRawPointer.init) }
         }
-        var machine = try Machine.makeMachine(configuration: .init(size: 8))
+        var machine = try Machine(configuredWith: .init(size: 8))
         let start = address(machine)
         // One step for each run. A step on a copy of the state writes a new buffer while the old one still holds
         // the state before the step, so the address would change at the first step.
@@ -224,7 +224,7 @@ struct SequentialRunToCompletionTests {
 
     @Test("a step that says no before it writes runs in place, and the run keeps the state before it")
     func keepsStateBeforeARefusal() throws {
-        var machine = try SequentialLateRefusal.makeMachine()
+        var machine = try SequentialLateRefusal(configuredWith: .init())
         var stepped = machine
         try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.deadlock(location: "stall")) {
@@ -247,7 +247,7 @@ struct SequentialRunToCompletionTests {
         #expect(runStep("DeliverValue", in: report) == .authoredInPlace)
         #expect(runStep("CloseValue", in: report) == .authoredInPlace)
 
-        let start = try SequentialRenamedSteps.makeMachine()
+        let start = try SequentialRenamedSteps(configuredWith: .init())
         var stepped = start
         var run = start
         try stepped.step(.prime)
@@ -298,7 +298,7 @@ extension SequentialRunToCompletionTests {
     @Test("a read before the start of a one-element input stops the process")
     func capturedCollectionReadStops() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ConditionalCapturedCollection.makeMachine(configuration: .init(input: [3]))
+            var machine = try ConditionalCapturedCollection(configuredWith: .init(input: [3]))
             try atTrap { try machine.step(.advance) }
         })
     }
@@ -306,12 +306,12 @@ extension SequentialRunToCompletionTests {
     @Test("an overflow in a step stops the process, whether the run or a step takes it")
     func overflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SequentialDoubling.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            var machine = try SequentialDoubling(validating: .init(value: 2_305_843_009_213_693_952, rounds: 0))
             guard machine.rounds == 0, machine.value == 1 << 61 else { return }
             try atTrap { try machine.runToCompletion(maximumSteps: 10) }
         })
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SequentialDoubling.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            var machine = try SequentialDoubling(validating: .init(value: 2_305_843_009_213_693_952, rounds: 0))
             _ = try machine.step(.grow)
             guard machine.rounds == 1, machine.value == 1 << 62 else { return }
             try atTrap { try machine.step(.grow) }

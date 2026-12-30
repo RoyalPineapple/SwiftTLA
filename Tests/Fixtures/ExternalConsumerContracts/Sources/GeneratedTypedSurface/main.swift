@@ -39,14 +39,14 @@ requireSendable(GeneratedTypedSurface.self)
 requireSendable(GeneratedTypedSurface.Action.self)
 requireSendable(GeneratedTypedSurface.Packet.self)
 
-var machine = try GeneratedTypedSurface.makeMachine()
+var machine = try GeneratedTypedSurface(configuredWith: .init())
 // An authored Swift String field is stored in precomposed form (_NativeString(sourceString:)),
 // so the machine returns text that is equal to this decomposed source but not byte-identical.
 let sourceText = "e\u{301}"
 let requested = GeneratedTypedSurface(value: machine.value,
   packet: .init(count: machine.packet.count, ready: machine.packet.ready,
     labels: machine.packet.labels, text: "\(sourceText)"), archive: machine.archive)
-guard try GeneratedTypedSurface.makeMachine(requested).snapshot == machine.snapshot else {
+guard try GeneratedTypedSurface(validating: requested).snapshot == machine.snapshot else {
   throw FixtureError.invalidTransition
 }
 let action: GeneratedTypedSurface.Action = .advance
@@ -103,13 +103,13 @@ private func checkSparseDictionarySurface() throws {
     throw FixtureError.invalidTransition
   }
 
-  var preferred = try SparseDictionarySurface.makeMachine()
-  var selected = try SparseDictionarySurface.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 1))
+  var preferred = try SparseDictionarySurface(configuredWith: .init())
+  var selected = try SparseDictionarySurface(validating: .init(values: [0: 7, 2: 9], flags: initialFlags, value: 1))
   guard preferred == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }
   do {
-    _ = try SparseDictionarySurface.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 3))
+    _ = try SparseDictionarySurface(validating: .init(values: [0: 7, 2: 9], flags: initialFlags, value: 3))
     throw FixtureError.invalidTransition
   } catch GeneratedMachineError.invalidInitialState {
     // The requested value is outside the configured initial domain.
@@ -135,7 +135,7 @@ private func checkSparseDictionarySurface() throws {
   guard current.coverage.stopReason == .exhausted,
         current.context.startingSelection == .currentSnapshot, current.startingSnapshots == [preferred.snapshot],
         !starts.map(\.snapshot).contains(preferred.snapshot),
-        try SparseDictionarySurface.makeMachine() == SparseDictionarySurface.initial else {
+        try SparseDictionarySurface(configuredWith: .init()) == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }
 }

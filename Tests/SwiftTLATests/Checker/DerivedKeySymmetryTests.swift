@@ -81,8 +81,8 @@ struct DerivedKeySymmetryTests {
     @Test("two roots over the same key domain cannot share an exploration")
     func differentRootsCannotShareARun() throws {
         let keys = Value.first(3)
-        let first = try RootedMachine.makeMachine(configuration: .init(keys: Set(keys), first: keys[0]))
-        let second = try RootedMachine.makeMachine(configuration: .init(keys: Set(keys), first: keys[1]))
+        let first = try RootedMachine(configuredWith: .init(keys: Set(keys), first: keys[0]))
+        let second = try RootedMachine(configuredWith: .init(keys: Set(keys), first: keys[1]))
         #expect(first.snapshot == second.snapshot)
         #expect(throws: ExplorationError.configurationMismatch) {
             try ReachabilityGraph(initialMachines: [first, second], maximumStates: 16)

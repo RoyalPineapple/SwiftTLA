@@ -333,8 +333,8 @@ struct OrderedValidationVisitorTests {
 
     @Test("Linked actor turns retain the physical slot of a step that delivers an output")
     func preservesLinkedStep() throws {
-        typealias Bell = LinkedDoorbell.Interleaving
-        let start = try Bell.makeMachine()
+        typealias Bell = _CheckedSubject<LinkedDoorbell>
+        let start = try Bell(configuredWith: .init())
         var checks = ModelChecks<Bell.Property>(properties: [], checkDeadlock: false)
         for collect in [false, true] {
             checks.collectRuns = collect

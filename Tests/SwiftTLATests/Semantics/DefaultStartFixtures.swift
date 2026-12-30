@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Starts anywhere in 1...3; `initial` prefers 3 for `makeMachine()` without narrowing the starts a check explores.
+/// Starts anywhere in 1...3; `initial` prefers 3 for `init(configuredWith:)` without narrowing the starts a check explores.
 @TLAModel
 struct CounterWithDefault {
     private(set) var count: Int = #anyOf(1...3)

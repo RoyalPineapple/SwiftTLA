@@ -27,7 +27,7 @@ enum CheckTypes<M: ModelDefinition> {
 @MainActor
 func exercise() async throws {
     let driver = Driver()
-    let session = try Recorder.makeMachine().connect { command, _ in driver.record(command) }
+    let session = try Recorder(configuredWith: .init()).connect { command, _ in driver.record(command) }
     let initial: Recorder = try CheckTypes<Recorder>.state(of: session.machine, action: .cancel,
         configuration: .init(), effects: Recorder.Output.self)
     guard initial.attempt == 7 else { throw ContractError.failed }

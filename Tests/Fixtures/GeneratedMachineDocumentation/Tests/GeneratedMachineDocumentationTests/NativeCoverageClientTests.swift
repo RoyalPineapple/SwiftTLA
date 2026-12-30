@@ -4,7 +4,7 @@ import XCTest
 
 final class NativeCoverageClientTests: XCTestCase {
     func testClockDefaultDescriptionBoundsTheStartPreview() throws {
-        let clock = try ClockModel.makeMachine(.init(hour: 16, minute: 19, second: 59))
+        let clock = try ClockModel(validating: .init(hour: 16, minute: 19, second: 59))
         let current = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 1, stateComparison: .exact)
         XCTAssertEqual(current.coverage.context.startingSelection, .currentSnapshot)
         XCTAssertEqual(current.coverage.startingCandidates, 1)

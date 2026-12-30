@@ -7,7 +7,7 @@ struct ExplorationControlTLCTests {
     @Test("TLC and the driver agree on every initial state and labelled edge of the exported control model",
           .enabled(if: pinnedTLCIsInstalled), arguments: [1, 2, 3])
     func tlcFindsTheStatesOurCheckerFinds(budget: Int) throws {
-        typealias Machine = SwiftTLAEngineModels.ExplorationControlSelfCheck.Interleaving
+        typealias Machine = _CheckedSubject<SwiftTLAEngineModels.ExplorationControlSelfCheck>
         let scenario = CheckRequest<Machine>("Budget\(budget)", configuration: .init(budget: budget),
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let report = try compareEngineWithTLC(scenario, declaration: "SelfChecks/ExplorationControlSelfCheck",

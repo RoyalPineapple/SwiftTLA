@@ -4,7 +4,7 @@ import Testing
 struct MachineWordTests {
     @Test("A step reads where its process stands, and an invariant reads that the process finished")
     func finishedPosition() throws {
-        var machine = try FinishedPositionModel.makeMachine()
+        var machine = try FinishedPositionModel(configuredWith: .init())
         for _ in 0..<3 { try machine.step(.tick) }
         try machine.step(.close)
         #expect(machine.count == 2)
@@ -19,7 +19,7 @@ struct MachineWordTests {
 
     @Test("An action asks isEnabled about another action from the state its step starts in")
     func enablednessInAnAction() throws {
-        var machine = try EnabledTicketModel.makeMachine()
+        var machine = try EnabledTicketModel(configuredWith: .init())
         try machine.step(.watch)
         #expect(machine.watched == 1)
         try machine.step(.take(ticket: 2))

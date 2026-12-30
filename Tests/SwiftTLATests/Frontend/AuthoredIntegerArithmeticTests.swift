@@ -43,7 +43,7 @@ import Testing
         let divisor = -2
         let expected = dividend / divisor
         for action: SignedDivisionOutputModel.Action in [.divide, .rawLocal, .stateDivide, .helperDivide] {
-            var machine = try SignedDivisionOutputModel.makeMachine()
+            var machine = try SignedDivisionOutputModel(configuredWith: .init())
             try machine.send(action)
             #expect(machine.quotient == expected, "\(action)")
         }
@@ -59,7 +59,7 @@ import Testing
             (.negativeModulo, 3 % -divisor)
         ]
         for (action, expected) in cases {
-            var machine = try SignedModuloOutputModel.makeMachine()
+            var machine = try SignedModuloOutputModel(configuredWith: .init())
             try machine.send(action)
             #expect(machine.remainder == expected, "\(action)")
         }
@@ -69,7 +69,7 @@ import Testing
     @Test("Int.min remainder by minus one in the author's action stops the process")
     func remainderOverflow() async {
         expectTrap(.remainderOverflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SignedModuloOutputModel.makeMachine()
+            var machine = try SignedModuloOutputModel(configuredWith: .init())
             guard machine.minimum == .min, machine.minusOne == -1 else { return }
             try atTrap { try machine.send(.overflowRemainder) }
         })
@@ -153,7 +153,7 @@ import Testing
     @Test("A division by zero in the author's action stops the process")
     func divisionByZeroStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try SwiftHelperDivisionFailureModel.makeMachine()
+            let machine = try SwiftHelperDivisionFailureModel(configuredWith: .init())
             try atTrap { try machine.successors(for: .compute) }
         })
     }

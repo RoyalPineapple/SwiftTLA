@@ -4,8 +4,8 @@ import Testing
 
 extension EdgeListWalk {
     static func selected(node: Int, configuration: Configuration) throws -> Self {
-        try makeMachine(.init(stateCount: configuration.stateCount, offsets: configuration.offsets,
-                              targets: configuration.targets, node: node), configuration: configuration)
+        try Self(validating: .init(stateCount: configuration.stateCount, offsets: configuration.offsets,
+                              targets: configuration.targets, node: node), configuredWith: configuration)
     }
 }
 

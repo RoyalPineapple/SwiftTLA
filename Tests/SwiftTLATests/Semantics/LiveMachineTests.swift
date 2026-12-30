@@ -7,7 +7,7 @@ import Testing
 struct LiveMachineTests {
     @Test("Send on a model with members returns the outputs that leave it, in the order its steps made them")
     func wiredSendReturnsTopOutputsInOrder() throws {
-        var machine = try LiveDoorbell.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<LiveDoorbell>(configuredWith: .init())
         // The press clicks (the input step), then the chime takes the ring at its door and rings (an inside step),
         // and the doorbell passes its answer out (another).
         #expect(try machine.send(.press) == [.clicked, .rang(count: 1)])
@@ -18,8 +18,8 @@ struct LiveMachineTests {
     @MainActor
     @Test("Connect delivers each output after its step, with the state of that step")
     func connectDeliversPerStep() throws {
-        var received: [(output: LiveDoorbell.Interleaving.Output, rings: Int)] = []
-        let session = try LiveDoorbell.Interleaving.makeMachine().connect { output, state in
+        var received: [(output: _CheckedSubject<LiveDoorbell>.Output, rings: Int)] = []
+        let session = try _CheckedSubject<LiveDoorbell>(configuredWith: .init()).connect { output, state in
             received.append((output: output, rings: state.$chime.member.rings))
         }
         try session.send(.press)
@@ -31,12 +31,12 @@ struct LiveMachineTests {
     @MainActor
     @Test("A model without members has the same send and the same handler shape")
     func singleModelHasTheSameShape() throws {
-        var machine = try Kettle.makeMachine()
+        var machine = try Kettle(configuredWith: .init())
         #expect(try machine.send(.switchOn) == [.started, .boiled])
         #expect(machine.boiling)
 
         var received: [(output: Kettle.Output, boiling: Bool)] = []
-        let session = try Kettle.makeMachine().connect { output, state in
+        let session = try Kettle(configuredWith: .init()).connect { output, state in
             received.append((output: output, boiling: state.boiling))
         }
         try session.send(.switchOn)
@@ -49,7 +49,7 @@ struct LiveMachineTests {
     func processKeepsItsPlaceBetweenSends() async throws {
         // The model runs on its own struct, which says where its process stands.
         let _: any _LinkedModel.Type = TwoGates.self
-        var machine = try TwoGates.makeMachine()
+        var machine = try TwoGates(configuredWith: .init())
         // The first opening lets the process past its first step, and it stops at the second.
         #expect(try machine.send(.open) == [.first])
         #expect(machine.passed == 1)
@@ -70,7 +70,7 @@ struct LiveMachineTests {
     @Test("A turn that waits with .pending, changing nothing, is no step: the run settles instead of running on")
     func waitingTurnIsNoStep() async throws {
         let _: any _LinkedModel.Type = Doorman.self
-        var machine = try Doorman.makeMachine()
+        var machine = try Doorman(configuredWith: .init())
         try machine.send(.knock)
         #expect(machine.knocks == 1 && !machine.entered)
         try machine.send(.openDoor)
@@ -84,7 +84,7 @@ struct LiveMachineTests {
 
     @Test("A door with one slot left refuses a two-slot input without changing state")
     func fullWireRefuses() throws {
-        var machine = try LiveDoorbell.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<LiveDoorbell>(configuredWith: .init())
         try machine.send(.mute)
         // The muted chime refuses the ring, leaving one slot free for a two-slot reservation.
         #expect(try machine.send(.press) == [.clicked])
@@ -110,7 +110,7 @@ struct LiveMachineTests {
 
     @Test("A model whose inside steps never stop throws after the bound the scheduling model sets")
     func neverIdleThrows() throws {
-        var machine = try Spinner.makeMachine()
+        var machine = try Spinner(configuredWith: .init())
         let start = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "spin is a step inside the model, not an input")) { try machine.send(.spin) }
         #expect(machine.snapshot == start)

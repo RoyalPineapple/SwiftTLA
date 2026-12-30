@@ -18,7 +18,7 @@ struct AssertionPathTests {
     func selectedAssertionPath() throws {
         for seed in UInt64(0)..<16 {
             var generator = SeededGenerator(state: seed)
-            var choice = try ChoicePathAssertion.makeMachine()
+            var choice = try ChoicePathAssertion(configuredWith: .init())
             try choice.step(.pick, using: &generator)
             #expect(choice.value == 2)
         }
@@ -39,7 +39,7 @@ struct AssertionPathTests {
     @Test("A run to completion takes an asserting step in place and stops the program at the false assertion")
     func runToCompletionStopsAtTheAssertion() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try InPlaceAssertion.makeMachine()
+            var machine = try InPlaceAssertion(configuredWith: .init())
             _ = try? machine.runToCompletion(maximumSteps: 4)
         }
         let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
@@ -50,7 +50,7 @@ struct AssertionPathTests {
 
     @Test("A run to completion takes an asserting step whose assertion holds in place, to its end")
     func runToCompletionPassesATrueAssertion() async throws {
-        var machine = try TrueAssertion.makeMachine()
+        var machine = try TrueAssertion(configuredWith: .init())
         _ = try machine.runToCompletion(maximumSteps: 4)
         #expect(machine.log == [1])
     }

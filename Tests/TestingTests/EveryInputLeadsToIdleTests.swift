@@ -134,7 +134,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A fair probe can answer false forever")
     func serviceReplyMayChangeNothing() async throws {
         let report = try await #check(ServicePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
-        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll.makeMachine(),
+        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll(configuredWith: .init()),
                                             property: .eventuallyMarked)
         #expect(replies.map(\.values) == [[.bool(false)]])
     }
@@ -142,7 +142,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A repeating false answer is neither success with true nor a typed failure")
     func throwingServiceReplyMayChangeNothing() async throws {
         let report = try await #check(ThrowingPoll.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
-        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll.makeMachine(),
+        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll(configuredWith: .init()),
                                             property: .eventuallyDone)
         // The first choice selects the nonthrowing arm. The second selects false.
         #expect(replies.map(\.values) == [[.bool(false), .bool(false)]])

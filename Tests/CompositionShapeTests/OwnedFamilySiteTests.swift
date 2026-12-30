@@ -15,7 +15,7 @@ struct OwnedFamilySiteTests {
         #expect(first == (seed == 0))
         let next = reference.index(below: 1_000_000)
 
-        let starts = try DynamicLinkedFamily.Interleaving.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<DynamicLinkedFamily>.initialMachines(copies: ["workers": 1])
         let start = try #require(starts.first)
         let id = MemberID<DynamicFamilyWorker>(number: 1)
         var desk = start
@@ -37,7 +37,7 @@ struct OwnedFamilySiteTests {
         try hired.step(._inside_workers(id, .record(process: first)))
         #expect(hired.snapshot == desk.snapshot)
 
-        var owner = try LinkedFamilyOwner.Interleaving.makeMachine()
+        var owner = try _CheckedSubject<LinkedFamilyOwner>(configuredWith: .init())
         let ownerPicker = ChoicePicker(using: &source)
         schedule = _TurnOrder()
         try MachineRun.run(&owner, input: nil, schedule: &schedule, picking: ownerPicker) { _, _ in }
@@ -48,7 +48,7 @@ struct OwnedFamilySiteTests {
 
     @Test("Carried room is asked only for the selected copy and its bound process turns")
     func blockedFamilyBindings() throws {
-        typealias Owner = DynamicLinkedFamily.Interleaving
+        typealias Owner = _CheckedSubject<DynamicLinkedFamily>
         let starts = try Owner.initialMachines(copies: ["workers": 2])
         var owner = try #require(starts.first)
         let id = MemberID<DynamicFamilyWorker>(number: 2)
@@ -93,8 +93,8 @@ struct OwnedFamilySiteTests {
 
     @Test("An owner with a linked member reports only bindings still at the blocked site")
     func blockedOwnerBindings() throws {
-        typealias Owner = LinkedFamilyOwner.Interleaving
-        let start = try Owner.makeMachine()
+        typealias Owner = _CheckedSubject<LinkedFamilyOwner>
+        let start = try Owner(configuredWith: .init())
         let left = Owner.Action._inside_self(.record(process: false))
         let right = Owner.Action._inside_self(.record(process: true))
         let row = try start.steps()
@@ -124,14 +124,14 @@ struct OwnedFamilySiteTests {
     }
 
     @Test func direct() throws {
-        try check(DirectFamilyRoom.Interleaving.makeMachine(), name: "family_record",
+        try check(_CheckedSubject<DirectFamilyRoom>(configuredWith: .init()), name: "family_record",
                   record: { ._inside_family(.record(process: $0)) }, finish: ._inside_sibling(.finish), input: .accept) {
             State($0.family.order, $0.sibling.done, $0.accepted)
         }
     }
 
     @Test func nested() throws {
-        try check(NestedFamilyRoom.Interleaving.makeMachine(), name: "shelf_family_record",
+        try check(_CheckedSubject<NestedFamilyRoom>(configuredWith: .init()), name: "shelf_family_record",
                   record: { ._inside_shelf(._inside_family(.record(process: $0))) }, finish: ._inside_sibling(.finish), input: .accept) {
             State($0.shelf.family.order, $0.sibling.done, $0.accepted)
         }
@@ -223,13 +223,13 @@ struct OwnedFamilySiteTests {
     }
 
     @Test func directEmpty() throws {
-        try checkEmpty(DirectEmptyFamilyRoom.Interleaving.makeMachine(), finish: ._inside_sibling(.finish)) {
+        try checkEmpty(_CheckedSubject<DirectEmptyFamilyRoom>(configuredWith: .init()), finish: ._inside_sibling(.finish)) {
             $0.sibling.done && $0.family.seen.isEmpty
         }
     }
 
     @Test func nestedEmpty() throws {
-        try checkEmpty(NestedEmptyFamilyRoom.Interleaving.makeMachine(), finish: ._inside_sibling(.finish)) {
+        try checkEmpty(_CheckedSubject<NestedEmptyFamilyRoom>(configuredWith: .init()), finish: ._inside_sibling(.finish)) {
             $0.sibling.done && $0.shelf.family.seen.isEmpty
         }
     }

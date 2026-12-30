@@ -38,7 +38,7 @@ struct StructCheckingClauseTests {
             #expect(report.context.traversal?.distinctStates == states)
             #expect(report.context.traversal?.retainedTransitions == states - 1)
             #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
-            var machine = try BoundedClauseCounter.makeMachine(configuration: configuration)
+            var machine = try BoundedClauseCounter(configuredWith: configuration)
             for _ in 0..<states { try machine.send(.advance) }
             #expect(machine.value == states)
             #expect(try !machine.satisfiesStateConstraint())

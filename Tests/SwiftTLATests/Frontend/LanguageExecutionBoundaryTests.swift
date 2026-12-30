@@ -9,7 +9,7 @@ struct LanguageExecutionBoundaryTests {
     @Test("A one-value model range contributes one transition")
     func singletonChoiceRange() throws {
         typealias Machine = LanguageExecutionBoundaryModel
-        var singleton = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))
+        var singleton = try Machine(validating: .init(limit: 1, key: 1, table: [1: 8], value: 0))
         #expect(try singleton.isEnabled(.pick))
         #expect(try singleton.successors(for: .pick).map(\.value) == [1])
         try singleton.step(.pick)
@@ -22,7 +22,7 @@ struct LanguageExecutionBoundaryTests {
     @Test("A reversed model range stops the process")
     func reversedChoiceRange() async {
         expectTrap(.range, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let empty = try LanguageExecutionBoundaryModel.makeMachine(.init(limit: 0, key: 1, table: [1: 8], value: 0))
+            let empty = try LanguageExecutionBoundaryModel(validating: .init(limit: 0, key: 1, table: [1: 8], value: 0))
             guard empty.limit == 0 else { return }
             try atTrap { try empty.successors(for: .pick) }
         })
@@ -32,7 +32,7 @@ struct LanguageExecutionBoundaryTests {
     @Test("A reached read of a missing key stops the process")
     func missingKeyStops() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let missing = try LanguageExecutionBoundaryModel.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
+            let missing = try LanguageExecutionBoundaryModel(validating: .init(limit: 1, key: 2, table: [1: 8], value: 0))
             guard missing.table[missing.key] == nil else { return }
             try atTrap { try missing.successors(for: .read) }
         })
@@ -42,13 +42,13 @@ struct LanguageExecutionBoundaryTests {
     @Test("A preceding guard suppresses a read of a missing key")
     func missingOrSkippedKey() throws {
         typealias Machine = LanguageExecutionBoundaryModel
-        var missing = try Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
+        var missing = try Machine(validating: .init(limit: 1, key: 2, table: [1: 8], value: 0))
         let entry = missing.snapshot
         #expect(try !missing.isEnabled(.guardedRead))
         #expect(throws: Refusal(reason: "key == 1 does not hold")) { try missing.step(.guardedRead) }
         #expect(missing.snapshot == entry)
 
-        var found = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))
+        var found = try Machine(validating: .init(limit: 1, key: 1, table: [1: 8], value: 0))
         try found.step(.read)
         #expect(found.value == 8)
     }

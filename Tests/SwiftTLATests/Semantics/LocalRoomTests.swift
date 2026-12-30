@@ -29,12 +29,12 @@ struct LocalRoomTests {
     /// independent holder rule on every pre-state, including empty destinations.
     @Test(arguments: [1, 2])
     func physicalAdmission(_ capacity: Int) throws {
-        let inputs: [DeliveryRoom.Interleaving.Action] = [
+        let inputs: [_CheckedSubject<DeliveryRoom>.Action] = [
             .either, .both, .optionalPair,
             .loop, .bothTargets, .oneTarget
         ]
         let settings = DeliveryRoom.Configuration(capacity: capacity)
-        let starts = try DeliveryRoom.Interleaving.initialMachines(configuration: settings)
+        let starts = try _CheckedSubject<DeliveryRoom>.initialMachines(configuration: settings)
         try #require(starts.count == 1)
         let root = try #require(starts.first)
         for used in 0...capacity {

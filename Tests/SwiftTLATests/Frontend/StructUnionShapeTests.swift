@@ -4,7 +4,7 @@ import Testing
 struct StructUnionShapeTests {
     @Test("An aliased union constructor retains its type through two collection maps")
     func aliasedUnionActionDomain() throws {
-        var machine = try AliasedUnionActionDomain.makeMachine()
+        var machine = try AliasedUnionActionDomain(configuredWith: .init())
         #expect(try machine.enabledActions() == [.insert(entry: .first(.reference))])
         try machine.send(.insert(entry: .first(.reference)))
         #expect(machine.pending == [.first(.reference)])
@@ -12,8 +12,8 @@ struct StructUnionShapeTests {
 
     @Test("A helper's declared result types its string and model-value branches")
     func helperResultContext() throws {
-        let symbolic = try UnionResultInitialization.makeMachine(configuration: .init(useString: false))
-        let textual = try UnionResultInitialization.makeMachine(configuration: .init(useString: true))
+        let symbolic = try UnionResultInitialization(configuredWith: .init(useString: false))
+        let textual = try UnionResultInitialization(configuredWith: .init(useString: true))
         #expect(symbolic.participants[1]?.tag.tlaValue == .constant("reference"))
         let tag = try #require(textual.participants[1]?.tag)
         #expect(tag.secondValue?.value == "reference")
@@ -23,7 +23,7 @@ struct StructUnionShapeTests {
 
     @Test("An assigned sequence selects its union alternative before typing its elements")
     func nestedUnionSequenceAssignment() throws {
-        var machine = try NestedUnionSequenceAssignment.makeMachine()
+        var machine = try NestedUnionSequenceAssignment(configuredWith: .init())
         #expect(machine.arguments == .second(.reference))
         try machine.send(.insert(key: 2, token: .reference))
         let entries = try #require(machine.arguments.firstValue?.entries)
@@ -37,7 +37,7 @@ struct StructUnionShapeTests {
 extension StructUnionShapeTests {
     @Test("A compound guard reads the payload only on the matching alternative")
     func presenceInGuard() throws {
-        var machine = try NestedUnionPresence.makeMachine()
+        var machine = try NestedUnionPresence(configuredWith: .init())
         let before = machine.snapshot
         #expect(try machine.enabledActions() == [.read])
         try machine.send(.read)
@@ -50,7 +50,7 @@ extension StructUnionShapeTests {
 extension StructUnionShapeTests {
     @Test("An annotated sequence in a local let keeps its element type through a set insertion")
     func localSequence() throws {
-        var machine = try AnnotatedVertexSet.makeMachine()
+        var machine = try AnnotatedVertexSet(configuredWith: .init())
         try machine.send(.insert(member: .a))
         #expect(machine.vertices == [[.first(.a), .second(.init(value: 1))]])
     }

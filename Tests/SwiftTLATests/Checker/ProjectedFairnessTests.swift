@@ -7,7 +7,7 @@ import SwiftSyntax
 struct ProjectedFairnessTests {
     @Test("generated checking requires progress in the declared record field")
     func projectedProgress() throws {
-        let machine = try ProjectedProgress.makeMachine()
+        let machine = try ProjectedProgress(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10,
             checking: .init(properties: [.Complete], checkDeadlock: false))
         #expect(graph.transitions.count == 4)
@@ -34,7 +34,7 @@ struct ProjectedFairnessTests {
 
     @Test("fairness on an unchanged variable permits a typed stuttering counterexample")
     func projectedStuttering() throws {
-        let machine = try ProjectedStuttering.makeMachine()
+        let machine = try ProjectedStuttering(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10,
             checking: .init(properties: [.Changed], checkDeadlock: false))
         #expect(graph.transitions.count == 2)
@@ -46,7 +46,7 @@ struct ProjectedFairnessTests {
         let tla = try CheckedTurn(machine: ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").bundle.tla
         #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_progress(toggle)\n"))
 
-        let strongMachine = try StronglyProjectedStuttering.makeMachine()
+        let strongMachine = try StronglyProjectedStuttering(configuredWith: .init())
         let strongGraph = try ReachabilityGraph(initialMachines: [strongMachine], maximumStates: 10,
             checking: .init(properties: [.Changed], checkDeadlock: false))
         #expect(strongGraph.transitions.count == 2)
@@ -90,10 +90,10 @@ struct ProjectedFairnessTests {
 
     @Test("refinement fairness uses abstract projections and all abstract successors")
     func projectedRefinement() throws {
-        var stalled = try ReachabilityGraph(initialMachines: [ProjectedStuttering.makeMachine()], maximumStates: 10,
+        var stalled = try ReachabilityGraph(initialMachines: [ProjectedStuttering(configuredWith: .init())], maximumStates: 10,
             checking: .init(properties: [], checkDeadlock: false))
-        let failure = try stalled.refinementFailure(initialMachines: [ProjectedProgress.makeMachine()]) { snapshot in
-            var abstract = try ProjectedProgress.makeMachine()
+        let failure = try stalled.refinementFailure(initialMachines: [ProjectedProgress(configuredWith: .init())]) { snapshot in
+            var abstract = try ProjectedProgress(configuredWith: .init())
             if snapshot.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }
@@ -102,10 +102,10 @@ struct ProjectedFairnessTests {
             return
         }
         #expect(witness.cycle.allSatisfy { $0.progress == 0 })
-        var progressing = try ReachabilityGraph(initialMachines: [ProjectedProgress.makeMachine()], maximumStates: 10,
+        var progressing = try ReachabilityGraph(initialMachines: [ProjectedProgress(configuredWith: .init())], maximumStates: 10,
             checking: .init(properties: [], checkDeadlock: false))
-        let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering.makeMachine()]) { snapshot in
-            var abstract = try ProjectedStuttering.makeMachine()
+        let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering(configuredWith: .init())]) { snapshot in
+            var abstract = try ProjectedStuttering(configuredWith: .init())
             if snapshot.position.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }

@@ -41,7 +41,7 @@ struct ShortestTraceSearchPerInputTLCTests {
         let scenario = CheckRequest<Machine>(id, configuration: configuration, checking: checks, deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
 
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         try #require(steps < configuration.stepBound)
         try #require(try machine.enabledActions() == [.Terminating])

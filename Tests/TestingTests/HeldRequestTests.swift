@@ -6,7 +6,7 @@ struct HeldRequestTests {
     @Test(arguments: [ServicePayment.Receipt.approved, .declined])
     func oneGatewayCallPerPayment(_ receipt: ServicePayment.Receipt) throws {
         let calls = ServiceCalls()
-        var payment = try ServicePayment.makeMachine()
+        var payment = try ServicePayment(configuredWith: .init())
         var commits = 0
         var events = [ServicePayment.Said]()
         func drive(_ action: ServicePayment.Action?) throws {
@@ -55,7 +55,7 @@ struct HeldRequestTests {
     }
 
     @Test func aLinkedTurnWaitsForItsOwnReply() throws {
-        let root = try WideBudgetOwner.Interleaving.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: 1))
+        let root = try _CheckedSubject<WideBudgetOwner>(configuredWith: .init(alternatives: 2, wrongReplyAt: 1))
         let ready = try root._systemModelForStep().client
         let requests = try root.steps()
         try #require(requests.count == 1)

@@ -29,7 +29,7 @@ struct StepCallingMemberCheckTests {
 
     @Test("Graph capture observes the same four Desk states")
     func capturedDesk() throws {
-        let desk = try StepDesk.Interleaving.makeMachine()
+        let desk = try _CheckedSubject<StepDesk>(configuredWith: .init())
         let report = try desk.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Desk search did not exhaust")

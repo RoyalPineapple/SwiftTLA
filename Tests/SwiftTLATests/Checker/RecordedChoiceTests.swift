@@ -4,7 +4,7 @@ import Testing
 struct RecordedChoiceTests {
     @Test("The successful callback identifies the exact physical arm even with duplicate labels and snapshots")
     func typedSuccessor() throws {
-        let start = try DuplicateUnionSuccessorModel.makeMachine()
+        let start = try DuplicateUnionSuccessorModel(configuredWith: .init())
         var steps: [MachineStep<DuplicateUnionSuccessorModel>] = []
         try start.visitOutcomes(for: .pick) { outcome in
             if case .step(let step) = outcome { steps.append(step) }

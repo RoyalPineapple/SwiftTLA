@@ -123,7 +123,7 @@ struct SystemFollowsSchedulingModelTests {
 
     /// In every reachable state of `Spec`'s checked graph, the inside steps the system enables are the model's.
     private func expectChecksTakeTheModelsSteps<Spec: SystemSpecification>(_: Spec.Type) throws where Spec.Configuration == EmptyModelConfiguration {
-        let report = try SystemSnapshot<Spec>.makeMachine()
+        let report = try SystemSnapshot<Spec>(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish:\n\(report)")
@@ -179,8 +179,8 @@ struct SystemFollowsSchedulingModelTests {
     /// picks, one list for each input.
     private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [Spec.Action])
         throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) where Spec.Configuration == EmptyModelConfiguration {
-        var system = try SystemSnapshot<Spec>.makeMachine()
-        var model = try Model.makeMachine(configuration: Self.configuration(Spec.self))
+        var system = try SystemSnapshot<Spec>(configuredWith: .init())
+        var model = try Model(configuredWith: Self.configuration(Spec.self))
         // One run across the script, so that the scheduler's order carries from input to input as the model's does.
         // An application's `send` starts each run from the first order.
         var order = _TurnOrder()
@@ -253,7 +253,7 @@ struct SystemFollowsSchedulingModelTests {
 
     @Test("send(_:) takes the input and then the picked steps until the system is quiet")
     func sendEndsQuiet() throws {
-        var system = try SplitAndEcho.Interleaving.makeMachine()
+        var system = try _CheckedSubject<SplitAndEcho>(configuredWith: .init())
         let outputs = try system.send(.split)
         #expect(outputs == [.bothBack])
         #expect(system.snapshot.queues.allSatisfy { $0.pending.isEmpty })

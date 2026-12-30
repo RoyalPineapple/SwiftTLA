@@ -40,7 +40,7 @@ struct StructRefinementTests {
         let mapped = source.bounded
         #expect(mapped.limit == 3)
         #expect(mapped.value == 1)
-        let machine = try ConfiguredProjection.makeMachine(configuration: .init(bound: 3))
+        let machine = try ConfiguredProjection(configuredWith: .init(bound: 3))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 5)
         guard case .satisfied = graph.refinementVerdict(for: .Bound) else {
             Issue.record("The native projection must preserve the configured limit")

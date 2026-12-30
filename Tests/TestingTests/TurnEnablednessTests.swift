@@ -22,9 +22,9 @@ struct TurnEnablednessTests {
 
     @Test("A moving turn and an external input compete, and a silent turn remains observable")
     func selectedOccurrence() throws {
-        let start = try QueryPanel.Interleaving.makeMachine()
-        let arm = QueryPanel.Interleaving.Action._inside_rack(._inside_clock(.arm))
-        let pulse = QueryPanel.Interleaving.Action._inside_rack(._inside_clock(.pulse))
+        let start = try _CheckedSubject<QueryPanel>(configuredWith: .init())
+        let arm = _CheckedSubject<QueryPanel>.Action._inside_rack(._inside_clock(.arm))
+        let pulse = _CheckedSubject<QueryPanel>.Action._inside_rack(._inside_clock(.pulse))
         let first = try start._liveState
         #expect(first.tracksSite)
         #expect(try !start._ownedEnabled(pulse))

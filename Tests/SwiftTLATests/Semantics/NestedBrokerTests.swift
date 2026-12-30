@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct NestedBrokerTests {
-    private typealias Broker = NestedBroker.Interleaving
+    private typealias Broker = _CheckedSubject<NestedBroker>
 
     private var scenario: CheckRequest<Broker> {
         CheckRequest("NestedBroker", checking: [.validCall, .complete], deadlock: nil)

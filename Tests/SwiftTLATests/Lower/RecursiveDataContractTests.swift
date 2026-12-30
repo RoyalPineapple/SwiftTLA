@@ -68,7 +68,7 @@ struct RecursiveDataContractTests {
     /// not a search tree, so `contains` misses an inserted key).
     @Test("the generated machine stores the authored Tree and computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try SearchTreeProbe.makeMachine()
+        var machine = try SearchTreeProbe(configuredWith: .init())
         #expect(machine.tree == .leaf)
         try machine.send(.insertTwo)
         try machine.send(.insertOne)
@@ -94,7 +94,7 @@ struct RecursiveDataContractTests {
     /// takes a Swift `String`, the machine computes with formal strings).
     @Test("a labelled String payload is the author's String in the machine and a labelled field in the export")
     func stringPayload() throws {
-        var machine = try NamedEventProbe.makeMachine()
+        var machine = try NamedEventProbe(configuredWith: .init())
         try machine.send(.start)
         try machine.send(.repeatLast)
         #expect(machine.event == .named(label: "go", count: 2))
@@ -171,7 +171,7 @@ struct RecursiveDataContractTests {
     @Test("TypeOK checks a nonrecursive nested payload inline without a forward reference")
     func nestedVariantTypeOKChecksPayloadInline() throws {
         typealias Model = NestedVariantTypeOKProbe
-        var machine = try Model.makeMachine()
+        var machine = try Model(configuredWith: .init())
         #expect(machine.envelope == .empty)
         try machine.send(.store)
         #expect(machine.envelope == .nested(.number(1)))

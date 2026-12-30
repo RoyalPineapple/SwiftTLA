@@ -6,7 +6,7 @@ import Testing
 import UpstreamParity
 
 struct RetiringDeskTests {
-    private typealias Desk = RetiringDesk.Interleaving
+    private typealias Desk = _CheckedSubject<RetiringDesk>
 
     @Test func publicRetirement() async throws {
         let report = try await #check(RetiringDesk.self)

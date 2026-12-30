@@ -9,7 +9,7 @@ import Testing
 struct CheckedViewInvariantTests {
     @Test("A short-circuited predicate holds without reading the missing record")
     func shortCircuitSkipsMissingRecord() throws {
-        var machine = try CheckedViewInvariantMachine.makeMachine()
+        var machine = try CheckedViewInvariantMachine(configuredWith: .init())
         #expect(try machine.violatedInvariants(atLevel: 0).isEmpty)
         try machine.step(.replace)
         #expect(try machine.violatedInvariants(checking: [.ShortCircuit], atLevel: 1).isEmpty)
@@ -19,7 +19,7 @@ struct CheckedViewInvariantTests {
     @Test("A predicate that divides by a zero record field stops the process")
     func divisionByZeroStopsTheProcess() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedViewInvariantMachine.makeMachine()
+            var machine = try CheckedViewInvariantMachine(configuredWith: .init())
             try machine.step(.zero)
             guard machine.slot.secondValue?.id == 0 else { return }
             try atTrap { try machine.violatedInvariants(checking: [.EarlierFailure], atLevel: 1) }
@@ -29,7 +29,7 @@ struct CheckedViewInvariantTests {
     @Test("A predicate that reads the record of a slot holding the sentinel stops the process")
     func missingRecordStopsTheProcess() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedViewInvariantMachine.makeMachine()
+            var machine = try CheckedViewInvariantMachine(configuredWith: .init())
             try machine.step(.replace)
             guard machine.slot.secondValue == nil else { return }
             try atTrap { try machine.violatedInvariants(checking: [.WithinLimit], atLevel: 1) }
@@ -39,7 +39,7 @@ struct CheckedViewInvariantTests {
     @Test("A view in a skipped branch cannot justify a later required read")
     func requiredViewAfterSkippedBranchStopsTheProcess() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedViewInvariantMachine.makeMachine()
+            var machine = try CheckedViewInvariantMachine(configuredWith: .init())
             try machine.step(.replace)
             guard machine.slot.firstValue?.code == 0 else { return }
             try atTrap { try machine.violatedInvariants(checking: [.RequiredView], atLevel: 1) }
@@ -49,7 +49,7 @@ struct CheckedViewInvariantTests {
 
     @Test("The skipped view needs no record but the required view holds with a record")
     func skippedViewCannotBeReused() throws {
-        var machine = try CheckedViewInvariantMachine.makeMachine()
+        var machine = try CheckedViewInvariantMachine(configuredWith: .init())
         #expect(try machine.violatedInvariants(checking: [.SkippedView, .RequiredView], atLevel: 0).isEmpty)
         try machine.step(.replace)
         #expect(machine.slot.firstValue?.code == 0)

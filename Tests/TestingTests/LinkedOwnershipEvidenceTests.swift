@@ -6,7 +6,7 @@ import Testing
 struct LinkedOwnershipEvidenceTests {
     @Test("An omitted producer, cloned stock, redirected reply or extra capacity is rejected")
     func changedRoutes() throws {
-        typealias Machine = SharedStock.Interleaving
+        typealias Machine = _CheckedSubject<SharedStock>
         let actual = SharedStock._SwiftTLASystem._links
         let declared = SystemLink(role: "inventory", producers: ["checkout.fromCheckout", "warehouse.fromWarehouse"],
                                   receives: true, handler: "dispatch", dropped: [], capacity: 2, operations: ["reserve", "remove"])
@@ -27,14 +27,14 @@ struct LinkedOwnershipEvidenceTests {
 
 extension LinkedOwnershipEvidenceTests {
     struct Edge: Hashable {
-        let start: ThreeLevels.Interleaving
-        let call: ThreeLevels.Interleaving.Action
-        let end: ThreeLevels.Interleaving
+        let start: _CheckedSubject<ThreeLevels>
+        let call: _CheckedSubject<ThreeLevels>.Action
+        let end: _CheckedSubject<ThreeLevels>
     }
 
     @Test("Project full starts and every labeled transition with either or both tables installed")
     func levelCosts() throws {
-        typealias Machine = ThreeLevels.Interleaving
+        typealias Machine = _CheckedSubject<ThreeLevels>
         let starts = try Machine.initialMachines()
         let properties = Array(Machine.Property.allCases)
         let request = CheckRequest<Machine>("ThreeLevels", checking: Set(properties), deadlock: nil)
@@ -75,18 +75,18 @@ extension LinkedOwnershipEvidenceTests {
 extension LinkedOwnershipEvidenceTests {
     @Test("A foreign child is rejected before it can invalidate the enclosing projection")
     func staleChild() throws {
-        typealias Machine = ThreeLevels.Interleaving
-        let root = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ThreeLevels>
+        let root = try Machine(configuredWith: .init())
         let properties = Array(Machine.Property.allCases)
         let nodes = try root.topology([root.snapshot], selection: Set(properties.indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         try #require(plan.roles.map(\.classes) == [3, 4])
         let parent = try #require(nodes.first)
         let leaf = try #require(parent.children.first)
-        let relay = try root.snapshot.members[parent.index].machine(as: CountRelay.Interleaving.self)
+        let relay = try root.snapshot.members[parent.index].machine(as: _CheckedSubject<CountRelay>.self)
         var replaced = relay
         var parts = replaced.snapshot.members
-        parts[leaf.index] = SystemMemberState(try LastUnit.makeMachine())
+        parts[leaf.index] = SystemMemberState(try LastUnit(configuredWith: .init()))
         #expect(throws: SystemMachineError.memberMismatch) { try replaced.install(parts) }
         #expect(replaced.snapshot == relay.snapshot)
         #expect(try plan.key(root.snapshot) == root.snapshot)

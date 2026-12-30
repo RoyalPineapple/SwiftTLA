@@ -41,9 +41,9 @@ do {
 } catch MachineActorError.stopped(.stillRunning) {
 }
 let singletonConfiguration = try DeviceContract.Configuration(devices: [.east])
-var singleton = try DeviceContract.makeMachine(configuration: singletonConfiguration)
-let otherSingleton = try DeviceContract.makeMachine(
-    configuration: .init(devices: [.west]))
+var singleton = try DeviceContract(configuredWith: singletonConfiguration)
+let otherSingleton = try DeviceContract(
+    configuredWith: .init(devices: [.west]))
 guard singleton.phase != otherSingleton.phase,
       !singleton.hasSameConfiguration(as: otherSingleton) else {
     throw FixtureError.mergedDistinctPopulations

@@ -4,7 +4,7 @@ import Testing
 struct GeneratedFunctionStateTests {
     @Test("a bound function mapping replaces typed state through generated transitions")
     func replacesFunctionState() throws {
-        var machine = try GeneratedFunctionStateModel.makeMachine()
+        var machine = try GeneratedFunctionStateModel(configuredWith: .init())
         #expect(machine.clock[.one] == 0)
         #expect(machine.clock[.two] == 0)
 

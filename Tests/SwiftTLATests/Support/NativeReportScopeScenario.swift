@@ -18,7 +18,7 @@ struct NativeReportScopeScenario: ModelValidationScenario {
     let selectedViewOperator: String? = "UnappliedView"
     var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
 
-    func initialMachines() throws -> [Machine] { [try Machine.makeMachine()] }
+    func initialMachines() throws -> [Machine] { [try Machine(configuredWith: .init())] }
 
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>] {
         throw Failure.fairnessUnavailable

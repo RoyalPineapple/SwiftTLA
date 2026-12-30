@@ -29,7 +29,7 @@ struct NQueensCorpusStateGraphTests {
     @Test("FourQueens preserves its complete graph, generated transitions, and selected properties")
     func completeConfiguredGraph() throws {
         let scenario = NQueensChecks.fourQueens.request
-        let machine = try NQueensModel.makeMachine(configuration: scenario.configuration)
+        let machine = try NQueensModel(configuredWith: scenario.configuration)
         let native = try scenario.explore(maximumStates: 5_000)
         #expect(!native.safetyViolations.isEmpty)
         for (snapshot, violations) in native.safetyViolations {

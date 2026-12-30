@@ -30,7 +30,7 @@ struct ReductionConfiguredLeaf {
 struct ReductionStateTests {
     @Test func scalarProjectsANoninitialSnapshot() throws {
         typealias Machine = ReductionScalar
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let projectedConfiguration = try start._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
         #expect(configuration.entries.isEmpty)
@@ -49,9 +49,9 @@ struct ReductionStateTests {
 
     @Test func configuredLeafRetainsItsOwnConfiguration() throws {
         typealias Machine = ReductionConfiguredLeaf
-        let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
-        let differentAmount = try Machine.makeMachine(configuration: .init(amount: 5, permitsAdvance: true))
-        let differentPermission = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: false))
+        let start = try Machine(configuredWith: .init(amount: 3, permitsAdvance: true))
+        let differentAmount = try Machine(configuredWith: .init(amount: 5, permitsAdvance: true))
+        let differentPermission = try Machine(configuredWith: .init(amount: 3, permitsAdvance: false))
         let projectedConfiguration = try start._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
         let amount = try #require(TLAStateProjection.Token(validating: "amount"))
@@ -92,7 +92,7 @@ struct ReductionStateTests {
 
     @Test func configurationProjectionRetainsFalseAndZero() throws {
         typealias Machine = ReductionConfiguredLeaf
-        let machine = try Machine.makeMachine(configuration: .init(amount: 0, permitsAdvance: false))
+        let machine = try Machine(configuredWith: .init(amount: 0, permitsAdvance: false))
         let projectedConfiguration = try machine._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
         let amount = try #require(TLAStateProjection.Token(validating: "amount"))
@@ -107,7 +107,7 @@ struct ReductionStateTests {
 
     @Test func rejectsInvalidRestoredFieldSetsAndTypes() throws {
         typealias Machine = ReductionConfiguredLeaf
-        let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: false))
+        let start = try Machine(configuredWith: .init(amount: 3, permitsAdvance: false))
         let node = LinkedNode(path: "leaf", index: 0, starts: [SystemMemberState(start)], route: nil,
                               copies: false, bounds: [:], selection: [], children: [], reason: nil) { _, _, _ in
             .init(refused: [], failed: [], reached: [], idle: true)

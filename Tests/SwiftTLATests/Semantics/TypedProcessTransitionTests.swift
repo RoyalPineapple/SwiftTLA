@@ -110,7 +110,7 @@ struct TypedProcessTransitionTests {
             static func checkCustomer() throws {
                 let starts = try Customer.initialMachines()
                 try verify(starts.map(\.ticket).sorted() == [7, Int.max], "initial ticket domain")
-                var machine = try Customer.makeMachine(.init(ticket: 7))
+                var machine = try Customer(validating: .init(ticket: 7))
                 try verify(machine == .init(ticket: 7, trail: 0, receipt: 0), "initial state")
                 try verify(try location(machine) == .string("collect"), "initial control")
                 let refused = machine.snapshot

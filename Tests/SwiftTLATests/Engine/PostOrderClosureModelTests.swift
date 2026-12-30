@@ -6,7 +6,7 @@ import UpstreamParity
 
 /// Runs the committed machine the product runs to its end.
 private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure {
-    var machine = try PostOrderClosure.makeMachine(configuration: .init(successors: successors, roots: roots))
+    var machine = try PostOrderClosure(configuredWith: .init(successors: successors, roots: roots))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(successors), roots \(roots)")
@@ -34,7 +34,7 @@ struct PostOrderClosureModelTests {
     @Test("the cycle is the exact stack suffix closed by the last edge read")
     func rejectsWrongClosedCycle() throws {
         let configuration = PostOrderClosure.Configuration(successors: [[2], [3], [2]], roots: [1])
-        var machine = try PostOrderClosure.makeMachine(configuration: configuration)
+        var machine = try PostOrderClosure(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(machine.cycle == [2, 3, 2])
         let corrupted = try machine.replacing(cycle: [3, 2, 3])

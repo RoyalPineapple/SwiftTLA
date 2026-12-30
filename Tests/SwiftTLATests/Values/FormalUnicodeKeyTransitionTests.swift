@@ -12,7 +12,7 @@ struct FormalUnicodeKeyTransitionTests {
     func canonicallyEquivalentKeysAreOne() throws {
         let composed = "é"
         let decomposed = "e\u{301}"
-        var machine = try FormalUnicodeKeyTransition.makeMachine()
+        var machine = try FormalUnicodeKeyTransition(configuredWith: .init())
         let values = try #require(TLAStateProjection.Token(validating: "values"))
         func checkProjection(_ expected: Int) throws {
             let state = try machine.formalProjection(of: machine.snapshot)

@@ -5,8 +5,8 @@ import Testing
 struct BlockedWarehouseTests {
     @Test("Safety holds although the delivered warehouse result can never be committed")
     func blockedResume() throws {
-        typealias Machine = BlockedWarehouseStore.Interleaving
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<BlockedWarehouseStore>
+        let start = try Machine(configuredWith: .init())
         let claims: Set<Machine.Property> = [
             .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers,
             .completed, .checkoutWins, .warehouseWins

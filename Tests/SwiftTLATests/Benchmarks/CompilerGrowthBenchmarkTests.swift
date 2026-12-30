@@ -112,7 +112,7 @@ private struct GrowthSample: Sendable {
                 }
 
                 static func start(_ value: Int, ready: Bool, branch: Bool) throws -> GrowthMachine {
-                    try GrowthMachine.makeMachine(.init(value: value, ready: ready\#(branchValues)))
+                    try GrowthMachine(validating: .init(value: value, ready: ready\#(branchValues)))
                 }
 
                 static func delta(branch: Bool) -> Int { \#(delta) }

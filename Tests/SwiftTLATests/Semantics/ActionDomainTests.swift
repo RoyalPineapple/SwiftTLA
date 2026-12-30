@@ -7,7 +7,7 @@ import Testing
 struct ActionDomainTests {
     @Test("An independent observation cannot contribute to a refused step's explanation")
     func independentProbe() throws {
-        let guest = try SelectedRecordAction.makeMachine()
+        let guest = try SelectedRecordAction(configuredWith: .init())
         let outside = guest.query
         let refusals = RefusalReasons()
         try forEachSuccessor(of: 0, resuming: .init(picking: nil, refusals: refusals), { _, _ in
@@ -19,7 +19,7 @@ struct ActionDomainTests {
 
     @Test("Selected record enabledness agrees with dispatch by formal record identity")
     func selectsByFormalRecordIdentity() throws {
-        var machine = try SelectedRecordAction.makeMachine()
+        var machine = try SelectedRecordAction(configuredWith: .init())
         let allowed = SelectedRecordAction.Packet(count: 1, ready: false)
         let outside = machine.query
         #expect(outside != allowed)
@@ -35,7 +35,7 @@ struct ActionDomainTests {
 
     @Test("Deep set operations preserve argument membership, grouping and the following action")
     func dispatchesNestedSetDomain() throws {
-        var machine = try NestedSetActionDomain.makeMachine(configuration: .init(limit: 3))
+        var machine = try NestedSetActionDomain(configuredWith: .init(limit: 3))
         #expect(try machine.actionCandidates() == [.select(item: 2), .select(item: 3), .reset])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "item is not one of its @In values")) { try machine.send(.select(item: 1)) }
         try machine.send(.select(item: 2))

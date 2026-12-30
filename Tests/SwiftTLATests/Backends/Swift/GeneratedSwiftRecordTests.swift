@@ -6,7 +6,7 @@ import SwiftTLA
 struct GeneratedSwiftRecordTests {
     @Test("ordinary Swift record choices retain values and report ambiguous actions")
     func executesRecordChoices() throws {
-        let machine = try GeneratedSwiftRecord.makeMachine()
+        let machine = try GeneratedSwiftRecord(configuredWith: .init())
         #expect(machine.archive.map(\.count).sorted() == [0, 1])
         let sameArchive: FormalSet<GeneratedSwiftRecord.Packet> = .init([
             GeneratedSwiftRecord.Packet(count: 1, ready: false), .init(count: 0, ready: false),
@@ -85,7 +85,7 @@ struct GeneratedSwiftRecordTests {
 
     @Test("a generated dictionary iterator retains its original entries across mutations")
     func iteratesOriginalDictionaryEntries() throws {
-        var lookup = try GeneratedSwiftRecord.makeMachine().lookup
+        var lookup = try GeneratedSwiftRecord(configuredWith: .init()).lookup
         let iterator = lookup.makeIterator()
         lookup[.init(count: 1, ready: false)] = 9
         lookup.removeValue(forKey: .init(count: 0, ready: false))
@@ -97,7 +97,7 @@ struct GeneratedSwiftRecordTests {
 
     @Test("generated state equality preserves modeled dictionary key and value associations")
     func comparesDictionaryEntriesByModeledIdentity() throws {
-        let initial = try GeneratedSwiftRecord.makeMachine()
+        let initial = try GeneratedSwiftRecord(configuredWith: .init())
         let zero = GeneratedSwiftRecord.Packet(count: 0, ready: false)
         let one = GeneratedSwiftRecord.Packet(count: 1, ready: false)
         func state(zeroValue: Int, oneValue: Int) -> GeneratedSwiftRecord {
@@ -106,14 +106,14 @@ struct GeneratedSwiftRecordTests {
         }
 
         #expect(zero != one)
-        let equivalent = try GeneratedSwiftRecord.makeMachine(state(zeroValue: 0, oneValue: 1))
+        let equivalent = try GeneratedSwiftRecord(validating: state(zeroValue: 0, oneValue: 1))
         #expect(Set([initial, equivalent]).count == 1)
         #expect(state(zeroValue: 0, oneValue: 1) != state(zeroValue: 1, oneValue: 0))
     }
 
     @Test("dictionary domain equality uses modeled key identity in both operand orders")
     func comparesDictionaryKeysByTheirFields() throws {
-        let machine = try GeneratedSwiftRecord.makeMachine()
+        let machine = try GeneratedSwiftRecord(configuredWith: .init())
         #expect(try machine.violatedInvariants(checking: [.DictionaryKeyIdentity], atLevel: 1).isEmpty)
     }
 

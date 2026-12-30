@@ -23,7 +23,7 @@ struct CrossFileMachineConformanceTests {
         @main struct Client {
             static func main() {
                 let _: Button.Type = accept(Button.self)
-                let _: Panel.Interleaving.Type = accept(Panel.self)
+                let _: _CheckedSubject<Panel>.Type = accept(Panel.self)
             }
         }
         """

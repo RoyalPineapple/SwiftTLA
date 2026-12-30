@@ -24,7 +24,7 @@ struct OrderedObligationsTests {
     private func checkIndex(_ leftOK: Bool, _ rightOK: Bool, forward: Int?, reverse: Int?) throws {
         // Public #check only reports an id for indexed declarations. Inspect the same authored
         // machine's native analysis for the zero-based ordered-conjunction positions.
-        let machine = try OrderedObligations.makeMachine(configuration: .init(leftOK: leftOK, rightOK: rightOK))
+        let machine = try OrderedObligations(configuredWith: .init(leftOK: leftOK, rightOK: rightOK))
         let report = try machine.checkReport(properties: [.forward, .reverse], checkDeadlock: false, maximumStates: 4)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Incomplete traversal: \(report)")

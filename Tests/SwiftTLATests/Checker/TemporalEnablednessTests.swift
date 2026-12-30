@@ -5,7 +5,7 @@ import Testing
 struct TemporalEnablednessTests {
     @Test("Temporal guards skip unused enabledness reads")
     func respectsGuardEvaluation() throws {
-        let machine = try GuardedEnabledness.makeMachine()
+        let machine = try GuardedEnabledness(configuredWith: .init())
         let properties = try machine.temporalProperties()
         for property: GuardedEnabledness.Property in [.stutter, .guarded, .alternative, .transitive] {
             guard case .always(let predicate) = try #require(properties[property]) else {

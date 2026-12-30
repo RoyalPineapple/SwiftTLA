@@ -26,7 +26,7 @@ struct BoundedBTreeCorpusReadFailureTests {
     @Test("Every reachable GetValue state carries a key request")
     func reachableRequests() throws {
         let configuration = BoundedBTree.Configuration(maxKey: 1, maxNode: 2, capacity: 2, values: [.x])
-        let report = try BoundedBTree.makeMachine(configuration: configuration).checkReport(
+        let report = try BoundedBTree(configuredWith: configuration).checkReport(
             properties: [], checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Exploration did not finish: \(report)")
@@ -42,7 +42,7 @@ struct BoundedBTreeCorpusReadFailureTests {
     /// The initial machine moved to `get_value` with `arguments` as the request.
     private func machineAtGetValue(request arguments: BoundedBTree.Argument) throws -> BoundedBTree {
         let config = BoundedBTree.Configuration(maxKey: 1, maxNode: 1, capacity: 1, values: [.x])
-        let initial = try BoundedBTree.makeMachine(configuration: config)
+        let initial = try BoundedBTree(configuredWith: config)
         return BoundedBTree(maxKey: initial.maxKey, maxNode: initial.maxNode, capacity: initial.capacity, values: initial.values,
             isLeaf: initial.isLeaf, keysOf: initial.keysOf,
             childOf: initial.childOf, lastOf: initial.lastOf, valOf: initial.valOf,

@@ -6,7 +6,7 @@ struct OwnedCallerHallTests {
     /// The gate test exports this same source and compares its labelled graph
     /// with the held oracle. Exercise every remove and stale return natively.
     @Test func aReopenedCallerCannotReceiveItsOldAnswer() throws {
-        let starts = try OwnedCallerHall.Interleaving.initialMachines(copies: ["callers": 2])
+        let starts = try _CheckedSubject<OwnedCallerHall>.initialMachines(copies: ["callers": 2])
         let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 123)
         let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/ComposedGraphs/OwnedCallerHall.graph")
         let rows = Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))

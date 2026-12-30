@@ -4,7 +4,7 @@ import Testing
 /// A manual specification with no declaration of network ownership. Before
 /// the cut, this started a second implementation by enumerating the boxes.
 private protocol ManualRoot: SystemSpecification where Configuration == EmptyModelConfiguration,
-    Action == LampShelf.Interleaving.Action, Property == LampShelf.Interleaving.Property, Output == Never,
+    Action == _CheckedSubject<LampShelf>.Action, Property == _CheckedSubject<LampShelf>.Property, Output == Never,
     SystemEffects == NoWiredEffects, OwnAction == Never {}
 
 private extension ManualRoot {
@@ -16,7 +16,7 @@ private extension ManualRoot {
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "MissingOwnedStart" }
     static var members: [SystemMember<Self>] {
-        [SystemMember(LampShelf.Interleaving.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]
+        [SystemMember(_CheckedSubject<LampShelf>.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
     static var _links: [SystemLink] { [] }
     static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
@@ -55,7 +55,7 @@ private enum DeclaredNetwork: ManualRoot {
     static func _networkRoots(_ parts: SystemModels) throws -> [Model] { [LampRoom()] }
     static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
     static func store(_ model: Model, into models: SystemModels) throws -> [SystemMemberState] {
-        [try models.stored(0, as: LampShelf.Interleaving.self, model.shelf)]
+        [try models.stored(0, as: _CheckedSubject<LampShelf>.self, model.shelf)]
     }
 }
 private enum BadInitializer: ManualRoot {
@@ -86,22 +86,22 @@ struct OwnedStartBoundaryTests {
     @Test func declaredNetworkSkipsTypedStart() throws {
         let start = try #require(try SystemSnapshot<DeclaredNetwork>.initialMachines().first)
         #expect(start.snapshot.owned == nil)
-        let shelf = try #require(start.snapshot.members.first?.base as? LampShelf.Interleaving)
+        let shelf = try #require(start.snapshot.members.first?.base as? _CheckedSubject<LampShelf>)
         #expect(try !shelf._liveState.lamp.on)
-        let direct = try #require(try LampRoom.Interleaving.initialMachines().first)
+        let direct = try #require(try _CheckedSubject<LampRoom>.initialMachines().first)
         #expect(start.owner == direct.owner)
         #expect(direct.owned != nil)
     }
 
     @Test func generatedLayouts() throws {
-        let nested = try #require(try LampRoom.Interleaving.initialMachines().first)
-        let copies = try #require(try WO_OC_NNN.Interleaving.initialMachines(copies: ["p.ms": 0]).first)
+        let nested = try #require(try _CheckedSubject<LampRoom>.initialMachines().first)
+        let copies = try #require(try _CheckedSubject<WO_OC_NNN>.initialMachines(copies: ["p.ms": 0]).first)
         #expect(nested.snapshot.owned != nil)
         #expect(copies.snapshot.owned != nil)
 
-        let network = try #require(try T_L1_NNN.Interleaving.initialMachines().first)
-        let shell = try #require(try WO_L1_NNN.Interleaving.initialMachines().first)
-        let family = try #require(try WO_LC_NNN.Interleaving.initialMachines(copies: ["p.ms": 0]).first)
+        let network = try #require(try _CheckedSubject<T_L1_NNN>.initialMachines().first)
+        let shell = try #require(try _CheckedSubject<WO_L1_NNN>.initialMachines().first)
+        let family = try #require(try _CheckedSubject<WO_LC_NNN>.initialMachines(copies: ["p.ms": 0]).first)
         #expect(network.snapshot.owned == nil)
         #expect(shell.snapshot.owned == nil)
         #expect(family.snapshot.owned == nil)

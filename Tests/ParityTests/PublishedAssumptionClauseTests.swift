@@ -24,13 +24,13 @@ struct PublishedAssumptionClauseTests {
             #expect(lines.contains("ASSUME \(name)"))
             #expect(lines.contains("\(name) == \(predicate)"))
         }
-        let start = try TokenRingModel.makeMachine(
-            .init(nodeCount: 6, counterModulus: 6, counters: TotalMap(keys: 0..<6, repeating: 0)),
-            configuration: .init(nodeCount: 6, counterModulus: 6))
+        let start = try TokenRingModel(
+            validating: .init(nodeCount: 6, counterModulus: 6, counters: TotalMap(keys: 0..<6, repeating: 0)),
+            configuredWith: .init(nodeCount: 6, counterModulus: 6))
         #expect(try start.assumptionsHold())
         // M = 1 gives exactly one starting assignment to the counters for either node count.
         for (nodes, legal) in [(2, true), (3, false)] {
-            let machine = try TokenRingModel.makeMachine(configuration: .init(nodeCount: nodes, counterModulus: 1))
+            let machine = try TokenRingModel(configuredWith: .init(nodeCount: nodes, counterModulus: 1))
             #expect(try machine.assumptionsHold() == legal)
         }
     }
@@ -40,11 +40,11 @@ struct PublishedAssumptionClauseTests {
         let rendered = try renderCorpusValidation(PaxosCommitChecks.published.request).tlaBundle
         let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
         #expect(assumptions == ["ASSUME quorumsUseAcceptors", "ASSUME quorumsIntersect"])
-        let machine = try PaxosCommitModel.makeMachine(
-            configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
+        let machine = try PaxosCommitModel(
+            configuredWith: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
         #expect(try machine.assumptionsHold())
         // The published assumption excludes disjoint quorums.
-        let disjoint = try PaxosCommitModel.makeMachine(configuration: .init(quorums: [[.a1], [.a2]]))
+        let disjoint = try PaxosCommitModel(configuredWith: .init(quorums: [[.a1], [.a2]]))
         #expect(try !disjoint.assumptionsHold())
     }
 }

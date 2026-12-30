@@ -11,7 +11,7 @@ struct AuthoredInvariantWitnessTests {
     @Test("An invariant witness identifies its declaration and the failing sibling arm with its argument")
     func locatesFailedInvariantAndReachedArm() throws {
         typealias Machine = InvariantSourceModel
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         var safe = initial
         try safe.step(.choose(selection: 1))
         #expect(safe.result == 1)

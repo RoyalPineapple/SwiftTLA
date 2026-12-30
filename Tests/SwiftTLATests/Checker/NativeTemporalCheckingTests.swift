@@ -5,7 +5,7 @@ import Testing
 struct NativeTemporalCheckingTests {
     @Test("Native temporal counterexamples retain replayable typed states and actions")
     func counterexampleRetainsTypedTransitions() throws {
-        let machine = try UnreachableCounter.makeMachine()
+        let machine = try UnreachableCounter(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         let results = graph.temporalResults
         let result = try #require(results[.ReachesTwo])

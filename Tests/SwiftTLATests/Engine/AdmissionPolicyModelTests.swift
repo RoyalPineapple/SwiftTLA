@@ -78,7 +78,7 @@ struct AdmissionPolicyModelTests {
         let config = AdmissionPolicy.Configuration(usesView: true, actionPermitted: true, stateAdmitted: true,
             knownIdentity: true, redirected: true, failed: true, reached: true, stopOnViolation: true,
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
-        var model = try AdmissionPolicy.makeMachine(configuration: config)
+        var model = try AdmissionPolicy(configuredWith: config)
         try model.step(.decide)
         let finding = model.replacing(finding: .reachability)
         #expect(try finding.violatedInvariants(checking: [.violationPrecedesReachability], atLevel: 1) == [.violationPrecedesReachability])

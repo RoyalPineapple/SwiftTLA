@@ -29,9 +29,9 @@ struct ConstraintBoundaryEvaluationTests {
 
     @Test("The check cannot report a failure beyond its boundary or from a skipped branch")
     func unobservedDivisionDoesNotFail() throws {
-        let beforeBoundary = try DivisionAdmission.makeMachine(configuration: .init(
+        let beforeBoundary = try DivisionAdmission(configuredWith: .init(
             stateLimit: 2, limitActions: false, guardDivision: false))
-        let shortCircuited = try DivisionAdmission.makeMachine(configuration: .init(
+        let shortCircuited = try DivisionAdmission(configuredWith: .init(
             stateLimit: 4, limitActions: false, guardDivision: true))
         for (start, maximum) in [(beforeBoundary, 1), (shortCircuited, 3)] {
             let report = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 20)

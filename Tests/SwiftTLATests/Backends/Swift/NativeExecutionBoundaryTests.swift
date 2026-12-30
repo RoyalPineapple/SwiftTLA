@@ -16,16 +16,16 @@ import UpstreamParity
         #expect(Set(initial.map { [$0.left, $0.right] }) == [[1, 3], [1, 4], [2, 3], [2, 4]])
         for lhs in 1...2 {
             for rhs in 3...4 {
-                let machine = try CartesianInitialSelection.makeMachine(.init(left: lhs, right: rhs))
+                let machine = try CartesianInitialSelection(validating: .init(left: lhs, right: rhs))
                 #expect(machine.left == lhs)
                 #expect(machine.right == rhs)
             }
         }
         // With no selection, the machine starts from one of the initial states.
         let starts = Set(try CartesianInitialSelection.initialMachines().map(\.snapshot))
-        #expect(starts.contains(try CartesianInitialSelection.makeMachine().snapshot))
+        #expect(starts.contains(try CartesianInitialSelection(configuredWith: .init()).snapshot))
         do {
-            _ = try CartesianInitialSelection.makeMachine(.init(left: 9, right: 3))
+            _ = try CartesianInitialSelection(validating: .init(left: 9, right: 3))
             Issue.record("A selection outside the formal initial domain must fail")
         } catch GeneratedMachineError.invalidInitialState {}
 
@@ -34,12 +34,12 @@ import UpstreamParity
         let original = try #require(records.first)
         let state = GeneratedSwiftRecord(packet: original.packet, previousCount: original.previousCount,
             history: original.history, archive: original.archive, lookup: original.lookup, localPacket: original.localPacket)
-        #expect(try GeneratedSwiftRecord.makeMachine(state).snapshot == original.snapshot)
+        #expect(try GeneratedSwiftRecord(validating: state).snapshot == original.snapshot)
         let reordered = GeneratedSwiftRecord(packet: state.packet, previousCount: state.previousCount,
             history: state.history, archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: state.lookup,
             localPacket: state.localPacket)
         #expect(reordered == state)
-        #expect(try GeneratedSwiftRecord.makeMachine(reordered).snapshot == original.snapshot)
+        #expect(try GeneratedSwiftRecord(validating: reordered).snapshot == original.snapshot)
         let wrongPacket = GeneratedSwiftRecord(packet: .init(count: 9, ready: false),
             previousCount: state.previousCount, history: state.history, archive: state.archive, lookup: state.lookup,
             localPacket: state.localPacket)
@@ -54,7 +54,7 @@ import UpstreamParity
         for requested in [wrongPacket, wrongHistory, wrongArchive] {
             #expect(requested != state)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try GeneratedSwiftRecord.makeMachine(requested)
+                try GeneratedSwiftRecord(validating: requested)
             }
         }
     }
@@ -63,18 +63,18 @@ import UpstreamParity
     func emptyInitialDomain() throws {
         #expect(try EmptyInitialSelection.initialMachines().isEmpty)
         do {
-            _ = try EmptyInitialSelection.makeMachine()
+            _ = try EmptyInitialSelection(configuredWith: .init())
             Issue.record("Empty initial domains cannot construct a machine")
         } catch GeneratedMachineError.noInitialState {}
         do {
-            _ = try EmptyInitialSelection.makeMachine(.init(count: 1))
+            _ = try EmptyInitialSelection(validating: .init(count: 1))
             Issue.record("Explicit selection cannot create a missing initial state")
         } catch GeneratedMachineError.invalidInitialState {}
     }
 
     @Test("duplicate paths coalesce while distinct hidden control states remain ambiguous")
     func successorIdentity() throws {
-        var duplicate = try DuplicateExecutionPaths.makeMachine()
+        var duplicate = try DuplicateExecutionPaths(configuredWith: .init())
         #expect(try duplicate.enabledActions() == [.advance])
         #expect(try duplicate.successors(for: .advance).count == 1)
         var physical: [DuplicateExecutionPaths] = []
@@ -95,7 +95,7 @@ import UpstreamParity
         #expect(duplicate.snapshot == selected.machine.snapshot)
         #expect(duplicate.count == 1)
 
-        var machine = try HiddenControlAlternatives.makeMachine()
+        var machine = try HiddenControlAlternatives(configuredWith: .init())
         let before = machine
         let successors = try machine.successors()
         #expect(successors.count == 2)
@@ -113,7 +113,7 @@ import UpstreamParity
 
     @Test("nested choices after an ordered write retain every generated successor")
     func nestedChoiceSuccessors() throws {
-        let initial = try NestedChoiceExecution.makeMachine()
+        let initial = try NestedChoiceExecution(configuredWith: .init())
         let successors = try initial.successors(for: .choose)
         #expect(successors.count == 3)
         #expect(successors.allSatisfy { $0.x == 1 })
@@ -131,7 +131,7 @@ import UpstreamParity
         #expect(try turn.definition("Spec").contains("WF_vars(advance)"))
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let machine = try CheckedExecutionOverflow.makeMachine()
+        let machine = try CheckedExecutionOverflow(configuredWith: .init())
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
         let initial = try machine.formalProjection(of: machine.snapshot)
         let control = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -150,7 +150,7 @@ import UpstreamParity
     func subtractionPreservesGeneratedOutcomes() throws {
         let initial = try CheckedSubtractionOverflow.initialMachines()
         #expect(Set(initial.map(\.count)) == [3, Int.max])
-        var successful = try CheckedSubtractionOverflow.makeMachine(.init(count: 3))
+        var successful = try CheckedSubtractionOverflow(validating: .init(count: 3))
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == 4)
@@ -167,7 +167,7 @@ import UpstreamParity
     // so this test checks the lowering, a successful step and the export's overflow check, not a native failure.
     @Test("generated multiplication preserves complete transitions and exports its overflow check")
     func multiplicationPreservesGeneratedOutcomes() throws {
-        var successful = try CheckedMultiplicationOverflow.makeMachine(.init(count: 3))
+        var successful = try CheckedMultiplicationOverflow(validating: .init(count: 3))
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == 6)
@@ -181,7 +181,7 @@ import UpstreamParity
     @Test("nested negation preserves complete state and exports its ordered overflow checks")
     func negationPreservesGeneratedOutcomes() throws {
         #expect(Int.min == -Int.max - 1)
-        var successful = try CheckedNestedNegation.makeMachine(.init(count: 3))
+        var successful = try CheckedNestedNegation(validating: .init(count: 3))
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == -2)
@@ -216,14 +216,14 @@ import UpstreamParity
 
     @Test("generated Swift retains valid Int results beyond TLC's integer range")
     func arithmeticAboveTLCIntegerRange() throws {
-        var machine = try CheckedExecutionBeyondTLCIntegerRange.makeMachine()
+        var machine = try CheckedExecutionBeyondTLCIntegerRange(configuredWith: .init())
         try machine.step(.advance)
         #expect(machine.count == 2_147_483_648)
     }
 
     @Test("evidence callback errors do not become model evaluation failures")
     func callbackErrorIsNotModelFailure() throws {
-        let machine = try DuplicateExecutionPaths.makeMachine()
+        let machine = try DuplicateExecutionPaths(configuredWith: .init())
         let callbackError = NativeMachineEvaluationError.integerOverflow(.addition, operands: [1, 2])
         var modelFailureEvents = 0
         #expect(throws: callbackError) {
@@ -238,7 +238,7 @@ import UpstreamParity
 
     @Test("invariant violations remain executable and observable")
     func invariantsAreObservations() throws {
-        var machine = try ReachableInvariantFailure.makeMachine()
+        var machine = try ReachableInvariantFailure(configuredWith: .init())
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.step(.advance)
         #expect(machine.count == 1)
@@ -310,7 +310,7 @@ extension NativeExecutionBoundaryTests {
     @Test("an addition past Int.max stops the process when the machine takes the step")
     func additionOverflowStopsOnSend() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedExecutionOverflow.makeMachine()
+            var machine = try CheckedExecutionOverflow(configuredWith: .init())
             guard machine.count == .max else { return }
             try atTrap { try machine.step(.advance) }
         })
@@ -319,7 +319,7 @@ extension NativeExecutionBoundaryTests {
     @Test("an addition past Int.max stops the process when a check explores the step")
     func additionOverflowStopsDuringChecking() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try CheckedExecutionOverflow.makeMachine()
+            let machine = try CheckedExecutionOverflow(configuredWith: .init())
             guard machine.count == .max else { return }
             try atTrap {
                 try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
@@ -331,12 +331,12 @@ extension NativeExecutionBoundaryTests {
     @Test("a subtraction past either Int bound stops the process")
     func subtractionOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedSubtractionOverflow.makeMachine(.init(count: Int.max))
+            var machine = try CheckedSubtractionOverflow(validating: .init(count: Int.max))
             guard machine.count == .max else { return }
             try atTrap { try machine.step(.advance) }
         })
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedSubtractionUnderflow.makeMachine()
+            var machine = try CheckedSubtractionUnderflow(configuredWith: .init())
             guard machine.count == -Int.max else { return }
             try atTrap { try machine.step(.advance) }
         })
@@ -345,7 +345,7 @@ extension NativeExecutionBoundaryTests {
     @Test("negating Int.min stops the process")
     func negationOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try CheckedNestedNegation.makeMachine(.init(count: -Int.max))
+            var machine = try CheckedNestedNegation(validating: .init(count: -Int.max))
             guard machine.count == -Int.max else { return }
             try atTrap { try machine.step(.advance) }
         })

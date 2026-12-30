@@ -5,7 +5,7 @@ import UpstreamParity
 struct CheckReportTests {
     @Test("An exhausted search without requirements makes no claim")
     func emptySelection() throws {
-        let report = try SearchAgreementDiamond.makeMachine()
+        let report = try SearchAgreementDiamond(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 10)
         guard case .exhausted = report.outcome else {
             Issue.record("\(report)")
@@ -108,7 +108,7 @@ struct CheckReportTests {
     func goalIntent() throws {
         typealias Machine = ReachabilityCounter
         let configuration = ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
-        let standard = try Machine.makeMachine(configuration: configuration)
+        let standard = try Machine(configuredWith: configuration)
             .checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
         let required = CheckRequest<Machine>("required", configuration: configuration,
             checking: [.Target], deadlock: nil)
@@ -165,7 +165,7 @@ struct CheckReportTests {
         }
         #expect(path.map(\.action) == [nil, .stepToOne])
         #expect(path.map(\.state.value) == [0, 1])
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         try machine.step(.stepToOne)
         #expect(machine.snapshot == path.last?.state)
 
@@ -184,7 +184,7 @@ struct CheckReportTests {
     func interruptedGoalDiscoveryPath() throws {
         typealias Machine = ReachabilityCounter
         let configuration = ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         let report = try machine.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 2)
         guard case .incomplete = report.outcome, case .reached(let path, nil)? = report.goals[.Target] else {
             Issue.record("Expected an observed match before the final candidate could be admitted")
@@ -225,7 +225,7 @@ struct CheckReportTests {
     @Test("A refinement failure can coexist with an exhausted search")
     func refinementRequirement() throws {
         typealias Machine = RefinementScenarioCounter
-        let report = try Machine.makeMachine(configuration: .init(stride: 2))
+        let report = try Machine(configuredWith: .init(stride: 2))
             .checkReport(properties: [.UnitSteps], checkDeadlock: false, maximumStates: 10)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")

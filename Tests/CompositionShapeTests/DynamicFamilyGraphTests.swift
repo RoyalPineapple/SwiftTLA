@@ -4,7 +4,7 @@ import Testing
 
 struct DynamicFamilyGraphTests {
     private typealias Worker = DynamicFamilyWorker
-    private typealias Root = DynamicFamilyDesk.Interleaving
+    private typealias Root = _CheckedSubject<DynamicFamilyDesk>
 
     // A worker's entry records its ordered Boolean history and its resume flag.
     // Check both counters before projecting: omitting one changes enabledness.
@@ -62,7 +62,7 @@ struct DynamicFamilyGraphTests {
     }
 
     @Test func sameTurnEditSurvivesBirthAndReusingAnIDStartsFresh() throws {
-        let starts = try DynamicFamilyLifetime.Interleaving.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<DynamicFamilyLifetime>.initialMachines(copies: ["workers": 1])
         var desk = try #require(starts.first)
         let id = MemberID<Worker>(number: 1)
         for first in [false, true] {
@@ -79,7 +79,7 @@ struct DynamicFamilyGraphTests {
     }
 
     @Test func insertingACopyWithAnEmptyDomainCreatesNoBinding() throws {
-        let starts = try DynamicEmptyDesk.Interleaving.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<DynamicEmptyDesk>.initialMachines(copies: ["workers": 1])
         var desk = try #require(starts.first)
         let id = MemberID<DynamicEmptyWorker>(number: 1)
         _ = try desk.send(.hire(id: id))

@@ -116,8 +116,8 @@ extension ConditionalScalarStepTests {
     @Test("a scan whose condition overflows stops the process")
     func overflowingConditionStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ConditionalScalarScan.makeMachine(
-                .init(input: [2], cursor: 0, total: Int.max, bound: 1, parked: 0), configuration: .init(input: [2]))
+            var machine = try ConditionalScalarScan(
+                validating: .init(input: [2], cursor: 0, total: Int.max, bound: 1, parked: 0), configuredWith: .init(input: [2]))
             guard machine.total == .max, machine.cursor == 0 else { return }
             try atTrap { try machine.step(.scan) }
         })
@@ -126,8 +126,8 @@ extension ConditionalScalarStepTests {
     @Test("a scan that reads past the end of the input stops the process")
     func readPastInputStops() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ConditionalScalarScan.makeMachine(
-                .init(input: [], cursor: 0, total: 0, bound: 1, parked: 0), configuration: .init(input: []))
+            var machine = try ConditionalScalarScan(
+                validating: .init(input: [], cursor: 0, total: 0, bound: 1, parked: 0), configuredWith: .init(input: []))
             guard machine.cursor < machine.bound else { return }
             try atTrap { try machine.step(.scan) }
         })

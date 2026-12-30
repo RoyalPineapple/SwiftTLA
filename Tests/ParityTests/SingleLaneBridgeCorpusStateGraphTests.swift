@@ -10,7 +10,7 @@ struct SingleLaneBridgeCorpusStateGraphTests {
     @Test("cars one position from the bridge start in the waiting queue")
     func adjacentLanes() throws {
         let run = SingleLaneBridgeChecks.adjacentLanes.request
-        let machine = try SingleLaneBridgeModel.makeMachine(configuration: run.configuration)
+        let machine = try SingleLaneBridgeModel(configuredWith: run.configuration)
         #expect(machine.waiting == [.leftOne, .rightOne])
         #expect(try machine.isEnabled(.enterBridge))
     }

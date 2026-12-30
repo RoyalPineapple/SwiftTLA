@@ -184,7 +184,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func onePhysicalFIFO(_ capacity: Int) throws {
-        let manual = try compare(SharedClients.Interleaving.self, configuration: .init(capacity: capacity),
+        let manual = try compare(_CheckedSubject<SharedClients>.self, configuration: .init(capacity: capacity),
             shared: true, capacity: capacity, completion: .completed, labels: [
                 ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_desk(._inside_self(.deliver))): 3, ._inside_self(.accept): 5
             ]) { machine in
@@ -193,10 +193,10 @@ struct LoweringTests {
             }
         let linked: [Row: [Int: Row]]
         if capacity == 1 {
-            linked = try linkedRows(OneOutlet1.Interleaving.self, capacity: capacity, shared: true,
+            linked = try linkedRows(_CheckedSubject<OneOutlet1>.self, capacity: capacity, shared: true,
                 first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
         } else {
-            linked = try linkedRows(OneOutlet2.Interleaving.self, capacity: capacity, shared: true,
+            linked = try linkedRows(_CheckedSubject<OneOutlet2>.self, capacity: capacity, shared: true,
                 first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
         }
         #expect(linked == manual)
@@ -204,7 +204,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func twoIndependentFIFOs(_ capacity: Int) throws {
-        let manual = try compare(SeparateClients.Interleaving.self, configuration: .init(capacity: capacity),
+        let manual = try compare(_CheckedSubject<SeparateClients>.self, configuration: .init(capacity: capacity),
             shared: false, capacity: capacity, completion: .completed, labels: [
                 ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_left(._inside_self(.deliver))): 3,
                 ._inside_system(._inside_right(._inside_self(.deliver))): 4, ._inside_self(.acceptLeft): 5, ._inside_self(.acceptRight): 6
@@ -215,10 +215,10 @@ struct LoweringTests {
             }
         let linked: [Row: [Int: Row]]
         if capacity == 1 {
-            linked = try linkedRows(TwoOutlets1.Interleaving.self, capacity: capacity, shared: false,
+            linked = try linkedRows(_CheckedSubject<TwoOutlets1>.self, capacity: capacity, shared: false,
                 first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
         } else {
-            linked = try linkedRows(TwoOutlets2.Interleaving.self, capacity: capacity, shared: false,
+            linked = try linkedRows(_CheckedSubject<TwoOutlets2>.self, capacity: capacity, shared: false,
                 first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
         }
         #expect(linked == manual)
@@ -226,7 +226,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func externalSharedRequests(_ capacity: Int) throws {
-        try compare(SharedDesk.Interleaving.self, configuration: .init(capacity: capacity),
+        try compare(_CheckedSubject<SharedDesk>.self, configuration: .init(capacity: capacity),
             shared: true, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_desk(._inside_self(.deliver)): 3, .accept: 5
             ]) { machine in
@@ -237,7 +237,7 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func externalSeparateRequests(_ capacity: Int) throws {
-        try compare(SeparateDesks.Interleaving.self, configuration: .init(capacity: capacity),
+        try compare(_CheckedSubject<SeparateDesks>.self, configuration: .init(capacity: capacity),
             shared: false, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_left(._inside_self(.deliver)): 3,
                 ._inside_right(._inside_self(.deliver)): 4, .acceptLeft: 5, .acceptRight: 6
@@ -294,9 +294,9 @@ struct LoweringTests {
             #expect(report.states == states)
             #expect(report.edges == moves)
         }
-        let shared = CheckRequest<SharedClients.Interleaving>("SharedClients",
+        let shared = CheckRequest<_CheckedSubject<SharedClients>>("SharedClients",
             configuration: .init(capacity: capacity), checking: [.completed], deadlock: nil)
-        let separate = CheckRequest<SeparateClients.Interleaving>("SeparateClients",
+        let separate = CheckRequest<_CheckedSubject<SeparateClients>>("SeparateClients",
             configuration: .init(capacity: capacity), checking: [.completed], deadlock: nil)
         try compareOwned(shared, id: "shared-clients", states: capacity == 1 ? 15 : 17, moves: capacity == 1 ? 16 : 20)
         try compareOwned(separate, id: "separate-clients", states: 16, moves: 24)
@@ -394,30 +394,30 @@ struct LoweringTests {
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedStartGraphs() throws {
         // Each choice pair stays in the receiver through all seven physical turns.
-        try match(SharedStartPair.Interleaving.self, name: "SharedStartPair", states: 4 * 8, moves: 4 * 7,
+        try match(_CheckedSubject<SharedStartPair>.self, name: "SharedStartPair", states: 4 * 8, moves: 4 * 7,
                   file: "SystemInitialProductFixtures")
-        try match(IndependentStartPairs.Interleaving.self, name: "IndependentStartPairs", states: 16 * 8, moves: 16 * 7,
+        try match(_CheckedSubject<IndependentStartPairs>.self, name: "IndependentStartPairs", states: 16 * 8, moves: 16 * 7,
                   file: "SystemInitialProductFixtures")
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
-        try match(DomainRestrictedCaller.Interleaving.self, name: "DomainRestrictedCaller", states: 5, moves: 4,
+        try match(_CheckedSubject<DomainRestrictedCaller>.self, name: "DomainRestrictedCaller", states: 5, moves: 4,
                   file: "LinkedDeliveryDomainFixtures")
-        try match(InterleavedDeliveries.Interleaving.self, name: "InterleavedDeliveries", states: 6, moves: 5,
+        try match(_CheckedSubject<InterleavedDeliveries>.self, name: "InterleavedDeliveries", states: 6, moves: 5,
                   file: "BoundRouteAdmissionFixtures", processes: false)
-        try match(FilteredRoomBell.Interleaving.self, name: "FilteredRoomBell", states: 8, moves: 8,
+        try match(_CheckedSubject<FilteredRoomBell>.self, name: "FilteredRoomBell", states: 8, moves: 8,
                   file: "BoundRouteAdmissionFixtures", processes: false)
-        try match(UnfilteredRoomBell.Interleaving.self, name: "UnfilteredRoomBell", states: 8, moves: 8,
+        try match(_CheckedSubject<UnfilteredRoomBell>.self, name: "UnfilteredRoomBell", states: 8, moves: 8,
                   file: "BoundRouteAdmissionFixtures", processes: false)
-        try match(SelectOne.Interleaving.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
-        try match(SelectBoth.Interleaving.self, name: "SelectBoth", states: 11, moves: 12, file: "PublicationRoomFixtures")
-        try match(FilteredBatch.Interleaving.self, name: "FilteredBatch", states: 41, moves: 60, file: "PublicationRoomFixtures")
-        try match(OneOutlet1.Interleaving.self, name: "OneOutlet1", states: 15, moves: 16)
-        try match(OneOutlet2.Interleaving.self, name: "OneOutlet2", states: 17, moves: 20)
-        try match(TwoOutlets1.Interleaving.self, name: "TwoOutlets1", states: 16, moves: 24)
-        try match(TwoOutlets2.Interleaving.self, name: "TwoOutlets2", states: 16, moves: 24)
-        try match(SingleCounters.Interleaving.self, name: "SingleCounters", states: 27, moves: 36, file: "DirectedCallsFixtures")
-        try match(NarrowCounters.Interleaving.self, name: "NarrowCounters", states: 29, moves: 40, file: "DirectedCallsFixtures")
+        try match(_CheckedSubject<SelectOne>.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
+        try match(_CheckedSubject<SelectBoth>.self, name: "SelectBoth", states: 11, moves: 12, file: "PublicationRoomFixtures")
+        try match(_CheckedSubject<FilteredBatch>.self, name: "FilteredBatch", states: 41, moves: 60, file: "PublicationRoomFixtures")
+        try match(_CheckedSubject<OneOutlet1>.self, name: "OneOutlet1", states: 15, moves: 16)
+        try match(_CheckedSubject<OneOutlet2>.self, name: "OneOutlet2", states: 17, moves: 20)
+        try match(_CheckedSubject<TwoOutlets1>.self, name: "TwoOutlets1", states: 16, moves: 24)
+        try match(_CheckedSubject<TwoOutlets2>.self, name: "TwoOutlets2", states: 16, moves: 24)
+        try match(_CheckedSubject<SingleCounters>.self, name: "SingleCounters", states: 27, moves: 36, file: "DirectedCallsFixtures")
+        try match(_CheckedSubject<NarrowCounters>.self, name: "NarrowCounters", states: 29, moves: 40, file: "DirectedCallsFixtures")
     }
 }

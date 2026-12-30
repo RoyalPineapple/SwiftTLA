@@ -8,7 +8,7 @@ struct LinkedKeywordTests {
         let action: Machine.Action = .`switch`(amount: 2, by: 4)
         #expect(LinkedKeywordService._LinkedRequest_switch(2, by: 4) == action)
         #expect(LinkedKeywordService._LinkedOperation_switch == "RecordSample")
-        let machine = try Machine.makeMachine()
+        let machine = try Machine(configuredWith: .init())
         let formal = try machine.formalCall(for: action)
         #expect(formal.name == "RecordSample")
         #expect(formal.arguments == [.int(2), .int(4)])
@@ -22,15 +22,15 @@ struct LinkedKeywordTests {
         #expect(machine.consumed == 0)
     }
 
-    private func advance(_ machine: LinkedKeywordCaller.Interleaving) throws -> LinkedKeywordCaller.Interleaving {
+    private func advance(_ machine: _CheckedSubject<LinkedKeywordCaller>) throws -> _CheckedSubject<LinkedKeywordCaller> {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         return try #require(steps.first).successor
     }
 
     @Test func escapedServiceMethodReturnsThroughTheDirectCaller() throws {
-        typealias Machine = LinkedKeywordCaller.Interleaving
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<LinkedKeywordCaller>
+        let start = try Machine(configuredWith: .init())
         let sent = try advance(start)
         let request = try #require(sent.snapshot.queues.flatMap(\.pending).first)
         let address = try #require(request.address)
@@ -64,8 +64,8 @@ struct LinkedKeywordTests {
     /// The guard costs no turn. An order takes a request, a delivery, its answer and `finish`; the refused second request
     /// takes three more, for eight states in a row.
     @Test func aGuardOnAReplyTakesNoTurnOfItsOwn() throws {
-        typealias Machine = GuardedReplyCaller.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<GuardedReplyCaller>
+        var machine = try Machine(configuredWith: .init())
         var states = 1
         while states < 20, let next = try machine.steps().first(where: { $0.successor.snapshot != machine.snapshot }) {
             machine = next.successor

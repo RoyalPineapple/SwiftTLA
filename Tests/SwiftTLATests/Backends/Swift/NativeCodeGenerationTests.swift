@@ -27,7 +27,7 @@ struct NativeCodeGenerationTests {
         @main struct App {
             static func main() throws {
                 try FileManager.default.removeItem(atPath: #filePath)
-                var machine = try Counter.makeMachine()
+                var machine = try Counter(configuredWith: .init())
                 try machine.step(.tick)
                 print(machine.count)
             }
@@ -632,7 +632,7 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("guard let _decoded0 = _saved._restoringField("
             + "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), "
             + "as: OneOf<Left, Right>.self) else { return nil }"))
-        #expect(generated.contains("return try Self.makeMachine(Self(_swiftTLAFields: (), value: _decoded0))"))
+        #expect(generated.contains("return try Self(validating: Self(_swiftTLAFields: (), value: _decoded0))"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)

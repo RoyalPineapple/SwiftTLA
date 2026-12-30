@@ -59,7 +59,7 @@ struct ModelIdentityTests {
     }
 
     @Test func aLinkedHolderComparesItsOwnFieldsAfterDelivery() throws {
-        var network = try T_L1_NNN.Interleaving.makeMachine()
+        var network = try _CheckedSubject<T_L1_NNN>(configuredWith: .init())
         let input = try #require(network.wires.first { $0.carried != nil })
         let output = try #require(network.wires.first { $0.carried == nil })
         try network.step(.ring)
@@ -97,7 +97,7 @@ struct ModelIdentityTests {
         var changed = original
         try changed.step(.flip)
         #expect(distinct([original, changed]) == 2)
-        let start = try LampRoom.Interleaving.makeMachine()
+        let start = try _CheckedSubject<LampRoom>(configuredWith: .init())
         let after = try start._systemStored(changed)
         let same = try after._systemStored(LampRoom())
         #expect(Set([start.snapshot, after.snapshot, same.snapshot]).count == 2)

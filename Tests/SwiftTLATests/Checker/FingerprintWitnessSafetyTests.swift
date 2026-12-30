@@ -5,7 +5,7 @@ import Testing
 struct FingerprintWitnessSafetyTests {
     @Test("A fingerprint redirect is a table edge but cannot support a concrete finding")
     func collidedSuccessorDoesNotBecomeAConcreteLoop() throws {
-        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel.makeMachine())
+        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel(configuredWith: .init()))
         let fingerprint = try start.checkReport(properties: [.BeforeTerminal, .Terminal, .EventuallyTerminal],
                                                 checkDeadlock: true, maximumStates: 3, stateComparison: .fingerprint64)
         guard case .exhausted(let graph) = fingerprint.outcome else {
@@ -42,7 +42,7 @@ struct FingerprintWitnessSafetyTests {
 
     @Test("A violation at the actual collided arrival retains its real transition")
     func collisionPreservesObservedViolation() throws {
-        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel.makeMachine())
+        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel(configuredWith: .init()))
         let result = try start.checkReport(properties: [.BeforeMiddle], checkDeadlock: false, maximumStates: 3,
                                            stateComparison: .fingerprint64)
         guard case .counterexample(let violation) = result.outcome else {

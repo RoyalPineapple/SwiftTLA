@@ -10,8 +10,8 @@ struct YoYoCorpusTopologyTests {
         let disconnected: Set<Set<Int>> = [[2], [9]]
         let connected = disconnected.union([[2, 9]])
         for (edges, expected) in [(disconnected, false), (connected, true)] {
-            let pruning = try YoYoPruningModel.makeMachine(configuration: .init(nodes: [2, 9], edges: edges))
-            let unpruned = try YoYoNoPruningModel.makeMachine(configuration: .init(nodes: [2, 9], edges: edges))
+            let pruning = try YoYoPruningModel(configuredWith: .init(nodes: [2, 9], edges: edges))
+            let unpruned = try YoYoNoPruningModel(configuredWith: .init(nodes: [2, 9], edges: edges))
             #expect(try pruning.assumptionsHold() == expected)
             #expect(try unpruned.assumptionsHold() == expected)
         }

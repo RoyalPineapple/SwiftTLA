@@ -10,7 +10,7 @@ import SwiftTLAGateCore
 struct ProcessTurnContractTests {
     @Test("Pending turns commit separately. Completion advances once and hands the saved value to the next turn.")
     func commitsAndAdvances() throws {
-        var machine = try PendingScan.makeMachine()
+        var machine = try PendingScan(configuredWith: .init())
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         for (count, value) in [(1, 1), (2, 3)] {
@@ -121,7 +121,7 @@ struct ProcessTurnContractTests {
         typealias Model = ProcessTransfer
         let credit = 41
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
-        var machine = try Model.makeMachine(.init(credit: credit))
+        var machine = try Model(validating: .init(credit: credit))
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
             let successors = try machine.successors(for: .prepare)
             try #require(successors.count == 1)
@@ -151,7 +151,7 @@ struct ProcessTurnContractTests {
     @Test("The transfer turn's overflow stops the process")
     func transferOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ProcessTransfer.makeMachine(.init(credit: .max))
+            var machine = try ProcessTransfer(validating: .init(credit: .max))
             try machine.step(.prepare)
             try machine.step(.prepare)
             guard machine.prepared == 2, machine.credit == .max else { return }
@@ -217,7 +217,7 @@ struct ProcessTurnContractTests {
 
     @Test("An interleaved process cannot replace the value returned by another process")
     func interleavedHandoff() throws {
-        var machine = try InterleavedTurns.makeMachine()
+        var machine = try InterleavedTurns(configuredWith: .init())
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         try machine.step(.reserve(process: 1))
@@ -243,7 +243,7 @@ struct ProcessTurnContractTests {
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
         // Member 2 always contributes zero. Member 1 contributes its own reservation number.
         #expect(Set(terminal.keys.map { $0.total }) == [1, 2])
-        var machine = try CheckedSharedSource.makeMachine()
+        var machine = try CheckedSharedSource(configuredWith: .init())
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
         #expect(machine.saved[1] == 2)

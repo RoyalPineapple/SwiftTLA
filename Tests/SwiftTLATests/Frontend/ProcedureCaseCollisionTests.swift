@@ -8,7 +8,7 @@ struct ProcedureCaseCollisionTests {
         typealias Worker = ProcedureCaseCollisionWorker
         typealias Machine = Worker
         typealias Action = Worker.Action
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let actions: [Action] = [.begin, .procedure_Measure_done_2, .finish,
                                  .procedure_Measure_done, .Terminating, .Terminating_3]
         #expect(Set(Action.allCases) == Set(actions))

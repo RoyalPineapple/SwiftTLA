@@ -11,7 +11,7 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
     @Test("TLC checks the exported growing dictionary and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheStatesTheGeneratedMachineFinds() throws {
-        let report = try GrowingDictionary.makeMachine().checkReport(
+        let report = try GrowingDictionary(configuredWith: .init()).checkReport(
             properties: [.CountsKeys, .ValuesAreBits], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("the generated machine did not finish without a finding:\n\(report)")

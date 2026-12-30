@@ -27,7 +27,7 @@ struct GeneratedRecordCheckingTests {
             previousCount: initial.previousCount, history: initial.history,
             archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: initial.lookup,
             localPacket: initial.localPacket)
-        let reordered = try GeneratedSwiftRecord.makeMachine(sameState)
+        let reordered = try GeneratedSwiftRecord(validating: sameState)
         #expect(initial == reordered)
         for changed in [changedHistory, changedArchive] {
             #expect(sameState != changed)

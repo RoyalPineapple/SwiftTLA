@@ -76,7 +76,7 @@ struct ChoiceEnumerationModelTests {
     @Test("claims reject a repeated combination and premature exhaustion")
     func rejectsCorruptedEnumeration() throws {
         let configuration = ChoiceEnumeration.Configuration(offered: [2, 0, 0], first: [2, 0, 0])
-        var machine = try ChoiceEnumeration.makeMachine(configuration: configuration)
+        var machine = try ChoiceEnumeration(configuredWith: configuration)
         let actions: [ChoiceEnumeration.Action] = [.ask, .endRun, .ask, .endRun]
         for action in actions {
             try machine.send(action)
@@ -99,7 +99,7 @@ struct ChoiceEnumerationModelTests {
     @Test("a stale cache entry or dropped valid prefix violates cache ownership")
     func rejectsWrongCachedPrefix() throws {
         let configuration = ChoiceEnumeration.Configuration(offered: [2, 1, 1, 0, 0], first: [2, 4, 5, 0, 0])
-        var machine = try ChoiceEnumeration.makeMachine(configuration: configuration)
+        var machine = try ChoiceEnumeration(configuredWith: configuration)
         try machine.send(.ask)
         try machine.send(.ask)
         try machine.send(.endRun)

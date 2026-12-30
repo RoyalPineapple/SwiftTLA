@@ -8,7 +8,7 @@ import enum SwiftTLAGateCore.Gate
 @testable import SwiftTLA
 
 struct FramedLinkedProcedureTests {
-    private typealias Machine = FramedProcedureOwner.Interleaving
+    private typealias Machine = _CheckedSubject<FramedProcedureOwner>
 
     @Test func aProcedureWithOnlyImplicitTurnsKeepsItsFrame() throws {
         let fixture = testSourceFile("../CheckFixtures/FramedLinkedProcedureFixtures.swift")
@@ -48,7 +48,7 @@ struct FramedLinkedProcedureTests {
     }
 
     @Test func aDeliveredResultResumesItsProcedureBeforeTheCallerFinishes() throws {
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         func advance() throws {
             let steps = try machine.steps()
             try #require(steps.count == 1)

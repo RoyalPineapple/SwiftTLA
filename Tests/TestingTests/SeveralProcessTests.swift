@@ -32,7 +32,7 @@ struct SeveralProcessTests {
 
     @Test("Running the machine takes every process to its end")
     func runFinishesEveryProcess() throws {
-        var machine = try Commit.makeMachine()
+        var machine = try Commit(configuredWith: .init())
         var schedule = _TurnOrder()
         try MachineRun<Commit>.run(&machine, input: nil, schedule: &schedule) { _, _ in }
         // Two prepares, the decision and two learns.
@@ -122,7 +122,7 @@ struct SeveralProcessCombinationTests {
 
     @Test("Outputs from the steps of two processes all reach the app")
     func outputsFromTwoProcesses() throws {
-        var machine = try TwoDoors.makeMachine()
+        var machine = try TwoDoors(configuredWith: .init())
         var schedule = _TurnOrder()
         var doors: [Int] = []
         try MachineRun<TwoDoors>.run(&machine, input: nil, schedule: &schedule) { outputs, _ in
@@ -133,7 +133,7 @@ struct SeveralProcessCombinationTests {
     }
 
     @Test func aFamilyBindsEachMemberAtTheSameTurnSite() throws {
-        let holder = try CommitHolder.Interleaving.makeMachine()._systemModel()
+        let holder = try _CheckedSubject<CommitHolder>(configuredWith: .init())._systemModel()
         let turns = holder._turnList
         // Both prepare(id:) offers share one scheduling site, as do the two learns.
         try #require(turns.map(\.number) == [1, 1, 2, 2, 3])

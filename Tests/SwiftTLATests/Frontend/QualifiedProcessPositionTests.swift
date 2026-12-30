@@ -7,7 +7,7 @@ struct QualifiedProcessPositionTests {
     @Test("Qualified position reads distinguish local bindings, authored step labels and termination")
     func qualifiedSingleProcess() throws {
         typealias Machine = QualifiedProcessPosition
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let turns: [Machine.Action] = [.advance, .finish]
         for (index, turn) in turns.enumerated() {
             #expect(machine.progress == index)
@@ -51,7 +51,7 @@ struct QualifiedProcessPositionTests {
             #expect(violations.isEmpty)
         }
         for first in 0...1 {
-            var machine = try Machine.makeMachine()
+            var machine = try Machine(configuredWith: .init())
             let second = 1 - first
             let initial = try machine.enabledActions()
             #expect(Set(initial) == [.mark(process: first), .mark(process: second)])

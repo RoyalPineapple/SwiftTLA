@@ -8,7 +8,7 @@ import UpstreamParity
 struct ConfiguredWideIntegerOutcomeTests {
     @Test("Configured output retains successful wide additions")
     func wideValuesCommit() throws {
-        var machine = try ConfiguredWideIntegerSuccessModel.makeMachine()
+        var machine = try ConfiguredWideIntegerSuccessModel(configuredWith: .init())
         try machine.send(.add)
         #expect(machine.small == 2_147_483_648)
         #expect(machine.maximum == Int.max)
@@ -61,7 +61,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     // The armed `copy` overflows in the author's Swift method, where it stops the process, so it is not sent.
     @Test("Shared conditional arithmetic evaluates only its selected arm")
     func selectedArmDeterminesTheFailure() throws {
-        var machine = try ConditionalArithmeticModel.makeMachine()
+        var machine = try ConditionalArithmeticModel(configuredWith: .init())
         try machine.send(.copy)
         #expect(machine.first == 2 && machine.second == 2)
         try machine.send(.arm)

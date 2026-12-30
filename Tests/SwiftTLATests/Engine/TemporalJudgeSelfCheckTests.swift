@@ -4,7 +4,7 @@ import Testing
 
 @Suite(.serialized)
 struct TemporalJudgeSelfCheckTests {
-    private typealias Search = SwiftTLAEngineModels.TemporalJudgeSelfCheck.Interleaving
+    private typealias Search = _CheckedSubject<SwiftTLAEngineModels.TemporalJudgeSelfCheck>
 
     /// SwiftTLA-checker-tlc/TemporalCases.tla, Problems[n]. Claim 2 in expected/verdicts.csv.
     /// RefFairness.Keeps counts named moves only. RefTrace.Replayable reserves zero for implicit stutter.
@@ -81,7 +81,7 @@ struct TemporalJudgeSelfCheckTests {
         #expect(result.status == .violated, "\(report)")
         #expect(result.reason == .violatingFairLasso)
         let trace = try #require(result.witness)
-        var machine = try Search.makeMachine(configuration: problem.configuration)
+        var machine = try Search(configuredWith: problem.configuration)
         try #require(trace.prefix.first == machine.snapshot)
         try #require(trace.prefix.last == trace.cycle.first)
         try #require(trace.cycle.first == trace.cycle.last)

@@ -154,7 +154,7 @@ struct SystemSchedulingModelTests {
     func oversizedBatchWaits() throws {
         let routes = Configuration(boxes: 3, senders: [1, 1], receivers: [2, 3], processes: 0,
                                    capacities: [1, 1], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: routes)
+        var machine = try Machine(configuredWith: routes)
         let initial = machine.snapshot
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
         #expect(machine.snapshot == initial)
@@ -165,7 +165,7 @@ struct SystemSchedulingModelTests {
 
     @Test("A step that would overfill a queue holding a message is not a step")
     func overfillingAQueueThatHoldsAMessageIsRefused() throws {
-        var machine = try Machine.makeMachine(configuration: Self.twoWires())
+        var machine = try Machine(configuredWith: Self.twoWires())
         try machine.send(.input(box: 1, first: 1, second: 0))
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
         try machine.send(.input(box: 1, first: 1, second: 0))
@@ -182,7 +182,7 @@ struct SystemSchedulingModelTests {
     @Test("FIFO preserves both IDs on an exactly full wire, then rejects reordered or wrong removal evidence")
     func fifoSequenceWitness() throws {
         let configuration = Self.twoWires(capacities: [2, 1], processes: 1)
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         try machine.send(.input(box: 1, first: 1, second: 1))
         #expect(machine.queueIDs == [[0, 1], []])
         #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
@@ -227,7 +227,7 @@ struct SystemSchedulingModelTests {
                                                          recipientMatches: recipientMatches) == expected)
                     let route = Machine.Action.routeReturn(wire: 1, retired: retired, operationMatches: operationMatches,
                                                            recipientMatches: recipientMatches)
-                    var machine = try Machine.makeMachine(configuration: config)
+                    var machine = try Machine(configuredWith: config)
                     // An empty wire cannot route a return. A real request first occupies the wire.
                     #expect(try !machine.isEnabled(route))
                     try machine.send(.input(box: 1, first: 1, second: 0))
@@ -272,7 +272,7 @@ struct SystemSchedulingModelTests {
     @Test("An overtake without spending an earlier position violates the scheduler's progress claim")
     func overtakingWithoutProgressIsRejected() throws {
         let configuration = Self.processesOnly(3, oldestFirst: true)
-        let state = try Machine.makeMachine(configuration: configuration)
+        let state = try Machine(configuredWith: configuration)
         var stateOvertaken = state.overtaken
         stateOvertaken[2] = 1
         let incorrect = state.replacing(overtaken: stateOvertaken)
@@ -360,7 +360,7 @@ struct SystemSchedulingModelTests {
 
     /// Sends the steps to a fresh machine for three process steps.
     private func replay(_ steps: [Machine.Action], oldestFirst: Bool) throws -> [SystemScheduling] {
-        var machine = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
+        var machine = try Machine(configuredWith: Self.processesOnly(3, oldestFirst: oldestFirst))
         var states: [SystemScheduling] = []
         for step in steps {
             try machine.send(step)
@@ -387,7 +387,7 @@ struct SystemSchedulingModelTests {
     @Test("Nothing is picked while no inside step is enabled")
     func nothingIsPickedWhileQuiet() throws {
         for oldestFirst in [true, false] {
-            var quiet = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
+            var quiet = try Machine(configuredWith: Self.processesOnly(3, oldestFirst: oldestFirst))
             if !oldestFirst {
                 try quiet.send(.enable(step: 1))
                 try quiet.send(.disable(step: 1))
@@ -399,7 +399,7 @@ struct SystemSchedulingModelTests {
             }
             #expect(quiet.snapshot == before)
         }
-        var machine = try Machine.makeMachine(configuration: Self.twoWires())
+        var machine = try Machine(configuredWith: Self.twoWires())
         try machine.send(.input(box: 1, first: 1, second: 0))
         #expect(try !machine.isEnabled(.pick))
     }
@@ -485,7 +485,7 @@ extension SystemSchedulingModelTests {
     @Test("An earlier pick cannot satisfy a new obligation while the same process stays ready")
     func progressPhasesRequireFreshPicks() throws {
         for oldestFirst in [false, true] {
-            var machine = try Machine.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
+            var machine = try Machine(configuredWith: Self.processesOnly(2, oldestFirst: oldestFirst))
             try machine.send(.enable(step: 1))
             try machine.send(.enable(step: 2))
             #expect(machine.progress == [false, false])
@@ -503,7 +503,7 @@ extension SystemSchedulingModelTests {
     func wireAndProcessPhases() throws {
         let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 1,
                                    capacities: [2], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: config)
+        var machine = try Machine(configuredWith: config)
         try machine.send(.input(box: 1, first: 1, second: 0))
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
@@ -533,7 +533,7 @@ extension SystemSchedulingModelTests {
         func waiting(capacity: Int) throws -> Machine {
             let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
                                        capacities: [capacity], oldestFirst: false)
-            var machine = try Machine.makeMachine(configuration: config)
+            var machine = try Machine(configuredWith: config)
             try machine.send(.input(box: 1, first: 1, second: 0))
             try machine.send(.accept(wire: 1))
             try machine.send(.answer(step: 1, sending: 1))

@@ -70,7 +70,7 @@ func requireDraftSaveInvariants(_ report: CheckReport<DraftSave>,
 struct FullInvariantRunTests {
     @Test("An omitted rule or a capped search cannot satisfy a full-snapshot invariant assertion")
     func rejectsOmittedAndCappedRuns() throws {
-        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
         let selected: Set<DraftSave.Property> = [.truthfulBadge]
         let scope = FullInvariantRun(start: start, invariants: selected, maximumStates: 2_048)
         let omitted = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 2_048, stateComparison: .exact)
@@ -84,7 +84,7 @@ struct FullInvariantRunTests {
 
     @Test("An otherwise matching full-snapshot fingerprint search cannot satisfy an exact invariant assertion")
     func rejectsFingerprintComparison() throws {
-        let start = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
         let selected: Set<DraftSave.Property> = [.truthfulBadge]
         let limit = 2_048
         let scope = FullInvariantRun(start: start, invariants: selected, maximumStates: limit)

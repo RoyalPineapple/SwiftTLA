@@ -45,7 +45,7 @@ struct ActionDeclarationBindingTests {
 
     @Test("Public send, successor visits, formal labels and fairness read the same action declaration")
     func consumers() throws {
-        let original = try ActionDeclarationBindingModel.makeMachine()
+        let original = try ActionDeclarationBindingModel(configuredWith: .init())
         let successors = try original.successors()
         #expect(successors.map(\.action) == [.putFirst, .putSecond, .reset])
         #expect(successors.map(\.machine.value) == [1, 2, 0])

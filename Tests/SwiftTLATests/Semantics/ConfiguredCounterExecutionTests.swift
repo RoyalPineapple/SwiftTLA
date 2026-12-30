@@ -31,7 +31,7 @@ struct ConfiguredCounterExecutionTests {
     func executesConfigurations() throws {
         for limit in [2, 4] {
             let configuration = try ConfiguredCounter.Configuration(limit: limit, stopAtLimit: true)
-            var machine = try ConfiguredCounter.makeMachine(configuration: configuration)
+            var machine = try ConfiguredCounter(configuredWith: configuration)
             #expect(machine.value == 0)
             #expect(machine.previous == 0)
             #expect(machine.copied == 0)
@@ -87,9 +87,9 @@ struct ConfiguredCounterExecutionTests {
         #expect(first == same)
         #expect(first != second)
         #expect(Set([first, same, second]).count == 2)
-        let firstMachine = try SymbolicRecordConstructionModel.makeMachine(configuration: first)
-        let sameMachine = try SymbolicRecordConstructionModel.makeMachine(configuration: same)
-        let secondMachine = try SymbolicRecordConstructionModel.makeMachine(configuration: second)
+        let firstMachine = try SymbolicRecordConstructionModel(configuredWith: first)
+        let sameMachine = try SymbolicRecordConstructionModel(configuredWith: same)
+        let secondMachine = try SymbolicRecordConstructionModel(configuredWith: second)
         #expect(throws: GeneratedMachineStateDiagnostic.self) {
             try SymbolicRecordConstructionModel.Configuration(start: .init(value: 9))
         }

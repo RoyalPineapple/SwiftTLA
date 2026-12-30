@@ -5,7 +5,7 @@ import Testing
 
 /// Runs the committed machine the compiler runs to its end. Returns the order, the cycle and the steps.
 private func generatedOrder(_ dependencies: [[Int]]) throws -> (order: [Int], cycle: [Int], steps: Int) {
-    var machine = try DependencyOrder.makeMachine(configuration: .init(dependencies: dependencies))
+    var machine = try DependencyOrder(configuredWith: .init(dependencies: dependencies))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(dependencies)")
@@ -26,7 +26,7 @@ struct DependencyOrderModelTests {
     @Test("the first repeated path suffix cannot be replaced with a rotation of the same legal cycle")
     func rejectsWrongCycleStart() throws {
         let configuration = DependencyOrder.Configuration(dependencies: [[2], [3], [2]])
-        var machine = try DependencyOrder.makeMachine(configuration: configuration)
+        var machine = try DependencyOrder(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(machine.cycle == [2, 3, 2])
         let corrupted = try machine.replacing(cycle: [3, 2, 3])
@@ -66,7 +66,7 @@ struct DependencyOrderModelTests {
 
     @Test("a run whose offsets go back down fails the assumption instead of reading past the targets")
     func refusesOffsetsThatGoBack() throws {
-        let machine = try DependencyOrder.makeMachine(configuration: .init(count: 2, offsets: [0, 5, 0], targets: []))
+        let machine = try DependencyOrder(configuredWith: .init(count: 2, offsets: [0, 5, 0], targets: []))
         #expect(try !machine.assumptionsHold())
     }
 }

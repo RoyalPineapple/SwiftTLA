@@ -6,8 +6,8 @@ struct IndependentConfirmationTests {
 
     @Test("The writer rejects a slot inconsistent with the committed arrival")
     func rejectCorruptRow() throws {
-        let start = try Machine.makeMachine(.init(value: 0))
-        let other = try Machine.makeMachine(.init(value: 1))
+        let start = try Machine(validating: .init(value: 0))
+        let other = try Machine(validating: .init(value: 1))
         var evidence = CheckedEvidence<Machine>()
         try evidence.admit(start.snapshot, id: 0, predecessor: nil)
         try evidence.admit(other.snapshot, id: 1, predecessor: nil)
@@ -26,8 +26,8 @@ struct IndependentConfirmationTests {
 
     @Test("A locally consistent forged 1 to 1 row fails concrete confirmation with both states initial")
     func rejectLyingConfirmation() throws {
-        let start = try Machine.makeMachine(.init(value: 0))
-        let other = try Machine.makeMachine(.init(value: 1))
+        let start = try Machine(validating: .init(value: 0))
+        let other = try Machine(validating: .init(value: 1))
         let corrupted = StateGraph(count: 2, offsets: [0, 1, 1], targets: [1], initial: [1, 2])
         #expect(EngineGraphs.connects(1, from: 1, to: 1, in: corrupted))
         var replay = try ConcreteReplay(start)
@@ -42,8 +42,8 @@ struct IndependentConfirmationTests {
 
     @Test("A coherent forged slot reaches the real confirmation and retires without a verdict")
     func rejectForgedReceipt() throws {
-        let start = try Machine.makeMachine(.init(value: 0))
-        let other = try Machine.makeMachine(.init(value: 1))
+        let start = try Machine(validating: .init(value: 0))
+        let other = try Machine(validating: .init(value: 1))
         let roots = [start, other]
         var run = CheckerRun(configuration: .init(budget: 2, goals: 0, invariants: 0,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,

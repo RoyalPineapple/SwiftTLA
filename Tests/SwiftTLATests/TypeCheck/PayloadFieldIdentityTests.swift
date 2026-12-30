@@ -10,7 +10,7 @@ extension ExecutableFieldIdentityTests {
     @Test("The declared scalar payload passes membership before enabledness, dispatch and checking")
     func payloadEnabledness() throws {
         typealias Counter = EnablednessCounter
-        let first = try Counter.makeMachine()
+        let first = try Counter(configuredWith: .init())
         let registered: Counter.Action = .raise(to: 2)
         #expect(try first.enabledActions() == [registered])
         #expect(try first.formalCall(for: registered) == FormalActionCall(name: "Raise", arguments: [.int(2)]))

@@ -201,7 +201,7 @@ struct RunMatchesPlainSwiftTests {
             }
             // A script whose plain run fails traps in the author's method, which stops the process: it is not run here.
             guard plain.failure == nil else { continue }
-            let start = try ConditionalCollectionWrites.makeMachine(configuration: .init(script: script))
+            let start = try ConditionalCollectionWrites(configuredWith: .init(script: script))
             // The algorithm has ended when only the terminating action is enabled.
             plain.check(start, view: { machine in
                 PlainCollectionWrites(machine, done: (try? machine.enabledActions()) == [.Terminating])
@@ -255,7 +255,7 @@ struct RunMatchesPlainSwiftTests {
                 let plain = PlainRun(PlainMerge()) { $0.step(left: left, right: right) }
                 #expect(plain.failure == nil)
                 #expect(plain.states.last?.merged == Array(Set(left + right)).sorted())
-                let start = try Machine.makeMachine(configuration: .init(left: left, right: right))
+                let start = try Machine(configuredWith: .init(left: left, right: right))
                 plain.check(start, view: { machine in
                     PlainMerge(leftTaken: machine.leftTaken, rightTaken: machine.rightTaken,
                         candidate: machine.candidate, merged: machine.merged, label: label(of: machine) ?? .done)

@@ -15,9 +15,9 @@ import Testing
 
     // For lengths 0...2 and 0...3 there are 7 and 15 possible sequences.
     // Every pair is reachable by serving first, then filling the queue.
-    let starts = try OrderDesk.Interleaving.initialMachines()
+    let starts = try _CheckedSubject<OrderDesk>.initialMachines()
     var stack = starts
-    var reached = Set<OrderDesk.Interleaving>()
+    var reached = Set<_CheckedSubject<OrderDesk>>()
     while let row = stack.popLast() {
         guard reached.insert(row.snapshot).inserted else { continue }
         stack += try row.successors().map(\.machine)

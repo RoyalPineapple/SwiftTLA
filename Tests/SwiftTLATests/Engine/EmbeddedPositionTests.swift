@@ -8,7 +8,7 @@ import Testing
 struct EmbeddedPositionTests {
     @Test("TLC witness replay reads the member record in the same layout as the exported graph")
     func replayEmbeddedPosition() throws {
-        let start = try WorkDesk.Interleaving.makeMachine()
+        let start = try _CheckedSubject<WorkDesk>(configuredWith: .init())
         func replay(_ position: String) throws {
             let data = Data("""
             {"vars":["worker"],"counterexample":{"state":[[1,{"worker":{"jobs":0,"done":0,"position":"\(position)"}}]],"action":[]}}
@@ -32,13 +32,13 @@ struct EmbeddedPositionTests {
         #expect(SystemFormalNames.stepName(role: "judge", label: nested) == "judge_loops_judgeNext")
         #expect(SystemFormalNames.stepName(role: "self", label: "self_finish") == "self_finish")
         #expect(SystemFormalNames.stepName(role: "splitter", label: "answer") == "splitter_answer")
-        let claims = SwiftTLAEngineModels.TemporalJudge.Interleaving.formalPropertyNames.values
+        let claims = _CheckedSubject<SwiftTLAEngineModels.TemporalJudge>.formalPropertyNames.values
         #expect(claims.contains("loops_fairGroupsAreFair"))
         #expect(claims.contains("loops_finishes"))
     }
 
     @Test func onlyAnEmbeddedRecordMaterializesTheCheckedSingleSite() throws {
-        let judge = try SwiftTLAEngineModels.TemporalJudge.Interleaving.makeMachine()
+        let judge = try _CheckedSubject<SwiftTLAEngineModels.TemporalJudge>(configuredWith: .init())
         let root = try judge.exportedProjection(of: judge.snapshot)
         #expect(!root.entries.contains { $0.token.description == "position" })
         #expect(!root.entries.contains { $0.token.description == "requestedEffects" })
@@ -57,8 +57,8 @@ struct EmbeddedPositionTests {
     }
 
     @Test func aStoredCounterTracksTheMemberThroughCompletion() throws {
-        var office = try NestedOffice.Interleaving.makeMachine()
-        func position(_ state: NestedOffice.Interleaving) throws -> TLAValue? {
+        var office = try _CheckedSubject<NestedOffice>(configuredWith: .init())
+        func position(_ state: _CheckedSubject<NestedOffice>) throws -> TLAValue? {
             guard case .record(let root) = try state.exportedRecord(),
                   case .record(let desk)? = root.value(named: "desk"),
                   case .record(let worker)? = desk.value(named: "worker") else { return nil }

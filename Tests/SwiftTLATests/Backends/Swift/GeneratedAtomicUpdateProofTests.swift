@@ -196,7 +196,7 @@ struct GeneratedAtomicUpdateProofTests {
         let source = initials.trimmedDescription.filter { !$0.isWhitespace }
         #expect(source.components(separatedBy: "GeneratedAtomicCopyProofModel()").count == 2)
         #expect(source.contains("Self._sameFields(_selectedInitial,_model)"))
-        let start = try GeneratedAtomicCopyProofModel.makeMachine()
+        let start = try GeneratedAtomicCopyProofModel(configuredWith: .init())
         #expect(start.first == 0 && start.second == 1)
         let visitors = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }
         try #require(visitors.count == 1)
@@ -226,7 +226,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(String(declaration) == #"compare == LET matches == mirror = flag IN flag' = matches /\ UNCHANGED mirror"#)
         #expect(rendered.contains("Init ==\n    /\\ flag = FALSE\n    /\\ mirror = FALSE"))
 
-        let machine = try GeneratedBooleanEqualityProofModel.makeMachine()
+        let machine = try GeneratedBooleanEqualityProofModel(configuredWith: .init())
         #expect(machine.flag == false && machine.mirror == false)
         #expect(try machine.formalCall(for: .compare).name == "compare")
         let successor = try #require(machine.successors(for: .compare).first)
@@ -264,7 +264,7 @@ struct GeneratedAtomicUpdateProofTests {
         let checkedTLA = try CheckedTurn(machine: GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         #expect(checkedTLA.contains(#"LET result == ~left < right IN"#))
 
-        var machine = try GeneratedPredicateCaptureProofModel.makeMachine()
+        var machine = try GeneratedPredicateCaptureProofModel(configuredWith: .init())
         #expect(machine.left == 2 && machine.right == 3)
         try machine.send(.compare)
         #expect(machine.matched == false)
@@ -378,7 +378,7 @@ struct GeneratedAtomicUpdateProofTests {
         let copyDefinition = #"copy == LET \#(bindings.1) == second IN LET \#(bindings.2) == \#(bindings.1) IN first' = \#(bindings.1) /\ second' = \#(bindings.2)"#
         #expect(rendered.contains(copyDefinition))
 
-        let machine = try GeneratedAtomicCopyProofModel.makeMachine()
+        let machine = try GeneratedAtomicCopyProofModel(configuredWith: .init())
         #expect(try machine.formalCall(for: .copy).name == "copy")
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)

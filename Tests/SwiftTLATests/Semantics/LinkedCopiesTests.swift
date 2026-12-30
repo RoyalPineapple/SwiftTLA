@@ -7,7 +7,7 @@ import Testing
 @testable import UpstreamParity
 
 struct LinkedCopiesTests {
-    typealias Machine = LinkedHub.Interleaving
+    typealias Machine = _CheckedSubject<LinkedHub>
 
     @Test("One absent state or two light states times two inbox and two outbox states per id")
     func independentQueues() throws {
@@ -27,7 +27,7 @@ struct LinkedCopiesTests {
     func blockedCopy() throws {
         let id = MemberID<HubLight>(number: 1)
         let bounds = ["hub.lights": 1]
-        var owner = try #require(try LinkToHub.Interleaving.initialMachines(copies: bounds).first)
+        var owner = try #require(try _CheckedSubject<LinkToHub>.initialMachines(copies: bounds).first)
         try owner.step(.pair(id: id))
         try owner.step(.deliver_self__send_hub)
         try owner.step(.toggle(id: id))
@@ -46,7 +46,7 @@ struct LinkedCopiesTests {
 
         // A fresh expansion and a row consuming the claim's saved rejection
         // both owe exactly one rejection at the original delivery.
-        func expand(_ pending: PendingSource<LinkToHub.Interleaving>) throws {
+        func expand(_ pending: PendingSource<_CheckedSubject<LinkToHub>>) throws {
             var attempts = 0
             var rejected = 0
             try pending.visit { event in
@@ -79,7 +79,7 @@ struct LinkedCopiesTests {
         try owner.step(.deliver_self__send_hub)
         #expect(owner.snapshot.queues.flatMap(\.pending).isEmpty)
 
-        var missing = try #require(try LinkToAbsentHub.Interleaving.initialMachines(copies: bounds).first)
+        var missing = try #require(try _CheckedSubject<LinkToAbsentHub>.initialMachines(copies: bounds).first)
         try missing.step(.toggle(id: id))
         #expect(try !missing.isEnabled(.deliver_self__send_hub))
         #expect(try missing.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 1) == [.NoUnacceptedMessage])
@@ -103,7 +103,7 @@ struct LinkedCopiesTests {
 
     @Test("Removing a lower id drops its reply and keeps another inbox")
     func removal() throws {
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let first = MemberID<HubLight>(), second = MemberID<HubLight>()
         try machine.step(.pair(id: second))
         try machine.step(.toggle(id: second))
@@ -142,7 +142,7 @@ struct LinkedCopiesTests {
 
     @Test("Removing a one-way recipient revokes both accepted input and unpublished output")
     func removeWithBothQueuesFull() throws {
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let id = MemberID<HubLight>()
         try machine.step(.pair(id: id))
         let fresh = machine.snapshot
@@ -161,7 +161,7 @@ struct LinkedCopiesTests {
 
     @Test("A reset cannot revoke a receiver while a directed request or its answer owns the endpoint")
     func rejectResetBeforeDrain() throws {
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let id = MemberID<HubLight>()
         try machine.step(.pair(id: id))
         let wire = try #require(machine.wires.first)
@@ -195,7 +195,7 @@ struct LinkedCopiesTests {
     @Test("A send before removal expires with that copy, even when the same turn reuses its ID")
     func postBeforeRemoval() throws {
         let id = MemberID<MailRecipient>()
-        var machine = try MailboxReplacement.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<MailboxReplacement>(configuredWith: .init())
         try machine.step(.open(id: id))
         try machine.step(.postAndClose(id: id))
         #expect(try machine._liveState.$desks[id] == nil)
@@ -232,7 +232,7 @@ struct LinkedCopiesTests {
 extension LinkedCopiesTests {
     @Test("A refused front fails even when a sibling can take its message")
     func refusedFront() throws {
-        var machine = try LinkedLamps.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<LinkedLamps>(configuredWith: .init())
         let first = MemberID<Lamp>(), second = MemberID<Lamp>()
         try machine.send(.light(id: second))
         try machine.step(.light(id: second))

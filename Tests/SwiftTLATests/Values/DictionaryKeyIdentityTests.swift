@@ -18,7 +18,7 @@ struct DictionaryKeyIdentityTests {
     }
 
     @Test func generatedStateAndTransitionsPreserveEnumKeysAndValues() throws {
-        var machine = try DictionaryKeyIdentityModel.makeMachine()
+        var machine = try DictionaryKeyIdentityModel(configuredWith: .init())
         let ordinary: [DictionaryKeyIdentityModel.Key: Int] = machine.values
         let aliased: DictionaryKeyIdentityModel.Links = machine.links
         #expect(ordinary == [.first: 1, .second: 2])
@@ -44,7 +44,7 @@ struct DictionaryKeyIdentityTests {
 
     @Test func authoredStateKeepsOrdinaryAndFormalDictionaryTypes() throws {
         typealias Model = AuthoredDictionaryKeyIdentityModel
-        var machine = try Model.makeMachine()
+        var machine = try Model(configuredWith: .init())
         let before: Model.Values = machine.values
         #expect(before == [.first: 1, .second: 2])
         try machine.step(.update)
@@ -59,15 +59,15 @@ struct DictionaryKeyIdentityTests {
         let first = Model.Key(id: 1, group: false)
         let second = Model.Key(id: 2, group: false)
         let otherGroup = Model.Key(id: 3, group: true)
-        let left = try Model.makeMachine(.init(values: [first: 7]))
-        let right = try Model.makeMachine(.init(values: [second: 7]))
+        let left = try Model(validating: .init(values: [first: 7]))
+        let right = try Model(validating: .init(values: [second: 7]))
         // Model state compares formally, so Swift equality distinguishes the keys as the snapshot does.
         #expect(left.values != right.values)
         #expect(left.values.tlaValue != right.values.tlaValue)
         #expect(left.snapshot != right.snapshot)
 
-        let original = try Model.makeMachine(.init(values: [first: 7, otherGroup: 7]))
-        let reordered = try Model.makeMachine(.init(values: [otherGroup: 7, first: 7]))
+        let original = try Model(validating: .init(values: [first: 7, otherGroup: 7]))
+        let reordered = try Model(validating: .init(values: [otherGroup: 7, first: 7]))
         #expect(original.snapshot == reordered.snapshot)
         #expect(original.snapshot.hashValue == reordered.snapshot.hashValue)
 
@@ -124,7 +124,7 @@ struct DictionaryKeyIdentityTests {
         #expect(!generated.contains("_NativeString"))
         #expect(!generated.contains("\\u{301}"))
 
-        let original = try Model.makeMachine()
+        let original = try Model(configuredWith: .init())
         let authored: Model.Values = ["e\u{301}": 1, "spare": 9]
         let selected = Model(values: authored, marked: original.marked)
         #expect(selected == original)
@@ -133,7 +133,7 @@ struct DictionaryKeyIdentityTests {
         #expect(projection.value(for: values) == .function([.string("é"): .int(1), .string("spare"): .int(9)]))
         #expect(try selected.formalProjection(of: selected.snapshot) == projection)
 
-        var machine = try Model.makeMachine(selected)
+        var machine = try Model(validating: selected)
         #expect(machine.snapshot == original.snapshot)
         try machine.step(.mark)
         try machine.step(.update)

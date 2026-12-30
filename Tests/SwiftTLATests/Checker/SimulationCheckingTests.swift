@@ -6,7 +6,7 @@ import Testing
 struct SimulationCheckingTests {
     @Test("Simulation never treats a depth cutoff as success")
     func checksEachBehaviorLevel() throws {
-        let initial = try SimulationDepthCounterModel.makeMachine()
+        let initial = try SimulationDepthCounterModel(configuredWith: .init())
         let checking = ModelChecks<SimulationDepthCounterModel.Property>(
             properties: [.BeforeThirdState], checkDeadlock: false)
         var generator = SystemRandomNumberGenerator()
@@ -33,7 +33,7 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks every successor of its chosen action before sampling")
     func checksUnchosenCandidate() throws {
-        let initial = try CandidateSafetySimulationModel.makeMachine()
+        let initial = try CandidateSafetySimulationModel(configuredWith: .init())
         let candidates = try initial.successors(for: .choose)
         #expect(Set(candidates.map { $0.value }) == [0, 1])
         var generator = LastCandidateGenerator()

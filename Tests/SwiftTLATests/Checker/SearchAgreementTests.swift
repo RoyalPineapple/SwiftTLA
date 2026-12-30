@@ -18,7 +18,7 @@ struct SearchAgreementTests {
         _ comparison: NativeStateComparison?, generatedView: Bool = false, keepsEvidence: Bool = false,
         identity: @escaping (Counter) -> Identity
     ) throws -> (summary: MachineValidationSummary<Counter.Property>, values: [Int], failure: Int?) {
-        let start = try Counter.makeMachine()
+        let start = try Counter(configuredWith: .init())
         var checking = ModelChecks<Counter.Property>(properties: [.BelowTwo], checkDeadlock: false, stateComparison: comparison)
         checking.capturesIdentityEvidence = keepsEvidence
         var values: [Int] = []
@@ -75,7 +75,7 @@ struct SearchAgreementTests {
     @Test("Fingerprints of a generated VIEW tell 2,048 values apart, as exact comparison does",
           arguments: [NativeStateComparison.exact, .fingerprint64])
     func fingerprintWidth(_ comparison: NativeStateComparison) throws {
-        let start = try WideCounter.makeMachine()
+        let start = try WideCounter(configuredWith: .init())
         let summary = try CheckerRun.run(
             initialMachines: [start], maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
@@ -88,7 +88,7 @@ struct SearchAgreementTests {
 
     @Test("The retained graph has exactly the states and edges the search reports")
     func ordinaryModelHasTheSameStatesAndEdges() throws {
-        let initial = try SearchAgreementDiamond.makeMachine()
+        let initial = try SearchAgreementDiamond(configuredWith: .init())
         let checks = ModelChecks<SearchAgreementDiamond.Property>(properties: [], checkDeadlock: false)
 
         var stateEvents = 0
@@ -118,7 +118,7 @@ struct SearchAgreementTests {
     @Test("A successor over the state limit ends the check before a later violating successor")
     func limitBeforeViolationAmongOneStatesSuccessors() throws {
         typealias Machine = SearchAgreementLimitBeforeViolation
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         let checks = ModelChecks<Machine.Property>(properties: [.BelowTwo], checkDeadlock: false)
         #expect(try initial.successors().map(\.action) == [.stepToOne, .stepToTwo])
 
@@ -192,7 +192,7 @@ struct SearchAgreementTests {
     @Test("The graph keeps every goal state and names the first one found")
     func reachabilityGoalMatchedByTwoStates() throws {
         typealias Machine = SearchAgreementRepeatedGoal
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         let checks = ModelChecks<Machine.Property>(properties: [.Positive], checkDeadlock: false)
 
         var matches: [Int] = []

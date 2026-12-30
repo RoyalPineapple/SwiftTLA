@@ -44,7 +44,7 @@ public struct ExplicitlyTransferableCounter: Sendable {
         requireSendable(ExplicitlyTransferableCounter.self)
         requireSendable(ScenarioExpectations.Configuration.self)
         requireSendable(CheckRequest<ScenarioExpectations>.self)
-        var machine = try TransferableCounter.makeMachine()
+        var machine = try TransferableCounter(configuredWith: .init())
         try machine.step(.advance)
         #expect(machine.count == 1)
     }

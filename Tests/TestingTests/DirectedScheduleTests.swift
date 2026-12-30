@@ -23,13 +23,13 @@ struct DirectedScheduleTests {
 
     @Test("Every history preserves the requester's result even when the loser resumes first")
     func allOrders() throws {
-        try compare(Store.Interleaving.self, callers: ["checkout", "warehouse"]) {
+        try compare(_CheckedSubject<Store>.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
-        try compare(MixedStore.Interleaving.self, callers: ["checkout", "warehouse"]) {
+        try compare(_CheckedSubject<MixedStore>.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
-        try compare(TwoCounters.Interleaving.self, callers: ["first", "second"]) {
+        try compare(_CheckedSubject<TwoCounters>.self, callers: ["first", "second"]) {
             [Client($0.first.answered, $0.first.reserved), Client($0.second.answered, $0.second.reserved)]
         }
     }
@@ -38,7 +38,7 @@ struct DirectedScheduleTests {
         _ machine: SystemSnapshot<Spec>.Type, callers: [String], observe: (Spec.Model) -> [Client]
     ) throws where Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemSnapshot<Spec>
-        let root = try M.makeMachine()
+        let root = try M(configuredWith: .init())
         var states = Set<M>()
         var edges = Set<Edge<Spec>>()
         var histories = 0, loserFirst = 0

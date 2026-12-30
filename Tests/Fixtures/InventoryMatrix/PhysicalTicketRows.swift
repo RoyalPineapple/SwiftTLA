@@ -19,7 +19,7 @@ import Testing
                 let initial = code + stock
                 let accepted: Int
                 if code == 3 {
-                    let machines = try Stockroom.Interleaving.initialMachines(configuration: .init(
+                    let machines = try _CheckedSubject<Stockroom>.initialMachines(configuration: .init(
                         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 0, 1, 2],
                         receiver: .init(initial: initial), inbox: .init(capacity: 1), outbox: .init(capacity: capacity)))
                     accepted = try physicalEdges(machines, version: version, seed: initial, stock: stock, capacity: capacity,
@@ -29,7 +29,7 @@ import Testing
                         event: { switch $0 { case .notice(let n): n } },
                         reply: { switch $0 { case .take(let n): n } })
                 } else {
-                    let machines = try ReserveRoom.Interleaving.initialMachines(configuration: .init(
+                    let machines = try _CheckedSubject<ReserveRoom>.initialMachines(configuration: .init(
                         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 0, 1, 2],
                         receiver: .init(initial: initial), inbox: .init(capacity: 1), outbox: .init(capacity: capacity)))
                     accepted = try physicalEdges(machines, version: version, seed: initial, stock: stock, capacity: capacity,

@@ -25,8 +25,8 @@ private enum Verdict: Equatable, CustomStringConvertible {
 }
 
 private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEntry]) throws -> Verdict {
-    var machine = try InitializationCertificate.makeMachine(
-        configuration: .init(count: count, declared: declared, entries: entries))
+    var machine = try InitializationCertificate(
+        configuredWith: .init(count: count, declared: declared, entries: entries))
     let bound = machine.configuration.stepBound
     #expect(try machine.runToCompletion(maximumSteps: bound) < bound)
     #expect(try machine.enabledActions() == [.Terminating])

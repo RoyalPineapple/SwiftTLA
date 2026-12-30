@@ -5,7 +5,7 @@ import SwiftTLATesting
 import Testing
 
 struct DistinctInventoryAnalysisTests {
-    private typealias Machine = DistinctInventoryAnalysisStore.Interleaving
+    private typealias Machine = _CheckedSubject<DistinctInventoryAnalysisStore>
 
     private func inventory(_ machine: Machine, role: String) throws -> ReducedInventory {
         let index = try #require(DistinctInventoryAnalysisStore._SwiftTLASystem.members.firstIndex { $0.role == role })
@@ -14,7 +14,7 @@ struct DistinctInventoryAnalysisTests {
 
     @Test("Build one complete graph for equivalent leaves and charge each different configuration once", arguments: [false, true])
     func uniqueBuilds(rightObservable: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
+        let start = try Machine(configuredWith: .init(rightDebugChangesReserve: rightObservable))
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         #expect(plan.analyses == (rightObservable ? 2 : 1))
@@ -47,7 +47,7 @@ struct DistinctInventoryAnalysisTests {
     @Test("Equal or different constructor settings leave each declared service at its own position",
           arguments: [false, true])
     func independentlyServed(rightObservable: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
+        let start = try Machine(configuredWith: .init(rightDebugChangesReserve: rightObservable))
         #expect(Machine.capacities == [1, 1, 1, 1])
         let leftStart = try inventory(start, role: "leftStock")
         let rightStart = try inventory(start, role: "rightStock")
@@ -120,7 +120,7 @@ struct DistinctInventoryAnalysisTests {
             #expect(addressed.compactMap(\.address).map(\.caller) == [caller, caller])
             #expect(Set(addressed.compactMap(\.address).map(\.site)).count == 2)
         }
-        let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
+        let start = try Machine(configuredWith: .init(rightDebugChangesReserve: rightObservable))
         let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == claim
         })

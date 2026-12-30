@@ -4,7 +4,7 @@ import Testing
 struct ProcessPositionDomainTests {
     @Test("The position domain is the generated function's complete key set, including finished members")
     func checksGeneratedPositionDomain() throws {
-        var machine = try ProcessPositionDomainFixture.makeMachine()
+        var machine = try ProcessPositionDomainFixture(configuredWith: .init())
         let expected = Set([ProcessPositionDomainFixture.Property.SmallerDomain, .OtherKey])
         #expect(try Set(machine.violatedInvariants(atLevel: 1)) == expected)
         for id in 0..<2 {
@@ -25,7 +25,7 @@ extension ProcessPositionDomainTests {
     @Test("Position claims distinguish identical formal labels in separate procedure owners")
     func scopedPositionLabels() throws {
         typealias Machine = ScopedProcessPositionFixture
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))

@@ -28,7 +28,7 @@ struct ParameterizedAtomicStepTests {
 
     @Test("independent action arguments preserve typed dispatch and ordered assignments")
     func dispatchesTypedArguments() throws {
-        var machine = try ParameterizedAtomicSteps.makeMachine(configuration: .init(members: [0, 1]))
+        var machine = try ParameterizedAtomicSteps(configuredWith: .init(members: [0, 1]))
         #expect(try !machine.isEnabled(.transfer(source: 1, destination: 0)))
         #expect(try !machine.isEnabled(.select(member: 2)))
         try machine.send(.select(member: 1))
@@ -40,7 +40,7 @@ struct ParameterizedAtomicStepTests {
     @Test("supplying an argument does not enable a configured empty domain")
     func explicitArgumentIsRejectedForEmptyDomain() throws {
         typealias Model = ParameterizedAtomicSteps
-        var empty = try Model.makeMachine(configuration: .init(members: []))
+        var empty = try Model(configuredWith: .init(members: []))
         let before = empty.snapshot
         let action = Model.Action.select(member: 1)
         #expect(try empty.actionCandidates().isEmpty)
@@ -49,7 +49,7 @@ struct ParameterizedAtomicStepTests {
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "member is not one of its @In values")) { try empty.send(action) }
         #expect(empty.snapshot == before)
 
-        let admitsOne = try Model.makeMachine(configuration: .init(members: [0, 1]))
+        let admitsOne = try Model(configuredWith: .init(members: [0, 1]))
         #expect(try admitsOne.successors(for: action).map(\.value) == [1])
     }
 
@@ -117,7 +117,7 @@ struct ParameterizedAtomicStepTests {
             })
         #expect(try CanonicalGraph(native) == expected)
 
-        var machine = try Model.makeMachine()
+        var machine = try Model(configuredWith: .init())
         let candidates = combinations.map { source, destination, amount in
             Model.Action.transfer(source: source, destination: destination, amount: amount)
         }

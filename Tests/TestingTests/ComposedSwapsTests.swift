@@ -119,7 +119,7 @@ extension ComposedSwapsTests {
         #expect(Set(search.swapped) == ["grilledCheese", "reuben"])
         // Empty shelf, a BLT and one representative of the other two sandwiches.
         #expect(search.states == 3)
-        let full = try ReachabilityGraph(initialMachines: SwapCounter.Interleaving.initialMachines(),
+        let full = try ReachabilityGraph(initialMachines: _CheckedSubject<SwapCounter>.initialMachines(),
                                          maximumStates: 10,
                                          checking: ModelChecks(properties: [], checkDeadlock: false))
         #expect(full.stateCount == 4)

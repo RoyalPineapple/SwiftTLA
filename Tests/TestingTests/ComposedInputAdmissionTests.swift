@@ -5,8 +5,8 @@ import Testing
 struct ComposedInputAdmissionTests {
     @Test("A composed process's turns are replay steps and cannot be sent as inputs")
     func processTurns() throws {
-        typealias Machine = FinishingVisitSystem.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<FinishingVisitSystem>
+        var machine = try Machine(configuredWith: .init())
         let error = LinkedDoorError.cannotSend("FinishingVisitSystem")
         let turns: [Machine.Action] = [._inside_visit(.arrive), ._inside_visit(.depart)]
         for (index, action) in turns.enumerated() {
@@ -34,8 +34,8 @@ struct ComposedInputAdmissionTests {
 
     @Test("An input cannot masquerade as an internal step and queue deliveries remain replayable")
     func mismatchedWrapperAndDelivery() throws {
-        typealias Machine = InjectedOneWayOwner.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<InjectedOneWayOwner>
+        var machine = try Machine(configuredWith: .init())
         let error = LinkedDoorError.cannotSend("InjectedOneWayOwner")
         let forged = Machine.Action._inside_self(.refreshForwarded)
         let before = machine.snapshot

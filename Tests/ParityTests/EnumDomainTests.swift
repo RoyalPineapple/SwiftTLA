@@ -77,7 +77,7 @@ struct EnumDomainTests {
     #expect(Set([IntEnumToggleModel.Mode.idle, .active]).count == 2)
     #expect(initial.mode.rawValue == 0)
     #expect(throws: GeneratedMachineError.invalidInitialState) {
-      _ = try IntEnumToggleModel.makeMachine(.init(mode: .active))
+      _ = try IntEnumToggleModel(validating: .init(mode: .active))
     }
     let mode = try #require(TLAStateProjection.Token(validating: "mode"))
     #expect(try initial.formalProjection(of: initial.snapshot).value(for: mode) == .int(0))
@@ -137,7 +137,7 @@ struct EnumDomainTests {
     let projected = try #require(projection.value(for: token))
     #expect(projected == .string("é"))
     #expect(StringEnumToggleModel.Status(formalValue: projected) == .on)
-    var alias = try StringEnumToggleModel.makeMachine(equivalentAlias)
+    var alias = try StringEnumToggleModel(validating: equivalentAlias)
     #expect(alias.snapshot == initial.snapshot)
     #expect(Set([alias.snapshot, initial.snapshot]).count == 1)
     #expect(try alias.formalProjection(of: alias.snapshot).value(for: token) == projected)

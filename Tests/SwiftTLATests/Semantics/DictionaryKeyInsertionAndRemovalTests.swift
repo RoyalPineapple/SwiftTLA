@@ -100,7 +100,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("a dictionary grows and shrinks one key at a time and its key count follows the counter")
     func growsAndShrinks() throws {
-        let report = try GrowingDictionary.makeMachine().checkReport(
+        let report = try GrowingDictionary(configuredWith: .init()).checkReport(
             properties: [.CountsKeys, .ValuesAreBits], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -118,7 +118,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
           arguments: [[Int](), [1], [0, 1, 0, 2, 2, 0], [2, 2, 2], [0, 1, 2]])
     func talliesInput(input: [Int]) throws {
         typealias Machine = SequentialTally
-        let start = try Machine.makeMachine(configuration: .init(input: input))
+        let start = try Machine(configuredWith: .init(input: input))
 
         var stepped = start
         // One `count` for each element and one more to leave the loop; one `prune` for each key and one more.
@@ -154,7 +154,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
         #expect(insertion.contains("table' = 1 :> 20 @@ table"))
         #expect(insertion.contains("[row EXCEPT"))
         #expect(!insertion.contains("[table EXCEPT"))
-        var machine = try DictionarySubscriptUpdates.makeMachine()
+        var machine = try DictionarySubscriptUpdates(configuredWith: .init())
         try machine.send(.insert)
         #expect(machine.box.entries[[1]] == 20)
         #expect(machine.table[1] == 20)

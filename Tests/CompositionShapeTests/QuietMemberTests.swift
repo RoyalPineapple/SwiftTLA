@@ -5,7 +5,7 @@ import Testing
 @Suite("An input may precede startup turns, and a turn that changes nothing ends the run")
 struct QuietMemberTests {
     @Test func acceptedInputPrecedesTheMembersStartup() throws {
-        var machine = try SlowHost.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<SlowHost>(configuredWith: .init())
         var first = machine
         try first.step(.poke)
         let opening = try first._systemModel()
@@ -22,7 +22,7 @@ struct QuietMemberTests {
 
     /// A refusal cannot start the shelf. An accepted unlock settles it.
     @Test func refusedSendLeavesTheStartupPending() throws {
-        var machine = try StartupStore.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<StartupStore>(configuredWith: .init())
         let start = machine.snapshot
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
         #expect(machine.snapshot == start)
@@ -33,8 +33,8 @@ struct QuietMemberTests {
     }
 
     @Test func theSameQueuedHeadDependsOnStockEvenWhileTheShelfCanRun() throws {
-        typealias Machine = StartupCustomer.Interleaving
-        var customer = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<StartupCustomer>
+        var customer = try Machine(configuredWith: .init())
         try customer.step(.request)
         let take = try #require(customer.wires.first { $0.carried != nil }?.delivery)
         let queued = customer.snapshot.queues
@@ -69,7 +69,7 @@ struct QuietMemberTests {
     }
 
     @Test func theShelfSettlesWithoutStoringIntermediateMachines() throws {
-        let start = try StartupStore.Interleaving.makeMachine()
+        let start = try _CheckedSubject<StartupStore>(configuredWith: .init())
         var machine = start
         var stores = 0
         var schedule = _TurnOrder()
@@ -89,7 +89,7 @@ struct QuietMemberTests {
 
     @Test func failedObserverKeepsTheSingleStoredInputBeforeAnyTurn() throws {
         enum Fault: Error { case observer, duplicateStore }
-        let start = try StartupStore.Interleaving.makeMachine()
+        let start = try _CheckedSubject<StartupStore>(configuredWith: .init())
         var machine = start
         var stores = 0
         var order = _TurnOrder()

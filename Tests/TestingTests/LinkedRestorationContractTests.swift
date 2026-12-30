@@ -5,7 +5,7 @@ import Testing
 struct LinkedRestorationContractTests {
     @Test func generatedLeafAndCompositeHaveCompiledSwiftIdentities() throws {
         let leaf = try #require(FiniteChime._compiledSwiftDigest)
-        let composite = try #require(CountRelay.Interleaving._compiledSwiftDigest)
+        let composite = try #require(_CheckedSubject<CountRelay>._compiledSwiftDigest)
         for digest in [leaf, composite] {
             #expect(digest.utf8.count == 64)
             #expect(digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) || (65...70).contains($0) })
@@ -14,12 +14,12 @@ struct LinkedRestorationContractTests {
     }
 
     @Test func restoringAReachedChimePreservesBothBranchesWithoutReplayingItsOutput() throws {
-        let start = try FiniteChime.makeMachine()
+        let start = try FiniteChime(configuredWith: .init())
         let steps = try start.inputBindings(for: .ring)
         try #require(steps.count == 2)
         #expect(Set(steps.map(\.member.debug)) == [0, 1])
 
-        let roots = try FiniteDoorbell.Interleaving.initialMachines()
+        let roots = try _CheckedSubject<FiniteDoorbell>.initialMachines()
         let root = try #require(roots.first)
         let nodes = try root.topology(roots.map(\.snapshot), selection: [], prefix: "")
         let node = try #require(nodes.first)

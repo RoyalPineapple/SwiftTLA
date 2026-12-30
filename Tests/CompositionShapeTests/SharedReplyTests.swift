@@ -12,7 +12,7 @@ struct SharedReplyTests {
     private func check<S: SystemSpecification>(_: S.Type, capacity: Int) async throws
     where S.Configuration == EmptyModelConfiguration, SystemSnapshot<S>.Gateway == NoServices {
         typealias M = SystemSnapshot<S>
-        let start = try M.makeMachine()
+        let start = try M(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 1_000,
             checking: ModelChecks(properties: Set(M.Property.allCases), checkDeadlock: true))
         #expect(graph.safetyViolations.isEmpty)

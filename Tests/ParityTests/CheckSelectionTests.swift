@@ -83,7 +83,7 @@ struct CheckSelectionTests {
         let results = try scenario.checkPublicActions()
         #expect(results.map(\.verdict) == [.passed, .passed])
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try SelectedChecksModel.makeMachine(.init(value: 2))
+            try SelectedChecksModel(validating: .init(value: 2))
         }
     }
 

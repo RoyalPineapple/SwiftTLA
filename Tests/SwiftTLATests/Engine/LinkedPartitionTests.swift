@@ -124,7 +124,7 @@ struct LinkedPartitionTests {
         #expect(product.defect(in: graph.linked) == nil)
         #expect(Self.samePartition(product.mapping, mathematical))
 
-        var machine = try LinkedPartition.makeMachine(configuration: configuration)
+        var machine = try LinkedPartition(configuredWith: configuration)
         var rounds = Rounds()
         while !machine.done {
             try #require(rounds.steps < configuration.stepBound)

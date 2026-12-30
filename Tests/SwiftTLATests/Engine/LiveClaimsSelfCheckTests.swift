@@ -6,12 +6,12 @@ import UpstreamParity
 
 @Suite(.serialized)
 struct LiveClaimsSelfCheckTests {
-    private typealias Machine = LiveClaimsSelfCheck.Interleaving
+    private typealias Machine = _CheckedSubject<LiveClaimsSelfCheck>
 
     @Test("The real judge supplies both answers and the checker waits for replay of the second claim",
           arguments: [false, true])
     func liveAnswers(withholdConfirmation: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(withholdConfirmation: withholdConfirmation))
+        let start = try Machine(configuredWith: .init(withholdConfirmation: withholdConfirmation))
         let report = try start.checkReport(properties: Set(Machine.Property.allCases), checkDeadlock: false, maximumStates: 5_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Incomplete live two-claim check\n\(report)")

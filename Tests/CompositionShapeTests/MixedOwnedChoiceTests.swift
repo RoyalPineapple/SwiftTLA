@@ -5,7 +5,7 @@ struct MixedOwnedChoiceTests {
     @Test func aRawSiteRetainsTheSilentBindingBesideItsMovingSibling() throws {
         var pending = MixedHolder()
         pending.start(moving: true)
-        let machine = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
+        let machine = try _CheckedSubject<MixedHolder>(configuredWith: .init())._systemStored(pending)
         let outcomes = try machine.siteBindings(1)
         try #require(outcomes.count == 2)
         #expect(outcomes.allSatisfy { $0.requests.isEmpty })
@@ -39,7 +39,7 @@ struct MixedOwnedChoiceTests {
     func aProbeSeesEveryMovingAlternativeWithoutConsumingThePicker(_ moving: Bool) throws {
         var pending = MixedHolder()
         pending.start(moving: moving)
-        let machine = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
+        let machine = try _CheckedSubject<MixedHolder>(configuredWith: .init())._systemStored(pending)
         let allowed = try machine.isEnabled(.cancel)
         #expect(allowed)
         let candidates = try machine.inputCandidates()
@@ -67,7 +67,7 @@ struct MixedOwnedChoiceTests {
 
     @Test(arguments: [false, true])
     func aStrictDeliveryRejectsTheChoiceBeforeSelectingAMove(_ moving: Bool) throws {
-        var machine = try QueuedOffer.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<QueuedOffer>(configuredWith: .init())
         let inbox = try #require(machine.wires.first { $0.carried != nil })
         var schedule = _TurnOrder()
         #expect(throws: GeneratedMachineError.ambiguousAction) {
@@ -80,8 +80,8 @@ struct MixedOwnedChoiceTests {
 
     @Test(arguments: [false, true])
     func queuedOfferCommitsOnlyAMovingBinding(_ moving: Bool) throws {
-        typealias Owner = QueuedOffer.Interleaving
-        let start = try Owner.makeMachine()
+        typealias Owner = _CheckedSubject<QueuedOffer>
+        let start = try Owner(configuredWith: .init())
         let inbox = try #require(start.wires.first { $0.carried != nil })
         for seed in UInt64(0)..<8 {
             var random = Seed(seed: seed)
@@ -102,7 +102,7 @@ struct MixedOwnedChoiceTests {
     func cancelPrecedesBothSilentAndMovingSiblings(_ moving: Bool) throws {
         var pending = MixedHolder()
         pending.start(moving: moving)
-        let start = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
+        let start = try _CheckedSubject<MixedHolder>(configuredWith: .init())._systemStored(pending)
         for seed in UInt64(0)..<8 {
             var random = Seed(seed: seed)
             var machine = start

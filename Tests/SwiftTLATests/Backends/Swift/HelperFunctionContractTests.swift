@@ -27,7 +27,7 @@ struct HelperFunctionContractTests {
 
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Warehouse.makeMachine()
+        var machine = try Warehouse(configuredWith: .init())
         try machine.send(.audit)
         #expect(machine.counted == 12)
         #expect(machine.counted == Warehouse.digits(machine.shelves))
@@ -83,7 +83,7 @@ struct HelperFunctionContractTests {
         let definition = try #require(source.split(separator: "\n").first { $0.hasPrefix("score(input, index) ==") })
         #expect(definition.contains("annotated[index + 1]"))
         #expect(definition.contains("inferred[index + 1 + 1]"))
-        var machine = try HelperArrayLocals.makeMachine()
+        var machine = try HelperArrayLocals(configuredWith: .init())
         try machine.send(.record)
         #expect(machine.stage == 3)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)

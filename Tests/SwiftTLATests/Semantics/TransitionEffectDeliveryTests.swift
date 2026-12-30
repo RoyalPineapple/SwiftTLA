@@ -94,7 +94,7 @@ struct TransitionEffectDeliveryTests {
                     let names = CameraWorkflow.formalPropertyNames
                     let property = CameraWorkflow.Property.cancellingDiscardsTheClip
                     let name = names[property]!
-                    let report = try CameraWorkflow.makeMachine(configuration: configuration).checkReport(
+                    let report = try CameraWorkflow(configuredWith: configuration).checkReport(
                         properties: Set(CameraWorkflow.Property.allCases), checkDeadlock: true, maximumStates: 256)
                     switch report.outcome {
                     case .counterexample(let witness):

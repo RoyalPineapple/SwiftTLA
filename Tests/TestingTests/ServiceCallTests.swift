@@ -59,18 +59,18 @@ struct ServiceCallTests {
             }
             #expect(model.snapshot == before)
         }
-        try refuses(ServiceLock.makeMachine(), .unlock)
-        try refuses(LibraryBranch.Interleaving.makeMachine(), .go)
-        try refuses(LibraryNetwork.Interleaving.makeMachine(), .go)
+        try refuses(ServiceLock(configuredWith: .init()), .unlock)
+        try refuses(_CheckedSubject<LibraryBranch>(configuredWith: .init()), .go)
+        try refuses(_CheckedSubject<LibraryNetwork>(configuredWith: .init()), .go)
 
-        var plain = try AdmittingHolder.Interleaving.makeMachine()
+        var plain = try _CheckedSubject<AdmittingHolder>(configuredWith: .init())
         try plain.send(.step)
         #expect(try plain._systemModel().last == 1)
     }
 
     @Test("Only a reached service step requires a gateway and the checker still sees the reply")
     func stepNeedsAWaitingProcess() throws {
-        var before = try ServiceLock.makeMachine()
+        var before = try ServiceLock(configuredWith: .init())
         var waiting = before
         let calls = ServiceCalls()
         try MachineRun.run(&waiting, input: .unlock, services: calls) { _, _ in }
@@ -103,7 +103,7 @@ struct ServiceCallTests {
     @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
     func awaitingModelRunsOnItsStruct() throws {
         let services = ServiceCalls()
-        var machine = try ServiceLock.makeMachine()
+        var machine = try ServiceLock(configuredWith: .init())
         var schedule = _TurnOrder()
         func run(_ input: ServiceLock.Action?) throws {
             try MachineRun.run(&machine, input: input, schedule: &schedule, services: services) { _, _ in }
@@ -205,7 +205,7 @@ struct ServiceCallTests {
     @Test("A holder asks its gateway once per synchronous request and publishes only checked service views", arguments: [false, true])
     func holderAsksTheGateway(open: Bool) async throws {
         let gateway = Shelves(open: open)
-        let actor = try await LibraryBranch.Interleaving.Actor(services: gateway)
+        let actor = try await _CheckedSubject<LibraryBranch>.Actor(services: gateway)
         try await actor.send(.go)
         try await actor.send(.go)
         let state = try await actor.model
@@ -228,13 +228,13 @@ struct ServiceCallTests {
             }
         }
         let services = ServiceCalls(gateway: gateway)
-        var machine = try LibraryNetwork.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<LibraryNetwork>(configuredWith: .init())
         let box = try #require(LibraryNetwork._SwiftTLASystem.members.firstIndex { $0.role == "annex" })
         var schedule = _TurnOrder()
         var seen: [Int] = []
         try MachineRun.run(&machine, input: .go, schedule: &schedule, services: services, everyStep: true) { _, value in
             let local = try value._systemModelForStep().local
-            let member = try value.snapshot.members[box].machine(as: LibraryAnnex.Interleaving.self)
+            let member = try value.snapshot.members[box].machine(as: _CheckedSubject<LibraryAnnex>.self)
             let annex = try member._systemModelForStep()
             #expect(local._swiftTLAConnected_library == nil && annex.reader._swiftTLAConnected_library == nil)
             #expect(local.visits == 1 && local.found == open && !local.missed)
@@ -249,7 +249,7 @@ struct ServiceCallTests {
 
     @Test("An incompatible gateway fails before a network action can commit")
     func wrongGateway() throws {
-        var machine = try LibraryNetwork.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<LibraryNetwork>(configuredWith: .init())
         let original = machine.snapshot
         var schedule = _TurnOrder()
         #expect(throws: SystemMachineError.memberMismatch) {
@@ -263,7 +263,7 @@ struct ServiceCallTests {
         let report = try await #check(AdmittingHolder.self)
         #expect(report.claims["follows"] == .held, "\(report)")
         #expect(report.claims["reachesTwo"] == .reached, "\(report)")
-        let actor = try await AdmittingHolder.Interleaving.Actor()
+        let actor = try await _CheckedSubject<AdmittingHolder>.Actor()
         try await actor.send(.step)
         try await actor.send(.step)
         let model = try await actor.model

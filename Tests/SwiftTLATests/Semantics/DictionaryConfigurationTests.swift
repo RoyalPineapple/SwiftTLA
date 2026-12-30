@@ -15,7 +15,7 @@ struct DictionaryConfigurationTests {
         #expect(Set(starts.map(\.value)) == [1, 2])
         #expect(starts.allSatisfy { $0.flags == initialFlags })
 
-        var preferred = try Model.makeMachine()
+        var preferred = try Model(configuredWith: .init())
         #expect(preferred == Model.initial)
         try preferred.send(.copyFlag)
         let copied: Model.Flags = preferred.flags
@@ -48,7 +48,7 @@ struct DictionaryConfigurationTests {
         }
         let configuration = ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])
-        var machine = try ConfiguredDictionaryValues.makeMachine(configuration: configuration)
+        var machine = try ConfiguredDictionaryValues(configuredWith: configuration)
         #expect(machine.contents == configuration.capacity)
         try machine.send(.fill(jug: "small"))
         #expect(machine.contents == ["small": 3, "big": 5])
@@ -59,7 +59,7 @@ struct DictionaryConfigurationTests {
     ])
     func rejectsInvalidFunctions(_ capacity: [String: Int]) throws {
         let configuration = ConfiguredDictionaryValues.Configuration(jugs: ["small", "big"], capacity: capacity)
-        let machine = try ConfiguredDictionaryValues.makeMachine(configuration: configuration)
+        let machine = try ConfiguredDictionaryValues(configuredWith: configuration)
         #expect(try !machine.assumptionsHold())
     }
 }

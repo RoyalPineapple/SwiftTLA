@@ -84,7 +84,7 @@ enum ShapeFiles {
 @Suite("Every composition shape agrees with its exported graph")
 struct CompositionShapeTests {
     @Test func processFamilyInsideAnInsertedCopyHasSeparateTurnSites() throws {
-        let start = try #require(try FamilyShelfCopies.Interleaving.initialMachines(copies: ["shelves": 1]).first)
+        let start = try #require(try _CheckedSubject<FamilyShelfCopies>.initialMachines(copies: ["shelves": 1]).first)
         let id = MemberID<OwnedFamilyShelf>(number: 1)
         let inserted = try #require(try start.successors(for: .add(id: id)).first)
         let steps = try inserted.successors()
@@ -97,7 +97,7 @@ struct CompositionShapeTests {
     }
 
     @Test func aSupportedEmptyPopulationStartsEmpty() throws {
-        let starts = try DynamicFamilyDesk.Interleaving.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<DynamicFamilyDesk>.initialMachines(copies: ["workers": 1])
         let empty = try #require(starts.first)
         #expect(try empty._liveState.workers.isEmpty)
     }
@@ -105,7 +105,7 @@ struct CompositionShapeTests {
     @Test func reopeningACopyRetiresBothQueues() async throws {
         let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/LinkedCopies/T_LC_Reopen.graph")
         let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
-        typealias M = T_LC_Reopen.Interleaving
+        typealias M = _CheckedSubject<T_LC_Reopen>
         let start = try #require(try M.initialMachines(copies: ["ms": 2]).first)
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 1_000,
             checking: ModelChecks(properties: Set(M.Property.allCases), checkDeadlock: false))

@@ -40,8 +40,8 @@ struct OwnedTurnReplayTests {
 
         // Replay the grounded calls and snapshots from the reported trace. The production replay
         // selects native generated outcomes and checks the ordered handlers and the finding again.
-        typealias Machine = OwnedTurnProbe.Interleaving
-        let starts = try OwnedTurnProbe.Interleaving.initialMachines()
+        typealias Machine = _CheckedSubject<OwnedTurnProbe>
+        let starts = try _CheckedSubject<OwnedTurnProbe>.initialMachines()
         let start = try Machine.replayStart(in: starts, matching: turns.first)
         var forgedStart = turns[0]
         forgedStart.emitted = [try #require(received.first)]

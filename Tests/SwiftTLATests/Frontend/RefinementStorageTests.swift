@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct RefinementStorageTests {
     @Test func aSingleRepeatingStepNeedsNoCarriedPosition() throws {
-        var machine = try LoopingSwitch.makeMachine()
+        var machine = try LoopingSwitch(configuredWith: .init())
         let start = machine.snapshot
         try machine.step(.flip)
         #expect(machine.on)
@@ -13,7 +13,7 @@ import Testing
     }
 
     @Test func liveRunResumesTheSavedValueFromACheckedStep() throws {
-        var source = try ReadingSource.makeMachine()
+        var source = try ReadingSource(configuredWith: .init())
         try source.step(.read)
         #expect(source.position == .write)
         let saved = source

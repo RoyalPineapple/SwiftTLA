@@ -159,7 +159,7 @@ struct FairCycleSearchModelTests {
         let parallel = FairCycleProblem(edges: [[], [.init(target: 2, rank: 1, takes: []),
                                                       .init(target: 2, rank: 1, takes: [])]],
                                         strong: [], enabled: [[], []], required: [], root: 2)
-        var machine = try FairCycleSearch.makeMachine()
+        var machine = try FairCycleSearch(configuredWith: .init())
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try askForCycle(branches.configuration, on: &machine)
             == .answer(found: true, cycle: [1, 2, 1, 3, 1], cycleEdges: [1, 3, 2, 4]))
@@ -174,7 +174,7 @@ struct FairCycleSearchModelTests {
 
     @Test("without a fair start the holder can stutter forever without receiving an answer")
     func terminationRequiresFairness() throws {
-        typealias Holder = FairCycleSearchSelfCheck.Interleaving
+        typealias Holder = _CheckedSubject<FairCycleSearchSelfCheck>
         let question = FairCycleProblem(edges: [[.init(target: 1, rank: 1, takes: [])]],
                                         strong: [], enabled: [[]], required: [], root: 1)
         let report = try CheckRequest<Holder>("no promise", configuration: question.configuration,
@@ -188,9 +188,9 @@ struct FairCycleSearchModelTests {
         var generator = SeededGenerator(state: 0xC1A1_0001)
         for _ in 0..<40 {
             let problem = FairCycleProblem.random(nodes: 3, conditions: 2, using: &generator)
-            let report = try CheckRequest<FairCycleSearchSelfCheck.Interleaving>(
+            let report = try CheckRequest<_CheckedSubject<FairCycleSearchSelfCheck>>(
                 "fair cycle", configuration: problem.configuration,
-                checking: Set(FairCycleSearchSelfCheck.Interleaving.Property.allCases), deadlock: nil)
+                checking: Set(_CheckedSubject<FairCycleSearchSelfCheck>.Property.allCases), deadlock: nil)
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("\(problem): \(report.description)")

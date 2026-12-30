@@ -156,7 +156,7 @@ private func verify<M: SwiftTLA.Model>(
                 let accepted: Int
                 switch encoding {
                 case .primary:
-                    let machines = try Stockroom.Interleaving.initialMachines(configuration: .init(
+                    let machines = try _CheckedSubject<Stockroom>.initialMachines(configuration: .init(
                         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 0, 1, 2],
                         receiver: .init(initial: initial), inbox: .init(capacity: 1), outbox: .init(capacity: capacity)))
                     accepted = try verifyEdges(machines, seed: initial, stock: stock, capacity: capacity,
@@ -166,7 +166,7 @@ private func verify<M: SwiftTLA.Model>(
                         event: { switch $0 { case .notice(let n): n } },
                         reply: { switch $0 { case .take(let n): n } })
                 case .reserve:
-                    let machines = try ReserveRoom.Interleaving.initialMachines(configuration: .init(
+                    let machines = try _CheckedSubject<ReserveRoom>.initialMachines(configuration: .init(
                         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 0, 1, 2],
                         receiver: .init(initial: initial), inbox: .init(capacity: 1), outbox: .init(capacity: capacity)))
                     accepted = try verifyEdges(machines, seed: initial, stock: stock, capacity: capacity,

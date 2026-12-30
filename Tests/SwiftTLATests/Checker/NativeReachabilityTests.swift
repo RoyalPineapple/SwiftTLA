@@ -4,7 +4,7 @@ import SwiftTLA
 @Suite struct NativeReachabilityTests {
     @Test("Exploration distinguishes control locations and retains every choice")
     func completeExecutionState() throws {
-        let initial = try BranchingControl.makeMachine()
+        let initial = try BranchingControl(configuredWith: .init())
         let entered = try #require(try initial.successors(for: .enter).first)
         #expect(initial.value == entered.value)
         #expect(initial.snapshot != entered.snapshot)
@@ -80,7 +80,7 @@ import SwiftTLA
 
     @Test("An unfinished blocked machine is a deadlock with an initial-state trace")
     func blockedControlIsDeadlocked() throws {
-        var initial = try BlockedControl.makeMachine()
+        var initial = try BlockedControl(configuredWith: .init())
         let snapshot = initial.snapshot
         #expect(try initial.successors(for: .wait).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value == 1 does not hold")) { try initial.step(.wait) }
@@ -102,7 +102,7 @@ import SwiftTLA
 
     @Test("An incomplete exploration never returns a graph")
     func rejectsIncompleteExploration() throws {
-        let initial = try BranchingControl.makeMachine()
+        let initial = try BranchingControl(configuredWith: .init())
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
         }

@@ -33,7 +33,7 @@ import Testing
 
     /// Review case F3: the app cannot send it alone either, since no check covered it there.
     @Test func anInputOnlyAHolderSendsIsRefusedFromOutside() throws {
-        var machine = try HeldSummer.makeMachine()
+        var machine = try HeldSummer(configuredWith: .init())
         #expect(throws: MachineRunError.sentByHolder) { try machine.send(.sum(values: [1])) }
     }
 

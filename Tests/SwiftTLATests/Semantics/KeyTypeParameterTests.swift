@@ -39,7 +39,7 @@ private func chainConfiguration<Key: TLAKey>(_ a: Key, _ b: Key, _ c: Key, empty
 }
 
 private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.Configuration) throws {
-    var machine = try KeyedChains<Key>.makeMachine(configuration: configuration)
+    var machine = try KeyedChains<Key>(configuredWith: configuration)
     #expect(machine.inputChains == configuration.chains)
     #expect(machine.last.isEmpty && machine.seen.isEmpty && machine.visited == 0)
     for (index, expected) in configuration.expected.enumerated() {
@@ -107,14 +107,14 @@ struct KeyTypeParameterTests {
 
     @Test("the product runs the same machine with String and Int keys")
     func runsWithStringAndIntKeys() throws {
-        var names = try KeyedVisit<String>.makeMachine(configuration: .init(keys: ["Root", "Leaf"]))
+        var names = try KeyedVisit<String>(configuredWith: .init(keys: ["Root", "Leaf"]))
         try names.send(.insert(key: "Leaf"))
         try names.send(.insert(key: "Root"))
         #expect(names.last == ["Leaf", "Root"] && names.seen == ["Root", "Leaf"])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!seen.contains(key) does not hold")) { try names.send(.insert(key: "Root")) }
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "key is not one of its @In values")) { try names.send(.insert(key: "Other")) }
 
-        var numbers = try KeyedVisit<Int>.makeMachine(configuration: .init(keys: [7, 9]))
+        var numbers = try KeyedVisit<Int>(configuredWith: .init(keys: [7, 9]))
         try numbers.send(.insert(key: 9))
         #expect(numbers.last == [9])
         let graph = try ReachabilityGraph(initialMachines: [numbers], maximumStates: 100)
@@ -126,7 +126,7 @@ struct KeyTypeParameterTests {
         let root = ModuleName(rawValue: "Root"), leaf = ModuleName(rawValue: "Leaf")
         #expect(root.tlaValue == .string("Root") && ModuleName(formalValue: .string("Leaf")) == leaf)
         #expect(ModuleName.defaultValue.rawValue.isEmpty && ModuleName.formalValueShape == .string)
-        var machine = try KeyedVisit<ModuleName>.makeMachine(configuration: .init(keys: [root, leaf]))
+        var machine = try KeyedVisit<ModuleName>(configuredWith: .init(keys: [root, leaf]))
         try machine.send(.insert(key: root))
         #expect(machine.last == [root])
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
@@ -160,7 +160,7 @@ struct KeyTypeParameterTests {
     func exportsDirectiveNamedKey() throws {
         let key = SwiftTLA.ModelValue("NEXT")
         let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: [key])
-        var machine = try KeyedVisit<SwiftTLA.ModelValue>.makeMachine(configuration: configuration)
+        var machine = try KeyedVisit<SwiftTLA.ModelValue>(configuredWith: configuration)
         try machine.send(.insert(key: key))
         #expect(machine.last == [key] && machine.seen == [key])
 

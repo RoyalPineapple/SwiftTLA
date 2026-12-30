@@ -2,10 +2,10 @@
 import Testing
 
 struct LeafRoomTests {
-    private typealias Owner = LeafRoomListener.Interleaving
+    private typealias Owner = _CheckedSubject<LeafRoomListener>
 
     @Test func localTurnBehindFullOutbox() throws {
-        let start = try Owner.makeMachine()
+        let start = try Owner(configuredWith: .init())
         var full = start
         try full.step(._inside_sender(.first))
         var rejected: [Owner.Action] = []
@@ -32,7 +32,7 @@ struct LeafRoomTests {
     }
 
     @Test func completedTurnStaysDisabled() throws {
-        let start = try Owner.makeMachine()
+        let start = try Owner(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 5,
             checking: .init(properties: [.sender(.restarts)], checkDeadlock: false))
         #expect(graph.temporalResults[.sender(.restarts)]?.status == .violated)

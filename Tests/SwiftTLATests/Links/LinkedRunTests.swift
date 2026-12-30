@@ -4,11 +4,11 @@ import Testing
 
 @Suite("Public linked execution", .timeLimit(.minutes(1)))
 struct LinkedRunTests {
-    private typealias Hub = LinkedHub.Interleaving
+    private typealias Hub = _CheckedSubject<LinkedHub>
 
     @Test func aFullMailboxBlocksOnlyUntilItsHeadMoves() throws {
         let id = MemberID<HubLight>()
-        var hub = try Hub.makeMachine()
+        var hub = try Hub(configuredWith: .init())
         try hub.step(.pair(id: id))
         let receive = try #require(hub.wires.first { $0.carried != nil }?.delivery)
         let publish = try #require(hub.wires.first { $0.carried == nil }?.delivery)
@@ -53,7 +53,7 @@ struct LinkedRunTests {
 
     @Test("A holder's value is delivered even when its receiver has no external candidate for it")
     func selectedBinding() throws {
-        let summer = try HeldSummer.makeMachine()
+        let summer = try HeldSummer(configuredWith: .init())
         let sent = HeldSummer.Action.sum(values: [2, 5])
         #expect(try !summer.actionCandidates().contains(sent))
         let input = try HeldSummer._deliveryInput(sent)

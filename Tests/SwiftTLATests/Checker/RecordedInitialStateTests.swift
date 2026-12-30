@@ -59,11 +59,11 @@ struct RecordedInitialStateTests {
             }
         }
         try check(
-            { try SharedStartPair.Interleaving.initialMachines() },
+            { try _CheckedSubject<SharedStartPair>.initialMachines() },
             picks: choices, rows: (0..<4).map { [$0, $0] }, reader: { $0.reader }
         )
         try check(
-            { try IndependentStartPairs.Interleaving.initialMachines() },
+            { try _CheckedSubject<IndependentStartPairs>.initialMachines() },
             picks: choices + choices, rows: (0..<16).map { [$0 / 4, $0 % 4] }, reader: { $0.reader }
         )
     }
@@ -114,7 +114,7 @@ struct RecordedInitialStateTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: directory) }
-        let root = try DividingStartModel.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+        let root = try DividingStartModel(validating: .init(divisor: 1, quotient: 1, steps: 0))
         try CheckBreadcrumbs.$current.withValue(Recorder(directory: directory)) {
             var discovery = Discovery.Writer(maximumStates: 1, directory: CheckBreadcrumbs.current?.beginSearch(retaining: true))
             try discovery.append(id: 0, source: nil, slot: 0, occurrence: 2,
@@ -136,7 +136,7 @@ struct RecordedInitialStateTests {
     @Test("Recovery selects one typed start even when a sibling divides by zero")
     func selectedOnly() throws {
         typealias Machine = DividingStartModel
-        var root = try Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+        var root = try Machine(validating: .init(divisor: 1, quotient: 1, steps: 0))
         let saved = try root.formalProjection(of: root.snapshot)
         let selected = try #require(try Machine._recordedInitial(saved))
         #expect(selected.snapshot == root.snapshot)

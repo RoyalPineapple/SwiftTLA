@@ -56,7 +56,7 @@ struct ElementWriteBeforeBranchTests {
     func stepsLikePlainSwift(_ index: Int) throws {
         let (width, input, limit) = Self.inputs[index]
         typealias Machine = ElementWriteBeforeBranch
-        let start = try Machine.makeMachine(configuration: .init(width: width, input: input, limit: limit))
+        let start = try Machine(configuredWith: .init(width: width, input: input, limit: limit))
 
         var stepped = start
         var plain = PlainTally(width: width)
@@ -93,7 +93,7 @@ struct ElementWriteBeforeBranchTests {
 
     @Test("A disabled step leaves the element and a Swift copy that shares its buffer as they were")
     func keepsAliasedBufferOnRefusal() throws {
-        var machine = try ElementWriteBeforeBranch.makeMachine(configuration: .init(width: 2, input: [1, 1, 1], limit: 2))
+        var machine = try ElementWriteBeforeBranch(configuredWith: .init(width: 2, input: [1, 1, 1], limit: 2))
         try machine.step(.tally)
         try machine.step(.tally)
         let alias = machine.counts
@@ -113,8 +113,8 @@ struct ElementWriteBeforeBranchTests {
     @Test("A repeat that reaches a count of three under a limit of three divides by zero and stops the process")
     func divisionByZeroStopsTheProcess() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ElementWriteBeforeBranch.makeMachine(
-                configuration: .init(width: 2, input: [1, 1, 1], limit: 3))
+            var machine = try ElementWriteBeforeBranch(
+                configuredWith: .init(width: 2, input: [1, 1, 1], limit: 3))
             try machine.step(.tally)
             try machine.step(.tally)
             guard machine.cursor == 2, machine.counts == [2, 0] else { return }

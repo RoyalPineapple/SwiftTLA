@@ -3,7 +3,7 @@
 import Testing
 
 /// The graph both searches get for one input: only edges between states that are not goals, in state order.
-private func configuration(edges: Int, goal: Int) -> LivenessSelfCheck.Interleaving.Configuration {
+private func configuration(edges: Int, goal: Int) -> _CheckedSubject<LivenessSelfCheck>.Configuration {
     func bit(_ mask: Int, _ index: Int) -> Bool { mask >> index & 1 == 1 }
     let rows = (1...3).map { source in
         (1...3).filter { target in
@@ -20,14 +20,14 @@ struct LivenessSelfCheckTests {
     @Test("Liveness and shortest trace agree with every path on every three-state graph and goal",
           arguments: 0..<16)
     func everyThreeStateGraph(partition: Int) throws {
-        typealias Check = LivenessSelfCheck.Interleaving
+        typealias Check = _CheckedSubject<LivenessSelfCheck>
         let started = ContinuousClock.now
         let first = 32 * partition
         var rows: [String] = []
         var misses = 0
         for edges in first..<(first + 32) {
             for goal in 0..<8 {
-                let report = try Check.makeMachine(configuration: configuration(edges: edges, goal: goal)).checkReport(
+                let report = try Check(configuredWith: configuration(edges: edges, goal: goal)).checkReport(
                     properties: Set(Check.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
                 guard case .exhausted(let reached) = report.outcome else {
                     Issue.record("edges \(edges) goal \(goal): \(report)")

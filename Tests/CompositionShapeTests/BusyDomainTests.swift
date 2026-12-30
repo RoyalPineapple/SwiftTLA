@@ -6,9 +6,9 @@ struct BusyDomainTests {
     func guardUsesTheStateThatTakesTheInput(_ item: Int) throws {
         var pending = ShrinkingDomain()
         pending.begin()
-        let root = try ShrinkingDomain.Interleaving.makeMachine()
+        let root = try _CheckedSubject<ShrinkingDomain>(configuredWith: .init())
         var machine = try root._systemStored(pending)
-        let input = ShrinkingDomain.Interleaving.Action.choose(item: item)
+        let input = _CheckedSubject<ShrinkingDomain>.Action.choose(item: item)
         var schedule = _TurnOrder()
         var seen: [Int] = []
         func send() throws {
@@ -34,9 +34,9 @@ struct BusyDomainTests {
     @Test func actorDrainsPendingTurnBeforeLabellingTheNextInput() async throws {
         var pending = ShrinkingDomain()
         pending.begin()
-        let root = try ShrinkingDomain.Interleaving.makeMachine()
+        let root = try _CheckedSubject<ShrinkingDomain>(configuredWith: .init())
         let machine = try root._systemStored(pending)
-        let log = StepLog<ShrinkingDomain.Interleaving>()
+        let log = StepLog<_CheckedSubject<ShrinkingDomain>>()
         let actor = try await MachineActor(machine: machine, observing: { log.append($0) }, handler: nil)
         let refusal = GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")
         await #expect(throws: refusal) { try await actor.send(.choose(item: 2)) }

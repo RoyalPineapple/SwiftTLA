@@ -27,7 +27,7 @@ public enum DraftSaveWalkthrough {
     #endif
 
     private static func makeStart(repaired: Bool) throws -> DraftSave {
-        try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
+        try DraftSave(configuredWith: .init(acknowledgeEveryEdit: !repaired))
     }
 
     private static func render(_ report: CheckReport<DraftSave>, from start: DraftSave,

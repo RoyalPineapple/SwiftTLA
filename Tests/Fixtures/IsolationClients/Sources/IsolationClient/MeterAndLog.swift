@@ -74,8 +74,8 @@ enum MeterAndLogError: Error { case noReading }
 
 @MainActor
 public func recordMeterReadings() throws -> (delivered: (previous: Int, last: Int), external: (previous: Int, last: Int)) {
-    var machine = try MeterAndLog.Interleaving.makeMachine()
-    func latest(_ outputs: [MeterAndLog.Interleaving.Output]) throws -> (previous: Int, last: Int) {
+    var machine = try _CheckedSubject<MeterAndLog>(configuredWith: .init())
+    func latest(_ outputs: [_CheckedSubject<MeterAndLog>.Output]) throws -> (previous: Int, last: Int) {
         for output in outputs.reversed() {
             if case .recorded(let previous, let last) = output { return (previous, last) }
         }

@@ -4,7 +4,7 @@ import Testing
 struct SwiftActionSpellingTests {
     @Test func swiftSpellingsRetainDistinctActionsAndFormalNames() throws {
         typealias Machine = SwiftActionSpellingModel
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         let successors = try initial.successors()
         let actions: [Machine.Action] = [.café, .caf_, .`switch`]
         #expect(Set(actions).count == 3)
@@ -29,7 +29,7 @@ struct SwiftActionSpellingTests {
 
     @Test func eachSpellingFindsItsOwnCounterexample() throws {
         typealias Machine = SwiftActionSpellingModel
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         let cases: [(Machine.Property, Machine.Action, Int)] = [
             (.NoDrink, .café, 1), (.NoOther, .caf_, 2), (.NoSwitch, .`switch`, 3)
         ]

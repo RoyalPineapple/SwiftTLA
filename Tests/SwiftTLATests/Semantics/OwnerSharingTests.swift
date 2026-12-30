@@ -14,7 +14,7 @@ struct OwnerSharingTests {
 
     @Test("Nested outputs capture the old code while both handlers read the final child")
     func nestedSelection() throws {
-        typealias Book = ReceiptBook.Interleaving
+        typealias Book = _CheckedSubject<ReceiptBook>
         let start = try #require(try Book.initialMachines().first)
         let moves = try start.successors()
         try #require(moves.count == 1)
@@ -28,7 +28,7 @@ struct OwnerSharingTests {
     func orderedReceipts() throws {
         // The divisor-zero pick is refused before division. Seeing the final code
         // four times distinguishes synchronous delivery from eager dispatch.
-        let start = try #require(try SharedTicketDesk.Interleaving.initialMachines().first)
+        let start = try #require(try _CheckedSubject<SharedTicketDesk>.initialMachines().first)
         let moves = try start.successors()
         #expect(moves.count == 3)
         for move in moves {
@@ -36,7 +36,7 @@ struct OwnerSharingTests {
         }
         let path = testSourceFile(fixture)
         let result = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
-        try ComposedGraphComparisonTests().compare(SharedTicketDesk.Interleaving.self, "SharedTicketDesk", result: result, copies: [:])
+        try ComposedGraphComparisonTests().compare(_CheckedSubject<SharedTicketDesk>.self, "SharedTicketDesk", result: result, copies: [:])
     }
 
     @Test("A second split preserves a single copy of the handler work after the arms")
@@ -68,7 +68,7 @@ struct OwnerSharingTests {
     @Test("Swift arithmetic traps in the authored step before it can commit a successor")
     func firstFailure() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let start = try CompetingCharges.makeMachine()
+            let start = try CompetingCharges(configuredWith: .init())
             guard start.largest == .max, start.divisor == 0 else { return }
             try atTrap { try start.successors() }
         })

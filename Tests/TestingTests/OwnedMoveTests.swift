@@ -5,13 +5,13 @@ import Testing
 
 struct OwnedMoveTests {
     @Test func aChangeOnlyInTheChildIsAMove() async throws {
-        let start = try MoveRoom.Interleaving.makeMachine()
+        let start = try _CheckedSubject<MoveRoom>(configuredWith: .init())
         let edges = try start.successors()
         #expect(edges.count == 2)
         #expect(edges.filter { $0.machine.snapshot == start.snapshot }.count == 1)
-        #expect(!MoveRoom.Interleaving.invariantProperties.contains(.consumesOne))
-        #expect(MoveRoom.Interleaving.formalPropertyNames[.consumesOne] == "SingleItem")
-        #expect(MoveRoom.Interleaving.claimSwiftNames[.consumesOne] == "consumesOne")
+        #expect(!_CheckedSubject<MoveRoom>.invariantProperties.contains(.consumesOne))
+        #expect(_CheckedSubject<MoveRoom>.formalPropertyNames[.consumesOne] == "SingleItem")
+        #expect(_CheckedSubject<MoveRoom>.claimSwiftNames[.consumesOne] == "consumesOne")
         let report = try await #check(MoveRoom.self, claims: \.consumesOne)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
@@ -29,7 +29,7 @@ struct OwnedMoveTests {
     }
 
     @Test func postingAloneChangesTheCompleteSnapshot() throws {
-        let start = try MixedMoveRoom.Interleaving.makeMachine()
+        let start = try _CheckedSubject<MixedMoveRoom>(configuredWith: .init())
         let edges = try start.successors()
         try #require(edges.count == 1)
         let target = edges[0].machine
@@ -44,7 +44,7 @@ struct OwnedMoveTests {
     }
 
     @Test func casePayloadAndSelectionLocalKeepTheirOwnBindings() throws {
-        let start = try ShadowedReply.Interleaving.makeMachine()
+        let start = try _CheckedSubject<ShadowedReply>(configuredWith: .init())
         let edges = try start.successors()
         try #require(edges.count == 1)
         let before = start.snapshot
@@ -65,7 +65,7 @@ struct OwnedMoveTests {
     }
 
     @Test func storedFieldMoveReadsBothEndpointsWithoutProbingAnotherTurn() throws {
-        let start = try MoveReadiness.Interleaving.makeMachine()
+        let start = try _CheckedSubject<MoveReadiness>(configuredWith: .init())
         var value = try start._systemModelForStep()
         try value.deliver()
         let target = try start._systemStored(value)

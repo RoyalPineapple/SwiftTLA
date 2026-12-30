@@ -16,7 +16,7 @@ struct StructStateKeyTests {
 
     @Test("a model whose == ignores a field still has every state")
     func everyStoredFieldTellsStatesApart() throws {
-        let graph = try ReachabilityGraph(initialMachines: [Model.Interleaving.makeMachine()], maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: [_CheckedSubject<Model>(configuredWith: .init())], maximumStates: 4)
         let rows = graph.transitions
         #expect(rows.count == 4)
         #expect(rows.values.reduce(0) { $0 + $1.count } == 8)

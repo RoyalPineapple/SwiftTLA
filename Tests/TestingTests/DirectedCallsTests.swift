@@ -6,7 +6,7 @@ import Testing
 struct DirectedCallsTests {
     @Test("Store claims can observe a serviced request before its caller receives the answer")
     func pendingReply() throws {
-        let start = try Store.Interleaving.makeMachine()
+        let start = try _CheckedSubject<Store>(configuredWith: .init())
         let starts = try start.steps()
         try #require(starts.count == 2)
         for send in starts {
@@ -33,8 +33,8 @@ struct DirectedCallsTests {
 
     @Test("An ordinary event and its directed return share one pending outbox")
     func mixedOutbox() throws {
-        typealias Machine = MeterOwner.Interleaving
-        let start = try Machine.makeMachine(configuration: .init(factor: 3))
+        typealias Machine = _CheckedSubject<MeterOwner>
+        let start = try Machine(configuredWith: .init(factor: 3))
         let sent = try advanceMeter(start)
         let captured = try #require(sent.snapshot.queues[1].pending.first?.lease)
         guard case .bound(let asked, _) = try sent._systemModelForStep().$service.binding else {
@@ -85,7 +85,7 @@ struct DirectedCallsTests {
         }
     }
 
-    private func advanceMeter(_ machine: MeterOwner.Interleaving) throws -> MeterOwner.Interleaving {
+    private func advanceMeter(_ machine: _CheckedSubject<MeterOwner>) throws -> _CheckedSubject<MeterOwner> {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
@@ -94,7 +94,7 @@ struct DirectedCallsTests {
 
     @Test("The result uses the value at the return point and requires a waiting caller")
     func results() throws {
-        let start = try Inventory.makeMachine()
+        let start = try Inventory(configuredWith: .init())
         let first = try #require(try start.inputBindings(for: .reserve).first)
         #expect(try first.requests.first?.value(as: Bool.self) == true)
         #expect(first.member.available == false)
@@ -124,7 +124,7 @@ struct DirectedCallsTests {
         #expect(report.claims["completed"] == .held)
         #expect(report.claims["checkoutWins"] == .reached)
         #expect(report.claims["warehouseWins"] == .reached)
-        #expect(Store.Interleaving.capacities == [2, 2])
+        #expect(_CheckedSubject<Store>.capacities == [2, 2])
         for winner in ["checkoutWins", "warehouseWins"] {
             let witness = try #require(report.witnesses[winner])
             #expect(witness.steps.count == 9)
@@ -139,7 +139,7 @@ extension DirectedCallsTests {
         #expect(report.claims["oneWinner"] == .held)
         #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
         #expect(report.claims["completed"] == .held)
-        let machine = try TwoCounters.Interleaving.makeMachine()
+        let machine = try _CheckedSubject<TwoCounters>(configuredWith: .init())
         for (claim, winner, loser) in [("firstWins", "first", "second"), ("secondWins", "second", "first")] {
             let witness = try #require(report.witnesses[claim])
             var turns = witness.steps.compactMap(\.turn)
@@ -148,8 +148,8 @@ extension DirectedCallsTests {
             let answers = messages.filter { $0.sender == "inventory" }
             #expect(answers.map(\.receiver) == [winner, loser])
             #expect(answers.map(\.arguments) == [[.bool(true)], [.bool(false)]])
-            let property = try #require(TwoCounters.Interleaving.Property.allCases.first {
-                TwoCounters.Interleaving.formalPropertyNames[$0] == claim
+            let property = try #require(_CheckedSubject<TwoCounters>.Property.allCases.first {
+                _CheckedSubject<TwoCounters>.formalPropertyNames[$0] == claim
             })
             try type(of: machine).verify(initial: [machine], property: property, turns: turns)
             let index = try #require(turns.firstIndex { $0.events.delivered.first?.sender == "inventory" })
@@ -171,7 +171,7 @@ extension DirectedCallsTests {
         let report = try await #check(IndependentInventoryStore.self)
         #expect(report.claims["untouchedUntilAnswered"] == .held)
         #expect(report.claims["bothWin"] == .reached)
-        #expect(IndependentInventoryStore.Interleaving.capacities == [1, 1, 1, 1])
+        #expect(_CheckedSubject<IndependentInventoryStore>.capacities == [1, 1, 1, 1])
         let witness = try #require(report.witnesses["bothWin"])
         #expect(witness.steps.count == 9)
         let deliveries = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)

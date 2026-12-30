@@ -20,7 +20,7 @@ struct KVsnapCorpusExecutionTests {
 
     @Test("Snapshot-isolation generated initialization and transaction choices remain typed")
     func nativeSnapshotIsolationRelation() throws {
-        var native = try KVsnapModel.makeMachine()
+        var native = try KVsnapModel(configuredWith: .init())
         let projection = try native.formalProjection(of: native.snapshot)
         #expect(Set(projection.entries.map { $0.token.description }) == [
             "pc", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
@@ -87,7 +87,7 @@ struct KVsnapCorpusExecutionTests {
             return selected.machine
         }
 
-        var machine = try start(.t1, from: Model.makeMachine())
+        var machine = try start(.t1, from: Model(configuredWith: .init()))
         machine = try start(.t2, from: machine)
         for transaction in [Model.Transaction.t1, .t2] {
             try machine.step(.read(process: transaction))

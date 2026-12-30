@@ -46,7 +46,7 @@ enum ContinuationFamilyProbe {
         let runs = inputs.map { input in
             """
             try run(\(String(reflecting: input.id)), starts: \(input.modelName)._checkerSubject.initialMachines(),
-                live: \(input.modelName)._checkerSubject.makeMachine(),
+                live: \(input.modelName)._checkerSubject.init(configuredWith: .init()),
                 publicValues: { ($0.count, $0.receipt, $0.finished) }, actions: [
                     ("collect", .collect), ("accept", .accept), ("finish", .finish), ("Terminating", .Terminating)
                 ])

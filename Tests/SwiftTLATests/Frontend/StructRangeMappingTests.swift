@@ -6,7 +6,7 @@ struct StructRangeMappingTests {
     @Test("Closed and half-open ranges work at a nonzero offset, an empty range, and Int.min")
     func configuredRange() throws {
         for (start, end) in [(3, 7), (0, 0), (Int.min, Int.min + 1)] {
-            var machine = try RangeMapping.makeMachine(configuration: .init(start: start, end: end))
+            var machine = try RangeMapping(configuredWith: .init(start: start, end: end))
             #expect(machine.closed == Array(start...end))
             #expect(machine.halfOpen == Array(start..<end))
             let image = Set((start...end).map { $0 % 2 })
@@ -21,7 +21,7 @@ struct StructRangeMappingTests {
 extension StructRangeMappingTests {
     @Test("Array concatenation preserves repetitions and set images collapse duplicates", arguments: [0, 3])
     func images(count: Int) throws {
-        var machine = try CollectionImages.makeMachine(configuration: .init(count: count))
+        var machine = try CollectionImages(configuredWith: .init(count: count))
         var expected = CollectionImages(count: count)
         #expect(machine.items == expected.items)
         #expect(machine.sums == expected.sums)
@@ -35,14 +35,14 @@ extension StructRangeMappingTests {
 extension StructRangeMappingTests {
     @Test("The filtered range starts at index zero and keeps the ascending offsets")
     func orderedFilter() throws {
-        var machine = try FilteredOffsets.makeMachine()
+        var machine = try FilteredOffsets(configuredWith: .init())
         try machine.send(.select)
         #expect(machine.chosen == 48)
     }
 
     @Test("Set consumes the flattened image of an ordered range filter")
     func filteredSetImage() throws {
-        var machine = try FilteredSetImages.makeMachine()
+        var machine = try FilteredSetImages(configuredWith: .init())
         try machine.send(.collect)
         #expect(machine.image == [0, 4, 5, 6, 7, 8, 9])
     }
@@ -58,7 +58,7 @@ extension StructRangeMappingTests {
             ([2, 5, 7], [[2, 5, 7], [2, 7, 5], [5, 2, 7], [5, 7, 2], [7, 2, 5], [7, 5, 2]])
         ]
         for (members, expected) in cases {
-            var machine = try GenericPermutationImage.makeMachine(configuration: .init(members: members))
+            var machine = try GenericPermutationImage(configuredWith: .init(members: members))
             try machine.send(.collect)
             #expect(machine.orderings == expected)
         }

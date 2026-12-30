@@ -16,14 +16,14 @@ struct FinishedProcessOutputTests {
 
     @Test("The output of the last step is delivered once")
     func outputOnce() throws {
-        var machine = try LastSaleCounter.makeMachine()
+        var machine = try LastSaleCounter(configuredWith: .init())
         #expect(try machine.send(.pay) == [.sold(ticket: 0)])
         #expect(machine.nowServing == 1)
     }
 
     @Test("A refused input carries the reason its #when gives")
     func refusalText() throws {
-        var machine = try LastSaleCounter.makeMachine()
+        var machine = try LastSaleCounter(configuredWith: .init())
         try machine.send(.pay)
         do {
             try machine.send(.pay)

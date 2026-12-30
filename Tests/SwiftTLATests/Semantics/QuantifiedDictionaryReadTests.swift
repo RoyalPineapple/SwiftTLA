@@ -9,7 +9,7 @@ struct QuantifiedDictionaryReadTests {
     }
 
     @Test func repeatedReadsRespectTheKey() throws {
-        let machine = try QuantifiedDictionaryReadModel.makeMachine()
+        let machine = try QuantifiedDictionaryReadModel(configuredWith: .init())
         #expect(try machine.violatedInvariants(checking: [.guarded, .cells], atLevel: 0).isEmpty)
     }
 }

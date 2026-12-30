@@ -2,11 +2,11 @@
 import Testing
 
 struct RoutedRequestTests {
-    typealias Desk = SettlementDesk.Interleaving
+    typealias Desk = _CheckedSubject<SettlementDesk>
 
     @Test @MainActor
     func externalOffersHaveTheSameBoundaryOnEveryRoute() async throws {
-        let start = try Desk.makeMachine()
+        let start = try Desk(configuredWith: .init())
         let outside = Desk.Action.submit(item: 6)
         var direct = start
         let session = start.connect { _, _ in }
@@ -33,25 +33,25 @@ struct RoutedRequestTests {
         #expect(after.posted == 5)
         let inbox = try #require(start.wires.firstIndex { $0.carried != nil })
         let child: PendingSettlement = try direct.snapshot.models.model(
-            start.wires[inbox].linkedMember, as: PendingSettlement.Interleaving.self)
+            start.wires[inbox].linkedMember, as: _CheckedSubject<PendingSettlement>.self)
         #expect(child.observed == 5)
         #expect(direct.snapshot.queues[inbox].pending.isEmpty)
         #expect(session.machine.snapshot == direct.snapshot)
     }
 
     @Test func queuedRequestsHonorTheReceiverGuardAndOutsideInputsKeepTheirDomains() throws {
-        let start = try Desk.makeMachine()
+        let start = try Desk(configuredWith: .init())
         let inbox = try #require(start.wires.firstIndex { $0.carried != nil })
         let wire = start.wires[inbox]
         func receiver(_ machine: Desk) throws -> PendingSettlement {
-            try machine.snapshot.models.model(wire.linkedMember, as: PendingSettlement.Interleaving.self)
+            try machine.snapshot.models.model(wire.linkedMember, as: _CheckedSubject<PendingSettlement>.self)
         }
         func following(_ machine: Desk, _ action: Desk.Action) throws -> Desk {
             let next = try machine.successors(for: action)
             try #require(next.count == 1)
             return next[0]
         }
-        let direct = try PendingSettlement.Interleaving.makeMachine()
+        let direct = try _CheckedSubject<PendingSettlement>(configuredWith: .init())
         #expect(try direct.successors(for: .record(item: 5)).isEmpty)
         #expect(try start.successors(for: .submit(item: 6)).isEmpty)
         let preparing = try following(start, .begin)

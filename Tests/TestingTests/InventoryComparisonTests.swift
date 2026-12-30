@@ -9,7 +9,7 @@ import Testing
 import UpstreamParity
 
 struct InventoryComparisonTests {
-    private typealias Machine = ReducedInventoryStore.Interleaving
+    private typealias Machine = _CheckedSubject<ReducedInventoryStore>
 
     private func inventoryModel(_ name: String) throws -> (Gate.Result, Model) {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -126,7 +126,7 @@ struct InventoryComparisonTests {
 
     @Test("A private bit that changes the next reserve leaves the comparison concrete")
     func observableInventory() throws {
-        typealias Observable = ObservableInventoryStore.Interleaving
+        typealias Observable = _CheckedSubject<ObservableInventoryStore>
         let (result, model) = try inventoryModel("ObservableInventoryStore")
         let selected = Set(Observable.invariantProperties + Observable.reachabilityProperties)
         let request = CheckRequest<Observable>(model.name.swift, checking: selected, deadlock: nil)

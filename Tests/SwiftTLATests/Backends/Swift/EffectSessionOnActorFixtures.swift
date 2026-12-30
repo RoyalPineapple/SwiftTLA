@@ -8,7 +8,7 @@ actor DeliveryWorker {
 
     /// Connects a machine of `EnumEffectDelivery`: a new one, or one that another session committed.
     func connectGeneratedMachine(continuing machine: EnumEffectDelivery? = nil) throws {
-        session = try (machine ?? EnumEffectDelivery.makeMachine()).connect { command, _ in
+        session = try (machine ?? EnumEffectDelivery(configuredWith: .init())).connect { command, _ in
             self.record(command)
         }
     }

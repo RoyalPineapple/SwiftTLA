@@ -140,7 +140,7 @@ struct LinkedPreparationBenchmarkTests {
         let properties = Array(Machine.Property.allCases)
         var result: [LocalScope] = []
         for offset in 0..<families {
-            let machine = try Machine.makeMachine(configuration: .init(offset: offset))
+            let machine = try Machine(configuredWith: .init(offset: offset))
             for scope in 0..<scopesPerFamily {
                 let claims = Set(["completed", "highDebug", "oddDebug"].enumerated().compactMap {
                     scope & (1 << $0.offset) != 0 ? $0.element : nil
@@ -342,16 +342,16 @@ struct LinkedPreparationBenchmarkTests {
         let combined = ExpectedPreparation(roles: ["firstReserve", "firstRemove", "secondReserve", "secondRemove"],
             operations: [["reserve"], ["remove"], ["reserve"], ["remove"]], states: [7, 7, 7, 7],
             classes: [2, 2, 2, 2], analyses: 2, discoveryStates: 14, partitions: 4)
-        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: LinkedPreparationCombinedRoot.Interleaving.initialMachines(),
-                     selected: Set(LinkedPreparationCombinedRoot.Interleaving.Property.allCases), repetitions: repetitions, expected: combined)
-        try composed("three_levels", name: "ThreeLevels", initial: ThreeLevels.Interleaving.initialMachines(),
-                     selected: Set(ThreeLevels.Interleaving.Property.allCases), repetitions: repetitions)
-        let shared: Set<ReducedInventoryStore.Interleaving.Property> = [
+        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: _CheckedSubject<LinkedPreparationCombinedRoot>.initialMachines(),
+                     selected: Set(_CheckedSubject<LinkedPreparationCombinedRoot>.Property.allCases), repetitions: repetitions, expected: combined)
+        try composed("three_levels", name: "ThreeLevels", initial: _CheckedSubject<ThreeLevels>.initialMachines(),
+                     selected: Set(_CheckedSubject<ThreeLevels>.Property.allCases), repetitions: repetitions)
+        let shared: Set<_CheckedSubject<ReducedInventoryStore>.Property> = [
             .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
         ]
-        try composed("inventory_shared", name: "ReducedInventoryStore", initial: ReducedInventoryStore.Interleaving.initialMachines(),
+        try composed("inventory_shared", name: "ReducedInventoryStore", initial: _CheckedSubject<ReducedInventoryStore>.initialMachines(),
                      selected: shared, repetitions: repetitions)
-        try composed("inventory_triple", name: "TripleScopeStore", initial: TripleScopeStore.Interleaving.initialMachines(),
-                     selected: Set(TripleScopeStore.Interleaving.Property.allCases), repetitions: repetitions)
+        try composed("inventory_triple", name: "TripleScopeStore", initial: _CheckedSubject<TripleScopeStore>.initialMachines(),
+                     selected: Set(_CheckedSubject<TripleScopeStore>.Property.allCases), repetitions: repetitions)
     }
 }

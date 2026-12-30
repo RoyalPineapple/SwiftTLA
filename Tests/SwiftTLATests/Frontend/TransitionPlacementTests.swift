@@ -41,7 +41,7 @@ struct TransitionPlacementTests {
         let client = """
             @main struct Client {
                 static func main() throws {
-                    var machine = try TransitionPlacementModel.makeMachine()
+                    var machine = try TransitionPlacementModel(configuredWith: .init())
                     try machine.step(.tick)
                     print(machine.value)
                 }
@@ -159,7 +159,7 @@ struct TransitionPlacementTests {
                 let pc = TLAStateProjection.Token(validating: "pc")!
                 let stack = TLAStateProjection.Token(validating: "stack")!
                 let callerFrame: TLAValue = .tuple([.record(["procedure": .string("Record"), "pc": .string("Finish")])])
-                var machine = try PlacementModel.makeMachine()
+                var machine = try PlacementModel(configuredWith: .init())
                 let initial = try machine.formalProjection(of: machine.snapshot)
                 precondition(initial.value(for: pc) == .string("Enter") && initial.value(for: stack) == .tuple([]))
 

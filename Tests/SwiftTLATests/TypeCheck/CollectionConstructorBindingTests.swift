@@ -12,7 +12,7 @@ struct CollectionConstructorBindingTests {
         #expect(swift.setResult == [7])
         #expect(swift.arrayResult == [8])
 
-        var generated = try CollectionMemberBindingModel.makeMachine()
+        var generated = try CollectionMemberBindingModel(configuredWith: .init())
         try generated.send(.members)
         #expect(generated.setResult == swift.setResult)
         #expect(generated.arrayResult == swift.arrayResult)
@@ -39,7 +39,7 @@ struct CollectionConstructorBindingTests {
         #expect(swift.setResult == [2, 4])
         #expect(swift.arrayResult == [2, 4])
 
-        var generated = try CollectionMemberBindingModel.makeMachine()
+        var generated = try CollectionMemberBindingModel(configuredWith: .init())
         try generated.send(.standard)
         #expect(generated.setResult == swift.setResult)
         #expect(generated.arrayResult == swift.arrayResult)

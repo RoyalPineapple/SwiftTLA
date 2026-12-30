@@ -58,7 +58,7 @@ private enum FeatureShape: String {
             var value: Int { machine.value }
 
             init() throws {
-                machine = try Counter.makeMachine()
+                machine = try Counter(configuredWith: .init())
             }
 
             @inline(never)
@@ -75,7 +75,7 @@ private enum FeatureShape: String {
         }
 
         func checkCounter(limit: Int) throws {
-            let machine = try Counter.makeMachine()
+            let machine = try Counter(configuredWith: .init())
             let start = ContinuousClock.now
             let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: limit + 1)
             let graphWall = ContinuousClock.now - start

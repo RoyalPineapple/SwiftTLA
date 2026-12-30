@@ -6,10 +6,10 @@ struct SelectedInitialStateTests {
     @Test("a finite set initializes every generated state and remains explicit in TLA")
     func enumeratesFiniteSetInitialStates() throws {
         typealias Machine = FiniteSetInitialStateModel
-        #expect(try Machine.makeMachine(.init(value: 2)).value == 2)
-        #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(value: 4)) }
+        #expect(try Machine(validating: .init(value: 2)).value == 2)
+        #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine(validating: .init(value: 4)) }
         // With no start given, the machine starts from one of the starts the check takes.
-        #expect([1, 2, 3].contains(try Machine.makeMachine().value))
+        #expect([1, 2, 3].contains(try Machine(configuredWith: .init()).value))
         let scenario = CheckRequest<Machine>("allStarts", checking: [.TypeOK])
         let initial = try scenario.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 3)
@@ -41,7 +41,7 @@ struct SelectedInitialStateTests {
     @Test("Selected initialization preserves dependent values and domains")
     func validatesDependentInitialization() throws {
         let initial = SelectedInitialStateModel(value: 100_000, copy: 100_001, neighbor: 100_001)
-        var machine = try SelectedInitialStateModel.makeMachine(initial)
+        var machine = try SelectedInitialStateModel(validating: initial)
         #expect(machine == initial)
         try machine.step(.advance)
         #expect(machine.value == 100_001)
@@ -53,7 +53,7 @@ struct SelectedInitialStateTests {
             .init(value: 7, copy: 8, neighbor: 9)
         ] {
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try SelectedInitialStateModel.makeMachine(invalid)
+                try SelectedInitialStateModel(validating: invalid)
             }
         }
     }

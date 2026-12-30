@@ -16,7 +16,7 @@ struct WithdrawalActionExpectationTests {
           arguments: [false, true])
     func checksRequestedAmount(shortDebit: Bool) throws {
         let scenario = scenario(shortDebit: shortDebit)
-        var machine = try Machine.makeMachine(configuration: scenario.configuration)
+        var machine = try Machine(configuredWith: scenario.configuration)
         try machine.send(.withdraw(amount: 10))
         #expect(machine.balance == (shortDebit ? 11 : 10))
 

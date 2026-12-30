@@ -76,7 +76,7 @@ struct TypedSelectionTests {
 
     @Test("Selection reads the current generated state")
     func selectionUsesCurrentState() throws {
-        var machine = try IncreasingSelection.makeMachine()
+        var machine = try IncreasingSelection(configuredWith: .init())
         for _ in 0..<3 {
             guard machine.cursor < 3 else { break }
             let previous = machine.cursor
@@ -112,7 +112,7 @@ struct TypedSelectionTests {
         #expect(literalMembers(choice.domain) == [.bool(false), .bool(true)])
         #expect(choice.predicate.kind == .bool(true))
 
-        var machine = try BooleanSelection.makeMachine()
+        var machine = try BooleanSelection(configuredWith: .init())
         #expect(machine.flag)
         #expect(try machine.enabledActions() == [.select])
         try machine.step(.select)
@@ -140,7 +140,7 @@ struct TypedSelectionTests {
             Issue.record("The checked enum selection lost its finite nominal type: \(choice.type)")
         }
 
-        var machine = try EnumSelection.makeMachine()
+        var machine = try EnumSelection(configuredWith: .init())
         #expect(machine.selected == .zed)
         try machine.step(.select)
         #expect(machine.selected == .alpha)
@@ -155,7 +155,7 @@ struct TypedSelectionTests {
         #expect(choice.type == .string)
         #expect(literalMembers(choice.domain) == [.string("alpha"), .string("zed")])
 
-        var machine = try StringSelection.makeMachine()
+        var machine = try StringSelection(configuredWith: .init())
         #expect(machine.selected == "zed")
         try machine.step(.select)
         #expect(machine.selected == "alpha")
@@ -170,7 +170,7 @@ struct TypedSelectionTests {
         #expect(choice.type == .string)
         #expect(literalMembers(choice.domain) == [.string("z"), .string("é")])
 
-        var machine = try CanonicalUnicodeStringSelection.makeMachine()
+        var machine = try CanonicalUnicodeStringSelection(configuredWith: .init())
         try machine.step(.select)
         #expect(machine.selected == "z")
 
@@ -179,7 +179,7 @@ struct TypedSelectionTests {
 
     @Test("String selection from a state set selects its least UTF-8 member")
     func stateDependentStringSelectionUsesLeastMember() throws {
-        var machine = try StateDependentUnicodeStringSelection.makeMachine()
+        var machine = try StateDependentUnicodeStringSelection(configuredWith: .init())
         try machine.step(.select)
         #expect(machine.selected == "z")
 
@@ -206,7 +206,7 @@ struct TypedSelectionTests {
             Issue.record("Expected a closed set of checked sequences")
         }
 
-        var machine = try SequenceSelection.makeMachine()
+        var machine = try SequenceSelection(configuredWith: .init())
         #expect(machine.selected == [2])
         try machine.step(.select)
         #expect(machine.selected == [1])
@@ -270,7 +270,7 @@ struct TypedSelectionTests {
 
     @Test("An empty choice in an If condition is an evaluation failure in TLA+")
     func conditionalChoiceConditionFailureHasNoTransition() throws {
-        #expect(try ConditionalChoiceConditionFailure.makeMachine().selected == 0)
+        #expect(try ConditionalChoiceConditionFailure(configuredWith: .init()).selected == 0)
 
         let turn = try selection(ConditionalChoiceConditionFailure.self)
         #expect(turn.bundle.tla.contains(#"{each \in {TRUE} : FALSE} /= {}"#))
@@ -278,7 +278,7 @@ struct TypedSelectionTests {
 
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
     func dynamicSequenceSelectionUsesLexicographicOrder() throws {
-        var machine = try DynamicSequenceSelection.makeMachine()
+        var machine = try DynamicSequenceSelection(configuredWith: .init())
         try machine.step(.select)
         #expect(machine.selected == [1])
 
@@ -289,7 +289,7 @@ struct TypedSelectionTests {
 
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
     func dynamicBooleanSequenceSelectionUsesLexicographicOrder() throws {
-        var machine = try DynamicBooleanSequenceSelection.makeMachine()
+        var machine = try DynamicBooleanSequenceSelection(configuredWith: .init())
         try machine.step(.select)
         #expect(machine.selected == [false])
 
@@ -305,7 +305,7 @@ extension TypedSelectionTests {
     @Test("A selection with no member above the position stops the process")
     func selectionWithoutMatchStops() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try IncreasingSelection.makeMachine()
+            var machine = try IncreasingSelection(configuredWith: .init())
             for expected in 1...3 {
                 try machine.step(.advance)
                 guard machine.cursor == expected else { return }
@@ -317,7 +317,7 @@ extension TypedSelectionTests {
     @Test("An empty selection stops the process when the machine takes the step")
     func closedMissingSelectionStopsOnSend() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ClosedMissingSelection.makeMachine()
+            var machine = try ClosedMissingSelection(configuredWith: .init())
             try atTrap { try machine.step(.advance) }
         })
     }
@@ -325,7 +325,7 @@ extension TypedSelectionTests {
     @Test("An empty selection stops the process when a check explores the step")
     func closedMissingSelectionStopsDuringChecking() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try ClosedMissingSelection.makeMachine()
+            let machine = try ClosedMissingSelection(configuredWith: .init())
             try atTrap {
                 try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
                     checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
@@ -336,7 +336,7 @@ extension TypedSelectionTests {
     @Test("A missing String selection stops the process")
     func missingStringSelectionStops() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try MissingStringSelection.makeMachine()
+            var machine = try MissingStringSelection(configuredWith: .init())
             try atTrap { try machine.step(.select) }
         })
     }
@@ -344,7 +344,7 @@ extension TypedSelectionTests {
     @Test("A nested empty selection stops the process")
     func nestedMissingSelectionStops() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try NestedMissingSelection.makeMachine()
+            var machine = try NestedMissingSelection(configuredWith: .init())
             try atTrap { try machine.step(.advance) }
         })
     }
@@ -352,7 +352,7 @@ extension TypedSelectionTests {
     @Test("An empty choice inside a sequence stops the process")
     func aggregateMissingSelectionStops() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try AggregateMissingSelection.makeMachine()
+            var machine = try AggregateMissingSelection(configuredWith: .init())
             try atTrap { try machine.step(.select) }
         })
     }
@@ -360,7 +360,7 @@ extension TypedSelectionTests {
     @Test("An addition past Int.max after a successful selection stops the process")
     func nestedSelectionOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try NestedOverflowSelection.makeMachine()
+            var machine = try NestedOverflowSelection(configuredWith: .init())
             guard machine.cursor == 0 else { return }
             try atTrap { try machine.step(.advance) }
         })
@@ -378,7 +378,7 @@ extension TypedSelectionTests {
     @Test("An empty choice in an If condition stops the process")
     func conditionalChoiceConditionFailureStops() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ConditionalChoiceConditionFailure.makeMachine()
+            var machine = try ConditionalChoiceConditionFailure(configuredWith: .init())
             try atTrap { try machine.step(.select) }
         })
     }

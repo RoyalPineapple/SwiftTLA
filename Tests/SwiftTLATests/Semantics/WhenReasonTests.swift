@@ -7,7 +7,7 @@ import Testing
 struct WhenReasonTests {
     @Test("A refused send carries the reason of the #when that said no")
     func refusedSendCarriesTheReason() throws {
-        var deli = try ReasonDeli.makeMachine()
+        var deli = try ReasonDeli(configuredWith: .init())
         let before = deli.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Sandwich isn’t ready")) {
             try deli.send(.collect(number: 1))
@@ -23,7 +23,7 @@ struct WhenReasonTests {
 
     @Test("The first #when that says no gives the reason")
     func theFirstRefusalGivesTheReason() throws {
-        var deli = try ReasonDeli.makeMachine()
+        var deli = try ReasonDeli(configuredWith: .init())
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "That ticket has not been bought")) {
             try deli.send(.make(number: 2))
         }
@@ -37,7 +37,7 @@ struct WhenReasonTests {
 
     @Test("A #when without a reason gives its condition as written")
     func noReasonGivesTheCondition() throws {
-        var deli = try ReasonDeli.makeMachine()
+        var deli = try ReasonDeli(configuredWith: .init())
         for _ in 0..<2 { try deli.send(.order) }
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "lastTicket < 2 does not hold")) {
             try deli.send(.order)
@@ -46,7 +46,7 @@ struct WhenReasonTests {
 
     @Test("An argument outside its @In values says so")
     func argumentOutsideItsValues() throws {
-        var deli = try ReasonDeli.makeMachine()
+        var deli = try ReasonDeli(configuredWith: .init())
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "number is not one of its @In values")) {
             try deli.send(.make(number: 3))
         }
@@ -56,7 +56,7 @@ struct WhenReasonTests {
     func everyRefusedRunGivesItsReason() throws {
         // The application takes the values of a `#oneOf` in a random order, so the first refused run varies.
         for _ in 0..<20 {
-            var oven = try ReasonOven.makeMachine()
+            var oven = try ReasonOven(configuredWith: .init())
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(
                 reason: "A large loaf needs a warm oven; A small loaf needs a warm oven")) { try oven.send(.bake) }
         }
@@ -64,7 +64,7 @@ struct WhenReasonTests {
 
     @Test("Step carries the reason too")
     func stepCarriesTheReason() throws {
-        var deli = try ReasonDeli.makeMachine()
+        var deli = try ReasonDeli(configuredWith: .init())
         #expect(throws: Refusal(reason: "Sandwich isn’t ready")) {
             try deli.step(.collect(number: 1))
         }

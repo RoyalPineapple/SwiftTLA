@@ -13,7 +13,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(starts.map { [$0.chosen, $0.offset, $0.quotient] } ==
             [[1, 4, 4], [2, 4, 2], [1, 6, 6], [2, 6, 3]])
         for start in starts {
-            let selected = try Machine.makeMachine(start)
+            let selected = try Machine(validating: start)
             let states = try selected.successors(for: .tick)
             let next = try #require(states.first)
             #expect(next.offset == start.offset)
@@ -52,7 +52,7 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("Returning and plain actions publish their own payload at the committed snapshot")
     func replyAndEffects() throws {
-        let leaf = try ReductionConfiguredLeaf.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
+        let leaf = try ReductionConfiguredLeaf(configuredWith: .init(amount: 3, permitsAdvance: true))
         var responses: [MachineStep<ReductionConfiguredLeaf>] = []
         try leaf.visitOutcomes(for: .advance) { outcome in
             if case .step(let step) = outcome { responses.append(step) }
@@ -69,7 +69,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(step.branch == NativeBranchYield(arm: nil))
         #expect(leaf.count == 0 && !leaf.advanced)
 
-        let van = try RandomStop.makeMachine()
+        let van = try RandomStop(configuredWith: .init())
         var stops: [Int] = []
         try van.visitOutcomes(for: .drive) { outcome in
             if case .step(let step) = outcome {
@@ -86,7 +86,7 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("Equal destinations keep their own choice offsets until the distinct consumer")
     func rawAndDistinct() throws {
-        let start = try RepeatedPick.makeMachine()
+        let start = try RepeatedPick(configuredWith: .init())
         var raw: [MachineStep<RepeatedPick>] = []
         var picks: [RecordedChoice] = []
         try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
@@ -116,7 +116,7 @@ struct GeneratedValidationReplyContractTests {
     @Test("A fault on a later arm follows the earlier move and ends both traversal surfaces")
     func firstFaultIsTerminal() throws {
         typealias Machine = LaterArmFault
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let expected = MachineActionEvaluationFailure<Machine.Action>(action: .pick, reason: LaterArmFault.failure)
         var attempts: [Machine.Action] = []
         var raw: [Int] = []
@@ -151,7 +151,7 @@ struct GeneratedValidationReplyContractTests {
 
     @Test("A decisive visitor never evaluates the bad sibling and its own errors pass through")
     func consumerStopsAtTheFirstSuccess() throws {
-        let start = try LaterArmFault.makeMachine()
+        let start = try LaterArmFault(configuredWith: .init())
         var reached: [Int] = []
         let found = try start.visitSuccessors(for: .pick) { next in
             reached.append(next.value)

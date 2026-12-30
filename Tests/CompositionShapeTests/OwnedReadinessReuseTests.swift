@@ -16,7 +16,7 @@ struct OwnedReadinessReuseTests {
     }
 
     private func checkGuestPolls() throws {
-        var guest = try ReadinessWitness.makeMachine()
+        var guest = try ReadinessWitness(configuredWith: .init())
         try guest.step(.arm(failAt: 2))
         var arms: [[Int]] = []
         try guest.visitOutcomes(for: .poll) { event in
@@ -1317,8 +1317,8 @@ struct OwnedReadinessReuseTests {
     @Test("A leaf behind a room guard lends its first success to idle, or receives the completed sites",
           arguments: [false, true])
     func delayedBlockedLeaf(memberFirst: Bool) throws {
-        typealias Owner = LeafRoomListener.Interleaving
-        var owner = try Owner.makeMachine()
+        typealias Owner = _CheckedSubject<LeafRoomListener>
+        var owner = try Owner(configuredWith: .init())
         try owner.step(._inside_sender(.first))
         try owner.step(.deliver_sender_outputs)
         // The output queue is empty. Deny room at the surrounding boundary

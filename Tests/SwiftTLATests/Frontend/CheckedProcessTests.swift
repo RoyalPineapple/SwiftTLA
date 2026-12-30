@@ -3,7 +3,7 @@ import Testing
 
 @Suite struct CheckedProcessTests {
     @Test func aQualifiedDomainAndShadowedInputsUseTheCheckedBindings() throws {
-        var machine = try CheckedInputLabels.makeMachine()
+        var machine = try CheckedInputLabels(configuredWith: .init())
         #expect(Set(try machine.enabledActions()) == [.sample(process: 1), .sample(process: 2), .set(to: 1), .set(to: 2)])
         #expect(try !machine.isEnabled(.set(to: 3)))
         try machine.step(.sample(process: 1))
@@ -16,7 +16,7 @@ import Testing
     }
 
     @Test func aSystemAndALiveMachineNumberTurnsInAwaitOrder() throws {
-        let start = try CheckedStepOrder.makeMachine()
+        let start = try CheckedStepOrder(configuredWith: .init())
         #expect(try start.siteBindings(2).isEmpty)
         let first = try #require(try start.siteBindings(1).first)
         #expect(first.action == .first)
@@ -37,7 +37,7 @@ import Testing
     }
 
     @Test func aProcedureAtTheEndOfALoopReturnsToItsCondition() throws {
-        var machine = try CheckedLoopCall.makeMachine()
+        var machine = try CheckedLoopCall(configuredWith: .init())
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         try machine.step(.ready)
         let frame = TLAValue.record(["procedure": .string("Work"), "pc": .string("ready"), "parameter0": .int(0)])
@@ -54,7 +54,7 @@ import Testing
     }
 
     @Test func anImplicitBooleanFamilyRunsEachMemberOnce() throws {
-        let start = try CheckedBooleanFamily.makeMachine()
+        let start = try CheckedBooleanFamily(configuredWith: .init())
         #expect(Set(try start.enabledActions()) == [.record(process: false), .record(process: true)])
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 5)
         let orders = Set(graph.transitions.keys.map(\.order))
@@ -62,7 +62,7 @@ import Testing
     }
 
     @Test func aPendingTurnWithoutACounterPublishesEachWriteOnce() throws {
-        var machine = try CheckedProgressLoop.makeMachine()
+        var machine = try CheckedProgressLoop(configuredWith: .init())
         for value in [1, 2] {
             try machine.step(.advance)
             #expect(machine.value == value)
@@ -102,7 +102,7 @@ import Testing
     }
 
     @Test func aProcedureAtEntryWaitsForItsPeerAndThenReturns() throws {
-        var machine = try CheckedHandshake.makeMachine()
+        var machine = try CheckedHandshake(configuredWith: .init())
         try machine.step(.wave(process: 0))
         let waiting = machine.snapshot
         // Waiting changes nothing, so it is no step.
@@ -149,7 +149,7 @@ import Testing
     }
 
     @Test func eachMemberCanReuseAnEntryThatOnlyItWrites() throws {
-        var machine = try CheckedOwnEntry.makeMachine()
+        var machine = try CheckedOwnEntry(configuredWith: .init())
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
         let projected = try machine.formalProjection(of: machine.snapshot)
@@ -160,7 +160,7 @@ import Testing
     }
 
     @Test func anAuthoredLookupUsesItsOwnKeyInsideTheMembersSavedResult() throws {
-        var machine = try CheckedLookupArgument.makeMachine()
+        var machine = try CheckedLookupArgument(configuredWith: .init())
         try machine.step(.sample(process: 2))
         try machine.step(.record(process: 2))
         #expect(machine.totals == [2: 11])
@@ -172,7 +172,7 @@ import Testing
     }
 
     @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
-        var machine = try CheckedFramedRead.makeMachine()
+        var machine = try CheckedFramedRead(configuredWith: .init())
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
         try machine.step(.sample)
@@ -192,7 +192,7 @@ import Testing
     }
 
     @Test func aProcedureRestoresEveryCallerSlot() throws {
-        var machine = try CheckedFrameArguments.makeMachine()
+        var machine = try CheckedFrameArguments(configuredWith: .init())
         let text = try #require(TLAStateProjection.Token(validating: "parameter0"))
         let flag = try #require(TLAStateProjection.Token(validating: "parameter1"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))

@@ -20,13 +20,13 @@ struct MixedServiceTests {
         #expect(!route.returns)
         #expect(MixedService._hasReplies)
         #expect(MixedServiceOwner._SwiftTLASystem.wires.count == 1)
-        #expect(MixedServiceOwner.Interleaving.capacities == [1])
-        try MixedServiceOwner.Interleaving.validateRoutes(routes)
+        #expect(_CheckedSubject<MixedServiceOwner>.capacities == [1])
+        try _CheckedSubject<MixedServiceOwner>.validateRoutes(routes)
 
         var phantomReturn = route
         phantomReturn.returns = true
         #expect(throws: LinkedPlanError.self) {
-            try MixedServiceOwner.Interleaving.validateRoutes([phantomReturn])
+            try _CheckedSubject<MixedServiceOwner>.validateRoutes([phantomReturn])
         }
     }
 }

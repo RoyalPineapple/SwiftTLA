@@ -7,7 +7,7 @@ struct TemporalSafetyBoundaryTests {
     @Test("State and action invariants retain the excluded edge without adding it to the native graph")
     func reportsConcreteExcludedArrival() throws {
         typealias Machine = TemporalSafetyAtBoundary
-        let first = try Machine.makeMachine()
+        let first = try Machine(configuredWith: .init())
         let properties: Set<Machine.Property> = [.BoundedState, .BoundedStep]
         let report = try first.checkReport(properties: properties, checkDeadlock: false, maximumStates: 5)
         try #require(report.selectionSummary == .failed)
@@ -60,7 +60,7 @@ struct TemporalSafetyBoundaryTests {
           arguments: [false, true])
     func earlierProbeSurvivesStop(checkInvariant: Bool) throws {
         typealias Machine = BoundaryProbeBeforeStop
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         let properties: Set<Machine.Property> = checkInvariant ? [.BoundarySafe, .NoTwo] : [.BoundarySafe]
         let report = try initial.checkReport(properties: properties, checkDeadlock: false, maximumStates: 1)
         guard case .counterexample(let violation) = report.outcome else {

@@ -38,7 +38,7 @@ struct NumericFoldModelTests {
             #expect(try corrupted.violatedInvariants(checking: [.resultMatchesMathematicalSum], atLevel: 1) == [.resultMatchesMathematicalSum])
         }
         let configuration = NumericFold.Configuration(operands: [Int.max, Int.min, 5], minimum: Int.min, maximum: Int.max)
-        let start = try NumericFold.makeMachine(configuration: configuration)
+        let start = try NumericFold(configuredWith: configuration)
         let lost = try start.replacing(negative: [])
         #expect(try lost.violatedInvariants(checking: [.cancellationConservesExactSum], atLevel: 1) == [.cancellationConservesExactSum])
     }

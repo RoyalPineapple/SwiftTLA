@@ -20,7 +20,7 @@ struct PublicActionVerdictModelTests {
                             case .invalidStart, .unsupported: verdict = .failed
                             }
                         }
-                        var machine = try PublicActionVerdict.makeMachine()
+                        var machine = try PublicActionVerdict(configuredWith: .init())
                         try machine.send(.inspect(expected: expected, observed: observed, matches: matches, unchanged: unchanged))
                         #expect(machine.verdict == verdict)
                         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)

@@ -296,7 +296,7 @@ struct MachineValidationTests {
         #expect(fault.site == 1 && fault.kind == "divisionByZero" && fault.operands == [0])
         #expect(fault.before.count == 1)
         #expect(fault.before.first?.name == "divisor" && fault.before.first?.value == .int(0))
-        let selected = try InitialFailureWithSiblingModel.makeMachine(.init(divisor: 1, quotient: 1))
+        let selected = try InitialFailureWithSiblingModel(validating: .init(divisor: 1, quotient: 1))
         #expect(selected.quotient == 1)
     }
 

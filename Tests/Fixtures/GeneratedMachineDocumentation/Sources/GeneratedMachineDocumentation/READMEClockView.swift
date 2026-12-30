@@ -29,8 +29,8 @@ struct ClockView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try ClockModel.makeMachine(
-                    .init(hour: 16, minute: 19, second: 59)
+                machine = try ClockModel(
+                    validating: .init(hour: 16, minute: 19, second: 59)
                 )
             } catch {
                 diagnostic = String(describing: error)

@@ -3,7 +3,7 @@ import Testing
 
 struct EnabledActionPayloadTests {
     @Test func identityAndArrivalVisitorsCannotConsumeTheSource() throws {
-        let start = try EnabledActionPayload.makeMachine()
+        let start = try EnabledActionPayload(configuredWith: .init())
         var guests: [[EnabledActionPayload.Action]] = []
         var edges: [EnabledActionPayload.Action] = []
         func visitStart() throws {
@@ -40,7 +40,7 @@ struct EnabledActionPayloadTests {
     }
 
     @Test func enablednessUsesTheGeneratedPayloadLabelForAnUnlabeledMethod() throws {
-        var machine = try EnabledActionPayload.makeMachine()
+        var machine = try EnabledActionPayload(configuredWith: .init())
         #expect(try machine.enabledActions() == [.move(step: 1)])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 

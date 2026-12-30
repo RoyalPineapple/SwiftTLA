@@ -7,6 +7,6 @@ struct InitializerFieldIdentityTests {
         let machines = try Model.initialMachines()
         #expect(machines.map { [$0.origin, $0.decoy, $0.copied] } == [[3, 4, 3], [4, 4, 4]])
         let selected = Model(origin: 3, decoy: 4, copied: 3)
-        #expect(try Model.makeMachine(selected) == selected)
+        #expect(try Model(validating: selected) == selected)
     }
 }

@@ -41,7 +41,7 @@ struct GeneratedInitialStateNestingTests {
     @Test("A selected start of a sixteen-variable model is checked against every initializer")
     func selectedStartIsChecked() throws {
         let start = Self.state(c0: 1, c1: 0, c2: 1)
-        let selected = try Model.makeMachine(start)
+        let selected = try Model(validating: start)
         #expect(selected.c0 == 1 && selected.c1 == 0 && selected.c2 == 1)
         #expect([selected.v0, selected.v1, selected.v2, selected.v3, selected.v4, selected.v5, selected.v6,
                  selected.v7, selected.v8, selected.v9, selected.v10, selected.v11, selected.v12].allSatisfy { $0 == 0 })
@@ -51,7 +51,7 @@ struct GeneratedInitialStateNestingTests {
             Self.state(c0: 0, c1: 0, c2: 0, v5: 1),
             Self.state(c0: 0, c1: 0, c2: 0, v12: 1)
         ] {
-            #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.makeMachine(invalid) }
+            #expect(throws: GeneratedMachineError.invalidInitialState) { try Model(validating: invalid) }
         }
     }
 

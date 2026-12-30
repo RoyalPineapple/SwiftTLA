@@ -155,19 +155,19 @@ struct GeneratorDriverAgreementTests {
     @Test("A holder enumerates and admits the same configured keys and Boolean flags")
     func holderAdmission() throws {
         typealias Holder = AdmissionHolder<Int>
-        let start = try Holder.Interleaving.makeMachine(configuration: .init(keys: [2, 5]))
+        let start = try _CheckedSubject<Holder>(configuredWith: .init(keys: [2, 5]))
         let initial = try start._systemModel()
-        let smaller = try Holder.Interleaving.makeMachine(configuration: .init(keys: [2]))._systemModel()
+        let smaller = try _CheckedSubject<Holder>(configuredWith: .init(keys: [2]))._systemModel()
         #expect(initial.structuralIdentity != smaller.structuralIdentity)
         #expect(try _heldFormal(Holder.self, initial) == _heldFormal(Holder.self, smaller))
 
         let candidates = try start.actionCandidates()
-        let expected: [Holder.Interleaving.Action: Bool] = [
+        let expected: [_CheckedSubject<Holder>.Action: Bool] = [
             .begin(key: 2, flag: false): false, .begin(key: 2, flag: true): true,
             .begin(key: 5, flag: false): false, .begin(key: 5, flag: true): true
         ]
         #expect(candidates.count == expected.count && Set(candidates) == Set(expected.keys))
-        let outside = Holder.Interleaving.Action.begin(key: 3, flag: true)
+        let outside = _CheckedSubject<Holder>.Action.begin(key: 3, flag: true)
         #expect(try start.successors(for: outside).isEmpty)
         var refused = initial
         let admitted = refused._apply(outside)
@@ -195,7 +195,7 @@ struct GeneratorDriverAgreementTests {
 
     @Test("A holder's process position survives each snapshot and agrees with the formal state")
     func holderProcessProjection() throws {
-        var machine = try TallyDesk.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<TallyDesk>(configuredWith: .init())
         var held = try machine._systemModel()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         for (ticks, label) in ["tick", "tock", "Done"].enumerated() {
@@ -235,7 +235,7 @@ struct GeneratorDriverAgreementTests {
         let (generator, compiler) = try Self.expansions(try String(contentsOf: fixture, encoding: .utf8))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
-        let start = try PublicStateDefaults.makeMachine()
+        let start = try PublicStateDefaults(configuredWith: .init())
         #expect(start == PublicStateDefaults())
         #expect(start.count == 2 && start.open)
         let supplied = PublicStateDefaults(count: 3, open: false)

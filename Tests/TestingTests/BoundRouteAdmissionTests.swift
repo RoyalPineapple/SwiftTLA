@@ -20,7 +20,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("An owner checks the nested physical destination before entering the callee")
     func heldRoom() throws {
-        var machine = try OwnedRoom.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<OwnedRoom>(configuredWith: .init())
         try machine.step(.ring)
         #expect(try !machine.isEnabled(.ring))
         try machine.step(.post)
@@ -38,9 +38,9 @@ struct BoundRouteAdmissionTests {
 
     @Test("An owned turn reserves its sibling's one-slot inbox exactly once through the handler")
     func siblingRoom() throws {
-        var machine = try SiblingRoom.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<SiblingRoom>(configuredWith: .init())
         try machine.step(._inside_chime(.first))
-        typealias Action = SiblingRoom.Interleaving.Action
+        typealias Action = _CheckedSubject<SiblingRoom>.Action
         let full = machine.snapshot
         let blocked = Action._inside_chime(.second)
         let drain = Action._inside_entry(.deliver_self__send_sink)
@@ -70,7 +70,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Direct and forwarded calls share the FIFO in the order the owner made them")
     func interleavedSenders() throws {
-        var subject = try InterleavedDeliveries.Interleaving.makeMachine()
+        var subject = try _CheckedSubject<InterleavedDeliveries>(configuredWith: .init())
         let posted = try subject.takeObserved(.post)
         #expect(posted.events.queued.map(\.receiver) == Array(repeating: "sink", count: 4))
         #expect(posted.events.queued.map(\.arguments) == [[.int(1)], [.int(2)], [.int(3)], [.int(4)]])
@@ -107,8 +107,8 @@ struct BoundRouteAdmissionTests {
             return queued
         }
         // The last ignored event reaches a full driver without using a slot.
-        let one = try publications(SelectOne.Interleaving.makeMachine(), [.notice, .changed, .notice])
-        let both = try publications(SelectBoth.Interleaving.makeMachine(), [.notice, .changed])
+        let one = try publications(_CheckedSubject<SelectOne>(configuredWith: .init()), [.notice, .changed, .notice])
+        let both = try publications(_CheckedSubject<SelectBoth>(configuredWith: .init()), [.notice, .changed])
         #expect(one == ["changed"])
         #expect(both == ["notice", "changed"])
 
@@ -126,13 +126,13 @@ struct BoundRouteAdmissionTests {
                 return Spec.members[routes.wires[slot].linkedMember].role
             }
         }
-        #expect(try forwarded(RoomHall.Interleaving.makeMachine()) == ["sink", "sink"])
-        #expect(try forwarded(RoomSplitHall.Interleaving.makeMachine()) == ["first", "second"])
+        #expect(try forwarded(_CheckedSubject<RoomHall>(configuredWith: .init())) == ["sink", "sink"])
+        #expect(try forwarded(_CheckedSubject<RoomSplitHall>(configuredWith: .init())) == ["first", "second"])
     }
 
     @Test("The recipient reserves only retained publications while preserving their FIFO order")
     func roomForVisibleEvents() throws {
-        var one = try SelectOne.Interleaving.makeMachine()
+        var one = try _CheckedSubject<SelectOne>(configuredWith: .init())
         try one.step(._inside_self(.first))
         try one.step(.deliver_self__send_pair)
         #expect(one.snapshot.queues.flatMap(\.pending).map(\.baseName) == ["changed"])
@@ -143,7 +143,7 @@ struct BoundRouteAdmissionTests {
         try one.step(.deliver_pair_outputs)
         #expect(try one._systemModelForStep().count == 2)
 
-        var both = try SelectBoth.Interleaving.makeMachine()
+        var both = try _CheckedSubject<SelectBoth>(configuredWith: .init())
         try both.step(._inside_self(.first))
         try both.step(.deliver_self__send_pair)
         #expect(both.snapshot.queues.flatMap(\.pending).map(\.baseName) == ["notice", "changed"])
@@ -189,15 +189,15 @@ struct BoundRouteAdmissionTests {
             #expect(try machine._systemModelForStep()[keyPath: heard] == 2)
             #expect(try machine.isIdle)
         }
-        try check(FilteredRoomBell.Interleaving.makeMachine(), post: .post, receive: .deliver_self__send_bell,
+        try check(_CheckedSubject<FilteredRoomBell>(configuredWith: .init()), post: .post, receive: .deliver_self__send_bell,
                   drain: .deliver_bell_outputs, heard: \.heard)
-        try check(UnfilteredRoomBell.Interleaving.makeMachine(), post: .post, receive: .deliver_self__send_bell,
+        try check(_CheckedSubject<UnfilteredRoomBell>(configuredWith: .init()), post: .post, receive: .deliver_self__send_bell,
                   drain: .deliver_bell_outputs, heard: \.heard)
     }
 
     @Test("A filtered delivery preserves the preceding event and its caller's directed reply")
     func filteredReplies() throws {
-        var machine = try FilteredBatch.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<FilteredBatch>(configuredWith: .init())
         try machine.step(._inside_left(._inside_self(.takeOfDesk)))
         try machine.step(._inside_right(._inside_self(.takeOfDesk)))
         try machine.step(.deliver_self__send_desk)
@@ -227,7 +227,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("A queued quiet call waits for room in the receiver's own linked inbox")
     func roomInsideReceiver() throws {
-        var machine = try RoomAtDelivery.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<RoomAtDelivery>(configuredWith: .init())
         try machine.step(.submit)
         try machine.step(.deliver_self__send_relay)
         try machine.step(.submit)
@@ -246,7 +246,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Full nested links stop a queued delivery before its receiver assertion")
     func roomBeforeDelivery() throws {
-        var machine = try AssertAtDelivery.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<AssertAtDelivery>(configuredWith: .init())
         try machine.step(.submit)
         try machine.step(.deliver_self__send_relay)
         try machine.step(.submit)
@@ -259,7 +259,7 @@ struct BoundRouteAdmissionTests {
         // roster would hit the receiver assertion before the next run.
         var order = _TurnOrder()
         try order.execution.begin(inDomain: true)
-        let run = MachineRun<AssertAtDelivery.Interleaving>()
+        let run = MachineRun<_CheckedSubject<AssertAtDelivery>>()
         let waiting = try run.take(machine, schedule: &order, actorAdmission: true)
         #expect(waiting == nil && order.execution.committed == 0)
         try reachesSenderAssertion(machine, .deliver_self__send_relay)
@@ -267,8 +267,8 @@ struct BoundRouteAdmissionTests {
 
     @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
     func wholeHandler() throws {
-        typealias Machine = RoomDoor.Interleaving
-        var door = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<RoomDoor>
+        var door = try Machine(configuredWith: .init())
         for input in [Machine.Action.ring, .warn] {
             #expect(RoomDoor._SwiftTLASystem._sends(input) == LinkSlots([0, 2, 1]))
         }
@@ -316,7 +316,7 @@ struct BoundRouteAdmissionTests {
     @Test("Binding both ports to one inbox merges alternatives before reserving room")
     func sameDestination() throws {
         #expect(RoomHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2]))
-        var hall = try RoomHall.Interleaving.makeMachine()
+        var hall = try _CheckedSubject<RoomHall>(configuredWith: .init())
         try hall.step(.ring)
         let waiting = hall.snapshot
         #expect(waiting.queues.map(\.pending.count) == [2])
@@ -330,7 +330,7 @@ struct BoundRouteAdmissionTests {
         try hall.step(.deliver_self__send_sink)
         #expect(hall.snapshot.queues.map(\.pending.count) == [1])
         #expect(try hall.isEnabled(.ring))
-        var admitted: RoomHall.Interleaving?
+        var admitted: _CheckedSubject<RoomHall>?
         try hall.visitLive(.ring, inputOnly: true) { step in
             try #require(admitted == nil)
             admitted = step.successor
@@ -344,10 +344,10 @@ struct BoundRouteAdmissionTests {
 
     @Test("With distinct bindings the quiet call actually sends twice to the first port")
     func separateDestinations() throws {
-        let input = RoomSwitchboard.Interleaving.Action.ring
+        let input = _CheckedSubject<RoomSwitchboard>.Action.ring
         #expect(RoomSwitchboard._sends(input) == LinkSlots([0, 2, 1]))
         #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 1]))
-        var hall = try RoomSplitHall.Interleaving.makeMachine()
+        var hall = try _CheckedSubject<RoomSplitHall>(configuredWith: .init())
         try hall.step(.ring)
         #expect(hall.snapshot.queues.map(\.pending.count) == [2, 0])
         #expect(try !hall.isEnabled(.ring))
@@ -359,7 +359,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Room is checked before invoking the sender, even when the sender would fail")
     func roomBeforeCall() throws {
-        var machine = try RoomBeforeCall.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<RoomBeforeCall>(configuredWith: .init())
         try machine.step(.post)
         let full = machine.snapshot
         #expect(full.queues.map(\.pending.count) == [1])
@@ -377,7 +377,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("A full copy stops the authored action at the addressed send")
     func roomAtCopy() throws {
-        typealias Machine = RoomAtCopy.Interleaving
+        typealias Machine = _CheckedSubject<RoomAtCopy>
         let first = MemberID<RoomSink>(number: 1)
         let second = MemberID<RoomSink>(number: 2)
         var machine = try #require(try Machine.initialMachines(copies: ["sinks": 2]).first)
@@ -401,7 +401,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Equal FIFO states preserve both physical send orders, including duplicate sends")
     func postsInBindingOrder() throws {
-        let start = try OrderedPosts.Interleaving.makeMachine()
+        let start = try _CheckedSubject<OrderedPosts>(configuredWith: .init())
         let row = try start.observedTurns()
         try #require(row.count == 2)
         #expect(row[0].machine.snapshot == row[1].machine.snapshot)
@@ -414,7 +414,7 @@ struct BoundRouteAdmissionTests {
         #expect(turns.map { $0.events.queued.map(\.receiver) } == [
             ["second", "first", "first"], ["first", "second", "first"]
         ])
-        let authenticated = try OrderedPosts.Interleaving.replayStart(in: [start], matching: initial)
+        let authenticated = try _CheckedSubject<OrderedPosts>.replayStart(in: [start], matching: initial)
         for turn in turns {
             #expect(turn.reply?.arguments == [.bool(true)])
             #expect(turn.events.pending.map(\.receiver) == ["first", "first", "second"])
@@ -447,10 +447,10 @@ struct BoundRouteAdmissionTests {
 
     @Test("The graph confirmer independently checks the actual send order")
     func confirmPhysicalOrder() throws {
-        let start = try OrderedPosts.Interleaving.makeMachine()
+        let start = try _CheckedSubject<OrderedPosts>(configuredWith: .init())
         var recorded: TurnReceipt?
         var forged: TurnReceipt?
-        var target: OrderedPosts.Interleaving?
+        var target: _CheckedSubject<OrderedPosts>?
         try start.visitOutcomes(for: .post) { event in
             guard case .step(let step) = event else { return true }
             let receipt = try #require(step.receipt)
@@ -479,7 +479,7 @@ struct BoundRouteAdmissionTests {
 extension BoundRouteAdmissionTests {
     @Test("An empty family binds the sender type without running a future copy's initializer")
     func emptyFamilyStart() throws {
-        let starts = try EmptySenderFamily.Interleaving.initialMachines(copies: ["senders": 1])
+        let starts = try _CheckedSubject<EmptySenderFamily>.initialMachines(copies: ["senders": 1])
         let first = try #require(starts.first)
         #expect(starts.count == 1)
         #expect(first.copyBounds == ["senders": 1])
@@ -489,15 +489,15 @@ extension BoundRouteAdmissionTests {
         #expect(family.starts.isEmpty)
         let fields = try first.formalProjection(of: first.snapshot).entries
         #expect(fields.first { $0.token.description == "sendersSelfValue" }?.value == .function([:]))
-        #expect(Set(fields.map(\.token.description)) == Set(EmptySenderFamily.Interleaving._formalFieldNames))
+        #expect(Set(fields.map(\.token.description)) == Set(_CheckedSubject<EmptySenderFamily>._formalFieldNames))
         #expect(throws: SystemMachineError.unresolvedLink("MissingSender")) {
-            try MissingSender.Interleaving.initialMachines()
+            try _CheckedSubject<MissingSender>.initialMachines()
         }
     }
 
     @Test("An absent receiver contributes a vacuous state claim without binding an invented instance")
     func emptyFamilyClaim() throws {
-        typealias Family = EmptySenderFamily.Interleaving
+        typealias Family = _CheckedSubject<EmptySenderFamily>
         let first = try #require(try Family.initialMachines(copies: ["senders": 1]).first)
         let selected: Set<Family.Property> = [.senders(.nonnegative)]
         #expect(selected.isSubset(of: Family.invariantProperties))
@@ -507,7 +507,7 @@ extension BoundRouteAdmissionTests {
 
     @Test("Each potential sender has its own process promise before insertion")
     func emptyFamilyFairness() throws {
-        typealias Family = EmptySenderFamily.Interleaving
+        typealias Family = _CheckedSubject<EmptySenderFamily>
         let first = try #require(try Family.initialMachines(copies: ["senders": 2]).first)
         let conditions = try first.fairnessConditions()
         for number in 1...2 {
@@ -524,7 +524,7 @@ extension BoundRouteAdmissionTests {
     @Test("Adding the first caller still evaluates its invalid default")
     func firstSenderRunsItsInitializer() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try EmptySenderFamily.Interleaving.makeMachine()
+            var machine = try _CheckedSubject<EmptySenderFamily>(configuredWith: .init())
             let id = MemberID<MissingSender>(number: 1)
             try atTrap { try machine.step(.add(id: id)) }
         })

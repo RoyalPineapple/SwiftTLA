@@ -7,7 +7,7 @@ struct GraphEngineClaimAuditTests {
     func traceRejectsWrongTie() throws {
         let config = ShortestTraceSearch.Configuration(stateCount: 3, offsets: [0, 1, 2, 2], targets: [3, 3],
             initial: [2, 1, 2], goal: 3)
-        var machine = try ShortestTraceSearch.makeMachine(configuration: config)
+        var machine = try ShortestTraceSearch(configuredWith: config)
         _ = try machine.runToCompletion(maximumSteps: config.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(machine.trace == [2, 3])
@@ -26,7 +26,7 @@ struct GraphEngineClaimAuditTests {
     @Test("The SCC model rejects a reversed completion order for disconnected singleton components")
     func componentsRejectReverseOrder() throws {
         let config = StronglyConnectedComponents.Configuration(successors: [[], []])
-        var machine = try StronglyConnectedComponents.makeMachine(configuration: config)
+        var machine = try StronglyConnectedComponents(configuredWith: config)
         _ = try machine.runToCompletion(maximumSteps: config.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         var reversedComponent = machine.component
@@ -56,7 +56,7 @@ struct GraphEngineClaimAuditTests {
     func refinementRejectsFalseEvidence() throws {
         let config = ProjectionReview.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2], redirects: [],
             projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        var machine = try ProjectionReview.makeMachine(configuration: config)
+        var machine = try ProjectionReview(configuredWith: config)
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
@@ -74,7 +74,7 @@ struct GraphEngineClaimAuditTests {
     @Test("The selected lasso must start at a root and close its loop with one edge per move")
     func rejectsBrokenContinuation() throws {
         typealias Search = SwiftTLA.LassoSearch
-        let initial = try Search.Interleaving.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<Search>(configuredWith: .init())._systemModel()
         // Vary the stored trace under the same root, without asking Init to accept a completed search.
         func candidate(_ best: SwiftTLA.Trace) -> Search {
             Search(cycles: initial.cycles, paths: initial.paths, phase: initial.phase,

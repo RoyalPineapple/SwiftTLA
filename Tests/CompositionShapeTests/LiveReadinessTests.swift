@@ -14,17 +14,17 @@ struct LiveReadinessTests {
     }
 
     @Test func aShortCircuitedGetterNeverAsksForItsFailingTurn() throws {
-        var machine = try ReadinessQuestions.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessQuestions>(configuredWith: .init())
         try machine.step(.arm(failAt: 0))
         let before = machine.snapshot
         #expect(try machine.violatedInvariants(checking: [.guarded], atLevel: 1).isEmpty)
         let model = try machine._systemModelForStep()
-        expectAssertion { _ = try ReadinessQuestions.Interleaving._ownedEnabled(._inside_worker(.poll), on: model) }
+        expectAssertion { _ = try _CheckedSubject<ReadinessQuestions>._ownedEnabled(._inside_worker(.poll), on: model) }
         #expect(machine.snapshot == before)
     }
 
     @Test func generatedSelectionsStayPartialUntilTheSourceExpands() throws {
-        var machine = try ReadinessQuestions.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessQuestions>(configuredWith: .init())
         #expect(try machine.violatedInvariants(checking: [.twice], atLevel: 1) == [.twice])
         try machine.step(.arm(failAt: 1))
         let before = machine.snapshot
@@ -32,10 +32,10 @@ struct LiveReadinessTests {
 
         // The successful silent first binding satisfies both reads. The
         // second binding is still due when exploration visits this source.
-        let turn = ReadinessQuestions.Interleaving.Action._inside_worker(.poll)
-        var steps: [ReadinessQuestions.Interleaving.Action] = []
+        let turn = _CheckedSubject<ReadinessQuestions>.Action._inside_worker(.poll)
+        var steps: [_CheckedSubject<ReadinessQuestions>.Action] = []
         var receipts: [RecordedChoice] = []
-        var faults: [ReadinessQuestions.Interleaving.Action] = []
+        var faults: [_CheckedSubject<ReadinessQuestions>.Action] = []
         let (result, _) = try CheckerRun.validate(initialMachines: [machine], maximumStates: 2,
             checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true,
             stopOnReachability: false, fairness: [], retaining: true) { observation in
@@ -88,8 +88,8 @@ struct LiveReadinessTests {
 
     @Test("The successful poll and its failing alternative answer either order of questions", arguments: [false, true])
     func readinessAndAssertionShareThePoll(assertionFirst: Bool) throws {
-        typealias Machine = ReadinessQuestions.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ReadinessQuestions>
+        var machine = try Machine(configuredWith: .init())
         try machine.step(.arm(failAt: 1))
         let source = PendingSource(machine)
         let failure = Machine.Property.worker(.__pcal_assert_0)
@@ -105,8 +105,8 @@ struct LiveReadinessTests {
 
     @Test("A nested readiness query and the lifted assertion use the same outer turn")
     func nestedReadinessAndAssertionShareThePoll() throws {
-        typealias Machine = NestedReadinessQuestions.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<NestedReadinessQuestions>
+        var machine = try Machine(configuredWith: .init())
         try machine.step(.arm)
         let source = PendingSource(machine)
         let failure = Machine.Property.inner(.witness(.__pcal_assert_0))
@@ -119,8 +119,8 @@ struct LiveReadinessTests {
 
     @Test("A second rejection at a selected assertion still leaves the last choice available")
     func repeatedAssertionFailureKeepsTheLastChoice() throws {
-        typealias Machine = HoldsLastChoice.Interleaving
-        let machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<HoldsLastChoice>
+        let machine = try Machine(configuredWith: .init())
         let source = PendingSource(machine)
         let failure = Machine.Property.worker(.__pcal_assert_0)
         let turn = Machine.Action._inside_worker(.poll)
@@ -145,8 +145,8 @@ struct LiveReadinessTests {
 
     @Test("A selected child assertion stops admission before the failing arm can be retried")
     func liftedAssertionStopsAtTheSource() throws {
-        typealias Machine = ReadinessQuestions.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ReadinessQuestions>
+        var machine = try Machine(configuredWith: .init())
         try machine.step(.arm(failAt: 1))
         let failure = Machine.Property.worker(.__pcal_assert_0)
         var findings: [Machine.Property] = []
@@ -169,11 +169,11 @@ struct LiveReadinessTests {
 
     @Test("Nested polls retain the successful arm at each physical site")
     func nestedAssertionsKeepTheirSites() throws {
-        typealias Machine = ReadinessTree.Interleaving
+        typealias Machine = _CheckedSubject<ReadinessTree>
         var tree = ReadinessTree()
         tree.both()
         tree.arm(failAt: 1)
-        let machine = try Machine.makeMachine()._systemStored(tree)
+        let machine = try Machine(configuredWith: .init())._systemStored(tree)
         let source = PendingSource(machine)
         let left = Machine.Property.left(.witness(.__pcal_assert_0))
         let right = Machine.Property.right(.witness(.__pcal_assert_0))
@@ -188,7 +188,7 @@ struct LiveReadinessTests {
 
     @Test("Linked polls with equal labels share neither a failing arm nor its successful sibling")
     func linkedAssertionKeepsTheReceiver() throws {
-        var left = try ReadinessWitness.makeMachine()
+        var left = try ReadinessWitness(configuredWith: .init())
         try left.step(.arm(failAt: 2))
         var right = left
         try right.step(.arm(failAt: 1))
@@ -203,7 +203,7 @@ struct LiveReadinessTests {
     }
 
     @Test func aTemporalTurnQueryUsesItsOwnMemberEvidence() throws {
-        var machine = try ReadinessQuestions.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessQuestions>(configuredWith: .init())
         let response = try machine._temporalBindings(checking: [.pollingWhileArmed])
         let trigger = try #require(response[.pollingWhileArmed]?.condition.predicates.first)
         #expect(trigger.needsReadiness)
@@ -219,7 +219,7 @@ struct LiveReadinessTests {
     }
 
     @Test func readingTemporalFieldsDoesNotRunAnUnrelatedTurn() throws {
-        var machine = try ReadinessClaims.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessClaims>(configuredWith: .init())
         let start = machine.snapshot
         try machine.step(.arm)
         let armed = machine.snapshot
@@ -228,7 +228,7 @@ struct LiveReadinessTests {
         let ids = try machine.temporalPropertyIds(checking: [.byID])
         #expect(ids == [.byID: ["1", "2"]])
         let formulas = try machine.temporalProperties(checking: [.armed, .marked, .byID])
-        for property in [ReadinessClaims.Interleaving.Property.armed, .marked] {
+        for property in [_CheckedSubject<ReadinessClaims>.Property.armed, .marked] {
             let leaf = try #require(formulas[property]?.predicates.first)
             #expect(try !leaf(start, start))
             #expect(try leaf(armed, armed))
@@ -240,7 +240,7 @@ struct LiveReadinessTests {
     }
 
     @Test func directLeafEnablednessStopsAtTheFirstSuccess() throws {
-        var member = try ReadinessWitness.makeMachine()
+        var member = try ReadinessWitness(configuredWith: .init())
         let start = member.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "failAt is not one of its @In values")) {
             try member.send(.arm(failAt: 4))
@@ -255,7 +255,7 @@ struct LiveReadinessTests {
     }
 
     @Test func aSilentWitnessEndsTheLiveProbeButCheckingFindsTheLaterFault() throws {
-        var machine = try ReadinessTree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessTree>(configuredWith: .init())
         try machine.step(.arm(failAt: 1))
         let before = machine.snapshot
         let live = try machine._liveState
@@ -267,13 +267,13 @@ struct LiveReadinessTests {
     }
 
     @Test func aFirstFaultCannotBeHiddenByALaterSilentSuccess() throws {
-        var machine = try ReadinessTree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessTree>(configuredWith: .init())
         try machine.step(.arm(failAt: 0))
         expectAssertion { _ = try machine._liveState }
     }
 
     @Test func exhaustiveReadsReportTheSameFirstFaultAsExploration() throws {
-        var machine = try ReadinessTree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessTree>(configuredWith: .init())
         try machine.step(.arm(failAt: 3))
         let first = try #require(throws: NativeMachineEvaluationError.self) { _ = try machine.successors() }
         #expect(throws: first) { _ = try machine.isIdle }
@@ -281,27 +281,27 @@ struct LiveReadinessTests {
     }
 
     @Test func aLeftWitnessCannotSkipTheRightSubtree() throws {
-        var machine = try ReadinessTree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessTree>(configuredWith: .init())
         try machine.step(.both)
         expectAssertion { _ = try machine._liveState }
     }
 
     @Test func strictExecutionStillRejectsAnUnresolvedChoice() throws {
-        var machine = try ReadinessTree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessTree>(configuredWith: .init())
         #expect(throws: GeneratedMachineError.ambiguousAction) {
             try machine.sendTakingOnlyOutcome(.arm(failAt: 2))
         }
     }
 
     @Test func actorAndSinkObserveRawEnablednessAtEachDepth() async throws {
-        let actor = try await ReadinessTree.Interleaving.Actor()
+        let actor = try await _CheckedSubject<ReadinessTree>.Actor()
         let start = try await actor.model
         #expect(start.isIdle && start.left.isIdle && start.right.isIdle)
         try await actor.send(.arm(failAt: 2))
         let after = try await actor.model
         #expect(!after.isIdle && !after.left.isIdle && after.right.isIdle)
 
-        var machine = try ReadinessTree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadinessTree>(configuredWith: .init())
         var schedule = _TurnOrder()
         var rows: [[Bool]] = []
         try MachineRun.run(&machine, input: .arm(failAt: 2), schedule: &schedule,
@@ -315,9 +315,9 @@ struct LiveReadinessTests {
 
     @Test("An enabled owner poll remains a raw turn even when it makes no move")
     func linkedOwnerKeepsSilentTurns() throws {
-        typealias Machine = LinkedOwnerPoll.Interleaving
+        typealias Machine = _CheckedSubject<LinkedOwnerPoll>
         let poll = Machine.Action._inside_self(.poll)
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         #expect(try start.isIdle)
         var silent = start
         try silent.send(.arm(post: false))
@@ -361,7 +361,7 @@ struct LiveReadinessTests {
 
     @Test("Each physical choice keeps its site and script with or without a recording")
     func equalLabelsAcrossSites() throws {
-        var member = try ReadinessWitness.makeMachine()
+        var member = try ReadinessWitness(configuredWith: .init())
         try member.step(.arm(failAt: 2))
         let members = [SystemMemberState(member), SystemMemberState(member)]
         let start = SystemSnapshot<TwinSites>(members: members,

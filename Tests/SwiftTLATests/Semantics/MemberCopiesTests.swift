@@ -5,8 +5,8 @@ import Testing
 
 struct MemberCopiesTests {
     private func graph(lights: Int) throws -> (states: Int, transitions: Int)? {
-        let report = try CheckRequest<ExportHub.Interleaving>("hub", checking: Set(ExportHub.Interleaving.Property.allCases), deadlock: nil,
-            starts: { _ in try ExportHub.Interleaving.initialMachines(copies: ["lights": lights]) })
+        let report = try CheckRequest<_CheckedSubject<ExportHub>>("hub", checking: Set(_CheckedSubject<ExportHub>.Property.allCases), deadlock: nil,
+            starts: { _ in try _CheckedSubject<ExportHub>.initialMachines(copies: ["lights": lights]) })
             .checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return nil }
         return (graph.states.count, graph.transitions.values.reduce(0) { $0 + $1.count })
@@ -24,13 +24,13 @@ struct MemberCopiesTests {
 
     @Test("A check of copies needs a bound for each copies property")
     func refusesMissingBound() {
-        #expect(throws: SystemMachineError.self) { try ExportHub.Interleaving.initialMachines() }
-        #expect(throws: SystemMachineError.self) { try ExportHub.Interleaving.initialMachines(copies: ["lamps": 2]) }
+        #expect(throws: SystemMachineError.self) { try _CheckedSubject<ExportHub>.initialMachines() }
+        #expect(throws: SystemMachineError.self) { try _CheckedSubject<ExportHub>.initialMachines(copies: ["lamps": 2]) }
     }
 
     @Test("The app mints ids and the machine runs the copies")
     func runs() throws {
-        var machine = try ExportHub.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ExportHub>(configuredWith: .init())
         let kitchen = MemberID<ExportLight>()
         let hall = MemberID<ExportLight>()
         try machine.send(.pair(id: kitchen))
@@ -111,7 +111,7 @@ struct MemberCopiesRefusalTests {
 extension MemberCopiesTests {
     @Test("An actor accepts ids minted outside a check")
     func actorIDs() async throws {
-        let actor = try await ExportHub.Interleaving.Actor(machine: ExportHub.Interleaving.makeMachine(), handler: nil)
+        let actor = try await _CheckedSubject<ExportHub>.Actor(machine: _CheckedSubject<ExportHub>(configuredWith: .init()), handler: nil)
         let id = MemberID<ExportLight>()
         try await actor.send(.pair(id: id))
         try await actor.send(.toggle(id: id))

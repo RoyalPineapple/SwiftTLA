@@ -28,7 +28,7 @@ struct ChildOnlyTurnTests {
     }
 
     @Test func theInputAndTheChildWriteAreBothAvailable() throws {
-        let machine = try ChildOnlyRoom.Interleaving.makeMachine()
+        let machine = try _CheckedSubject<ChildOnlyRoom>(configuredWith: .init())
         let start = try machine._liveState
         let turns = start._turnList
         try #require(turns.count == 2)
@@ -59,7 +59,7 @@ struct ChildOnlyTurnTests {
     }
 
     @Test func childWriteGetsItsOwnCommitAfterTheInput() throws {
-        var machine = try ChildOnlyRoom.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ChildOnlyRoom>(configuredWith: .init())
         var schedule = _TurnOrder()
         var trace: [[Bool]] = []
         try MachineRun.run(&machine, input: .accept, schedule: &schedule, everyStep: true) { _, step in
@@ -71,8 +71,8 @@ struct ChildOnlyTurnTests {
     }
 
     @Test func actorLabelsOnlyTheSecondCommitAsInput() async throws {
-        let start = try ChildOnlyRoom.Interleaving.makeMachine()
-        let log = StepLog<ChildOnlyRoom.Interleaving>()
+        let start = try _CheckedSubject<ChildOnlyRoom>(configuredWith: .init())
+        let log = StepLog<_CheckedSubject<ChildOnlyRoom>>()
         let actor = try await MachineActor(machine: start, observing: { log.append($0) }, handler: nil)
         // Actor construction settles the existing model before any send.
         #expect(log.all.count == 1)

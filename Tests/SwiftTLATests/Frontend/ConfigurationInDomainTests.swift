@@ -8,9 +8,9 @@ import Testing
 struct ConfigurationInDomainTests {
     @Test("@In(0...2) on a configuration field explores the graph of the same field without @In", arguments: 0...2)
     func sameGraphAsPlainField(route: Int) throws {
-        let written = try InRouteCounter.makeMachine(configuration: .init(route: route))
+        let written = try InRouteCounter(configuredWith: .init(route: route))
             .checkReport(properties: [.withinRoute], checkDeadlock: false, maximumStates: 10)
-        let plain = try PlainRouteCounter.makeMachine(configuration: .init(route: route))
+        let plain = try PlainRouteCounter(configuredWith: .init(route: route))
             .checkReport(properties: [.withinRoute], checkDeadlock: false, maximumStates: 10)
         // UNVERIFIED: route + 1 states, 0 through route, by hand.
         #expect(written.context.traversal?.distinctStates == route + 1)
@@ -77,7 +77,7 @@ struct ConfigurationInDomainTests {
 
     @Test("@In(\\Self.nodes) takes the members of an earlier configuration field")
     func keyPathToEarlierField() throws {
-        let machine = try InLeaderElection.makeMachine(configuration: .init(nodes: [1, 2], leader: 2))
+        let machine = try InLeaderElection(configuredWith: .init(nodes: [1, 2], leader: 2))
         let report = try machine.checkReport(properties: [.leaderIsANode], checkDeadlock: false, maximumStates: 10)
         // UNVERIFIED: not elected, then elected.
         #expect(report.context.traversal?.distinctStates == 2)

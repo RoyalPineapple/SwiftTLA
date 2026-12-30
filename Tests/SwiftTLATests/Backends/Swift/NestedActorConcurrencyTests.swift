@@ -11,7 +11,7 @@ struct NestedActorConcurrencyTests {
     @Test("Nested actor matches generated-machine execution")
     func nestedActorMatchesGeneratedMachineExecution() async throws {
         let actorLabel: NestedComposedCounter.Action = .advance
-        var machine = try NestedComposedCounter.makeMachine()
+        var machine = try NestedComposedCounter(configuredWith: .init())
         let actor = try await NestedComposedCounter.Actor()
 
         let expectedBefore = machine

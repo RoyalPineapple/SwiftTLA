@@ -5,7 +5,7 @@ extension AssignmentFamilyTests {
         @main struct Client {
             static func main() throws {
                 typealias Machine = AssignmentFamilyModel
-                let original = try Machine.makeMachine()
+                let original = try Machine(configuredWith: .init())
                 let turns: [(String, Machine.Action)] = [
                     ("equalWrites", .equalWrites), ("differentWrites", .differentWrites),
                     ("nested", .nested), ("parenthesizedNested", .parenthesizedNested),

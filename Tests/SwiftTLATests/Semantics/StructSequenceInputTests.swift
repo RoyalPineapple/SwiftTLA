@@ -37,11 +37,11 @@ struct StructSequenceInputTests {
         typealias Model = UnboundedSequenceInput
         let configuration = Model.Configuration(alphabet: [1, 3])
         let row = [1, 3, 1, 3, 1]
-        var machine = try Model.makeMachine(.init(alphabet: configuration.alphabet, row: row), configuration: configuration)
+        var machine = try Model(validating: .init(alphabet: configuration.alphabet, row: row), configuredWith: configuration)
         try machine.send(.keep)
         #expect(machine.row == row)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try Model.makeMachine(.init(alphabet: configuration.alphabet, row: [2]), configuration: configuration)
+            try Model(validating: .init(alphabet: configuration.alphabet, row: [2]), configuredWith: configuration)
         }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
             try Model.initialMachines(configuration: configuration)

@@ -8,7 +8,7 @@ struct UnicodeChoiceTests {
     func choosesByOriginalByteOrder() throws {
         // 0x7A precedes 0xC3. Comparing TLC's encoded strings as written would place the
         // encoded non-ASCII candidate first because its escape prefix starts with 0x5F.
-        var machine = try UnicodeChoice.makeMachine()
+        var machine = try UnicodeChoice(configuredWith: .init())
         try machine.send(.pick)
         try #require(machine.selected == FormalString(formalString: "z"))
 

@@ -24,8 +24,8 @@ private struct Numbering: Equatable {
 }
 
 private func generatedNumbering(_ dag: NumberedDAG) throws -> Numbering {
-    var machine = try ValueNumbering.makeMachine(
-        configuration: .init(code: dag.code, children: dag.children, roots: dag.roots))
+    var machine = try ValueNumbering(
+        configuredWith: .init(code: dag.code, children: dag.children, roots: dag.roots))
     let bound = machine.configuration.stepBound
     #expect(try machine.runToCompletion(maximumSteps: bound) < bound, "\(dag)")
     #expect(try machine.enabledActions() == [.Terminating])
@@ -76,7 +76,7 @@ struct ValueNumberingModelTests {
         #expect(action == "number")
         #expect(field == "number2")
 
-        var machine = try Machine.makeMachine(configuration: .init(code: [1], children: [[]], roots: [1]))
+        var machine = try Machine(configuredWith: .init(code: [1], children: [[]], roots: [1]))
         let expected = FormalActionCall(name: "number", arguments: [])
         #expect(try machine.formalCall(for: .numberNode) == expected)
         // A step of the process is no input: nothing outside sends it, and a model holding this one cannot call it.
@@ -98,7 +98,7 @@ struct ValueNumberingModelTests {
     @Test("a finished numbering cannot invent an unreachable visited node")
     func rejectsAnUnreachableVisit() throws {
         let configuration = ValueNumbering.Configuration(code: [1, 0], children: [[], []], roots: [1])
-        var machine = try ValueNumbering.makeMachine(configuration: configuration)
+        var machine = try ValueNumbering(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         var wrongVisited = machine.visited
         wrongVisited[1] = true
@@ -130,7 +130,7 @@ struct ValueNumberingModelTests {
     @Test("class claims reject a mispriced class, missing use and merged keys")
     func rejectsCorruptedNumbering() throws {
         let configuration = ValueNumbering.Configuration(code: [1, 2, 3], children: [[2, 3], [], []], roots: [1, 2])
-        var machine = try ValueNumbering.makeMachine(configuration: configuration)
+        var machine = try ValueNumbering(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         let state = machine
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)

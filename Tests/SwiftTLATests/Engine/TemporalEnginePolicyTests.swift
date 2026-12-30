@@ -74,7 +74,7 @@ struct TemporalEnginePolicyTests {
         let walk = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [0])
         let empty = SwiftTLAEngineModels.Trace(path: [], loop: [], edges: [])
         let truncated = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [])
-        let initial = try Judge.Interleaving.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<Judge>(configuredWith: .init())._systemModel()
         func valid(_ status: SwiftTLAEngineModels.TemporalStatus, _ trace: SwiftTLAEngineModels.Trace) -> Bool {
             let result = SwiftTLAEngineModels.TemporalResult(status: status, trace: trace,
                 conjunct: 0, fair: [], rejected: [], reportsFairness: true)
@@ -108,7 +108,7 @@ struct TemporalEnginePolicyTests {
             checking: Set(Model.Property.allCases)).checkReport(maximumStates: 10)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
         #expect(reached.temporalResults[.terminates]?.status == .satisfied)
-        var machine = try Model.makeMachine(configuration: config)
+        var machine = try Model(configuredWith: config)
         try machine.step(.decide)
         let corrupted = machine.replacing(decision: .retainResult)
         #expect(try corrupted.violatedInvariants(checking: [.omittedSnapshotsWithholdProof], atLevel: 1) == [.omittedSnapshotsWithholdProof])

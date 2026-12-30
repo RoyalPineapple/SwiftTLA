@@ -4,7 +4,7 @@ import Testing
 struct OrderedUpdateLessonTests {
     @Test("Saving either field preserves its pre-write value")
     func capturesPreserveAValueAcrossAWritingStep() throws {
-        let start = try OrderedUpdateLesson.makeMachine()
+        let start = try OrderedUpdateLesson(configuredWith: .init())
         var copy = start
         try copy.send(.copy)
         #expect(copy.left == 2 && copy.right == 2)
@@ -18,7 +18,7 @@ struct OrderedUpdateLessonTests {
 
     @Test("Two enabled alternatives differ from priority and a guard that says no leaves the state unchanged")
     func priorityAndRefusal() throws {
-        var machine = try OrderedUpdateLesson.makeMachine()
+        var machine = try OrderedUpdateLesson(configuredWith: .init())
         let before = machine.snapshot
         let choices = try machine.successors(for: .alternatives)
         #expect(choices.map(\.left).sorted() == [3, 4])

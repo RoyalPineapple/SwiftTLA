@@ -115,7 +115,7 @@ enum DictionaryKeyExtensionFixture {
                     \#(projectedDictionary)
                 }
 
-                var machine = try Model.makeMachine()
+                var machine = try Model(configuredWith: .init())
                 let before = machine.snapshot
                 let initialValue = try formalEntries(of: machine)
                 print("Model initial exact=\(initialValue == initial)")

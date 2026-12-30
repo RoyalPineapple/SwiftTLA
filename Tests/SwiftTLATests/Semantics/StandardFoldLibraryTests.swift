@@ -11,7 +11,7 @@ import Testing
 struct StandardFoldLibraryTests {
     @Test("The linked fold chooses from the remaining set and evaluates each mapping before descending")
     func checkedFoldOrder() throws {
-        var machine = try StandardFoldLibraryModel.makeMachine()
+        var machine = try StandardFoldLibraryModel(configuredWith: .init())
         try machine.send(.fold)
         #expect(machine.total == -35)
         try machine.send(.empty)
@@ -92,7 +92,7 @@ struct StandardFoldLibraryTests {
 
     @Test("Local recursion shadows the member helper and uses its own value argument")
     func preservesLocalFoldShadowing() throws {
-        var machine = try LocalFoldShadowModel.makeMachine()
+        var machine = try LocalFoldShadowModel(configuredWith: .init())
         try machine.send(.fold)
         #expect(machine.total == 6)
 
@@ -123,7 +123,7 @@ extension StandardFoldLibraryTests {
     @Test("a fold whose mapping overflows stops the process")
     func overflowingFoldStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try StandardFoldLibraryModel.makeMachine()
+            var machine = try StandardFoldLibraryModel(configuredWith: .init())
             guard machine.elements == [1, 2, 3] else { return }
             try atTrap { try machine.send(.overflow) }
         })

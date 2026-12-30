@@ -32,13 +32,13 @@ struct WireCapacityTests {
 
     @Test("The fourth push waits at the sender even after there is room for another output")
     func refusedRequestAtBothSmallerCapacities() throws {
-        try refusedPush(WireCapacityOne.Interleaving.makeMachine(), capacity: 1,
+        try refusedPush(_CheckedSubject<WireCapacityOne>(configuredWith: .init()), capacity: 1,
             claim: .NoUnacceptedMessage, push: .push, accept: .deliver_self__send_sender, deliver: .deliver_sender_outputs) { model in
             #expect(model.$sender.member.pushes == 3)
             #expect(model.receiver.deliveries == 2)
         }
 
-        try refusedPush(WireCapacityTwo.Interleaving.makeMachine(), capacity: 2,
+        try refusedPush(_CheckedSubject<WireCapacityTwo>(configuredWith: .init()), capacity: 2,
             claim: .NoUnacceptedMessage, push: .push, accept: .deliver_self__send_sender, deliver: .deliver_sender_outputs) { model in
             #expect(model.$sender.member.pushes == 3)
             #expect(model.receiver.deliveries == 1)
@@ -89,7 +89,7 @@ struct WireCapacityTests {
 
     @Test("The selected invariant sees the third queued output until the receiver takes it")
     func readsWaitingOutputs() throws {
-        var machine = try WireCapacityThree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<WireCapacityThree>(configuredWith: .init())
         for number in 1...3 {
             try machine.step(.push)
             try machine.step(.deliver_self__send_sender)
@@ -103,8 +103,8 @@ struct WireCapacityTests {
 
     @Test("The first violation needs three outputs in flight before any is taken")
     func firstViolationAtCapacityThree() throws {
-        try check(WireCapacityOne.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 1)
-        try check(WireCapacityTwo.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 2)
-        try check(WireCapacityThree.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 3)
+        try check(_CheckedSubject<WireCapacityOne>(configuredWith: .init()), property: .noThreeWaiting, push: .push, capacity: 1)
+        try check(_CheckedSubject<WireCapacityTwo>(configuredWith: .init()), property: .noThreeWaiting, push: .push, capacity: 2)
+        try check(_CheckedSubject<WireCapacityThree>(configuredWith: .init()), property: .noThreeWaiting, push: .push, capacity: 3)
     }
 }

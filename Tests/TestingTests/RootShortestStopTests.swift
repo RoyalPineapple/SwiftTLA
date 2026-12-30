@@ -5,7 +5,7 @@ import SwiftTLAMacros
 import Testing
 
 struct RootShortestStopTests {
-    private typealias Machine = ShortestStopOwner.Interleaving
+    private typealias Machine = _CheckedSubject<ShortestStopOwner>
 
     @Test("An unfinished sibling stops one turn before the first source can violate the invariant")
     func shorterStop() throws {
@@ -123,7 +123,7 @@ struct RootShortestStopTests {
 
     @Test("When the stop wins, its trace's evidence has no temporal finding or branch of the arrival it replaces")
     func supersededArrivalLeavesNoEvidence() throws {
-        typealias Temporal = TemporalShortestStopOwner.Interleaving
+        typealias Temporal = _CheckedSubject<TemporalShortestStopOwner>
         let starts = try Temporal.initialMachines()
         let selection = try ClaimSelection<Temporal>(model: "TemporalShortestStopOwner",
                                                      selection: ["neverFive", "neverFour"])
@@ -153,7 +153,7 @@ struct RootShortestStopTests {
 
     @Test("Without a shorter stop, the held edge failure is reported as it is without deadlock checking")
     func unstoppedSiblingReleasesTheFailure() throws {
-        typealias Unstopped = UnstoppedOwner.Interleaving
+        typealias Unstopped = _CheckedSubject<UnstoppedOwner>
         let starts = try Unstopped.initialMachines()
         let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
         func run(deadlock: Bool) throws -> (MachineValidationSummary<Unstopped.Property>, failures: Int, stops: Int) {
@@ -177,7 +177,7 @@ struct RootShortestStopTests {
 
     @Test("A check cancelled while it looks for a shorter stop still reports the failure it held")
     func cancelledScanReleasesTheFailure() async throws {
-        typealias Unstopped = UnstoppedOwner.Interleaving
+        typealias Unstopped = _CheckedSubject<UnstoppedOwner>
         let starts = try Unstopped.initialMachines()
         let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
         // The arrival at phase 4 is the first successor of the source whose next successor fails.

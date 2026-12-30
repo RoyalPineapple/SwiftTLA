@@ -23,7 +23,7 @@ actor LampOwner {
 
     // Valid: the session is made on this actor and stays here.
     func connect() throws {
-        session = try Lamp.makeMachine().connect { _, _ in }
+        session = try Lamp(configuredWith: .init()).connect { _, _ in }
     }
 }
 
@@ -34,7 +34,7 @@ func takeSession(from owner: LampOwner) async -> LampSession? {
 
 // Invalid: code with no actor cannot connect a session.
 func connectWithNoActor() throws -> LampSession {
-    try Lamp.makeMachine().connect { _, _ in }
+    try Lamp(configuredWith: .init()).connect { _, _ in }
 }
 
 // Invalid: a session is not Sendable.

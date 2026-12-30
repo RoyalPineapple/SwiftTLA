@@ -39,7 +39,7 @@ struct CollectionCheckingTests {
             #expect(outgoing.count == 1)
             #expect(outgoing.contains { $0.action == .append && $0.target.values == target })
         }
-        var committed = try ArrayStepMachine.makeMachine()
+        var committed = try ArrayStepMachine(configuredWith: .init())
         for expected in [[1], [1, 1]] {
             var reached: [ArrayStepMachine] = []
             var yields: [NativeBranchYield] = []

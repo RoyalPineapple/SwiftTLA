@@ -6,7 +6,7 @@ import Testing
 struct StrictShapeComparisonTests {
     static func linkedCopies() throws -> (StrictShapeGraph, StrictShapeGraph) {
         let held = try #require(try ShapeFiles.golden("T_LC_NNN"))
-        let starts = try T_LC_NNN.Interleaving.initialMachines(copies: ["ms": 2])
+        let starts = try _CheckedSubject<T_LC_NNN>.initialMachines(copies: ["ms": 2])
         let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 100)
         let actual = try StrictShapeGraph(graph)
         let expected = try StrictShapeGraph(held: held, detail: .contents)

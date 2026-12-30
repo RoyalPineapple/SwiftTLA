@@ -126,7 +126,7 @@ struct NativeMachineExecutionTests {
         #expect(Rank(formalValue: Rank.low.tlaValue) == .low)
         let rank = try #require(TLAStateProjection.Token(validating: "rank"))
         #expect(try DescribedIntegerState.initialMachines().count == 1)
-        var machine = try DescribedIntegerState.makeMachine()
+        var machine = try DescribedIntegerState(configuredWith: .init())
         let initialLiteral: Swift.Int = machine.literal
         #expect(initialLiteral == 1)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: rank) == .int(1))
@@ -139,7 +139,7 @@ struct NativeMachineExecutionTests {
 
     @Test("Bounded counter preserves exact steps and complete checking")
     func counterStepsAndChecking() throws {
-        var machine = try BoundedExecutionCounter.makeMachine()
+        var machine = try BoundedExecutionCounter(configuredWith: .init())
         var observed = Set<Int>()
 
         for expected in 0...3 {
@@ -180,7 +180,7 @@ struct NativeMachineExecutionTests {
     func swapsSavedValues() throws {
         let value = SavedValueExecutionSwap.Swift.swap
         #expect(Set([value, value]).count == 1)
-        var machine = try SavedValueExecutionSwap.makeMachine()
+        var machine = try SavedValueExecutionSwap(configuredWith: .init())
         for _ in 0..<2 {
             let before = machine
             try machine.step(.swap)
@@ -193,7 +193,7 @@ struct NativeMachineExecutionTests {
 
     @Test("State constraints do not resolve executable choice ambiguity")
     func constrainedChoiceRemainsAmbiguous() throws {
-        var machine = try ConstrainedExecutionChoice.makeMachine()
+        var machine = try ConstrainedExecutionChoice(configuredWith: .init())
         #expect(try machine.enabledActions() == [.select])
         #expect(try Set(machine.successors(for: .select).map { $0.selected }) == [1, 2, 3])
         do {

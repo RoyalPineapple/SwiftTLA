@@ -5,7 +5,7 @@ import Testing
 /// The model supplies the answers for every ordering of each graph's arrivals and checks the verdict
 /// against an independent enumeration of paths.
 struct CheckerSelfCheckTests {
-    private typealias Machine = CheckerSelfCheck.Interleaving
+    private typealias Machine = _CheckedSubject<CheckerSelfCheck>
 
     private static let termination: Set<Machine.Property> = [
         .answers, .checker(.explore(.exploration(.terminates)))
@@ -15,7 +15,7 @@ struct CheckerSelfCheckTests {
     ])
 
     private static func check(_ configuration: CheckerSelfCheck.Configuration) throws -> Int {
-        let machine = try Machine.makeMachine(configuration: configuration)
+        let machine = try Machine(configuredWith: configuration)
         let all = Set(Machine.Property.allCases)
         let result = try machine.checkReport(properties: all, checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted(let graph) = result.outcome else {
@@ -127,7 +127,7 @@ struct CheckerSelfCheckTests {
 
     private func replay(_ trace: FairLassoWitness<Machine.Identity, Machine.Action?>,
                         on configuration: CheckerSelfCheck.Configuration) throws -> Machine {
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         try #require(!trace.cycleActions.isEmpty)
         try #require(trace.cycle.first == trace.cycle.last)
         try #require(trace.cycleActions.allSatisfy { $0 == nil })
@@ -151,7 +151,7 @@ struct CheckerSelfCheckTests {
         // A stop at state 2 needs the edge 1 -> 2. A bad arrival would only replay the path to its source, 1.
         let configuration = CheckerSelfCheck.Configuration(size: 2, edges: 2, initial: 1, bad: 0,
                                                            goal: 0, deadlock: true, budget: 2, withholdConfirmation: true)
-        let machine = try Machine.makeMachine(configuration: configuration)
+        let machine = try Machine(configuredWith: configuration)
         let report = try machine.checkReport(properties: Set(Machine.Property.allCases), checkDeadlock: false,
                                              maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {

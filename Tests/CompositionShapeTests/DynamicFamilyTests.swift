@@ -6,7 +6,7 @@ struct DynamicFamilyTests {
     private typealias Desk = DynamicFamilyDesk
 
     @Test func aNewCopyStartsBothBindingsAndAnUnrelatedInputPreservesTheirCounters() throws {
-        let starts = try Desk.Interleaving.initialMachines(copies: ["workers": 2])
+        let starts = try _CheckedSubject<Desk>.initialMachines(copies: ["workers": 2])
         let empty = try #require(starts.first)
         let id = MemberID<Worker>(number: 2)
         var hired = empty
@@ -41,7 +41,7 @@ struct DynamicFamilyTests {
     }
 
     @Test func sendingTheHireRunsOneBindingAndResumingRunsOnlyTheOther() throws {
-        let starts = try Desk.Interleaving.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<Desk>.initialMachines(copies: ["workers": 1])
         var desk = try #require(starts.first)
         let id = MemberID<Worker>(number: 1)
         _ = try desk.send(.hire(id: id))
@@ -58,7 +58,7 @@ struct DynamicFamilyTests {
 extension DynamicFamilyTests {
     @Test(arguments: [false, true])
     func linkedFamilyStartsOnlyOnInsertion(first: Bool) throws {
-        typealias Family = DynamicLinkedFamily.Interleaving
+        typealias Family = _CheckedSubject<DynamicLinkedFamily>
         let starts = try Family.initialMachines(copies: ["workers": 2])
         let id = MemberID<Worker>(number: 2)
         var desk = try #require(starts.first)
@@ -91,7 +91,7 @@ extension DynamicFamilyTests {
 
 extension DynamicFamilyTests {
     @Test func actorRunsOneBindingThenDeliversToTheSameCopy() async throws {
-        typealias Family = DynamicLinkedFamily.Interleaving
+        typealias Family = _CheckedSubject<DynamicLinkedFamily>
         let starts = try Family.initialMachines(copies: ["workers": 1])
         let start = try #require(starts.first)
         let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 18,

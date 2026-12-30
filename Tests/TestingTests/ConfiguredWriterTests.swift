@@ -3,7 +3,7 @@
 import Testing
 
 struct ConfiguredWriterTests {
-    private typealias Machine = BenchmarkProtocolRoot.Interleaving
+    private typealias Machine = _CheckedSubject<BenchmarkProtocolRoot>
 
     private struct Taken {
         let machine: Machine

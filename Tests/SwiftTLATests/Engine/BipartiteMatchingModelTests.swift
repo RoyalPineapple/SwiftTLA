@@ -6,8 +6,8 @@ import Testing
 /// Runs the committed machine the trace parser runs to its end. Vertices numbered from zero; returns the
 /// partner of each left vertex, or nil when the run fails.
 private func generatedMatching(_ candidates: [[Int]], rightCount: Int) throws -> [Int]? {
-    var machine = try BipartiteMatching.makeMachine(
-        configuration: .init(candidates: candidates.map { $0.map { $0 + 1 } }, rightCount: rightCount))
+    var machine = try BipartiteMatching(
+        configuredWith: .init(candidates: candidates.map { $0.map { $0 + 1 } }, rightCount: rightCount))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(candidates)")

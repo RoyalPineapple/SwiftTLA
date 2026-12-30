@@ -32,7 +32,7 @@ struct ProcessClientBoundaryTests {
 
             @main struct Client {
                 static func main() async throws {
-                    var machine = try ClientCounter.makeMachine()
+                    var machine = try ClientCounter(configuredWith: .init())
                     let enabled = try machine.enabledActions()
                     precondition(enabled == [.advance])
                     try machine.step(.advance)
@@ -80,7 +80,7 @@ struct ProcessClientBoundaryTests {
             @main struct Client {
                 static func main() throws {
                     for value in 0...1 {
-                        var machine = try GuardBoundary.makeMachine(.init(value: value))
+                        var machine = try GuardBoundary(validating: .init(value: value))
                         let before = machine.snapshot
                         let expected: Set<GuardBoundary.Action> = value == 0 ? [.idle] : [.guarded, .idle]
                         let enabled = try machine.enabledActions()

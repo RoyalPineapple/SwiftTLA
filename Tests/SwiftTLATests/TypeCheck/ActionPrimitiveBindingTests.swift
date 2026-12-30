@@ -34,8 +34,8 @@ struct ActionPrimitiveBindingTests {
     }
 
     @Test func ordinaryAndQualifiedGuardsReachTheSameState() throws {
-        var ordinary = try UnqualifiedRequirementModel.makeMachine()
-        var qualified = try QualifiedRequirementModel.makeMachine()
+        var ordinary = try UnqualifiedRequirementModel(configuredWith: .init())
+        var qualified = try QualifiedRequirementModel(configuredWith: .init())
         #expect(try ordinary.enabledActions() == [.increment])
         #expect(try qualified.enabledActions() == [.increment])
         try ordinary.send(.increment)
@@ -50,7 +50,7 @@ struct ActionPrimitiveBindingTests {
         var swift = LabelledRequirementHelperModel()
         swift.increment()
         #expect(swift.count == 8)
-        var generated = try LabelledRequirementHelperModel.makeMachine()
+        var generated = try LabelledRequirementHelperModel(configuredWith: .init())
         try generated.send(.increment)
         #expect(generated.count == swift.count)
     }

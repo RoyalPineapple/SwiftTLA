@@ -20,7 +20,7 @@ struct CurrentInputTests {
     }
 
     @Test func holder() throws {
-        try reachesTwo(GrowingHolder.Interleaving.initialMachines(), .take(value: 0), .take(value: 1))
+        try reachesTwo(_CheckedSubject<GrowingHolder>.initialMachines(), .take(value: 0), .take(value: 1))
     }
 
     @Test func explicitInputDoesNotOfferOtherBindings() throws {

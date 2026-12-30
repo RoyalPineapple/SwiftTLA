@@ -24,12 +24,12 @@ struct DirectedReplayTests {
     @Test("The two implicit Store processes reject exchanged recipients and results at queue and delivery boundaries")
     func addressedReplay() async throws {
         let report = try await #check(Store.self)
-        let machine = try Store.Interleaving.makeMachine()
+        let machine = try _CheckedSubject<Store>(configuredWith: .init())
         for winner in ["checkoutWins", "warehouseWins"] {
             let witness = try #require(report.witnesses[winner])
             let turns = witness.steps.compactMap(\.turn)
-            let property = try #require(Store.Interleaving.Property.allCases.first {
-                Store.Interleaving.formalPropertyNames[$0] == winner
+            let property = try #require(_CheckedSubject<Store>.Property.allCases.first {
+                _CheckedSubject<Store>.formalPropertyNames[$0] == winner
             })
             try type(of: machine).verify(initial: [machine], property: property, turns: turns)
 

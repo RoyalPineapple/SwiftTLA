@@ -32,13 +32,13 @@ struct SymbolicConfigurationTests {
         let input = Array(repeating: 2, count: 10_000)
         let configuration = try SymbolicConfigurationModel.Configuration(
             members: [1, 2], input: input, limit: 1_000_000_000)
-        var machine = try SymbolicConfigurationModel.makeMachine(configuration: configuration)
+        var machine = try SymbolicConfigurationModel(configuredWith: configuration)
         #expect(machine.sequence == input)
         try machine.step(.append)
         #expect(machine.sequence == input + [1])
 
         let empty = try SymbolicConfigurationModel.Configuration(members: [], input: [], limit: 0)
-        #expect(try SymbolicConfigurationModel.makeMachine(configuration: empty).sequence.isEmpty)
+        #expect(try SymbolicConfigurationModel(configuredWith: empty).sequence.isEmpty)
         for (members, input, limit): (Set<Int>, [Int], Int) in [
             ([3], [], 0), ([1, 2], [], -1), ([1, 2], [], 1_000_000_001)
         ] {

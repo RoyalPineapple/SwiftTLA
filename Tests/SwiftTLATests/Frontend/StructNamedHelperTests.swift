@@ -8,7 +8,7 @@ import SwiftTLAExport
 struct StructNamedHelperTests {
     @Test("The formal operator has its authored parameter and reads the action's entry input")
     func capturesInput() throws {
-        var machine = try NamedStateHelperCounter.makeMachine()
+        var machine = try NamedStateHelperCounter(configuredWith: .init())
         try machine.send(.run)
         #expect(machine == .init(input: 7, output: 5, toggled: true))
 
@@ -20,7 +20,7 @@ struct StructNamedHelperTests {
 
     @Test("A transitively captured field reads the current value on each action branch")
     func readsCurrentInput() throws {
-        let initial = try ReadCurrent.makeMachine()
+        let initial = try ReadCurrent(configuredWith: .init())
         let successors = try initial.successors(for: .run)
         let expected: Set<ReadCurrent> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
@@ -34,7 +34,7 @@ struct StructNamedHelperTests {
 
     @Test("A named step reads the same current helper input before completing its turn")
     func stepReadsCurrentInput() throws {
-        let initial = try ReadCurrentStep.makeMachine()
+        let initial = try ReadCurrentStep(configuredWith: .init())
         #expect(initial._hasUnfinishedProcess)
         let successors = try initial.successors(for: .update)
         let expected: Set<ReadCurrentStep> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]

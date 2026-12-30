@@ -13,7 +13,7 @@ struct GlobalFreezePolicyModelTests {
                         let hits = [goals & 1 != 0, goals & 2 != 0]
                         let config = GlobalFreezePolicy.Configuration(firstHits: levels, successorLevel: 2,
                             changed: changed, containsGoal: hits)
-                        var model = try GlobalFreezePolicy.makeMachine(configuration: config)
+                        var model = try GlobalFreezePolicy(configuredWith: config)
                         try model.step(.decide)
                         var expected = levels
                         let admissible = !(0..<2).contains { levels[$0] == 1 && changed[$0] }
@@ -33,7 +33,7 @@ struct GlobalFreezePolicyModelTests {
     func detectsARollbackViolation() throws {
         let config = GlobalFreezePolicy.Configuration(firstHits: [0, 1], successorLevel: 2,
             changed: [true, true], containsGoal: [true, false])
-        var model = try GlobalFreezePolicy.makeMachine(configuration: config)
+        var model = try GlobalFreezePolicy(configuredWith: config)
         try model.step(.decide)
         #expect(!model.admitted && model.result == [0, 1])
         let mutant = model.replacing(result: [2, 1])
@@ -44,7 +44,7 @@ struct GlobalFreezePolicyModelTests {
     func detectsInventedField() throws {
         let config = GlobalFreezePolicy.Configuration(firstHits: [0], successorLevel: 2,
             changed: [true], containsGoal: [true])
-        var model = try GlobalFreezePolicy.makeMachine(configuration: config)
+        var model = try GlobalFreezePolicy(configuredWith: config)
         try model.step(.decide)
         var corruptedResult = model.result
         corruptedResult.append(0)
@@ -59,7 +59,7 @@ extension GlobalFreezePolicyModelTests {
     func heldFreezeDecision() throws {
         let config = GlobalFreezePolicy.Configuration(firstHits: [0, 1], successorLevel: 2,
             changed: [true, false], containsGoal: [true, true])
-        let machine = try GlobalFreezePolicy.makeMachine(configuration: config)
+        let machine = try GlobalFreezePolicy(configuredWith: config)
         var value = try machine._systemModel()
         let ran = value._apply(.decide)
         #expect(ran)

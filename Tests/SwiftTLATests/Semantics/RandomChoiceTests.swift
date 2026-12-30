@@ -19,7 +19,7 @@ struct RandomChoiceTests {
 
     @Test("send picks among the allowed values and never takes a refused one")
     func picksAllowedValues() throws {
-        let start = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
         let checked = Set(try start.successors(for: .drive).map(\.stop))
         #expect(checked == [1, 2, 4, 5])
         var taken: Set<Int> = []
@@ -37,7 +37,7 @@ struct RandomChoiceTests {
     func seededRunsRepeat() throws {
         func run(seed: UInt64) throws -> [Int] {
             var generator = SeededGenerator(state: seed)
-            var machine = try RandomStop.makeMachine()
+            var machine = try RandomStop(configuredWith: .init())
             return try (0..<20).map { _ in
                 try machine.send(.drive, using: &generator)
                 return machine.stop
@@ -50,8 +50,8 @@ struct RandomChoiceTests {
     @MainActor
     @Test("A session handler can enumerate every outcome of an independent machine")
     func sessionGuestSuccessors() throws {
-        let start = try RandomStop.makeMachine()
-        let guest = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
+        let guest = try RandomStop(configuredWith: .init())
         var control = start
         var controlSeed = SeededGenerator(state: 42)
         let expected = try control.send(.drive, using: &controlSeed)
@@ -75,7 +75,7 @@ struct RandomChoiceTests {
 
     @Test("A guest value step cannot add choices to a raw outcome visitor")
     func visitorGuestStep() throws {
-        let start = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
         var saved: [MachineStep<RandomStop>] = []
         try start.visitOutcomes(for: .drive) { event in
             if case .step(let step) = event {
@@ -104,7 +104,7 @@ struct RandomChoiceTests {
 
     @Test("Guest steps in identity and edge callbacks leave the producer's choice order alone")
     func independentCheckerVisitors() throws {
-        let start = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
         var stops: [Int: Int] = [:]
         var edges: [[Int]] = []
         func visitGuest() throws {
@@ -134,7 +134,7 @@ struct RandomChoiceTests {
 
     @Test("a value the collection lists twice is picked twice as often")
     func repeatedValuesWeigh() throws {
-        let start = try RepeatedPick.makeMachine()
+        let start = try RepeatedPick(configuredWith: .init())
         var generator = SeededGenerator(state: 1)
         var ones = 0
         let runs = 3_000
@@ -149,7 +149,7 @@ struct RandomChoiceTests {
 
     @Test("step picks one of the outcomes the check took; the check's own step still throws")
     func stepPicks() throws {
-        let start = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
         let outcomes = Set(try start.successors(for: .drive).map(\.snapshot))
         var picked: Set<RandomStop> = []
         var generator = SeededGenerator(state: 11)
@@ -169,7 +169,7 @@ struct RandomChoiceTests {
 
     @Test("a seeded step repeats its pick")
     func seededStepRepeats() throws {
-        let start = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
         var first = SeededGenerator(state: 3), second = SeededGenerator(state: 3)
         for _ in 0..<20 {
             var a = start, b = start
@@ -187,7 +187,7 @@ struct RandomChoiceTests {
         #else
         let arrivals = Mutex<[Int]>([])
         #endif
-        let van = try await RoamingVan.Actor(machine: RoamingVan.makeMachine(),
+        let van = try await RoamingVan.Actor(machine: RoamingVan(configuredWith: .init()),
                                                       using: SeededGenerator(state: 5)) { output, _, _ in
             if case .arrived(let stop) = output { arrivals.withLock { $0.append(stop) } }
         }
@@ -203,12 +203,12 @@ struct RandomChoiceTests {
         var reached: Set<Int> = []
         for seed in UInt64(0)..<200 {
             var generator = SeededGenerator(state: seed)
-            reached.insert(try RandomHour.makeMachine(using: &generator).hour)
+            reached.insert(try RandomHour(using: &generator).hour)
         }
         #expect(reached == Set(1...12))
         var first = SeededGenerator(state: 9), second = SeededGenerator(state: 9)
-        #expect(try RandomHour.makeMachine(using: &first) == RandomHour.makeMachine(using: &second))
-        #expect(try RandomHour.makeMachine(.init(hour: 7)).hour == 7)
+        #expect(try RandomHour(using: &first) == RandomHour(using: &second))
+        #expect(try RandomHour(validating: .init(hour: 7)).hour == 7)
         let clock = try await RandomHour.Actor()
         #expect((1...12).contains(await clock.state.hour))
     }

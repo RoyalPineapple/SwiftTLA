@@ -53,7 +53,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
 
             private static func exercise(delta: Int) throws {
                 let actions: [Counter.Action] = [\#(actionCases)]
-                let initial = try Counter.makeMachine(.init(value: 0, written: false))
+                let initial = try Counter(validating: .init(value: 0, written: false))
                 let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: actions.count + 2)
                 let edges = graph.transitions
                 precondition(edges.count == actions.count + 1, "The complete graph must reach every prefix")

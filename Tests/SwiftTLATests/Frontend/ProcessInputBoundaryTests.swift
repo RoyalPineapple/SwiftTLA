@@ -4,7 +4,7 @@ import Testing
 struct ProcessInputBoundaryTests {
     @Test func processTurnsAndTerminationRemainReplayableButAreNotInputs() throws {
         typealias Machine = SoloWorker
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         #expect(try Machine._systemFormalCall(for: .post) == FormalActionCall(name: "post", arguments: []))
         var live = start
         var schedule = _TurnOrder()

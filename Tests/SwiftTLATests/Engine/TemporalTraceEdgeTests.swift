@@ -45,7 +45,7 @@ struct TemporalTraceEdgeTests {
 
     /// Project the selected action domain from the production graph without re-executing the model.
     private func search(_ inputs: [Machine.Action]) throws -> Selection {
-        let root = try Machine.makeMachine()
+        let root = try Machine(configuredWith: .init())
         let rows = try ReachabilityGraph(initialMachines: [root], maximumStates: 4,
                                          checking: .init(properties: [], checkDeadlock: false)).transitions
         try #require(rows.count == 2)
@@ -65,7 +65,7 @@ struct TemporalTraceEdgeTests {
         let states = run.states
         let labels = run.edges.map(\.step)
         let promised = try Machine._systemFormalCall(for: .promised).name
-        let condition = try #require(Machine.makeMachine().fairnessConditions().first)
+        let condition = try #require(Machine(configuredWith: .init()).fairnessConditions().first)
         let scope = condition.name
         #expect(condition.isStrong)
         #expect(condition.matches(.promised))

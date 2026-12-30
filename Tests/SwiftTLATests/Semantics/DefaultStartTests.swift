@@ -5,7 +5,7 @@ import Testing
 
 struct DefaultStartTests {
     @Test func fixedGetterSuppliesTheInitialStateToBothBackends() throws {
-        #expect(try CounterWithFixedStart.makeMachine() == CounterWithFixedStart.initial)
+        #expect(try CounterWithFixedStart(configuredWith: .init()) == CounterWithFixedStart.initial)
         #expect(try CounterWithFixedStart.initialMachines().map { $0.count } == [4])
         let source = try String(contentsOf: testSourceFile("DefaultStartFixtures.swift"), encoding: .utf8)
         let model = try checkedModel(source: source, declaration: "CounterWithFixedStart")
@@ -17,9 +17,9 @@ struct DefaultStartTests {
 
     @Test func defaultSelectsOneLiveStartAndValidationKeepsTheWholeDomain() throws {
         typealias Machine = CounterWithDefault
-        #expect(try Machine.makeMachine() == CounterWithDefault.initial)
-        #expect(try Machine.makeMachine(.init(count: 1)).count == 1)
-        #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(count: 4)) }
+        #expect(try Machine(configuredWith: .init()) == CounterWithDefault.initial)
+        #expect(try Machine(validating: .init(count: 1)).count == 1)
+        #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine(validating: .init(count: 4)) }
         let starts = try Machine.initialMachines()
         #expect(Set(starts.map { $0.count }) == [1, 2, 3])
         let graph = try CheckRequest<Machine>("allStarts", checking: []).explore(maximumStates: 4)

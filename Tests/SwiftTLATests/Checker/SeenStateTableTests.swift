@@ -12,7 +12,7 @@ struct SeenStateTableTests {
         var ids: [Int: Int] = [:]
         var points: [(x: Int, y: Int)] = []
         var edges: [(source: Int, action: Grid.Action, target: Int)] = []
-        let summary = try CheckerRun.run(initialMachines: [try Grid.makeMachine()],
+        let summary = try CheckerRun.run(initialMachines: [try Grid(configuredWith: .init())],
             maximumStates: side * side, checking: checks, stopOnViolation: false) { event in
             switch event {
             case .state(let id, let snapshot, _, _, _):

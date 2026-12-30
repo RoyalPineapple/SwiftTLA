@@ -6,7 +6,7 @@ import UpstreamParity
 struct DiscoveryLevelTests {
     @Test("generated checking and application calls share transitions and snapshots")
     func sharesGeneratedTransitions() throws {
-        let machine = try ConvergingFrontiers.makeMachine(.init(node: 1))
+        let machine = try ConvergingFrontiers(validating: .init(node: 1))
         let application = try machine.successors()
         var checking: [(action: ConvergingFrontiers.Action, machine: ConvergingFrontiers)] = []
         try machine.visitOutcomes(for: nil) { outcome in
@@ -36,12 +36,12 @@ struct DiscoveryLevelTests {
         #expect(stoppedWithSuccessor)
         #expect(checking.count > 1)
         #expect(stoppedAfter.count == 1 && checking.contains { $0.machine.snapshot == stoppedAfter[0] })
-        #expect(machine.snapshot == (try ConvergingFrontiers.makeMachine(.init(node: 1))).snapshot)
+        #expect(machine.snapshot == (try ConvergingFrontiers(validating: .init(node: 1))).snapshot)
     }
 
     @Test("The handwritten invariant checks the discovery level, including the shorter path to the join")
     func checksArrivalLevels() throws {
-        let initial = DiscoveryLevelProbe(machine: try ConvergingFrontiers.makeMachine(.init(node: 1)))
+        let initial = DiscoveryLevelProbe(machine: try ConvergingFrontiers(validating: .init(node: 1)))
         for _ in 0..<2 {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 130,
                 checking: .init(properties: Set(DiscoveryLevelProbe.invariantProperties), checkDeadlock: false))

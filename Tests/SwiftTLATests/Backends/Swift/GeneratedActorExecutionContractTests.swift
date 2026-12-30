@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct GeneratedActorExecutionContractTests {
     @Test("actor matches the generated machine for a typed schedule")
     func actorMatchesGeneratedMachineForTypedSchedule() async throws {
-        var machine = try ParameterizedActorModel.makeMachine()
+        var machine = try ParameterizedActorModel(configuredWith: .init())
         let actor = try await ParameterizedActorModel.Actor()
         let schedule: [ParameterizedActorModel.Action] = [
             .pass(from: 1, to: 2, round: 1),
@@ -43,7 +43,7 @@ struct GeneratedActorExecutionContractTests {
         async let second = submit(actor, action: action)
         let submissions = try await [first, second]
 
-        var machine = try ParameterizedActorModel.makeMachine()
+        var machine = try ParameterizedActorModel(configuredWith: .init())
         try machine.send(action)
         #expect(submissions.filter { $0 == .applied }.count == 1)
         #expect(submissions.filter { $0 == .disabled }.count == 1)

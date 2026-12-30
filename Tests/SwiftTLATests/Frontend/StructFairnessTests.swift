@@ -12,8 +12,8 @@ struct StructFairnessTests {
 
     @Test("The SwiftTLAMacros qualifier preserves weak fairness of Next")
     func qualifiedFairness() throws {
-        let plain = try StructNextFairCountdown.makeMachine(configuration: .init(start: 0))
-        let qualified = try QualifiedNextFairCountdown.makeMachine(configuration: .init(start: 0))
+        let plain = try StructNextFairCountdown(configuredWith: .init(start: 0))
+        let qualified = try QualifiedNextFairCountdown(configuredWith: .init(start: 0))
         let expected = try plain.fairnessConditions()
         let actual = try qualified.fairnessConditions()
         #expect(expected.count == 1)
@@ -73,7 +73,7 @@ struct StructFairnessTests {
         #expect(each.actions == combinedGroup.actions)
         #expect(each.actions.map { model.actions[$0].name.tla } == ["Take", "Drop"])
         let configuration = FairGroup.Configuration(seats: [1, 2])
-        let machine = try FairGroup.makeMachine(configuration: configuration)
+        let machine = try FairGroup(configuredWith: configuration)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)
         let first = try #require(conditions.first { $0.isStrong && $0.matches(.drop(seat: 1)) })
@@ -90,7 +90,7 @@ struct StructFairnessTests {
 
     @Test("A process family can explicitly group its steps without losing its default fairness")
     func processStepGroup() throws {
-        let machine = try FairStep.makeMachine()
+        let machine = try FairStep(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 4)
         for id in 1...2 {
@@ -142,7 +142,7 @@ struct StructFairnessTests {
     @Test("Selecting an exclusion changes the per-seat group and keeps the global obligation")
     func selectedProfile() throws {
         let config = FairGroup.Configuration(seats: [1, 2])
-        let machine = try FairGroup.makeMachine(configuration: config)
+        let machine = try FairGroup(configuredWith: config)
         let run = CheckRequest<FairGroup>("Reduced", configuration: config,
             checking: [], fairness: "onlyTake")
         let selected = try run.fairnessConditions(on: machine)
@@ -154,7 +154,7 @@ struct StructFairnessTests {
 
     @Test("A return progresses one client, a crash changes the projection without preserving the guard")
     func projectedProgress() throws {
-        let machine = try FairProjection.makeMachine()
+        let machine = try FairProjection(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)
         let returns = conditions.filter { !$0.matches(.crash) }

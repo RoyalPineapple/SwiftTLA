@@ -6,7 +6,7 @@ import SwiftTLAMacros
 import Testing
 
 struct LinkedSiteClaimTests {
-    private typealias Machine = LinkedSiteClaimOwner.Interleaving
+    private typealias Machine = _CheckedSubject<LinkedSiteClaimOwner>
 
     private func property(_ name: String) throws -> Machine.Property {
         let matches = Machine.claimSwiftNames.filter { $0.value == name }

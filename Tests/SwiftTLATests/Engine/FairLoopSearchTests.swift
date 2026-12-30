@@ -81,7 +81,7 @@ private func referenceGroups(_ problem: GroupProblem) throws -> (fair: [Set<Int>
 }
 
 private func composedFairGroups(_ problem: GroupProblem) throws -> (fair: [Set<Int>], rejected: [Set<Int>]) {
-    var machine = try FairLoopSearchSelfCheck.Interleaving.makeMachine(configuration: problem.configuration)
+    var machine = try _CheckedSubject<FairLoopSearchSelfCheck>(configuredWith: problem.configuration)
     try machine.send(.begin)
     let done = try machine._liveState
     try #require(done.answered, "\(problem)")
@@ -102,8 +102,8 @@ struct FairLoopSearchTests {
 
     @Test("Meeting filters only fair groups and a fresh search clears earlier judgments")
     func meetingAndRejectionOrder() throws {
-        typealias Search = SwiftTLAEngineModels.FairLoopSearch.Interleaving
-        var machine = try Search.makeMachine()
+        typealias Search = _CheckedSubject<SwiftTLAEngineModels.FairLoopSearch>
+        var machine = try Search(configuredWith: .init())
         let all = SwiftTLAEngineModels.StateSet(members: [true, true, true, true])
         let last = SwiftTLAEngineModels.StateSet(members: [false, false, false, true])
         let graph = SwiftTLAEngineModels.StateGraph(count: 4, offsets: [0, 1, 2, 2, 2], targets: [2, 1], initial: [])
@@ -133,12 +133,12 @@ struct FairLoopSearchTests {
 
     @Test("Every member turn taken in place gives the state and requests that the checked step gives")
     func inPlaceTurnsMatchTheirCopies() throws {
-        typealias Search = SwiftTLAEngineModels.FairLoopSearch.Interleaving
+        typealias Search = _CheckedSubject<SwiftTLAEngineModels.FairLoopSearch>
         var generator = SeededGenerator(state: 0x1A_57)
         var inPlace = 0
         for _ in 0..<80 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 6)
-            var machine = try Search.makeMachine()
+            var machine = try Search(configuredWith: .init())
             let all = SwiftTLAEngineModels.StateSet(members: Array(repeating: true, count: problem.nodeCount))
             let action: Search.Action = .search(
                 graph: .init(count: problem.nodeCount, offsets: problem.offsets, targets: problem.targets, initial: []),
@@ -199,11 +199,11 @@ struct FairLoopSearchTests {
 
     @Test("A send run on the author's struct takes the steps the checked machine takes")
     func directRunMatchesTheCheckedSteps() throws {
-        typealias Machine = FairLoopSearchSelfCheck.Interleaving
+        typealias Machine = _CheckedSubject<FairLoopSearchSelfCheck>
         var generator = SeededGenerator(state: 0xD1_4EC7)
         for _ in 0..<300 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 7)
-            var authored = try Machine.makeMachine(configuration: problem.configuration)
+            var authored = try Machine(configuredWith: problem.configuration)
             var checked = authored
             var schedule = _TurnOrder()
             var matched = 0
@@ -251,8 +251,8 @@ struct FairLoopSearchTests {
                      enabled: [[true, false], [false, true], [true, true]]),
     ])
     fileprivate func checksClaims(_ problem: GroupProblem) throws {
-        typealias Search = FairLoopSearchSelfCheck.Interleaving
-        let report = try Search.makeMachine(configuration: problem.configuration).checkReport(
+        typealias Search = _CheckedSubject<FairLoopSearchSelfCheck>
+        let report = try Search(configuredWith: problem.configuration).checkReport(
             properties: Set(Search.Property.allCases), checkDeadlock: false, maximumStates: 50_000)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
         #expect(reached.temporalResults[.receivesAnswer]?.status == .satisfied)
@@ -262,14 +262,14 @@ struct FairLoopSearchTests {
     @Test("Giving the judge the whole rejected group again violates the production retry claim")
     func catchesRetryWithTheWholeGroup() throws {
         let rejected: Set<Int> = [1, 2]
-        let initial = try SwiftTLAEngineModels.FairLoopSearch.Interleaving.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<SwiftTLAEngineModels.FairLoopSearch>(configuredWith: .init())._systemModel()
         let forged = initial.withRetry(rejected, of: rejected)
         #expect(!forged.retriesShrink)
     }
 
     @Test("Without fairness the search may stutter forever after the question")
     func finishesNeedsThePromise() throws {
-        typealias Search = FairLoopSearchSelfCheck.Interleaving
+        typealias Search = _CheckedSubject<FairLoopSearchSelfCheck>
         let problem = GroupProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true], enabled: [[false], [true]])
         let report = try CheckRequest<Search>("noPromise", configuration: problem.configuration,
             checking: [.receivesAnswer], deadlock: nil, behavior: .initialAndNext).checkReport(maximumStates: 5_000)

@@ -27,7 +27,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try IndependentCounter.makeMachine()
+                machine = try IndependentCounter(configuredWith: .init())
             } catch {
                 diagnostic = String(describing: error)
             }

@@ -11,7 +11,7 @@ struct WideIntegerArithmeticTests {
         #expect(turn.bundle.tla.contains(ConfiguredInt64.declaration))
         #expect(turn.bundle.tla.contains("__SwiftIntMultiply(input, input)"))
         #expect(turn.bundle.tla.contains("__SwiftIntSubtract(negative, input)"))
-        var machine = try WideIntegerArithmeticModel.makeMachine()
+        var machine = try WideIntegerArithmeticModel(configuredWith: .init())
         try machine.send(.compute)
         #expect(machine.product == 4_294_836_225)
         #expect(machine.difference == -4_294_967_295)

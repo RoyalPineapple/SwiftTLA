@@ -7,7 +7,7 @@ import Testing
 struct DraftSaveClientTests {
     @Test("Publishing a save leaves no pending output for the next command")
     func committedOutputIsNotSentAgain() throws {
-        var draft = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        var draft = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
         #expect(try draft.send(.edit).isEmpty)
         #expect(try draft.send(.save) == [.write(request: 1, revision: 1)])
         let saved = draft.snapshot

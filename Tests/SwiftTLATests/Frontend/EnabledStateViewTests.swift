@@ -12,7 +12,7 @@ struct EnabledStateViewTests {
         #expect(request.selectedViewName == swiftName)
         #expect(request.selectedViewOperator == formalName)
 
-        let original = try Machine.makeMachine()
+        let original = try Machine(configuredWith: .init())
         let start = original.snapshot
         var changed = original
         try changed.step(.consume)

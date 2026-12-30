@@ -29,7 +29,7 @@ struct InPlacePickTests {
 
     @Test("a refused value is skipped and every allowed value is reached, each a step the check took")
     func refusedValueIsSkipped() throws {
-        let start = try BlockedRoll.makeMachine()
+        let start = try BlockedRoll(configuredWith: .init())
         let checked = Set(try start.successors(for: .roll).map(\.value))
         #expect(checked == [1, 3])
         var taken: Set<Int> = []
@@ -44,7 +44,7 @@ struct InPlacePickTests {
 
     @Test("a holder's own step that picks a member's refused step takes the other one, and sends never throw")
     func holderTakesTheOtherBranch() throws {
-        let start = try PickingHall.Interleaving.makeMachine()
+        let start = try _CheckedSubject<PickingHall>(configuredWith: .init())
         #expect(try start.successors().filter { $0.action == .enter }.count == 1)
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
@@ -60,8 +60,8 @@ struct InPlacePickTests {
 
     @Test("a member's process turn that picks runs in place: every run ends in a state the check reaches")
     func memberTurnPicks() throws {
-        let start = try DiceDesk.Interleaving.makeMachine()
-        var reached: Set<DiceDesk.Interleaving> = [start.snapshot]
+        let start = try _CheckedSubject<DiceDesk>(configuredWith: .init())
+        var reached: Set<_CheckedSubject<DiceDesk>> = [start.snapshot]
         var frontier = [start]
         while let machine = frontier.popLast() {
             for next in try machine.successors() where reached.insert(next.machine.snapshot).inserted {
@@ -92,7 +92,7 @@ struct InPlacePickTests {
 
     @Test("a looping turn that picks and comes back to the same place with a write is a step, not a still step")
     func loopWithWriteIsAStep() throws {
-        let start = try LoopWriterDesk.Interleaving.makeMachine()
+        let start = try _CheckedSubject<LoopWriterDesk>(configuredWith: .init())
         let reached = try reached(from: start)
         // The writer counts to 3 (0, 1, 2, 3) before the desk's input can run: then the desk rings.
         #expect(reached.count == 5, "reached \(reached.count)")
@@ -106,7 +106,7 @@ struct InPlacePickTests {
 
     @Test("a looping turn that picks and comes back to the same place with only an output is a step")
     func loopWithOutputIsAStep() throws {
-        let start = try LoopBellDesk.Interleaving.makeMachine()
+        let start = try _CheckedSubject<LoopBellDesk>(configuredWith: .init())
         let reached = try reached(from: start)
         // The bell never stops, so the desk's input never runs: no tone yet, then two counts of each last tone.
         #expect(reached.count == 5, "reached \(reached.count)")
@@ -114,7 +114,7 @@ struct InPlacePickTests {
 
     @Test("a holder's action that picks and calls a member's picking action runs: every run ends in a state the check reaches")
     func holderPicksAndCallsAPickingMember() throws {
-        let start = try BettingTable.Interleaving.makeMachine()
+        let start = try _CheckedSubject<BettingTable>(configuredWith: .init())
         let reached = try reached(from: start)
         #expect(reached.count == 9, "reached \(reached.count)")
         for seed in UInt64(0)..<50 {
@@ -143,29 +143,29 @@ struct InPlacePickTests {
 
     @Test("a holder's action whose member picks runs in place")
     func memberPicks() throws {
-        try runsStayInTheCheck(DiceCup.Interleaving.makeMachine(), .shake, times: 2, states: 5)
+        try runsStayInTheCheck(_CheckedSubject<DiceCup>(configuredWith: .init()), .shake, times: 2, states: 5)
     }
 
     @Test("a holder's action whose member's member picks runs in place")
     func memberOfAMemberPicks() throws {
-        try runsStayInTheCheck(DiceTray.Interleaving.makeMachine(), .serve, times: 2, states: 5)
+        try runsStayInTheCheck(_CheckedSubject<DiceTray>(configuredWith: .init()), .serve, times: 2, states: 5)
     }
 
     @Test("a holder's action whose helper picks runs in place")
     func helperPicks() throws {
-        try runsStayInTheCheck(HelperPicker.Interleaving.makeMachine(), .go, times: 1, states: 7)
+        try runsStayInTheCheck(_CheckedSubject<HelperPicker>(configuredWith: .init()), .go, times: 1, states: 7)
     }
 
     @Test("a holder's action whose output method picks runs in place")
     func outputMethodPicks() throws {
-        try runsStayInTheCheck(BellCounter.Interleaving.makeMachine(), .press, times: 2, states: 6)
+        try runsStayInTheCheck(_CheckedSubject<BellCounter>(configuredWith: .init()), .press, times: 2, states: 6)
     }
 
     @Test("runToCompletion takes a turn that picks in place, skipping the refused value")
     func runToCompletionPicks() throws {
         var rolled: Set<Int> = []
         for _ in 0..<64 {
-            var machine = try DiceWorker.makeMachine()
+            var machine = try DiceWorker(configuredWith: .init())
             _ = try machine.runToCompletion(maximumSteps: 4)
             rolled.insert(machine.rolled)
         }
@@ -174,7 +174,7 @@ struct InPlacePickTests {
 
     @Test("a step that may send on a full wire waits, in the check and the app alike")
     func fullWireHoldsAPick() throws {
-        let start = try WireFeeder.Interleaving.makeMachine()
+        let start = try _CheckedSubject<WireFeeder>(configuredWith: .init())
         let full = try #require(try start.successors().first { $0.action == .poke }?.machine)
         // `go` may send one message, so it waits until the wire has room for one, whatever value its `#oneOf` takes.
         #expect(try full.successors().filter { $0.action == .go }.isEmpty)

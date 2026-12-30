@@ -25,7 +25,7 @@ struct AuthoredClaimTests {
 
     @Test("A generated TotalMap claim reads its member once per requested state, even in reverse ID order")
     func keyedMemberReads() throws {
-        var machine = try NumberedDeli.makeMachine()
+        var machine = try NumberedDeli(configuredWith: .init())
         let bindings = try machine._temporalBindings(checking: [.everyoneEats])
         let claim = try #require(bindings[.everyoneEats])
         #expect(claim.ids == ["1", "2", "3"])
@@ -39,7 +39,7 @@ struct AuthoredClaimTests {
 
     @Test("A dictionary claim distinguishes a missing key from a present key whose value returns to false")
     func lingeringReadings() throws {
-        var machine = try LingeringDeli.makeMachine()
+        var machine = try LingeringDeli(configuredWith: .init())
         let bindings = try machine._temporalBindings(checking: [.everyoneSeatedEats])
         let claim = try #require(bindings[.everyoneSeatedEats])
         #expect(claim.ids == ["ann"])
@@ -56,7 +56,7 @@ struct AuthoredClaimTests {
 
     @Test("One dictionary observation supplies presence and value for every ID")
     func dictionaryMemberReads() throws {
-        var machine = try AnnOnlyDeli.makeMachine()
+        var machine = try AnnOnlyDeli(configuredWith: .init())
         let bindings = try machine._temporalBindings(checking: [.everyoneWhoComesInEats])
         let claim = try #require(bindings[.everyoneWhoComesInEats])
         #expect(claim.ids == ["ann", "bo"])
@@ -177,7 +177,7 @@ struct AuthoredClaimTests {
 
     @Test("An invariant that calls a private helper holds, then fails after three bumps")
     func helperInvariant() throws {
-        var machine = try AuthoredClaimCounter.makeMachine()
+        var machine = try AuthoredClaimCounter(configuredWith: .init())
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties().isEmpty)
         try machine.step(.bump)
@@ -187,7 +187,7 @@ struct AuthoredClaimTests {
         try machine.step(.bump)
         #expect(try machine.violatedInvariants(atLevel: 4) == [.BelowThree])
 
-        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimCounter.makeMachine()], maximumStates: 10,
+        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimCounter(configuredWith: .init())], maximumStates: 10,
             checking: .init(properties: [.BelowThree], checkDeadlock: false))
         guard case .counterexample(let counterexample) = result else {
             Issue.record("BelowThree must fail at three; found \(result)")
@@ -200,13 +200,13 @@ struct AuthoredClaimTests {
 
     @Test("A claim reads where the process stands")
     func positionInClaims() throws {
-        var machine = try AuthoredClaimProcess.makeMachine()
+        var machine = try AuthoredClaimProcess(configuredWith: .init())
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         for _ in 0..<3 { try machine.step(.tick) }
         #expect(try machine.violatedInvariants(atLevel: 4) == [.NeverFinished])
         #expect(try machine.matchedReachabilityProperties() == [.Finished])
 
-        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimProcess.makeMachine()], maximumStates: 10,
+        let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimProcess(configuredWith: .init())], maximumStates: 10,
             checking: .init(properties: [.NeverFinished], checkDeadlock: false))
         guard case .counterexample(let counterexample) = result else {
             Issue.record("NeverFinished must fail once the process finishes; found \(result)")

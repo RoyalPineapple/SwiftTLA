@@ -3,7 +3,7 @@ import Testing
 
 struct OwnedCheckerAuditTests {
     @Test func checkerSeesExactlyTwoStatesAndTwoMoves() throws {
-        typealias Root = LampRoom.Interleaving
+        typealias Root = _CheckedSubject<LampRoom>
         let starts = try Root.initialMachines()
         let report = try CheckRequest<Root>("LampRoom", checking: [], deadlock: nil,
             starts: { _ in starts }).checkReport(maximumStates: 8)
@@ -17,7 +17,7 @@ struct OwnedCheckerAuditTests {
     }
 
     @Test func pureOwnedCompositionHasNoLinkedReductionNodes() throws {
-        typealias Root = LampRoom.Interleaving
+        typealias Root = _CheckedSubject<LampRoom>
         let starts = try Root.initialMachines()
         let request = CheckRequest<Root>("LampRoom", checking: [], deadlock: nil,
             starts: { _ in starts })
@@ -30,7 +30,7 @@ extension OwnedCheckerAuditTests {
     /// Removing 1111 from Init leaves every reachable state and edge intact.
     /// Check the starts separately, in native binding order.
     @Test func independentStartsAndEveryAdvance() throws {
-        typealias Root = ChosenStore.Interleaving
+        typealias Root = _CheckedSubject<ChosenStore>
         func row(_ snapshot: Root) throws -> [Int] {
             let chosen = snapshot.owned as? ChosenStore
             let model = try #require(chosen)

@@ -5,13 +5,13 @@ import Testing
 import UpstreamParity
 
 struct ClaimOrderSelfCheckTests {
-    private typealias Machine = ClaimOrderSelfCheck.Interleaving
+    private typealias Machine = _CheckedSubject<ClaimOrderSelfCheck>
 
     @Test("The caller supplies both answers or withholds the first judgment or confirmation",
           arguments: [false, true], [false, true])
     func check(parallelMoves: Bool, withholdFirst: Bool) throws {
         let configuration = ClaimOrderSelfCheck.Configuration(parallelMoves: parallelMoves, withholdFirst: withholdFirst)
-        let machine = try Machine.makeMachine(configuration: configuration)
+        let machine = try Machine(configuredWith: configuration)
         let report = try machine.checkReport(properties: Set(Machine.Property.allCases), checkDeadlock: false, maximumStates: 32)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Incomplete claim check\n\(report)")
@@ -45,7 +45,7 @@ struct ClaimOrderSelfCheckTests {
         try #require(completion.status == (withholdFirst ? .violated : .satisfied), "\(report)")
         if withholdFirst {
             let witness = try #require(completion.witness)
-            var waiting = try Machine.makeMachine(configuration: configuration)
+            var waiting = try Machine(configuredWith: configuration)
             try #require(completion.reason == .violatingFairLasso)
             try #require(witness.prefixActions.count == last)
             try #require(!witness.cycleActions.isEmpty)
@@ -72,7 +72,7 @@ struct ClaimOrderSelfCheckTests {
             }
             #expect(try waiting.successors().isEmpty)
         } else {
-            var answered = try Machine.makeMachine(configuration: configuration)
+            var answered = try Machine(configuredWith: configuration)
             for _ in 0..<last {
                 try answered.step(.advance)
                 let model = try answered._systemModel()

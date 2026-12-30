@@ -24,7 +24,7 @@ struct EffectDeliveryOrderTests {
 
     @Test("Dispatch distinguishes snapshots whose only difference is the requested effect")
     func selectsHiddenEffectSnapshots() throws {
-        let start = try EnumEffectDelivery.makeMachine()
+        let start = try EnumEffectDelivery(configuredWith: .init())
         var yields: [NativeBranchYield] = []
         try start.visitOutcomes(for: .split) { outcome in
             if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
@@ -73,7 +73,7 @@ struct EffectDeliveryOrderTests {
     @Test("equal yields commit one request")
     func equalYieldsCommitOneRequest() throws {
         typealias Model = AlternativeEffectCommit
-        let start = try Model.makeMachine()
+        let start = try Model(configuredWith: .init())
         var yields: [NativeBranchYield] = []
         try start.visitOutcomes(for: .duplicate) { outcome in
             if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
@@ -109,7 +109,7 @@ struct EffectDeliveryOrderTests {
     @Test("a handler gets the state after the step that made its request")
     func handlerGetsTheStateOfTheStep() throws {
         var stages: [Int] = []
-        let session = try EnumEffectDelivery.makeMachine().connect { _, state in stages.append(state.stage) }
+        let session = try EnumEffectDelivery(configuredWith: .init()).connect { _, state in stages.append(state.stage) }
 
         try session.send(.begin)
 

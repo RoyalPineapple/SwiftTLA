@@ -32,7 +32,7 @@ struct RecordFieldAssignmentTests {
 
     @Test("nested record writes compose in order without changing saved values or sibling fields")
     func updatesNestedFields() throws {
-        var machine = try RecordFieldAssignmentModel.makeMachine()
+        var machine = try RecordFieldAssignmentModel(configuredWith: .init())
         let transitionBefore = machine
         try machine.send(.advance)
         #expect(transitionBefore.envelope.packet == .init(count: 0, ready: false))

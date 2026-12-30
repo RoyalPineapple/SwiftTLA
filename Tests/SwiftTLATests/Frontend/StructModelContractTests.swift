@@ -7,7 +7,7 @@ import Testing
 struct StructModelContractTests {
     @Test("the struct handshake reaches the hand-counted 4 states and runs its actions by name")
     func handshake() throws {
-        var machine = try StructHandshake.makeMachine()
+        var machine = try StructHandshake(configuredWith: .init())
         try machine.send(.produce)
         #expect(machine.p == 1 && machine.c == 0)
         try machine.send(.consume)

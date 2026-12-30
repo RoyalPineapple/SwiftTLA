@@ -13,7 +13,7 @@ struct RandomElementExpressionTests {
 
     @Test("Every member of the second choice is tried for every earlier choice")
     func authoredChoices() throws {
-        let machine = try AuthoredPairChoiceModel.makeMachine()
+        let machine = try AuthoredPairChoiceModel(configuredWith: .init())
         let successors = try machine.successors()
         #expect(successors.count == 20)
         for choice in 1...2 {

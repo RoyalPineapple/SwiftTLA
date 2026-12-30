@@ -28,7 +28,7 @@ struct DoubleBookingWalkthrough {
         let schedule = try steps.map { try #require(Self.actions[$0.action ?? ""]) }
         #expect(schedule.count == 4)
 
-        var office = try TicketOffice.makeMachine(configuration: .init(reserveFirst: false))
+        var office = try TicketOffice(configuredWith: .init(reserveFirst: false))
         for action in schedule {
             try office.send(action)
         }

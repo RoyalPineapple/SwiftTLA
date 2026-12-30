@@ -28,7 +28,7 @@ struct LibraryDeclarationTests {
 
     @Test("An imported helper sees the pending pulse and the private handler's committed effect")
     func importedHelperInMemberOnlyHolder() throws {
-        var machine = try LibraryPulseCounter.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<LibraryPulseCounter>(configuredWith: .init())
         #expect(try machine._systemModel().caughtUp)
         try machine.step(._inside_source(.fire))
         let pending = try machine._systemModel()
@@ -42,7 +42,7 @@ struct LibraryDeclarationTests {
 
     @Test("An owned counter runs the imported library action")
     func importedLibraryInOwnedMember() throws {
-        let starts = try LibraryHoldingModel.Interleaving.initialMachines()
+        let starts = try _CheckedSubject<LibraryHoldingModel>.initialMachines()
         try #require(starts.count == 1)
         var machine = starts[0]
         #expect(try machine._systemModel().counter.count == 0)
@@ -52,7 +52,7 @@ struct LibraryDeclarationTests {
 
     @Test("a linked authored function runs in the native step")
     func linkedFunctionPreservesCheckedArithmetic() throws {
-        var machine = try LibraryCounterModel.makeMachine()
+        var machine = try LibraryCounterModel(configuredWith: .init())
         try machine.send(.advance)
         #expect(machine.count == 1)
     }
@@ -109,7 +109,7 @@ struct LibraryDeclarationTests {
         #expect(Model.Configuration.modelCompilationIdentity == original.compiled.program.identity.value)
         #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
 
-        var machine = try Model.makeMachine(configuration: configuration)
+        var machine = try Model(configuredWith: configuration)
         #expect(machine.count == 0)
         try machine.send(.advance)
         #expect(machine.count == 4)
@@ -177,7 +177,7 @@ struct LibraryDeclarationTests {
 
     @Test("The nested library definitions precede their direct and transitive consumers")
     func nestedLibraryInstancePrecedesConsumers() throws {
-        var machine = try NestedLibraryModel.makeMachine()
+        var machine = try NestedLibraryModel(configuredWith: .init())
         #expect(!machine.flag)
         #expect(try machine.matchedReachabilityProperties(checking: [.canAdvance]) == [.canAdvance])
         try machine.send(.advance)

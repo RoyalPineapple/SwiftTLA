@@ -4,7 +4,7 @@ import SwiftTLA
 import Testing
 
 @Test func boundClaimsKeepHolderAndPayloadRolesDistinct() throws {
-    typealias Machine = Stockroom.Interleaving
+    typealias Machine = _CheckedSubject<Stockroom>
     typealias Property = Machine.Property
     let checks: Set<Property> = [.bounded, .inbox(.bounded), .outbox(.bounded), .receiver(.nonnegative)]
     #expect(Machine.invariantProperties.count == checks.count)

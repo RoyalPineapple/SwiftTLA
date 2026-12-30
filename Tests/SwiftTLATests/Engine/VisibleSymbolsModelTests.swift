@@ -115,7 +115,7 @@ struct VisibleSymbolsModelTests {
             Scope(locals: ["x"], relationships: []),
             Scope(locals: ["y"], relationships: [(1, "a")])
         ]).configuration
-        var machine = try VisibleSymbols.makeMachine(configuration: configuration)
+        var machine = try VisibleSymbols(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         var missingMembers = machine.members
@@ -130,7 +130,7 @@ struct VisibleSymbolsModelTests {
             Scope(locals: ["x"], relationships: []),
             Scope(locals: ["y", "a!x"], relationships: [(1, "a")])
         ]).configuration
-        var conflict = try VisibleSymbols.makeMachine(configuration: clashing)
+        var conflict = try VisibleSymbols(configuredWith: clashing)
         _ = try conflict.runToCompletion(maximumSteps: clashing.stepBound)
         #expect(try conflict.violatedInvariants(atLevel: 1).isEmpty)
         let wrongClash = try conflict.replacing(fromEdge: false)
@@ -154,7 +154,7 @@ struct VisibleSymbolsModelTests {
     func refusesOffsetsThatGoBack() throws {
         let configuration = VisibleSymbols.Configuration(atomCount: 0, chainOffsets: [0], chainAtoms: [],
             moduleCount: 2, localOffsets: [0, 0, 0], locals: [], edgeOffsets: [0, 5, 0], edgeTargets: [], edgeChains: [])
-        #expect(try !VisibleSymbols.makeMachine(configuration: configuration).assumptionsHold())
+        #expect(try !VisibleSymbols(configuredWith: configuration).assumptionsHold())
     }
 
     @Test("the step bound stops at Int.max when doubled relationships show more symbols than an Int counts")

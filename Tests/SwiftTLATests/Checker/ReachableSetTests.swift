@@ -6,7 +6,7 @@ import Testing
 /// The reached flags of a search with no goal, as the module closure and the lowerer run it.
 private func reached(_ successors: [[Int]], seeds: [Int]) throws -> [Bool] {
     let configuration = ShortestTraceSearch.Configuration(successors: successors, initial: seeds)
-    var machine = try ShortestTraceSearch.makeMachine(configuration: configuration)
+    var machine = try ShortestTraceSearch(configuredWith: configuration)
     let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
     #expect(steps < configuration.stepBound, "\(successors), seeds \(seeds)")
     #expect(try machine.enabledActions() == [.Terminating])

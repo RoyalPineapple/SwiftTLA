@@ -7,7 +7,7 @@ struct PickerCommitTests {
     }
 
     @Test func aNestedSeededStepDoesNotInheritTheSendersStrictChoicePolicy() throws {
-        let start = try RandomStop.makeMachine()
+        let start = try RandomStop(configuredWith: .init())
         var standalone = start
         var nested = start
         var seed = Seed()

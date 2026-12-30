@@ -5,7 +5,7 @@ import Testing
 
 struct LinkedDeliveryDomainTests {
     @Test func onlyExternalOffersUseTheServiceDomain() throws {
-        let receiver = try DomainRestrictedService.makeMachine()
+        let receiver = try DomainRestrictedService(configuredWith: .init())
         #expect(try receiver.enabledActions() == [.consume(amount: 2), .consume(amount: 3), .consume(amount: 4)])
         #expect(try receiver.successors(for: .consume(amount: 5)).isEmpty)
 
@@ -33,14 +33,14 @@ struct LinkedDeliveryDomainTests {
     }
 
     @Test func aPostedFiveReturnsTenToItsWaitingCaller() throws {
-        typealias Machine = DomainRestrictedCaller.Interleaving
+        typealias Machine = _CheckedSubject<DomainRestrictedCaller>
         let advance: (Machine) throws -> Machine = { machine in
             let steps = try machine.steps()
             try #require(steps.count == 1)
             return try #require(steps.first).successor
         }
 
-        let sent = try advance(Machine.makeMachine())
+        let sent = try advance(Machine(configuredWith: .init()))
         let requests = sent.snapshot.queues.flatMap(\.pending)
         try #require(requests.count == 1)
         let call = try #require(requests.first?.lease)

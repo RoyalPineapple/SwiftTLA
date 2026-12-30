@@ -16,7 +16,7 @@ struct LockHSCorpusStutteringTests {
         #expect(rendered.refinementNames == ["Spec", "PSpec"])
         #expect(rendered.checkNames == ["LockInv", "TypeOKHS", "InvHS", "Spec", "PSpec"])
         #expect(Set(rendered.tlaBundle.imports.map(\.name)).isSuperset(of: ["Lock", "Peterson"]))
-        let initial = try LockModel.makeMachine()
+        let initial = try LockModel(configuredWith: .init())
         let advanced = try LockModel._machineForRefinement(.init(lock: 1), position: [1: .acquireLock, 2: .waitOutside])
         #expect(advanced.lock == initial.lock)
         #expect(advanced.snapshot != initial.snapshot)
@@ -25,7 +25,7 @@ struct LockHSCorpusStutteringTests {
 
     @Test("only the acquiring process can advance the two stutters, and only the first changes turn")
     func acquisitionHistory() throws {
-        let initial = try LockHSModel.makeMachine()
+        let initial = try LockHSModel(configuredWith: .init())
         var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.locations[1] == .acquiring })
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
         let acquired = machine

@@ -41,7 +41,7 @@ struct ConstantProjectionRefinementTests {
         }
         #expect(graph.refinementFailures[.Step] == nil)
         #expect(graph.transitions.count == 2)
-        var concrete = try Concrete.makeMachine()
+        var concrete = try Concrete(configuredWith: .init())
         let before = concrete.snapshot
         try concrete.send(.advance)
         let after = concrete.snapshot
@@ -56,7 +56,7 @@ struct ConstantProjectionRefinementTests {
         #expect(witness.cycle == [after, after])
         #expect(witness.cycleActions == [nil])
 
-        var abstract = try Abstract.makeMachine(configuration: .init(N: 1))
+        var abstract = try Abstract(configuredWith: .init(N: 1))
         let abstractStart = abstract.snapshot
         #expect(abstractStart.value == 0)
         let scope = try #require(try abstract.fairnessConditions().first)
@@ -97,7 +97,7 @@ struct ConstantProjectionRefinementTests {
 
         let native = try NativeScenarioRun(run, rendered: rendered, maximumStates: 2)
         let graph = try #require(native.native.graph)
-        var machine = try Concrete.makeMachine()
+        var machine = try Concrete(configuredWith: .init())
         let initial = try CanonicalState(machine.formalProjection(of: machine.snapshot)).key
         let invocation = try machine.formalCall(for: .advance)
         let label = try #require(rendered.actions.first { $0.sourceInvocationName == invocation.description }).renderedName

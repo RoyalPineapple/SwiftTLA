@@ -6,7 +6,7 @@ struct PublicDispatchAgreementTests {
 
     @Test("A recorded action consumes its exact typed argument list, including arity zero")
     func recordedArity() throws {
-        let start = try Choice.makeMachine(.init(mode: 3))
+        let start = try Choice(validating: .init(mode: 3))
         for action in [Choice.Action.choose, .chooseExplicitly(branch: 1)] {
             let call = try start.formalCall(for: action)
             let selected = try start._recordedAction(call)
@@ -24,7 +24,7 @@ struct PublicDispatchAgreementTests {
     @Test("An authored payload resolves one choice without changing what the unrestricted action can yield",
           arguments: [0, 1, 2, 3])
     func explicitSelection(mode: Int) throws {
-        let entry = try Choice.makeMachine(.init(mode: mode))
+        let entry = try Choice(validating: .init(mode: mode))
         let before = entry.snapshot
         #expect(entry == .init(mode: mode, receipt: 0, unchanged: 17))
 
@@ -140,7 +140,7 @@ struct PublicDispatchAgreementTests {
     @Test("A global-freeze exclusion leaves the same action available to live send")
     func globalFreezeDoesNotAuthorizeOrDisablePublicDispatch() throws {
         typealias Model = DispatchWithFrozenSearch
-        let start = try Model.makeMachine()
+        let start = try Model(configuredWith: .init())
         var live = start
         let goal = try #require(try start.successors(for: .recordGoal).first)
         try live.send(.recordGoal)

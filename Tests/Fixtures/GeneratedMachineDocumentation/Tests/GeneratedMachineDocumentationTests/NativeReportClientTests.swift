@@ -28,7 +28,7 @@ struct NativeReportClientTests {
 
     @Test("A public graph report with no selected requirements makes no claim")
     func emptySelection() throws {
-        let report = try ViewedHistoryReport.makeMachine()
+        let report = try ViewedHistoryReport(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 3)
         guard case .exhausted = report.outcome else {
             Issue.record("Expected the full search to exhaust three states")

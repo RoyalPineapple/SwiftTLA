@@ -11,13 +11,13 @@ struct OwnerProjectionTests {
 
     @Test("An authored self prefix, a delivery spelling and a renamed claim keep their actual roles")
     func recursiveRoleNames() throws {
-        try check(ProjectionSearch.Interleaving.makeMachine(), property: .valid, claim: "SearchValid",
+        try check(_CheckedSubject<ProjectionSearch>(configuredWith: .init()), property: .valid, claim: "SearchValid",
             steps: ["retry", "resume", "self_named", "deliver_self__send_counter"],
             trace: { try $0._systemModel().counter.trace })
-        try check(ProjectionJudge.Interleaving.makeMachine(), property: .loops(.valid), claim: "loops_SearchValid",
+        try check(_CheckedSubject<ProjectionJudge>(configuredWith: .init()), property: .loops(.valid), claim: "loops_SearchValid",
             steps: ["loops_retry", "loops_resume", "loops_self_named", "loops_deliver_self__send_counter"],
             trace: { try $0._systemModel().loops.counter.trace })
-        try check(ProjectionOffice.Interleaving.makeMachine(), property: .judge(.loops(.valid)), claim: "judge_loops_SearchValid",
+        try check(_CheckedSubject<ProjectionOffice>(configuredWith: .init()), property: .judge(.loops(.valid)), claim: "judge_loops_SearchValid",
             steps: ["judge_loops_retry", "judge_loops_resume", "judge_loops_self_named", "judge_loops_deliver_self__send_counter"],
             trace: { try $0._systemModel().judge.loops.counter.trace })
     }
@@ -62,7 +62,7 @@ struct OwnerProjectionTests {
 
     @Test("Two awaits of the same receiver method enter different arguments and write to different continuations")
     func callSites() throws {
-        typealias Machine = ProjectionRoom.Interleaving
+        typealias Machine = _CheckedSubject<ProjectionRoom>
         let turn = try CheckedTurn(machine: Machine.self, in: fixture)
         let names = turn.exported.identifiers.orderedActions.map(\.text)
         let caller = ["loops_retryOfServer", "loops_retryOfServer2", "loops_afterRetryOfServer2"]
@@ -77,7 +77,7 @@ struct OwnerProjectionTests {
             #expect(body.contains("site |-> \(site)"))
         }
 
-        var current = try Machine.makeMachine()
+        var current = try Machine(configuredWith: .init())
         // Each await sends one message and receives exactly one answer.
         // On the two delivery edges inspect the actual wire, including direction.
         let path: [String?] = [caller[0], nil, nil, caller[1], nil, nil, caller[2]]

@@ -14,7 +14,7 @@ struct DependencyOrderTests {
 
     @Test("An outside action needs no probe when the only enabled site belongs to the holder")
     func inputFirst() throws {
-        let start = try OwnTick.Interleaving.makeMachine()
+        let start = try _CheckedSubject<OwnTick>(configuredWith: .init())
         let row = try raw(start)
         #expect(row.map(\.inside) == [nil, 1])
         #expect(row.map(\.action) == [.press, ._inside_self(.tick)])
@@ -24,10 +24,10 @@ struct DependencyOrderTests {
 
     @Test("Each choice keeps its physical slot after the inputs, whether silent or moving")
     func retainsBothBindings() throws {
-        typealias Machine = MixedHolder.Interleaving
+        typealias Machine = _CheckedSubject<MixedHolder>
         var root = MixedHolder()
         root.start(moving: false)
-        let quiet = try Machine.makeMachine()._systemStored(root)
+        let quiet = try Machine(configuredWith: .init())._systemStored(root)
         let row = try raw(quiet)
         let inputs = try quiet.inputCandidates()
         let offset = inputs.count
@@ -68,7 +68,7 @@ struct DependencyOrderTests {
         }
 
         root.start(moving: true)
-        let busy = try Machine.makeMachine()._systemStored(root)
+        let busy = try Machine(configuredWith: .init())._systemStored(root)
         let alternatives = try raw(busy)
         #expect(alternatives.prefix(offset).map(\.action) == inputs)
         #expect(alternatives.dropFirst(offset).map(\.inside) == [1, 1])
@@ -82,7 +82,7 @@ struct DependencyOrderTests {
 
     @Test("The input precedes the local and held turns in both projections")
     func localTurnDoesNotDecideReadiness() throws {
-        let root = try OwnTickW.Interleaving.makeMachine()
+        let root = try _CheckedSubject<OwnTickW>(configuredWith: .init())
         let busy = try raw(root)
         #expect(busy.map(\.inside) == [nil, 1, 2])
         #expect(try raw(root, for: .press).map(\.action) == [.press])
@@ -92,7 +92,7 @@ struct DependencyOrderTests {
         let cleared = try raw(settled)
         #expect(cleared.map(\.inside) == [nil, 1])
         #expect(cleared.map(\.action) == [.press, ._inside_self(.tick)])
-        var streaming: [OwnTickW.Interleaving.Action] = []
+        var streaming: [_CheckedSubject<OwnTickW>.Action] = []
         _ = try settled.visitSuccessors { action, _ in streaming.append(action); return true }
         #expect(streaming == cleared.map(\.action))
         #expect(try settled.successors().map(\.action) == [.press, ._inside_self(.tick)])
@@ -105,7 +105,7 @@ struct DependencyOrderTests {
     func earlierFault() throws {
         var tree = ReadinessTree()
         tree.arm(failAt: 1)
-        let start = try ReadinessTree.Interleaving.makeMachine()._systemStored(tree)
+        let start = try _CheckedSubject<ReadinessTree>(configuredWith: .init())._systemStored(tree)
         var sites: [Int?] = []
         do {
             try start.visitOutcomes(for: nil) { event in
@@ -113,7 +113,7 @@ struct DependencyOrderTests {
                 return true
             }
             Issue.record("Expected the second binding to fail")
-        } catch let failure as MachineActionEvaluationFailure<ReadinessTree.Interleaving.Action> {
+        } catch let failure as MachineActionEvaluationFailure<_CheckedSubject<ReadinessTree>.Action> {
             #expect(failure.action == ._inside_left(._inside_witness(.poll)))
             guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
         }
@@ -136,14 +136,14 @@ struct DependencyOrderTests {
             #expect(run.violatedInvariants == [claim])
             #expect(run.firstEvaluationFailure == nil)
         }
-        try verify(EmptyDecision.Interleaving.makeMachine(), .enter, .closed)
-        try verify(FamilyDecision.Interleaving.makeMachine(), .enter, .closed)
+        try verify(_CheckedSubject<EmptyDecision>(configuredWith: .init()), .enter, .closed)
+        try verify(_CheckedSubject<FamilyDecision>(configuredWith: .init()), .enter, .closed)
     }
 
     @Test("A pending-delivery predicate needs no idle probe, even through a helper")
     func pendingBeforeFault() throws {
-        typealias Machine = PendingBeforeFault.Interleaving
-        var start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<PendingBeforeFault>
+        var start = try Machine(configuredWith: .init())
         #expect(try start.violatedInvariants(checking: [.empty], atLevel: 0).isEmpty)
         do {
             _ = try start.isIdle
@@ -158,8 +158,8 @@ struct DependencyOrderTests {
 
     @Test("The first input can settle the check before an independent process assertion")
     func decisiveInput() throws {
-        typealias Machine = DecisionBeforeFault.Interleaving
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<DecisionBeforeFault>
+        let start = try Machine(configuredWith: .init())
         let checks = ModelChecks<Machine.Property>(properties: [.closed], checkDeadlock: false)
         let decisive = try CheckerRun.run(initialMachines: [start], maximumStates: 2, checking: checks,
                                           stopOnViolation: true) { _ in }
@@ -244,7 +244,7 @@ private enum FailingNetwork: ArmingSites {
         let source = SystemMember<Self>(ReadinessWitness.self, role: "site1",
                                        action: { $0 }, memberAction: { $0 }, property: { $0 })
         return [source] + (2...4).map { number in
-            SystemMember(ReadinessBranch.Interleaving.self, role: "site\(number)", linked: number.isMultiple(of: 2),
+            SystemMember(_CheckedSubject<ReadinessBranch>.self, role: "site\(number)", linked: number.isMultiple(of: 2),
                 action: { _ in .poll },
                 memberAction: { $0 == .poll ? ._inside_witness(.poll) : nil },
                 property: { switch $0 { case .witness(let property): return property } })
@@ -255,7 +255,7 @@ private enum FailingNetwork: ArmingSites {
 extension DependencyOrderTests {
     private func network(armed: Bool = true) throws -> SystemSnapshot<AlternatingNetwork> {
         let members = try (1...4).map { _ in
-            var member = try ReadinessWitness.makeMachine()
+            var member = try ReadinessWitness(configuredWith: .init())
             if armed { try member.step(.arm(failAt: 2)) }
             return SystemMemberState(member)
         }
@@ -331,12 +331,12 @@ extension DependencyOrderTests {
     func networkFaultBoundaries() throws {
         typealias Network = SystemSnapshot<FailingNetwork>
         for site in [2, 3, 4] {
-            var witness = try ReadinessWitness.makeMachine()
+            var witness = try ReadinessWitness(configuredWith: .init())
             try witness.step(.arm(failAt: 2))
             let others = try (2...4).map { number in
                 var branch = ReadinessBranch()
                 branch.arm(failAt: site == number ? 0 : 2)
-                let stored = try ReadinessBranch.Interleaving.makeMachine()._systemStored(branch)
+                let stored = try _CheckedSubject<ReadinessBranch>(configuredWith: .init())._systemStored(branch)
                 return SystemMemberState(stored)
             }
             let members = [SystemMemberState(witness)] + others

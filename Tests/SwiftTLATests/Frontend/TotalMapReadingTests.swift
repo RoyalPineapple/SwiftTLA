@@ -152,7 +152,7 @@ struct TotalMapReadingTests {
     func nestedMapSteps() throws {
         typealias Model = TotalMapGrid
         let columns = [1: 0, 2: 0]
-        var machine = try Model.makeMachine()
+        var machine = try Model(configuredWith: .init())
         #expect(machine.marks.keys == [.top, .bottom])
         #expect(machine.marks.values.allSatisfy { $0.tlaValue == columns.tlaValue })
         #expect(machine.filled.values.allSatisfy { $0.isEmpty })
@@ -171,7 +171,7 @@ struct TotalMapReadingTests {
 
     @Test("Every order of marks is reached once: five states for each row, twenty-five in all")
     func nestedMapExploration() throws {
-        let report = try TotalMapGrid.makeMachine().checkReport(
+        let report = try TotalMapGrid(configuredWith: .init()).checkReport(
             properties: [.FilledAgree], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -192,7 +192,7 @@ struct TotalMapReadingTests {
 
     @Test("A closure whose whole body is another collection still reads its own parameter")
     func nestedCollectionBodies() throws {
-        let state = try NestedCollectionBodies.makeMachine()
+        let state = try NestedCollectionBodies(configuredWith: .init())
         #expect(state.smaller == TotalMap(keys: 1...3) { node in Set(1..<node) })
         #expect(state.rows.keys == [1, 2, 3])
         #expect(state.rows.keys.allSatisfy { row in state.rows[row] == TotalMap(keys: 5...6, repeating: row) })

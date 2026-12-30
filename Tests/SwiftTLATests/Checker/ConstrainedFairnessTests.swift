@@ -4,7 +4,7 @@ import Testing
 struct ConstrainedFairnessTests {
     @Test("State invariance checks the initial state even when no fair behavior survives")
     func checksFalseInitialState() throws {
-        let machine = try ConstrainedFairIncrement.makeMachine()
+        let machine = try ConstrainedFairIncrement(configuredWith: .init())
         let report = try machine.checkReport(properties: [.negative], checkDeadlock: false, maximumStates: 10)
         #expect(report.propertyResults[.negative]?.observed == .violated)
         #expect(report.selectionSummary == .failed)
@@ -28,7 +28,7 @@ struct ConstrainedFairnessTests {
 
     @Test("An empty fair population cannot meet an eventuality requirement")
     func doesNotCreditEmptyFairPopulation() throws {
-        let machine = try ConstrainedFairIncrement.makeMachine()
+        let machine = try ConstrainedFairIncrement(configuredWith: .init())
         let report = try machine.checkReport(properties: [.eventuallyHundred], checkDeadlock: false, maximumStates: 10)
         #expect(report.propertyResults[.eventuallyHundred]?.observed != .satisfied)
         try #require(report.selectionSummary == .undetermined)
@@ -46,7 +46,7 @@ struct ConstrainedFairnessTests {
 
     @Test("Sampling preserves the initial safety failure without a fair lasso")
     func reportsSampledSafetyFailure() throws {
-        let machine = try ConstrainedFairIncrement.makeMachine()
+        let machine = try ConstrainedFairIncrement(configuredWith: .init())
         var generator = SystemRandomNumberGenerator()
         let result = try MachineSimulator.run(initialMachines: [machine], maximumDepth: 3,
             checking: .init(properties: [.negative], checkDeadlock: false), using: &generator)

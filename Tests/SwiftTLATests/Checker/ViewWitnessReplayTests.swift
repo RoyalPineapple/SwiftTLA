@@ -15,7 +15,7 @@ struct ViewWitnessReplayTests {
             return
         }
 
-        var concrete = try ViewLassoCounter.makeMachine()
+        var concrete = try ViewLassoCounter(configuredWith: .init())
         let first = concrete.snapshot
         try concrete.send(.advance)
         let middle = concrete.snapshot
@@ -90,7 +90,7 @@ struct ViewWitnessReplayTests {
                 Issue.record("Expected an actual witness for the retained middle state")
                 continue
             }
-            var replay = try ViewLassoCounter.makeMachine()
+            var replay = try ViewLassoCounter(configuredWith: .init())
             #expect(path.first?.state == replay.snapshot)
             try replay.send(#require(path.last?.action))
             #expect(path.last?.state == replay.snapshot)
@@ -211,7 +211,7 @@ struct ViewWitnessReplayTests {
     func concreteCounterexampleIsPreserved() throws {
         let run = Run("mayStutter", checking: [.reachesEnd], deadlock: nil,
             behavior: .initialAndNext, view: "phaseOnly")
-        let start = try ViewLassoCounter.makeMachine()
+        let start = try ViewLassoCounter(configuredWith: .init())
         let initial = start.snapshot
         let graph = try run.explore(maximumStates: 4)
         let temporal = try #require(graph.temporalResults[.reachesEnd])
@@ -233,7 +233,7 @@ struct ViewWitnessReplayTests {
             return
         }
 
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         var terminal = initial
         try terminal.send(.advance)
         let middle = terminal.snapshot
@@ -285,7 +285,7 @@ struct ViewWitnessReplayTests {
         typealias Machine = ViewLassoCounter
         let run = Run("starts", checking: [.reachesEnd, .atEnd], deadlock: nil,
             behavior: .initialAndNext, view: "phaseOnly")
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         var terminal = start
         try terminal.send(.advance)
         try terminal.send(.advance)

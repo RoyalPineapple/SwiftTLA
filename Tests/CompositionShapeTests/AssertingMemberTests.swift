@@ -5,8 +5,8 @@ import Testing
 struct AssertingMemberTests {
     @Test("Reading a busy live value leaves its failing request at the head for the actual delivery")
     func observationDoesNotDeliver() throws {
-        typealias Machine = QueuedAsserter.Interleaving
-        var live = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<QueuedAsserter>
+        var live = try Machine(configuredWith: .init())
         for _ in 0..<2 {
             _ = try live.send(.submit)
             #expect(try live._liveState.isIdle)
@@ -54,7 +54,7 @@ struct AssertingMemberTests {
 
     @Test("A checked guard reports the probed action's assertion, even when the guard refuses")
     func checkedProbeReportsTarget() throws {
-        let start = try ProbedAsserter.makeMachine()
+        let start = try ProbedAsserter(configuredWith: .init())
         let failure = try #require(throws: NativeMachineEvaluationError.self) { _ = try start.isEnabled(.target) }
         guard case .assertionFailed(let place, _) = failure else {
             Issue.record("The direct target must fail its assertion")
@@ -68,11 +68,11 @@ struct AssertingMemberTests {
     @Test("The same queued receiver stops at its authored assertion with or without a picker")
     func deliveryStopsAtItsAssertion() async throws {
         let picked = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try QueuedAsserter.Interleaving.makeMachine()
+            var machine = try _CheckedSubject<QueuedAsserter>(configuredWith: .init())
             for _ in 0..<3 { _ = try machine.send(.submit) }
         }
         let strict = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try QueuedAsserter.Interleaving.makeMachine()
+            var machine = try _CheckedSubject<QueuedAsserter>(configuredWith: .init())
             for _ in 0..<3 { _ = try machine.sendTakingOnlyOutcome(.submit) }
         }
         for output in [picked.standardErrorContent, strict.standardErrorContent] {
@@ -87,7 +87,7 @@ struct AssertingMemberTests {
     @Test("An enabledness probe inside an application action stops at the original assertion")
     func probeStopsAtItsAssertion() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ProbedAsserter.makeMachine()
+            var machine = try ProbedAsserter(configuredWith: .init())
             _ = try machine.send(.inspect)
         }
         let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
@@ -99,8 +99,8 @@ struct AssertingMemberTests {
 
     @Test("An owned turn behind a link reports on observation and traps on startup")
     func linkedOwnedTurnKeepsItsCaller() async throws {
-        typealias Machine = LinkedFailingTurn.Interleaving
-        let machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<LinkedFailingTurn>
+        let machine = try Machine(configuredWith: .init())
         let before = machine.snapshot
         let turn = Machine.Action._inside_worker(._inside_self(.advance))
         do {
@@ -117,7 +117,7 @@ struct AssertingMemberTests {
         #expect(machine.snapshot == before)
 
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var start = try LinkedFailingTurn.Interleaving.makeMachine()
+            var start = try _CheckedSubject<LinkedFailingTurn>(configuredWith: .init())
             try MachineRun.run(&start, input: nil) { _, _ in }
         }
         let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
@@ -174,25 +174,25 @@ struct AssertingMemberTests {
     }
 
     @Test func memberCallingStepReportsItsAssertion() throws {
-        let start = try #require(try AssertInWholeTurn.Interleaving.initialMachines().first)
+        let start = try #require(try _CheckedSubject<AssertInWholeTurn>.initialMachines().first)
         _ = try reportedAssert { _ = try start.successors() }
     }
 
     @Test func validationAttributesTheFailureToTheWholeTurn() throws {
-        let start = try #require(try AssertInWholeTurn.Interleaving.initialMachines().first)
+        let start = try #require(try _CheckedSubject<AssertInWholeTurn>.initialMachines().first)
         // The own part has no role component in the exported operation path.
-        let advance = AssertInWholeTurn.Interleaving.Action._inside_self(.advance)
+        let advance = _CheckedSubject<AssertInWholeTurn>.Action._inside_self(.advance)
         #expect(try start.actionCandidates().contains(advance))
         #expect(try start.formalCall(for: advance) == FormalActionCall(name: "advance"))
         #expect(try start.isEnabled(.nudge))
-        var seen: [AssertInWholeTurn.Interleaving.Action] = []
+        var seen: [_CheckedSubject<AssertInWholeTurn>.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome { seen.append(step.action) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
-        } catch let problem as MachineActionEvaluationFailure<AssertInWholeTurn.Interleaving.Action> {
+        } catch let problem as MachineActionEvaluationFailure<_CheckedSubject<AssertInWholeTurn>.Action> {
             let action = problem.action
             let failure = problem.reason
             #expect(action == advance)
@@ -203,16 +203,16 @@ struct AssertingMemberTests {
     }
 
     @Test func validationLiftsANestedFailureToItsHolder() throws {
-        let start = try #require(try HoldsFailingTurn.Interleaving.initialMachines().first)
-        var moves: [MachineStep<HoldsFailingTurn.Interleaving>] = []
-        var failures: [HoldsFailingTurn.Interleaving.Action] = []
+        let start = try #require(try _CheckedSubject<HoldsFailingTurn>.initialMachines().first)
+        var moves: [MachineStep<_CheckedSubject<HoldsFailingTurn>>] = []
+        var failures: [_CheckedSubject<HoldsFailingTurn>.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome { moves.append(step) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
-        } catch let problem as MachineActionEvaluationFailure<HoldsFailingTurn.Interleaving.Action> {
+        } catch let problem as MachineActionEvaluationFailure<_CheckedSubject<HoldsFailingTurn>.Action> {
             let action = problem.action
             let reason = problem.reason
             guard case .assertionFailed = reason else { Issue.record("\(reason)"); return }
@@ -234,7 +234,7 @@ struct AssertingMemberTests {
     /// An app that sends the action past its false assert stops there, on the machine's own path too.
     @Test func appStopsAtAFalseActionAssert() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try AssertInAction.makeMachine()
+            var machine = try AssertInAction(configuredWith: .init())
             for _ in 0..<3 { _ = try? machine.send(.up) }
         }
         let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)

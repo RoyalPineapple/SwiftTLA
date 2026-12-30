@@ -42,7 +42,7 @@ private struct PartialQuery {
 
 struct InvariantQueryTests {
     @Test func positionBelongsToTheSnapshot() throws {
-        var machine = try ReservationProgress.makeMachine()
+        var machine = try ReservationProgress(configuredWith: .init())
         let start = machine.snapshot
         #expect(start.satisfies(.validValue))
         #expect(try start.satisfies(.consistent))
@@ -54,7 +54,7 @@ struct InvariantQueryTests {
     }
 
     @Test func selectedGetterDoesNotEvaluateAnotherClaim() throws {
-        let machine = try PartialQuery.makeMachine()
+        let machine = try PartialQuery(configuredWith: .init())
         #expect(PartialQuery().satisfies(.zero))
         #expect(machine.satisfies(.zero))
     }
@@ -73,7 +73,7 @@ struct InvariantQueryTests {
         let outside = QueryInputs(capacity: 1, count: 2)
         #expect(!outside.satisfies(.fits))
         #expect(QueryInputs(capacity: 2, count: 2).satisfies(.fits))
-        var machine = try QueryInputs.makeMachine(configuration: one)
+        var machine = try QueryInputs(configuredWith: one)
         let original = machine.snapshot
         #expect(try machine.satisfies(.canAdd))
         #expect(try machine.satisfiesAll)
@@ -100,7 +100,7 @@ struct InvariantQueryTests {
                     precondition(!Seat(pending: [], booked: [1, 2]).satisfies(.oneSeat))
                     let model = Seat(pending: [1], booked: [2])
                     precondition(model.satisfies(.oneSeat) && !model.satisfiesAll)
-                    var machine = try BookableSeat.makeMachine()
+                    var machine = try BookableSeat(configuredWith: .init())
                     try machine.send(.book)
                     precondition(machine.satisfies(.oneSeat) && machine.satisfiesAll)
                     let state = CapacityLimit(capacity: 1, booked: [1, 2])
@@ -129,7 +129,7 @@ struct InvariantQueryTests {
                 static func verify(expected: Bool) throws {
                     let model = Booking(sales: 1)
                     precondition(model.one == expected && model.satisfies(.one) == expected)
-                    var machine = try Booking.makeMachine()
+                    var machine = try Booking(configuredWith: .init())
                     let report = try machine.checkReport(properties: [.OnlyOne], checkDeadlock: false, maximumStates: 4)
                     try machine.send(.sell)
                     precondition(machine.satisfies(.one) == expected && machine == model)

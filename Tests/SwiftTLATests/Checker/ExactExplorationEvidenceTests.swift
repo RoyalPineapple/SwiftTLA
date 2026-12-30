@@ -44,7 +44,7 @@ struct ExactExplorationEvidenceTests {
         #expect(exactView.stateComparison == .exact)
         #expect(exactView.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.projectedSearch])
 
-        let start = try Machine.makeMachine(.init(value: 0))
+        let start = try Machine(validating: .init(value: 0))
         let single = try start.checkReport(properties: [.Bounded], checkDeadlock: false, maximumStates: 3,
                                            stateComparison: .exact)
         #expect(single.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.startsNotExhaustive(.currentSnapshot)])
@@ -88,7 +88,7 @@ struct ExactExplorationEvidenceTests {
         let partial = try scenario.checkReport(maximumStates: 2, stateComparison: .exact)
         #expect(partial.coverage.stopReason == .stateLimit)
         #expect(partial.propertyResults[.ReturnsBelowTwo]?.observed == nil)
-        let single = try Machine.makeMachine(.init(value: 0))
+        let single = try Machine(validating: .init(value: 0))
         let independent = try ReachabilityGraph(initialMachines: [single], maximumStates: 3, checking: checks)
         #expect(independent.initialStates == [single.snapshot])
         #expect(independent.temporalResults[.ReturnsBelowTwo]?.witness?.prefix.map(\.value) == [0, 1, 2])

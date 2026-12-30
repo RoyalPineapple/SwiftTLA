@@ -114,7 +114,7 @@ struct EffectDeliverySession {
     /// Connects a new `EnumEffectDelivery` machine. Its handler records each request in the log.
     static func connect() throws -> EffectDeliverySession {
         let log = DeliveryLog()
-        let session = try EnumEffectDelivery.makeMachine().connect { command, _ in log.record(command) }
+        let session = try EnumEffectDelivery(configuredWith: .init()).connect { command, _ in log.record(command) }
         return EffectDeliverySession(log: log, session: session)
     }
 

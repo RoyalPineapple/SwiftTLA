@@ -44,7 +44,7 @@ struct GeneratedGuardedChoiceProofTests {
     func generatedMachineChoice() throws {
         _ = try CheckedTurn(machine: GeneratedGuardedChoiceProofModel.self, in: "GeneratedGuardedChoiceProofFixtures.swift").bundle.tla
 
-        let machine = try GeneratedGuardedChoiceProofModel.makeMachine()
+        let machine = try GeneratedGuardedChoiceProofModel(configuredWith: .init())
         #expect(try machine.formalCall(for: .choose).name == "choose")
         #expect(machine.selected == 0)
         let successors = try machine.successors(for: .choose)

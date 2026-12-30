@@ -40,6 +40,6 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
     }
 
     func initialMachines() throws -> [Machine] {
-        [try Machine.makeMachine(configuration: .init(allowsRun: allowsRun, safeThrough: safeThrough))]
+        [try Machine(configuredWith: .init(allowsRun: allowsRun, safeThrough: safeThrough))]
     }
 }

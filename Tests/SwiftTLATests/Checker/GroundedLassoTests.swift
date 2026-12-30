@@ -24,7 +24,7 @@ struct GroundedLassoTests {
         #expect(witness.cycleActions == [.move(from: 1), .move(from: 2)])
         #expect((witness.prefix + witness.cycle).allSatisfy { $0.phase != 3 })
 
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         var replay = start
         let scope = try #require(try replay.fairnessConditions().first)
         #expect(!scope.isStrong)

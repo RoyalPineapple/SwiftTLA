@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct PublishedRowsSelfCheckTests {
-    private typealias Machine = PublishedRowsSelfCheck.Interleaving
+    private typealias Machine = _CheckedSubject<PublishedRowsSelfCheck>
 
     private func request(_ forge: Bool, _ lie: Bool) -> CheckRequest<Machine> {
         CheckRequest<Machine>("rows", configuration: .init(forge: forge, lie: lie),
@@ -15,7 +15,7 @@ struct PublishedRowsSelfCheckTests {
     @Test("The graph alone accepts a forged endpoint only with a lying confirmation",
           arguments: [false, true], [false, true])
     func independentlyCommitted(forge: Bool, lie: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(forge: forge, lie: lie))
+        let start = try Machine(configuredWith: .init(forge: forge, lie: lie))
         let local: Set<Machine.Property> = [.expectedProtocol, .checker(.confirmationMatchesGraph)]
         let report = try start.checkReport(properties: local, checkDeadlock: false, maximumStates: 32)
         guard case .exhausted(let graph) = report.outcome else {

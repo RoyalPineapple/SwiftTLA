@@ -7,7 +7,7 @@ import Testing
 struct StructModuleNameTests {
     @Test("The macro and source compiler both evaluate the complete initializer RHS")
     func compoundInitializer() throws {
-        let machine = try NamedCounter.makeMachine(configuration: .init(start: 3))
+        let machine = try NamedCounter(configuredWith: .init(start: 3))
         #expect(machine.count == 2)
         let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
         let parameter = try #require(model.program.layout.parameters.first)
@@ -32,7 +32,7 @@ struct StructModuleNameTests {
         #expect(CheckRequest<NamedCounter>.modelDeclarationName == "NamedCounter")
         #expect(model.program.identity.value == scenario.compilationIdentity)
 
-        var machine = try NamedCounter.makeMachine(configuration: configuration)
+        var machine = try NamedCounter(configuredWith: configuration)
         #expect(machine.count == 5)
         try machine.send(.advance)
         #expect(machine.count == 6)

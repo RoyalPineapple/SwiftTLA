@@ -51,10 +51,10 @@ struct SendableInboxTests {
         var queue = start
         try queue.step(.put(payload: true))
         #expect(start.structuralIdentity != queue.structuralIdentity)
-        let machine = try SendableInbox<Bool>.Interleaving.makeMachine()
+        let machine = try _CheckedSubject<SendableInbox<Bool>>(configuredWith: .init())
         #expect(try machine._liveState.pending.isEmpty)
         #expect(SendableInbox<Bool>._swiftTLASentByHolder == nil)
-        #expect(!SendableInbox<Bool>.Interleaving._sentByHolder(.put(payload: false)))
+        #expect(!_CheckedSubject<SendableInbox<Bool>>._sentByHolder(.put(payload: false)))
         #expect(SendableInbox<Int>._swiftTLASentByHolder?.contains("payload") == true)
         // For an unrecorded value, the typed Swift input still
         // distinguishes values a holder must supply from ordinary actions.
@@ -76,10 +76,10 @@ struct SendableInboxTests {
 }
 
 @Test func concreteInputGraphIncludesEveryBooleanAndTheOriginalOrder() throws {
-    let starts = try Inbox.Interleaving.initialMachines()
+    let starts = try _CheckedSubject<Inbox>.initialMachines()
     try #require(starts.count == 1)
     var work = starts
-    var reached: [String: Inbox.Interleaving] = [:]
+    var reached: [String: _CheckedSubject<Inbox>] = [:]
     // '-' and '+' distinguish the two empty states. Keep the bit even on nonempty
     // queues, so a wrongly cleared acceptance bit cannot hide under the initial row.
     func key(_ accepted: Bool, _ pending: [Bool]) -> String {

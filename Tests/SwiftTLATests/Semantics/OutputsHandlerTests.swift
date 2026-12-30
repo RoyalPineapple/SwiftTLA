@@ -6,7 +6,7 @@ import Testing
 struct OutputsHandlerTests {
     @Test("An owned member's output reaches the @Outputs method inside the step that makes it")
     func ownedRun() throws {
-        var machine = try HandledDoorbell.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<HandledDoorbell>(configuredWith: .init())
         _ = try machine.send(.press)
         #expect(try machine._liveState.heard == 1)
         _ = try machine.send(.press)
@@ -15,11 +15,11 @@ struct OutputsHandlerTests {
 
     @Test("An owned member's @Outputs method runs right after the call returns, before the caller's next line")
     func ownedRunsAfterTheCall() throws {
-        var machine = try ReadingDoorbell.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<ReadingDoorbell>(configuredWith: .init())
         _ = try machine.send(.press)
         #expect(try machine._liveState.heardWhenPressed == 1)
-        let report = try CheckRequest<ReadingDoorbell.Interleaving>("reading",
-            checking: Set(ReadingDoorbell.Interleaving.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<ReadingDoorbell>>("reading",
+            checking: Set(_CheckedSubject<ReadingDoorbell>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("the action must see its own ring:\n\(report)")
             return
@@ -28,7 +28,7 @@ struct OutputsHandlerTests {
 
     @Test("A terminating owned request and answer commit together without escaping outputs")
     func ownedRequestAndAnswerKept() throws {
-        var machine = try Pairing.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<Pairing>(configuredWith: .init())
         let outputs = try machine.send(.tapPair)
         #expect(outputs.isEmpty)
         let model = try machine._systemModel()
@@ -38,11 +38,11 @@ struct OutputsHandlerTests {
 
     @Test("A linked member's output waits in flight; the @Outputs method takes it later")
     func linkedLater() throws {
-        typealias Machine = HandledLinkedDoorbell.Interleaving
+        typealias Machine = _CheckedSubject<HandledLinkedDoorbell>
         var order = _TurnOrder()
         try order.execution.begin(inDomain: true)
         let run = MachineRun<Machine>()
-        var machine = try run.input(.press, to: Machine.makeMachine()).machine
+        var machine = try run.input(.press, to: Machine(configuredWith: .init())).machine
         try order.execution.commitInput()
         let waiting = try run.take(machine, schedule: &order, actorAdmission: true)
         #expect(waiting == nil && order.execution.committed == 0)
@@ -55,8 +55,8 @@ struct OutputsHandlerTests {
 
     @Test("The check of an owned member's outputs: three states")
     func ownedCheck() throws {
-        let report = try CheckRequest<HandledDoorbell.Interleaving>("owned",
-            checking: Set(HandledDoorbell.Interleaving.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<HandledDoorbell>>("owned",
+            checking: Set(_CheckedSubject<HandledDoorbell>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -67,8 +67,8 @@ struct OutputsHandlerTests {
 
     @Test("The check of a linked member's outputs: the method's step is a step of its own, eight states")
     func linkedCheck() throws {
-        let report = try CheckRequest<HandledLinkedDoorbell.Interleaving>("linked",
-            checking: Set(HandledLinkedDoorbell.Interleaving.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<HandledLinkedDoorbell>>("linked",
+            checking: Set(_CheckedSubject<HandledLinkedDoorbell>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -82,7 +82,7 @@ struct OutputsHandlerTests {
 extension OutputsHandlerTests {
     @Test("A message sent through a linked member's door waits; the member takes it later, and its output comes back later")
     func doorSends() throws {
-        var machine = try HandledLinkedDoorbell.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<HandledLinkedDoorbell>(configuredWith: .init())
         try machine.step(.press)
         #expect(try machine._liveState.$chime.member.heard == 0)
         try machine.step(.deliver_self__send_chime)
@@ -137,8 +137,8 @@ extension OutputsHandlerTests {
 
     @Test("Live machines and steps publish neither a trace nor a pending sender batch")
     func liveExecution() async throws {
-        typealias Machine = HandledLinkedDoorbell.Interleaving
-        let source = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<HandledLinkedDoorbell>
+        let source = try Machine(configuredWith: .init())
         var live: [MachineStepKey<Machine>] = []
         try source.visitLive(.press, inputOnly: true, resuming: .init(picking: nil)) { step in
             #expect(step.receipt == nil)
@@ -159,7 +159,7 @@ extension OutputsHandlerTests {
         }
         #expect(checked == live)
 
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         _ = try machine.send(.press)
         #expect(try machine._liveState.chimes == 1)
         #expect(try machine._liveState._swiftTLARequests == nil)

@@ -22,7 +22,7 @@ struct DieHardestCorpusCheckingTests {
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
         #expect(try #require(states.last).c1.values.contains(2))
-        var machine = try DieHardestParallelModel.makeMachine(configuration: scenario.configuration)
+        var machine = try DieHardestParallelModel(configuredWith: scenario.configuration)
         for step in result.transitions {
             let successors = try machine.successors()
             machine = try #require(successors.first { $0.action == .nextParallel && $0.machine.snapshot == step.after }?.machine)
@@ -191,7 +191,7 @@ struct DieHardestCorpusCheckingTests {
     @Test("MCDieHardest retains unbounded counters and finds the shortest combined solution")
     func preservesInterleavedChecking() throws {
         let scenario = try DieHardestChecks.mcDieHardest.request
-        let initial = try DieHardestModel.makeMachine(configuration: scenario.configuration)
+        let initial = try DieHardestModel(configuredWith: scenario.configuration)
         #expect(initial.c1 == TotalMap([.j1: 0, .j2: 0]))
         #expect(initial.c2 == TotalMap([.j1: 0, .j2: 0, .j3: 0]))
         var stutteringJugs = initial

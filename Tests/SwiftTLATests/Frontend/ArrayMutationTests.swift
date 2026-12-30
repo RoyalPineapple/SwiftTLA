@@ -7,7 +7,7 @@ struct ArrayMutationTests {
     @Test("Dropping a scheduled item uses the Swift index and preserves the remaining order")
     func removePosition() throws {
         for index in 0...2 {
-            var machine = try ScheduledItems.makeMachine()
+            var machine = try ScheduledItems(configuredWith: .init())
             var expected = [4, 5, 6]
             expected.remove(at: index)
             try machine.send(.remove(index: index))
@@ -17,7 +17,7 @@ struct ArrayMutationTests {
 
     @Test("Appending an entire batch preserves duplicates and does not change the source")
     func appendBatch() throws {
-        var machine = try ScheduledItems.makeMachine()
+        var machine = try ScheduledItems(configuredWith: .init())
         try machine.send(.append)
         #expect(machine.items == [4, 5, 6, 7, 7])
         #expect(machine.batch == [7, 7])
@@ -25,7 +25,7 @@ struct ArrayMutationTests {
 
     @Test("Swapping the first and last item agrees with Swift array indexing")
     func swapEndpoints() throws {
-        var machine = try SwappableItems.makeMachine()
+        var machine = try SwappableItems(configuredWith: .init())
         var expected = machine.items
         let last = expected.count - 1
         expected.swapAt(0, last)
@@ -57,7 +57,7 @@ struct ArrayMutationTests {
     @Test("An invalid second swap index stops the process")
     func swapOutOfBounds() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SwappableItems.makeMachine()
+            var machine = try SwappableItems(configuredWith: .init())
             try atTrap { try machine.step(.swap(last: machine.items.count)) }
         })
     }

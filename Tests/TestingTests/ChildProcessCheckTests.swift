@@ -13,7 +13,7 @@ struct ChildProcessCheckTests {
     func nestedRecord() async throws {
         let selected = Notebook.Subject(edition: 1)
         let type: Notebook.Type = Notebook._checkerSubject
-        var model = try type.makeMachine()
+        var model = try type.init(configuredWith: .init())
         try model.send(.add)
         #expect(model.seen == [Notebook.Snapshot(id: selected.edition)])
         let report = try await #check(Notebook.self)
@@ -347,8 +347,8 @@ struct ChildProcessCheckTests {
     @Test("a fault aborts startup even with valid choices before or after it")
     func firstFaultAtStart() async throws {
         for order in [[0, 1], [1, 0], [1, 0, 2]] {
-            let selected = try BranchingStart.makeMachine(
-                .init(order: order, divisor: 1, quotient: 1), configuration: .init(order: order))
+            let selected = try BranchingStart(
+                validating: .init(order: order, divisor: 1, quotient: 1), configuredWith: .init(order: order))
             #expect(selected.divisor == 1 && selected.quotient == 1)
         }
         let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))
