@@ -31,7 +31,52 @@ struct AuthoredClaimTests {
         #expect(claim.ids == ["1", "2", "3"])
         let waiting = machine.snapshot
         try machine.step(.serve(guest: 1))
-        let states = [waiting, machine.snapshot]
+        try checkReadings(claim, states: [waiting, machine.snapshot], expected: [
+            [false, false, false],
+            [true, false, false]
+        ])
+    }
+
+    @Test("A dictionary claim distinguishes a missing key from a present key whose value returns to false")
+    func lingeringReadings() throws {
+        var machine = try LingeringDeli.makeMachine()
+        let bindings = try machine._temporalBindings(checking: [.everyoneSeatedEats])
+        let claim = try #require(bindings[.everyoneSeatedEats])
+        #expect(claim.ids == ["ann"])
+        let empty = machine.snapshot
+        try machine.step(.sitAndEat)
+        let eating = machine.snapshot
+        try machine.step(.finish)
+        try checkReadings(claim, states: [empty, eating, machine.snapshot], expected: [
+            [false, false],
+            [true, true],
+            [true, false]
+        ])
+    }
+
+    @Test("One dictionary observation supplies presence and value for every ID")
+    func dictionaryMemberReads() throws {
+        var machine = try AnnOnlyDeli.makeMachine()
+        let bindings = try machine._temporalBindings(checking: [.everyoneWhoComesInEats])
+        let claim = try #require(bindings[.everyoneWhoComesInEats])
+        #expect(claim.ids == ["ann", "bo"])
+        let empty = machine.snapshot
+        try machine.step(.comeIn(customer: .bo))
+        let bo = machine.snapshot
+        try machine.step(.comeIn(customer: .ann))
+        let both = machine.snapshot
+        try machine.step(.serve(customer: .ann))
+        try checkReadings(claim, states: [empty, bo, both, machine.snapshot], expected: [
+            [false, false, false, false],
+            [false, false, true, false],
+            [true, false, true, false],
+            [true, true, true, false]
+        ])
+    }
+
+    private func checkReadings<State: Sendable>(_ claim: _TemporalBinding<State>, states: [State],
+                                                expected: [[Bool]]) throws {
+        try #require(states.count == expected.count)
         let reads = Locked<[Int]>([])
         let leaves = claim.condition.predicates.map { leaf -> _TemporalPredicate<Int> in
             leaf.project { start, end in
@@ -44,7 +89,7 @@ struct AuthoredClaimTests {
             let answers = try leaves.reversed().map {
                 try readings.answer($0, at: row + 1, row, row, reading: .observation)
             }
-            #expect(answers == [false, false, row == 1])
+            #expect(Array(answers.reversed()) == expected[row])
             #expect(reads.withLock { $0 } == Array(0...row))
         }
     }
