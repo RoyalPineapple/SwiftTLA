@@ -174,7 +174,7 @@ import SwiftSyntax
             #expect(try machine.isEnabled(.choose))
             #expect(try machine.violatedInvariants(checking: [.__pcal_assert_1], atLevel: 2) == [.__pcal_assert_1])
             var values: [Int] = []
-            try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, { _, _ in
+            try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, { _, _ in
                 Issue.record("Re-executed a completed binding")
             }, { next, _, choices in
                 values.append(next.value)

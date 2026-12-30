@@ -236,14 +236,18 @@ extension NativeEnablednessTests {
                 Issue.record("The admission getter did not leave its first choice on this source")
             }
             #expect(repeated)
-            try source.visit(for: sampled ? .choose : nil) { outcome in
-                if case .step(let step) = outcome {
-                    values.append(step.successor.value)
-                    receipts.append(try #require(step.recordedBinding().choice))
-                    #expect(try machine.isEnabled(.choose))
-                }
-                return true
+        }
+        try source.visit(for: sampled ? .choose : nil) { outcome in
+            if case .step(let step) = outcome {
+                values.append(step.successor.value)
+                receipts.append(try #require(step.recordedBinding().choice))
+                #expect(try machine.isEnabled(.choose))
+                let query = _AuthoredCursor.Query.authored(choices: step.sender, assertions: nil)
+                #expect(try _AuthoredCursor.enabled(on: machine, for: .choose, query: query) { _, _ in
+                    Issue.record("A nested query must reuse the pending successful arm")
+                })
             }
+            return true
         }
         #expect(values == [1, 1, 2])
         #expect(receipts == (1...3).map { RecordedChoice(taken: [$0], sizes: [4], values: [.int($0)]) })
@@ -299,14 +303,15 @@ extension NativeEnablednessTests {
                 if choice == 2 { throw NativeMachineEvaluationError.divisionByZero }
             }, { try emit($0, nil, $1) })
         }
-        try PendingSource(machine).collect {
+        let pending = PendingSource(machine)
+        try pending.collect {
             for _ in 0..<2 {
                 let ready = try _AuthoredCursor.enabled(on: machine, for: .choose, produce)
                 #expect(ready)
             }
             #expect(attempts == [0, 1])
             do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _, choices in
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, produce) { _, _, choices in
                     delivered.append(try #require(choices.recorded()).taken)
                     if stop { throw Abort.stop }
                 }
@@ -351,7 +356,8 @@ extension NativeEnablednessTests {
                 try produce(cursor, emit)
             }
         }
-        try PendingSource(machine).collect {
+        let pending = PendingSource(machine)
+        try pending.collect {
             #expect(try !holds(a))
             #expect(attempts == [0])
             #expect(try _AuthoredCursor.enabled(on: machine, for: .choose, produce))
@@ -360,7 +366,7 @@ extension NativeEnablednessTests {
             #expect(try !holds(a))
             #expect(attempts == [0, 1, 2])
             do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _, choices in
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, produce) { _, _, choices in
                     delivered.append(try #require(choices.recorded()).taken)
                     if stop { throw Stop.selected }
                 }
@@ -387,10 +393,11 @@ extension NativeEnablednessTests {
         }
         let machine = try BoundStepEnabledness.makeMachine(configuration: .init(choices: [1, 2]))
         let other = try BoundStepEnabledness.makeMachine(configuration: .init(choices: []))
-        try PendingSource(machine).collect {
+        let pending = PendingSource(machine)
+        try pending.collect {
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             #expect(LeafSource.collecting(other) == nil)
-            try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, resuming: nil, { _, _ in
+            try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, resuming: pending.cursor, { _, _ in
                 Issue.record("The exhausted finish binding ran again")
             }, { _, _, _ in Issue.record("An unavailable finish succeeded") })
         }
