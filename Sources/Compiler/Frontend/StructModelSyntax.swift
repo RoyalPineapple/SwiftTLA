@@ -155,18 +155,13 @@ package struct StructModelSyntax {
         facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
         if let checkedModel {
-            let helpers = checkedModel.helpers
-            if helpers.contains(where: \.isStateView) {
-                let queries = SwiftTLACheckedModel.Model.helperQueries(helpers)
-                for (id, helper) in helpers.enumerated() where helper.isStateView {
-                    let swift = helper.name.unescapedSwift
-                    facts.views[helper.name.tla ?? swift] = (swift, !queries[id].isEmpty)
-                }
+            for helper in checkedModel.helpers where helper.isStateView {
+                let swift = helper.name.unescapedSwift
+                facts.views[helper.name.tla ?? swift] = swift
             }
         } else {
-            // A sibling may hide an action query. Supply its context without guessing from source text.
             for property in properties where property.role == .stateView {
-                facts.views[property.name] = (property.check.name.unescapedSwift, !actions.isEmpty)
+                facts.views[property.name] = property.check.name.unescapedSwift
             }
         }
         facts.fairnessGroups = claimProperties(.fairness)

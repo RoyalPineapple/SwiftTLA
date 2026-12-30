@@ -101,7 +101,7 @@ extension SwiftEmitter {
             guard let property = model.surface.authoredStruct?.views[named.name] else {
                 throw unsupported("the checked state view \(named.name) has no Swift property")
             }
-            viewNames.append(property.swiftName)
+            viewNames.append(property)
             let view = named.expression
             let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
             let viewKey = "__SwiftTLAViewKey\(index)"
@@ -120,7 +120,7 @@ extension SwiftEmitter {
             // Search and replay ask the same getter about the supplied snapshot.
             let parameters = hasConfiguration ? ", " + machineParameters : ""
             let arguments = hasConfiguration ? ", " + machineArguments : ""
-            let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property.swiftName)`)"
+            let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property)`)"
             let body = authoredModelRead(read)
             viewDeclarations.append("""
             private static func _readView\(index)(_ state: Self\(parameters)) throws -> \(try swiftType(view.resultType)) {
