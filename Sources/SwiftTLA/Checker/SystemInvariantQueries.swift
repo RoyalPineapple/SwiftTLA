@@ -70,6 +70,8 @@ extension SystemSnapshot where Spec: _SystemInvariantAggregate {
 }
 
 extension SystemSnapshot {
+    public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { Spec.authoredInvariantLocations }
+
     public static var invariantProperties: [Property] {
         var properties: [Property] = []
         for claim in Spec.claims {
@@ -226,8 +228,9 @@ extension SystemSnapshot {
         var loaded: ClaimModel?
         let unaccepted = Spec.unacceptedMessage.flatMap { checking.contains($0) ? $0 : nil }
         var fronts: [Int: Front] = [:]
-        for claim in Spec.claims where checking.contains(claim.property) {
-            guard case .invariant(_, let holds) = claim.kind else { continue }
+        for claim in Spec.claims {
+            guard case .invariant(let name, let holds) = claim.kind,
+                  Self._checksInvariant(claim.property, named: name, in: checking) else { continue }
             let value = try model(observing: claim.observesSystem, loaded: &loaded, reading: query) { index, status in
                 if unaccepted != nil { fronts[index] = status }
             }
@@ -245,6 +248,7 @@ extension SystemSnapshot {
                 violated.append(overfill)
             }
             if let unaccepted {
+                CheckBreadcrumbs.current?.invariant(SystemFormalNames.unacceptedCheckName, at: nil)
                 if try refusesAFront(from: models, on: plan, checked: fronts, reading: query) { violated.append(unaccepted) }
             }
         }

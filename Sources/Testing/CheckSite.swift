@@ -284,6 +284,15 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
         }
     }
 
+    func invariant(_ name: String, at location: AuthoredBranchLocation?) {
+        lock.withLock { state in
+            state.publish {
+                state.phase = "invariant " + name
+                if let location { state.phase += " at \(location)" }
+            }
+        }
+    }
+
     func fairness(_ names: [String]) {
         lock.withLock { state in
             guard state.assumptions != names, let json = try? JSONEncoder().encode(names) else { return }

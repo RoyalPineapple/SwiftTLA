@@ -560,7 +560,12 @@ extension ModelExpansion {
         // A holder keeps its checked operation facts when projecting its own fields.
         if let system, let host = declaration.as(StructDeclSyntax.self) {
             do {
-                let sites = outputSites(system, in: context)
+                var invariantSites: [String: String] = [:]
+                for claim in system.claims {
+                    guard case .invariant = claim.kind else { continue }
+                    invariantSites[claim.name] = location(from: claim.declaration, through: claim.declaration, in: context)
+                }
+                let sites = (handlers: outputSites(system, in: context), invariants: invariantSites)
                 try refuseMemberOutputReads(host, system: system)
                 guard system.own != nil else {
                     var members = targetBinding ? [] : linkedStorage(system)

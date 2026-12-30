@@ -1136,6 +1136,8 @@ extension CheckerRun {
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level, reading: query)
             if AdmissionPolicy.needsFailingArrivalEvaluation(excluded: excluded, failed: !failures.isEmpty,
                                                               stopOnViolation: stopOnViolation) {
+                breadcrumbs?.site("the actions of a failing arrival")
+                if let predecessor { breadcrumbs?.source(predecessor) }
                 try pending.inspectArrival()
             }
             invariantTime.finish(started)

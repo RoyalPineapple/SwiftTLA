@@ -23,11 +23,12 @@ extension SwiftBackend {
     static let systemMachineName = "Interleaving"
     /// The name of the generated specification type.
     static let systemSpecificationName = "_SwiftTLASystem"
+    package typealias SystemSites = (handlers: [String: String], invariants: [String: String])
     /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
     /// members are emitted next to the system's.
     package static func systemMembers(
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, effects: OperationEffects?,
-        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: [String: String] = [:]
+        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: SystemSites
     ) throws -> [DeclSyntax] {
         try AuthoredSwiftSource.withCompilerStack {
             try emitSystemMembers(system, host: host, model: model, effects: effects, receipt: receipt, own: own, sites: sites)
@@ -36,7 +37,7 @@ extension SwiftBackend {
 
     private static func emitSystemMembers(
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, effects: OperationEffects?,
-        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: [String: String]
+        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: SystemSites
     ) throws -> [DeclSyntax] {
         let links = system.members.filter(\.isLinked) + system.requirements
         let capacity = Capacity(effects: effects, receipt: receipt, links: links.map(\.handle),
@@ -761,7 +762,7 @@ extension SwiftBackend {
 
     private static func systemSource(_ system: WiredSystemSyntax.System, memberSettings: [String: String],
                                      declaration: StructDeclSyntax,
-                                     sites: [String: String], queries: SystemQueries, calls: [String: Set<String>],
+                                     sites: SystemSites, queries: SystemQueries, calls: [String: Set<String>],
                                      compiled: MacroCompilation?,
                                      hasTurnBindings: Bool, capacity: Capacity) throws -> String {
         let host = declaration.name
@@ -883,7 +884,7 @@ extension SwiftBackend {
                     """
                     SwiftTLA.SystemWire(from: \(box), receiver: \(member.typeName).self,
                         reply: \(member.typeName)._stepResponse,
-                        method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
+                        method: \(String(reflecting: handler.method)), location: \(sites.handlers[handler.memberHandle] ?? "nil"),
                         handler: { _model, _output, _choices, _assertions in
                             try SwiftTLA._authoredStep(_model.\(name(system.handlerCall(handler.method)))(_output\(many ? ", from: _id" : ""),
                                 _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1141,7 +1142,7 @@ extension SwiftBackend {
                 \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
             }
             """
-        let accessors = try system.targetBinding ? "" : lexicalAccessors(system, sites: sites)
+        let accessors = try system.targetBinding ? "" : lexicalAccessors(system, sites: sites.handlers)
 
         let loading = """
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
@@ -1154,6 +1155,11 @@ extension SwiftBackend {
         func table(_ name: String, _ type: String, _ value: String) -> String {
             systemGeneric(name, type, value, generic: declaration.genericParameterClause != nil)
         }
+        let locations = system.claims.compactMap { claim in
+            sites.invariants[claim.name].map { ".\(name(claim.name)): \($0)" }
+        }
+        let invariantLocations = locations.isEmpty ? "" : table(
+            "authoredInvariantLocations", "[Property: SwiftTLA.AuthoredBranchLocation]", "[\(list(locations))]")
         let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? noOwnerInputs
         return observed.declarations + configurationType + accessors + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -1216,6 +1222,7 @@ extension SwiftBackend {
 
             \(everyEffect.joined(separator: "\n\n"))
 
+            \(invariantLocations)
             \(table("claims", "[SwiftTLA.SystemClaim<\(specification)>]", "[\(list(claims))]"))
             \(table("_assumptions", "[SwiftTLA.SystemAssumption<\(typeName)>]", "[\(list(assumptions))]"))
             \(table("_stateConstraints", "[SwiftTLA.SystemStateConstraint<\(typeName)>]", "[\(list(constraints))]"))

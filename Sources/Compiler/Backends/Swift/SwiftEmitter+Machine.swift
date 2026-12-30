@@ -2472,6 +2472,8 @@ extension SwiftEmitter {
         var bindsInvariants = false
         for invariant in program.behavior.invariants {
             let ordinal = invariant.id.ordinal
+            let property = ".\(propertyCases[invariant.id]!)"
+            var selected = "SwiftTLA._nativeSetContains(checking, \(property))"
             let failed: String
             // An assertion belongs to the point inside a step where it was written.
             // Unlike an @Invariant, it has no getter on the author's struct.
@@ -2506,11 +2508,10 @@ extension SwiftEmitter {
                     """)
                     if !needsQuery { value = "Self._readInvariant\(ordinal)(self)" }
                 }
+                selected = "Self._checksInvariant(\(property), named: \(String(reflecting: claim.getter)), in: checking)"
                 failed = "!\(value)"
             }
-            checks.append(
-                "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[invariant.id]!)), \(failed) "
-                + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[invariant.id]!)) }")
+            checks.append("if \(selected), \(failed) { SwiftTLA._appendNativeOutcome(&result, \(property)) }")
         }
         func review(_ checks: [String], sharing: Bool) -> String {
             guard !checks.isEmpty else { return "return []" }

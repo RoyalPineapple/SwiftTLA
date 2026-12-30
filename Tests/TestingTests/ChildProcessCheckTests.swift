@@ -82,6 +82,48 @@ struct ChildProcessCheckTests {
         #expect(report.distinctStates == 3)
     }
 
+    @Test("The second selected invariant traps at its own declaration on the initial state")
+    func selectedInvariantTrap() async throws {
+        let site = try #require(DividingCounter.authoredInvariantLocations[.dividesEvenly])
+        #expect(site.fileID.hasSuffix("ChildProcessCheckFixtures.swift"))
+        #expect(site.line > 0 && site.column > 0)
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(DividingCounter.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("DividingCounter crashed in invariant dividesEvenly at ") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(crash.during == "invariant dividesEvenly at \(site)")
+        #expect(report?.trace == nil)
+        #expect(report?.claims["belowThree"] == .undetermined)
+        #expect(report?.claims["dividesEvenly"] == .undetermined)
+    }
+
+    @Test("A holder's invariant trap preserves the predecessor of the failing arrival")
+    func arrivalInvariantTrap() async throws {
+        let site = try #require(ArrivalInvariantTrap._checkerSubject.authoredInvariantLocations[.positiveShare])
+        #expect(site.fileID.hasSuffix("ChildProcessCheckFixtures.swift"))
+        #expect(site.line > 0 && site.column > 0)
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(ArrivalInvariantTrap.self, claims: \.positiveShare)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("ArrivalInvariantTrap crashed in invariant positiveShare at ") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(crash.during == "invariant positiveShare at \(site)")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "advance"])
+        #expect(report?.claims["positiveShare"] == .undetermined)
+    }
+
     @Test("a member of the model that is not a claim fails the check with its name")
     func selectionRejectsNonClaim() async throws {
         try await withKnownIssue {

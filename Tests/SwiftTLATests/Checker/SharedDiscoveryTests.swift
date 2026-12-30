@@ -122,6 +122,7 @@ struct SharedDiscoveryTests {
         func beginSearch(retaining: Bool) -> URL? { retaining ? directory : nil }
         func source(_ id: Int) {}
         func site(_ phase: String) {}
+        func invariant(_ name: String, at location: AuthoredBranchLocation?) {}
         func action(_ value: (any Sendable)?, at source: Int) {}
         func fairness(_ names: [String]) {}
         func temporal(_ property: any Sendable, at id: Int?) {}

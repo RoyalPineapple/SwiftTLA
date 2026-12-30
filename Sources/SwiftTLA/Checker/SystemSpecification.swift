@@ -73,6 +73,7 @@ public protocol SystemSpecification: Sendable {
     static var _ownerPosition: (field: String, constant: String?)? { get }
     static var _ownerLocals: [String: Bool] { get }
     static var members: [SystemMember<Self>] { get }
+    static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
@@ -127,6 +128,7 @@ extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _Ow
 }
 
 extension SystemSpecification {
+    public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
     public static func _networkRoots(_: SystemModels) throws -> [Model] { throw SystemMachineError.memberMismatch }
     public static func _recordedRoot(_: SystemModels, selecting _: TLAStateProjection) throws -> Model? { nil }
     public static func _recordedOwnerAction(_: FormalActionCall, pools _: MemberIDPools) throws -> Action? { nil }
