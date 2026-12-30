@@ -2239,19 +2239,23 @@ extension SwiftEmitter {
         if !admitCases.isEmpty, incomplete {
             admitCases.append("default: return true")
         }
-        let allowed = model.directOwner && inputs.isEmpty ? "switch _input {}" : admitCases.isEmpty ? "true" : """
+        let allowed = admitCases.isEmpty ? "true" : """
             switch _input {
             \(admitCases.joined(separator: "\n"))
             }
             """
-        domains += try nativeDeclarations("""
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: \(input),
-                                    on _load: @autoclosure () throws -> \(model.typeName),
-                                    refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> \(nativeBoolType) {
-            \(allowed)
+        if !model.directOwner || !inputs.isEmpty {
+            domains += try nativeDeclarations("""
+            /// The checker supplies a lazy projection. Live calls supply the actual value.
+            @_documentation(visibility: internal)
+            public static func _admits(_ _input: \(input),
+                                        on _load: @autoclosure () throws -> \(model.typeName),
+                                        refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> \(nativeBoolType) {
+                \(allowed)
+            }
+            """)
         }
+        domains += try nativeDeclarations("""
         fileprivate static func _visitActionCandidates(\(routedModel)\(poolParameter)_ visit: (\(input)) throws -> Void) throws {
             \(candidateEnumeration.joined(separator: "\n"))
         }
