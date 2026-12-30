@@ -143,7 +143,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         switch outcome {
         case .skipped, .retained: return
         case .admitted(let assigned):
-            guard let lookup, assigned.number == seen.count + 1 else { throw ExplorationError.configurationMismatch }
+            guard let lookup, assigned.number == seen.count + 1 else { throw GraphEvidenceError.inconsistentArrival }
             _ = seen.insert(machine.snapshot, at: lookup)
             waiting.append(pending)
         case .finished(.stateLimit): throw ExplorationError.stateLimitExceeded(maximumStates)
@@ -459,8 +459,12 @@ public struct CheckerRun {
     /// questions. A replay may settle into another confirmation, a report and a question in one turn.
     typealias Confirmation = (_ from: Int, _ to: Int, _ slot: Int, _ startsTrace: Bool) throws -> Bool
 
+    private static func unexpectedConfirmation(_ from: Int, _ to: Int, _ slot: Int, _: Bool) throws -> Bool {
+        throw ComposedRefusal(action: "unexpected replay confirmation from \(from) to \(to) at slot \(slot)")
+    }
+
     mutating func question(after answer: Checker.StepInput,
-                           confirming confirm: Confirmation = { _, _, _, _ in throw ExplorationError.configurationMismatch }) throws -> Checker.Output? {
+                           confirming confirm: Confirmation = CheckerRun.unexpectedConfirmation) throws -> Checker.Output? {
         var startsTrace = true
         var question: Checker.Output?
         var input: Checker.StepInput? = answer
@@ -479,7 +483,7 @@ public struct CheckerRun {
                     startsTrace = true
                     stops[state.number] = path
                 case .fairness(let graph):
-                    guard graph == exploredGraph else { throw ExplorationError.configurationMismatch }
+                    guard graph == exploredGraph else { throw GraphEvidenceError.inconsistentFairness }
                 case .temporalVerdict(let claim, let status, let trace):
                     guard answered == nil else { throw ComposedRefusal(action: "unconsumed temporal result") }
                     answered = (claim, status, trace)
@@ -542,7 +546,7 @@ public struct CheckerRun {
     }
 
     mutating func ask(_ answer: Checker.StepInput,
-                      confirming confirm: Confirmation = { _, _, _, _ in throw ExplorationError.configurationMismatch }) throws -> Checker.Output {
+                      confirming confirm: Confirmation = CheckerRun.unexpectedConfirmation) throws -> Checker.Output {
         guard let request = try question(after: answer, confirming: confirm) else {
             throw ComposedRefusal(action: "missing validation question")
         }
@@ -581,26 +585,26 @@ struct PhysicalRows: ~Copyable {
 
     mutating func root(_ id: Int) throws {
         guard offsets.count == 1, targets.isEmpty, id == initial.count + 1 else {
-            throw ExplorationError.configurationMismatch
+            throw GraphEvidenceError.invalidTopology
         }
         initial.append(id)
     }
 
     mutating func append(from source: Int, to destination: Int, slot: Int) throws {
         guard source == offsets.count, slot == targets.count + 1, destination > 0 else {
-            throw ExplorationError.configurationMismatch
+            throw GraphEvidenceError.invalidTopology
         }
         targets.append(destination)
     }
 
     mutating func close(_ source: Int) throws {
-        guard offsets.count == source else { throw ExplorationError.configurationMismatch }
+        guard offsets.count == source else { throw GraphEvidenceError.invalidTopology }
         offsets.append(targets.count)
     }
 
     consuming func finish(count: Int, complete: Bool) throws -> StateGraph {
         guard offsets.count <= count + 1, !complete || offsets.count == count + 1 else {
-            throw ExplorationError.configurationMismatch
+            throw GraphEvidenceError.invalidTopology
         }
         // A stopped exploration can have a partially retained row and pending sources.
         offsets.append(contentsOf: repeatElement(targets.count, count: count + 1 - offsets.count))
@@ -626,7 +630,7 @@ package struct CheckedColumns<State, Move> {
 
     // Called on admission. Retained duplicate states do not enter this column.
     package mutating func admit(_ state: State, as id: StateID) throws {
-        guard id.number == states.count + 1 else { throw ExplorationError.configurationMismatch }
+        guard id.number == states.count + 1 else { throw GraphEvidenceError.inconsistentArrival }
         states.append(state)
     }
 
@@ -636,7 +640,7 @@ package struct CheckedColumns<State, Move> {
     @discardableResult
     package mutating func append(_ move: Move, actual: State, redirected: Bool,
                                  visit: Int, keptInRow: Int) throws -> Int {
-        guard keptInRow > 0, visit >= keptInRow else { throw ExplorationError.configurationMismatch }
+        guard keptInRow > 0, visit >= keptInRow else { throw GraphEvidenceError.inconsistentArrival }
         moves.append(move)
         let slot = moves.count - 1
         if redirected {
@@ -652,7 +656,7 @@ package struct CheckedColumns<State, Move> {
         -> (move: Move, actual: State, visit: Int, redirected: Bool) {
         guard EngineGraphs.connects(edge, from: source, to: destination, in: graph),
               moves.indices.contains(edge - 1), states.indices.contains(destination - 1) else {
-            throw ExplorationError.configurationMismatch
+            throw GraphEvidenceError.invalidTopology
         }
         let redirect = redirects[edge - 1]
         let ordinal = redirect?.visit ?? visits[edge - 1] ?? (edge - graph.offsets[source - 1])
@@ -663,7 +667,7 @@ package struct CheckedColumns<State, Move> {
         guard states.count == graph.count, moves.count == graph.targets.count,
               EngineGraphs.isGraph(NumberedGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets)),
               graph.initial.allSatisfy({ $0 > 0 && $0 <= graph.count }) else {
-            throw ExplorationError.configurationMismatch
+            throw GraphEvidenceError.invalidTopology
         }
     }
 }
@@ -1059,7 +1063,7 @@ extension CheckerRun {
         func finishEvidence(sharingActorRows: Bool = false) throws -> CheckedGraph<Machine>? {
             guard let writer = evidence.take() else { return nil }
             let question: ClaimID? = if case .temporalClaim(let claim)? = next { claim } else { nil }
-            guard let records = discovery.take() else { throw ExplorationError.configurationMismatch }
+            guard let records = discovery.take() else { throw GraphEvidenceError.mismatchedDiscovery }
             return try writer.finish(engine, discovery: records.finish(), redirects: identityEvidence?.redirectedEdges ?? [],
                                      question: question, sharingActorRows: sharingActorRows)
         }
@@ -1158,7 +1162,7 @@ extension CheckerRun {
                            deciding: Bool = false, reading query: _AuthoredCursor.Query) throws -> Bool {
             guard !ordered.isEmpty else { return false }
             for property in ordered {
-                guard let binding = bindings[property] else { throw ExplorationError.configurationMismatch }
+                guard let binding = bindings[property] else { throw GraphEvidenceError.incompleteObservation }
                 if !retaining && reported.contains(property) { continue }
                 breadcrumbs?.temporal(property, at: predecessor)
                 let failure = try binding.firstFailure(from: source?.snapshot, to: target.snapshot, reading: query) {
@@ -1336,12 +1340,12 @@ extension CheckerRun {
             switch question {
             case .skipped: return true
             case .retained(let assigned):
-                guard let target = lookup?.id, target + 1 == assigned.number else { throw ExplorationError.configurationMismatch }
+                guard let target = lookup?.id, target + 1 == assigned.number else { throw GraphEvidenceError.inconsistentArrival }
                 try retain(target)
                 return true
             case .admitted(let assigned):
                 guard let lookup, let value, lookup.id == nil, assigned.number == seen.count + 1 else {
-                    throw ExplorationError.configurationMismatch
+                    throw GraphEvidenceError.inconsistentArrival
                 }
                 let started = seenInsertTime.start()
                 let id = seen.insert(value, at: lookup)
@@ -1419,7 +1423,7 @@ extension CheckerRun {
             try releaseHeldFailures()
             try emitEvent(failure)
             next = try engine.question(after: .evaluationFailed)
-            guard next != nil else { throw ExplorationError.configurationMismatch }
+            guard next != nil else { throw ComposedRefusal(action: "missing evaluation failure response") }
         }
 
         func expand(_ source: Int, _ pending: PendingSource<Machine>, probe: Bool) throws {
@@ -1501,7 +1505,7 @@ extension CheckerRun {
             guard next == nil else { return }
             capture?.end(pending)
             if retainReadiness {
-                guard let idle = pending.completedIdle else { throw ExplorationError.configurationMismatch }
+                guard let idle = pending.completedIdle else { throw GraphEvidenceError.incompleteObservation }
                 evidence?.readiness.append(idle)
             }
             try releaseHeldFailures()
@@ -1521,7 +1525,7 @@ extension CheckerRun {
             let finite = claims.map { !(bindings[$0]?.predicates.isEmpty ?? true) }
             let moves = claims.map(decisive.contains)
             guard try engine.send(.scopes(finite: .init(members: finite), moves: .init(members: moves))).isEmpty else {
-                throw ExplorationError.configurationMismatch
+                throw ComposedRefusal(action: "unexpected reply to scopes")
             }
         }
         func drive() throws -> Validation<Machine> {
@@ -1557,26 +1561,26 @@ extension CheckerRun {
                     next = nil
                     switch request {
                     case .topology:
-                        guard evidence != nil else { throw ExplorationError.configurationMismatch }
+                        guard evidence != nil else { throw GraphEvidenceError.missingGraph }
                         next = try evidence!.publish(to: &engine, starts: initialMachines)
                     case .temporalClaim(let claim):
                         // No admitted root: the only question is about a concrete rejected start.
                         // Bind the receipt to the exact candidate and property before acknowledging it.
                         if engine.exploredGraph.initial.isEmpty {
                             guard claims.indices.contains(claim.number - 1) else {
-                                throw ExplorationError.configurationMismatch
+                                throw ComposedRefusal(action: "unknown temporal claim \(claim.number)")
                             }
                             let property = claims[claim.number - 1]
                             guard let boundary = evidence?.boundaryVisit(for: property),
                                   initialMachines.indices.contains(boundary - 1),
                                   evidence?.excludedStart(for: property) == initialMachines[boundary - 1].snapshot else {
-                                throw ExplorationError.configurationMismatch
+                                throw GraphEvidenceError.invalidBoundary
                             }
                             let prefix = Trace(path: [], loop: [], edges: [])
                             next = try engine.ask(.checkedPrefix(trace: prefix, boundary: boundary))
                             let answer = try engine.takeAnswer()
                             guard answer.0 == claim && answer.1 == .violated && answer.2 == prefix else {
-                                throw ExplorationError.configurationMismatch
+                                throw GraphEvidenceError.invalidBoundary
                             }
                             try evidence?.confirmExcludedStart(property)
                             decisiveArrivalExclusion = .excludedByStateConstraint
@@ -1595,7 +1599,7 @@ extension CheckerRun {
                         case .violation: return try settle(.decisiveViolation)
                         case .reachability: return try settle(.decisiveReachability)
                         case .evaluationFailure:
-                            guard let firstEvaluationFailure else { throw ExplorationError.configurationMismatch }
+                            guard let firstEvaluationFailure else { throw GraphEvidenceError.unexpectedCompletion }
                             var failed = summary(.evaluationFailure(firstEvaluationFailure))
                             failed.partialFindings = try finishEvidence()?.partialFindings()
                             return (failed, nil)

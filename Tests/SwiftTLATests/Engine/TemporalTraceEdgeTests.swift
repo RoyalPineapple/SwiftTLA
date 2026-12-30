@@ -101,17 +101,41 @@ struct TemporalTraceEdgeTests {
         columns.moves = ["ordinary", "promised", "reset"]
         try columns.verify(graph)
         for slot in [Int.min, -1, 0, 3, 4, Int.max] {
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: GraphEvidenceError.invalidTopology) {
                 _ = try columns.receipt(slot, from: 1, to: 2, in: graph)
             }
         }
         for (from, to) in [(0, 1), (1, 3), (1, 1)] {
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: GraphEvidenceError.invalidTopology) {
                 _ = try columns.receipt(1, from: from, to: to, in: graph)
             }
         }
         #expect(try columns.receipt(1, from: 1, to: 2, in: graph).move == "ordinary")
         #expect(try columns.receipt(2, from: 1, to: 2, in: graph).move == "promised")
+    }
+
+    @Test("A visit behind its retained position cannot occupy a physical slot")
+    func malformedVisit() throws {
+        var columns = CheckedColumns<Int, String>()
+        #expect(throws: GraphEvidenceError.inconsistentArrival) {
+            _ = try columns.append("rejected", actual: 1, redirected: false, visit: 0, keptInRow: 1)
+        }
+        let slot = try columns.append("accepted", actual: 1, redirected: false, visit: 2, keptInRow: 1)
+        #expect(slot == 1)
+        #expect(columns.moves == ["accepted"])
+        #expect(columns.visits == [0: 2])
+    }
+
+    @Test("An all-roots observation must cover every state in the graph")
+    func incompleteObservation() throws {
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: [1], transitions: [1: []],
+            fairness: [], matches: { $0 == $1 }, changes: { _, _, _ in true },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+        #expect(throws: GraphEvidenceError.incompleteObservation) {
+            _ = try checker.evaluateEverywhere(.init(kind: .eventually, children: 0, states: [], moves: [], trigger: []))
+        }
+        let result = try checker.evaluateEverywhere(.init(kind: .eventually, children: 0, states: [true], moves: [], trigger: []))
+        #expect(result.status == .satisfied)
     }
 
     @Test("A violated temporal claim must supply a behavior for replay")

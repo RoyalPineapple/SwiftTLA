@@ -55,7 +55,7 @@ struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
             }
         }
         guard let remaining, let prefix = preceding(remaining), seen == leaf + 1 else {
-            throw ExplorationError.configurationMismatch
+            throw GraphEvidenceError.invalidBoundary
         }
         return prefix
     }

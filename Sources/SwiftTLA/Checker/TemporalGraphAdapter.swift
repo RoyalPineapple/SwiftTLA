@@ -275,14 +275,14 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
 
     /// A single state predicate already observed in graph order, with every state a root.
     func evaluateEverywhere(_ leaf: TemporalNode) throws -> (status: TemporalStatus, trace: Trace) {
-        guard invalidGraph(initialStates: ordered, isComplete: true) == nil,
-              leaf.kind == .eventually || leaf.kind == .alwaysEventually || leaf.kind == .eventuallyAlways,
+        guard invalidGraph(initialStates: ordered, isComplete: true) == nil else { throw GraphEvidenceError.invalidTopology }
+        guard leaf.kind == .eventually || leaf.kind == .alwaysEventually || leaf.kind == .eventuallyAlways,
               leaf.children == 0, leaf.states.count == ordered.count, leaf.moves.isEmpty, leaf.trigger.isEmpty
-        else { throw ExplorationError.configurationMismatch }
+        else { throw GraphEvidenceError.incompleteObservation }
         var run = CheckerRun.forGraph()
         let result = try judge(ordered, using: &run, formula: [.init(kind: leaf.kind, children: 0)]) { index, region, safety, trigger in
             guard index == 1, !safety, !trigger, region.members.count == ordered.count, !region.members.contains(false)
-            else { throw ExplorationError.configurationMismatch }
+            else { throw GraphEvidenceError.incompleteObservation }
             return leaf
         }
         return (result.status, physical(result.trace))
@@ -335,7 +335,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             switch question {
             case .evaluate(let index, let region, let safety):
                 if formula[index - 1].kind == .collected {
-                    guard safety, let finiteSafety else { throw ExplorationError.configurationMismatch }
+                    guard safety, let finiteSafety else { throw GraphEvidenceError.incompleteObservation }
                     // Ordered conjunction short-circuits on a violation. No later leaf can be requested.
                     let prefix: Trace
                     if let failure = finiteSafety.failure, failure.leaf == finiteLeaf {

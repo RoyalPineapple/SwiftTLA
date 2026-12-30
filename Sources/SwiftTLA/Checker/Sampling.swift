@@ -104,7 +104,7 @@ package enum Sampling {
                     if failure != nil { failures.append(property) }
                 }
             case .reachability:
-                throw ExplorationError.configurationMismatch
+                throw ComposedRefusal(action: "reachability requested during sampling")
             }
         }
         return failures
@@ -135,7 +135,7 @@ package enum Sampling {
         var safety: TemporalSafety<Machine> = []
         var analysis: TemporalSafety<Machine> = []
         for property in order {
-            guard let condition = temporal[property]?.condition else { throw ExplorationError.configurationMismatch }
+            guard let condition = temporal[property]?.condition else { throw GraphEvidenceError.incompleteObservation }
             let finite = FiniteSafety<Machine.Identity>(bound: condition)
             if !finite.predicates.isEmpty { safety.append((property, finite)) }
             // Every sampled arrival answers these leaves. A completed all-safety
@@ -231,7 +231,7 @@ package enum Sampling {
         /// unvisited action. Ordinals count raw bindings, including exclusions.
         mutating func collect(_ slot: Int, retain: Bool,
                               _ visitor: (MachineStep<Machine>, Int) throws -> Bool) throws -> Bool {
-            guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
+            guard observed[slot] == nil else { throw GraphEvidenceError.repeatedSample(slot: slot + 1) }
             var ordinal = 0
             var raw: [Machine.Identity] = []
             let found = try machine.visitOccurrences(for: actions[slot], resuming: source.cursor) { step in
@@ -346,7 +346,7 @@ package enum Sampling {
                 try control.step(.inspectAction(raw: observed.hasRawSuccessor,
                     violation: observed.failure != nil, hasEligible: !observed.eligible.isEmpty))
                 if control.inspection == .violation {
-                    guard let (boundary, failures) = observed.failure else { throw ExplorationError.configurationMismatch }
+                    guard let (boundary, failures) = observed.failure else { throw GraphEvidenceError.missingWitness }
                     try control.step(.successorViolation)
                     return .counterexample(.init(violations: failures.map(SafetyViolation.invariant),
                         sampled: path.trace + [boundary], checking: checking, configurationSource: first))
@@ -421,7 +421,7 @@ package enum Sampling {
 
         mutating func append(_ step: SampledStep<Machine>, readings: [Machine.Property: TemporalReadings]) throws {
             guard let action = step.action, let slot = step.slot, let receipt = step.receipt else {
-                throw ExplorationError.configurationMismatch
+                throw GraphEvidenceError.inconsistentArrival
             }
             let state = step.state
             if !readings.isEmpty { observations[moves.count + 1] = readings }
@@ -509,7 +509,7 @@ package enum Sampling {
                         throw ExplorationError.unsupportedValidationProperty(
                             Machine.formalPropertyNames[property] ?? String(reflecting: property))
                     case .violated:
-                        guard let witness = analysis?.witness else { throw ExplorationError.configurationMismatch }
+                        guard let witness = analysis?.witness else { throw GraphEvidenceError.missingWitness }
                         try control.step(.temporalViolation)
                         return .temporalCounterexample(property: property, witness: witness, trace: path.trace)
                     case .keepLooking:

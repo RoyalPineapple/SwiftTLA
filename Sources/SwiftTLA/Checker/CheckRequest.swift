@@ -125,7 +125,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
                 fairnessFailure: fairnessFailure, retaining: recording.retainGraph,
                 projectIdentity: recording.projectIdentity, observe: observe)
             try Machine._visitView(view, search)
-            guard let result = search.result else { throw ExplorationError.configurationMismatch }
+            guard let result = search.result else { throw GraphEvidenceError.missingIdentityEvidence }
             return result
         }
     }
