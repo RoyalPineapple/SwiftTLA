@@ -20,11 +20,10 @@ private struct ValueStep {
     ) -> String {
         let values = labels.indices.map { "_v\($0)" }
         let pattern = ".\(name)" + Self.payload(values.map { "let " + $0 })
-        var arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-        arguments += ["_swiftTLAChoices: _choices", "_swiftTLAAssertions: _assertions"]
+        let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
         let hasReply = result != nil
         let target = isolated ? "_candidate" : "self"
-        let call = "\(target).`\(method)`(\(arguments.joined(separator: ", ")))"
+        let call = "\(target).`\(method)`(\(SwiftEmitter.attemptArguments(arguments)))"
         var invoke = hasReply ? "try SwiftTLA._authoredResult(\(call))" : "try SwiftTLA._authoredStep(\(call))"
         if isolated {
             let body = hasReply ? "let _reply = \(invoke)" : invoke
