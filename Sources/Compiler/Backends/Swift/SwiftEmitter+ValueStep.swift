@@ -66,7 +66,7 @@ private struct ValueStep {
         }
         return """
         @_documentation(visibility: internal)
-        public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        public static func _deliveryOperation(_ input: StepInput) -> \(nativeIntType) {
             switch input {
             \(tags.joined(separator: "\n"))
             }
@@ -100,7 +100,7 @@ extension SwiftEmitter {
         public enum StepInput: Sendable {}
         public enum StepReply: Sendable {}
         @_documentation(visibility: internal)
-        public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {}
+        public static func _deliveryOperation(_ input: StepInput) -> \(nativeIntType) {}
         public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                                   _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {}
         """

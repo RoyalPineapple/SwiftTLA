@@ -1685,7 +1685,7 @@ extension SwiftBackend {
                     guard let body = effects.turnSelector(site: site, link: link, owned: owned, physical: physical) else {
                         throw missingDemand("a turn", link: link)
                     }
-                    return "{ () -> Swift.Int in\n\(body)\n}()"
+                    return "{ () -> \(nativeIntType) in\n\(body)\n}()"
                 }
                 guard let receipt else { throw missingDemand("a turn", link: link) }
                 let name = receipt.record.demandName(module: receipt.module, operation: physical ? "$network" : nil, link: link)
