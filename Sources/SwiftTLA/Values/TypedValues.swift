@@ -420,10 +420,12 @@ extension TypedExpression where ExpressionValue: FormalSetValue {
     Expr(.intersection(stateExpr, other.stateExpr))
   }
 
+  @_disfavoredOverload
   public var isEmpty: Expr<Bool> {
     Expr(.equal(.cardinality(stateExpr), .value(.int(0))))
   }
 
+  @_disfavoredOverload
   public var count: Expr<Int> { cardinality }
 
   public var cardinality: Expr<Int> {
@@ -1506,12 +1508,14 @@ extension TypedExpression where ExpressionValue: FormalTupleValue {
     Expr<Fifth>(.tupleAccess(stateExpr, 5))
   }
 
+  @_disfavoredOverload
   public var count: Expr<Int> {
     Expr<Int>(.tupleLength(stateExpr))
   }
 }
 
 extension TypedExpression where ExpressionValue: FormalSequenceValue {
+  @_disfavoredOverload
   public var isEmpty: Expr<Bool> { count == 0 }
 
   public func head() -> Expr<ExpressionValue.Element> {
@@ -1633,6 +1637,7 @@ public func Fold<Sequence: FormalSequenceValue, Result: TLAValueType, Combined: 
 
 extension TypedExpression where ExpressionValue: FormalZeroBasedSequenceValue {
   /// The formal number of elements in a zero-based sequence.
+  @_disfavoredOverload
   public var count: Expr<Int> {
     Expr<Int>(.cardinality(.domain(stateExpr)))
   }
