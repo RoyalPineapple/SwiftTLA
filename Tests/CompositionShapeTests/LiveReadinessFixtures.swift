@@ -68,8 +68,9 @@ struct ReadinessQuestions {
 
     @Action mutating func arm(@In(0...2) failAt: Int) { worker.arm(failAt: failAt) }
 
-    @Eventually var canPoll: Bool { isEnabled(.action(.poll)) }
-    @LeadsTo(from: \Self.canPoll) var pollingWhileArmed: Bool { worker.armed }
+    private var readyToPoll: Bool { isEnabled(.action(.poll)) }
+    @Eventually var canPoll: Bool { readyToPoll }
+    @LeadsTo(from: \Self.readyToPoll) var pollingWhileArmed: Bool { worker.armed }
     @Invariant var guarded: Bool { worker.failAt == 0 || isEnabled(.action(.poll)) }
     @Invariant var twice: Bool { isEnabled(.action(.poll)) && isEnabled(.action(.poll)) }
 }
