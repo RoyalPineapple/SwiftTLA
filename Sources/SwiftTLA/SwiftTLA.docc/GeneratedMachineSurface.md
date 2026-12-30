@@ -27,20 +27,26 @@ the payload domain. In application code, `send(.acknowledged(request: 1))`
 selects one concrete action with its payload.
 [Draft Save model](../../../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
 
-## Direct generated-machine execution
+## Run the model value
 
-`Model(configuredWith: .init())` selects the preferred start or picks a legal start at random.
-Use `try Model(using: &rng)` for a reproducible draw or `try Model(validating: value)` to validate an explicit standalone start.
+For a configured model, `try Home(configuredWith: settings)` prepares a legal start.
+If the model has several starts, use `try Home(using: &rng)` to control the choice.
+Supply both with `try Home(configuredWith: settings, using: &rng)`.
+For a standalone model, `try Home(validating: value)` checks an explicit start.
+
+A composed value retains its installed queues and pending replies across sends.
+An actor's `model` and the value passed to a session handler retain the queues as
+they were at that step. Copying that value lets you continue independently.
 
 `send(_:)` applies a typed input and runs inside steps. `isEnabled(_:)` reports whether one action
-is permitted in the current state. Both methods can throw. Read fields directly on the model. `snapshot` includes hidden control used during execution.
+is permitted in the current state. Both methods can throw. Read fields directly on the model. The checker includes hidden process control in state identity.
 
 A process with a terminal step can expose the generated `.Terminating`
 action. Include it in an exhaustive Swift switch when the generated enum has
 that case. When the machine finishes, stepping the terminal action leaves its
 snapshot unchanged.
 
-SwiftUI stores the generated machine directly in `@State`. A successful
+SwiftUI can store the model directly in `@State`. A successful
 `send(_:)` replaces the complete value with its next state.
 
 ## Generated actor

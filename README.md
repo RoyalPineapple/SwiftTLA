@@ -143,6 +143,8 @@ try merge.step(.append)
 print(merge.merged)  // [1]
 ```
 
+Use the same initializer for a model that owns or links other models. For a model called `Home`, `try Home(configuredWith: settings)` returns a `Home`. If a model has several legal starts, use `try Home(using: &rng)` to control the draw, or `try Home(configuredWith: settings, using: &rng)` when it takes settings. Send inputs to that value directly. Copies keep their own pending messages.
+
 [Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L65-L86)
 
 ## Installation
