@@ -44,7 +44,7 @@ struct OutputsHandlerTests {
         let run = MachineRun<Machine>()
         var machine = try run.input(.press, to: Machine.makeMachine()).machine
         try order.execution.commitInput()
-        let waiting = try run.take(machine, schedule: &order, deferringLinked: true)
+        let waiting = try run.take(machine, schedule: &order, actorAdmission: true)
         #expect(waiting == nil && order.execution.committed == 0)
         #expect(try machine._liveState.chimes == 0)
         var schedule = _TurnOrder()

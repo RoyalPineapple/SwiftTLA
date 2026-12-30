@@ -14,10 +14,17 @@ package enum AdmissionRules {
         order.filter { turn in present.contains(turn) } + present.filter { turn in !order.contains(turn) }
     }
 
-    /// The actor supplies the reservation from its task handle. A fresh arrival
-    /// joins the existing drain until that drain has observed quiet.
-    package static func wake(reserved: Bool, work: Bool) -> DrainWake {
-        work ? (reserved ? DrainWake.keep : DrainWake.launch) : DrainWake.park
+    /// Actor admissions leave only linked runners for the drain. A reply
+    /// taken by the parent can run now even though it is exempt from settling.
+    package static func eligible(_ turn: Int, actorAdmission: Bool, runners: [Set<Int>]) -> Bool {
+        !actorAdmission || !runners.contains { group in group.contains(turn) }
+    }
+
+    /// The actor supplies its task reservation and the presence of linked
+    /// runners. An arrival cannot retire an outstanding drain even if the
+    /// final linked copy has left. Only the drain itself can release it.
+    package static func wake(reserved: Bool, linked: Bool, completed: Bool) -> DrainWake {
+        completed ? DrainWake.park : (reserved ? DrainWake.keep : (linked ? DrainWake.launch : DrainWake.park))
     }
 
     /// The first turn of `order` that is ready, or zero when none is.

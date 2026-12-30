@@ -233,7 +233,7 @@ struct BoundRouteAdmissionTests {
         var order = _TurnOrder()
         try order.execution.begin(inDomain: true)
         let run = MachineRun<AssertAtDelivery.Interleaving>()
-        let waiting = try run.take(machine, schedule: &order, deferringLinked: true)
+        let waiting = try run.take(machine, schedule: &order, actorAdmission: true)
         #expect(waiting == nil && order.execution.committed == 0)
         try reachesSenderAssertion(machine, .deliver_self__send_relay)
     }

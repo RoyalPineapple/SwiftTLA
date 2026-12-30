@@ -25,7 +25,7 @@ struct LinkedMemberTests {
         let run = MachineRun<Peer>()
         let peer = try run.input(.press, to: Peer.makeMachine()).machine
         try order.execution.commitInput()
-        let waiting = try run.take(peer, schedule: &order, deferringLinked: true)
+        let waiting = try run.take(peer, schedule: &order, actorAdmission: true)
         #expect(waiting == nil && order.execution.committed == 0)
         #expect(try peer._liveState.bell.rings == 1)
         #expect(peer.snapshot.queues.map(\.pending.count) == [0, 1])
@@ -38,6 +38,34 @@ struct LinkedMemberTests {
         // Two walls in, the press reaches the doorbell's bell, and its ring waits at the door inside the doorbell.
         var house = try LinkedDoorbellHouse.Interleaving.makeMachine()
         #expect(try house.send(.press) == [.chimed(count: 1)])
+    }
+
+    @Test("The parent can take a queued reply on an actor admission while the next linked request waits")
+    func parentTakesOnlyReply() throws {
+        typealias Peer = LinkedDoorbell.Interleaving
+        var machine = try Peer.makeMachine()
+        try machine.step(.press)
+        try machine.step(.deliver_self__send_chime)
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0])
+
+        var order = _TurnOrder()
+        var queues: [[Int]] = []
+        var heard: [Peer.Output] = []
+        try MachineRun.run(&machine, input: .press, schedule: &order, admitted: true, everyStep: true) { outputs, after in
+            queues.append(after.snapshot.queues.map(\.pending.count))
+            heard += outputs
+        }
+        #expect(queues == [[1, 1], [0, 1]])
+        #expect(heard == [.chimed(count: 1)])
+        #expect(order.execution.committed == 1)
+
+        try MachineRun.run(&machine, input: nil, schedule: &order, entry: .drain, everyStep: true) { outputs, after in
+            queues.append(after.snapshot.queues.map(\.pending.count))
+            heard += outputs
+        }
+        #expect(queues == [[1, 1], [0, 1], [1, 0], [0, 0]])
+        #expect(heard == [.chimed(count: 1), .chimed(count: 2)])
+        #expect(order.execution.committed == 2)
     }
 
     @Test("A value's send takes the steps in flight too: it has no one else to take them")

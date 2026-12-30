@@ -172,13 +172,15 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The task is both the wake reservation and the completion that settle waits for. The final quiet
     /// check and release of the reservation cannot be separated by a send or service answer on this actor.
-    private func wake(work: Bool) {
-        switch AdmissionRules.wake(reserved: pending != nil, work: work) {
+    private func wake(completed: Bool) {
+        // Only a new reservation needs the current roster.
+        let runners = pending == nil ? (machine as? any ScheduledSystem)?.layout.runners : nil
+        switch AdmissionRules.wake(reserved: pending != nil, linked: runners?.isEmpty == false, completed: completed) {
         case .keep: return
         case .park: pending = nil
         case .launch:
             pending = Task {
-                defer { wake(work: false) }
+                defer { wake(completed: true) }
                 guard !stopped else { return }
                 do { try run(nil, entry: .drain) } catch {} // run recorded the terminal cause for settle().
             }
@@ -202,10 +204,7 @@ public actor MachineActor<Machine: ActorMachine> {
                 }
                 try deliver(outputs, after: after)
             }
-            if !draining {
-                let work = pending != nil || (machine as? any ScheduledSystem)?.layout.runners.isEmpty == false
-                wake(work: work)
-            }
+            if !draining { wake(completed: false) }
         } catch {
             guard stopped else { throw error }
             throw stop(error)

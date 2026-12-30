@@ -150,14 +150,14 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// Visit sites in the model's order and choose one physical move at the first ready site.
-    func take(_ machine: Machine, schedule: inout _TurnOrder, deferringLinked: Bool = false) throws -> (number: Int, taken: Outcome)? where Machine: ScheduledSystem {
+    func take(_ machine: Machine, schedule: inout _TurnOrder, actorAdmission: Bool = false) throws -> (number: Int, taken: Outcome)? where Machine: ScheduledSystem {
         let previous = schedule.execution.committed
         let oldest = Machine._requiresOldestFirst
         let changing = oldest && !Machine.hasFixedShape
         let (row, roster) = machine.schedulingRow(identifying: changing)
         if changing { try schedule.reconcile(roster.addresses) }
         return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
-            if deferringLinked && roster.runners.contains(where: { $0.contains(number) }) { return nil }
+            guard AdmissionRules.eligible(number, actorAdmission: actorAdmission, runners: roster.runners) else { return nil }
             do {
                 let move = try Self.pick(using: picker) { trial, accept in
                     try machine.visitSite(number, on: row, for: nil, resuming: .init(picking: trial),
@@ -227,7 +227,7 @@ struct MachineRun<Machine: LiveMachine> {
                 return false
             }
         } turn: { active in
-            guard let step = try run.take(machine, schedule: &active, deferringLinked: admitted) else { return false }
+            guard let step = try run.take(machine, schedule: &active, actorAdmission: admitted) else { return false }
             install(step.taken)
             return true
         } publish: {

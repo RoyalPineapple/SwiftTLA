@@ -65,7 +65,7 @@ struct SchedulerSelfCheck {
 
     @Action mutating func offer(@In(\Self.turns) turn: Int) throws {
         try #when(present.contains(turn) && !ready.contains(turn))
-        let request = AdmissionRules.wake(reserved: reserved, work: true)
+        let request = AdmissionRules.wake(reserved: reserved, linked: true, completed: false)
         ready.insert(turn)
         if request == DrainWake.launch { reserved = true }
     }
@@ -76,7 +76,7 @@ struct SchedulerSelfCheck {
     }
 
     @Action mutating func park() throws {
-        try #when(reserved && AdmissionRules.wake(reserved: reserved, work: !ready.isEmpty) == DrainWake.park)
+        try #when(reserved && AdmissionRules.wake(reserved: reserved, linked: !present.isEmpty, completed: ready.isEmpty) == DrainWake.park)
         reserved = false
     }
 
@@ -102,7 +102,20 @@ struct SchedulerSelfCheck {
 
     @Invariant var readyWorkHasADrain: Bool { ready.isEmpty || reserved }
     @Invariant var anotherArrivalSharesTheDrain: Bool {
-        !reserved || AdmissionRules.wake(reserved: reserved, work: true) == DrainWake.keep
+        !reserved || AdmissionRules.wake(reserved: reserved, linked: !present.isEmpty, completed: false) == DrainWake.keep
+    }
+    @Invariant var onlyLinkedWorkStartsADrain: Bool {
+        let request = AdmissionRules.wake(reserved: reserved, linked: !present.isEmpty, completed: false)
+        return (request == DrainWake.launch) == (!reserved && !present.isEmpty)
+    }
+
+    /// Vary the linked subset independently of the position order. A value
+    /// run or a drain must still be able to visit every present turn.
+    @Invariant var onlyLinkedTurnsWaitForTheDrain: Bool {
+        present.allSatisfy { turn in
+            AdmissionRules.eligible(turn, actorAdmission: true, runners: [ready]) == !ready.contains(turn)
+                && AdmissionRules.eligible(turn, actorAdmission: false, runners: [ready])
+        }
     }
 
     /// Temporary withdrawal keeps a place. Departure removes it.
