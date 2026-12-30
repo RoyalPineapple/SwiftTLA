@@ -94,12 +94,38 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
     let order = PendingOrder.declared
     struct Endpoint: Sendable {
         let snapshot: Machine.Identity
-        let actions: ArraySlice<Machine.Action>
-        let omitted: Set<Machine.Action>
         let readiness: RowIdle?
+        private enum Bindings: Sendable {
+            case row(ArraySlice<Machine.Action>, Set<Machine.Action>)
+            case member(PendingSource<Machine>, @Sendable (Machine.Action) -> Bool?)
+        }
+        private let bindings: Bindings
 
-        func enabled(_ action: Machine.Action) -> Bool {
-            actions.contains(action) || omitted.contains(action)
+        init(snapshot: Machine.Identity, actions: ArraySlice<Machine.Action>, omitted: Set<Machine.Action>, readiness: RowIdle?) {
+            self.snapshot = snapshot
+            self.readiness = readiness
+            bindings = .row(actions, omitted)
+        }
+
+        init<Parent: StateMachine>(_ child: Machine, readiness: RowIdle?, parent: CompletedRow<Parent>.Endpoint,
+                                   lift: @escaping @Sendable (Machine.Action) -> Parent.Action) {
+            snapshot = child.snapshot
+            self.readiness = readiness
+            bindings = .member(PendingSource(child, order: .member)) { parent.enabled(lift($0)) }
+        }
+
+        // A private input is a local question, not a refusal inferred from
+        // its absence in the enclosing row. Borrow the same demand on repeats.
+        func enabled(_ action: Machine.Action) -> Bool? {
+            switch bindings {
+            case .row(let actions, let omitted): actions.contains(action) || omitted.contains(action)
+            case .member(_, let answer): Machine._isInput(action) ? nil : answer(action)
+            }
+        }
+
+        var local: PendingSource<Machine>? {
+            guard case .member(let source, _) = bindings else { return nil }
+            return source
         }
     }
 
@@ -311,7 +337,10 @@ public struct _AuthoredCursor: Sendable {
     ) throws -> Bool {
         if let row = query.binding?.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
-            return observed.enabled(action)
+            if let answer = observed.enabled(action) { return answer }
+            if let source = observed.local?.leaf {
+                return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
+            }
         }
         if let source = LeafSource.collecting(machine, in: query.binding) {
             return try source.answer(.enabled, for: action, refusals: query.refusals, produce)

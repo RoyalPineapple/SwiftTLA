@@ -460,6 +460,7 @@ extension SystemSnapshot {
                     readiness?.inspect(role, site, successful)
                 }
                 func take(_ site: Int) throws {
+                    if inspectedSites[site] != nil { return }
                     try visitInside(site, from: models, on: shape, for: selected, room: room, resuming: cursor, services: services,
                                     fronts: fronts, inspected: inspection, reception: reception) { event in
                         readiness?.observe(event)
@@ -472,7 +473,7 @@ extension SystemSnapshot {
                     }
                     if let readiness {
                         let idle = readiness.observed(models, on: shape).map { RowIdle.linked(.init(isIdle: $0, children: readiness.children)) }
-                            ?? .incomplete { snapshot in
+                            ?? .incomplete(readiness.children) { snapshot in
                                 guard let machine = snapshot as? Self else { throw ExplorationError.configurationMismatch }
                                 let models = machine.models
                                 let shape = machine.shape(for: models.members)

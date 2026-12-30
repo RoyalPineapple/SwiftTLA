@@ -1018,15 +1018,31 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers == [true, true, false])
         #expect(root.attempts == [1, 1, 2])
 
-        let child = try start()
-        let nested = try child._systemModelForStep()
+        let admissions = Locked<[Bool]>([])
+        var nested = try start()._systemModelForStep()
+        nested.admission = admissions
+        let child = try Machine._ownedProjection(nested, binding: .root)
         let parts = [SystemMemberState(child)]
         let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
             owner: NetworkOwner(SerialSites(parts)))
         let linked = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
-            checking: .init(properties: [.networkReadiness], checkDeadlock: false))
+            checking: .init(properties: [.networkReadiness, .nestedReadiness], checkDeadlock: false))
         #expect(linked.temporalResults[.networkReadiness]?.status == .satisfied)
+        #expect(linked.temporalResults[.nestedReadiness]?.status == .satisfied)
+        #expect(nested.answers == [true, true, false, false, false])
+        #expect(admissions.withLock { $0 } == [true])
         #expect(nested.attempts == [1, 1, 2])
+
+        let sites = [SystemMemberState(owner)]
+        let enclosing = SystemSnapshot<NestedPolling>(members: sites, configuration: child.settings,
+                                                      owner: NetworkOwner(SerialSites(sites)))
+        let carried = try ReachabilityGraph(initialMachines: [enclosing], maximumStates: 2,
+            checking: .init(properties: [.networkReadiness, .nestedReadiness], checkDeadlock: false))
+        #expect(carried.temporalResults[.networkReadiness]?.status == .satisfied)
+        #expect(carried.temporalResults[.nestedReadiness]?.status == .satisfied)
+        #expect(nested.answers == [true, true, false, false, false, true, true, false, false, false])
+        #expect(admissions.withLock { $0 } == [true, true])
+        #expect(nested.attempts == [1, 1, 2, 1, 1, 2])
     }
 
     @Test func liveReadsSkipOutputProjectionUntilTheCheckedTurn() throws {
@@ -1186,7 +1202,10 @@ private enum Polling: SystemSpecification {
             },
             .temporal(.nestedReadiness, name: "nestedReadiness", shape: .eventually(.state)) { root, query in
                 let busy = root.answer(!root.tree.isIdle && !root.tree.left.isIdle && root.tree.right.isIdle)
-                return .eventually(try busy && root.enabled(1, reading: query) && !root.enabled(2, reading: query))
+                let ready = try busy && root.enabled(1, reading: query) && !root.enabled(2, reading: query)
+                guard root.admission != nil else { return .eventually(ready) }
+                // Outside inputs of this child aren't offered by its holder.
+                return .eventually(try ready && !root.enabled(3, reading: query) && !root.enabled(3, reading: query))
             },
             .invariant(.observed, name: "observed") { root, _ in
                 root.answer(!root.tree.isIdle)

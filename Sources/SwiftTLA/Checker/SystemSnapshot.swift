@@ -708,6 +708,26 @@ extension SystemSnapshot {
         return try idle(models, on: shape(for: models.members), reading: query)
     }
 
+    /// A member predicate observes only its own local turns. Preserve
+    /// refusals as well as successes, without borrowing a sibling's sites.
+    func memberReadiness(_ row: RowIdle?, at box: Int) throws -> RowIdle? {
+        let role = WireStorage.Role(index: box, copy: nil)
+        switch row {
+        case .owned(let observed):
+            let index = Spec.OwnAction.self == Never.self ? box : box + 1
+            let turns = observed.turns.compactMap { $0.box == index && $0.copy == nil ? $0._memberSite : nil }
+            return .owned(.init(turns: turns))
+        case .linked(let observed): return .carried(observed.children[role] ?? [:])
+        case .incomplete(let children, _): return .carried(children[role] ?? [:])
+        case .carried(let sites):
+            let models = self.models
+            var readiness = RowReadiness(models)
+            try readiness.restore(sites, from: self, on: shape(for: models.members), models: models)
+            return .carried(readiness.children[role] ?? [:])
+        case nil: return nil
+        }
+    }
+
     /// A claim can demand missing readiness. Optional capture may only
     /// consume the complete roster and the already established results.
     struct RowReadiness {
@@ -718,20 +738,27 @@ extension SystemSnapshot {
         init(_ models: SystemModels) { seen = Array(repeating: 0, count: models.members.count) }
 
         private(set) var children: [WireStorage.Role: [Int: Bool]] = [:]
-        // A linked or leaf turn can answer local idleness without contributing
-        // a child projection to the enclosing model.
-        private var localSites: [WireStorage.Role: [Int: Bool]] = [:]
 
         mutating func inspect(_ role: WireStorage.Role, _ site: Int, _ successful: Bool) {
             let box = role.index
-            let member = Spec.members[box]
-            if !member.isLinked && member.provider != nil {
-                children[role, default: [:]][site] = successful
-            } else {
-                localSites[role, default: [:]][site] = successful
-            }
+            children[role, default: [:]][site] = successful
             seen[box] += 1
             if successful { ready.insert(box) }
+        }
+
+        /// A network can itself be a member. Its enclosing row saw this
+        /// roster by site number, including its own turns and wire deliveries.
+        mutating func restore(_ sites: [Int: Bool], from snapshot: SystemSnapshot, on shape: Shape, models: SystemModels) throws {
+            enabled = sites.compactMap { $0.value ? $0.key : nil }.sorted()
+            var offset = shape.wires.count + Spec._ownerTurnCount
+            for (box, width) in shape.layout.memberCounts.enumerated() {
+                for local in 0..<width {
+                    guard let ready = sites[offset + local + 1] else { continue }
+                    let site = try snapshot.memberSite(box: box, offset: local + 1, in: models.members)
+                    inspect(.init(index: box, copy: site.copy), site.turn, ready)
+                }
+                offset += width
+            }
         }
 
         mutating func observe(_ event: MachineOutcome<SystemSnapshot<Spec>>) {
@@ -776,7 +803,7 @@ extension SystemSnapshot {
                 let width = member.isCopies ? member.insideStepCount : shape.layout.memberCounts[box]
                 func local<Child: SystemMemberMachine>(_ machine: Child, copy: Int?) throws -> Bool {
                     let role = WireStorage.Role(index: box, copy: copy)
-                    let known = results[role] ?? localSites[role] ?? [:]
+                    let known = results[role] ?? [:]
                     if known.count == width { return !known.values.contains(true) }
                     guard let child = machine as? any ScheduledSystem, let root = child.owned else {
                         return try machine.localIdle(inspected: known)
@@ -784,7 +811,6 @@ extension SystemSnapshot {
                     let parent = query.binding?.owner as? LinkedSource<Spec>
                     let pending = try parent?.member(machine, box: box, copy: copy)
                     let answer = try child.observe(root, inspected: known, reading: pending?.query ?? query)
-                    guard !member.isLinked, member.provider != nil else { return answer.isIdle }
                     let enabled = Set(answer.turns.map(\.number))
                     for site in 1..<(width + 1) { results[role, default: [:]][site] = enabled.contains(site) }
                     return answer.isIdle
@@ -811,7 +837,7 @@ extension SystemSnapshot {
     }
 
     func observeLinked(_ models: SystemModels, on shape: Shape, exhaustive: Bool, reading query: _AuthoredCursor.Query,
-                       reception: (Int, Front) -> Void) throws -> LinkedReadiness {
+                       inspectedSites: [Int: Bool] = [:], reception: (Int, Front) -> Void) throws -> LinkedReadiness {
         let lengths = models.queues.map(\.count)
         // A live read needs only one witness. In particular it must never deliver
         // a queued request to determine whether that same queue is empty.
@@ -823,9 +849,13 @@ extension SystemSnapshot {
         }
         var demand = source.map { LinkedSource<Spec>.Demand(order: $0.order) }
         var readiness = RowReadiness(models)
+        if !inspectedSites.isEmpty {
+            try readiness.restore(inspectedSites, from: self, on: shape, models: models)
+        }
         // Only a pending expansion consumes the observed turns as physical evidence.
         try visitBindings(.linked(models, shape), selected: nil, room: { true }, inputs: false,
-                          resuming: source == nil ? .readiness : nil, qualified: true, fronts: source, reception: { index, front in
+                          resuming: source == nil ? .readiness : nil, qualified: true, inspectedSites: inspectedSites,
+                          fronts: source, reception: { index, front in
             demand?.fronts.append((index, front))
             reception(index, front)
         }, inspected: { readiness.inspect($0, $1, $2) }) { event in

@@ -114,7 +114,14 @@ enum RowIdle: Sendable {
     case linked(LinkedReadiness)
     // Room may hide a receiver's local turn. Preserve the completed sites
     // and ask only about the missing member if the judge needs this state.
-    case incomplete(@Sendable (any ScheduledSystem) throws -> LinkedReadiness)
+    case incomplete([WireStorage.Role: [Int: Bool]], @Sendable (any ScheduledSystem) throws -> LinkedReadiness)
+    // The local site numbers of a scalar member projected out of a network row.
+    case carried([Int: Bool])
+
+    var inspected: [Int: Bool] {
+        if case .carried(let sites) = self { return sites }
+        return [:]
+    }
 }
 
 private protocol ObservingIdle: CollectedEnabledness {
@@ -329,7 +336,9 @@ extension SystemSnapshot: CollectingOwner {
         if let row = query.binding?.owner as? CompletedRow<Self> {
             guard let observed = row.endpoint(where: { $0.configuration == configuration && $0.owner.matches(model) })
             else { throw ExplorationError.configurationMismatch }
-            return observed.enabled(action)
+            if let answer = observed.enabled(action) { return answer }
+            guard let local = observed.local else { throw ExplorationError.configurationMismatch }
+            return try local.machine._ownedEnabled(action, query: local.query)
         }
         if let source = query.binding?.matching(OwnedSource<Spec>.self, where: {
             $0.machine.configuration == configuration && $0.machine.snapshot.owner.matches(model)

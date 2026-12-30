@@ -152,7 +152,8 @@ extension SystemSnapshot {
                 value._observeOwned(observed)
             } else {
                 value._observeOwned(try snapshot.observeOwned(value, exhaustive: exhaustive,
-                                                             reuse: exhaustive ? snapshot.turns(for: query.binding) : nil))
+                                                             reuse: exhaustive ? snapshot.turns(for: query.binding) : nil,
+                                                             inspectedSites: row?.inspected ?? [:]))
             }
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
@@ -162,8 +163,10 @@ extension SystemSnapshot {
         let idle: LinkedReadiness?
         switch (observing, row) {
         case (.idle, .linked(let observed)): idle = observed
-        case (.idle, .incomplete(let complete)): idle = try complete(snapshot)
-        case (.idle, _): idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query, reception: reception)
+        case (.idle, .incomplete(_, let complete)): idle = try complete(snapshot)
+        case (.idle, _):
+            idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query,
+                                              inspectedSites: row?.inspected ?? [:], reception: reception)
         default: idle = nil
         }
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.settings, owner: snapshot.owner,

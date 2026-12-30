@@ -202,6 +202,32 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         return member.query
     }
 
+    /// Rebind both endpoints of a delayed predicate to the exact member
+    /// that supplied its values. During exploration the pending member owns
+    /// the unfinished cursor instead of a sealed row.
+    private static func temporalQuery<Child: SystemMemberMachine>(
+        _ machine: Child, from previous: Child, box: Int, start: SystemSnapshot<Spec>, end: SystemSnapshot<Spec>,
+        action: @escaping @Sendable (Child.Action) -> Spec.Action, reading query: _AuthoredCursor.Query
+    ) throws -> _AuthoredCursor.Query {
+        guard let row = query.binding?.owner as? CompletedRow<SystemSnapshot<Spec>> else {
+            return try memberQuery(machine, from: previous, box: box, copy: nil, action: action, reading: query)
+        }
+        func project(_ parent: SystemSnapshot<Spec>, _ child: Child) throws -> CompletedRow<Child>.Endpoint {
+            guard let endpoint = row.endpoint(where: { $0 == parent && $0.hasSameConfiguration(as: parent) }) else {
+                throw ExplorationError.configurationMismatch
+            }
+            return try .init(child, readiness: parent.memberReadiness(endpoint.readiness, at: box), parent: endpoint, lift: action)
+        }
+        let source = try project(start, previous)
+        let destination: CompletedRow<Child>.Endpoint?
+        if previous.snapshot == machine.snapshot, previous.hasSameConfiguration(as: machine) {
+            destination = nil
+        } else {
+            destination = try project(end, machine)
+        }
+        return .init(binding: .owned(CompletedRow<Child>(source: source, destination: destination)))
+    }
+
     let role: String
     let checksDeadlock: Bool
     let hasProcess: Bool
@@ -591,9 +617,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             var result: [Spec.Property: _TemporalBinding<SystemSnapshot<Spec>>] = [:]
             for (claim, binding) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
                 let projected = binding.condition.map { leaf -> _TemporalPredicate<SystemSnapshot<Spec>> in
-                    leaf.project { start, end in
-                        (try start.members[index].machine(as: Machine.self).snapshot,
-                         try end.members[index].machine(as: Machine.self).snapshot)
+                    leaf.project { start, end, query in
+                        let before = try start.members[index].machine(as: Machine.self)
+                        let after = try end.members[index].machine(as: Machine.self)
+                        let reading = try Self.temporalQuery(after, from: before, box: index, start: start, end: end,
+                                                             action: action, reading: query)
+                        return (before.snapshot, after.snapshot, reading)
                     }
                 }
                 result[property(claim)] = (projected, binding.ids)
