@@ -182,15 +182,26 @@ extension SwiftBackend {
     /// Swift needs the typed accessors in the defining module even when
     /// checking must wait for the consumer's declaration record.
     package static func ownedAccessors(_ system: WiredSystemSyntax.System, sites: [String: String]) throws -> [DeclSyntax] {
-        try nativeDeclarations(ownedTakes(system, sites: sites))
+        try nativeDeclarations(lexicalAccessors(system, sites: sites))
     }
 
-    private static func ownedTakes(_ system: WiredSystemSyntax.System, sites: [String: String]) -> String {
+    private static func lexicalAccessors(_ system: WiredSystemSyntax.System, sites: [String: String]) -> String {
+        // Keep the domain in the getter's lexical scope, including private settings and imported key types.
+        let domains = system.claims.compactMap { claim -> String? in
+            guard case .perId(_, let key, let ids) = claim.kind else { return nil }
+            let values = ids?.trimmedDescription ?? "\(key.trimmedDescription).allCases"
+            let access = system.targetBinding ? "" : "private "
+            return """
+            \(access)func _swiftTLAClaimIds_\(claim.name)() -> [\(key.trimmedDescription)] {
+                Swift.Array(\(values))
+            }
+            """
+        }
         func escaped(_ name: String) -> String { "`" + name + "`" }
         // The `_modify` accessor of an `@Owned` member's property calls this method right after a call into the member
         // returns: the model's `@Outputs` method takes each output of the call, in order, before the caller's next line.
         // The accessor cannot throw: an error of the method fails the step once the author's method returns.
-        return system.members.filter { !$0.isLinked }.map { member in
+        let handlers = system.members.filter { !$0.isLinked }.map { member in
             if member.isCopies {
                 return copiesTakes(member, handler: system.handlers.first { $0.memberHandle == member.handle },
                                    location: sites[member.handle])
@@ -238,7 +249,8 @@ extension SwiftBackend {
                 if \(outbox)._said.isEmpty { \(outbox)._said = _said }
             }
             """
-        }.joined(separator: "\n")
+        }
+        return (domains + handlers).joined(separator: "\n")
     }
 
     private static func configurationSource(
@@ -1040,9 +1052,10 @@ extension SwiftBackend {
                     binding = ""
                 }
                 return "\(temporal), shape: \(observation.shape)\(binding)) { _model, _query in \(read(claim.name)) }"
-            case .marked(let word, _, perId: true):
-                return "\(temporal), eachId: { .\(word)($0) }) { _model, _query in \(read(claim.name)) }"
-            case .marked(let word, let source, perId: false):
+            case .perId(let word, _, _):
+                return "\(temporal), ids: { _model in _model._swiftTLAClaimIds_\(claim.name)() }, "
+                    + "eachId: { .\(word)($0) }) { _model, _query in \(read(claim.name)) }"
+            case .marked(let word, let source):
                 let start = source.map { read(Name.unescaped($0)) + ", " } ?? ""
                 let scopes = source == nil ? ".state" : ".state, .state"
                 return "\(temporal), shape: .\(word)(\(scopes))) { _model, _query in .\(word)(\(start)\(read(claim.name))) }"
@@ -1117,7 +1130,7 @@ extension SwiftBackend {
                 \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
             }
             """
-        let ownedTakes = system.targetBinding ? "" : ownedTakes(system, sites: sites)
+        let accessors = system.targetBinding ? "" : lexicalAccessors(system, sites: sites)
 
         let loading = """
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
@@ -1131,7 +1144,7 @@ extension SwiftBackend {
             systemGeneric(name, type, value, generic: declaration.genericParameterClause != nil)
         }
         let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? noOwnerInputs
-        return observed.declarations + configurationType + ownedTakes + "\n" + """
+        return observed.declarations + configurationType + accessors + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
         public typealias \(checked) = SwiftTLA.SystemSnapshot<\(specification)>

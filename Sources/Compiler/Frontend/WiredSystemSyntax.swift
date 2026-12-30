@@ -73,8 +73,9 @@ package enum WiredSystemSyntax {
             case invariant, move, reachable, temporal
             case assumption, constraint
             /// A temporal word on a Bool property: the property is the formula's leaf, and `@LeadsTo` names its start.
-            /// A claim per id returns a `TotalMap`, and each of its Bools is a leaf.
-            case marked(word: String, source: String?, perId: Bool)
+            case marked(word: String, source: String?)
+            /// The checked map's fixed domain. Omitted keys mean every case of the key type.
+            case perId(word: String, key: TypeSyntax, ids: ExprSyntax?)
             case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
@@ -311,6 +312,10 @@ package enum WiredSystemSyntax {
                 declaration: variable)
         }
         guard let check = header.checks[index] else { return nil }
+        // A Bool getter may bind locals. The gate checks its complete body and the machine calls it by name.
+        guard let body = variable.bindings.first?.accessorBlock?.getterBody, !body.isEmpty else {
+            throw SourceParseDiagnostic(message: check.role.propertyForm, source: variable)
+        }
         let kind: System.ClaimKind
         switch check.role {
         case .invariant: kind = check.readsPrevious ? .move : .invariant
@@ -321,15 +326,18 @@ package enum WiredSystemSyntax {
         default:
             guard let word = check.role.temporalWord else { return nil }
             let result = (variable.bindings.first?.typeAnnotation?.type).flatMap(Gate.PerIdClaim.Result.init)
-            if case .fromState = result {
+            switch result {
+            case .fromState:
                 throw SourceParseDiagnostic(message: "In a model with members, a claim per id asks about the same ids in every "
                     + "state: return `TotalMap<Customer, Bool>` and write `TotalMap { customer in condition }`.", source: variable)
+            case .fixed(let key):
+                guard let expression = ParserSession.singleExpression(in: body), let map = Gate.PerIdClaim(totalMap: expression) else {
+                    throw SourceParseDiagnostic(message: Gate.PerIdClaim.form, source: body)
+                }
+                kind = .perId(word: word, key: key, ids: map.ids)
+            case nil:
+                kind = .marked(word: word, source: check.source?.baseName.text)
             }
-            kind = .marked(word: word, source: check.source?.baseName.text, perId: result != nil)
-        }
-        // A Bool getter may bind locals. The gate checks its complete body and the machine calls it by name.
-        guard let body = variable.bindings.first?.accessorBlock?.getterBody, !body.isEmpty else {
-            throw SourceParseDiagnostic(message: check.role.propertyForm, source: variable)
         }
         var observation: TemporalSyntax?
         if case .temporal = kind {
@@ -337,11 +345,6 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "Write the claim as one temporal expression over the model's state.", source: variable)
             }
             observation = checked
-        }
-        if case .marked(_, _, perId: true) = kind {
-            guard let map = ParserSession.singleExpression(in: body), Gate.PerIdClaim(totalMap: map) != nil else {
-                throw SourceParseDiagnostic(message: Gate.PerIdClaim.form, source: body)
-            }
         }
         if check.readsPrevious && check.role != .invariant {
             throw SourceParseDiagnostic(message: Gate.previousOnlyInChecks, source: variable)
