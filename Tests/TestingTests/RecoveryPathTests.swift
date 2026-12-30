@@ -191,8 +191,15 @@ struct RecoveryPathTests {
         let addresses = delivered.compactMap(\.address)
         #expect(addresses.map(\.service) == ["primary", "primary", "secondary", "secondary"])
         #expect(addresses.map(\.site) == [0, 0, 1, 1])
-        #expect(path.steps.last?.state["reader.first"] == "2")
-        #expect(path.steps.last?.state["reader.second"] == "2")
+        for step in path.steps {
+            #expect(step.state["self.target"] == "2")
+            #expect(step.state["pair.high"] == "1")
+            #expect(step.state["pair.low"] == "0")
+        }
+        // The reader commits each answer on its next process turn, after delivery.
+        #expect(path.steps.map { $0.state["reader.self.first"] } == ["0", "0", "0", "0", "2", "2", "2", "2"])
+        #expect(path.steps.map { $0.state["reader.self.second"] } == ["0", "0", "0", "0", "0", "0", "0", "2"])
+        #expect(path.steps.last?.state["reader.self.finished"] == "true")
     }
 
     @Test("Recovery selects the sparse caller, its directed request and reply, and stops before the overflow")
