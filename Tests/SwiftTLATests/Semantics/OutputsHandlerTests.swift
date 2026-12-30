@@ -150,8 +150,14 @@ extension OutputsHandlerTests {
         try source.visitOutcomes(for: .press) { event in
             if case .step(let step) = event {
                 let receipt = try #require(step.receipt)
-                #expect(receipt.taken.isEmpty)
-                #expect(receipt.posts.count == 1)
+                try #require(receipt.taken.count == 1)
+                let handler = receipt.taken[0]
+                #expect(handler.owner.isEmpty && handler.sender == "bell")
+                #expect(handler.method == "bellSaid")
+                #expect(try handler.output.value(as: LinkedBell.Output.self) == .ring)
+                try #require(receipt.posts.count == 1)
+                let post = try receipt.posts[0].message()
+                #expect(post.sender == "self" && post.receiver == "chime" && post.effect == "hear")
                 checked.append(MachineStepKey(step))
                 #expect(step.successor.snapshot.queues.map(\.pending.count) == [0, 1])
             }

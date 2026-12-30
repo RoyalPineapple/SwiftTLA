@@ -226,27 +226,27 @@ struct PendingDeliveriesAndIdleTests {
                 @Invariant var atMostOneWaiting: Bool { pendingDeliveries.count <= 1 }
             }
             """
-        let reads = """
+        func client(_ property: String) -> String {
+            """
+            import SwiftTLA
+
             @main struct Client {
                 static func main() throws {
                     let linked = try _CheckedSubject<Linked>(configuredWith: .init())._systemModel()
-                    print(linked.isIdle)
+                    print(linked.\(property))
                 }
             }
             """
-        let readable = try runExternalGeneratedConsumer(files: [("System.swift", system), ("Client.swift", reads)],
-            run: false)
-        #expect(readable.status == 0, "\(readable.output)")
-        let hidden = try runExternalGeneratedConsumer(files: [("System.swift", system), ("Client.swift", """
-            @main struct Client {
-                static func main() throws {
-                    let linked = try _CheckedSubject<Linked>(configuredWith: .init())._systemModel()
-                    print(linked.pendingDeliveries)
-                }
-            }
-            """)], run: false)
+        }
+        let readable = try runExternalGeneratedConsumer(
+            files: [("System.swift", system), ("Client.swift", client("isIdle"))], run: false)
+        try #require(readable.status == 0, "\(readable.output)")
+        let hidden = try runExternalGeneratedConsumer(
+            files: [("System.swift", system), ("Client.swift", client("pendingDeliveries"))], run: false)
         #expect(hidden.status != 0, "\(hidden.output)")
-        #expect(hidden.output.contains("error: 'pendingDeliveries' is inaccessible due to 'private' protection level"), "\(hidden.output)")
+        #expect(hidden.output.split(whereSeparator: \.isNewline).contains {
+            $0.contains("Client.swift:") && $0.contains("error: 'pendingDeliveries' is inaccessible due to 'private' protection level")
+        }, "\(hidden.output)")
     }
 
     // MARK: - Diagnostics

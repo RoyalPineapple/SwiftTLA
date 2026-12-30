@@ -61,19 +61,19 @@ struct InPlacePickTests {
     @Test("a member's process turn that picks runs in place: every run ends in a state the check reaches")
     func memberTurnPicks() throws {
         let start = try _CheckedSubject<DiceDesk>(configuredWith: .init())
-        var reached: Set<_CheckedSubject<DiceDesk>> = [start.snapshot]
-        var frontier = [start]
-        while let machine = frontier.popLast() {
-            for next in try machine.successors() where reached.insert(next.machine.snapshot).inserted {
-                frontier.append(next.machine)
-            }
+        let reached = try reached(from: start)
+        // The desk can ring before or after either accepted roll.
+        let states = try reached.map { snapshot in
+            let desk = try snapshot._systemModelForStep()
+            return [desk.rings, desk.worker.rolled]
         }
-        // An input waits until no inside step can run: the worker rolls first (1 or 3), then the desk rings.
-        #expect(reached.count == 5, "reached \(reached.count)")
+        #expect(states.sorted { $0.lexicographicallyPrecedes($1) } == [[0, 0], [0, 1], [0, 3], [1, 0], [1, 1], [1, 3]])
         for seed in UInt64(0)..<100 {
             var generator = SeededGenerator(state: seed)
             var machine = start
             try machine.send(.ring, using: &generator)
+            let desk = try machine._systemModelForStep()
+            #expect(desk.rings == 1 && [1, 3].contains(desk.worker.rolled))
             #expect(reached.contains(machine.snapshot))
         }
     }
@@ -94,12 +94,19 @@ struct InPlacePickTests {
     func loopWithWriteIsAStep() throws {
         let start = try _CheckedSubject<LoopWriterDesk>(configuredWith: .init())
         let reached = try reached(from: start)
-        // The writer counts to 3 (0, 1, 2, 3) before the desk's input can run: then the desk rings.
-        #expect(reached.count == 5, "reached \(reached.count)")
+        // Ringing is independent of every intermediate writer count.
+        let states = try reached.map { snapshot in
+            let desk = try snapshot._systemModelForStep()
+            return [desk.rings, desk.writer.count]
+        }
+        let expected = (0...1).flatMap { rings in (0...3).map { [rings, $0] } }
+        #expect(states.sorted { $0.lexicographicallyPrecedes($1) } == expected)
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
             var machine = start
             try machine.send(.ring, using: &generator)
+            let desk = try machine._systemModelForStep()
+            #expect(desk.rings == 1 && desk.writer.count == 3)
             #expect(reached.contains(machine.snapshot))
         }
     }
@@ -108,8 +115,14 @@ struct InPlacePickTests {
     func loopWithOutputIsAStep() throws {
         let start = try _CheckedSubject<LoopBellDesk>(configuredWith: .init())
         let reached = try reached(from: start)
-        // The bell never stops, so the desk's input never runs: no tone yet, then two counts of each last tone.
-        #expect(reached.count == 5, "reached \(reached.count)")
+        // Even while the bell keeps ringing, the desk input can run at every tone and count.
+        let states = try reached.map { snapshot in
+            let desk = try snapshot._systemModelForStep()
+            return [desk.rings, desk.heard, desk.last]
+        }
+        let tones = [[0, 0], [1, 1], [1, 2], [2, 1], [2, 2]]
+        let expected = (0...1).flatMap { rings in tones.map { [rings] + $0 } }
+        #expect(states.sorted { $0.lexicographicallyPrecedes($1) } == expected)
     }
 
     @Test("a holder's action that picks and calls a member's picking action runs: every run ends in a state the check reaches")

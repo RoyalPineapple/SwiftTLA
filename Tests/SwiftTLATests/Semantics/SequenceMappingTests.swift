@@ -26,6 +26,13 @@ struct SequenceMappingTests {
         let indices = Array(1...length)
         #expect(machine.scaled == indices.map { $0 * 3 })
         #expect(machine.even == indices.map { $0 % 2 == 0 })
+
+        let starts = try ConfiguredSequenceMapping.initialMachines(configuration: .init(length: length, scale: 3))
+        try #require(starts.count == 1)
+        let start = try #require(starts.first)
+        #expect(start.scaled == machine.scaled)
+        #expect(start.even == machine.even)
+        #expect(try start.successors().map { $0.machine.total } == [length])
     }
 
     @Test("The authored initializer builds both mapped arrays once and the generated start uses that value directly")
@@ -35,7 +42,7 @@ struct SequenceMappingTests {
         let body = initial.description
         let build = "let _model = ConfiguredSequenceMapping(length: configuration.`length`, scale: configuration.`scale`)"
         #expect(body.components(separatedBy: build).count == 2)
-        #expect(body.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
+        #expect(body.contains("SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model,"))
         for helper in ["sequenceElements(", "integerRange(", "_nativeSequenceElements(", "_nativeIntegerRange(",
                        "_nativeSequenceOffsets(", "_nativeMap(", ".sorted(", "Dictionary("] {
             #expect(!body.contains(helper), "\(helper)")

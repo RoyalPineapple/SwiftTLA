@@ -26,12 +26,23 @@ struct ProcessMemberModelTests {
         try machine.actionCandidates().first { try machine.formalCall(for: $0).name == name }
     }
 
-    @Test("The process's turns are inside steps: the office takes a post only when the worker's turns have run")
+    /// Each triple (sent, jobs, done) identifies one position of this worker. At start jobs == sent,
+    /// after start jobs == sent - 1, and after finish done == 1.
+    private func moves<Machine: StateMachine>(
+        _ graph: ReachabilityGraph<Machine>, project: (Machine.Identity) throws -> [Int]
+    ) throws -> Set<[Int]> {
+        var result: Set<[Int]> = []
+        for (source, row) in graph.transitions {
+            let before = try project(source)
+            for edge in row where edge.target != source {
+                result.insert(before + (try project(edge.target)))
+            }
+        }
+        return result
+    }
+
+    @Test("The office can post before, between and after its worker's turns")
     func processMemberTakesInputsWhenQuiet() throws {
-        // The hand count. A post hands the worker its job inside the step, so a state is (posted s, where the process
-        // stands p). The office's actor takes an input only between two runs, when none of the worker's turns can run:
-        //   (0, start) --post--> (1, start) --start--> (1, finish) --finish--> (1, finished) --post--> (2, finished).
-        // At (0, start) `start` waits for a job, so the office is quiet. 5 states, 4 transitions.
         #expect(Worker._systemInsideStepCount == 2)
         #expect(_CheckedSubject<Office>._systemInsideStepCount == 2)
         #expect(_CheckedSubject<WorkDesk>._systemInsideStepCount == 2)
@@ -39,18 +50,28 @@ struct ProcessMemberModelTests {
         guard let office = try graph(_CheckedSubject<Office>(configuredWith: .init())),
               let nested = try graph(_CheckedSubject<NestedOffice>(configuredWith: .init())),
               let flat = try graph(FlatOffice(configuredWith: .init())) else { return }
-        #expect(office.transitions.count == 5)
-        #expect(edges(office) == 4)
-        // The office written alone as one model takes a post at any point of its process: each of p = start, finish,
-        // finished with s = 1, 2 and (0, start), 7 states. Posts where s < 2: 2 at start, 1 at finish, 1 at finished;
-        // start where s > 0: 2; finish: 2; and the step that ends a finished process, which leaves the state as it is,
-        // at each of the two finished states: 10 edges. Every state and step of the office is one of the flat model's.
+        // A post is possible from the initial state and from each position with one job sent.
+        // Each of start and finish can run with either one or two jobs sent.
+        #expect(office.transitions.count == 7)
+        #expect(edges(office) == 8)
+        #expect(nested.transitions.count == 7)
+        #expect(edges(nested) == 8)
+        // The flat process also has a terminating self-loop in each of the two finished states.
         #expect(flat.transitions.count == 7)
         #expect(edges(flat) == 10)
         #expect(flat.transitions.reduce(0) { sum, entry in sum + entry.value.filter { $0.target == entry.key }.count } == 2)
-        // One wall further in, the worker adds no state and no step.
-        #expect(nested.transitions.count == 5)
-        #expect(edges(nested) == 4)
+        let expected = try moves(flat) { [$0.sent, $0.jobs, $0.done] }
+        #expect(expected.count == 8)
+        let direct = try moves(office) { snapshot in
+            let model = try snapshot._systemModelForStep()
+            return [model.dispatcher.sent, model.worker.jobs, model.worker.done]
+        }
+        let indirect = try moves(nested) { snapshot in
+            let model = try snapshot._systemModelForStep()
+            return [model.dispatcher.sent, model.desk.worker.jobs, model.desk.worker.done]
+        }
+        #expect(direct == expected)
+        #expect(indirect == expected)
     }
 
     @Test("A quiet system with finished processes is not stopped, also through nested members")

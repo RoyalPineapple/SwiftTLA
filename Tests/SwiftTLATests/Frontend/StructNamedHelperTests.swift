@@ -37,10 +37,9 @@ struct StructNamedHelperTests {
         let initial = try ReadCurrentStep(configuredWith: .init())
         #expect(initial._hasUnfinishedProcess)
         let successors = try initial.successors(for: .update)
-        let expected: Set<ReadCurrentStep> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
-        #expect(Set(successors) == expected)
-        #expect(successors.allSatisfy { !$0._hasUnfinishedProcess })
+        #expect(Set(successors.map { [$0.input, $0.output] }) == [[2, 5], [7, 10]])
+        #expect(successors.allSatisfy { $0.position == .finished && !$0._hasUnfinishedProcess })
         #expect(try successors.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
 
         let turn = try CheckedTurn(machine: ReadCurrentStep.self, in: "StructNamedHelperFixtures.swift")

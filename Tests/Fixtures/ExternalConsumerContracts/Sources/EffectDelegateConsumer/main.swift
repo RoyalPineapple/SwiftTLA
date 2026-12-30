@@ -13,7 +13,9 @@ final class Driver {
     }
 }
 
-enum ContractError: Error { case failed }
+enum ContractError: Error {
+    case failed, acceptedAmbiguity, mutatedOnAmbiguity, wrongCancelRequests, wrongCancelSnapshot
+}
 
 // Type-check the public contract from a client that knows only the model.
 enum CheckTypes<M: ModelDefinition> {
@@ -32,23 +34,26 @@ func exercise() async throws {
         configuration: .init(), effects: Recorder.Output.self)
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }
-    guard driver.received.isEmpty else { throw ContractError.failed }
     // A step with several outcomes takes one at random in an app; the check's own step never commits one of them.
     var stepped = session.machine
     do {
         try stepped._step(.ambiguous)
-        throw ContractError.failed
+        throw ContractError.acceptedAmbiguity
     } catch GeneratedMachineError.ambiguousAction {}
+    guard stepped == initial, driver.received.isEmpty else { throw ContractError.mutatedOnAmbiguity }
     try stepped.step(.ambiguous)
     var expectedMachine = session.machine
-    try expectedMachine.step(.cancel)
+    try expectedMachine._step(.cancel)
     var callbackSnapshots: [Recorder] = []
     driver.onCommand = { _ in callbackSnapshots.append(session.machine.snapshot) }
     defer { driver.onCommand = nil }
     try session.send(.cancel)
-    guard session.machine.attempt == 8, driver.received == expectedRecorderRequests,
-          callbackSnapshots == Array(repeating: expectedMachine.snapshot, count: 3)
-    else { throw ContractError.failed }
+    guard session.machine.attempt == 8, driver.received == expectedRecorderRequests else {
+        throw ContractError.wrongCancelRequests
+    }
+    guard callbackSnapshots == Array(repeating: expectedMachine.snapshot, count: 3) else {
+        throw ContractError.wrongCancelSnapshot
+    }
     recordBoundary("single-main delivered in order after commit")
     do {
         try session.send(.cancel)

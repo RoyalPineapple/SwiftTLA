@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -6,11 +7,37 @@ import Testing
 struct RecordFieldAssignmentTests {
     @Test("Swift refuses a record field write of the wrong type, to a missing field, or through an expression")
     func rejectsBadWrites() throws {
+        // A bad model would fail the gate before Swift sees the write. Use its real checked packet
+        // in a client so the compiler must diagnose each assignment on its own line.
+        let fixture = "RecordFieldAssignmentFixtures.swift"
+        let model = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
         let writes = [
-            ("packet.count", "true"), ("packet.ready", "1"), ("packet.missing", "1"), ("packet.expr.count", "1")
+            ("packet.count = true", "cannot assign value of type 'Bool' to type 'Int'"),
+            ("packet.ready = packet.count", "cannot assign value of type 'Int' to type 'Bool'"),
+            ("packet.missing = 1", "has no member 'missing'"),
+            ("packet.expr.count = 1", "has no member 'expr'")
         ]
-        let accepted = try writesSwiftAccepts(writes, mutableFields: true)
-        #expect(accepted == [])
+        let client = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() {
+                    var packet = RecordFieldAssignmentModel.Packet(count: 0, ready: false)
+                    packet.count = 1
+                    packet.ready = true
+                    \(writes.map { $0.0 }.joined(separator: "\n        "))
+                    print(packet)
+                }
+            }
+            """
+        let build = try runExternalGeneratedConsumer(files: [(fixture, model), ("Writes.swift", client)], run: false)
+        try #require(build.status != 0, "\(build.output)")
+        let errors = build.output.split(whereSeparator: \.isNewline).filter { $0.contains(": error:") }
+        let lines = client.split(separator: "\n", omittingEmptySubsequences: false)
+        for (write, reason) in writes {
+            let line = try #require(lines.firstIndex { $0.contains(write) }) + 1
+            #expect(errors.contains { $0.contains("Writes.swift:\(line):") && $0.contains(reason) }, "\(build.output)")
+        }
     }
 
     @Test("nested record projections use declared Swift field types at the formal boundary")

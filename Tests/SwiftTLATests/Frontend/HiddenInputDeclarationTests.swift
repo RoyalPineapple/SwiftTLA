@@ -1,3 +1,4 @@
+import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
@@ -5,7 +6,7 @@ import Testing
 import SwiftTLAModelExpansion
 import SwiftTLAGateCore
 
-@Suite("The @TLAModel macro alone refuses a hidden input in a step, in a helper the step calls and in an action")
+@Suite("Hidden inputs in steps, their helpers and actions")
 struct HiddenInputDeclarationTests {
     enum Placement: String, CaseIterable, Sendable { case step, helper, action }
 
@@ -62,15 +63,18 @@ struct HiddenInputDeclarationTests {
     @Test("A hidden input is refused wherever a turn or an action runs it", arguments: inputs, Placement.allCases)
     func refused(input: HiddenInput, placement: Placement) throws {
         let found = try Self.messages(Self.source(input.body, at: placement))
-        guard placement == .step, input.name == "static var" else {
+        guard input.name == "static var" else {
             #expect(!found.isEmpty, "\(input.name) in the \(placement.rawValue) was accepted")
             return
         }
         // The macro cannot tell another type from a sibling it cannot see, so the build plugin's module check refuses this.
         #expect(found.isEmpty)
-        let module = Gate.check(source: "enum ProbeShared { static var counter = 0 }\n" + Self.source(input.body, at: placement),
-            file: "Probe.swift")
-        #expect(!module.diagnostics.isEmpty)
+        let sibling = "enum ProbeShared { static var counter = 0 }\n"
+        let source = sibling + Self.source(input.body, at: placement)
+        let read = try #require(source.range(of: "ProbeShared.counter"))
+        let offset = source[..<read.lowerBound].utf8.count
+        let module = Gate.check(source: source, file: "Probe.swift")
+        #expect(module.diagnostics.contains { $0.severity == .error && $0.span.utf8.contains(offset) })
         #expect(module.models.isEmpty)
     }
 }

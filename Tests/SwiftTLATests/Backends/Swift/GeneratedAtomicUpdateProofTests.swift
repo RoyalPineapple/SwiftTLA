@@ -200,8 +200,14 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(start.first == 0 && start.second == 1)
         let visitors = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }
         try #require(visitors.count == 1)
-        let parameters = try #require(visitors.first?.signature.parameterClause.parameters)
-        #expect(parameters.map(\.firstName.text) == ["for", "_"])
+        let visitor = try #require(visitors.first)
+        let parameters = visitor.signature.parameterClause.parameters
+        #expect(parameters.map(\.firstName.text) == ["for", "resuming", "_"])
+        let cursor = try #require(parameters.first { $0.firstName.text == "resuming" })
+        #expect(cursor.type.trimmedDescription == "SwiftTLA._AuthoredCursor?")
+        let local = try #require(cursor.secondName?.text)
+        let body = try #require(visitor.body)
+        #expect(body.trimmedDescription.contains("resuming: \(local)"))
         #expect(parameters.last?.type.trimmedDescription.contains("MachineOutcome<Self>") == true)
     }
 

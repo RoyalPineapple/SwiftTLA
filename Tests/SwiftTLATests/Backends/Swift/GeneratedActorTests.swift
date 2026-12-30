@@ -71,6 +71,8 @@ struct GeneratedActorTests {
     @Test("The actor runs a process's turns during startup, before it is returned")
     func startupRunsProcessTurns() async throws {
         let actor = try await StartingCounter.Actor()
-        #expect(await actor.state == .init(count: 1))
+        let state = await actor.state
+        #expect(state.count == 1)
+        #expect(state.position == .finished)
     }
 }

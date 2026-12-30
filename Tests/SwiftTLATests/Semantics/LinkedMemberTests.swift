@@ -1,3 +1,4 @@
+import Foundation
 @testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
@@ -334,7 +335,7 @@ struct LinkedMemberTests {
         }
     }
 
-    @Test("Checked by Swift: a model held in an unmarked stored property is refused at the author's line")
+    @Test("The gate refuses a model held in an unmarked stored property at the author's line")
     func unmarkedModelProperty() throws {
         let chime = """
             @_spi(Checking) import SwiftTLA
@@ -357,14 +358,16 @@ struct LinkedMemberTests {
                 @Action mutating func poke() { count += 1 }
             }
             """
-        let result = try runExternalGeneratedConsumer(files: [("Chime.swift", chime), ("Holder.swift", holder),
-            ("main.swift", "")], run: false)
+        let marked = holder.replacingOccurrences(of: "private(set) var chime:", with: "@Owned private(set) var chime:")
+        let accepted = try runGateOnly(files: [("Chime.swift", chime), ("Holder.swift", marked)])
+        try #require(accepted.status == 0, "\(accepted.output)")
+
+        let result = try runGateOnly(files: [("Chime.swift", chime), ("Holder.swift", holder)])
         #expect(result.status != 0, "\(result.output)")
         let declaration = try #require(holder.split(separator: "\n", omittingEmptySubsequences: false)
             .firstIndex { $0.contains("var chime:") })
         #expect(result.output.split(separator: "\n").contains {
-            $0.contains("Holder.swift:\(declaration + 1):") && $0.contains(": error:")
-                && $0.contains("If `HeldChime` is a model, mark the property that holds it @Owned or @Linked")
+            $0.contains("Holder.swift:\(declaration + 1):") && $0.contains(": error: The type `HeldChime` is not in the subset.")
         }, "\(result.output)")
     }
 }

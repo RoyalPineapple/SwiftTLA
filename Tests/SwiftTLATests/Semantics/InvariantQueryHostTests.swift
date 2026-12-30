@@ -106,7 +106,9 @@ struct InvariantQueryHostTests {
         #expect(generated.components(separatedBy: "value < maximum").count == 2)
         for (index, getter) in ["below", "zero"].enumerated() {
             #expect(generated.components(separatedBy: "return _model.`\(getter)`").count == 2)
-            #expect(generated.contains("return Self._readInvariant\(index)(_model)"))
+            let selected = "Self._checksInvariant(.\(getter), named: \"\(getter)\", in: checking)"
+            #expect(generated.contains("if \(selected), !Self._readInvariant\(index)(self)"))
+            #expect(generated.contains("Reading._readInvariant\(index)($0)"))
             #expect(generated.contains("Reading._readInvariant\(index)(self)"))
         }
         #expect(generated.contains("func satisfies(_ invariant: Invariant)"))

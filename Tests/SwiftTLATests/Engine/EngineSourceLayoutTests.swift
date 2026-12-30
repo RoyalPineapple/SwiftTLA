@@ -332,7 +332,15 @@ struct EngineSourceLayoutTests {
             }
 
             """)
-        #expect(!expanded.contains("@Outputs"))
+        let file = Parser.parse(source: expanded)
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Pinger" })
+        let output = try #require(model.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == "Output" })
+        #expect(!output.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Outputs" })
+        let cases = output.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
+            .flatMap { $0.elements.map { $0.name.text } }
+        #expect(cases == ["ping"])
         #expect(expanded.contains("struct OutputRequests"))
         #expect(expanded.contains("func _liveOutput("))
     }

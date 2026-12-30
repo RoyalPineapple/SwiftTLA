@@ -136,7 +136,7 @@ struct TransitionPlacementTests {
         macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
         struct OrdinarySwift {
-            struct State {
+            struct Configuration {
                 @GeneratedConsumer.Invariant("Ordinary") var value: Bool { true }
             }
         }
@@ -145,7 +145,7 @@ struct TransitionPlacementTests {
     private static let foreignClient = """
         @main struct Client {
             static func main() {
-                precondition(OrdinarySwift().value)
+                precondition(OrdinarySwift.Configuration().value)
             }
         }
         """
