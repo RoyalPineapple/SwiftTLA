@@ -281,7 +281,7 @@ extension SwiftEmitter {
                 \(unchanged)
                 \(commit)return true
                 """
-            let take = needsPicker ? "return try SwiftTLA._pickInPlace {\n\(attempt)\n}" : attempt
+            let take = needsPicker ? "return try SwiftTLA._pickInPlace(choices: _choices) { _choices in\n\(attempt)\n}" : attempt
             let position = "\(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here))"
             return ("case \(pattern): return self.\(position)", """
             case \(pattern):
@@ -387,7 +387,8 @@ extension SwiftEmitter {
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
             @_documentation(visibility: internal)
             public static func _heldTake(_ _turn: \(hasTurnBindings ? "SwiftTLA._BoundTurn<Action>" : nativeIntType), on _model: inout \(type),
-                                   includeStutters _includeStutters: \(flag) = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                                   includeStutters _includeStutters: \(flag) = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                                   choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
                 throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 \(take)
             }
@@ -417,7 +418,7 @@ extension SwiftEmitter {
                 guard _admitted || Self._admits(_input, on: self),
                       let _request = \(type)._stepInput(_input) else { return false }
                 return SwiftTLA._stepInPlace {
-                    _ = try _performStep(_request)
+                    _ = try _performStep(_request, choices: _choices, assertions: _assertions)
                     return true
                 } == true
                 """
@@ -452,7 +453,9 @@ extension SwiftEmitter {
             """ : ""
         let dispatch = model.surface.emitsValueStep ? """
             @_documentation(visibility: internal)
-            public mutating func _apply(_ _input: Action, admitted _admitted: \(flag)) -> \(flag) {
+            public mutating func _apply(_ _input: Action, admitted _admitted: \(flag),
+                                        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                -> \(flag) {
                 \(apply)
             }
             """ : ""

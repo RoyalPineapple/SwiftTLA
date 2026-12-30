@@ -1334,20 +1334,22 @@ extension SwiftBackend {
     /// Member access runs the synchronous output handler in the same turn. The own part already
     /// knows how to take a process turn with saved locals and a choice, in the author's struct.
     static func inPlaceStepSource(_ system: WiredSystemSyntax.System, hasTurnBindings: Bool) -> (take: [String], apply: String) {
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let first = system.own == nil ? 0 : 1
         let owned = system.members.filter { !$0.isLinked }.enumerated()
         // A member's turn goes through the member's property, so its outputs reach the `@Outputs(of:)` method; a copy's
         // goes through the dictionary, to the copy the turn names.
         var take = owned.map { offset, member in
-            let property = system.targetBinding ? "&$0" : "&_root." + name(member.handle)
+            let property = system.targetBinding ? "&$0" : "&_root[_swiftTLAChild_\(member.handle): _choices, assertions: _assertions]"
             let target = member.isCopies ? "&$0" : property
             let turn = "SwiftTLA._takeOwnedTurn(_turn, on: \(target), includeStutters: true, choices: _choices, assertions: _assertions)"
             let dispatch = member.isCopies ? "SwiftTLA._takeOwnedCopyTurn(_turn, on: \(property)) { try \(turn) }" : turn
+            let routed = system.targetBinding
+                ? "try _root._swiftTLAWith_\(member.handle)(choices: _choices, assertions: _assertions) { try \(dispatch) }"
+                : "try \(dispatch)"
             return """
                 case \(first + offset):
                     return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                        \(system.targetBinding ? "try _root._swiftTLAWith_\(member.handle) { try \(dispatch) }" : "try \(dispatch)")
+                        \(routed)
                     }
                 """
         }

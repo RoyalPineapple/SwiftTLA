@@ -19,7 +19,8 @@ extension SwiftBackend {
                 public static func _finished(_ _model: Model) -> Swift.Bool { true }
                 public static func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn, on _model: Model) -> Swift.Bool { false }
                 public static func _take(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model,
-                                         includeStutters: Swift.Bool) throws -> Swift.Bool { false }
+                                         includeStutters: Swift.Bool, choices _: SwiftTLA.ChoiceScript?,
+                                         assertions _: SwiftTLA._AuthoredAssertions?) throws -> Swift.Bool { false }
                 """
         }
         var names: [String] = []
@@ -51,7 +52,8 @@ extension SwiftBackend {
                 cases.append("""
                     case \(ordinal):
                         \(entry)
-                        try SwiftTLA._authoredStep(_root.\(Gate.Record.stepAccess(turn.name))())
+                        try SwiftTLA._authoredStep(_root.\(Gate.Record.stepAccess(turn.name))(
+                            _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                         \(update)
                         return true
                     """)
@@ -74,7 +76,10 @@ extension SwiftBackend {
             childCurrent = "case 1: return _model.\(role)._turnIsCurrent(_turn._memberSite)"
             childCase = """
                         case 1:
-                            return try _root._swiftTLAWith_\(role) { try SwiftTLA._takeOwnedTurn(_turn, on: &$0, includeStutters: true) }
+                            return try _root._swiftTLAWith_\(role)(choices: _choices, assertions: _assertions) {
+                                try SwiftTLA._takeOwnedTurn(_turn, on: &$0, includeStutters: true,
+                                                            choices: _choices, assertions: _assertions)
+                            }
                         """
         }
         return """
@@ -105,7 +110,9 @@ extension SwiftBackend {
                 default: return false
                 }
             }
-            public static func _take(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model, includeStutters: Swift.Bool) throws -> Swift.Bool {
+            public static func _take(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model, includeStutters: Swift.Bool,
+                                     choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                throws -> Swift.Bool {
                 do {
                     return try SwiftTLA._takeOwnedMove(on: &_model, includeStutters: includeStutters) { _root in
                         switch _turn.box {

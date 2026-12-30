@@ -21,13 +21,13 @@ extension SwiftBackend {
             startCopy = """
                 @_documentation(visibility: internal)
                 public mutating func _swiftTLAStartCopy() {
-                    _swiftTLAWith_\(role) { $0._swiftTLAStartCopy() }
+                    _swiftTLAWith_\(role)(choices: nil, assertions: nil) { $0._swiftTLAStartCopy() }
                 }
                 """
             services = """
                 { _model, _calls in
                     if let _bind = \(child)._bindServices {
-                        try _model._swiftTLAWith_\(role) { try _bind(&$0, _calls) }
+                        try _model._swiftTLAWith_\(role)(choices: nil, assertions: nil) { try _bind(&$0, _calls) }
                     }
                 }
                 """
@@ -56,11 +56,15 @@ extension SwiftBackend {
             public func _turns<E: Swift.Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
                 try _SwiftTLASystem._turns(self, visit)
             }
-            public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool, services _: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {
-                try _SwiftTLASystem._take(turn, on: &self, includeStutters: includeStutters)
+            public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool, services _: SwiftTLA.ServiceCalls?,
+                                       choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                throws -> Swift.Bool {
+                try _SwiftTLASystem._take(turn, on: &self, includeStutters: includeStutters, choices: _choices, assertions: _assertions)
             }
-            public mutating func _apply(_ input: _Input, admitted: Swift.Bool) -> Swift.Bool {
-                _SwiftTLASystem._apply(input, on: &self, admitted: admitted)
+            public mutating func _apply(_ input: _Input, admitted: Swift.Bool,
+                                        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                -> Swift.Bool {
+                _SwiftTLASystem._apply(input, on: &self, admitted: admitted, choices: _choices, assertions: _assertions)
             }
             """
     }

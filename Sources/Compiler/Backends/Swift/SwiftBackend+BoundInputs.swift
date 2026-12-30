@@ -70,7 +70,7 @@ extension SwiftBackend {
             admission.append("case \(exposed(pattern)): return \(check)")
             apply.append("""
                 case \(exposed(pattern)):
-                    _ = try _model._performStep(.\(name)\(arguments))
+                    _ = try _model._performStep(.\(name)\(arguments), choices: _choices, assertions: _assertions)
                     return true
                 """)
             let actual = names.map { $0 + ".tlaValue" }.joined(separator: ", ")
@@ -110,7 +110,9 @@ extension SwiftBackend {
             public static func _visitOwnerInputs(_ _model: Model, pools _: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
                 \(entries.joined(separator: "\n"))
             }
-            public static func _apply(_ _action: Action, on _model: inout Model, admitted _admitted: Swift.Bool) -> Swift.Bool {
+            public static func _apply(_ _action: Action, on _model: inout Model, admitted _admitted: Swift.Bool,
+                                      choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                -> Swift.Bool {
                 \(dispatch)
             }
             public static func _inputCall(_ action: Action) -> (SwiftTLA.FormalActionCall, [Swift.String])? {

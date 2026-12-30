@@ -175,13 +175,15 @@ extension Gate.Result.Binding {
         return """
             @_documentation(visibility: internal)
             public protocol \(role)Operations: SwiftTLA._OwnedSystemLoading {
-                static func _apply(_ action: Action, on model: inout Model, admitted: Swift.Bool) -> Swift.Bool
+                static func _apply(_ action: Action, on model: inout Model, admitted: Swift.Bool,
+                                   choices: SwiftTLA.ChoiceScript?, assertions: SwiftTLA._AuthoredAssertions?) -> Swift.Bool
                 static func _turns<E: Swift.Error>(_ model: Model, _ visit: (SwiftTLA._OwnedTurn) throws(E) -> Void) throws(E)
                 static func _turnIsCurrent(_ turn: SwiftTLA._OwnedTurn, on model: Model) -> Swift.Bool
                 static func _ownedAction(_ turn: SwiftTLA._OwnedTurn) -> Action?
                 static func _turnName(_ turn: SwiftTLA._OwnedTurn) -> Swift.String
                 static func _finished(_ model: Model) -> Swift.Bool
-                static func _take(_ turn: SwiftTLA._OwnedTurn, on model: inout Model, includeStutters: Swift.Bool) throws -> Swift.Bool
+                static func _take(_ turn: SwiftTLA._OwnedTurn, on model: inout Model, includeStutters: Swift.Bool,
+                                  choices: SwiftTLA.ChoiceScript?, assertions: SwiftTLA._AuthoredAssertions?) throws -> Swift.Bool
             }
             \(storage)
             @_documentation(visibility: internal)

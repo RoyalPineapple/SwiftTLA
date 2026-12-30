@@ -341,15 +341,27 @@ extension ModelExpansion {
     }
 
     private static func bindingMethod(_ method: FunctionDeclSyntax, visibility: String) -> DeclSyntax {
-        let arguments = method.signature.parameterClause.parameters.map { parameter in
+        var signature = method.signature.trimmed
+        let original = signature.parameterClause.parameters
+        let inputs: [(String, TypeSyntax)] = [
+            ("_swiftTLAChoices", "SwiftTLA.ChoiceScript?"),
+            ("_swiftTLAAssertions", "SwiftTLA._AuthoredAssertions?")
+        ]
+        let parameters = Array(original) + inputs.map { label, type in
+            FunctionParameterSyntax(firstName: .identifier(label), colon: .colonToken(trailingTrivia: .space), type: type)
+        }
+        signature.parameterClause.parameters = FunctionParameterListSyntax(parameters.enumerated().map { index, parameter in
+            parameter.with(\.trailingComma, index + 1 == parameters.count ? nil : .commaToken(trailingTrivia: .space))
+        })
+        let arguments = original.map { parameter in
             let label = parameter.firstName.text == "_" ? "" : parameter.firstName.text + ": "
             return label + (parameter.secondName ?? parameter.firstName).text
-        }.joined(separator: ", ")
+        } + inputs.map { "\($0.0): \($0.0)" }
         let attempt = method.signature.effectSpecifiers?.throwsClause == nil ? "" : "try "
         let name = Gate.Record.stepAccess(method.name.sourceIdentifierName)
         return """
-            \(raw: visibility)mutating func \(raw: name)\(method.signature.trimmed) {
-                \(raw: attempt)self.\(method.name.trimmed)(\(raw: arguments))
+            \(raw: visibility)mutating func \(raw: name)\(signature) {
+                \(raw: attempt)self.\(method.name.trimmed)(\(raw: arguments.joined(separator: ", ")))
             }
             """
     }
@@ -1177,8 +1189,10 @@ extension ModelExpansion {
             """,
             """
             public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag),
-                                       services _services: SwiftTLA.ServiceCalls?) throws -> \(flag) {
-                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                                       services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> \(flag) {
+                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                                   services: _services, choices: _choices, assertions: _assertions)
             }
             """,
             projection,
