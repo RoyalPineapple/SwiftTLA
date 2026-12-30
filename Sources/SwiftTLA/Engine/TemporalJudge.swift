@@ -1333,11 +1333,11 @@ struct TemporalJudge {
 
     fileprivate static func _visitActionCandidates(model _model: TemporalJudge, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
-            for ___binder_4_1_35_0_4_0_1_0_s0_0 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_35_0_4_0_1_1_s0_1 in ([] as [[TemporalClause]]) {
+            for ___binder_4_1_38_0_4_0_1_0_s0_0 in ([] as [TemporalGraph]) {
+                for ___binder_4_1_38_0_4_0_1_1_s0_1 in ([] as [[TemporalClause]]) {
                     for _safetyPrefixes_2 in TemporalJudge._domain_judge_2 {
                         for _fairnessAvailable_3 in TemporalJudge._domain_judge_3 {
-                            try visit(.judge(input: ___binder_4_1_35_0_4_0_1_0_s0_0, formula: ___binder_4_1_35_0_4_0_1_1_s0_1, safetyPrefixes: _safetyPrefixes_2, fairnessAvailable: _fairnessAvailable_3))
+                            try visit(.judge(input: ___binder_4_1_38_0_4_0_1_0_s0_0, formula: ___binder_4_1_38_0_4_0_1_1_s0_1, safetyPrefixes: _safetyPrefixes_2, fairnessAvailable: _fairnessAvailable_3))
                         }
                     }
                 }
@@ -1345,14 +1345,14 @@ struct TemporalJudge {
         }
 
         do {
-            for _prefix_14 in ([] as [Trace]) {
-                try visit(.collected(prefix: _prefix_14))
+            for _prefix_4 in ([] as [Trace]) {
+                try visit(.collected(prefix: _prefix_4))
             }
         }
 
         do {
-            for ___binder_4_1_44_0_4_0_1_0_s0_22 in ([] as [TemporalNode]) {
-                try visit(.evaluated(node: ___binder_4_1_44_0_4_0_1_0_s0_22))
+            for ___binder_4_1_47_0_4_0_1_0_s0_5 in ([] as [TemporalNode]) {
+                try visit(.evaluated(node: ___binder_4_1_47_0_4_0_1_0_s0_5))
             }
         }
 
@@ -1360,12 +1360,12 @@ struct TemporalJudge {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .judge(input: let ___binder_4_1_35_0_4_0_1_0_s0_0, formula: let ___binder_4_1_35_0_4_0_1_1_s0_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
-            return FormalActionCall(name: "judge", arguments: [try TemporalJudge._nativeFormalValue64(___binder_4_1_35_0_4_0_1_0_s0_0), try TemporalJudge._nativeFormalValue67(___binder_4_1_35_0_4_0_1_1_s0_1), SwiftTLA.TLAValue.bool(_safetyPrefixes_2), SwiftTLA.TLAValue.bool(_fairnessAvailable_3)])
-        case .collected(prefix: let _prefix_14):
-            return FormalActionCall(name: "collected", arguments: [try TemporalJudge._nativeFormalValue68(_prefix_14)])
-        case .evaluated(node: let ___binder_4_1_44_0_4_0_1_0_s0_22):
-            return FormalActionCall(name: "evaluated", arguments: [try TemporalJudge._nativeFormalValue69(___binder_4_1_44_0_4_0_1_0_s0_22)])
+        case .judge(input: let ___binder_4_1_38_0_4_0_1_0_s0_0, formula: let ___binder_4_1_38_0_4_0_1_1_s0_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
+            return FormalActionCall(name: "judge", arguments: [try TemporalJudge._nativeFormalValue64(___binder_4_1_38_0_4_0_1_0_s0_0), try TemporalJudge._nativeFormalValue67(___binder_4_1_38_0_4_0_1_1_s0_1), SwiftTLA.TLAValue.bool(_safetyPrefixes_2), SwiftTLA.TLAValue.bool(_fairnessAvailable_3)])
+        case .collected(prefix: let _prefix_4):
+            return FormalActionCall(name: "collected", arguments: [try TemporalJudge._nativeFormalValue68(_prefix_4)])
+        case .evaluated(node: let ___binder_4_1_47_0_4_0_1_0_s0_5):
+            return FormalActionCall(name: "evaluated", arguments: [try TemporalJudge._nativeFormalValue69(___binder_4_1_47_0_4_0_1_0_s0_5)])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -1374,11 +1374,11 @@ struct TemporalJudge {
     fileprivate static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .judge:
-            ["__binder_4_1_35_0_4_0_1_0_s0", "__binder_4_1_35_0_4_0_1_1_s0", "safetyPrefixes", "fairnessAvailable"]
+            ["__binder_4_1_38_0_4_0_1_0_s0", "__binder_4_1_38_0_4_0_1_1_s0", "safetyPrefixes", "fairnessAvailable"]
         case .collected:
             ["prefix"]
         case .evaluated:
-            ["__binder_4_1_44_0_4_0_1_0_s0"]
+            ["__binder_4_1_47_0_4_0_1_0_s0"]
         case .advance:
             []
         }
@@ -3175,7 +3175,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("fb830ee4a50cba8affcc8957774446564d2c6d9c5ece18cc0c66db66c9f3b35b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("c7238802f9c5dc2ab06421e99840b3a546c43385738c7781251bba2a75fb9116", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

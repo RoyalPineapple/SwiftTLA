@@ -369,16 +369,16 @@ struct ClaimReview {
                 return false
             }
             return true
-        case .observedGoal(found: let _found_10):
+        case .observedGoal(found: let _found_9):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoal_0(contains: _found_10) else {
+            guard _model._swiftTLADomain_observedGoal_0(contains: _found_9) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(violation: let _violation_13):
+        case .safety(violation: let _violation_11):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _violation_13) else {
+            guard _model._swiftTLADomain_safety_0(contains: _violation_11) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return false
             }
@@ -402,14 +402,14 @@ struct ClaimReview {
         }
 
         do {
-            for _found_10 in _model._swiftTLADomain_observedGoal_0() {
-                try visit(.observedGoal(found: _found_10))
+            for _found_9 in _model._swiftTLADomain_observedGoal_0() {
+                try visit(.observedGoal(found: _found_9))
             }
         }
 
         do {
-            for _violation_13 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(violation: _violation_13))
+            for _violation_11 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(violation: _violation_11))
             }
         }
 
@@ -423,10 +423,10 @@ struct ClaimReview {
         switch action {
         case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
             return FormalActionCall(name: "begin", arguments: [SwiftTLA.TLAValue.bool(_excluded_1), SwiftTLA.TLAValue.bool(_redirected_3), SwiftTLA.TLAValue.bool(_violations_5), SwiftTLA.TLAValue.bool(_goals_7)])
-        case .observedGoal(found: let _found_10):
-            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_10)])
-        case .safety(violation: let _violation_13):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_13)])
+        case .observedGoal(found: let _found_9):
+            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_9)])
+        case .safety(violation: let _violation_11):
+            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_11)])
         case .probed:
             return FormalActionCall(name: "probed", arguments: [])
         }
@@ -1115,7 +1115,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("394c26334e0ded80ce969e18b04abea1c265642d33c712c769f97e518b092849", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("9b5fd3ac35192f13127aae8d038a16f1e0796f4c039424d44b74b9446a4ba53d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

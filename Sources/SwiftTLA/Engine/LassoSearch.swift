@@ -948,23 +948,23 @@ struct LassoSearch {
     fileprivate static func _visitActionCandidates(model _model: LassoSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for _input_0 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
-                    for ___binder_4_1_29_0_4_0_1_2_s0_2 in ([] as [LassoRegion]) {
-                        try visit(.find(input: _input_0, groups: ___binder_4_1_29_0_4_0_1_1_s0_1, region: ___binder_4_1_29_0_4_0_1_2_s0_2))
+                for ___binder_4_1_31_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
+                    for ___binder_4_1_31_0_4_0_1_2_s0_2 in ([] as [LassoRegion]) {
+                        try visit(.find(input: _input_0, groups: ___binder_4_1_31_0_4_0_1_1_s0_1, region: ___binder_4_1_31_0_4_0_1_2_s0_2))
                     }
                 }
             }
         }
 
         do {
-            for _input_4 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_30_0_4_0_1_1_s0_5 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
-                    for ___binder_4_1_30_0_4_0_1_2_s0_6 in ([] as [LassoRegion]) {
-                        for _queue_7 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                            for _ends_8 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                                for _parent_9 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                                    for _via_10 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                                        try visit(.reuse(input: _input_4, groups: ___binder_4_1_30_0_4_0_1_1_s0_5, region: ___binder_4_1_30_0_4_0_1_2_s0_6, queue: _queue_7, ends: _ends_8, parent: _parent_9, via: _via_10))
+            for _input_3 in ([] as [TemporalGraph]) {
+                for ___binder_4_1_32_0_4_0_1_1_s0_4 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
+                    for ___binder_4_1_32_0_4_0_1_2_s0_5 in ([] as [LassoRegion]) {
+                        for _queue_6 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                            for _ends_7 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                for _parent_8 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                    for _via_9 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                        try visit(.reuse(input: _input_3, groups: ___binder_4_1_32_0_4_0_1_1_s0_4, region: ___binder_4_1_32_0_4_0_1_2_s0_5, queue: _queue_6, ends: _ends_7, parent: _parent_8, via: _via_9))
                                     }
                                 }
                             }
@@ -978,10 +978,10 @@ struct LassoSearch {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .find(input: let _input_0, groups: let ___binder_4_1_29_0_4_0_1_1_s0_1, region: let ___binder_4_1_29_0_4_0_1_2_s0_2):
-            return FormalActionCall(name: "find", arguments: [try LassoSearch._nativeFormalValue29(_input_0), try LassoSearch._nativeFormalValue31(___binder_4_1_29_0_4_0_1_1_s0_1), try LassoSearch._nativeFormalValue32(___binder_4_1_29_0_4_0_1_2_s0_2)])
-        case .reuse(input: let _input_4, groups: let ___binder_4_1_30_0_4_0_1_1_s0_5, region: let ___binder_4_1_30_0_4_0_1_2_s0_6, queue: let _queue_7, ends: let _ends_8, parent: let _parent_9, via: let _via_10):
-            return FormalActionCall(name: "reuse", arguments: [try LassoSearch._nativeFormalValue29(_input_4), try LassoSearch._nativeFormalValue31(___binder_4_1_30_0_4_0_1_1_s0_5), try LassoSearch._nativeFormalValue32(___binder_4_1_30_0_4_0_1_2_s0_6), try LassoSearch._nativeFormalValue25(_queue_7), try LassoSearch._nativeFormalValue25(_ends_8), try LassoSearch._nativeFormalValue25(_parent_9), try LassoSearch._nativeFormalValue25(_via_10)])
+        case .find(input: let _input_0, groups: let ___binder_4_1_31_0_4_0_1_1_s0_1, region: let ___binder_4_1_31_0_4_0_1_2_s0_2):
+            return FormalActionCall(name: "find", arguments: [try LassoSearch._nativeFormalValue29(_input_0), try LassoSearch._nativeFormalValue31(___binder_4_1_31_0_4_0_1_1_s0_1), try LassoSearch._nativeFormalValue32(___binder_4_1_31_0_4_0_1_2_s0_2)])
+        case .reuse(input: let _input_3, groups: let ___binder_4_1_32_0_4_0_1_1_s0_4, region: let ___binder_4_1_32_0_4_0_1_2_s0_5, queue: let _queue_6, ends: let _ends_7, parent: let _parent_8, via: let _via_9):
+            return FormalActionCall(name: "reuse", arguments: [try LassoSearch._nativeFormalValue29(_input_3), try LassoSearch._nativeFormalValue31(___binder_4_1_32_0_4_0_1_1_s0_4), try LassoSearch._nativeFormalValue32(___binder_4_1_32_0_4_0_1_2_s0_5), try LassoSearch._nativeFormalValue25(_queue_6), try LassoSearch._nativeFormalValue25(_ends_7), try LassoSearch._nativeFormalValue25(_parent_8), try LassoSearch._nativeFormalValue25(_via_9)])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -990,9 +990,9 @@ struct LassoSearch {
     fileprivate static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .find:
-            ["input", "__binder_4_1_29_0_4_0_1_1_s0", "__binder_4_1_29_0_4_0_1_2_s0"]
+            ["input", "__binder_4_1_31_0_4_0_1_1_s0", "__binder_4_1_31_0_4_0_1_2_s0"]
         case .reuse:
-            ["input", "__binder_4_1_30_0_4_0_1_1_s0", "__binder_4_1_30_0_4_0_1_2_s0", "queue", "ends", "parent", "via"]
+            ["input", "__binder_4_1_32_0_4_0_1_1_s0", "__binder_4_1_32_0_4_0_1_2_s0", "queue", "ends", "parent", "via"]
         case .advance:
             []
         }
@@ -2369,7 +2369,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("ff30ff6b5c5b3ee0b14b3816d94b23809d64f7c81047ebcab839da2173348760", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("d20f69608b5dd4e2efc00ee9844baae435373820aad9f014c932a856399305b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

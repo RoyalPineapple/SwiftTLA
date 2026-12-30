@@ -621,20 +621,20 @@ package struct LiveExecution {
                 return false
             }
             return true
-        case .prepare(count: let _count_7, previous: let _previous_9):
+        case .prepare(count: let _count_4, previous: let _previous_6):
             let _model = try _load()
-            guard _model._swiftTLADomain_prepare_0(contains: _count_7) else {
+            guard _model._swiftTLADomain_prepare_0(contains: _count_4) else {
                 SwiftTLA._noteRefusal("count is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_prepare_1(contains: _previous_9) else {
+            guard _model._swiftTLADomain_prepare_1(contains: _previous_6) else {
                 SwiftTLA._noteRefusal("previous is not one of its @In values")
                 return false
             }
             return true
-        case .commit(position: let _position_11):
+        case .commit(position: let _position_8):
             let _model = try _load()
-            guard _model._swiftTLADomain_commit_0(contains: _position_11) else {
+            guard _model._swiftTLADomain_commit_0(contains: _position_8) else {
                 SwiftTLA._noteRefusal("position is not one of its @In values")
                 return false
             }
@@ -652,16 +652,16 @@ package struct LiveExecution {
         }
 
         do {
-            for _count_7 in _model._swiftTLADomain_prepare_0() {
-                for _previous_9 in _model._swiftTLADomain_prepare_1() {
-                    try visit(.prepare(count: _count_7, previous: _previous_9))
+            for _count_4 in _model._swiftTLADomain_prepare_0() {
+                for _previous_6 in _model._swiftTLADomain_prepare_1() {
+                    try visit(.prepare(count: _count_4, previous: _previous_6))
                 }
             }
         }
 
         do {
-            for _position_11 in _model._swiftTLADomain_commit_0() {
-                try visit(.commit(position: _position_11))
+            for _position_8 in _model._swiftTLADomain_commit_0() {
+                try visit(.commit(position: _position_8))
             }
         }
 
@@ -679,10 +679,10 @@ package struct LiveExecution {
         switch action {
         case .begin(inDomain: let _inDomain_2):
             return FormalActionCall(name: "begin", arguments: [SwiftTLA.TLAValue.bool(_inDomain_2)])
-        case .prepare(count: let _count_7, previous: let _previous_9):
-            return FormalActionCall(name: "prepare", arguments: [SwiftTLA._nativeFormalInt(_count_7), try LiveExecution._nativeFormalValue6(_previous_9)])
-        case .commit(position: let _position_11):
-            return FormalActionCall(name: "commit", arguments: [SwiftTLA._nativeFormalInt(_position_11)])
+        case .prepare(count: let _count_4, previous: let _previous_6):
+            return FormalActionCall(name: "prepare", arguments: [SwiftTLA._nativeFormalInt(_count_4), try LiveExecution._nativeFormalValue6(_previous_6)])
+        case .commit(position: let _position_8):
+            return FormalActionCall(name: "commit", arguments: [SwiftTLA._nativeFormalInt(_position_8)])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .fail:
@@ -1469,7 +1469,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("4b0cafe7a7b0528d3739d7dfa31620f6e1a438f464564037097db8b70fd8cba8", _build, [Scheduler.self])
+        return ("37c49ed440cb47dfdd598497d9c27ba3591c4a8f5292a73538f8cf2a676b254f", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

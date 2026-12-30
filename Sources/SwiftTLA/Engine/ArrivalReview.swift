@@ -752,52 +752,52 @@ struct ArrivalReview {
     public static func _admits(_ _input: Action,
                                 on _load: @autoclosure () throws -> ArrivalReview) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .arrive(frozen: let _frozen_14, permitted: let _permitted_16):
+        case .arrive(frozen: let _frozen_4, permitted: let _permitted_6):
             let _model = try _load()
-            guard _model._swiftTLADomain_arrive_0(contains: _frozen_14) else {
+            guard _model._swiftTLADomain_arrive_0(contains: _frozen_4) else {
                 SwiftTLA._noteRefusal("frozen is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_arrive_1(contains: _permitted_16) else {
+            guard _model._swiftTLADomain_arrive_1(contains: _permitted_6) else {
                 SwiftTLA._noteRefusal("permitted is not one of its @In values")
                 return false
             }
             return true
-        case .constraint(holds: let _holds_19):
+        case .constraint(holds: let _holds_8):
             let _model = try _load()
-            guard _model._swiftTLADomain_constraint_0(contains: _holds_19) else {
+            guard _model._swiftTLADomain_constraint_0(contains: _holds_8) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return false
             }
             return true
-        case .identity(state: let _state_21, moved: let _moved_23):
+        case .identity(state: let _state_9, moved: let _moved_11):
             let _model = try _load()
-            guard _model._swiftTLADomain_identity_0(contains: _state_21) else {
+            guard _model._swiftTLADomain_identity_0(contains: _state_9) else {
                 SwiftTLA._noteRefusal("state is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_identity_1(contains: _moved_23) else {
+            guard _model._swiftTLADomain_identity_1(contains: _moved_11) else {
                 SwiftTLA._noteRefusal("moved is not one of its @In values")
                 return false
             }
             return true
-        case .reviewMove(state: let _state_25):
+        case .reviewMove(state: let _state_12):
             let _model = try _load()
-            guard _model._swiftTLADomain_reviewMove_0(contains: _state_25) else {
+            guard _model._swiftTLADomain_reviewMove_0(contains: _state_12) else {
                 SwiftTLA._noteRefusal("state is not one of its @In values")
                 return false
             }
             return true
-        case .observedGoal(found: let _found_32):
+        case .observedGoal(found: let _found_14):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoal_0(contains: _found_32) else {
+            guard _model._swiftTLADomain_observedGoal_0(contains: _found_14) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(violation: let _violation_35):
+        case .safety(violation: let _violation_16):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _violation_35) else {
+            guard _model._swiftTLADomain_safety_0(contains: _violation_16) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return false
             }
@@ -813,30 +813,30 @@ struct ArrivalReview {
         }
 
         do {
-            for _frozen_14 in _model._swiftTLADomain_arrive_0() {
-                for _permitted_16 in _model._swiftTLADomain_arrive_1() {
-                    try visit(.arrive(frozen: _frozen_14, permitted: _permitted_16))
+            for _frozen_4 in _model._swiftTLADomain_arrive_0() {
+                for _permitted_6 in _model._swiftTLADomain_arrive_1() {
+                    try visit(.arrive(frozen: _frozen_4, permitted: _permitted_6))
                 }
             }
         }
 
         do {
-            for _holds_19 in _model._swiftTLADomain_constraint_0() {
-                try visit(.constraint(holds: _holds_19))
+            for _holds_8 in _model._swiftTLADomain_constraint_0() {
+                try visit(.constraint(holds: _holds_8))
             }
         }
 
         do {
-            for _state_21 in _model._swiftTLADomain_identity_0() {
-                for _moved_23 in _model._swiftTLADomain_identity_1() {
-                    try visit(.identity(state: _state_21, moved: _moved_23))
+            for _state_9 in _model._swiftTLADomain_identity_0() {
+                for _moved_11 in _model._swiftTLADomain_identity_1() {
+                    try visit(.identity(state: _state_9, moved: _moved_11))
                 }
             }
         }
 
         do {
-            for _state_25 in _model._swiftTLADomain_reviewMove_0() {
-                try visit(.reviewMove(state: _state_25))
+            for _state_12 in _model._swiftTLADomain_reviewMove_0() {
+                try visit(.reviewMove(state: _state_12))
             }
         }
 
@@ -845,14 +845,14 @@ struct ArrivalReview {
         }
 
         do {
-            for _found_32 in _model._swiftTLADomain_observedGoal_0() {
-                try visit(.observedGoal(found: _found_32))
+            for _found_14 in _model._swiftTLADomain_observedGoal_0() {
+                try visit(.observedGoal(found: _found_14))
             }
         }
 
         do {
-            for _violation_35 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(violation: _violation_35))
+            for _violation_16 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(violation: _violation_16))
             }
         }
 
@@ -862,20 +862,20 @@ struct ArrivalReview {
         switch action {
         case .beginInitial:
             return FormalActionCall(name: "beginInitial", arguments: [])
-        case .arrive(frozen: let _frozen_14, permitted: let _permitted_16):
-            return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_14), SwiftTLA.TLAValue.bool(_permitted_16)])
-        case .constraint(holds: let _holds_19):
-            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_19)])
-        case .identity(state: let _state_21, moved: let _moved_23):
-            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_21), SwiftTLA.TLAValue.bool(_moved_23)])
-        case .reviewMove(state: let _state_25):
-            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_state_25)])
+        case .arrive(frozen: let _frozen_4, permitted: let _permitted_6):
+            return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_4), SwiftTLA.TLAValue.bool(_permitted_6)])
+        case .constraint(holds: let _holds_8):
+            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_8)])
+        case .identity(state: let _state_9, moved: let _moved_11):
+            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_9), SwiftTLA.TLAValue.bool(_moved_11)])
+        case .reviewMove(state: let _state_12):
+            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_state_12)])
         case .probed:
             return FormalActionCall(name: "probed", arguments: [])
-        case .observedGoal(found: let _found_32):
-            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_32)])
-        case .safety(violation: let _violation_35):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_35)])
+        case .observedGoal(found: let _found_14):
+            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_14)])
+        case .safety(violation: let _violation_16):
+            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_16)])
         }
     }
 
@@ -982,28 +982,9 @@ struct ArrivalReview {
         case location7 = 7
     }
 
-    enum NativeUnion0: Hashable, Sendable {
-        case alternative1(Record_checkConstraint)
-        case alternative2(Record_invariants)
-    }
-
-    struct Record_checkConstraint: Hashable, Sendable {
-        let `checkConstraint`: Tuple0
-        init(`checkConstraint` _field0: Tuple0) {
-            self.`checkConstraint` = _field0
-        }
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
-        }
-    }
-
-    struct Record_invariants: Hashable, Sendable {
-        let `invariants`: Tuple0
-        init(`invariants` _field0: Tuple0) {
-            self.`invariants` = _field0
         }
     }
 
@@ -1780,7 +1761,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("b5105a5620019817e71a4ab5e2586dbb607daf01893dd9e2f7b972218f077fa8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("59f5039d6b8735148420fc6beccc401b5de2b2c87e5b88367aecdb6fbac59cf0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

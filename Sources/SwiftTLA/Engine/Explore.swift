@@ -1183,74 +1183,74 @@ struct Explore {
     public static func _admits(_ _input: Action,
                                 on _load: @autoclosure () throws -> Explore) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .arrive(changed: let _changed_13, containsGoal: let _containsGoal_15, permitted: let _permitted_17):
+        case .arrive(changed: let _changed_10, containsGoal: let _containsGoal_12, permitted: let _permitted_14):
             let _model = try _load()
-            guard _model._swiftTLADomain_arrive_0(contains: _changed_13) else {
+            guard _model._swiftTLADomain_arrive_0(contains: _changed_10) else {
                 SwiftTLA._noteRefusal("changed is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_15) else {
+            guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_12) else {
                 SwiftTLA._noteRefusal("containsGoal is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_arrive_2(contains: _permitted_17) else {
+            guard _model._swiftTLADomain_arrive_2(contains: _permitted_14) else {
                 SwiftTLA._noteRefusal("permitted is not one of its @In values")
                 return false
             }
             return true
-        case .constraint(holds: let _holds_20):
+        case .constraint(holds: let _holds_16):
             let _model = try _load()
-            guard _model._swiftTLADomain_constraint_0(contains: _holds_20) else {
+            guard _model._swiftTLADomain_constraint_0(contains: _holds_16) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return false
             }
             return true
-        case .identity(seen: let _seen_22, moved: let ___binder_4_1_32_0_4_0_1_1_s0_24):
+        case .identity(seen: let _seen_17, moved: let ___binder_4_1_35_0_4_0_1_1_s0_19):
             let _model = try _load()
-            guard _model._swiftTLADomain_identity_0(contains: _seen_22) else {
+            guard _model._swiftTLADomain_identity_0(contains: _seen_17) else {
                 SwiftTLA._noteRefusal("seen is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_identity_1(contains: ___binder_4_1_32_0_4_0_1_1_s0_24) else {
-                SwiftTLA._noteRefusal("__binder_4_1_32_0_4_0_1_1_s0 is not one of its @In values")
+            guard _model._swiftTLADomain_identity_1(contains: ___binder_4_1_35_0_4_0_1_1_s0_19) else {
+                SwiftTLA._noteRefusal("__binder_4_1_35_0_4_0_1_1_s0 is not one of its @In values")
                 return false
             }
             return true
-        case .reviewMove(seen: let _seen_26):
+        case .reviewMove(seen: let _seen_20):
             let _model = try _load()
-            guard _model._swiftTLADomain_reviewMove_0(contains: _seen_26) else {
+            guard _model._swiftTLADomain_reviewMove_0(contains: _seen_20) else {
                 SwiftTLA._noteRefusal("seen is not one of its @In values")
                 return false
             }
             return true
-        case .observedGoals(found: let _found_30):
+        case .observedGoals(found: let _found_22):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoals_0(contains: _found_30) else {
+            guard _model._swiftTLADomain_observedGoals_0(contains: _found_22) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(broken: let _broken_33):
+        case .safety(broken: let _broken_24):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _broken_33) else {
+            guard _model._swiftTLADomain_safety_0(contains: _broken_24) else {
                 SwiftTLA._noteRefusal("broken is not one of its @In values")
                 return false
             }
             return true
-        case .checkedStop(stopped: let _stopped_36):
+        case .checkedStop(stopped: let _stopped_26):
             let _model = try _load()
-            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_36) else {
+            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_26) else {
                 SwiftTLA._noteRefusal("stopped is not one of its @In values")
                 return false
             }
             return true
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_41, stoppedWithout: let _stoppedWithout_43):
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_28, stoppedWithout: let _stoppedWithout_30):
             let _model = try _load()
-            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_41) else {
+            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_28) else {
                 SwiftTLA._noteRefusal("stoppedWithMoves is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_43) else {
+            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_30) else {
                 SwiftTLA._noteRefusal("stoppedWithout is not one of its @In values")
                 return false
             }
@@ -1266,32 +1266,32 @@ struct Explore {
         }
 
         do {
-            for _changed_13 in _model._swiftTLADomain_arrive_0() {
-                for _containsGoal_15 in _model._swiftTLADomain_arrive_1() {
-                    for _permitted_17 in _model._swiftTLADomain_arrive_2() {
-                        try visit(.arrive(changed: _changed_13, containsGoal: _containsGoal_15, permitted: _permitted_17))
+            for _changed_10 in _model._swiftTLADomain_arrive_0() {
+                for _containsGoal_12 in _model._swiftTLADomain_arrive_1() {
+                    for _permitted_14 in _model._swiftTLADomain_arrive_2() {
+                        try visit(.arrive(changed: _changed_10, containsGoal: _containsGoal_12, permitted: _permitted_14))
                     }
                 }
             }
         }
 
         do {
-            for _holds_20 in _model._swiftTLADomain_constraint_0() {
-                try visit(.constraint(holds: _holds_20))
+            for _holds_16 in _model._swiftTLADomain_constraint_0() {
+                try visit(.constraint(holds: _holds_16))
             }
         }
 
         do {
-            for _seen_22 in _model._swiftTLADomain_identity_0() {
-                for ___binder_4_1_32_0_4_0_1_1_s0_24 in _model._swiftTLADomain_identity_1() {
-                    try visit(.identity(seen: _seen_22, moved: ___binder_4_1_32_0_4_0_1_1_s0_24))
+            for _seen_17 in _model._swiftTLADomain_identity_0() {
+                for ___binder_4_1_35_0_4_0_1_1_s0_19 in _model._swiftTLADomain_identity_1() {
+                    try visit(.identity(seen: _seen_17, moved: ___binder_4_1_35_0_4_0_1_1_s0_19))
                 }
             }
         }
 
         do {
-            for _seen_26 in _model._swiftTLADomain_reviewMove_0() {
-                try visit(.reviewMove(seen: _seen_26))
+            for _seen_20 in _model._swiftTLADomain_reviewMove_0() {
+                try visit(.reviewMove(seen: _seen_20))
             }
         }
 
@@ -1300,20 +1300,20 @@ struct Explore {
         }
 
         do {
-            for _found_30 in _model._swiftTLADomain_observedGoals_0() {
-                try visit(.observedGoals(found: _found_30))
+            for _found_22 in _model._swiftTLADomain_observedGoals_0() {
+                try visit(.observedGoals(found: _found_22))
             }
         }
 
         do {
-            for _broken_33 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(broken: _broken_33))
+            for _broken_24 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(broken: _broken_24))
             }
         }
 
         do {
-            for _stopped_36 in _model._swiftTLADomain_checkedStop_0() {
-                try visit(.checkedStop(stopped: _stopped_36))
+            for _stopped_26 in _model._swiftTLADomain_checkedStop_0() {
+                try visit(.checkedStop(stopped: _stopped_26))
             }
         }
 
@@ -1326,9 +1326,9 @@ struct Explore {
         }
 
         do {
-            for _stoppedWithMoves_41 in _model._swiftTLADomain_expanded_0() {
-                for _stoppedWithout_43 in _model._swiftTLADomain_expanded_1() {
-                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_41, stoppedWithout: _stoppedWithout_43))
+            for _stoppedWithMoves_28 in _model._swiftTLADomain_expanded_0() {
+                for _stoppedWithout_30 in _model._swiftTLADomain_expanded_1() {
+                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_28, stoppedWithout: _stoppedWithout_30))
                 }
             }
         }
@@ -1339,28 +1339,28 @@ struct Explore {
         switch action {
         case .start:
             return FormalActionCall(name: "start", arguments: [])
-        case .arrive(changed: let _changed_13, containsGoal: let _containsGoal_15, permitted: let _permitted_17):
-            return FormalActionCall(name: "arrive", arguments: [try Explore._nativeFormalValue12(_changed_13), try Explore._nativeFormalValue12(_containsGoal_15), SwiftTLA.TLAValue.bool(_permitted_17)])
-        case .constraint(holds: let _holds_20):
-            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_20)])
-        case .identity(seen: let _seen_22, moved: let ___binder_4_1_32_0_4_0_1_1_s0_24):
-            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_22), SwiftTLA.TLAValue.bool(___binder_4_1_32_0_4_0_1_1_s0_24)])
-        case .reviewMove(seen: let _seen_26):
-            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_seen_26)])
+        case .arrive(changed: let _changed_10, containsGoal: let _containsGoal_12, permitted: let _permitted_14):
+            return FormalActionCall(name: "arrive", arguments: [try Explore._nativeFormalValue12(_changed_10), try Explore._nativeFormalValue12(_containsGoal_12), SwiftTLA.TLAValue.bool(_permitted_14)])
+        case .constraint(holds: let _holds_16):
+            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_16)])
+        case .identity(seen: let _seen_17, moved: let ___binder_4_1_35_0_4_0_1_1_s0_19):
+            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_17), SwiftTLA.TLAValue.bool(___binder_4_1_35_0_4_0_1_1_s0_19)])
+        case .reviewMove(seen: let _seen_20):
+            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_seen_20)])
         case .probed:
             return FormalActionCall(name: "probed", arguments: [])
-        case .observedGoals(found: let _found_30):
-            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue13(_found_30)])
-        case .safety(broken: let _broken_33):
-            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue14(_broken_33)])
-        case .checkedStop(stopped: let _stopped_36):
-            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_36)])
+        case .observedGoals(found: let _found_22):
+            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue13(_found_22)])
+        case .safety(broken: let _broken_24):
+            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue14(_broken_24)])
+        case .checkedStop(stopped: let _stopped_26):
+            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_26)])
         case .evaluationFailed:
             return FormalActionCall(name: "evaluationFailed", arguments: [])
         case .initialsDone:
             return FormalActionCall(name: "initialsDone", arguments: [])
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_41, stoppedWithout: let _stoppedWithout_43):
-            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_41), SwiftTLA.TLAValue.bool(_stoppedWithout_43)])
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_28, stoppedWithout: let _stoppedWithout_30):
+            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_28), SwiftTLA.TLAValue.bool(_stoppedWithout_30)])
         }
     }
 
@@ -1373,7 +1373,7 @@ struct Explore {
         case .constraint:
             ["holds"]
         case .identity:
-            ["seen", "__binder_4_1_32_0_4_0_1_1_s0"]
+            ["seen", "__binder_4_1_35_0_4_0_1_1_s0"]
         case .reviewMove:
             ["seen"]
         case .probed:
@@ -1492,13 +1492,6 @@ struct Explore {
         case location9 = 9
         case location10 = 10
         case location11 = 11
-    }
-
-    struct Record_initialStates: Hashable, Sendable {
-        let `initialStates`: Tuple0
-        init(`initialStates` _field0: Tuple0) {
-            self.`initialStates` = _field0
-        }
     }
 
     struct Tuple0: Hashable, Sendable {
@@ -2488,7 +2481,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("55feccf25a34822fb7b741a149c063af0b24bff91797a85515c6593d764c242a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("027c4358efaf99237ef46be700df50601c08eb96957031065f25e7caccb3b875", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

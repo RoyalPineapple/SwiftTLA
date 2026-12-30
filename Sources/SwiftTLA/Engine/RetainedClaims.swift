@@ -426,14 +426,14 @@ struct RetainedClaims {
                 return false
             }
             return true
-        case .answerCondition(holds: let _holds_10):
-            guard RetainedClaims._domain_answerCondition_0.contains(_holds_10) else {
+        case .answerCondition(holds: let _holds_9):
+            guard RetainedClaims._domain_answerCondition_0.contains(_holds_9) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return false
             }
             return true
-        case .answerBehavior(exists: let _exists_12):
-            guard RetainedClaims._domain_answerBehavior_0.contains(_exists_12) else {
+        case .answerBehavior(exists: let _exists_10):
+            guard RetainedClaims._domain_answerBehavior_0.contains(_exists_10) else {
                 SwiftTLA._noteRefusal("exists is not one of its @In values")
                 return false
             }
@@ -451,14 +451,14 @@ struct RetainedClaims {
         }
 
         do {
-            for _holds_10 in RetainedClaims._domain_answerCondition_0 {
-                try visit(.answerCondition(holds: _holds_10))
+            for _holds_9 in RetainedClaims._domain_answerCondition_0 {
+                try visit(.answerCondition(holds: _holds_9))
             }
         }
 
         do {
-            for _exists_12 in RetainedClaims._domain_answerBehavior_0 {
-                try visit(.answerBehavior(exists: _exists_12))
+            for _exists_10 in RetainedClaims._domain_answerBehavior_0 {
+                try visit(.answerBehavior(exists: _exists_10))
             }
         }
 
@@ -468,10 +468,10 @@ struct RetainedClaims {
         switch action {
         case .answerTransition(allowed: let _allowed_8):
             return FormalActionCall(name: "answerTransition", arguments: [SwiftTLA.TLAValue.bool(_allowed_8)])
-        case .answerCondition(holds: let _holds_10):
-            return FormalActionCall(name: "answerCondition", arguments: [SwiftTLA.TLAValue.bool(_holds_10)])
-        case .answerBehavior(exists: let _exists_12):
-            return FormalActionCall(name: "answerBehavior", arguments: [SwiftTLA.TLAValue.bool(_exists_12)])
+        case .answerCondition(holds: let _holds_9):
+            return FormalActionCall(name: "answerCondition", arguments: [SwiftTLA.TLAValue.bool(_holds_9)])
+        case .answerBehavior(exists: let _exists_10):
+            return FormalActionCall(name: "answerBehavior", arguments: [SwiftTLA.TLAValue.bool(_exists_10)])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -1249,7 +1249,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("c59afbd91fafbd797c294c7da4871762cd9afa28c9e5cb68f5589fb795777ab9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("2f15f82319658e8c75dd34fd43aaf8b71dca8aa60d9e16ac63a91d52aab2425c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)
