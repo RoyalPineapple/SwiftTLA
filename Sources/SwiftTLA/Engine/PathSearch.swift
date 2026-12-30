@@ -532,7 +532,12 @@ struct PathSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -1203,7 +1208,6 @@ struct PathSearch {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_20_0_4_0_1_0_s0_0, from: ___binder_4_1_20_0_4_0_1_1_s0_1, to: ___binder_4_1_20_0_4_0_1_2_s0_2, within: ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: ___binder_4_1_20_0_4_0_1_4_s0_4))
             }, said: {
@@ -1213,14 +1217,12 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors1(from state: Self, ___binder_4_1_21_0_4_0_1_0_s0_38: StateGraph, ___binder_4_1_21_0_4_0_1_1_s0_39: StateSet, ___binder_4_1_21_0_4_0_1_2_s0_40: StateSet, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reach`(graph: ___binder_4_1_21_0_4_0_1_0_s0_38, from: ___binder_4_1_21_0_4_0_1_1_s0_39, within: ___binder_4_1_21_0_4_0_1_2_s0_40))
             }, said: {
@@ -1230,14 +1232,12 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors2(from state: Self, ___binder_4_1_22_0_4_0_1_0_s0_78: StateGraph, _source_79: SwiftTLA.TLAValue.IntegerLiteralType, _eligible_80: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`nearest`(graph: ___binder_4_1_22_0_4_0_1_0_s0_78, source: _source_79, eligible: _eligible_80))
             }, said: {
@@ -1247,14 +1247,12 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors3(from state: Self, ___binder_4_1_23_0_4_0_1_0_s0_126: StateGraph, _source_127: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_23_0_4_0_1_2_s0_128: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_3_s0_129: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_4_s0_130: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_5_s0_131: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reuse`(graph: ___binder_4_1_23_0_4_0_1_0_s0_126, source: _source_127, queue: ___binder_4_1_23_0_4_0_1_2_s0_128, ends: ___binder_4_1_23_0_4_0_1_3_s0_129, parent: ___binder_4_1_23_0_4_0_1_4_s0_130, via: ___binder_4_1_23_0_4_0_1_5_s0_131))
             }, said: {
@@ -1264,14 +1262,12 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors4(from state: Self, _destination_150: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`prefix`(destination: _destination_150))
             }, said: {
@@ -1281,7 +1277,6 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1292,7 +1287,6 @@ struct PathSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`start`()))
             }, said: {
@@ -1307,7 +1301,6 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors6(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1318,7 +1311,6 @@ struct PathSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
             }, said: {
@@ -1333,7 +1325,6 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors7(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1344,7 +1335,6 @@ struct PathSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
             }, said: {
@@ -1359,7 +1349,6 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors8(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1370,7 +1359,6 @@ struct PathSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`write`()))
             }, said: {
@@ -1385,14 +1373,12 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors9(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }, said: {
@@ -1402,7 +1388,6 @@ struct PathSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: state._value__swiftTLA_effects_18, _value_pc_19: state._value_pc_19)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _authoredPosition(_ location: _ControlLocation) -> PathSearch.Position {
@@ -1593,7 +1578,8 @@ struct PathSearch {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -1602,7 +1588,7 @@ struct PathSearch {
                 var callbackFailed = false
                 do {
 
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -2118,17 +2104,18 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+                                     resuming _cursor: SwiftTLA._AuthoredCursor?, services _: SwiftTLA.ServiceCalls? = nil,
+                                     room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .start, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location0), visit)
+            return try _visitSystemTurn(of: .start, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .take, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location1), visit)
+            return try _visitSystemTurn(of: .take, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .scan, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location2), visit)
+            return try _visitSystemTurn(of: .scan, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .write, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location3), visit)
+            return try _visitSystemTurn(of: .write, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_19, _ControlLocation.location3), visit)
         default:
             return
         }
@@ -2994,7 +2981,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c9daaa885058c63251eea9d95d9accfed2436cadf7d31c6b5d647c5e040cde22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e8d5c94d92dbba60790639e645a2f860359d1e61b0e97325b2f9fae2ea2a03b3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

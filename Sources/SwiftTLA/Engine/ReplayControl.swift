@@ -475,7 +475,12 @@ package struct ReplayControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -964,7 +969,6 @@ package struct ReplayControl {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerShape`(hasAction: _hasAction_1))
             }) { _next in
@@ -972,14 +976,12 @@ package struct ReplayControl {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors1(from state: Self, _hasEvidence_7: SwiftTLA.TLAValue.BooleanLiteralType, _matchesArm_8: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerBranch`(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
             }) { _next in
@@ -987,14 +989,12 @@ package struct ReplayControl {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors2(from state: Self, _succeeded_15: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerDispatch`(succeeded: _succeeded_15))
             }) { _next in
@@ -1002,14 +1002,12 @@ package struct ReplayControl {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors3(from state: Self, _matches_21: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerConfiguration`(matches: _matches_21))
             }) { _next in
@@ -1017,14 +1015,12 @@ package struct ReplayControl {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors4(from state: Self, _matches_27: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerSnapshot`(matches: _matches_27))
             }) { _next in
@@ -1032,7 +1028,6 @@ package struct ReplayControl {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     @_documentation(visibility: internal)
@@ -1132,7 +1127,8 @@ package struct ReplayControl {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -1143,7 +1139,7 @@ package struct ReplayControl {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -2082,7 +2078,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("02500e3ed2304a8db584d9508f80536cf31bb59cb70e09b720dae9a06425a6a2", _build, [])
+        return ("216f7f308d6f76c68d0964facaf9c5e19f1ea0067a011d95ecdd42c1a083dfaa", _build, [])
     }
 
     @_documentation(visibility: internal)

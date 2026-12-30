@@ -558,7 +558,12 @@ package struct AdmissionPolicy {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -1013,7 +1018,6 @@ package struct AdmissionPolicy {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`decide`())
             }) { _next in
@@ -1021,7 +1025,6 @@ package struct AdmissionPolicy {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     @_documentation(visibility: internal)
@@ -1087,7 +1090,8 @@ package struct AdmissionPolicy {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -1096,7 +1100,7 @@ package struct AdmissionPolicy {
                 var callbackFailed = false
                 do {
 
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1948,7 +1952,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("161f94694057b91c86c57cc18cc16430d4ae71773bec9af82dfebacd93bbbe9a", _build, [])
+        return ("91a751d88f83717314e146db08b20ec9cd691fe1e1852a7aca9aca7ccfe47ae9", _build, [])
     }
 
     @_documentation(visibility: internal)

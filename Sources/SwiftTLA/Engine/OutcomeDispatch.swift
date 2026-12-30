@@ -294,7 +294,12 @@ package struct OutcomeDispatch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -601,7 +606,6 @@ package struct OutcomeDispatch {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`visit`(succeeds: _succeeds_2))
             }) { _next in
@@ -609,14 +613,12 @@ package struct OutcomeDispatch {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finish`())
             }) { _next in
@@ -624,14 +626,12 @@ package struct OutcomeDispatch {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
@@ -639,7 +639,6 @@ package struct OutcomeDispatch {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     @_documentation(visibility: internal)
@@ -723,7 +722,8 @@ package struct OutcomeDispatch {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -734,7 +734,7 @@ package struct OutcomeDispatch {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1407,7 +1407,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("420f711c7a5f47d021cf88f9a39dd442bbf2af2ba129d2e6173a78adc77c82fe", _build, [])
+        return ("2cae6a7ae6c0f8405b67994a9e5e21de86bf4e8492fd06933292aff69e6f6b12", _build, [])
     }
 
     @_documentation(visibility: internal)

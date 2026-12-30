@@ -223,7 +223,12 @@ package struct LinkedPartition {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -530,7 +535,6 @@ package struct LinkedPartition {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`classify`())
             }) { _next in
@@ -538,14 +542,12 @@ package struct LinkedPartition {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finishRound`())
             }) { _next in
@@ -553,14 +555,12 @@ package struct LinkedPartition {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
@@ -568,7 +568,6 @@ package struct LinkedPartition {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     @_documentation(visibility: internal)
@@ -650,7 +649,8 @@ package struct LinkedPartition {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -659,7 +659,7 @@ package struct LinkedPartition {
                 var callbackFailed = false
                 do {
 
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1321,7 +1321,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("df073b63f6bb2e0d9c7c4b2136fb3144b69b3669c94408a1e9a3cad8d1414c9b", _build, [])
+        return ("54cc772509ebb666f2a3a8a34c45a330e90eda5e9cb03b305138da39eaa16160", _build, [])
     }
 
     @_documentation(visibility: internal)

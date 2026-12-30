@@ -179,7 +179,12 @@ struct Replay {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -486,7 +491,6 @@ struct Replay {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`replay`(trace: ___binder_4_1_4_0_4_0_1_0_s0_0))
             }, said: {
@@ -496,14 +500,12 @@ struct Replay {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_3: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`retire`())
             }, said: {
@@ -513,14 +515,12 @@ struct Replay {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_3: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors2(from state: Self, _taken_27: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_27))
             }, said: {
@@ -530,7 +530,6 @@ struct Replay {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_3: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     @_documentation(visibility: internal)
@@ -625,7 +624,8 @@ struct Replay {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -636,7 +636,7 @@ struct Replay {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1304,7 +1304,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("faa92f7d0b4f5a397fc96d43b47f5292df2b0b6f44301ea40777055d70ba7d85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9f9137b6de65fa45140ae21af0ac46b4399f94f875f049b09a7a796bf838f391", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

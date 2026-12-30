@@ -675,17 +675,6 @@ struct LassoSearch {
         }
     }
 
-    private enum _EnabledStep: Sendable {
-        case action(Action)
-    }
-
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch step {
-        case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
-        }
-    }
-
     private var outputs: OutputRequests._ModelBinding {
         get {
             _swiftTLAOutputs
@@ -2416,7 +2405,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("7984d39fa399231d619df0de0fa1f58ab598b7a41cb9950f0dbdfb840dc44a26", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("b7a7ade03b14282903f75e6c6720f431130b9d20bb4e94ab0f79d654ffcc2872", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

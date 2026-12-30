@@ -237,7 +237,12 @@ struct ClaimInspection {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -587,7 +592,6 @@ struct ClaimInspection {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`begin`(excluded: _excluded_1, redirected: _redirected_3))
             }, said: {
@@ -597,14 +601,12 @@ struct ClaimInspection {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors1(from state: Self, _found_12: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`goal`(found: _found_12))
             }, said: {
@@ -614,14 +616,12 @@ struct ClaimInspection {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors2(from state: Self, _violation_18: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`safety`(violation: _violation_18))
             }, said: {
@@ -631,14 +631,12 @@ struct ClaimInspection {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors3(from state: Self, _violation_26: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`probed`(violation: _violation_26))
             }, said: {
@@ -648,7 +646,6 @@ struct ClaimInspection {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     @_documentation(visibility: internal)
@@ -740,7 +737,8 @@ struct ClaimInspection {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -751,7 +749,7 @@ struct ClaimInspection {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1545,7 +1543,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("658a823bbb5223c09c1deb5e4f7c9d846bbdf953649b277b3b90e81184ce1d75", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e41088fbbb62b4b6b878b55ee14bf02515586acfd4223c14945277d74241e8b9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

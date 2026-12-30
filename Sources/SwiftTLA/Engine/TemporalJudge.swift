@@ -1023,17 +1023,6 @@ struct TemporalJudge {
         }
     }
 
-    private enum _EnabledStep: Sendable {
-        case action(Action)
-    }
-
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch step {
-        case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
-        }
-    }
-
     private var outputs: OutputRequests._ModelBinding {
         get {
             _swiftTLAOutputs
@@ -3226,7 +3215,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("aec918136d7573cc3b276b7efa6db23fa21d3581f4645b42d7c554566bb47656", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("7edb9acb5d8fa0ccd422ca07af38bbba7db9b48bafd1c7dfa518c7cc45dd96a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

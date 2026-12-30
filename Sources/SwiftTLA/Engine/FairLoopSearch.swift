@@ -294,17 +294,6 @@ struct FairLoopSearch {
         }
     }
 
-    private enum _EnabledStep: Sendable {
-        case action(Action)
-    }
-
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch step {
-        case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
-        }
-    }
-
     private var outputs: OutputRequests._ModelBinding {
         get {
             _swiftTLAOutputs
@@ -1606,7 +1595,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("4dfdf9816d3a4ba76a15b13766aca904d86e47b8ff0ec5a3c6bc829c15e6c765", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("8b2b68c467646f94707c3386cf701c5a1839c879392de3111476249d55e105d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

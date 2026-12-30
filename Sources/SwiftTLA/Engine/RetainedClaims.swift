@@ -201,17 +201,6 @@ struct RetainedClaims {
         }
     }
 
-    private enum _EnabledStep: Sendable {
-        case action(Action)
-    }
-
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch step {
-        case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
-        }
-    }
-
     private var outputs: OutputRequests._ModelBinding {
         get {
             _swiftTLAOutputs
@@ -1296,7 +1285,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("9ca4126bc7bc416176c9eeffc4fb7b8b25538168add6ff28c6a631b7e1532168", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("40dd86fd9dd4f5840b3791ee2bd76d24831c7736e509a9cc85d0c520a593fbe2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

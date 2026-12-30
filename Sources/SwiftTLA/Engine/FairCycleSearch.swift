@@ -804,7 +804,12 @@ struct FairCycleSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -1594,7 +1599,6 @@ struct FairCycleSearch {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
             }, said: {
@@ -1604,7 +1608,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: state._value_pc_23)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1615,7 +1618,6 @@ struct FairCycleSearch {
         }
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`start`())
             }, said: {
@@ -1626,7 +1628,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors2(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1637,7 +1638,6 @@ struct FairCycleSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
             }, said: {
@@ -1652,7 +1652,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors3(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1663,7 +1662,6 @@ struct FairCycleSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
             }, said: {
@@ -1678,7 +1676,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors4(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1689,7 +1686,6 @@ struct FairCycleSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
             }, said: {
@@ -1704,7 +1700,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1715,7 +1710,6 @@ struct FairCycleSearch {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`extendCycle`()))
             }, said: {
@@ -1730,7 +1724,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors6(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1741,7 +1734,6 @@ struct FairCycleSearch {
         }
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answer`())
             }, said: {
@@ -1752,14 +1744,12 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors7(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }, said: {
@@ -1769,7 +1759,6 @@ struct FairCycleSearch {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: state._value__swiftTLA_effects_22, _value_pc_23: state._value_pc_23)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _authoredPosition(_ location: _ControlLocation) -> FairCycleSearch.Position {
@@ -1944,7 +1933,8 @@ struct FairCycleSearch {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -1953,7 +1943,7 @@ struct FairCycleSearch {
                 var callbackFailed = false
                 do {
 
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -2383,21 +2373,22 @@ struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+                                     resuming _cursor: SwiftTLA._AuthoredCursor?, services _: SwiftTLA.ServiceCalls? = nil,
+                                     room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .start, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location0), visit)
+            return try _visitSystemTurn(of: .start, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .take, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location1), visit)
+            return try _visitSystemTurn(of: .take, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .scan, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location2), visit)
+            return try _visitSystemTurn(of: .scan, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location2), visit)
         case 4:
-            return try _visitSystemTurn(of: .startCycle, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location3), visit)
+            return try _visitSystemTurn(of: .startCycle, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location3), visit)
         case 5:
-            return try _visitSystemTurn(of: .extendCycle, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location4), visit)
+            return try _visitSystemTurn(of: .extendCycle, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location4), visit)
         case 6:
-            return try _visitSystemTurn(of: .answer, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location5), visit)
+            return try _visitSystemTurn(of: .answer, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_23, _ControlLocation.location5), visit)
         default:
             return
         }
@@ -3286,7 +3277,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("b95e7e9c913d6a49a0f12e4a5786a59f8a9f8ab27728864fa9a6a61bf4010c98", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a9ae90aa8c37a62ef8690a0d3cc7ee76389e92d53ba2f8ce665c597a70a35ac7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

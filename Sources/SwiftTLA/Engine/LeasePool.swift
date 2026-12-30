@@ -318,7 +318,12 @@ public struct LeasePool {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -596,7 +601,6 @@ public struct LeasePool {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         var _reply: SwiftTLA.TransitionEffectObservation?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _reply = try SwiftTLA._linkedResult($0.`reserve`(_ticket_4, for: _caller_6), operation: "reserve")
             }) { _next in
@@ -604,14 +608,12 @@ public struct LeasePool {
             let candidate = _next
             try visit(candidate, _reply)
         }
-
     }
 
     private static func _visitSuccessors1(from state: Self, _caller_11: LeasePool.Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`retire`(_caller_11))
             }) { _next in
@@ -619,14 +621,12 @@ public struct LeasePool {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`close`())
             }) { _next in
@@ -634,14 +634,12 @@ public struct LeasePool {
             let candidate = _next
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors3(from state: Self, _endpoint_1_17: SwiftTLA.TLAValue.IntegerLiteralType, _ticket_19: SwiftTLA.TLAValue.IntegerLiteralType, _caller_21: LeasePool.Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         var _reply: SwiftTLA.TransitionEffectObservation?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _reply = try SwiftTLA._linkedResult($0.`consume`(endpoint: _endpoint_1_17, ticket: _ticket_19, caller: _caller_21), operation: "consume")
             }) { _next in
@@ -649,7 +647,6 @@ public struct LeasePool {
             let candidate = _next
             try visit(candidate, _reply)
         }
-
     }
 
     @_documentation(visibility: internal)
@@ -755,7 +752,8 @@ public struct LeasePool {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -766,7 +764,7 @@ public struct LeasePool {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1458,7 +1456,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("4c34feec96341c063bfd1fbe13a6b8eeb37453ace0e9174d38c776c5289e5eeb", _build, [])
+        return ("b21c9306db98c79c4afb1b4d016dc5a61e2fbe23d5ce0121fd0c0f480f544b79", _build, [])
     }
 
     @_documentation(visibility: internal)

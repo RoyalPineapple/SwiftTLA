@@ -536,17 +536,6 @@ package struct LiveExecution {
         }
     }
 
-    private enum _EnabledStep: Sendable {
-        case action(Action)
-    }
-
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch step {
-        case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
-        }
-    }
-
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _scheduler: Scheduler
     }
@@ -1701,7 +1690,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("b609f908c60863db9fc50403083629659dec198d1c2b51fda75a03c53b37963e", _build, [Scheduler.self])
+        return ("6f7400bd7164baa406b4c8b376719d8dca7772497af0ef2cf32d24414b6013e5", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

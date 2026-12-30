@@ -155,7 +155,12 @@ struct GroupJudge {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -435,7 +440,6 @@ struct GroupJudge {
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
             }, said: {
@@ -445,14 +449,12 @@ struct GroupJudge {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_2: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     private static func _visitSuccessors1(from state: Self, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`judge`(_group_5))
             }, said: {
@@ -462,7 +464,6 @@ struct GroupJudge {
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_2: _effects)
             try visit(candidate, nil)
             })
-
     }
 
     @_documentation(visibility: internal)
@@ -547,7 +548,8 @@ struct GroupJudge {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -556,7 +558,7 @@ struct GroupJudge {
                 var callbackFailed = false
                 do {
 
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1142,7 +1144,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("c1b1690e464897ca4c7413d538e319af4d2d5672132fb10b647378984173e57f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("70d3607f28ce1f828067746b961eacd32a55058a311f2e0959835db9f976d3ab", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

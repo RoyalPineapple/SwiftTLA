@@ -451,7 +451,12 @@ package struct PostOrderClosure {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            do {
+                return try self.isEnabled(action)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
         }
     }
 
@@ -1030,7 +1035,6 @@ package struct PostOrderClosure {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
             }) { _next in
@@ -1043,7 +1047,6 @@ package struct PostOrderClosure {
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1054,7 +1057,6 @@ package struct PostOrderClosure {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`stoppedAtCycle`()))
             }) { _next in
@@ -1067,7 +1069,6 @@ package struct PostOrderClosure {
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
@@ -1078,7 +1079,6 @@ package struct PostOrderClosure {
         }
         var _turn: (Bool)?
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
             }) { _next in
@@ -1091,14 +1091,12 @@ package struct PostOrderClosure {
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
             try visit(candidate, nil)
         }
-
     }
 
     private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
-
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }) { _next in
@@ -1106,7 +1104,6 @@ package struct PostOrderClosure {
             let candidate = Self._binding(_value: _next, _value_pc_13: state._value_pc_13)
             try visit(candidate, nil)
         }
-
     }
 
     private static func _authoredPosition(_ location: _ControlLocation) -> PostOrderClosure.Position {
@@ -1224,7 +1221,8 @@ package struct PostOrderClosure {
         return result
     }
 
-    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         do {
             func _visitAction(_ action: Action) throws {
                 guard try visit(.attempt(action)) else {
@@ -1233,7 +1231,7 @@ package struct PostOrderClosure {
                 var callbackFailed = false
                 do {
 
-                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
                     }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -1645,15 +1643,16 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                     services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+                                     resuming _cursor: SwiftTLA._AuthoredCursor?, services _: SwiftTLA.ServiceCalls? = nil,
+                                     room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .walk, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
+            return try _visitSystemTurn(of: .walk, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
         case 2:
-            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
+            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
         case 3:
-            return try _visitSystemTurn(of: .copy, for: selected, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
+            return try _visitSystemTurn(of: .copy, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
         default:
             return
         }
@@ -2131,7 +2130,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("a09fb16604ef49d50858f3bd363a733392603ebff9c3d0ca052ed2b90fb9635a", _build, [])
+        return ("1465a96eff84c8695475b6257176b2d28aca82a3719fa7df8778dd651d5b2747", _build, [])
     }
 
     @_documentation(visibility: internal)
