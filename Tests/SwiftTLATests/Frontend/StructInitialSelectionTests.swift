@@ -69,15 +69,20 @@ struct StructInitialSelectionTests {
 extension StructInitialSelectionTests {
     @Test("An enclosing action can build a selected machine but cannot choose an unbound start")
     func actionChoicesCannotSupplyInitialValues() async throws {
-        let selected = try _pickInPlace(choices: nil) { choices in
-            let script = try #require(choices)
-            let preferred = try PreferredSelectionFields.makeMachine()
-            #expect(script.run.withLock { $0.taken.isEmpty })
-            return preferred
+        let script = ChoiceScript()
+        script.start([1, 0])
+        let selected = try _pickInPlace(choices: script) { choices in
+            let before = try _oneOf([7, 8], choices: choices)
+            let machine = try PreferredSelectionFields.makeMachine()
+            let after = try _oneOf([9, 10], choices: choices)
+            #expect(before == 8 && after == 9)
+            return machine
         }
         #expect(selected == PreferredSelectionFields.initial)
+        #expect(script.recorded(inside: nil) == RecordedChoice(taken: [1, 0], sizes: [2, 2], values: [.int(8), .int(9)]))
         expectTrap(.unboundStart, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            try _pickInPlace(choices: nil) { _ in
+            try _pickInPlace(choices: nil) { choices in
+                _ = try _oneOf([7, 8], choices: choices)
                 atTrap { PreferredSelectionFields() }
             }
         })

@@ -26,7 +26,7 @@ struct GeneratedValidationReplyContractTests {
         for (model, reply) in [("ReductionConfiguredLeaf", true), ("ReductionScalar", false)] {
             let machine = try declarations(of: model)
             let entry = try #require(machine["visitOutcomes"])
-            #expect(entry.signature.parameterClause.parameters.map(\.firstName.text) == ["for", "_"])
+            #expect(entry.signature.parameterClause.parameters.map(\.firstName.text) == ["for", "resuming", "_"])
             let walk = Inventory(in: entry)
             #expect(walk.calls["_visitOutcomes"]?.count == 1)
             #expect(walk.calls["Self._visitActionCandidates"]?.count == 1)
@@ -35,9 +35,9 @@ struct GeneratedValidationReplyContractTests {
             try #require(visits.count == 2)
             #expect(visits[0].arguments.first?.expression.trimmedDescription == ".attempt(action)")
             let step = try #require(Inventory(in: visits[1]).calls[".init"]?.first)
-            #expect(step.arguments.map { $0.label?.text } == ["action", "successor", "outputs", "reply", "branch"])
+            #expect(step.arguments.map { $0.label?.text } == ["action", "successor", "outputs", "reply", "branch", "choices"])
             let values = step.arguments.map { $0.expression.trimmedDescription }
-            #expect(values == ["action", "next", "[]", "reply", "branch"])
+            #expect(values == ["action", "next", "[]", "reply", "branch", "_choices"])
             let runner = try #require(machine["_visitSuccessors0"])
             let body = Inventory(in: runner)
             #expect(body.calls["SwiftTLA._forEachAuthoredSuccessor"]?.count == 1)
@@ -45,10 +45,8 @@ struct GeneratedValidationReplyContractTests {
             try #require(yields.count == 1)
             let result = yields[0]
             #expect(result.arguments.map { $0.expression.trimmedDescription } ==
-                    ["candidate", reply ? "_reply" : "nil"])
+                    ["candidate", reply ? "_reply" : "nil", "_choices"])
             #expect((body.calls["SwiftTLA._linkedResult"]?.count ?? 0) == (reply ? 1 : 0))
-            #expect(body.calls["SwiftTLA._nativeCandidateSet"] == nil)
-            #expect(body.calls["emitted.insertReportingDuplicate"] == nil)
         }
     }
 
@@ -90,17 +88,19 @@ struct GeneratedValidationReplyContractTests {
     func rawAndDistinct() throws {
         let start = try RepeatedPick.makeMachine()
         var raw: [MachineStep<RepeatedPick>] = []
-        var picks: [[Int]] = []
+        var picks: [RecordedChoice] = []
         try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             if case .step(let event) = outcome {
                 raw.append(event)
-                let recorded = try #require(event.recordedBinding().choice)
-                picks.append(recorded.taken)
+                picks.append(try #require(event.recordedBinding().choice))
             }
             return true
         }
         #expect(raw.map(\.successor.value) == [1, 1, 2])
-        #expect(picks == [[0], [1], [2]])
+        let expected = [1, 1, 2].enumerated().map { index, value in
+            RecordedChoice(taken: [index], sizes: [3], values: [.int(value)])
+        }
+        #expect(picks == expected)
         #expect(raw.allSatisfy { $0.branch == NativeBranchYield(arm: nil) })
         var distinct: [Int] = []
         let found = try start.visitSuccessors(for: .pick) { next in

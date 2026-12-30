@@ -21,7 +21,6 @@ struct AuthoredStorageTests {
         #expect(!members.isEmpty)
         #expect(members["Snapshot"] == nil)
         let mark = try #require(members["_visitSuccessors2"])
-        #expect(mark.contains("SwiftTLA._authoredStep($0.`mark`("))
         #expect(mark.contains("from state: Self"))
         let generated = members.values.joined(separator: "\n")
         #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
@@ -120,7 +119,8 @@ struct AuthoredStorageTests {
         #expect(written == [state("y", 2, a: [], b: [])])
         #expect(try initial.successors(for: .write(note: Model.Note(label: "z", count: 2))).isEmpty)
         #expect(try initial.successors(for: .link(from: .a)).map(\.links) == [[.a: [.b], .b: []]])
-        #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "t"))).map(\.note) == [Model.Note(label: "t", count: 3)])
+        let marked = try initial.successors(for: .mark(tag: Model.Tag(name: "t")))
+        #expect(marked == [state("t", 3, a: [], b: [])])
         #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "u"))).isEmpty)
     }
 }

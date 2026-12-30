@@ -554,8 +554,14 @@ struct OneStepBodyTests {
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
 
         // A selected process assertion must not generate a second call of the step.
-        let generated = try model.nativeMembers().map(\.description).joined().filter { !$0.isWhitespace }
-        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2)
+        let machine = MachineFunctions(try model.nativeMembers())
+        let runner = try #require(machine.functions["_visitSuccessors\(action.id.ordinal)"])
+        #expect(MachineFunctions.count(runner, "_authoredStep", on: "SwiftTLA") == 1)
+        #expect(MachineFunctions.count(runner, "`advance`", on: "_attempt", firstArgument: [
+            "_swiftTLAChoices", ":", "_choices", ",", "_swiftTLAAssertions", ":", "_assertions"
+        ]) == 1)
+        let calls = machine.functions.values.map { MachineFunctions.count($0, "`advance`", on: "_attempt") }
+        #expect(calls.reduce(0, +) == 1)
     }
 
     @Test("Compile and execute matched generated action families at increasing sizes",
