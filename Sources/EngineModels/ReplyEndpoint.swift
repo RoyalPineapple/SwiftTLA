@@ -10,6 +10,26 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     private(set) var requests: [Int: Route] = [:]
 
     @Action mutating func reserve(_ ticket: Int, for caller: LeasePool.Caller, route: Route) throws(Refusal) -> LeasePool.Call {
+        try save(ticket, for: caller, route: route)
+    }
+
+    /// A one-place service endpoint publishes a question exactly once.
+    /// Reading a completion leaves it available until the turn commits.
+    enum Poll: Sendable {
+        case ask(LeasePool.Call)
+        case waiting
+        case answered(Continuations<Answer>.Completion)
+    }
+
+    @Action mutating func poll(_ route: Route) throws(Refusal) -> Poll {
+        try #when(calls.tickets.count == 1 && calls.callers.count == 1, "expected one service site")
+        if !replies.ready.isEmpty { return .answered(replies.ready[0]) }
+        if !replies.waiting.isEmpty { return .waiting }
+        let call = try save(calls.tickets[0], for: calls.callers[0], route: route)
+        return .ask(call)
+    }
+
+    private mutating func save(_ ticket: Int, for caller: LeasePool.Caller, route: Route) throws(Refusal) -> LeasePool.Call {
         try #when(replies.waiting.count + replies.ready.count < replies.capacity, "no continuation slot")
         let call = try calls.reserve(ticket, for: caller)
         // Aliases forward the original request directly, without a second ticket.
