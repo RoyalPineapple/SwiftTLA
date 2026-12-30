@@ -280,26 +280,26 @@ extension Gate.Record {
         public typealias Actor = SwiftTLA.MachineActor<\(subject)>
 
         public init(configuredWith settings: \(settings)) throws {
-            self = try \(subject)(configuredWith: settings)._applicationValue(\\Self._swiftTLATransport)
+            self = try \(subject)(configuredWith: settings)._applicationValue()
         }
         public init(\(seeded)using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-            self = try \(subject)(\(arguments)using: &generator)._applicationValue(\\Self._swiftTLATransport)
+            self = try \(subject)(\(arguments)using: &generator)._applicationValue()
         }
         public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
-            try \(subject)._installedValue(self, transport: \\Self._swiftTLATransport).isEnabled(input)
+            try \(subject)._installedValue(self).isEnabled(input)
         }
         public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
                             isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<\(subject)> {
-            try \(subject)._installedValue(self, transport: \\Self._swiftTLATransport).connect(receive, isolation: isolation)
+            try \(subject)._installedValue(self).connect(receive, isolation: isolation)
         }
         @discardableResult
         public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
-            try \(subject)._withValue(&self, transport: \\Self._swiftTLATransport) { try $0.send(input) }
+            try \(subject)._withValue(&self) { try $0.send(input) }
         }
         @discardableResult
         public mutating func send(_ input: _SwiftTLASystem.Action,
                                   using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
-            try \(subject)._withValue(&self, transport: \\Self._swiftTLATransport) { try $0.send(input, using: &generator) }
+            try \(subject)._withValue(&self) { try $0.send(input, using: &generator) }
         }
         """
     }

@@ -487,6 +487,7 @@ extension AliasedSites {
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "TwinSites" }
+    static var _transport: WritableKeyPath<Model, _InstalledTransport?>? { nil }
     static var members: [SystemMember<Self>] {
         ["left", "right"].map { role in
             SystemMember(ReadinessWitness.self, role: role, linked: true,

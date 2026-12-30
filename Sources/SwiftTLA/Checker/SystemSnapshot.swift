@@ -52,8 +52,7 @@ extension Mailbox: WireMailbox {
 /// the authoring struct. Keep only the pending calls and id pools
 /// that the struct cannot represent. Linked doors retain their own bound
 /// subjects and therefore need no entry here.
-@_documentation(visibility: internal)
-public struct WireStorage: Sendable {
+struct WireStorage: Sendable {
     struct Role: Hashable, Sendable {
         let index: Int
         let copy: Int?
@@ -61,6 +60,14 @@ public struct WireStorage: Sendable {
     let leases: LinkedLeases
     let configuration: SystemConfiguration
     var child: [Role: WireStorage] = [:]
+}
+
+/// Only application values with installed links carry transport. Value copies
+/// share this immutable metadata until a send produces the next installation.
+@_documentation(visibility: internal)
+public final class _InstalledTransport: Sendable {
+    let wires: WireStorage
+    init(_ wires: WireStorage) { self.wires = wires }
 }
 
 private typealias WireLabels = (capacity: Int, pending: LazyMapSequence<Range<Int>, TransitionEffectObservation>)
@@ -135,35 +142,39 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     /// The app keeps the installed wire metadata alongside its actual root. The
     /// checker already owns it separately, so roots in its graph never carry it.
     @_documentation(visibility: internal)
-    public func _applicationValue(_ field: WritableKeyPath<Spec.Model, WireStorage?>) -> Spec.Model {
-        guard var value = owner.value as? Spec.Model else {
+    public func _applicationValue() -> Spec.Model {
+        guard let value = owner.value as? Spec.Model else {
             preconditionFailure("An installed system must retain its declared root")
         }
-        value[keyPath: field] = transport
+        return attachingTransport(to: value)
+    }
+
+    private func attachingTransport(to root: Spec.Model) -> Spec.Model {
+        guard let field = Spec._transport else { return root }
+        var value = root
+        value[keyPath: field] = _InstalledTransport(transport)
         return value
     }
 
     @_documentation(visibility: internal)
-    public static func _installedValue(_ root: Spec.Model,
-                                       transport field: WritableKeyPath<Spec.Model, WireStorage?>) throws -> Self {
+    public static func _installedValue(_ root: Spec.Model) throws -> Self {
         var value = root
-        guard let installed = value[keyPath: field] else {
+        guard let field = Spec._transport, let installed = value[keyPath: field] else {
             // A plain Swift initializer supplies a complete value. Install its
             // endpoints without selecting a different starting value.
             return try _ownedProjection(value, binding: .root)
         }
         value[keyPath: field] = nil
-        return Self(owner: NetworkOwner(value), transport: installed)
+        return Self(owner: NetworkOwner(value), transport: installed.wires)
     }
 
     @_documentation(visibility: internal)
     public static func _withValue<Result>(
         _ value: inout Spec.Model,
-        transport field: WritableKeyPath<Spec.Model, WireStorage?>,
         _ run: (inout Self) throws -> Result
     ) throws -> Result {
-        var subject = try _installedValue(value, transport: field)
-        defer { value = subject._applicationValue(field) }
+        var subject = try _installedValue(value)
+        defer { value = subject._applicationValue() }
         return try run(&subject)
     }
 
@@ -977,7 +988,7 @@ extension SystemSnapshot: LiveMachine {
     }
 
     public var _liveState: Spec.Model {
-        get throws { try Self.model(at: snapshot, exhaustive: false) }
+        get throws { try attachingTransport(to: Self.model(at: snapshot, exhaustive: false)) }
     }
 }
 

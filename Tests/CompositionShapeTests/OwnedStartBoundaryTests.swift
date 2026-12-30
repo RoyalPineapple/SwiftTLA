@@ -15,6 +15,7 @@ private extension ManualRoot {
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "MissingOwnedStart" }
+    static var _transport: WritableKeyPath<Model, _InstalledTransport?>? { nil }
     static var members: [SystemMember<Self>] {
         [SystemMember(_CheckedSubject<LampShelf>.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }

@@ -37,6 +37,7 @@ extension SwiftBackend {
                 public enum _SwiftTLASystem: \(binding.receiverRole)Operations {
                     public typealias Model = \(binding.module).\(binding.template.name)<\(argument)>
                     public typealias Configuration = \(binding.machineScope).Configuration
+                    public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? { nil }
                     public typealias Output = Swift.Never
                     public typealias _OwnedState = Model
                     public static func _ownedState(_ model: Model) -> Model {

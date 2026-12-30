@@ -1172,6 +1172,9 @@ extension SwiftBackend {
             \(queries.specification)
             public typealias Model = \(typeName)
             public static var _hasLinkedMembers: \(nativeBoolType) { Model._hasLinkedMembers }
+            public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? {
+                _hasLinkedMembers ? \\Model._swiftTLATransport : nil
+            }
             \(sendBoundsSource)
             public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
                 \(try capacity.turn("_site", owned: true, physical: true, outboxes: outboxes))

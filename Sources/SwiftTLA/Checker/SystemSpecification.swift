@@ -106,6 +106,8 @@ public protocol SystemSpecification: Sendable {
     static func load(_ members: SystemModels) throws -> Model
     /// Whether this declaration or any of its children needs network startup, even when a family is empty.
     static var _hasLinkedMembers: Bool { get }
+    /// Linked roots keep their installed endpoints when crossing the live value boundary.
+    static var _transport: WritableKeyPath<Model, _InstalledTransport?>? { get }
     /// The complete owned start set. An empty set means that no start is possible.
     static func _ownedInitialValues(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Model]
     /// The fixed settings of a target constructed by a refinement.

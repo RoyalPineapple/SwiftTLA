@@ -1552,6 +1552,7 @@ private enum Polling: SystemSpecification {
     static var _ownerTurnCount: Int { 2 }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "Polling" }
+    static var _transport: WritableKeyPath<Model, _InstalledTransport?>? { nil }
     static var members: [SystemMember<Self>] { [] }
     // This counted owner exposes poll site numbers directly. It has no member action table.
     static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
@@ -1687,6 +1688,7 @@ extension PollingNetwork {
     static func _acceptsArguments(_: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { false }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "LinkedPolling" }
+    static var _transport: WritableKeyPath<Model, _InstalledTransport?>? { nil }
     static var _hasLinkedMembers: Bool { true }
     static var _links: [SystemLink] { [] }
     static func _insideAction(_ action: Int) -> (Int, any Hashable & Sendable)? { (0, action) }
