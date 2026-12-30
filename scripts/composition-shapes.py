@@ -266,7 +266,7 @@ def main():
              "/// Every shape whose Swift compiles, with the machine the checker explores.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
-        args = [f'{e["name"]}.Interleaving.self', f'"{e["name"]}"']
+        args = [f'_CheckedSubject<{e["name"]}>.self', f'"{e["name"]}"']
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         lines.append(f'    .init({", ".join(args)}),')
     lines += ["]", ""]
