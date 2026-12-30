@@ -451,11 +451,24 @@ struct FiniteSafetyObservationTests {
         }
     }
 
-    @Test("A finite leaf cannot replace an earlier fair violation of the same claim")
-    func fairSiblingWins() throws {
+    @Test("An excluded witness survives a satisfied sibling without evaluating later fair leaves")
+    func boundaryAfterFairSuccess() throws {
+        let graph = try retained(.all([
+            .all([.eventually { _, after in after == 0 }, .always { _, after in after != 2 }]),
+            .eventually { _, _ in throw ProbeFault.unselected }
+        ]))
+        let report = try #require(graph.temporalResults[.finite])
+        let prefix = try #require(report.safetyPrefix)
+        #expect(report.status == .violated)
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(prefix.states == [0, 2])
+    }
+
+    @Test("An admitted or excluded finite leaf cannot replace an earlier fair violation", arguments: [0, 2])
+    func fairSiblingWins(failingState: Int) throws {
         let root = SafetyOccurrence(snapshot: 0, claim: .all([
             .eventually { _, _ in false },
-            .always { _, after in after != 0 }
+            .always { _, after in after != failingState }
         ]))
         let result = try Graph.check(initialMachines: [root], maximumStates: 2,
                                      checking: .init(properties: [.finite], checkDeadlock: false))

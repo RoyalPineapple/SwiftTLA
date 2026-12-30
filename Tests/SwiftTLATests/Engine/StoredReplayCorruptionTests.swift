@@ -80,8 +80,8 @@ struct StoredReplayCorruptionTests {
             stopOnReachability: original.stopOnReachability, retainGraph: original.retainGraph,
             temporalClaims: original.temporalClaims, explore: original.explore, paths: original.paths,
             replay: mutated, judge: original.judge, claim: original.claim, acceptsFinite: original.acceptsFinite,
-            decisiveMoves: original.decisiveMoves, boundaryVisit: original.boundaryVisit,
-            boundarySource: original.boundarySource, visits: original.visits,
+            decisiveMoves: original.decisiveMoves, boundaries: original.boundaries,
+            earlierFairFailure: original.earlierFairFailure, visits: original.visits,
             projected: original.projected, graph: original.graph,
             tracing: original.tracing, leadTrace: original.leadTrace,
             temporalStatus: original.temporalStatus, temporalTrace: original.temporalTrace)

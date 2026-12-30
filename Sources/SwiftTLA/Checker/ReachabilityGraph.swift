@@ -763,8 +763,9 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     private var pendingMove = 0
     private var currentVisit = 0
-    private var firstBoundary: [Machine.Property: Int] = [:]
-    func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
+    private var firstBoundary: [Machine.Property: (visit: Int, leaf: Int)] = [:]
+    func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property]?.visit }
+    func boundaryLeaf(for property: Machine.Property) -> Int? { firstBoundary[property]?.leaf }
     var claims: [Machine.Property] = []
     var conditions: [Machine.Property: FiniteSafety<Machine.Identity>] = [:]
     var omittedBindings: [Int: Set<Machine.Action>] = [:]
@@ -872,7 +873,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
             let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
             if temporalProbeWitnesses[property] == nil {
-                firstBoundary[property] = currentVisit
+                if let leaf = rejectedLeaf(property) { firstBoundary[property] = (currentVisit, leaf) }
                 temporalProbeWitnesses[property] = (snapshot, arrival)
             }
             if decisive && currentArrival == nil { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
@@ -1347,7 +1348,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
             let answer = try rows.evaluateClaim(condition, using: &pending!, prior: prior?.report,
-                receipt: capture.facts.finiteReceipt(for: property),
+                boundaryLeaf: capture.facts.boundaryLeaf(for: property), receipt: capture.facts.finiteReceipt(for: property),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
             var trace = answer.trace
@@ -1694,13 +1695,16 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     typealias Report = TemporalAnalysis<Machine.Identity, Machine.Action?>
 
     mutating func evaluateClaim(
-        _ binding: FiniteSafety<Machine.Identity>, using run: inout CheckerRun, prior: Report? = nil, receipt: FiniteSafetyReceipt,
+        _ binding: FiniteSafety<Machine.Identity>, using run: inout CheckerRun, prior: Report? = nil,
+        boundaryLeaf: Int? = nil, receipt: FiniteSafetyReceipt,
         traversalDependent: Bool = false,
         viewOmittedSnapshots: Bool = false, fingerprintOmittedSnapshots: Bool = false, fairnessAvailable: Bool = true
     ) throws -> (analysis: Report?, trace: Trace) {
         let boundary = prior?.safetyPrefix
         let empty = Trace(path: [], loop: [], edges: [])
-        let requested = TemporalObservations.request(traversal: traversalDependent, hasBoundary: boundary != nil)
+        guard (boundary != nil) == (boundaryLeaf != nil) else { throw ExplorationError.configurationMismatch }
+        let requested = TemporalObservations.request(traversal: traversalDependent, hasBoundary: boundary != nil,
+            leading: boundaryLeaf.map { $0 < binding.leadingCount } ?? false)
         let trace: Trace
         let result: Report
         switch (requested, binding.remaining) {
@@ -1725,7 +1729,13 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
                 trace = empty
                 result = .init(status: .satisfied, reason: .satisfied)
             }
-        case (.evaluate, let condition?):
+        case (.evaluate, let whole?):
+            // A raw failure already decides the suffix. Judge just the earlier
+            // siblings, using the original readings and physical row indices.
+            let condition = try boundaryLeaf.map { leaf in
+                if let failure = receipt.failure, failure.leaf <= leaf { return whole }
+                return try binding.earlierSiblings(before: leaf)
+            } ?? whole
             if checker == nil { checker = try makeChecker() }
             guard let checker else { throw ExplorationError.configurationMismatch }
             let snapshots = self.snapshots
@@ -1742,7 +1752,10 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
             trace = answer.trace
             result = answer.report.map(state: { snapshots[$0] }, action: { $0 })
         }
+        let retained = receipt.failure
         let decision = TemporalObservations.decision(hasBoundary: boundary != nil, boundaryLength: boundary?.states.count ?? 0,
+            leafDifference: (retained?.leaf ?? 0) - (boundaryLeaf ?? 0),
+            earlierFairFailure: result.status == .violated && !trace.loop.isEmpty,
             hasRetainedSafety: result.safetyPrefix != nil, retainedLength: result.safetyPrefix?.states.count ?? 0,
             satisfiedOrVacuous: result.status == .satisfied || result.status == .vacuous,
             view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots)

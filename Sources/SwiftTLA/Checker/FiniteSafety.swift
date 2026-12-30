@@ -27,6 +27,32 @@ struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
         remaining = finite ? nil : condition
     }
 
+    /// Cut only at a direct safety leaf. Conditional children stay together
+    /// because their predicates have no authority over a raw arrival.
+    func earlierSiblings(before leaf: Int) throws -> TemporalCondition<_TemporalPredicate<Snapshot>> {
+        typealias Condition = TemporalCondition<_TemporalPredicate<Snapshot>>
+        var seen = 0
+        func preceding(_ condition: Condition) -> Condition? {
+            switch condition {
+            case .all(let children):
+                var prefix: [Condition] = []
+                for child in children {
+                    if let clause = preceding(child) { prefix.append(clause) }
+                    if seen > leaf { break }
+                }
+                return .all(prefix)
+            case .always:
+                seen += 1
+                return seen > leaf ? nil : condition
+            default: return condition
+            }
+        }
+        guard let remaining, let prefix = preceding(remaining), seen == leaf + 1 else {
+            throw ExplorationError.configurationMismatch
+        }
+        return prefix
+    }
+
     /// A root supplies one state observation per leaf. A move supplies the arriving state
     /// and then the explicit transition. Stop at the first false answer, as for a throwing leaf.
     func firstFailure(from predecessor: Snapshot?, to successor: Snapshot, reading query: _AuthoredCursor.Query,

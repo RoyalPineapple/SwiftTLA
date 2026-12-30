@@ -122,3 +122,12 @@ package struct TemporalResult: Hashable, Sendable {
     package let rejected: [Set<Int>]
     package let reportsFairness: Bool
 }
+
+/// A raw prefix has no physical edge in the retained row. Keep its confirmation
+/// receipt together with the scope of any siblings preceding that predicate.
+@TLAShared
+package struct BoundaryReceipt: Hashable, Sendable {
+    package let visit: Int
+    package let source: Int
+    package let leading: Bool
+}

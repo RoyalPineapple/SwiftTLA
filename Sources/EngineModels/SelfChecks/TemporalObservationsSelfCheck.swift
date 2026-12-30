@@ -25,8 +25,9 @@ package struct TemporalObservationsSelfCheck {
     @Action mutating func decide() throws {
         try #when(!finished)
         missing = TemporalObservations.missingGoal(traversal: traversal, view: viewOmitted, fingerprint: fingerprintOmitted)
-        request = TemporalObservations.request(traversal: traversal, hasBoundary: hasBoundary)
-        decision = TemporalObservations.decision(hasBoundary: hasBoundary, boundaryLength: boundaryLength, hasRetainedSafety: hasRetainedSafety,
+        request = TemporalObservations.request(traversal: traversal, hasBoundary: hasBoundary, leading: true)
+        decision = TemporalObservations.decision(hasBoundary: hasBoundary, boundaryLength: boundaryLength,
+            leafDifference: 0, earlierFairFailure: false, hasRetainedSafety: hasRetainedSafety,
             retainedLength: retainedLength, satisfiedOrVacuous: satisfiedOrVacuous, view: viewOmitted, fingerprint: fingerprintOmitted)
         validIdentity = TemporalObservations.identityIsValid(required: requiresIdentity, available: identityAvailable)
         finished = true
@@ -46,6 +47,19 @@ package struct TemporalObservationsSelfCheck {
             && (request == .safetyOnly) == (!traversal && hasBoundary)
             && (request == .preserveBoundary) == (traversal && hasBoundary)
             && (request == .unavailable) == (traversal && !hasBoundary))
+    }
+
+    @Invariant var earlierSiblingWins: Bool {
+        TemporalObservations.request(traversal: false, hasBoundary: true, leading: false) == .evaluate
+            && TemporalObservations.decision(hasBoundary: true, boundaryLength: boundaryLength, leafDifference: -1,
+                earlierFairFailure: true, hasRetainedSafety: false, retainedLength: 0,
+                satisfiedOrVacuous: false, view: viewOmitted, fingerprint: fingerprintOmitted) == .retainResult
+            && TemporalObservations.decision(hasBoundary: true, boundaryLength: boundaryLength, leafDifference: -1,
+                earlierFairFailure: false, hasRetainedSafety: true, retainedLength: retainedLength,
+                satisfiedOrVacuous: false, view: viewOmitted, fingerprint: fingerprintOmitted) == .retainResult
+            && TemporalObservations.decision(hasBoundary: true, boundaryLength: boundaryLength, leafDifference: 1,
+                earlierFairFailure: false, hasRetainedSafety: true, retainedLength: retainedLength,
+                satisfiedOrVacuous: false, view: viewOmitted, fingerprint: fingerprintOmitted) == .retainBoundary
     }
 
     @Invariant var shortestConcreteBoundaryIsRetained: Bool {
