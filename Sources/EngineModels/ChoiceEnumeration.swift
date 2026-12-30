@@ -74,9 +74,11 @@ package struct ChoiceEnumeration {
                 || (first[place] > place + 1 && first[place] + width - 1 <= offered.count))
         }
         return childrenInRange && (2..<offered.count + 1).allSatisfy { place in
-            (0..<offered.count).filter { parent in
-                offered[parent] > 0 && first[parent] <= place && place < first[parent] + offered[parent]
-            }.count == 1
+            let parents = (0..<offered.count).filter { parent in
+                let width = offered[parent]
+                return width > 0 && first[parent] <= place && place < first[parent] + width
+            }
+            return parents.count == 1
         }
     }
 
