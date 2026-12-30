@@ -488,7 +488,10 @@ extension ParserSession {
                     // A holder binds an authored turn. Its @In function on the complete
                     // owner supplies both enumeration and membership. There are no
                     // independent values to enumerate from the owner's scalar layout.
-                    element = try sourceTypeResolver.resolve(parameter.type)
+                    guard let resolved = try? sourceTypeResolver.resolve(parameter.type) else {
+                        throw SourceParseDiagnostic(message: "The holder needs a known input type.", source: parameter.type)
+                    }
+                    element = resolved
                     domain = .value(.set([]))
                 } else {
                     (domain, element) = try parameterDomain(parameter, model: model.typeName, holderSends: true)
