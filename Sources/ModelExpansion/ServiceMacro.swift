@@ -18,7 +18,7 @@ extension ServiceExpansion {
         guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { throw ServicePropertyError() }
         return ["""
             _read {
-                yield _swiftTLAGateway_\(raw: name)(choices: nil)
+                yield _swiftTLAConnected_\(raw: name) ?? SwiftTLA._serviceProperty()
             }
             """]
     }

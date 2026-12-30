@@ -336,8 +336,8 @@ package struct StructModelSyntax {
         return header
     }
 
-    /// The app uses its typed gateway directly. A check supplies a witness
-    /// that chooses each synchronous reply on the calling step's script.
+    /// Keep the app's nonthrowing protocol intact. Its checked call site must
+    /// be able to reject a stale choice before the action can use the reply.
     static func serviceAnswers(
         for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
     ) -> String {
@@ -345,30 +345,40 @@ package struct StructModelSyntax {
             .first(where: { $0.name.text == property.requirement }) else { return "" }
         let connected = "_swiftTLAConnected_\(property.name)"
         let service = "(any \(property.requirement) & Swift.Sendable)?"
+        let storage = "\(access)var \(connected): \(service) = nil\n"
+        guard !requests.isEmpty else { return storage }
         let witness = "_SwiftTLAChoices_\(property.name)"
         var witnesses: [String] = []
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
-            let body: String
-            if let request = requests[requirement.name.text] {
-                body = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0), choices: self._choices)" }
-                    ?? "SwiftTLA._inPlaceRequest(choices: self._choices)"
-            } else {
-                // Awaited requests are separate process steps.
-                body = "let _: Never = SwiftTLA._serviceProperty()"
+            let name = requirement.name.text
+            guard let request = requests[name] else { continue }
+            // Bind the arguments once, in Swift order, even when checking without a gateway.
+            var parameters: [String] = [], arguments: [String] = []
+            for (index, parameter) in requirement.signature.parameterClause.parameters.enumerated() {
+                let label = parameter.firstName.text
+                parameters.append("\(label) _v\(index): \(parameter.type.trimmedDescription)")
+                arguments.append(label == "_" ? "_v\(index)" : "\(label): _v\(index)")
             }
             let availability = requirement.attributes.compactMap { $0.as(AttributeSyntax.self) }
                 .filter { SourceDeclarationTypes.attributeName($0) == "available" }
                 .map { $0.trimmedDescription + " " }.joined()
-            witnesses.append("    \(availability)func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
+            let reply = request.reply.map { " -> " + $0 } ?? ""
+            let body = request.replies.map { "return try SwiftTLA._inPlaceRequest(\($0), choices: _choices)" }
+                ?? "SwiftTLA._inPlaceRequest(choices: _choices)"
+            witnesses.append("""
+                \(availability)func \(name)(\(parameters.joined(separator: ", "))) throws(SwiftTLA.Refusal)\(reply) {
+                    if let _gateway { return _gateway.\(name)(\(arguments.joined(separator: ", "))) }
+                    \(body)
+                }
+                """)
         }
-        let arguments = requests.isEmpty ? "" : "_choices: choices"
-        return """
-            \(access)var \(connected): \(service) = nil
-            \(access)func _swiftTLAGateway_\(property.name)(choices: SwiftTLA.ChoiceScript?) -> any \(property.requirement) {
-                \(connected) ?? \(witness)(\(arguments))
+        return storage + """
+            private func _swiftTLAGateway_\(property.name)(choices: SwiftTLA.ChoiceScript?) -> \(witness) {
+                \(witness)(_gateway: \(connected), _choices: choices)
             }
-            struct \(witness): \(property.requirement) {
-                \(requests.isEmpty ? "" : "let _choices: SwiftTLA.ChoiceScript?")
+            private struct \(witness) {
+                let _gateway: \(service)
+                let _choices: SwiftTLA.ChoiceScript?
             \(witnesses.joined(separator: "\n"))
             }
 

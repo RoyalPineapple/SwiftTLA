@@ -210,6 +210,7 @@ package enum AttemptMethods {
     private final class Writer<Context: MacroExpansionContext>: SyntaxRewriter {
         let plan: Plan
         let context: Context
+        private var readsService = false
 
         init(plan: Plan, context: Context) {
             self.plan = plan
@@ -221,9 +222,21 @@ package enum AttemptMethods {
             var result = method.trimmed
             result.attributes = []
             // Rewrite the original nodes while their assertion locations are still mapped.
+            readsService = false
             result.body = method.body.map { visit($0) }
             // Keep the rewritten block attached to its parameters during lexical lookup.
             if let body = result.body { result.body = plan.reads.rewriting(body).cast(CodeBlockSyntax.self) }
+            if readsService, method.signature.effectSpecifiers?.throwsClause == nil, let body = result.body {
+                // A service action has no return value. A nonthrowing one can
+                // only be refused by the script, which records the rejection
+                // for the enclosing attempt. Stop before using a missing reply.
+                result.body = """
+                {
+                    do throws(SwiftTLA.Refusal) \(body)
+                    catch { return }
+                }
+                """
+            }
             var parameters = method.signature.parameterClause.parameters.map {
                 $0.with(\.attributes, []).with(\.trailingComma, .commaToken(trailingTrivia: .space))
             }
@@ -263,7 +276,10 @@ package enum AttemptMethods {
                           let name = plan.roles.field(original), plan.roles.services.contains(name) {
                     let gateway: ExprSyntax = "self._swiftTLAGateway_\(raw: name)(choices: _swiftTLAChoices)"
                     access.base = gateway.with(\.leadingTrivia, base.leadingTrivia).with(\.trailingTrivia, base.trailingTrivia)
-                    return ExprSyntax(call.with(\.calledExpression, ExprSyntax(access)))
+                    readsService = true
+                    call.calledExpression = ExprSyntax(access)
+                    let attempt: ExprSyntax = "try \(call.trimmed)"
+                    return attempt.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
                 } else {
                     return rewritten
                 }

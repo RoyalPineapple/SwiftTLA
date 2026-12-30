@@ -306,16 +306,13 @@ extension CheckableModel {
 
 /// A request answered in place, in a check: any of `replies`, each a successor of the step.
 @_documentation(visibility: internal)
-public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply], choices: ChoiceScript?) -> Reply {
+public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply], choices: ChoiceScript?) throws(Refusal) -> Reply {
     guard let script = choices, script.picker == nil else {
         // An app runs the request on its gateway; a reply picked at random would be one the service never gave.
         preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
     }
-    // `replies` lists the cases of the reply's type, so it is never empty, and the choice never refuses.
-    guard let reply = try? script.choose(from: replies) else {
-        preconditionFailure("A request answered in place has a reply to give.")
-    }
-    return reply
+    // A nonempty reply type can still disagree with the recorded width or selected value.
+    return try script.choose(from: replies)
 }
 
 /// A request answered in place that replies with nothing, in a check: it changes nothing the check sees.

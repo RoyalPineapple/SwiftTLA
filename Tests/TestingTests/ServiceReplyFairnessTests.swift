@@ -177,6 +177,83 @@ struct ServiceReplyFairnessTests {
         #expect(result.coverage.propertyResults[.eventuallyDone]?.observed == nil)
     }
 
+    @Test("A synchronous reply must still match its recorded domain and value before the step consumes it")
+    func inPlaceReplay() throws {
+        let start = try LibraryVisit.makeMachine()
+        var choices: [RecordedChoice] = []
+        try start.visitOutcomes(for: .visit, resuming: nil) { outcome in
+            if case .step(let step) = outcome {
+                choices.append(try #require(step.recordedBinding().choice))
+            }
+            return true
+        }
+        // note(visit:) returns nothing. Only an open library asks for the shelf.
+        try #require(choices.map(\.taken) == [[0], [1, 0], [1, 1], [1, 2]])
+        let top = choices[1]
+        #expect(top.sizes == [2, 3])
+        #expect(top.values == [.bool(true), LibraryVisit.Shelf.top.tlaValue])
+        // ShelfVisit offers only top and missing. Carry its actual first reply into
+        // the wider library. The index and value still agree, but the width changed.
+        let limited = try #require(try ShelfVisit.makeMachine().successors(for: .visit).first)
+        var first: RecordedChoice?
+        try limited.visitOutcomes(for: .visit, resuming: nil) { event in
+            guard case .step(let step) = event else { return true }
+            first = step.recordedBinding().choice
+            return false
+        }
+        let shelf = try #require(first)
+        #expect(shelf.sizes == [2] && shelf.taken == [0] && shelf.values == [LibraryVisit.Shelf.top.tlaValue])
+        // The other shelf also sets found to true. Comparing endpoints cannot catch the swap.
+        let stale = [
+            RecordedChoice(taken: [1] + shelf.taken, sizes: [2] + shelf.sizes, values: [.bool(true)] + shelf.values),
+            RecordedChoice(taken: top.taken, sizes: top.sizes, values: choices[2].values),
+            RecordedChoice(taken: [1], sizes: [2], values: [.bool(true)])
+        ]
+        for script in stale {
+            #expect(throws: RecordedChoiceError.mismatch) {
+                try start.replayOccurrence(.visit, choice: script) { _ in
+                    Issue.record("A stale shelf binding reached the consumer")
+                    return false
+                }
+            }
+        }
+        var visits = 0
+        try start.replayOccurrence(.visit, choice: top) { step in
+            visits += 1
+            #expect(step.recordedBinding().choice == top)
+            #expect(step.successor.visits == 1 && step.successor.found && !step.successor.missed)
+            return true
+        }
+        #expect(visits == 1 && start.visits == 0)
+    }
+
+    @Test("A nonthrowing owned request rejects a stale Bool on its sender's script")
+    func inPlaceOwnedReplay() throws {
+        let start = try PublicDoor.Interleaving.makeMachine()
+        var replies: [RecordedChoice] = []
+        try start.visitOutcomes(for: .press, resuming: nil) { event in
+            if case .step(let step) = event {
+                replies.append(try #require(step.recordedBinding().choice))
+            }
+            return true
+        }
+        try #require(replies.map(\.values) == [[.bool(false)], [.bool(true)]])
+        let reply = replies[1]
+        let stale = RecordedChoice(taken: reply.taken, sizes: reply.sizes, values: replies[0].values, inside: reply.inside)
+        #expect(throws: RecordedChoiceError.mismatch) {
+            try start.replayOccurrence(.press, choice: stale) { _ in
+                Issue.record("A stale owned reply reached the consumer")
+                return false
+            }
+        }
+        var rang: [Bool] = []
+        try start.replayOccurrence(.press, choice: reply) { step in
+            rang.append(try step.successor._systemModelForStep().bell.rang)
+            return true
+        }
+        #expect(rang == [true])
+    }
+
     @Test("Both answers at a single site remain real slots, even with identical actions and endpoints")
     func duplicateReplies() async throws {
         let report = try await #check(DuplicatePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
