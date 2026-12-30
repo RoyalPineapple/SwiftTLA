@@ -152,6 +152,13 @@ public struct SystemSnapshot: Hashable, Sendable {
         return model
     }
 
+    func observe(_ root: any _LinkedComposable, inspected: [Int: Bool]) throws -> _OwnedReadiness {
+        func read<S: SystemSpecification>(_: S.Type) throws -> _OwnedReadiness {
+            try SystemMachine<S>(snapshot: self).observeOwned(root, exhaustive: true, inspectedSites: inspected)
+        }
+        return try read(specification)
+    }
+
     var installed: SystemModels {
         SystemModels(members: members, configuration: configuration, owner: owner, leases: leases)
     }
@@ -447,7 +454,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, room: () throws -> Bool,
                      services: ServiceCalls? = nil,
-                     fronts: LinkedSource<Spec>? = nil, inspected: ((Int, Bool) -> Void)? = nil,
+                     fronts: LinkedSource<Spec>? = nil, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
                      reception: (Int, Front) -> Void = { _, _ in },
                      _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let wires = shape.wires
@@ -501,6 +508,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             var attempted = false
             var blocked = false
             var successful = false
+            // The first successful binding answers a live read even when the
+            // consumer immediately stops. An unattempted network guard is unknown.
+            defer {
+                if let inspected, !blocked, attempted || models.members[box].turnsDecideIdleness {
+                    inspected(.init(index: box, copy: position.copy), position.turn, successful)
+                }
+            }
             try member.inside(models.members[box], box, rest, selected, services, memberRoom) { action, event in
                 switch event {
                 case .attempt: attempted = true
@@ -509,11 +523,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 }
                 try publish(event, from: models, on: shape.routes, as: action, site: number,
                             services: services, visit)
-            }
-            // An intermediate network may decline room before entering
-            // the member. Never count that as a completed receiver guard.
-            if let inspected, !blocked, attempted || models.members[box].turnsDecideIdleness {
-                inspected(box, successful)
             }
             return
         }
@@ -714,7 +723,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
         init(_ models: SystemModels) { seen = Array(repeating: 0, count: models.members.count) }
 
-        mutating func inspect(_ box: Int, _ successful: Bool) {
+        private(set) var children: [WireStorage.Role: [Int: Bool]] = [:]
+
+        mutating func inspect(_ role: WireStorage.Role, _ site: Int, _ successful: Bool) {
+            let box = role.index
+            let member = Spec.members[box]
+            if !member.isLinked && member.provider != nil {
+                children[role, default: [:]][site] = successful
+            }
             seen[box] += 1
             if successful { ready.insert(box) }
         }
@@ -748,6 +764,33 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
         }
 
+        func complete(_ models: SystemModels, on shape: Shape) throws -> LinkedReadiness {
+            var results = children
+            let idle = try resolve(models, on: shape, lengths: models.queues.map(\.count)) { box, state in
+                let member = Spec.members[box]
+                guard !member.isLinked, member.provider != nil, state.turnsDecideIdleness else {
+                    return try member.idle(state)
+                }
+                // A surrounding room guard can skip a site. Only the missing
+                // sites still owe a local answer, independent of routing.
+                func local(_ machine: any SystemMemberMachine, copy: Int?) throws -> Bool {
+                    guard let child = machine.snapshot as? SystemSnapshot, let root = child.owned else {
+                        throw SystemMachineError.memberMismatch
+                    }
+                    let role = WireStorage.Role(index: box, copy: copy)
+                    let answer = try child.observe(root, inspected: results[role] ?? [:])
+                    let width = member.isCopies ? member.insideStepCount : shape.layout.memberCounts[box]
+                    let enabled = Set(answer.turns.map(\.number))
+                    for site in 1..<(width + 1) { results[role, default: [:]][site] = enabled.contains(site) }
+                    return answer.isIdle
+                }
+                if let base = state.base { return try local(base, copy: nil) }
+                return try state.copies.allSatisfy { try local($0.machine, copy: $0.number) }
+            }
+            guard let idle else { throw SystemMachineError.memberMismatch }
+            return LinkedReadiness(isIdle: idle, children: results)
+        }
+
         func observed(_ models: SystemModels, on shape: Shape) -> Bool? {
             let lengths = models.queues.map(\.count)
             if !SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: ready.isEmpty) { return false }
@@ -758,10 +801,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     func idle(_ models: SystemModels, on shape: Shape, exhaustive: Bool = true,
               reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
+        try observeLinked(models, on: shape, exhaustive: exhaustive, reception: reception).isIdle
+    }
+
+    func observeLinked(_ models: SystemModels, on shape: Shape, exhaustive: Bool,
+                       reception: (Int, Front) -> Void) throws -> LinkedReadiness {
         let lengths = models.queues.map(\.count)
         // A live read needs only one witness. In particular it must never deliver
         // a queued request to determine whether that same queue is empty.
-        if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return false }
+        if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return .init(isIdle: false) }
         let source = exhaustive ? linkedSource : nil
         if let prior = source?.demand.withLock({ $0.prior }), prior.recording == _TakenOutputs.recording {
             for (index, front) in prior.fronts { reception(index, front) }
@@ -773,16 +821,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                           fronts: source, reception: { index, front in
             demand?.fronts.append((index, front))
             reception(index, front)
-        }, inspected: { readiness.inspect($0, $1) }) { event in
+        }, inspected: { readiness.inspect($0, $1, $2) }) { event in
             demand?.record(event)
             readiness.observe(event)
             return exhaustive || readiness.enabled.isEmpty
         }
-        if !exhaustive && !readiness.enabled.isEmpty { return false }
-        let members = Spec.members
-        guard let idle = try readiness.resolve(models, on: shape, lengths: lengths, missing: { box, state in
-            try members[box].idle(state)
-        }) else { throw SystemMachineError.memberMismatch }
+        if !exhaustive && !readiness.enabled.isEmpty { return .init(isIdle: false, children: readiness.children) }
+        let idle = try readiness.complete(models, on: shape)
         demand?.idle = idle
         if let source, let complete = demand { source.demand.withLock { $0.prior = complete } }
         return idle

@@ -425,6 +425,39 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2, 1])
     }
 
+    @Test("Reading a mixed owner projects each owned poll and copy without executing it again", arguments: [false, true])
+    func mixedChildIdle(afterExpansion: Bool) throws {
+        typealias Owner = SystemMachine<MixedPolling>
+        let single = try start(), armed = try start()
+        let root = try single._systemModelForStep(), active = try armed._systemModelForStep()
+        let quiet = CountedTree(tree: ReadinessTree(), excluded: false)
+        let inactive = try Machine._ownedProjection(quiet, binding: .root)
+        let parts = [SystemMemberState(single), SystemMemberState(copies: [
+            .init(number: 1, machine: inactive), .init(number: 3, machine: armed),
+        ]), SystemMemberState(StartingBell())]
+        let machine = Owner(members: parts, configuration: single.snapshot.configuration,
+                            owner: NetworkOwner(SerialSites(parts)))
+        let pending = PendingSource(machine, observingIdle: true)
+        let model: SerialSites
+        if afterExpansion {
+            try pending.visit { _ in true }
+            let readiness = try #require(pending.completedIdle)
+            let row = CompletedRow<Owner>(snapshot: machine.snapshot, actions: [], omitted: [],
+                                          readiness: readiness, destination: nil)
+            model = try _AuthoredEnabledness.$current.withValue(.owned(row)) { try machine._systemModel() }
+        } else {
+            model = try pending.collect { try machine._systemModel() }
+            try pending.visit { _ in true }
+        }
+        #expect(model.observedIdle == false)
+        #expect(root.answers == [false, false, true])
+        #expect(active.answers == [false, false, true])
+        #expect(quiet.answers == [true, true, true])
+        #expect(root.attempts == [1, 1, 2])
+        #expect(active.attempts == [1, 1, 2])
+        #expect(quiet.attempts == [1, 2])
+    }
+
     @Test("A copied roster reuses every completed nested poll, including a refused site")
     func copiedPolls() throws {
         typealias Owner = SystemMachine<CopiedPolling>
@@ -833,6 +866,31 @@ private enum NestedPolling: PollingNetwork {
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemMachine<LinkedPolling>.self, role: "network", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
+    }
+}
+
+private enum MixedPolling: PollingNetwork {
+    static var members: [SystemMember<Self>] {
+        [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: false,
+                      action: { $0 }, memberAction: { $0 }, property: { $0 }),
+         SystemMember(copiesOf: SystemMachine<Polling>.self, role: "copies", linked: false,
+                      action: { $0.number * 10 + $1 },
+                      memberAction: { $0 > 10 ? (MemberID(number: $0 / 10), $0 % 10) : nil }, property: { $0 }),
+         SystemMember(StartingBell.self, role: "bell", linked: true,
+                      action: { _ in 3 }, memberAction: { _ in nil }, property: { _ in .field })]
+    }
+
+    static func load(_ models: SystemModels) throws -> SerialSites {
+        if models._isIdle != nil {
+            func observe(_ value: CountedTree) {
+                _ = value.answer(value.tree.isIdle)
+                _ = value.answer(value.tree.left.isIdle)
+                _ = value.answer(value.tree.right.isIdle)
+            }
+            observe(try models.model(0, as: SystemMachine<Polling>.self))
+            for child in try models.copies(1, as: SystemMachine<Polling>.self).values { observe(child) }
+        }
+        return SerialSites(models.members, observedIdle: models._isIdle)
     }
 }
 

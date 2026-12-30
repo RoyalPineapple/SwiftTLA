@@ -55,12 +55,19 @@ protocol CollectedEnabledness: Sendable {
     var order: PendingOrder { get }
 }
 
+/// The enclosing answer and the raw owned sites it inspected. A child
+/// projects only its own successful turns, even when its sibling moved.
+struct LinkedReadiness: Sendable {
+    let isIdle: Bool
+    var children: [WireStorage.Role: [Int: Bool]] = [:]
+}
+
 enum RowIdle: Sendable {
     case owned(_OwnedReadiness)
-    case linked(Bool)
+    case linked(LinkedReadiness)
     // Room may hide a receiver's local turn. Preserve the completed sites
     // and ask only about the missing member if the judge needs this state.
-    case incomplete(@Sendable (SystemSnapshot) throws -> Bool)
+    case incomplete(@Sendable (SystemSnapshot) throws -> LinkedReadiness)
 }
 
 private protocol ObservingIdle: CollectedEnabledness {
@@ -150,7 +157,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     func requestIdle() { demand.withLock { $0.requested = true } }
     var completedIdle: RowIdle? { demand.withLock { $0.idle } }
     var observedIdle: Bool? {
-        if case .linked(let result) = completedIdle { return result }
+        if case .linked(let result) = completedIdle { return result.isIdle }
         return nil
     }
 
@@ -160,7 +167,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         private var entries: [Entry?] = []
         private var sampled: [Spec.Action: [Entry?]]?
         var fronts: [(Int, Machine.Front)] = []
-        var idle = false
+        var idle = LinkedReadiness(isIdle: false)
 
         init(order: PendingOrder) {
             if order == .sampled { sampled = [:] }

@@ -308,17 +308,17 @@ extension SystemMachine {
         let source = Self(snapshot: snapshot)
         let models = snapshot.models
         let shape = source.shape(for: models.members)
-        let idle: Bool?
+        let idle: LinkedReadiness?
         switch (observing, row) {
         case (.idle, .linked(let observed)): idle = observed
         case (.idle, .incomplete(let complete)): idle = try complete(snapshot)
-        case (.idle, _): idle = try source.idle(models, on: shape, exhaustive: exhaustive, reception: reception)
+        case (.idle, _): idle = try source.observeLinked(models, on: shape, exhaustive: exhaustive, reception: reception)
         default: idle = nil
         }
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
                 (wire.linkedMember, wire.carried == nil, wire.copyValue, models.queues[index].count)
-            }, isIdle: idle))
+            }, readiness: idle))
     }
 
     private typealias ClaimModel = (value: Spec.Model, observed: _SystemObservation)

@@ -874,7 +874,7 @@ public struct SystemModels: Sendable {
     let leases: LinkedLeases
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
-    let observed: (wires: [(member: Int, output: Bool, copy: TLAValue?, count: Int)], isIdle: Bool?)?
+    let observed: (wires: [(member: Int, output: Bool, copy: TLAValue?, count: Int)], readiness: LinkedReadiness?)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
@@ -891,14 +891,14 @@ public struct SystemModels: Sendable {
 
     /// The boxes and what a claim reads beside them.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
-         wires: [(member: Int, output: Bool, copy: TLAValue?, count: Int)], isIdle: Bool?) {
+         wires: [(member: Int, output: Bool, copy: TLAValue?, count: Int)], readiness: LinkedReadiness?) {
         self.members = members
         self.configuration = configuration
         self.owner = owner
         leases = LinkedLeases()
         child = [:]
         supplied = nil
-        observed = (wires: wires, isIdle: isIdle)
+        observed = (wires: wires, readiness: readiness)
     }
 
     /// The model's own Configuration, as the generated `load` builds the author's struct with it.
@@ -908,7 +908,7 @@ public struct SystemModels: Sendable {
     }
 
     /// Whether the model is idle, for a claim; nil for a step.
-    public var _isIdle: Bool? { observed?.isIdle }
+    public var _isIdle: Bool? { observed?.readiness?.isIdle }
 
     /// The messages waiting on the model's own wires, for a claim: wire by wire in the order written, oldest first on
     /// each. Use the actual endpoint, direction and copy of each physical wire. A service may have
@@ -921,14 +921,20 @@ public struct SystemModels: Sendable {
         }
     }
 
-    private func load<Machine: SystemMemberMachine>(_ machine: Machine) throws -> Machine.SystemModel {
-        if observed?.isIdle == nil { return try machine._systemModelForStep() }
+    private func load<Machine: SystemMemberMachine>(_ machine: Machine, at role: WireStorage.Role) throws -> Machine.SystemModel {
+        guard let readiness = observed?.readiness else { return try machine._systemModelForStep() }
+        if let snapshot = machine.snapshot as? SystemSnapshot, var root = snapshot.owned {
+            let sites = readiness.children[role] ?? [:]
+            root._observeOwned(try snapshot.observe(root, inspected: sites))
+            guard let model = root as? Machine.SystemModel else { throw SystemMachineError.memberMismatch }
+            return model
+        }
         return try machine._systemModel()
     }
 
     /// The author's struct of the box at `index`, whose machine is `Machine`.
     public func model<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws -> Machine.SystemModel {
-        try project(index, as: Machine.self, load)
+        try project(index, as: Machine.self) { try load($0, at: .init(index: index, copy: nil)) }
     }
 
     private func project<Machine: SystemMemberMachine, Value>(
@@ -1018,7 +1024,7 @@ extension SystemModels {
     public func copies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
         -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
         try mapCopies(index, as: Machine.self) { id, machine in
-            var model = try load(machine)
+            var model = try load(machine, at: .init(index: index, copy: id.number))
             Machine._bindCaller(&model, id: id)
             return model
         }
@@ -1029,7 +1035,9 @@ extension SystemModels {
     @_documentation(visibility: internal)
     public func _linkedCopies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
         -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
-        try mapCopies(index, as: Machine.self) { _, machine in try load(machine) }
+        try mapCopies(index, as: Machine.self) { id, machine in
+            try load(machine, at: .init(index: index, copy: id.number))
+        }
     }
 
     private func mapCopies<Machine: SystemMemberMachine, Value>(

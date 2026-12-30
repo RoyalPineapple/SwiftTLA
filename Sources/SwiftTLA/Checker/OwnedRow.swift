@@ -73,11 +73,12 @@ extension SystemMachine {
     /// A live read needs one witness per site. An explicit idle check must also
     /// demand the remaining alternatives for faults, even after a silent success.
     func observeOwned<Root: _LinkedComposable>(
-        _ root: Root, exhaustive: Bool, reuse: OwnedReadinessReuse<Spec>? = nil
+        _ root: Root, exhaustive: Bool, reuse: OwnedReadinessReuse<Spec>? = nil,
+        inspectedSites: [Int: Bool] = [:]
     ) throws -> _OwnedReadiness {
         var enabled: [_OwnedTurn] = []
         try visitBindings(.value(root), selected: nil, room: { true }, inputs: false, reuse: reuse,
-                       exhaustive: exhaustive, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
+                       exhaustive: exhaustive, inspectedSites: inspectedSites, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
         return _OwnedReadiness(turns: enabled)
     }
 
@@ -102,9 +103,9 @@ extension SystemMachine {
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
-        exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
+        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
-        reception: (Int, Front) -> Void = { _, _ in }, inspected: ((Int, Bool) -> Void)? = nil,
+        reception: (Int, Front) -> Void = { _, _ in }, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
         _ receive: (MachineOutcome<Self>) throws -> Bool
     ) throws {
         let inputOnly = inputsOnly || (selected.map(Self._isInput) == true)
@@ -351,7 +352,11 @@ extension SystemMachine {
                 guard let site = turn as? _OwnedTurn else { throw SystemMachineError.memberMismatch }
                 // Idle is a question about the raw operation. Its role may
                 // have no public action and live reads need no step report.
-                if enabled != nil && selected == nil {
+                if let enabled, selected == nil {
+                    if let ready = inspectedSites[site.number] {
+                        if ready { enabled(site) }
+                        return
+                    }
                     try outcomes(root, nil, turn: site) {
                         try $0._take(turn, includeStutters: true)
                     }
@@ -401,8 +406,8 @@ extension SystemMachine {
                     return
                 }
                 var readiness = demand?.requested == true ? RowReadiness(models) : nil
-                let inspection: ((Int, Bool) -> Void)? = readiness == nil ? inspected : { box, successful in
-                    readiness?.inspect(box, successful)
+                let inspection: ((WireStorage.Role, Int, Bool) -> Void)? = readiness == nil ? inspected : { role, site, successful in
+                    readiness?.inspect(role, site, successful)
                 }
                 func take(_ site: Int) throws {
                     try visitInside(site, from: models, on: shape, for: selected, room: room, services: services,
@@ -416,16 +421,12 @@ extension SystemMachine {
                         try take(site)
                     }
                     if let readiness {
-                        let idle = readiness.observed(models, on: shape).map(RowIdle.linked)
+                        let idle = readiness.observed(models, on: shape).map { RowIdle.linked(.init(isIdle: $0, children: readiness.children)) }
                             ?? .incomplete { snapshot in
                                 let machine = Self(snapshot: snapshot)
                                 let models = snapshot.models
                                 let shape = machine.shape(for: models.members)
-                                guard let result = try readiness.resolve(models, on: shape, lengths: models.queues.map(\.count),
-                                    missing: { box, state in try Spec.members[box].idle(state) }) else {
-                                    throw SystemMachineError.memberMismatch
-                                }
-                                return result
+                                return try readiness.complete(models, on: shape)
                             }
                         source?.demand.withLock { $0.idle = idle }
                     }
