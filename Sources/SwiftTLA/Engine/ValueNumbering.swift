@@ -1092,6 +1092,60 @@ package struct ValueNumbering {
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
 
+    @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+        guard _saved.entries.count == 13 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.BooleanLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [[SwiftTLA.TLAValue.IntegerLiteralType]: SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), visited: _decoded0, value: _decoded1, frames: _decoded2, cursors: _decoded3, admitted: _decoded4, classes: _decoded5, counts: _decoded6, costs: _decoded7, order: _decoded8, node: _decoded9, number: _decoded10, edge: _decoded11, configuration: configuration), configuration: configuration)
+        guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
+            return nil
+        }
+        return _initial
+    }
+
     private struct _StopSuccessorTraversal: Error {
         let cause: (any Error)?
         init(cause: (any Error)? = nil) {
@@ -2526,7 +2580,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("158a9fedafbb590631ae0d638347a63311bbc4397d60d81de8f80ca32150aad5", _build, [])
+        return ("9a76353263b0ff5afadb921152ad2a3a943d174b3e58b04e85255741d39e1d60", _build, [])
     }
 
     @_documentation(visibility: internal)

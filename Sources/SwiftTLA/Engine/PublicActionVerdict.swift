@@ -510,6 +510,12 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: SwiftTLA.EmptyModelConfiguration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
         guard _saved.entries.count == 6 else {
             return nil
@@ -1322,7 +1328,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("095f740ca7fe0d21dba662b8919b8122a2d804590ac1c920a02881af5b4d4382", _build, [])
+        return ("8a891586193e9e795c325fd8e827fd72e60970f75db27b19a90bebc92c6b1603", _build, [])
     }
 
     @_documentation(visibility: internal)

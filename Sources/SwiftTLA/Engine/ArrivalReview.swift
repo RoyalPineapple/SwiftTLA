@@ -867,6 +867,29 @@ struct ArrivalReview {
 
     }
 
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+        switch call.name {
+        case "beginInitial" where call.arguments.count == 0:
+            return ._input(.beginInitial)
+        case "arrive" where call.arguments.count == 2:
+            return ._input(.arrive(frozen: try call._recordedArgument(0), permitted: try call._recordedArgument(1)))
+        case "constraint" where call.arguments.count == 1:
+            return ._input(.constraint(holds: try call._recordedArgument(0)))
+        case "identity" where call.arguments.count == 2:
+            return ._input(.identity(state: try call._recordedArgument(0), moved: try call._recordedArgument(1)))
+        case "reviewMove" where call.arguments.count == 1:
+            return ._input(.reviewMove(state: try call._recordedArgument(0)))
+        case "probed" where call.arguments.count == 1:
+            return ._input(.probed(violation: try call._recordedArgument(0)))
+        case "observedGoal" where call.arguments.count == 1:
+            return ._input(.observedGoal(found: try call._recordedArgument(0)))
+        case "safety" where call.arguments.count == 1:
+            return ._input(.safety(violation: try call._recordedArgument(0)))
+        default:
+            return nil
+        }
+    }
+
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .beginInitial:
@@ -909,17 +932,19 @@ struct ArrivalReview {
         }
     }
 
-    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
         let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ClaimReview._checkerSubject))
-        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
+        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self), restoring: _saved) { _ in
             _members
         }
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
         selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
+        let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
             _choices.begin()
             let configuration = _configuration
@@ -1246,6 +1271,10 @@ struct ArrivalReview {
         public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
         try Model._networkRoots(_parts)
         }
+        public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+            let roots = try Model._networkRoots(_parts, restoring: _saved)
+            return roots.count == 1 ? roots.first : nil
+        }
 
         public typealias OwnAction = ArrivalReview.Action
         public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
@@ -1284,6 +1313,9 @@ struct ArrivalReview {
             default:
             return nil
             }
+        }
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            try Model._recordedOwnerAction(call)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1788,7 +1820,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("91fe59c84e0f297531bdc4a642f53413a6011b0050bd1b6e21e453b97c4e244c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("f73ee71fbe54549f4653982e48ad697421523332720adddabe12203c2de05160", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

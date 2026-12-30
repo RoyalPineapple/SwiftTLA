@@ -426,6 +426,21 @@ struct ClaimReview {
 
     }
 
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+        switch call.name {
+        case "begin" where call.arguments.count == 4:
+            return ._input(.begin(excluded: try call._recordedArgument(0), redirected: try call._recordedArgument(1), violations: try call._recordedArgument(2), goals: try call._recordedArgument(3)))
+        case "observedGoal" where call.arguments.count == 1:
+            return ._input(.observedGoal(found: try call._recordedArgument(0)))
+        case "safety" where call.arguments.count == 1:
+            return ._input(.safety(violation: try call._recordedArgument(0)))
+        case "probed" where call.arguments.count == 1:
+            return ._input(.probed(violation: try call._recordedArgument(0)))
+        default:
+            return nil
+        }
+    }
+
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
@@ -452,17 +467,19 @@ struct ClaimReview {
         }
     }
 
-    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
         let _members = _SwiftTLAInitialMembers(_inspection: try _parts.model(0, as: ClaimInspection._checkerSubject))
-        return try _holderStarts(configuration: .init()) { _ in
+        return try _holderStarts(configuration: .init(), restoring: _saved) { _ in
             _members
         }
     }
 
     private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
         selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
+        let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
             _choices.begin()
 
@@ -671,6 +688,10 @@ struct ClaimReview {
         public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
         try Model._networkRoots(_parts)
         }
+        public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+            let roots = try Model._networkRoots(_parts, restoring: _saved)
+            return roots.count == 1 ? roots.first : nil
+        }
 
         public typealias OwnAction = ClaimReview.Action
         public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
@@ -709,6 +730,9 @@ struct ClaimReview {
             default:
             return nil
             }
+        }
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            try Model._recordedOwnerAction(call)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1140,7 +1164,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("f73c4efb30c4aa9598ff5fceade1c36883e1f4ae590fa00845912d1522e68382", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("b450e0884891d827f974e9cff08a01854e0577fb21ac4cd7b03098967229a906", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

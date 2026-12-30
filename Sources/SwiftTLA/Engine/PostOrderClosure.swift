@@ -958,6 +958,63 @@ package struct PostOrderClosure {
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
 
+    @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+        guard _saved.entries.count == 14 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), discovered: _decoded0, onStack: _decoded1, cursor: _decoded2, foundBy: _decoded3, stack: _decoded4, depth: _decoded5, preorder: _decoded6, order: _decoded7, edges: _decoded8, rootsRead: _decoded9, candidate: _decoded10, copied: _decoded11, cycle: _decoded12, configuration: configuration), configuration: configuration)
+        guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
+            return nil
+        }
+        return _initial
+    }
+
     private struct _StopSuccessorTraversal: Error {
         let cause: (any Error)?
         init(cause: (any Error)? = nil) {
@@ -2074,7 +2131,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("fec1fe406c8cb6f855af043c2a63c4877c86cc5ee5744a158ca0cfddd2fc0e1d", _build, [])
+        return ("a09fb16604ef49d50858f3bd363a733392603ebff9c3d0ca052ed2b90fb9635a", _build, [])
     }
 
     @_documentation(visibility: internal)

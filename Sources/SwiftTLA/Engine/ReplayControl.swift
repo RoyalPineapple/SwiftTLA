@@ -898,6 +898,12 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 14 else {
             return nil
@@ -2076,7 +2082,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("6700825fe438f806016c660fc9407e249c02b0024d62a76baf0cd182c1b95081", _build, [])
+        return ("02500e3ed2304a8db584d9508f80536cf31bb59cb70e09b720dae9a06425a6a2", _build, [])
     }
 
     @_documentation(visibility: internal)

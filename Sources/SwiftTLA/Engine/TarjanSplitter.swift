@@ -924,6 +924,69 @@ struct TarjanSplitter {
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
 
+    @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: SwiftTLA.EmptyModelConfiguration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+        guard _saved.entries.count == 17 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: StateGraph.self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+            return nil
+        }
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: [Set<SwiftTLA.TLAValue.IntegerLiteralType>].self) else {
+            return nil
+        }
+        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), graph: _decoded0, asked: _decoded1, nodes: _decoded2, index: _decoded3, lowlink: _decoded4, next: _decoded5, slot: _decoded6, reached: _decoded7, base: _decoded8, order: _decoded9, tried: _decoded10, stack: _decoded11, height: _decoded12, path: _decoded13, groups: _decoded14))
+        guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
+            return nil
+        }
+        return _initial
+    }
+
     private struct _StopSuccessorTraversal: Error {
         let cause: (any Error)?
         init(cause: (any Error)? = nil) {
@@ -2199,7 +2262,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("e5fbf860e0b4996e859e2393284b5f01a5b93c63dcb2cb632ae4e0287bb27990", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("360a27c99b1f0c4b808d026f33bbd0ffb60f3233632b28a19d7c1a16f3b96868", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

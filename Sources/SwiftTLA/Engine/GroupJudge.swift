@@ -400,6 +400,30 @@ struct GroupJudge {
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
 
+    @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: SwiftTLA.EmptyModelConfiguration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+        guard _saved.entries.count == 3 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: StateGraph.self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Fairness.self) else {
+            return nil
+        }
+        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), graph: _decoded0, fairness: _decoded1))
+        guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
+            return nil
+        }
+        return _initial
+    }
+
     private struct _StopSuccessorTraversal: Error {
         let cause: (any Error)?
         init(cause: (any Error)? = nil) {
@@ -1118,7 +1142,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4ba9f581297108bf5777136be57ff7486e60479d1fecd396c376037392c29810", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c1b1690e464897ca4c7413d538e319af4d2d5672132fb10b647378984173e57f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -962,6 +962,12 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 9 else {
             return nil
@@ -1942,7 +1948,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("7e86f92e2fff04f52dd8abbd05ea77f2eb990b69caaae7227e0e5344c9a89c4e", _build, [])
+        return ("161f94694057b91c86c57cc18cc16430d4ae71773bec9af82dfebacd93bbbe9a", _build, [])
     }
 
     @_documentation(visibility: internal)

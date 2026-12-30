@@ -513,6 +513,17 @@ struct FairLoopSearch {
 
     }
 
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+        switch call.name {
+        case "search" where call.arguments.count == 4:
+            return ._input(.search(graph: try call._recordedArgument(0), fairness: try call._recordedArgument(1), within: try call._recordedArgument(2), meeting: try call._recordedArgument(3)))
+        case "judgeNext" where call.arguments.count == 0:
+            return ._inside_self(.judgeNext)
+        default:
+            return nil
+        }
+    }
+
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .search(graph: let ___binder_4_1_11_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_11_0_4_0_1_1_s0_1, within: let _within_2, meeting: let ___binder_4_1_11_0_4_0_1_3_s0_3):
@@ -531,17 +542,19 @@ struct FairLoopSearch {
         }
     }
 
-    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
         let _members = _SwiftTLAInitialMembers(_splitter: try _parts.model(0, as: TarjanSplitter._checkerSubject), _judge: try _parts.model(1, as: GroupJudge._checkerSubject))
-        return try _holderStarts(configuration: .init()) { _ in
+        return try _holderStarts(configuration: .init(), restoring: _saved) { _ in
             _members
         }
     }
 
     private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
         selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
+        let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
             _choices.begin()
 
@@ -1011,6 +1024,10 @@ struct FairLoopSearch {
         public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
         try Model._networkRoots(_parts)
         }
+        public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+            let roots = try Model._networkRoots(_parts, restoring: _saved)
+            return roots.count == 1 ? roots.first : nil
+        }
 
         public typealias OwnAction = FairLoopSearch.Action
         public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
@@ -1058,6 +1075,9 @@ struct FairLoopSearch {
             default:
             return nil
             }
+        }
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            try Model._recordedOwnerAction(call)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1585,7 +1605,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("9a779b64dea9e595a40f4a30ac56dea12eb534e8cc465de76d293ed6fcfaae44", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("d9d37e37734b790a3929ed2c5befd1dad4cc537f4fd0dbf9615f9251c0458545", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

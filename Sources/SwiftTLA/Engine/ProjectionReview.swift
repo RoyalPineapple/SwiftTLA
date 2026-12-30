@@ -1113,6 +1113,12 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 12 else {
             return nil
@@ -2521,7 +2527,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("afb0f1ddf9e01b7325c6104b0aba26b6bce725a17fe1fe3eac7e886192fa8aaf", _build, [])
+        return ("d7bb372b1131b2771fccb4d10b770e798ce7a09de80f7896879436d35b589e66", _build, [])
     }
 
     @_documentation(visibility: internal)

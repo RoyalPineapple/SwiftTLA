@@ -563,6 +563,12 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 3 else {
             return nil
@@ -1452,7 +1458,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("db698605acaa72bfd96e38875321d5030b4b19c4ee3a0c2c5a67db9a2cf3e791", _build, [])
+        return ("4c34feec96341c063bfd1fbe13a6b8eeb37453ace0e9174d38c776c5289e5eeb", _build, [])
     }
 
     @_documentation(visibility: internal)

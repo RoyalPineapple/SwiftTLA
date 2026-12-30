@@ -1029,6 +1029,12 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 13 else {
             return nil
@@ -2161,7 +2167,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6f4a7428364b48a60b6c7a32772fa997c3cb2d752acf5cf1b62a82e9f7cde064", _build, [])
+        return ("879d97539292a5013577b35d64600f47e9df07e7f84b2feec73ce37cd6405ad4", _build, [])
     }
 
     @_documentation(visibility: internal)

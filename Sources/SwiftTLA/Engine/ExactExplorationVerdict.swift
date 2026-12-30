@@ -557,6 +557,12 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 3 else {
             return nil
@@ -1307,7 +1313,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ba146657ccc44a5e41471cd3f6cffc0bfbb5d484a3d30d1bbc89ae08b75717d6", _build, [])
+        return ("a83372f16698a16fea33babc0565d90da1d5974f9f044997638fc86be1b3081e", _build, [])
     }
 
     @_documentation(visibility: internal)

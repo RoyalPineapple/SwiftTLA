@@ -425,6 +425,12 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 3 else {
             return nil
@@ -1122,7 +1128,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("293accfa54ac0abbff75e58239ae5f8ee4c1bb927f9b5f18955cb191efe5e5c9", _build, [])
+        return ("f060e809fba7590761044660d48860d7331c33f545ffbc31a168470295461e4f", _build, [])
     }
 
     @_documentation(visibility: internal)

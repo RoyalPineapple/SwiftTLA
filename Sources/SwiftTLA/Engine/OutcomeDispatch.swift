@@ -565,6 +565,12 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 4 else {
             return nil
@@ -1401,7 +1407,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("70bbee8a746b358ef715bfc14465b02591009021c83bb134b70bd33dce936c06", _build, [])
+        return ("420f711c7a5f47d021cf88f9a39dd442bbf2af2ba129d2e6173a78adc77c82fe", _build, [])
     }
 
     @_documentation(visibility: internal)

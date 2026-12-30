@@ -217,6 +217,12 @@ package struct Scheduler {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: SwiftTLA.EmptyModelConfiguration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
         guard _saved.entries.count == 1 else {
             return nil
@@ -818,7 +824,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("3783a3b0ddad630543daf241f62a2831fe066e787c238218a3065e1a9235c68f", _build, [])
+        return ("f9657283b17e3309bd711bf1e0fa24233828a51dc978c25e95ec1726f500d2ad", _build, [])
     }
 
     @_documentation(visibility: internal)

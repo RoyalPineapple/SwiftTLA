@@ -1344,6 +1344,37 @@ struct Explore {
 
     }
 
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+        switch call.name {
+        case "start" where call.arguments.count == 0:
+            return ._input(.start)
+        case "arrive" where call.arguments.count == 3:
+            return ._input(.arrive(changed: try call._recordedArgument(0), containsGoal: try call._recordedArgument(1), permitted: try call._recordedArgument(2)))
+        case "constraint" where call.arguments.count == 1:
+            return ._input(.constraint(holds: try call._recordedArgument(0)))
+        case "identity" where call.arguments.count == 2:
+            return ._input(.identity(seen: try call._recordedArgument(0), moved: try call._recordedArgument(1)))
+        case "reviewMove" where call.arguments.count == 1:
+            return ._input(.reviewMove(seen: try call._recordedArgument(0)))
+        case "probed" where call.arguments.count == 1:
+            return ._input(.probed(violation: try call._recordedArgument(0)))
+        case "observedGoals" where call.arguments.count == 1:
+            return ._input(.observedGoals(found: try call._recordedArgument(0)))
+        case "safety" where call.arguments.count == 1:
+            return ._input(.safety(broken: try call._recordedArgument(0)))
+        case "checkedStop" where call.arguments.count == 1:
+            return ._input(.checkedStop(stopped: try call._recordedArgument(0)))
+        case "evaluationFailed" where call.arguments.count == 0:
+            return ._input(.evaluationFailed)
+        case "initialsDone" where call.arguments.count == 0:
+            return ._input(.initialsDone)
+        case "expanded" where call.arguments.count == 2:
+            return ._input(.expanded(stoppedWithMoves: try call._recordedArgument(0), stoppedWithout: try call._recordedArgument(1)))
+        default:
+            return nil
+        }
+    }
+
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .start:
@@ -1402,17 +1433,19 @@ struct Explore {
         }
     }
 
-    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
         let _members = _SwiftTLAInitialMembers(_exploration: try _parts.model(0, as: ExplorationControl._checkerSubject), _arrival: try _parts.model(1, as: ArrivalReview._checkerSubject))
-        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
+        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self), restoring: _saved) { _ in
             _members
         }
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
         selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
+        let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
             _choices.begin()
             let configuration = _configuration
@@ -1794,6 +1827,10 @@ struct Explore {
         public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
         try Model._networkRoots(_parts)
         }
+        public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+            let roots = try Model._networkRoots(_parts, restoring: _saved)
+            return roots.count == 1 ? roots.first : nil
+        }
 
         public typealias OwnAction = Explore.Action
         public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
@@ -1832,6 +1869,9 @@ struct Explore {
             default:
             return nil
             }
+        }
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            try Model._recordedOwnerAction(call)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -2510,7 +2550,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("c9975d7b9a157b6cf2acc2f844c0b9d7f7d5bb51b4022ef2aea00415083df2ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("ff2bdec2243a70ed85a2ccce6e1971e1d63a676bf4425d119a189aefd8f9a9dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

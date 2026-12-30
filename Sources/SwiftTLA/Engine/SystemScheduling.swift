@@ -1312,6 +1312,12 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 16 else {
             return nil
@@ -3152,7 +3158,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("83f7e154fcac6bfbdc0b788b02c9b05fa94e93be86b271ad3abf30d634257145", _build, [])
+        return ("ef820304e3ff85d7423013d20fd4a6c8efbb6e51d02bb0bbcd658c8f928ace26", _build, [])
     }
 
     @_documentation(visibility: internal)

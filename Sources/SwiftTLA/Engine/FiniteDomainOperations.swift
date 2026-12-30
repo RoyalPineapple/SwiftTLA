@@ -701,6 +701,12 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 4 else {
             return nil
@@ -1654,7 +1660,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("8134d7060fae71aaa2b4095d2b100899ee60a4c233299d761199772279a1b7a5", _build, [])
+        return ("e540fc25ad9791f2c903662475e54d83d2e097415cb72e3fbebe4eabf5bcf139", _build, [])
     }
 
     @_documentation(visibility: internal)

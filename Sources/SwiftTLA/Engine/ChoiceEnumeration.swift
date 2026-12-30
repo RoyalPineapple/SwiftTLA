@@ -664,6 +664,12 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 8 else {
             return nil
@@ -1458,7 +1464,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("d2b3670581a06163d5158dd0152c67380feda188a10aa32a37b29538d672b599", _build, [])
+        return ("7abfc3f3afd8e9124a86e456da74b50f1dcd07ed6e3d7830afd7266e9b157a6a", _build, [])
     }
 
     @_documentation(visibility: internal)

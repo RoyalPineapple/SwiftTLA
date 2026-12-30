@@ -777,6 +777,25 @@ package struct LiveExecution {
 
     }
 
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+        switch call.name {
+        case "begin" where call.arguments.count == 1:
+            return ._input(.begin(inDomain: try call._recordedArgument(0)))
+        case "commitInput" where call.arguments.count == 0:
+            return ._input(.commitInput)
+        case "prepare" where call.arguments.count == 2:
+            return ._input(.prepare(count: try call._recordedArgument(0), previous: try call._recordedArgument(1)))
+        case "commit" where call.arguments.count == 1:
+            return ._input(.commit(position: try call._recordedArgument(0)))
+        case "finish" where call.arguments.count == 0:
+            return ._input(.finish)
+        case "fail" where call.arguments.count == 1:
+            return ._input(.fail(cause: try call._recordedArgument(0)))
+        default:
+            return nil
+        }
+    }
+
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .begin(inDomain: let _inDomain_2):
@@ -811,17 +830,19 @@ package struct LiveExecution {
         }
     }
 
-    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
         let _members = _SwiftTLAInitialMembers(_scheduler: try _parts.model(0, as: Scheduler._checkerSubject))
-        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
+        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self), restoring: _saved) { _ in
             _members
         }
     }
 
     private static func _holderStarts(configuration _configuration: Configuration,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
         selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
+        let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
             _choices.begin()
             let configuration = _configuration
@@ -1165,6 +1186,10 @@ package struct LiveExecution {
         public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
         try Model._networkRoots(_parts)
         }
+        public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+            let roots = try Model._networkRoots(_parts, restoring: _saved)
+            return roots.count == 1 ? roots.first : nil
+        }
 
         public typealias OwnAction = LiveExecution.Action
         public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
@@ -1203,6 +1228,9 @@ package struct LiveExecution {
             default:
             return nil
             }
+        }
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            try Model._recordedOwnerAction(call)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -1672,7 +1700,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("3f8f144aa355554b782ecfd04cb5a711d3d6218cd951ce2edb1e8df8747da3e2", _build, [Scheduler.self])
+        return ("ecf75a9e79e614ed9182f9e90a92013026e1103a1f9466e896eeda63af81b2ec", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

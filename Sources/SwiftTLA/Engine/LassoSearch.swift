@@ -976,6 +976,19 @@ struct LassoSearch {
 
     }
 
+    fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+        switch call.name {
+        case "find" where call.arguments.count == 3:
+            return ._input(.find(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2)))
+        case "reuse" where call.arguments.count == 7:
+            return ._input(.reuse(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2), queue: try call._recordedArgument(3), ends: try call._recordedArgument(4), parent: try call._recordedArgument(5), via: try call._recordedArgument(6)))
+        case "advance" where call.arguments.count == 0:
+            return ._inside_self(.advance)
+        default:
+            return nil
+        }
+    }
+
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .find(input: let _input_0, groups: let ___binder_4_1_31_0_4_0_1_1_s0_1, region: let ___binder_4_1_31_0_4_0_1_2_s0_2):
@@ -998,17 +1011,19 @@ struct LassoSearch {
         }
     }
 
-    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
         let _members = _SwiftTLAInitialMembers(_cycles: try _parts.model(0, as: FairCycleSearch._checkerSubject), _paths: try _parts.model(1, as: PathSearch._checkerSubject))
-        return try _holderStarts(configuration: .init()) { _ in
+        return try _holderStarts(configuration: .init(), restoring: _saved) { _ in
             _members
         }
     }
 
     private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+        restoring _saved: SwiftTLA.TLAStateProjection? = nil,
         selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
         var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
+        let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
         repeat {
             _choices.begin()
 
@@ -1656,6 +1671,10 @@ struct LassoSearch {
         public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
         try Model._networkRoots(_parts)
         }
+        public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+            let roots = try Model._networkRoots(_parts, restoring: _saved)
+            return roots.count == 1 ? roots.first : nil
+        }
 
         public typealias OwnAction = LassoSearch.Action
         public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
@@ -1703,6 +1722,9 @@ struct LassoSearch {
             default:
             return nil
             }
+        }
+        public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            try Model._recordedOwnerAction(call)
         }
         public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
             try Model._formalCall(for: action)
@@ -2393,7 +2415,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("6233a6fa6e6a0346ba981b91e9e4b1e33213050fe349fbd4e424f5c66d64dc12", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("c48f424faf33e448052aca95a9a8cc37011a83f4be28e062654048651c665aaf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

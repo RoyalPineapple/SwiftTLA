@@ -412,6 +412,12 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 3 else {
             return nil
@@ -1049,7 +1055,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("4ca94c3f8da6a486750e4be4d430e5a749eed42bc66f8c778c086fcda16fac5a", _build, [])
+        return ("2b1e02fb273d08072ee15af88b769f034c91db71ff6960b834c4fd994b574677", _build, [])
     }
 
     @_documentation(visibility: internal)

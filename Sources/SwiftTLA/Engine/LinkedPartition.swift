@@ -494,6 +494,12 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 4 else {
             return nil
@@ -1315,7 +1321,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("9bab93b4b08a09c011992193032845adc60c31896955153261f2dceb77f09ca2", _build, [])
+        return ("df073b63f6bb2e0d9c7c4b2136fb3144b69b3669c94408a1e9a3cad8d1414c9b", _build, [])
     }
 
     @_documentation(visibility: internal)

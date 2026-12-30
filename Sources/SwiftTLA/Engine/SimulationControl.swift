@@ -1208,6 +1208,12 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 9 else {
             return nil
@@ -3071,7 +3077,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("19a72f5dbeb627d02381181548a34a52acea0b148660666532b5b851a97b14a6", _build, [])
+        return ("6e78ce9034d15e09a25729e01a6ec0843e90862297abf0c105eacce2a89d3dd6", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -704,6 +704,12 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
         guard _saved.entries.count == 6 else {
             return nil
@@ -1699,7 +1705,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("fcab0eb88aab5aab3e75c0e2af07957e622189e408110fde3d92cdf8adf950e1", _build, [])
+        return ("d3064ccfd8228e5e4cb52b44252da1dee458d7f5a769e8ca2e5fb24eac633969", _build, [])
     }
 
     @_documentation(visibility: internal)
