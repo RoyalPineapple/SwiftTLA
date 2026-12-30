@@ -75,14 +75,20 @@ struct LinkedStorageExpansionTests {
         let door = try field("$" + name, in: model.memberBlock)
         #expect(backing.accessorBlock == nil)
         #expect(backing.typeAnnotation?.type.trimmedDescription == "SwiftTLA.LinkedDoor<\(type)>")
-        #expect(getter(door)?.as(DeclReferenceExprSyntax.self)?.baseName.text == "_" + name)
+        guard case .accessors(let methods)? = door.accessorBlock?.accessors else {
+            Issue.record("A linked door must support reads and modifying sends")
+            return backing
+        }
+        let read = try #require(methods.first { $0.accessorSpecifier.text == "get" }?.body)
+        try #require(read.statements.count == 1)
+        #expect(read.statements.first?.item.as(DeclReferenceExprSyntax.self)?.baseName.text == "_" + name)
+        #expect(methods.contains { $0.accessorSpecifier.text == "_modify" })
         return backing
     }
 
     @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
-        ("@Linked var `class` = Chime()", ["private var _class: SwiftTLA.LinkedDoor<Chime>",
-            "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "Use the linked door $class"),
-        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class()")
+        ("@Linked var `class` = Chime()", ["_class", "$class"], "Use the linked door $class"),
+        ("@Owned private(set) var `class` = Bell()", ["_class"], "_swiftTLATakeOutputs_class()")
     ])
     func escapedMemberName(source: String, peers: [String], accessor: String) throws {
         let variable = try #require(Parser.parse(source: source).statements.first?.item.as(VariableDeclSyntax.self))
@@ -96,7 +102,10 @@ struct LinkedStorageExpansionTests {
             ? MacroExpansionHost.LinkedMacro.expansion(of: mark, providingAccessorsOf: variable, in: context)
             : MacroExpansionHost.OwnedMacro.expansion(of: mark, providingAccessorsOf: variable, in: context)
         #expect(context.diagnostics.isEmpty)
-        #expect(declarations.map(\.trimmedDescription) == peers)
+        let fields = declarations.compactMap { $0.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
+        #expect(fields.map { $0.pattern.trimmedDescription } == peers)
+        #expect(fields.compactMap { $0.typeAnnotation?.type.trimmedDescription } ==
+            peers.map { _ in linked ? "SwiftTLA.LinkedDoor<Chime>" : "Bell" })
         #expect(accessors.contains { $0.trimmedDescription.contains(accessor) }, "\(accessors.map(\.trimmedDescription))")
     }
 

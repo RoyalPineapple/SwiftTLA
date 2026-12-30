@@ -100,7 +100,7 @@ struct DirectedCallsTests {
         #expect(first.member.available == false)
         let second = try #require(try first.member.inputBindings(for: .reserve).first)
         #expect(try second.requests.first?.value(as: Bool.self) == false)
-        let door = LinkedDoor(Inventory(), role: "inventory")
+        var door = LinkedDoor(Inventory(), role: "inventory")
         #expect(throws: LinkedDoorError.requiresCaller) { try door.send(.reserve) }
     }
 
