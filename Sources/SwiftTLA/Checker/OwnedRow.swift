@@ -103,12 +103,12 @@ extension SystemSnapshot {
     /// ENABLED asks for raw success before priority or movement filtering.
     func hasOwnedBinding<Root: _LinkedComposable>(
         _ root: Root, selected action: Action, inside: Int? = nil, reuse: OwnedReadinessReuse<Spec>? = nil,
-        query: _AuthoredCursor.Query = .observation
+        inspectedSites: [Int: Bool] = [:], query: _AuthoredCursor.Query = .observation
     ) throws -> Bool {
         var found = false
         try visitBindings(.value(root), selected: action, room: { true }, inside: inside,
                           resuming: reuse == nil ? query.probe ?? .readiness : nil, reuse: reuse,
-                          query: query, enabled: { _ in found = true }) { _ in true }
+                          inspectedSites: inspectedSites, query: query, enabled: { _ in found = true }) { _ in true }
         return found
     }
 
@@ -159,6 +159,10 @@ extension SystemSnapshot {
         func outcomes<Root: _LinkedComposable>(_ root: Root, _ action: Action?, turn: _OwnedTurn? = nil, ordinal: Int = 0,
                                                operation: (inout Root, ChoiceScript, _AuthoredAssertions?) throws -> Bool) throws {
             let number = turn?.number
+            if let enabled, let turn, let ready = inspectedSites[turn.number] {
+                if ready { enabled(turn) }
+                return
+            }
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
             let bind = services?.gateway != nil ? Root._bindServices : nil
             try replay?.beginRecordedAttempt()
@@ -398,11 +402,7 @@ extension SystemSnapshot {
                 guard let site = turn as? _OwnedTurn else { throw SystemMachineError.memberMismatch }
                 // Idle is a question about the raw operation. Its role may
                 // have no public action and live reads need no step report.
-                if let enabled, selected == nil {
-                    if let ready = inspectedSites[site.number] {
-                        if ready { enabled(site) }
-                        return
-                    }
+                if enabled != nil, selected == nil {
                     try outcomes(root, nil, turn: site) {
                         try $0._take(turn, includeStutters: true, services: nil, choices: $1, assertions: $2)
                     }

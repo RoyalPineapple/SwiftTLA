@@ -336,6 +336,12 @@ extension SystemSnapshot: CollectingOwner {
         if let row = query.binding?.owner as? CompletedRow<Self> {
             guard let observed = row.endpoint(where: { $0.configuration == configuration && $0.owner.matches(model) })
             else { throw ExplorationError.configurationMismatch }
+            // The enclosing network can mask a local turn for lack of room.
+            // Use this member’s inspected sites, including any sites its idle
+            // observation just completed, rather than the enclosing verdict.
+            if case .carried = observed.readiness {
+                return try observed.snapshot._ownedEnabled(action, query: query)
+            }
             if let answer = observed.enabled(action) { return answer }
             guard let local = observed.local else { throw ExplorationError.configurationMismatch }
             return try local.machine._ownedEnabled(action, query: local.query)
@@ -353,7 +359,9 @@ extension SystemSnapshot: CollectingOwner {
     public func _ownedEnabled(_ action: Action, query: _AuthoredCursor.Query = .observation) throws -> Bool {
         guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
         do {
-            return try hasOwnedBinding(root, selected: action, reuse: turns(for: query.binding), query: query)
+            let row = query.binding?.owner as? CompletedRow<Self>
+            return try hasOwnedBinding(root, selected: action, reuse: turns(for: query.binding),
+                                       inspectedSites: row?.observation(at: self)?.inspected ?? [:], query: query)
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason
         }
@@ -376,7 +384,12 @@ extension SystemSnapshot: CollectingOwner {
     }
 
     func turns(for binding: _AuthoredEnabledness.Binding?) -> OwnedReadinessReuse<Spec>? {
-        binding?.matching(OwnedSource<Spec>.self) {
+        if let row = binding?.owner as? CompletedRow<Self>,
+           let endpoint = row.endpoint(where: { $0 == self && $0.hasSameConfiguration(as: self) }),
+           let local = endpoint.local {
+            return (local.query.binding?.owner as? OwnedSource<Spec>)?.turns
+        }
+        return binding?.matching(OwnedSource<Spec>.self) {
             $0.machine.snapshot == snapshot && $0.machine.hasSameConfiguration(as: self)
         }?.turns
     }

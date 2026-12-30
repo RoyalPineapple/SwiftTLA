@@ -1045,6 +1045,41 @@ struct OwnedReadinessReuseTests {
         #expect(nested.attempts == [1, 1, 2, 1, 1, 2])
     }
 
+    @Test("A delayed member predicate finishes only its room-hidden poll and reuses it for enabledness")
+    func delayedBlockedTurn() throws {
+        typealias Owner = SystemSnapshot<LinkedPolling>
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = Owner(members: parts, configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
+        let source = PendingSource(owner, observingIdle: true)
+        let fronts = try #require(owner.linkedSource(reading: source.query))
+        var offers = 0, rejected: [Int] = [], actions: [Int] = []
+        try owner.visitBindings(owner.row, selected: nil, room: {
+            offers += 1
+            return offers != 1
+        }, consuming: true, fronts: fronts) { event in
+            switch event {
+            case .attempt: break
+            case .capacityRejected(let action): rejected.append(action)
+            case .step(let step): actions.append(step.action)
+            }
+            return true
+        }
+        #expect(offers == 2 && rejected == [1] && actions.isEmpty)
+        #expect(root.attempts == [2])
+        let readiness = try #require(source.completedIdle)
+        let row = CompletedRow<Owner>(source: .init(snapshot: owner, actions: actions[...], omitted: [], readiness: readiness),
+                                      destination: nil)
+        let claims = try owner._temporalBindings(checking: [.nestedReadiness])
+        let leaf = try #require(claims[.nestedReadiness]?.condition.predicates.first)
+        let answer = try leaf(owner, owner, reading: .init(binding: .owned(row)))
+        #expect(answer)
+        #expect(root.answers == [true, true, false])
+        #expect(root.attempts == [2, 1, 1])
+        #expect(root.firstWitness == binding(0))
+    }
+
     @Test func liveReadsSkipOutputProjectionUntilTheCheckedTurn() throws {
         let projected = Locked<[Int]>([])
         var root = try start()._systemModelForStep()
