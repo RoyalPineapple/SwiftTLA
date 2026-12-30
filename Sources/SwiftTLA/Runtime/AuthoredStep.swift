@@ -130,7 +130,8 @@ public func _forEachAuthoredSuccessor<Model>(
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
 /// itself said belongs to its own role.
 func _forEachAuthoredSuccessor<Model: _MemberSender>(
-    of model: Model, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil, resuming cursor: _AuthoredCursor? = nil,
+    of model: Model, events: SystemBoxVisitor, continuingOutput: Bool = false,
+    receiving: ReceiverDemand? = nil, resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
     requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
@@ -138,8 +139,18 @@ func _forEachAuthoredSuccessor<Model: _MemberSender>(
     if case .acceptance? = receiving { accepting = true } else { accepting = false }
     try forEachSuccessor(of: model, continuingOutput: continuingOutput, resuming: cursor, { next in
         next._swiftTLARequests = .init(accepting: accepting)
-        try body(&next)
-        if let failure = next._swiftTLARequests?.failure { throw failure }
+        // An accessor reports a failure when it returns. A direct send throws
+        // at the call site. Both reject exactly the current choice.
+        do {
+            try body(&next)
+            if let failure = next._swiftTLARequests?.failure { throw failure }
+        } catch let refusal as Refusal {
+            if let count = refusal.rejectedDemand {
+                guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+                try events(.capacityRejected)
+            }
+            throw refusal
+        }
     }, { next in
         var next = next
         var requests = next._swiftTLARequests?.items ?? []

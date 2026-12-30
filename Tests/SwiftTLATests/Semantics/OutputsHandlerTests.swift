@@ -102,18 +102,28 @@ extension OutputsHandlerTests {
         let start = OrderChainPanel()
         var attempts: [Int] = []
         var batches: [[TLAValue]] = []
-        try _forEachAuthoredSuccessor(of: start, { panel in
-            let arm = try _oneOf([1, 2, 3])
+        var rejected: [Int] = []
+        var published: [Int] = []
+        try _forEachAuthoredSuccessor(of: start, events: { event in
+            guard case .capacityRejected = event else { Issue.record("Unexpected event"); return }
+            rejected.append(try #require(attempts.last))
+        }, { panel in
+            let arm = try _oneOf([1, 2, 3, 4, 5])
             attempts.append(arm)
             try panel.press()
             if arm == 2 { throw Refusal(reason: "discard all three sends") }
+            if arm == 3 { throw Refusal.outboxFull(1) }
+            if arm == 4 { _failOwnedOutputs(Refusal.outboxFull(1), in: &panel._swiftTLARequests) }
         }, said: { _ in [] }, requests: { panel, requests in
+            published.append(try #require(attempts.last))
             #expect(panel._swiftTLARequests == nil)
             #expect(panel.bell.rings == 1 && panel.chime.heard == 1)
             #expect(requests.allSatisfy { $0.owner.isEmpty && $0.output.baseName == "_send_recorder" })
             batches.append(try requests.map { try $0.output.arguments[1].formalValue })
         })
-        #expect(attempts == [1, 2, 3])
+        #expect(attempts == [1, 2, 3, 4, 5])
+        #expect(rejected == [3, 4])
+        #expect(published == [1, 5])
         #expect(batches == [[.int(1), .int(3), .int(2)], [.int(1), .int(3), .int(2)]])
         #expect(start.bell.rings == 0 && start.chime.heard == 0 && start._swiftTLARequests == nil)
     }

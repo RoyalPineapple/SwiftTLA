@@ -73,22 +73,14 @@ extension Driver: PhysicalDriver {
                          outbox: outbox, offers: offers, tickets: tickets, closed: closed, publicationPlan: plan)
         let assertions = cursor?.isApplication == true ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
-        try _forEachAuthoredSuccessor(of: start, receiving: demand, resuming: cursor, { driver in
+        try _forEachAuthoredSuccessor(of: start, events: visit, receiving: demand, resuming: cursor, { driver in
             capture?.withLock { $0 = _TakenOutputs.Capture() }
-            do {
-                try _TakenOutputs.capture(in: capture) {
-                    if let assertions {
-                        try _checkingAssertions(assertions) { try driver._swiftTLAStep_deliver() }
-                    } else {
-                        try driver._swiftTLAStep_deliver()
-                    }
+            try _TakenOutputs.capture(in: capture) {
+                if let assertions {
+                    try _checkingAssertions(assertions) { try driver._swiftTLAStep_deliver() }
+                } else {
+                    try driver._swiftTLAStep_deliver()
                 }
-            } catch let refusal as Refusal {
-                if let count = refusal.rejectedDemand {
-                    guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                    try visit(.capacityRejected)
-                }
-                throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in
             try demand.accepted()

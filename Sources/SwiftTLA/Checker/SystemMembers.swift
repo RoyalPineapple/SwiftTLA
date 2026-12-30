@@ -594,16 +594,12 @@ extension SystemSpecification {
         // All other operations already start from the bound root.
         let root = try continuingOutput ? load(models) : models._root(as: Model.self)
         let bind = try services?.binding(for: Model.self)
-        try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, receiving: receiving, resuming: cursor, { model in
+        try _forEachAuthoredSuccessor(of: root, events: visit, continuingOutput: continuingOutput,
+                                      receiving: receiving, resuming: cursor, { model in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try bind?(&model, services)
-            do {
-                try _TakenOutputs.capture(in: taken) { try body(&model) }
-            } catch let refusal as Refusal where refusal.rejectedDemand != nil {
-                try visit(.capacityRejected)
-                throw refusal
-            }
+            try _TakenOutputs.capture(in: taken) { try body(&model) }
             try bind?(&model, nil)
         }, said: _said, requests: { next, made in
             try receiving?.accepted()
