@@ -150,13 +150,6 @@ package func withRecordedChoice<Result>(_ choice: RecordedChoice, _ body: (_Auth
     return result
 }
 
-/// One checked offer. Only its selected Swift value crosses into the nonthrowing author initializer.
-@_documentation(visibility: internal)
-public struct _InitialBinding: Sendable {
-    let value: any Sendable
-    public init(_ value: some Sendable) { self.value = value }
-}
-
 /// Enumerate prefixes with the same odometer as a step. An empty offer ends this prefix
 /// before Swift needs a value. A thrown domain error or a trap stops the entire enumeration.
 @_documentation(visibility: internal)
@@ -179,45 +172,13 @@ public struct _InitialChoices {
         return try script.choose(from: values)
     }
 
-    public func binding<Value: Sendable, State>(_ value: Value, for _: KeyPath<State, Value>) -> _InitialBinding {
-        let choice = script.lastChoice
-        if checking { CheckBreadcrumbs.current?.startingChoice(choice.index, of: choice.count) }
-        return _InitialBinding(value)
+    public func binding<Value: Sendable, State>(_ value: Value, for _: KeyPath<State, Value>) -> Value {
+        if checking, let recorder = CheckBreadcrumbs.current {
+            let choice = script.lastChoice
+            recorder.startingChoice(choice.index, of: choice.count)
+        }
+        return value
     }
 
     public func advance() -> Bool { script.advance() }
-}
-
-/// Supply the checked choices to the initial construction of this model only.
-@_documentation(visibility: internal)
-public func _withInitialBindings<Model>(
-    _ bindings: [_InitialBinding], members: (any Sendable)? = nil, _ build: () -> Model
-) -> Model {
-    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings, members))
-    return ChoiceScript.$current.withValue(script) {
-        let model = build()
-        precondition(script.run.withLock { $0.consumedStarts } == bindings.count, "Missing #anyOf in model initializer")
-        return model
-    }
-}
-
-/// The same checked initializer scope carries a holder's statically typed member arguments.
-/// A normal application initializer evaluates the original child construction.
-@_documentation(visibility: internal)
-public func _initialOwnedMembers<Owner, Members>(for owner: Owner.Type, as _: Members.Type) -> Members? {
-    guard let starts = ChoiceScript.current?.starts, starts.owner == ObjectIdentifier(owner),
-          let supplied = starts.members else { return nil }
-    guard let members = supplied as? Members else { preconditionFailure("Mismatched owned start") }
-    return members
-}
-
-@_documentation(visibility: internal)
-public func _hasInitialBindings<Model>(_: Model.Type) -> Bool {
-    ChoiceScript.current?.starts?.owner == ObjectIdentifier(Model.self)
-}
-
-@_documentation(visibility: internal)
-public func _takeInitialBinding<Value>() -> Value {
-    guard let script = ChoiceScript.current else { preconditionFailure("Missing initial bindings") }
-    return script.takeStart()
 }

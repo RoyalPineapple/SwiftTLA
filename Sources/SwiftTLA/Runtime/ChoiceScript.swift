@@ -15,7 +15,6 @@ final class ChoiceScript: Sendable {
         var settling = false
         @usableFromInline var script: [Int] = []
         @usableFromInline var taken: [Int] = []
-        var consumedStarts = 0
         @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
@@ -39,23 +38,6 @@ final class ChoiceScript: Sendable {
     }
 
     @usableFromInline let run = Locked(Run())
-    /// Present only on the short scope that transfers checked starts into Swift.
-    /// A child's property defaults can run inside its holder's initializer.
-    /// Even identical value types cannot spend another declaration's bindings.
-    let starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)?
-
-    func takeStart<Value>() -> Value {
-        let index = run.withLock {
-            let position = $0.consumedStarts
-            $0.consumedStarts += 1
-            return position
-        }
-        guard let values = starts?.values, values.indices.contains(index), let value = values[index].value as? Value else {
-            preconditionFailure("An authored #anyOf did not match its checked binding")
-        }
-        return value
-    }
-
     @usableFromInline let expectedSite: Int?
     @usableFromInline let expectedSizes: [Int]?
     @usableFromInline let expectedValues: [TLAValue]?
@@ -107,9 +89,7 @@ final class ChoiceScript: Sendable {
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
-                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil,
-                           starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)? = nil) {
-        self.starts = starts
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil) {
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite
         self.expectedSizes = expectedSizes
