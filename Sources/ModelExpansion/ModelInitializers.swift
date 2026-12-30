@@ -33,9 +33,29 @@ extension ModelExpansion {
             }
         } || outsideAccess(model) != nil
         let needsInitializer = needsExplicitStart || !defaults.isEmpty || executable
-        guard needsInitializer || projectsState else { return [] }
-
+        // A peer accessor cannot see its holder's layout. Bind the declaration
+        // here, including generic holders whose owned requests cross a module.
         var projection: [DeclSyntax] = []
+        for (index, member) in held.enumerated() {
+            if member.isLinked {
+                projection.append("""
+                    public static var _swiftTLALink_\(raw: member.handle): SwiftTLA._LinkTarget {
+                        .member(\(literal: index), \(literal: member.handle))
+                    }
+                    """)
+            } else {
+                projection.append("public static var _swiftTLAMember_\(raw: member.handle): Swift.Int { \(literal: index) }")
+            }
+        }
+        for (index, link) in links.enumerated() {
+            projection.append("""
+                public static var _swiftTLALink_\(raw: link.handle): SwiftTLA._LinkTarget {
+                    .requirement(\(literal: index), \(literal: link.handle))
+                }
+                """)
+        }
+        guard needsInitializer || projectsState else { return projection }
+
         var fields: [InitializerField] = []
         for property in stored {
             let binding = property.binding, name = property.identifier
@@ -58,7 +78,7 @@ extension ModelExpansion {
             if let member, member.isLinked {
                 let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
                 input = "SwiftTLA.\(wrapper)<\(member.typeName)>"
-                value = "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))"
+                value = "\(name.text)._assigned(to: Self._swiftTLALink_\(name.sourceIdentifierName))"
             } else {
                 input = type
                 value = name.text
@@ -129,7 +149,7 @@ extension ModelExpansion {
         let needed = signatures.filter { !existing.contains($0.map(\.name.sourceIdentifierName)) }
         guard !links.isEmpty else { return needed.map(initializer) + projection }
         // The key paths check the endpoint types at the use site. Only the compiled
-        // route names survive. Loading a caller never constructs or copies its service.
+        // bound slots survive. Loading a caller never constructs or copies its service.
         let parameters = settings.map { "\($0.name.text): \($0.type)" } + links.map {
             "\($0.handle): Swift.KeyPath<_Owner, SwiftTLA.LinkedDoor<\($0.typeName)>>"
         }

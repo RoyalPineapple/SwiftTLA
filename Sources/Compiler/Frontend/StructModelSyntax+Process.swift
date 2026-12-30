@@ -110,7 +110,8 @@ extension StructModelSyntax {
                 let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
                 let request: ExprSyntax = """
                     try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed)._checkerSubject, \(action.trimmed),
-                        service: \(literal: call.role), process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
+                        service: Self._swiftTLALink_\(raw: call.role),
+                        process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
                     """
                 let record: ExprSyntax = "SwiftTLA._recordAuthoredEffect(\(request), in: &_swiftTLARequests)"
                 var statements = Array(body.statements)

@@ -25,7 +25,7 @@ extension LinkedExpansion {
             return [
                 """
                 @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
-                    _\(raw: name) = SwiftTLA.LinkedCopies<\(model)>(initialValue, role: \(literal: name))
+                    _\(raw: name) = SwiftTLA.LinkedCopies<\(model)>(initialValue, role: Self._swiftTLALink_\(raw: name))
                 }
                 """,
                 """
@@ -39,7 +39,7 @@ extension LinkedExpansion {
         return [
             """
             @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
-                _\(raw: name) = SwiftTLA.LinkedDoor(initialValue, role: \(literal: name))
+                _\(raw: name) = SwiftTLA.LinkedDoor(initialValue, role: Self._swiftTLALink_\(raw: name))
             }
             """,
             """
@@ -107,7 +107,7 @@ extension ModelExpansion {
                 if member.isLinked {
                     let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
                     storage = "SwiftTLA.\(wrapper)<\(type)>"
-                    build = ".init(\(selected) ?? \(expression), role: \(String(reflecting: name)))"
+                    build = ".init(\(selected) ?? \(expression), role: Self._swiftTLALink_\(name))"
                 } else {
                     storage = value
                     build = "\(selected) ?? \(expression)"
@@ -121,7 +121,7 @@ extension ModelExpansion {
             guard member.isLinked, !member.isCopies,
                   let variable = member.site.as(VariableDeclSyntax.self),
                   variable.bindings.first?.initializer == nil else { return nil }
-            let start = member.requiresLink ? " = .init(_requiring: \(String(reflecting: member.handle)))" : ""
+            let start = member.requiresLink ? " = .init(_requiring: Self._swiftTLALink_\(member.handle))" : ""
             return "private var _\(raw: member.handle): SwiftTLA.LinkedDoor<\(raw: member.typeName)>\(raw: start)"
         }
     }
@@ -176,7 +176,7 @@ extension OwnedExpansion {
         let begin: String, collect: String
         if copy == nil {
             begin = "_\(name)._swiftTLARequests = _swiftTLARequests?.child"
-            collect = "_swiftTLARequests?.take(&_\(name)._swiftTLARequests, from: \(String(reflecting: name)))"
+            collect = "_swiftTLARequests?.take(&_\(name)._swiftTLARequests, from: Self._swiftTLAMember_\(name))"
         } else {
             begin = """
                 for _index in _\(name).indices {
@@ -185,7 +185,7 @@ extension OwnedExpansion {
                 """
             collect = """
                 for _index in _\(name).indices {
-                    _swiftTLARequests?.take(&_\(name).values[_index]._swiftTLARequests, from: \(String(reflecting: name)))
+                    _swiftTLARequests?.take(&_\(name).values[_index]._swiftTLARequests, from: Self._swiftTLAMember_\(name))
                 }
                 """
         }

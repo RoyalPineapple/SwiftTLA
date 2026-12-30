@@ -1070,8 +1070,9 @@ extension SwiftBackend {
         let requirements = system.requirements.map { String(reflecting: $0.handle) }
         let bindings = try layout.routes.bindings.map { link in
             let box = try position(link.caller)
-            return "SwiftTLA.SystemLinkReference(box: \(box), requirement: \(String(reflecting: link.requirement)), "
-                + "target: \(String(reflecting: link.target)))"
+            let caller = system.members[box].typeName
+            return "SwiftTLA.SystemLinkReference(box: \(box), requirement: \(caller)._swiftTLALink_\(link.requirement), "
+                + "target: Model._swiftTLALink_\(link.target))"
         }
         let stores = boxes.enumerated().map { position, member in
             copies.contains(member.handle)
