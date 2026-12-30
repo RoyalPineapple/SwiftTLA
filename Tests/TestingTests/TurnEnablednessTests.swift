@@ -4,6 +4,13 @@ import SwiftTLATesting
 import Testing
 
 struct TurnEnablednessTests {
+    @Test func inputSelectedOnlyByInvariant() async throws {
+        let report = try await #check(QueryTrackedPanel.self, claims: \.tracksPress)
+        #expect(report.outcome == .held)
+        #expect(report.claims["tracksPress"] == .held)
+        #expect(report.distinctStates == 2)
+    }
+
     @Test func reportsTheSameSiteDuringExploration() async throws {
         let report = try await #check(QueryPanel.self)
         #expect(report.outcome == .held)

@@ -140,7 +140,6 @@ package enum WiredSystemSyntax {
         /// the typed owner context lazily: only a local request can invoke it. A member
         /// operation uses its own checked selector, and a field read runs no turn.
         package func needsOwnerProbe(_ claim: Claim) -> Bool {
-            guard case .constraint = claim.kind else { return false }
             if let resolved = claim.needsOwnerProbe { return resolved }
             guard holdsOnlyOwned, let own else { return false }
             return !own.actions.isEmpty || own.hasProcess
@@ -398,7 +397,7 @@ package enum WiredSystemSyntax {
             }
             guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
             if var claim = try systemClaim(variable, index: index, header: header, owner: system) {
-                if case .constraint = claim.kind, let id = checked.claimIndices[index],
+                if let id = checked.claimIndices[index],
                    let facts = dependencies?[id], let inputs = checked.authoredInputs?.indices {
                     claim.needsOwnerProbe = facts.inputs.enabled.contains { action in
                         inputs.contains(action.index) || checked.turnActions.contains(action.index)
