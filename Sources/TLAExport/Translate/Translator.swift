@@ -587,6 +587,10 @@ final class Translator {
     private func quantified(
         _ quantifier: Expr.Quantifier, _ variable: LocalID, _ collection: Expr, _ body: Expr, _ scope: Scope
     ) throws(ExportDefect) -> Translated {
+        if quantifier == .filter, case .apply(.setFlatten, let parts) = collection.kind,
+           let product = try recordProduct(parts[0], scope, filtering: (variable, body)) {
+            return product
+        }
         let domain = try members(collection, scope)
         let inner = try self.expression(body, scope)
         let bound = names.locals[variable.index]
