@@ -55,6 +55,116 @@ struct LiveReadinessTests {
         #expect(machine.snapshot == before)
     }
 
+    private func checkPolls<M: StateMachine>(_ source: PendingSource<M>, attempts: [M.Action],
+                                             successes: [(action: M.Action, site: Int, arm: Int)]) throws {
+        var offered: [M.Action] = []
+        var steps: [M.Action] = []
+        var receipts: [RecordedChoice] = []
+        try source.visit { event in
+            switch event {
+            case .attempt(let action):
+                if !M._isInput(action) { offered.append(action) }
+            case .capacityRejected:
+                Issue.record("These silent polls need no room")
+            case .step(let step):
+                guard !M._isInput(step.action) else { return true }
+                #expect(step.successor.snapshot == source.machine.snapshot)
+                #expect(step.outputs.isEmpty && step.reply == nil)
+                steps.append(step.action)
+                receipts.append(try #require(recordedChoice(inside: step.inside)))
+            }
+            return true
+        }
+        #expect(offered == attempts)
+        #expect(steps == successes.map { $0.action })
+        let expected = successes.map {
+            RecordedChoice(taken: [$0.arm], sizes: [2], values: [.int($0.arm)], inside: $0.site)
+        }
+        #expect(receipts == expected)
+    }
+
+    @Test("The successful poll and its failing alternative answer either order of questions", arguments: [false, true])
+    func readinessAndAssertionShareThePoll(assertionFirst: Bool) throws {
+        typealias Machine = ReadinessQuestions.Interleaving
+        var machine = try Machine.makeMachine()
+        try machine.step(.arm(failAt: 1))
+        let source = PendingSource(machine)
+        let failure = Machine.Property.worker(.__pcal_assert_0)
+        let turn = Machine.Action._inside_worker(.poll)
+        try source.collect {
+            let order: [Machine.Property] = assertionFirst ? [failure, .twice] : [.twice, failure]
+            for property in order {
+                let failed = try machine.violatedInvariants(checking: [property], atLevel: 1)
+                #expect(failed == (property == failure ? [failure] : []))
+            }
+            #expect(try machine.violatedInvariants(checking: [.twice, failure], atLevel: 1) == [failure])
+        }
+        try checkPolls(source, attempts: [turn, turn], successes: [(turn, 1, 0)])
+    }
+
+    @Test("A selected child assertion stops admission before the failing arm can be retried")
+    func liftedAssertionStopsAtTheSource() throws {
+        typealias Machine = ReadinessQuestions.Interleaving
+        var machine = try Machine.makeMachine()
+        try machine.step(.arm(failAt: 1))
+        let failure = Machine.Property.worker(.__pcal_assert_0)
+        var findings: [Machine.Property] = []
+        let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [.twice, failure], checkDeadlock: false), stopOnViolation: true) { event in
+            switch event {
+            case .invariantFailure(let property, let snapshot, let predecessor, let action):
+                #expect(snapshot == machine.snapshot)
+                #expect(predecessor == nil && action == nil)
+                findings.append(property)
+            case .edge, .evaluationFailure: Issue.record("The failed start must not expand")
+            default: break
+            }
+        }
+        #expect(findings == [failure])
+        #expect(result.completion == .decisiveViolation)
+        #expect(result.violatedInvariants == [failure])
+        #expect(result.edges == 0)
+    }
+
+    @Test("Nested polls retain the successful arm at each physical site")
+    func nestedAssertionsKeepTheirSites() throws {
+        typealias Machine = ReadinessTree.Interleaving
+        var tree = ReadinessTree()
+        tree.both()
+        tree.arm(failAt: 1)
+        let machine = try Machine.makeMachine()._systemStored(tree)
+        let source = PendingSource(machine)
+        let left = Machine.Property.left(.witness(.__pcal_assert_0))
+        let right = Machine.Property.right(.witness(.__pcal_assert_0))
+        try source.collect {
+            // Demand the sites out of roster order. Left fails second, right first.
+            for property in [right, left] {
+                #expect(try machine.violatedInvariants(checking: [property], atLevel: 1) == [property])
+            }
+        }
+        let first = Machine.Action._inside_left(._inside_witness(.poll))
+        let second = Machine.Action._inside_right(._inside_witness(.poll))
+        try checkPolls(source, attempts: [first, first, second, second], successes: [(first, 1, 0), (second, 2, 1)])
+    }
+
+    @Test("Linked polls with equal labels share neither a failing arm nor its successful sibling")
+    func linkedAssertionKeepsTheReceiver() throws {
+        var left = try ReadinessWitness.makeMachine()
+        try left.step(.arm(failAt: 2))
+        var right = left
+        try right.step(.arm(failAt: 1))
+        let members = [SystemMemberState(left), SystemMemberState(right)]
+        let machine = SystemMachine<TwinSites>(members: members,
+            configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
+        let source = PendingSource(machine)
+        let failure = ReadinessWitness.Property.__pcal_assert_0
+        try source.collect {
+            #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1) == [failure])
+        }
+        // Linked leaves announce a binding once, then yield its successful choices.
+        try checkPolls(source, attempts: [.poll, .poll], successes: [(.poll, 1, 0), (.poll, 1, 1), (.poll, 2, 0)])
+    }
+
     @Test func readingTemporalFieldsDoesNotRunAnUnrelatedTurn() throws {
         var machine = try ReadinessClaims.Interleaving.makeMachine()
         let start = machine.snapshot
