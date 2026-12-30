@@ -97,8 +97,10 @@ public protocol StateMachine: Sendable {
     func actionCandidates() throws -> [Action]
     /// An authored observation reads the concrete exploration level.
     static var readsCheckingLevel: Bool { get }
-    /// Deliver each occurrence in operation order. A false result stops the producer.
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
+    /// Forward the supplied cursor only to the selected physical operation.
+    @_documentation(visibility: internal)
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     /// A compiler-owned validity check for actions at a probed arrival. This does not
     /// publish application effects or admit the candidate.
     @_documentation(visibility: internal)

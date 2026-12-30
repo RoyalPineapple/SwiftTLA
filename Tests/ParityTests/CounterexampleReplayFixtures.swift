@@ -59,7 +59,8 @@ struct CounterexampleReplayProbe: StateMachine {
     func actionCandidates() throws -> [Action] { throw Failure.unexpectedEvaluation }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.unexpectedEvaluation }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let action: Action
         switch snapshot {
         case .root: action = .fork

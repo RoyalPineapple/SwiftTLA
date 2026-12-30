@@ -43,8 +43,9 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
 
     func actionCandidates() throws -> [Action] { try machine.actionCandidates() }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try machine.visitOutcomes(for: selected) { outcome in
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try machine.visitOutcomes(for: selected, resuming: cursor) { outcome in
             switch outcome {
             case .attempt(let action): return try visit(.attempt(action))
             case .capacityRejected(let action): return try visit(.capacityRejected(action))

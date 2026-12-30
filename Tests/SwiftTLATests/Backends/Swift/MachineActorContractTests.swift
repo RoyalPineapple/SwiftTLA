@@ -60,7 +60,8 @@ private struct InterruptedCountdown: ActorMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { throw Fault.unexpectedCheck }
     func actionCandidates() throws -> [Action] { throw Fault.unexpectedCheck }
     func successors() throws -> [(action: Action, machine: Self)] { throw Fault.unexpectedCheck }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws { throw Fault.unexpectedCheck }
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws { throw Fault.unexpectedCheck }
     func formalProjection(of snapshot: Int) throws -> TLAStateProjection { throw Fault.unexpectedCheck }
     func formalCall(for action: Action) throws -> FormalActionCall { throw Fault.unexpectedCheck }
 }

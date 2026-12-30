@@ -63,7 +63,8 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
     }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard selected == nil || selected == .advance else { return }
         expansions.withLock { $0.append(snapshot) }
         guard snapshot == 0 else { return }
@@ -85,7 +86,7 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
             return
         }
         if refuseReply {
-            try _forEachAuthoredSuccessor(of: 0, { _ in
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _ in
                 if try !_oneOf([false, true]) {
                     _ = try _serviceAnswer([false], site: "poll", services: nil) { _ in false }
                     throw Refusal(reason: "wait")
@@ -94,7 +95,7 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
             return
         }
         do {
-            try _forEachAuthoredSuccessor(of: 0, { value in
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
                 value = try _oneOf(bindings)
                 let chosen = value
                 attempts.withLock { $0.append(chosen) }

@@ -22,14 +22,11 @@ struct ComposedTurnTests {
         #expect(try steps.map { try $0.successor._systemModelForStep().result } == [13, 14, 15, 23, 24, 25])
         for (step, script) in zip(steps, tapes) {
             var delivered = 0
-            try withRecordedChoice(script) {
-                try start.visitOutcomes(for: step.action) { event in
-                    guard case .step(let replay) = event else { return true }
-                    delivered += 1
-                    #expect(replay.successor.snapshot == step.successor.snapshot)
-                    #expect(recordedChoice(inside: replay.inside) == script)
-                    return true
-                }
+            try start.replayOccurrence(step.action, choice: script, recording: false) { replay in
+                delivered += 1
+                #expect(replay.successor.snapshot == step.successor.snapshot)
+                #expect(recordedChoice(inside: replay.inside) == script)
+                return true
             }
             #expect(delivered == 1)
         }
@@ -43,11 +40,9 @@ struct ComposedTurnTests {
         ]
         for script in invalid {
             #expect(throws: RecordedChoiceError.mismatch) {
-                try withRecordedChoice(script) {
-                    try start.visitOutcomes(for: first.action) { event in
-                        if case .step = event { Issue.record("Invalid composed script delivered a turn") }
-                        return true
-                    }
+                try start.replayOccurrence(first.action, choice: script, recording: false) { _ in
+                    Issue.record("Invalid composed script delivered a turn")
+                    return true
                 }
             }
         }

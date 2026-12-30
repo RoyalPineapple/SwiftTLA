@@ -76,7 +76,7 @@ struct OwnedFamilySiteTests {
     ) throws -> [S.Action] {
         var rejected: [S.Action] = []
         var admissions = 0
-        try owner._visitSystemInside(site, for: selected, services: nil, room: {
+        try owner._visitSystemInside(site, for: selected, resuming: nil, services: nil, room: {
             admissions += 1
             return false
         }) { event in

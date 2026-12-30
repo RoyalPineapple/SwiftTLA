@@ -42,7 +42,8 @@ struct ExplorationDriverProbe: StateMachine {
         snapshot == .terminal && checking.contains(.reachedTerminal) ? [.reachedTerminal] : []
     }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         expansion?(snapshot)
         let callbacks: [(Action, Snapshot)]
         switch snapshot {

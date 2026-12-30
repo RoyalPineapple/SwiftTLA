@@ -253,10 +253,8 @@ extension SystemMachine: CollectingOwner {
     public func _ownedEnabled(_ action: Action) throws -> Bool {
         guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
         do {
-            return try ChoiceScript.$selected.withValue(nil) {
-                try _TakenOutputs.isolating {
-                    try hasOwnedBinding(root, selected: action, reuse: collectedTurns)
-                }
+            return try _TakenOutputs.isolating {
+                try hasOwnedBinding(root, selected: action, reuse: collectedTurns)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason
@@ -264,7 +262,7 @@ extension SystemMachine: CollectingOwner {
     }
 
     var linkedSource: LinkedSource<Spec>? {
-        guard let source = _AuthoredEnabledness.owner as? LinkedSource<Spec>, ChoiceScript.selected == nil,
+        guard let source = _AuthoredEnabledness.owner as? LinkedSource<Spec>,
               ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil,
               source.machine.snapshot == snapshot, source.machine.hasSameConfiguration(as: self) else { return nil }
         return source

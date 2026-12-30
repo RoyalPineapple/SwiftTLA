@@ -220,8 +220,9 @@ struct ServiceReplyFairnessTests {
             // Retain the checked Bool but select the other binding on the same label.
             let altered = RecordedChoice(taken: [1 - index], sizes: script.sizes, values: script.values, inside: script.inside)
             #expect(throws: RecordedChoiceError.mismatch) {
-                try withRecordedChoice(altered) {
-                    try start.visitOutcomes(for: call) { _ in true }
+                try start.replayOccurrence(call, choice: altered, recording: true) { _ in
+                    Issue.record("A stale service binding reached the consumer")
+                    return false
                 }
             }
         }

@@ -453,7 +453,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, room: () throws -> Bool,
-                     services: ServiceCalls? = nil,
+                     resuming cursor: _AuthoredCursor?, services: ServiceCalls? = nil,
                      fronts: LinkedSource<Spec>? = nil, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
                      reception: (Int, Front) -> Void = { _, _ in },
                      _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -461,7 +461,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard number > wires.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
-            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, room: room, services: services, fronts: fronts, visit) {
+            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, room: room,
+                                        resuming: cursor, services: services, fronts: fronts, visit) {
                 reception(number - 1, front)
             }
             return
@@ -476,7 +477,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     return
                 }
                 try evaluating(action) {
-                    try Spec.visitOwn(models, services: services, {
+                    try Spec.visitOwn(models, resuming: cursor, services: services, {
                         try Spec.takeOwnerTurn(turn, on: &$0, services: services)
                     }) {
                         try publish($0, from: models, on: shape.routes, as: action, site: number,
@@ -517,7 +518,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     inspected(.init(index: box, copy: position.copy), position.turn, successful)
                 }
             }
-            try member.inside(models.members[box], box, rest, selected, services, memberRoom) { action, event in
+            try member.inside(models.members[box], box, rest, selected, cursor, services, memberRoom) { action, event in
                 switch event {
                 case .attempt: attempted = true
                 case .capacityRejected: blocked = true
@@ -589,12 +590,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     private func delivery(on index: Int, from models: SystemModels, routes: SystemRoutes<Spec>, room: () throws -> Bool,
-                          services: ServiceCalls?,
+                          resuming cursor: _AuthoredCursor?, services: ServiceCalls?,
                           fronts: LinkedSource<Spec>?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
         let wire = routes.wires[index]
         guard try visit(.attempt(wire.delivery)) else { throw EndOfRow.stop }
         guard models.queues[index].count > 0 else { return nil }
-        let prior = fronts?.takeFront(index)
+        let prior = cursor == nil ? fronts?.takeFront(index) : nil
         guard try room(), let demand = try prior?.plan ?? receiverPlan(index, from: models, on: routes.wires) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfRow.stop }
             return .noRoom
@@ -609,14 +610,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         outbox: target, services: services, visit)
         }
         try evaluating(wire.delivery) {
-            var cursor: _AuthoredCursor?
+            var attempt = cursor
             if let prior {
                 guard let first = prior.first else { return }
                 try ChoiceScript.$current.withValue(prior.choices) { try accept(first) }
                 guard let choices = prior.choices, choices.advance() else { return }
-                cursor = _AuthoredCursor(script: choices)
+                attempt = _AuthoredCursor(script: choices)
             }
-            try wire.visitReceiver(models, demand: demand, resuming: cursor, services: services, accept)
+            try wire.visitReceiver(models, demand: demand, resuming: attempt, services: services, accept)
         }
         return front
     }

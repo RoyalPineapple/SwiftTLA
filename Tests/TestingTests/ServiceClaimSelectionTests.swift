@@ -1,5 +1,5 @@
-@testable import SwiftTLA
-import SwiftTLATesting
+@_spi(Checking) @testable import SwiftTLA
+@testable import SwiftTLATesting
 import Testing
 
 struct ServiceClaimSelectionTests {
@@ -78,6 +78,26 @@ struct ServiceClaimSelectionTests {
         #expect(queries.isEmpty)
     }
 
+    @Test("Rendering a recorded reply never enters the subject again")
+    func renderingUsesRecordedAnswer() throws {
+        let machine = ReplyProbe(failOnAnswer: true)
+        let selection = try ClaimSelection<ReplyProbe>(model: "ReplyProbe", selection: ["safe"])
+        let search = try TurnReceipt.recording {
+            try machine.checkReport(properties: selection.checked, checkDeadlock: false, maximumStates: 2)
+        }
+        let attempts = machine.entries.withLock { $0 }
+        try #require(attempts >= 2)
+        for _ in 0..<2 {
+            let report = try SwiftTLATesting.CheckReport(model: "ReplyProbe", search: search,
+                                                         describedBy: machine, claims: selection)
+            #expect(report.outcome == .violated("safe"))
+            let steps = try #require(report.trace).steps
+            try #require(steps.count == 2)
+            #expect(steps[1].choice == RecordedChoice(taken: [1], sizes: [2], values: [.int(1)], inside: 1))
+            #expect(machine.entries.withLock { $0 } == attempts)
+        }
+    }
+
     @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")
     func reportsOnlySelectedTemporalClaims() throws {
         let machine = ReplyProbe()
@@ -107,7 +127,8 @@ private struct ReplyProbe: ServiceMachine {
     let bindings = Locked(0)
     let entries = Locked(0)
     let stateQueries = Locked([String]())
-    let snapshot = 0
+    var failOnAnswer = false
+    var snapshot = 0
 
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
@@ -126,10 +147,19 @@ private struct ReplyProbe: ServiceMachine {
         return [.steady: .always { _, _ in true }]
     }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard try visit(.attempt(.answer)) else { return }
-        entries.withLock { $0 += 1 }
-        _ = try visit(.step(.init(action: .answer, successor: self, inside: 1)))
+        try _forEachAuthoredSuccessor(of: self, resuming: cursor, { next in
+            entries.withLock { $0 += 1 }
+            if failOnAnswer {
+                let value = try _oneOf(0...1)
+                try _when(value == 1, "first answer refused")
+                next.snapshot = value
+            }
+        }, { next in
+            _ = try visit(.step(.init(action: .answer, successor: next, inside: 1)))
+        })
     }
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
@@ -139,7 +169,7 @@ private struct ReplyProbe: ServiceMachine {
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         stateQueries.withLock { $0.append("invariant") }
-        return []
+        return snapshot == 0 ? [] : [.safe]
     }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
         stateQueries.withLock { $0.append("goal") }

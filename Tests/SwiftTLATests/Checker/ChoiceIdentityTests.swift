@@ -96,13 +96,14 @@ private struct ParallelArms: StateMachine {
     }
 
     private struct Stop: Error {}
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard snapshot == 0 else { return }
         let action = selected ?? .advance
         guard try visit(.attempt(action)) else { return }
         guard action == .advance else { throw Failure.unexpectedBoundary }
         do {
-            try _forEachAuthoredSuccessor(of: 0, { value in
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
                 let choice = try _oneOf(0...4)
                 attempts.withLock { $0.append(choice) }
                 if choice < 2 { throw Refusal(reason: "closed") }

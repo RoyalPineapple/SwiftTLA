@@ -18,13 +18,10 @@ struct RecordedChoiceTests {
         for arm in 0..<5 {
             var selected: [RecordedChoice] = []
             let choice = RecordedChoice(taken: [arm], sizes: [5], values: [.int(arm + 1)])
-            let found = try withRecordedChoice(choice) {
-                try start.visitSuccessors(for: .pick) { _ in
-                    selected.append(try #require(recordedChoice()))
-                    return true
-                }
+            try start.replayOccurrence(.pick, choice: choice, recording: false) { _ in
+                selected.append(try #require(recordedChoice()))
+                return true
             }
-            #expect(found)
             #expect(selected == [choice])
         }
         #expect(recordedChoice() == nil)
@@ -34,8 +31,8 @@ struct RecordedChoiceTests {
     func oneAttempt() throws {
         var attempts: [[Int]] = []
         var visits: [RecordedChoice] = []
-        func visit() throws {
-            try _forEachAuthoredSuccessor(of: 0, { value in
+        func visit(_ cursor: _AuthoredCursor?) throws {
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
                 let first = try _oneOf(0...2)
                 let second = try _oneOf(0...first)
                 attempts.append([first, second])
@@ -44,18 +41,18 @@ struct RecordedChoiceTests {
             }, { _ in visits.append(try #require(recordedChoice())) })
         }
         let chosen = RecordedChoice(taken: [2, 1], sizes: [3, 3], values: [.int(2), .int(1)])
-        try withRecordedChoice(chosen, visit)
+        try withRecordedChoice(chosen) { try visit($0) }
         #expect(attempts == [[2, 1]])
         #expect(visits == [chosen])
         attempts.removeAll()
         visits.removeAll()
         #expect(throws: RecordedChoiceError.mismatch) {
-            try withRecordedChoice(.init(taken: [1, 0], sizes: [3, 2], values: [.int(1), .int(0)]), visit)
+            try withRecordedChoice(.init(taken: [1, 0], sizes: [3, 2], values: [.int(1), .int(0)])) { try visit($0) }
         }
         #expect(attempts == [[1, 0]])
         #expect(visits.isEmpty)
         attempts.removeAll()
-        try visit()
+        try visit(nil)
         #expect(attempts == [[0, 0], [1, 0], [1, 1], [2, 0], [2, 1], [2, 2]])
         #expect(visits.map(\.taken) == [[0, 0], [2, 0], [2, 1], [2, 2]])
         #expect(visits.first?.sizes == [3, 1])
@@ -71,8 +68,8 @@ struct RecordedChoiceTests {
         #expect(first.values == [.int(7)])
         var consumed: [Int] = []
         #expect(throws: RecordedChoiceError.mismatch) {
-            try withRecordedChoice(first) {
-                try _forEachAuthoredSuccessor(of: 0, { value in
+            try withRecordedChoice(first) { cursor in
+                try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
                     value = try _oneOf([9, 7])
                     consumed.append(value)
                 }, { _ in Issue.record("A different arm was delivered") })
@@ -92,24 +89,24 @@ struct RecordedChoiceTests {
         for tape in malformed {
             var visits = 0
             #expect(throws: RecordedChoiceError.mismatch) {
-                try withRecordedChoice(tape) {
-                    try _forEachAuthoredSuccessor(of: 0, { $0 = try _oneOf([7, 9]) }, { _ in visits += 1 })
+                try withRecordedChoice(tape) { cursor in
+                    try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { $0 = try _oneOf([7, 9]) }, { _ in visits += 1 })
                 }
             }
             #expect(visits == 0)
         }
         let empty = RecordedChoice(taken: [], sizes: [])
-        #expect(throws: RecordedChoiceError.mismatch) { try withRecordedChoice(empty) {} }
+        #expect(throws: RecordedChoiceError.mismatch) { try withRecordedChoice(empty) { _ in } }
         var observed: RecordedChoice?
-        try withRecordedChoice(empty) {
-            try _forEachAuthoredSuccessor(of: 0, { $0 = 1 }, { _ in observed = recordedChoice() })
+        try withRecordedChoice(empty) { cursor in
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { $0 = 1 }, { _ in observed = recordedChoice() })
         }
         #expect(observed == empty)
         var calls = 0
         #expect(throws: RecordedChoiceError.mismatch) {
-            try withRecordedChoice(empty) {
+            try withRecordedChoice(empty) { cursor in
                 for _ in 0..<2 {
-                    try _forEachAuthoredSuccessor(of: 0, { _ in calls += 1 }, { _ in })
+                    try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _ in calls += 1 }, { _ in })
                 }
             }
         }

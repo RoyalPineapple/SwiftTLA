@@ -53,7 +53,8 @@ private struct SampledOrder: StateMachine {
         if schedule == .terminal && snapshot == 1 { return [.advance, .finish] }
         return snapshot == 0 || schedule == .cycle ? actions : []
     }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let requested = try selected.map { [$0] } ?? actionCandidates()
         for action in requested {
             guard try visit(.attempt(action)) else { return }

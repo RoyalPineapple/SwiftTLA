@@ -426,12 +426,9 @@ struct BoundRouteAdmissionTests {
                 #expect(subject.snapshot == start.snapshot)
             }
         }
-        // Even a rejected trace must not start enumerating the sender's siblings.
         var missing = turns[1]
         missing.choice = nil
-        let probe = ChoiceScript()
-        try ChoiceScript.$selected.withValue(probe) { try reject(missing) }
-        #expect(probe.run.withLock { $0.attempt == .waiting })
+        try reject(missing)
 
         var wrong = turns[0]
         wrong.choice = turns[1].choice

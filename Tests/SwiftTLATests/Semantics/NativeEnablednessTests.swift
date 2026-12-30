@@ -222,16 +222,36 @@ extension NativeEnablednessTests {
         }
         #expect(values == [1, 1, 2])
         #expect(receipts == (1...3).map { RecordedChoice(taken: [$0], sizes: [4], values: [.int($0)]) })
-        for (index, receipt) in receipts.enumerated() {
-            var replay: [Int] = []
-            try withRecordedChoice(receipt) {
-                try machine.visitOutcomes(for: .choose) { outcome in
-                    if case .step(let step) = outcome {
-                        #expect(recordedChoice() == receipt)
-                        replay.append(step.successor.value)
+        // An intervening probe cannot spend the selected attempt, even before
+        // the producer has started it. The sampled row must keep its prefix.
+        let last = try #require(receipts.last)
+        let pending = PendingSource(machine, order: .sampled)
+        try pending.collect {
+            try withRecordedChoice(last) { cursor in
+                #expect(try machine.isEnabled(.choose))
+                try machine.visitOutcomes(for: .choose, resuming: cursor) { event in
+                    if case .step(let step) = event {
+                        #expect(step.successor.value == 2)
+                        #expect(recordedChoice() == last)
                     }
                     return true
                 }
+            }
+            var resumed: [RecordedChoice] = []
+            try machine.visitOutcomes(for: .choose) { event in
+                if case .step = event { resumed.append(try #require(recordedChoice())) }
+                return true
+            }
+            #expect(resumed == receipts)
+        }
+        for (index, receipt) in receipts.enumerated() {
+            var replay: [Int] = []
+            try machine.replayOccurrence(.choose, choice: receipt, recording: false) { step in
+                #expect(recordedChoice() == receipt)
+                #expect(try machine.isEnabled(.choose))
+                #expect(recordedChoice() == receipt)
+                replay.append(step.successor.value)
+                return true
             }
             #expect(replay == [values[index]])
         }
@@ -260,7 +280,7 @@ extension NativeEnablednessTests {
             }
             #expect(attempts == [0, 1])
             do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, produce) { _, _ in
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _ in
                     delivered.append(try #require(recordedChoice()).taken)
                     if stop { throw Abort.stop }
                 }
@@ -290,7 +310,7 @@ extension NativeEnablednessTests {
         try PendingSource(machine).collect {
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             #expect(LeafSource.collecting(other) == nil)
-            try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, { _, _ in
+            try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, resuming: nil, { _, _ in
                 Issue.record("The exhausted finish binding ran again")
             }, { _, _ in Issue.record("An unavailable finish succeeded") })
         }

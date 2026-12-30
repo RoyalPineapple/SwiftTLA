@@ -110,17 +110,22 @@ extension StateMachine {
     /// silent turns. It must not consume application replies or random draws.
     package func replayOccurrence(_ action: Action, choice: RecordedChoice?, recording: Bool,
                                   _ accept: (MachineStep<Self>) throws -> Bool) throws {
-        func visit() throws {
-            try visitOutcomes(for: action) { event in
+        func visit(_ cursor: _AuthoredCursor?) throws {
+            try visitOutcomes(for: action, resuming: cursor) { event in
                 guard case .step(let step) = event else { return true }
-                guard step.action == action, choice == nil || step.inside == choice?.inside else {
-                    throw RecordedChoiceError.mismatch
+                guard step.action == action else { throw RecordedChoiceError.mismatch }
+                if let cursor {
+                    guard step.inside == cursor.script.expectedSite,
+                          cursor.script.run.withLock({ $0.attempt == .delivered }) else {
+                        throw RecordedChoiceError.mismatch
+                    }
                 }
                 return try accept(step)
             }
         }
         func execute() throws {
-            if let choice { try withRecordedChoice(choice, visit) } else { try visit() }
+            guard let choice else { return try visit(nil) }
+            try withRecordedChoice(choice) { try visit($0) }
         }
         try ChoicePicker.$current.withValue(nil) {
             if recording { try TurnReceipt.recording(execute) } else { try execute() }

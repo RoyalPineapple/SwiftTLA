@@ -234,10 +234,10 @@ extension SystemMachine {
 
     // MARK: Successors
 
-    public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        let consuming = selected == nil || _AuthoredEnabledness.owner?.order == .sampled
-        let replay = selected != nil && ChoiceScript.selected != nil && ChoiceScript.current == nil
-        try visitBindings(row, selected: selected, room: { true }, source: replay ? .external : .roster,
+    public func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                              _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        let consuming = cursor == nil && (selected == nil || _AuthoredEnabledness.owner?.order == .sampled)
+        try visitBindings(row, selected: selected, room: { true }, resuming: cursor, source: cursor == nil ? .roster : .external,
                           reuse: consuming ? collectedTurns : nil,
                           consuming: consuming, visit)
     }
@@ -848,14 +848,15 @@ extension SystemMachine: SystemMemberMachine {
         Spec.members.flatMap(\.copyRoles)
     }
 
-    public func _visitSystemInside(_ number: Int, for selected: Action?, services: ServiceCalls?, room: () throws -> Bool,
+    public func _visitSystemInside(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
+                                   services: ServiceCalls?, room: () throws -> Bool,
                                    _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false,
+        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false, resuming: cursor,
                           qualified: true, services: services, visit)
     }
 
     func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try _visitSystemInside(number, for: selected, services: services, room: { true }, visit)
+        try _visitSystemInside(number, for: selected, resuming: nil, services: services, room: { true }, visit)
     }
 
     public func _systemModel() throws -> Spec.Model {

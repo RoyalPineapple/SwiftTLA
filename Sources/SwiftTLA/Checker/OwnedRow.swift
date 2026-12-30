@@ -99,7 +99,7 @@ extension SystemMachine {
     /// Visit outside bindings first, then each declared turn in roster order.
     func visitBindings(
         _ row: Row, selected: Action?, room: () throws -> Bool, inside: Int? = nil, inputs: Bool = true,
-        source: InputSource = .roster, qualified: Bool = false,
+        resuming cursor: _AuthoredCursor? = nil, source: InputSource = .roster, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
@@ -111,16 +111,12 @@ extension SystemMachine {
         let inputOnly = inputsOnly || (selected.map(Self._isInput) == true)
         let offerInputs = inputs && (selected == nil || inputOnly)
         typealias Reuse = OwnedReadinessReuse<Spec>
-        let replay: ChoiceScript?
-        switch row {
-        case .value:
-            replay = enabled == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
-        case .linked:
-            replay = qualified || ChoiceScript.current != nil ? nil : ChoiceScript.selected
-            replay?.settlingOutputs()
-        }
+        // The recorded site belongs to the outer roster. Nested rows already
+        // have a local site and must let the outermost handler settle first.
+        let replay = cursor?.replay
+        if case .linked = row, !qualified { replay?.settlingOutputs() }
         let shared: Reuse? = reuse.flatMap { pending in
-            guard ChoiceScript.selected == nil, source == .roster,
+            guard cursor == nil, source == .roster,
                   ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil else { return nil }
             return pending
         }
@@ -133,7 +129,7 @@ extension SystemMachine {
         let reporting = _TakenOutputs.recording
         // Keep a consumer's failure outside the scope of authored evaluation.
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
-            if case .linked = row, case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
+            if case .linked = row, !qualified, case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
             do { return try receive(event) } catch { throw EndOfRow.observer(error) }
         }
         func yield(_ event: MachineOutcome<Self>) throws {
@@ -327,7 +323,9 @@ extension SystemMachine {
                     }
                     try evaluating(action) {
                         var reply: TransitionEffectObservation?
-                        try Spec.visitOwn(models, services: services, { reply = try Spec.perform(own, on: &$0) }) { event in
+                        try Spec.visitOwn(models, resuming: cursor, services: services, {
+                            reply = try Spec.perform(own, on: &$0)
+                        }) { event in
                             var result = event
                             if case .step(var step, let branch, let taken, let nested) = event {
                                 step.reply = reply
@@ -413,7 +411,7 @@ extension SystemMachine {
                     readiness?.inspect(role, site, successful)
                 }
                 func take(_ site: Int) throws {
-                    try visitInside(site, from: models, on: shape, for: selected, room: room, services: services,
+                    try visitInside(site, from: models, on: shape, for: selected, room: room, resuming: cursor, services: services,
                                     fronts: source ?? fronts, inspected: inspection, reception: reception) { event in
                         readiness?.observe(event)
                         return try visit(event)

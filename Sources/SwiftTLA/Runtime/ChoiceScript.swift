@@ -56,8 +56,6 @@ final class ChoiceScript: Sendable {
         return value
     }
 
-    /// Set only around a typed, single-action visit during checker replay.
-    @TaskLocal @usableFromInline static var selected: ChoiceScript?
     @usableFromInline let expectedSite: Int?
     @usableFromInline let expectedSizes: [Int]?
     @usableFromInline let expectedValues: [TLAValue]?

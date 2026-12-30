@@ -43,8 +43,9 @@ struct CollidingReachabilityMachine: StateMachine {
     }
 
     func actionCandidates() throws -> [Action] { try base.actionCandidates() }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try base.visitOutcomes(for: selected) { outcome in
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try base.visitOutcomes(for: selected, resuming: cursor) { outcome in
             switch outcome {
             case .attempt(let action): return try visit(.attempt(action))
             case .capacityRejected(let action): return try visit(.capacityRejected(action))

@@ -34,7 +34,8 @@ private struct FairVisit: StateMachine {
     func actionCandidates() throws -> [Action] { produced == nil ? [4, 9, 2, 1] : [4, 1] }
     func successors() throws -> [(action: Action, machine: Self)] { throw VisitFault.replayed }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard snapshot == 0 else { return }
         if let produced, let selected {
             produced.withLock { $0.append(selected) }

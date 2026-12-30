@@ -526,8 +526,8 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("func actionCandidates() throws -> [Action] { [] }"))
         #expect(generated.contains("func enabledActions() throws -> [Action] { [] }"))
         #expect(!generated.contains("func isEnabled("))
-        #expect(generated.contains("func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) "
-            + "throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {}"))
+        #expect(generated.contains("func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?, "
+            + "_ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {}"))
         #expect(!generated.contains("func successors("))
         #expect(!generated.contains("func send("))
         #expect(!generated.contains("switch action"))

@@ -69,8 +69,9 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2])
 
         var replayed: [RecordedChoice] = []
-        try withRecordedChoice(receipts[1]) {
-            try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false, reuse: reuse) { event in
+        try withRecordedChoice(receipts[1]) { cursor in
+            try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false,
+                                      resuming: cursor, reuse: reuse) { event in
                 if case .step(let step) = event {
                     let receipt = try #require(recordedChoice(inside: step.inside))
                     replayed.append(receipt)
@@ -391,9 +392,26 @@ struct OwnedReadinessReuseTests {
                     try render(owner.snapshot, step.successor.snapshot, receipt: step.receipt, choice: receipts[index])
                 }
                 #expect(calls.withLock { $0 } == [0, 1, 2])
+                // A missing script must fail before even the first refused arm.
+                let initial = try #require(try owner._recordedTurn(nil, from: nil, to: owner.snapshot))
+                var missing = try #require(try owner._recordedTurn(1, from: owner.snapshot,
+                    to: steps[1].successor.snapshot, receipt: steps[1].receipt))
+                missing.choice = nil
+                let replay = try SystemReplay<QueuedPolling>(initial: [owner], turns: [initial, missing],
+                                                           cycleStart: nil, property: .observed)
+                var subject = replay.start
+                do {
+                    try replay.run(&subject)
+                    Issue.record("Accepted a delivery without a script")
+                } catch CounterexampleReplayError.turnMismatch(let index) {
+                    #expect(index == 1)
+                }
+                #expect(subject.snapshot == owner.snapshot)
+                #expect(calls.withLock { $0 } == [0, 1, 2])
                 for receipt in receipts.reversed() {
-                    try withRecordedChoice(receipt) {
-                        try owner.visitOutcomes(for: 1) { _ in true }
+                    try owner.replayOccurrence(1, choice: receipt, recording: true) { step in
+                        #expect(step.receipt?.choice == receipt)
+                        return true
                     }
                 }
                 #expect(calls.withLock { $0 } == [0, 1, 2, 2, 1])
@@ -550,10 +568,12 @@ struct OwnedReadinessReuseTests {
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner, order: .sampled)
         var actions: [Int] = []
+        var secondCopy: RecordedChoice?
         try source.collect {
             try #require(try !owner.isIdle)
             for action in [32, 31, 12, 11] {
                 let found = try owner.visitOccurrences(for: action) { step in
+                    if action == 31 { secondCopy = try #require(recordedChoice(inside: step.inside)) }
                     actions.append(step.action)
                     return true
                 }
@@ -563,6 +583,24 @@ struct OwnedReadinessReuseTests {
         #expect(actions == [31, 31, 11, 11])
         #expect(left.attempts == [1, 1, 2])
         #expect(right.attempts == [1, 1, 2])
+
+        // Global site 3 is local site 1 on the second copy. The first
+        // copy has identical arms but cannot satisfy this occurrence.
+        let script = try #require(secondCopy)
+        #expect(script.inside == 3 && script.taken == [1])
+        #expect(throws: RecordedChoiceError.mismatch) {
+            try owner.replayOccurrence(11, choice: script, recording: true) { _ in
+                Issue.record("Wrong copy delivered")
+                return false
+            }
+        }
+        try owner.replayOccurrence(31, choice: script, recording: true) { step in
+            #expect(step.receipt?.choice == script)
+            #expect(step.receipt?.nested[0]?.choice == binding(1))
+            return true
+        }
+        #expect(left.attempts == [1, 1, 2])
+        #expect(right.attempts == [1, 1, 2, 1])
     }
 
     @Test("A linked report projects each member once and never retries a disabled site")
@@ -576,7 +614,7 @@ struct OwnedReadinessReuseTests {
         var steps: [MachineStep<Owner>] = []
         try TurnReceipt.recording {
             for site in [1, 2] {
-                try owner._visitSystemInside(site, for: site, services: nil, room: { true }) { event in
+                try owner._visitSystemInside(site, for: site, resuming: nil, services: nil, room: { true }) { event in
                     if case .step(let step) = event { steps.append(step) }
                     return true
                 }

@@ -38,7 +38,8 @@ private struct CandidateStart: StateMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { [] }
     func successors() throws -> [(action: Action, machine: Self)] { [] }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
     func formalCall(for action: Action) throws -> FormalActionCall { throw ExplorationError.configurationMismatch }
 }

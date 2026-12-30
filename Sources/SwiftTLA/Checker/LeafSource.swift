@@ -21,7 +21,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
 
     static func collecting(_ value: Machine) -> Self? {
         guard let source = _AuthoredEnabledness.owner as? Self,
-              ChoiceScript.selected == nil, ChoicePicker.picking == nil, !_AuthoredAssertions.live,
+              ChoicePicker.picking == nil, !_AuthoredAssertions.live,
               source.machine.snapshot == value.snapshot, source.machine.hasSameConfiguration(as: value) else { return nil }
         return source
     }
@@ -56,11 +56,12 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
     }
 }
 
-/// A generated leaf hands its suspended choice script back to the same
-/// authored operation. No cursor is exposed on the model or its identity.
+/// A suspended row resumes the odometer. A recorded physical occurrence
+/// runs exactly one attempt. Neither cursor belongs to the model's identity.
 @_documentation(visibility: internal)
 public struct _AuthoredCursor {
     @usableFromInline let script: ChoiceScript
+    @usableFromInline var replay: ChoiceScript? { script.expectedSizes == nil ? nil : script }
     private enum Found: Error { case first }
 
     public static func enabled<Machine: StateMachine>(
@@ -90,11 +91,12 @@ public struct _AuthoredCursor {
     }
 
     public static func visit<Machine: StateMachine>(
-        on machine: Machine, for action: Machine.Action, selected: Bool,
+        on machine: Machine, for action: Machine.Action, selected: Bool, resuming cursor: Self?,
         _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void,
         _ visit: (Machine, TransitionEffectObservation?) throws -> Void
     ) throws {
         try withoutActuallyEscaping(visit) { visit in
+            if let cursor { return try produce(cursor, visit) }
             guard let source = LeafSource.collecting(machine), !selected || source.order == .sampled else {
                 return try produce(nil, visit)
             }

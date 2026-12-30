@@ -15,10 +15,11 @@ func forEachSuccessor<Model>(
     let prefix = sender?.run.withLock { $0 }
     defer { if let prefix { sender?.restoreSender(prefix) } }
     let picker = ChoicePicker.picking
-    // A nested enabledness probe has its own choices, outside the recorded outer action.
-    let selected = picker == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
-    try selected?.beginRecordedAttempt()
-    let script = cursor?.script ?? sender ?? selected ?? ChoiceScript(picker: picker, single: ChoiceScript.current?.single == true)
+    // Only the operation receiving the cursor starts the attempt. A handler
+    // continues its sender, and an enabledness probe has a fresh script.
+    let replay = cursor?.replay
+    try replay?.beginRecordedAttempt()
+    let script = cursor?.script ?? sender ?? ChoiceScript(picker: picker, single: ChoiceScript.current?.single == true)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
@@ -38,7 +39,7 @@ func forEachSuccessor<Model>(
                 continue
             }
             if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
-            try selected?.verifyRecordedAttempt()
+            try replay?.verifyRecordedAttempt()
             try visit(copy)
             running = picker?.selection != .immediate && script.advance(after: prefix)
         }
@@ -150,15 +151,15 @@ package func recordedChoice(inside: Int? = nil) -> RecordedChoice? {
 }
 
 /// Run one typed checker visit, refusing invalid evidence before delivering a successor.
-package func withRecordedChoice<Result>(_ choice: RecordedChoice, _ body: () throws -> Result) throws -> Result {
-    guard ChoiceScript.selected == nil, ChoicePicker.picking == nil,
+package func withRecordedChoice<Result>(_ choice: RecordedChoice, _ body: (_AuthoredCursor) throws -> Result) throws -> Result {
+    guard ChoicePicker.picking == nil,
           choice.taken.count == choice.sizes.count, choice.values.count == choice.taken.count,
           zip(choice.taken, choice.sizes).allSatisfy({ $0 >= 0 && $0 < $1 }) else {
         throw RecordedChoiceError.mismatch
     }
     let script = ChoiceScript(expectedSizes: choice.sizes, expectedValues: choice.values, expectedSite: choice.inside)
     script.start(choice.taken)
-    let result = try ChoiceScript.$selected.withValue(script, operation: body)
+    let result = try body(_AuthoredCursor(script: script))
     guard script.run.withLock({ $0.attempt == .delivered }) else { throw RecordedChoiceError.mismatch }
     return result
 }

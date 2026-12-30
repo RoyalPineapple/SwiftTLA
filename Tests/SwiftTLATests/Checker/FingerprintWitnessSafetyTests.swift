@@ -135,8 +135,9 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     func successors() throws -> [(action: Action, machine: Self)] {
         try generated.successors().map { ($0.action, Self(generated: $0.machine)) }
     }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try generated.visitOutcomes(for: selected) { outcome in
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try generated.visitOutcomes(for: selected, resuming: cursor) { outcome in
             switch outcome {
             case .attempt(let action): return try visit(.attempt(action))
             case .capacityRejected(let action): return try visit(.capacityRejected(action))

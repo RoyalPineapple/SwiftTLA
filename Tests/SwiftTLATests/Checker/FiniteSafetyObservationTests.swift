@@ -40,7 +40,8 @@ private struct SafetyOccurrence: StateMachine {
     }
     func actionCandidates() throws -> [Action] { [.stay] }
     func successors() throws -> [(action: Action, machine: Self)] { throw ProbeFault.replayed }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard selected == nil || selected == .stay else { return }
         guard try visit(.attempt(.stay)) else { return }
         func send(_ next: Self) throws -> Bool {

@@ -49,6 +49,11 @@ package struct MachineStepKey<M: StateMachine>: Hashable {
 extension StateMachine {
     public static var readsCheckingLevel: Bool { false }
 
+    /// Deliver each occurrence in operation order. A false result stops the producer.
+    public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try visitOutcomes(for: selected, resuming: nil, visit)
+    }
+
     public func visitSuccessors(for action: Action, _ visit: (Self) throws -> Bool) throws -> Bool {
         try visitDistinct(for: action) { try visit($0.successor) }
     }

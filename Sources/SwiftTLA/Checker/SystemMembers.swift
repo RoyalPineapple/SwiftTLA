@@ -92,7 +92,8 @@ public protocol SystemMemberMachine: StateMachine {
     @_documentation(visibility: internal)
     func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
     @_documentation(visibility: internal)
-    func _visitSystemInside(_ number: Int, for selected: Action?, services: ServiceCalls?, room: () throws -> Bool,
+    func _visitSystemInside(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
+                            services: ServiceCalls?, room: () throws -> Bool,
                             _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
@@ -176,12 +177,14 @@ extension SystemMemberMachine {
 
     public static func _bindCaller<Caller>(_ model: inout SystemModel, id: MemberID<Caller>) {}
 
-    public func _visitSystemInside(_: Int, for _: Action?, services _: ServiceCalls?, room _: () throws -> Bool,
+    public func _visitSystemInside(_: Int, for _: Action?, resuming _: _AuthoredCursor?,
+                                   services _: ServiceCalls?, room _: () throws -> Bool,
                                    _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
 
     /// Stop the domain walk as soon as the visitor stops.
     @_documentation(visibility: internal)
-    public func _visitSystemTurn(for selected: Action?, room: () throws -> Bool, current: (Action) throws -> Bool,
+    public func _visitSystemTurn(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                                 room: () throws -> Bool, current: (Action) throws -> Bool,
                                  _ visit: (MachineOutcome<Self>) throws -> Bool,
                                  _ isTurn: (Action) -> Bool) throws {
         try visitBindingsAtSite(actionCandidates(), choosing: selected == nil, matching: {
@@ -192,7 +195,7 @@ extension SystemMemberMachine {
                 return true
             }
             var more = true
-            try visitOutcomes(for: candidate) { event in
+            try visitOutcomes(for: candidate, resuming: cursor) { event in
                 more = try visit(event)
                 return more
             }
@@ -201,14 +204,14 @@ extension SystemMemberMachine {
     }
 
     @_documentation(visibility: internal)
-    public func _visitSystemTurn(of turn: Action, for selected: Action?, room: () throws -> Bool,
+    public func _visitSystemTurn(of turn: Action, for selected: Action?, resuming cursor: _AuthoredCursor?, room: () throws -> Bool,
                                  current: @autoclosure () -> Bool, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard selected == nil || selected == turn else { return }
         guard try room() else {
             if current() { _ = try visit(.capacityRejected(turn)) }
             return
         }
-        try visitOutcomes(for: turn, visit)
+        try visitOutcomes(for: turn, resuming: cursor, visit)
     }
 
     public func _systemDescription(at path: String) throws -> [String] {
@@ -221,7 +224,7 @@ extension SystemMemberMachine {
         get throws {
             let enabled = try (1..<Self._systemInsideStepCount + 1).filter { number in
                 var found = false
-                try _visitSystemInside(number, for: nil, services: nil, room: { true }) { event in
+                try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
                     if case .step = event { found = true }
                     return true
                 }
@@ -1187,7 +1190,8 @@ extension MachineStep where M: SystemMemberMachine {
 
 extension SystemMemberMachine {
     fileprivate func visitTurn<A: Hashable & Sendable>(
-        _ number: Int, box: Int, for selected: Action?, services: ServiceCalls?, room: () throws -> Bool, as lift: (Action) -> A,
+        _ number: Int, box: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
+        services: ServiceCalls?, room: () throws -> Bool, as lift: (Action) -> A,
         replacing: (Self, [TransitionEffectObservation]) -> SystemMemberStep,
         _ visit: (A, SystemBoxEvent) throws -> Void
     ) throws {
@@ -1195,7 +1199,7 @@ extension SystemMemberMachine {
             let bind = try services?.binding(for: Self.self)
             var source = self
             try bind?(&source, services)
-            try source._visitSystemInside(number, for: selected, services: services, room: room) { event in
+            try source._visitSystemInside(number, for: selected, resuming: cursor, services: services, room: room) { event in
                 switch event {
                 case .attempt(let name): try visit(lift(name), .attempt)
                 case .capacityRejected(let name): try visit(lift(name), .capacityRejected)
@@ -1286,7 +1290,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     private let readInsideStepCount: @Sendable () -> Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
     let inside: @Sendable (
-        SystemMemberState, Int, Int, Spec.Action?, ServiceCalls?, () throws -> Bool, (Spec.Action, SystemBoxEvent) throws -> Void
+        SystemMemberState, Int, Int, Spec.Action?, _AuthoredCursor?, ServiceCalls?, () throws -> Bool, (Spec.Action, SystemBoxEvent) throws -> Void
     ) throws -> Void
 
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
@@ -1492,7 +1496,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
-        inside = { state, box, number, selected, services, room, visit in
+        inside = { state, box, number, selected, cursor, services, room, visit in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return }
             let index = (number - 1) / count
@@ -1500,7 +1504,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let id = MemberID<Machine.SystemModel>(number: state.copies[index].number)
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn?.0 == id else { return }
-            try machine.visitTurn((number - 1) % count + 1, box: box, for: turn?.1, services: services, room: room, as: { action(id, $0) },
+            try machine.visitTurn((number - 1) % count + 1, box: box, for: turn?.1, resuming: cursor,
+                                  services: services, room: room, as: { action(id, $0) },
                                   replacing: { state.replacing(index, with: $0, requests: $1) }, visit)
         }
         candidates = { state in
@@ -1672,11 +1677,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let machine = try state.machine(as: Machine.self)
             return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
         }
-        inside = { state, box, number, selected, services, room, visit in
+        inside = { state, box, number, selected, cursor, services, room, visit in
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn != nil else { return }
             let machine = try state.machine(as: Machine.self)
-            try machine.visitTurn(number, box: box, for: turn, services: services, room: room, as: action, replacing: {
+            try machine.visitTurn(number, box: box, for: turn, resuming: cursor,
+                                  services: services, room: room, as: action, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
             }, visit)
         }

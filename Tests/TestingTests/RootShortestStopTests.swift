@@ -29,18 +29,13 @@ struct RootShortestStopTests {
         try #require(witness.trace.count == 2)
         #expect(witness.trace[1].state == choices[1].machine.snapshot)
         #expect(search.deadlockResult?.observed == .violated)
-        // This job begins with exactly one #oneOf. If rendering executes even
-        // the first attempt again, the selected script will no longer be waiting.
+        // The stored occurrence chose the stopped branch. The counted handler
+        // in OwnedReadinessReuseTests.queuedHandler checks zero execution.
         let receipt = try #require(witness.turnReceipts[1])
         let script = try #require(receipt.choice)
         #expect(script.taken == [1])
-        let probe = ChoiceScript(expectedSizes: script.sizes, expectedValues: script.values, expectedSite: script.inside)
-        probe.start(script.taken)
-        let report = try ChoiceScript.$selected.withValue(probe) {
-            try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
-        }
-        let untouched = probe.run.withLock { $0.attempt == .waiting && $0.taken.isEmpty }
-        #expect(untouched)
+        #expect(script.values == [.int(2)])
+        let report = try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
         #expect(report.outcome == .stopped)
         let steps = try #require(report.trace).steps
         try #require(steps.count == 2)
