@@ -66,6 +66,10 @@ package struct RunEvidence<M: StateMachine>: Sendable {
             case checked(Bool)
             // Only a supplemental holder awaiting expansion can own a readiness prefix.
             indirect case pending(PendingSource<M>)
+
+            init(_ source: PendingSource<M>, holds: Bool) {
+                self = holds && source.hasOwner ? .pending(source) : .checked(holds)
+            }
         }
         var admission: Admission?
         var started = false
@@ -106,7 +110,9 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     private var extra: [Turn] = []
     private var extraReceipts: [Int: TurnReceipt] = [:]
     private var additionalIDs: [M.Identity: Int] = [:]
-    private var startAnswers: [M.Identity: Bool] = [:]
+    // A concrete start or redirected destination may still need an actor row
+    // even when a different representative owns its primary search slot.
+    private var unassigned: [M.Identity: Source.Admission] = [:]
     private var redirected: [Int: M] = [:]
     private(set) var collecting: Bool
     private var retainedSlot = 0
@@ -138,14 +144,18 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         if !Self.projectsStoredValues { additional.append(machine) }
         sources.append(.init(admission: .checked(true)))
         if initial {
-            startAnswers[machine.snapshot] = nil
+            unassigned[machine.snapshot] = nil
         }
     }
 
-    mutating func retained(_ slot: Int, redirect: M?) {
+    mutating func retained(_ slot: Int, redirect: PendingSource<M>?) {
         guard collecting else { return }
         retainedSlot = slot
-        if let redirect { redirected[slot] = redirect }
+        if let redirect {
+            let key = redirect.machine.snapshot
+            redirected[slot] = redirect.machine
+            if unassigned[key] == nil { unassigned[key] = .init(redirect, holds: true) }
+        }
     }
 
     mutating func attach(_ rows: Rows) throws {
@@ -162,7 +172,6 @@ package struct RunEvidence<M: StateMachine>: Sendable {
                 let site = turns[index]
                 guard let actual = redirected[site.slot] else { continue }
                 let target = intern(actual)
-                sources[target].admission = .checked(true)
                 extra.append(.init(action: rows.actions[site.slot - 1], target: target, permitted: true))
                 extraReceipts[extra.count] = rows.receipts[site.slot]
                 turns[index] = Site(inside: site.inside, slot: -extra.count)
@@ -186,12 +195,13 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     /// Different swap groups can supply additional concrete sources. An
     /// already complete source needs neither another expansion nor new slots.
     package mutating func include(_ other: Self) {
-        startAnswers.merge(other.startAnswers) { first, _ in first }
+        unassigned.merge(other.unassigned) { first, _ in first }
         let mapped = other.sources.indices.map { intern(other.machine(at: $0)) }
         for (i, source) in other.sources.enumerated() {
             let id = mapped[i]
-            if sources[id].admission == nil { sources[id].admission = source.admission }
-            guard !sources[id].started, source.started else { continue }
+            guard !sources[id].started else { continue }
+            if sources[id].admission == nil || source.started { sources[id].admission = source.admission }
+            guard source.started else { continue }
             let start = turns.count
             for slot in source.turns {
                 let inside = other.turns[slot].inside
@@ -224,22 +234,26 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         if let id = number(of: key) { return id }
         let id = sources.count
         additionalIDs[key] = id
-        sources.append(.init(admission: startAnswers[key].map(Source.Admission.checked)))
+        sources.append(.init(admission: unassigned.removeValue(forKey: key)))
         additional.append(value)
         return id
     }
 
-    mutating func checked(_ machine: M, holds: Bool, initial: Bool) {
+    mutating func checked(_ pending: PendingSource<M>, holds: Bool, initial: Bool) {
         if collecting {
-            if initial { startAnswers[machine.snapshot] = holds }
+            if initial && unassigned[pending.machine.snapshot] == nil {
+                unassigned[pending.machine.snapshot] = .init(pending, holds: holds)
+            }
         } else {
-            let id = intern(machine)
-            sources[id].admission = .checked(holds)
+            let id = intern(pending.machine)
+            if !sources[id].started && sources[id].admission == nil {
+                sources[id].admission = .init(pending, holds: holds)
+            }
         }
     }
 
     mutating func permitted(_ machine: M) throws -> Int? {
-        if startAnswers[machine.snapshot] == false { return nil }
+        if case .checked(false) = unassigned[machine.snapshot] { return nil }
         let id = intern(machine)
         return try holds(id) ? id : nil
     }
@@ -252,7 +266,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         }
         let source = PendingSource(machine(at: id))
         let answer = try source.collect { try source.machine.satisfiesStateConstraint() }
-        sources[id].admission = answer && source.hasOwner ? .pending(source) : .checked(answer)
+        sources[id].admission = .init(source, holds: answer)
         return answer
     }
 
@@ -263,6 +277,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     }
 
     mutating func begin(_ id: Int) {
+        if case .pending = sources[id].admission { sources[id].admission = .checked(true) }
         sources[id].started = true
         sources[id].turns = turns.count..<turns.count
     }
@@ -308,7 +323,6 @@ package struct RunEvidence<M: StateMachine>: Sendable {
             let source: PendingSource<M>
             if case .pending(let admitted) = sources[id].admission {
                 source = admitted
-                sources[id].admission = .checked(true)
             } else {
                 source = PendingSource(machine)
             }

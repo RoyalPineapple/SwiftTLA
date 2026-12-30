@@ -1066,13 +1066,13 @@ extension CheckerRun {
             if let rows = graph?.actorRows { try runs?.attach(rows) }
             return (summary(completion), graph)
         }
-        func constraintHolds(_ machine: Machine, initial: Bool, predecessor: Int?) throws -> Bool {
+        func constraintHolds(_ pending: PendingSource<Machine>, initial: Bool, predecessor: Int?) throws -> Bool {
             let started = constraintTime.start()
             breadcrumbs?.site("the state constraint")
             if let predecessor { breadcrumbs?.source(predecessor) }
-            let result = try machine.satisfiesStateConstraint()
+            let result = try pending.machine.satisfiesStateConstraint()
             constraintTime.finish(started)
-            runs?.checked(machine, holds: result, initial: initial)
+            runs?.checked(pending, holds: result, initial: initial)
             if !result {
                 if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
             }
@@ -1244,7 +1244,7 @@ extension CheckerRun {
                                              on: parent ?? candidate, action: action, choice: choice)
                 }
                 edgeCount += 1
-                runs?.retained(edgeCount, redirect: redirected ? candidate : nil)
+                runs?.retained(edgeCount, redirect: redirected ? pending : nil)
                 try emitEvent(.edge(source: predecessor, action: action, target: target))
             }
             let question = try engine.review(changed: changed, containsGoal: goals, permitted: permitted, frozen: {
@@ -1268,7 +1268,7 @@ extension CheckerRun {
                     boundary = .excludedByActionConstraint
                 }
             }, constraint: {
-                let holds = try constraintHolds(candidate, initial: initial, predecessor: predecessor)
+                let holds = try constraintHolds(pending, initial: initial, predecessor: predecessor)
                 if !holds { boundary = .excludedByStateConstraint }
                 return holds
             }, identity: {
