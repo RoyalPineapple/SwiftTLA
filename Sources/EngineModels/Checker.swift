@@ -150,14 +150,19 @@ struct Checker {
 
     /// The probe reads the root's safety predicates at the actual endpoint, before projection.
     /// Bind this report to its claim and to the one pending arrival, including excluded starts.
-    @Action mutating func observedBoundary(@In([GoalSet(members: [false]), GoalSet(members: [true])]) failed: GoalSet) throws {
+    @Action mutating func observedBoundary(
+        @In([GoalSet(members: [false]), GoalSet(members: [true])]) failed: GoalSet,
+        @In([GoalSet(members: [false]), GoalSet(members: [true])]) leading: GoalSet
+    ) throws {
         try #when(!acceptsFinite.isEmpty && visits > 0
-                  && failed.members.count == temporalClaims
-                  && (0..<temporalClaims).allSatisfy { claim in !failed.members[claim] || acceptsFinite[claim] })
+                  && failed.members.count == temporalClaims && leading.members.count == temporalClaims
+                  && (0..<temporalClaims).allSatisfy { claim in
+                      (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim])
+                  })
         let source = explore.arrival.initial ? 0 : explore.exploration.head
         // Excluded starts still need the independent root confirmation.
         let broken = !explore.arrival.initial && (0..<temporalClaims).contains { claim in
-            failed.members[claim] && decisiveMoves[claim]
+            leading.members[claim] && decisiveMoves[claim]
         }
         try explore.probed(violation: broken)
         boundarySource = (0..<temporalClaims).map { claim in
