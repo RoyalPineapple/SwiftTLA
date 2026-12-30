@@ -1,5 +1,15 @@
 import Foundation
 
+package enum DiscoveryError: Error, Equatable, Sendable {
+    case readOnly
+    case fileProtection(errno: Int32)
+    case memoryProtection(errno: Int32)
+    case rejectedEntry
+    case invalidPredecessor
+    case invalidRecordedMember(index: Int)
+    case invalidRecordedArgument(index: Int)
+}
+
 /// A root records its original start ordinal. Every other entry names the admitted
 /// predecessor and its physical slot, even while the source row is still open.
 struct Discovery: Sendable {
@@ -90,7 +100,7 @@ struct Discovery: Sendable {
             path.append(target + 1)
             guard let (source, slot) = predecessor else { break }
             guard source >= 0, source < target, slot > 0, edge(source, slot, target) else {
-                throw ExplorationError.configurationMismatch
+                throw DiscoveryError.invalidPredecessor
             }
             edges.append(slot)
             target = source
@@ -131,7 +141,7 @@ package struct DiscoveryReceipt: Codable, Sendable {
         guard let fields else { return nil }
         return try TLAStateProjection(validating: fields.map { binding in
             guard let token = TLAStateProjection.Token(validating: binding.name) else {
-                throw ExplorationError.configurationMismatch
+                throw TLAStateProjectionDiagnostic.invalidKey(path: "discovery receipt")
             }
             return .init(token: token, value: binding.value)
         })
@@ -199,7 +209,7 @@ extension FormalActionCall {
         let id: MemberID<Model> = try _recordedArgument(index)
         guard id.tlaValue == arguments[index], id.number > 0,
               let count = pools.sizes[ObjectIdentifier(Model.self)], id.number <= count else {
-            throw ExplorationError.configurationMismatch
+            throw DiscoveryError.invalidRecordedMember(index: index)
         }
         return id
     }
@@ -209,7 +219,7 @@ extension FormalActionCall {
     public func _recordedArgument<Value>(_ index: Int) throws -> Value {
         guard arguments.indices.contains(index), let type = Value.self as? any TLAValueType.Type,
               let value = type.init(formalValue: arguments[index]) as? Value else {
-            throw ExplorationError.configurationMismatch
+            throw DiscoveryError.invalidRecordedArgument(index: index)
         }
         return value
     }

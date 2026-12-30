@@ -93,9 +93,10 @@ package struct SharedDiscovery: ~Copyable {
         /// Move the page into an immutable value. The descriptor closes on return, including
         /// on failure. The parent still has permission to reopen the on-disk receipts.
         consuming func finish() throws -> Data {
-            guard writing, fchmod(fd, 0o400) == 0 else { throw ExplorationError.configurationMismatch }
+            guard writing else { throw DiscoveryError.readOnly }
+            guard fchmod(fd, 0o400) == 0 else { throw DiscoveryError.fileProtection(errno: errno) }
             guard let page = bytes else { return Data() }
-            guard mprotect(page, size, PROT_READ) == 0 else { throw ExplorationError.configurationMismatch }
+            guard mprotect(page, size, PROT_READ) == 0 else { throw DiscoveryError.memoryProtection(errno: errno) }
             bytes = nil
             return Data(bytesNoCopy: page, count: size, deallocator: .unmap)
         }
@@ -159,8 +160,9 @@ package struct SharedDiscovery: ~Copyable {
     /// distinguishing empty data from lost evidence. The publication count moves last.
     package mutating func append(id: Int, source: Int?, slot: Int, occurrence: Int, receipt: Data?) throws {
         let parent = source ?? -1
-        guard rows.writing, id == published + suffix.count, source != -1,
-              Self.valid(id, parent, slot, occurrence) else { throw ExplorationError.configurationMismatch }
+        guard rows.writing else { throw DiscoveryError.readOnly }
+        guard id == published + suffix.count, source != -1,
+              Self.valid(id, parent, slot, occurrence) else { throw DiscoveryError.rejectedEntry }
         guard suffix.isEmpty, id < capacity, rows.reserve(Self.header + (id + 1) * Self.rowBytes) else {
             suffix.append((source, slot, occurrence))
             return

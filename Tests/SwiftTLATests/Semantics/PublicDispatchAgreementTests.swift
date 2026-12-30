@@ -4,6 +4,17 @@ import Testing
 struct PublicDispatchAgreementTests {
     private typealias Choice = DispatchChoiceMatrix
 
+    @Test("Unknown view and fairness selections retain the requested index")
+    func unknownSelections() throws {
+        let start = try Choice(validating: .init(mode: 3))
+        #expect(throws: ExplorationError.unknownView(5)) {
+            try start._viewProjection(5, of: start.snapshot, atLevel: 1)
+        }
+        #expect(throws: ExplorationError.unknownFairnessGroup(7)) {
+            try start._fairnessGroupConditions(7)
+        }
+    }
+
     @Test("A recorded action consumes its exact typed argument list, including arity zero")
     func recordedArity() throws {
         let start = try Choice(validating: .init(mode: 3))
@@ -16,7 +27,7 @@ struct PublicDispatchAgreementTests {
         }
         let call = try start.formalCall(for: .chooseExplicitly(branch: 1))
         #expect(try start._recordedAction(.init(name: call.name)) == nil)
-        #expect(throws: ExplorationError.configurationMismatch) {
+        #expect(throws: DiscoveryError.invalidRecordedArgument(index: 0)) {
             try start._recordedAction(.init(name: call.name, arguments: [.bool(true)]))
         }
     }

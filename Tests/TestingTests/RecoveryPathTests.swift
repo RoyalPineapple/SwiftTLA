@@ -249,7 +249,7 @@ struct RecoveryPathTests {
         #expect(root.copyBounds == bounds)
         for number in [0, 3] {
             let call = try machine.formalCall(for: .open(id: .init(number: number)))
-            #expect(throws: ExplorationError.configurationMismatch) { try root._recordedAction(call) }
+            #expect(throws: DiscoveryError.invalidRecordedMember(index: 0)) { try root._recordedAction(call) }
         }
         var active = root
         try active.step(.open(id: .init(number: 2)))

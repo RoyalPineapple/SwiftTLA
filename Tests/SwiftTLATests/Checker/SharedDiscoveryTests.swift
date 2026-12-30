@@ -4,6 +4,8 @@ import SwiftTLAMacros
 import Testing
 
 struct SharedDiscoveryTests {
+    private enum SetupFailure: Error { case writer, reader }
+
     private func inDirectory(_ body: (URL, URL) throws -> Void) throws {
         let manager = FileManager.default
         let folder = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -14,13 +16,13 @@ struct SharedDiscoveryTests {
 
     private func writer(in directory: URL, capacity: Int) throws -> SharedDiscovery {
         guard let writer = SharedDiscovery(writing: directory, capacity: capacity) else {
-            throw ExplorationError.configurationMismatch
+            throw SetupFailure.writer
         }
         return writer
     }
 
     private func reader(in directory: URL) throws -> SharedDiscovery {
-        guard let reader = SharedDiscovery(reading: directory) else { throw ExplorationError.configurationMismatch }
+        guard let reader = SharedDiscovery(reading: directory) else { throw SetupFailure.reader }
         return reader
     }
 
@@ -73,7 +75,7 @@ struct SharedDiscoveryTests {
                 let reader = try self.reader(in: directory)
                 _ = try reader.finish()
                 Issue.record("A read-only owner published a writable check")
-            } catch ExplorationError.configurationMismatch {}
+            } catch DiscoveryError.readOnly {}
         }
     }
 
@@ -168,7 +170,7 @@ struct SharedDiscoveryTests {
                 let trace = try index.prefix(endingAt: 3, root: { $0 == 1 }, edge: { $1 == $2 + 2 })
                 #expect(trace.path == [2, 3, 4])
                 #expect(trace.edges == [4, 5])
-                #expect(throws: ExplorationError.configurationMismatch) {
+                #expect(throws: DiscoveryError.invalidPredecessor) {
                     try index.prefix(endingAt: 3, root: { _ in true }, edge: { _, slot, _ in slot != 4 })
                 }
                 #expect(throws: ExplorationError.traceTargetNotReachable) {
@@ -206,7 +208,7 @@ struct SharedDiscoveryTests {
             #expect(reader.entry(3) == nil)
             #expect(reader.entry(-1) == nil)
             #expect(reader.receipt(Int.max) == nil)
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: DiscoveryError.readOnly) {
                 try reader.append(id: 3, source: 2, slot: 9, occurrence: 2, receipt: nil)
             }
         }
@@ -223,11 +225,11 @@ struct SharedDiscoveryTests {
             try writer.append(id: 0, source: nil, slot: 0, occurrence: 1, receipt: nil)
             let invalid = [(0, 0, 1, 1), (2, 0, 1, 1), (1, -1, 1, 1), (1, 1, 1, 1), (1, 0, 0, 1), (1, 0, 1, 0)]
             for (id, source, slot, occurrence) in invalid {
-                #expect(throws: ExplorationError.configurationMismatch) {
+                #expect(throws: DiscoveryError.rejectedEntry) {
                     try writer.append(id: id, source: source, slot: slot, occurrence: occurrence, receipt: nil)
                 }
             }
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: DiscoveryError.rejectedEntry) {
                 try writer.append(id: 1, source: nil, slot: 1, occurrence: 1, receipt: nil)
             }
             #expect(writer.count == 1)
@@ -448,7 +450,7 @@ extension SharedDiscoveryTests {
     private static func collect(to cut: Int, in directory: URL, interrupt: () throws -> Void) throws -> [Int] {
         var targets: [Int] = []
         let starts = try DiscoveryCuts.initialMachines()
-        guard starts.map(\.value) == [1, 2] else { throw ExplorationError.configurationMismatch }
+        try #require(starts.map(\.value) == [1, 2])
         do {
             _ = try CheckBreadcrumbs.$current.withValue(Recorder(directory: directory)) {
                 try CheckerRun.validate(initialMachines: starts, maximumStates: 6,

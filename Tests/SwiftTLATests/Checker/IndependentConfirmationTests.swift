@@ -14,10 +14,15 @@ struct IndependentConfirmationTests {
         evidence.beginArrival(1, host: 3)
         do {
             try evidence.retain(.advance, snapshot: other.snapshot, redirected: false, local: 1,
+                                source: 0, target: 2, ordinal: 1, choice: nil)
+            Issue.record("The destination has not been admitted")
+        } catch GraphEvidenceError.invalidTopology {}
+        do {
+            try evidence.retain(.advance, snapshot: other.snapshot, redirected: false, local: 1,
                                 source: 0, target: 0, ordinal: 1, choice: nil)
             Issue.record("The recorded destination disagrees with advance")
-        } catch ExplorationError.configurationMismatch {}
-        // The rejected attempt did not occupy a physical slot.
+        } catch GraphEvidenceError.inconsistentArrival {}
+        // Neither rejected attempt occupied a physical slot.
         try evidence.retain(.advance, snapshot: other.snapshot, redirected: false, local: 1,
                             source: 0, target: 1, ordinal: 1, choice: nil)
         try evidence.close(1)
@@ -67,6 +72,10 @@ struct IndependentConfirmationTests {
             _ = try run.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
         }
         let question = try evidence.publish(to: &run, starts: roots)
+        do {
+            try evidence.close(3)
+            Issue.record("A sealed graph accepted another row")
+        } catch GraphEvidenceError.rowsSealed {}
         guard case .temporalClaim = question else { Issue.record("Missing temporal claim"); return }
         let bad = Checker.StepInput.judged(status: .violated, trace: Trace(path: [1], loop: [1], edges: [1]))
         var control = run
