@@ -266,22 +266,37 @@ extension ModelExpansion {
 struct StartArguments {
     let members: Set<String>
     let choices: [String]
+    private let values: Set<String>
     var labels: [String] {
         (members.isEmpty ? [] : ["_swiftTLAMembers"]) + choices.map { "_swiftTLAChoice_" + $0 }
     }
 
     init(_ stored: [Gate.StoredProperty], initializer: InitializerDeclSyntax?) {
-        var assigned: [String: ExprSyntax] = [:]
+        var initialized = Set<String>()
+        var offers = Set<String>()
+        var beforeChoice = Set<String>()
+        // Swift runs stored defaults before init. Only a choice inside init
+        // can read fields that already have a value.
+        for field in stored {
+            guard let value = field.binding.initializer?.value else { continue }
+            initialized.insert(field.name)
+            if value.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" { offers.insert(field.name) }
+        }
         for item in initializer?.body?.statements ?? [] {
-            if let (name, _, value) = Self.assignment(item) { assigned[name] = value }
+            guard let (name, _, value) = Self.assignment(item) else { continue }
+            if value.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" {
+                beforeChoice = initialized
+                offers.insert(name)
+            }
+            initialized.insert(name)
         }
-        members = Set(stored.filter {
-            $0.isMember && ($0.binding.initializer != nil || assigned[$0.name] != nil)
+        members = Set(stored.filter { $0.isMember && initialized.contains($0.name) }.map(\.name))
+        choices = stored.map(\.name).filter(offers.contains)
+        // The macro can run before sibling declarations are bound. The emitter
+        // supplies only the values the checked choice domains actually needed.
+        values = Set(stored.filter {
+            !$0.setting && !$0.isMember && beforeChoice.contains($0.name) && !offers.contains($0.name)
         }.map(\.name))
-        choices = stored.compactMap { field in
-            let value = field.binding.initializer?.value ?? assigned[field.name]
-            return value?.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" ? field.name : nil
-        }
     }
 
     private static func assignment(_ item: CodeBlockItemSyntax) -> (String, ExprSyntax, ExprSyntax)? {
@@ -303,6 +318,7 @@ struct StartArguments {
     private func selection(_ name: String) -> String? {
         if members.contains(name) { return "_swiftTLAMembers?._" + name }
         if choices.contains(name) { return "_swiftTLAChoice_" + name }
+        if values.contains(name) { return "_swiftTLAValue_" + name }
         return nil
     }
 
@@ -313,6 +329,9 @@ struct StartArguments {
         var inputs = members.isEmpty ? [] : ["_swiftTLAMembers: _SwiftTLAInitialMembers?"]
         for field in fields where choices.contains(field.name.sourceIdentifierName) {
             inputs.append("_swiftTLAChoice_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)>")
+        }
+        for field in fields where values.contains(field.name.sourceIdentifierName) {
+            inputs.append("_swiftTLAValue_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)> = nil")
         }
         var body = initialized.map { field -> String in
             let fallback = "Self._swiftTLAStart_\(field.name)"
