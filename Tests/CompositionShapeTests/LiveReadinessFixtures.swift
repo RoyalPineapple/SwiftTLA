@@ -71,3 +71,30 @@ struct ReadinessQuestions {
     @Invariant var guarded: Bool { worker.failAt == 0 || isEnabled(.action(.poll)) }
     @Invariant var twice: Bool { isEnabled(.action(.poll)) && isEnabled(.action(.poll)) }
 }
+
+@TLAModel
+struct NestedReadinessQuestions {
+    @Owned private(set) var inner = ReadinessQuestions()
+
+    @Action mutating func arm() { inner.arm(failAt: 1) }
+}
+
+@TLAModel
+struct LastChoicePasses {
+    private(set) var accepted = -1
+
+    @Process private static func run() async throws {
+        try await poll()
+    }
+
+    @Step private mutating func poll() throws {
+        let branch = try #oneOf(0...2)
+        assert(branch == 2)
+        accepted = branch
+    }
+}
+
+@TLAModel
+struct HoldsLastChoice {
+    @Owned private(set) var worker = LastChoicePasses()
+}

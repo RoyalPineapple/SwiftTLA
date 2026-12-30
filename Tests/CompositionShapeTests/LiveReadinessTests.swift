@@ -102,6 +102,50 @@ struct LiveReadinessTests {
         try checkPolls(source, attempts: [turn, turn], successes: [(turn, 1, 0)])
     }
 
+    @Test("A nested readiness query and the lifted assertion use the same outer turn")
+    func nestedReadinessAndAssertionShareThePoll() throws {
+        typealias Machine = NestedReadinessQuestions.Interleaving
+        var machine = try Machine.makeMachine()
+        try machine.step(.arm)
+        let source = PendingSource(machine)
+        let failure = Machine.Property.inner(.worker(.__pcal_assert_0))
+        let turn = Machine.Action._inside_inner(._inside_worker(.poll))
+        try source.collect {
+            #expect(try machine.violatedInvariants(checking: [.inner(.twice)], atLevel: 1).isEmpty)
+            #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1) == [failure])
+            #expect(try machine.violatedInvariants(checking: [.inner(.twice), failure], atLevel: 1) == [failure])
+        }
+        try checkPolls(source, attempts: [turn, turn], successes: [(turn, 1, 0)])
+    }
+
+    @Test("A second rejection at a selected assertion still leaves the last choice available")
+    func repeatedAssertionFailureKeepsTheLastChoice() throws {
+        typealias Machine = HoldsLastChoice.Interleaving
+        let machine = try Machine.makeMachine()
+        let source = PendingSource(machine)
+        let failure = Machine.Property.worker(.__pcal_assert_0)
+        let turn = Machine.Action._inside_worker(.poll)
+        try source.collect {
+            #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1) == [failure])
+        }
+        var attempts: [Machine.Action] = []
+        var receipts: [RecordedChoice] = []
+        try source.visit { event in
+            switch event {
+            case .attempt(let action): attempts.append(action)
+            case .step(let step):
+                #expect(step.action == turn)
+                #expect(try step.successor._systemModelForStep().worker.accepted == 2)
+                receipts.append(try #require(recordedChoice(inside: step.inside)))
+            case .capacityRejected: Issue.record("The worker has no wires")
+            }
+            return true
+        }
+        #expect(attempts == [turn, turn, turn])
+        #expect(receipts == [RecordedChoice(taken: [2], sizes: [3], values: [.int(2)], inside: 1)])
+        #expect(try machine._systemModelForStep().worker.accepted == -1)
+    }
+
     @Test("A selected child assertion stops admission before the failing arm can be retried")
     func liftedAssertionStopsAtTheSource() throws {
         typealias Machine = ReadinessQuestions.Interleaving
