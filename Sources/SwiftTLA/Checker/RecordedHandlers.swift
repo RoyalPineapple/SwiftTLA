@@ -46,7 +46,11 @@ extension MachineStep {
     /// A leaf has no handler cascade. Preserve its selected bindings at the
     /// same callback as an enclosing holder, before the next odometer advance.
     func recordedBinding() -> (receipt: TurnReceipt?, choice: RecordedChoice?) {
-        if let receipt { return (receipt, receipt.choice) }
+        switch binding {
+        case .observed(let receipt): return (receipt, receipt.choice)
+        case .settled(let choice): return (nil, choice)
+        case .live: break
+        }
         let binding = recordedChoice(inside: inside)
         guard _TakenOutputs.recording, let choice = binding,
               !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, binding) }

@@ -8,7 +8,18 @@ public struct MachineStep<M: StateMachine>: Sendable {
     public let reply: TransitionEffectObservation?
     public let branch: NativeBranchYield?
     let visible: Bool
-    package internal(set) var receipt: TurnReceipt?
+    // A settled, suspended turn keeps either the full report or just its
+    // immutable replay choice. A live yield still borrows its producer.
+    enum Binding: Sendable {
+        case live
+        case settled(RecordedChoice?)
+        case observed(TurnReceipt)
+    }
+    var binding = Binding.live
+    package var receipt: TurnReceipt? {
+        guard case .observed(let value) = binding else { return nil }
+        return value
+    }
     public init(action: M.Action, successor: M, inside: Int? = nil,
                 outputs: [TransitionEffectObservation] = [], reply: TransitionEffectObservation? = nil,
                 branch: NativeBranchYield? = nil, visible: Bool = true) {

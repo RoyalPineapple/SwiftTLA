@@ -249,16 +249,21 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     }
 
     struct Events: Sendable {
-        private typealias Entry = (MachineOutcome<Machine>, ChoiceScript.Run?)
-        private var entries: [Entry?] = []
-        private var sampled: [Spec.Action: [Entry?]]?
+        private var entries: [MachineOutcome<Machine>?] = []
+        private var sampled: [Spec.Action: [MachineOutcome<Machine>?]]?
 
         init(order: PendingOrder) {
             if order == .sampled { sampled = [:] }
         }
 
         mutating func record(_ event: MachineOutcome<Machine>) {
-            let entry = (event, ChoiceScript.current?.run.withLock { $0 })
+            let entry: MachineOutcome<Machine>
+            if case .step(var step) = event, case .live = step.binding {
+                step.binding = .settled(recordedChoice(inside: step.inside))
+                entry = .step(step)
+            } else {
+                entry = event
+            }
             guard sampled != nil else { return entries.append(entry) }
             // A sampled visit requests a shuffled subset of the action roster.
             // Keep each physical occurrence once, in producer order for its action.
@@ -277,15 +282,14 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         }
 
         mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws -> Bool {
-            let script = ChoiceScript()
-            for index in entries.indices {
-                guard let (event, run) = entries[index] else { throw SystemMachineError.memberMismatch }
-                entries[index] = nil
-                if let run { script.run.withLock { $0 = run } }
-                let more = try ChoiceScript.$current.withValue(run == nil ? nil : script) { try visit(event) }
-                if !more { return false }
+            try _withIndependentChoices {
+                for index in entries.indices {
+                    guard let event = entries[index] else { throw SystemMachineError.memberMismatch }
+                    entries[index] = nil
+                    if try !visit(event) { return false }
+                }
+                return true
             }
-            return true
         }
     }
 

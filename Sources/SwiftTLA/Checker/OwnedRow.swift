@@ -168,8 +168,8 @@ extension SystemMachine {
                 try replay?.verifyRecordedAttempt()
                 var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, reply: reply, visible: moves)
                 if let taken {
-                    step.receipt = TurnReceipt(taken: taken, inside: number, outputs: observations, reply: reply,
-                                               choice: script.recorded(inside: number))
+                    step.binding = .observed(.init(taken: taken, inside: number, outputs: observations, reply: reply,
+                                               choice: script.recorded(inside: number)))
                 }
                 try yield(.step(step))
             }

@@ -263,15 +263,15 @@ struct OwnedReadinessReuseTests {
         }
         let call = try owner.formalCall(for: 1)
         var names: [FormalActionCall: Int] = [:]
-        var choices: [RecordedChoice] = []
         let row = try memberRow(state, node: node, as: Owner.self, names: &names) { label, next in
             #expect(next == state)
             #expect(label.move == .inside(1, call))
-            choices.append(try #require(recordedChoice(inside: 1)))
+            #expect(ChoiceScript.current == nil)
             return .init(label: label, target: 0)
         }
         #expect(!row.observation.idle && row.edges.count == 2)
-        #expect(choices == [binding(0), binding(1)])
+        #expect(row.edges.map(\.target) == [0, 0])
+        #expect(root.firstWitness == binding(0))
         #expect(root.attempts == [1, 1, 2])
     }
 
@@ -365,7 +365,7 @@ struct OwnedReadinessReuseTests {
                 #expect(source.linkedIdle?.observedIdle == nil)
                 #expect(calls.withLock { $0 } == [0, 1])
             }
-            choices.append(try #require(recordedChoice(inside: step.inside)))
+            choices.append(try #require(step.recordedBinding().choice))
             return !stopping
         }
         #expect(choices == (stopping ? [binding(0)] : [binding(0), binding(1)]))
@@ -533,7 +533,8 @@ struct OwnedReadinessReuseTests {
             try source.visit { event in
                 if case .step(let step) = event {
                     #expect(step.action == 1 && step.successor.snapshot == owner.snapshot)
-                    let script = try #require(recordedChoice(inside: step.inside))
+                    #expect(ChoiceScript.current == nil)
+                    let script = try #require(step.recordedBinding().choice)
                     #expect(step.receipt?.nested[0]?.choice == (record ? binding(yields.count) : nil))
                     yields.append(script)
                 }
@@ -637,7 +638,7 @@ struct OwnedReadinessReuseTests {
             try #require(try !owner.isIdle)
             for action in [32, 31, 12, 11] {
                 let found = try owner.visitOccurrences(for: action) { step in
-                    if action == 31 { secondCopy.append(try #require(recordedChoice(inside: step.inside))) }
+                    if action == 31 { secondCopy.append(try #require(step.recordedBinding().choice)) }
                     actions.append(step.action)
                     return true
                 }
