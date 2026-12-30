@@ -64,6 +64,47 @@ struct ComposedTurnTests {
         #expect(returned.events.moves.first?.output == returned.events.delivered.first)
     }
 
+    @Test("An unrelated copy keeps its pending inner message without repeating its turn")
+    func linkedCopyPending() throws {
+        typealias Machine = T_LC_PLN.Interleaving
+        let ids = MemberID<M_PLN>.pool(2)
+        var machine = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
+        try machine.step(.add(id: ids[0]))
+
+        func record(_ action: Machine.Action) throws -> RecordedTurn.Events {
+            var steps: [MachineStep<Machine>] = []
+            try machine.visitOutcomes(for: action) { event in
+                if case .step(let step) = event { steps.append(step) }
+                return true
+            }
+            #expect(steps.count == 1)
+            let step = try #require(steps.first)
+            let receipt = try #require(step.receipt)
+            let turn = try #require(try machine._recordedTurn(action, from: machine.snapshot,
+                                                              to: step.successor.snapshot, receipt: receipt))
+            machine = step.successor
+            return turn.events
+        }
+        let paths = ids.map { "ms[\($0)]" }
+        let first = try #require(machine.wires.first { $0.carried != nil && $0.copyNumber == ids[0].number })
+        let sent = try record(first.delivery)
+        #expect(sent.queued.map(\.receiver) == [paths[0] + ".inner"])
+        #expect(sent.pending == sent.queued)
+
+        let added = try record(.add(id: ids[1]))
+        #expect(added.moves.map(\.path) == ["self"])
+        #expect(added.delivered.isEmpty)
+        #expect(added.queued.map(\.receiver) == [paths[1]])
+        #expect(added.pending == sent.queued + added.queued)
+
+        let second = try #require(machine.wires.first { $0.carried != nil && $0.copyNumber == ids[1].number })
+        let next = try record(second.delivery)
+        #expect(next.moves.map(\.path) == [paths[1]])
+        #expect(next.delivered == added.queued)
+        #expect(next.queued.map(\.receiver) == [paths[1] + ".inner"])
+        #expect(next.pending == sent.queued + next.queued)
+    }
+
     @Test func inputProbeKeepsTheHandlersOfTheSuspendedTurn() throws {
         typealias Machine = ProductInspector.Interleaving
         let start = try Machine.makeMachine()

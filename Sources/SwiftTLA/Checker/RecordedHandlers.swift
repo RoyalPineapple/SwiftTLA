@@ -242,24 +242,46 @@ private extension RecordedTurn.Events {
         if let actionCopy = member.actionCopy {
             // A request names the recipient on the incoming wire. A process
             // turn names its sender in the bound action, even after removal.
-            let copy: (number: Int, path: String)
+            let copy: (number: Int, path: String)?
             if let wire, let number = wire.copyNumber {
                 copy = (number, wire.path(in: S.members))
             } else if let selected, let target = actionCopy(selected) {
                 copy = target
             } else {
                 guard wire == nil, selected == nil, receipt == nil else { throw SystemMachineError.memberMismatch }
-                return
+                copy = nil
             }
-            guard let source = before?.copies.first(where: { $0.number == copy.number }) else {
-                throw SystemMachineError.memberMismatch
+            // The occurrence belongs only to the selected copy. Pending queues
+            // belong to the entire destination, in its stable copy order.
+            var remaining = after?.copies[...] ?? []
+            if let copy {
+                guard let source = before?.copies.first(where: { $0.number == copy.number }) else {
+                    throw SystemMachineError.memberMismatch
+                }
+                var destination: SystemMemberCopy?
+                if let index = remaining.firstIndex(where: { $0.number == copy.number }) {
+                    try appendPending(remaining[..<index], of: member)
+                    destination = remaining[index]
+                    remaining = remaining[(index + 1)...]
+                }
+                try appendTurn(member.machineType, role: copy.path, before: source.machine, after: destination?.machine,
+                               action: input, delivered: message, receipt: receipt)
             }
-            let destination = after?.copies.first { $0.number == copy.number }
-            try appendTurn(member.machineType, role: copy.path, before: source.machine, after: destination?.machine,
-                           action: input, delivered: message, receipt: receipt)
+            try appendPending(remaining, of: member)
         } else {
             try appendTurn(member.machineType, role: member.role, before: before?.base, after: after?.base,
                            action: input, delivered: message, receipt: receipt)
+        }
+    }
+
+    mutating func appendPending<S: SystemSpecification>(_ copies: ArraySlice<SystemMemberCopy>, of member: SystemMember<S>) throws {
+        guard !copies.isEmpty, let provider = member.provider, provider.hasTransport else { return }
+        func path<P: LinkedProvider>(_: P.Type, _ number: Int) -> String {
+            "\(member.role)[\(MemberID<P.Declaration.Model>(number: number))]"
+        }
+        for copy in copies {
+            try appendTurn(provider, role: path(provider, copy.number), before: nil, after: copy.machine,
+                           action: nil, delivered: nil, receipt: nil)
         }
     }
 
