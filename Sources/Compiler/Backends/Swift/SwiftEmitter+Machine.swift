@@ -1054,7 +1054,9 @@ extension SwiftEmitter {
 
     /// Swift executes stored defaults before the written init body. The IR also contains
     /// compiler-owned control cells, which are initialized only after projecting the authored state.
-    private mutating func initialStateSource(fragments: NativeExpressionFragments, roles: String? = nil) throws -> String {
+    private mutating func initialStateSource(
+        fragments: NativeExpressionFragments, roles: (select: String, arguments: [String])? = nil
+    ) throws -> String {
         let facts = model.surface.authoredStruct
         let names = model.api.variables
         let starts = program.behavior.initializations
@@ -1147,25 +1149,29 @@ extension SwiftEmitter {
 
         guard request.isEmpty else { throw unsupported("a Swift choice has no checked offer") }
         let settings = (facts?.startParameters ?? []).map { "\($0): configuration.`\($0)`" }
-        let arguments = settings.joined(separator: ", ")
-        let make = "\(model.surface.typeName)(\(arguments))"
-        let supply = ordered.map(binding).joined(separator: ", ")
+        // Offers follow Swift's evaluation order. The initializer takes the
+        // resulting fields in declaration order, even when init assigns them in reverse.
+        let choices = Set(ordered)
+        var arguments = roles?.arguments ?? []
+        for field in names where choices.contains(field.id) {
+            arguments.append("_swiftTLAChoice_\(field.argumentLabel): .some(\(binding(field.id)))")
+        }
+        arguments += settings
+        let make = "\(model.surface.typeName)(\(arguments.joined(separator: ", ")))"
         if let roles {
             code += """
-            \(roles)
-            let _model = SwiftTLA._withInitialBindings([\(supply)], members: _members) { \(make) }
+            \(roles.select)
+            let _model = \(make)
 
             """
         } else {
-            let build = supply.isEmpty && !model.surface.isOwnPart
-                ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
             // The initial value, including any string supplied by an authored
             // default, is the value subsequent actions and reports will see.
             let strings = names.filter {
                 program.variableTypes[$0.id] == .string
                     && program.layout.variables[$0.id.ordinal].authoredSwiftType == .swiftString
             }
-            code += "\(strings.isEmpty ? "let" : "var") _model = \(build)\n"
+            code += "\(strings.isEmpty ? "let" : "var") _model = \(make)\n"
             for field in strings {
                 let value = "_model.\(field.swiftIdentifier)"
                 code += "\(value) = SwiftTLA._nativeSwiftString(\(value))\n"

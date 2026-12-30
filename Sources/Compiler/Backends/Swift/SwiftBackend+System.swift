@@ -443,7 +443,8 @@ extension SwiftBackend {
     /// One offer per role, in declaration order. The initializer receives the
     /// chosen child values instead of constructing defaults and replacing them.
     static func initialValuesSource(
-        _ system: WiredSystemSyntax.System, memberSettings: [String: String], ownerStart: (String) throws -> String? = { _ in nil }
+        _ system: WiredSystemSyntax.System, memberSettings: [String: String],
+        ownerStart: ((select: String, arguments: [String])) throws -> String? = { _ in nil }
     ) throws -> String {
         let configuration = system.configuration.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
         // A linked product has already selected the real child occurrences.
@@ -453,27 +454,32 @@ extension SwiftBackend {
             return "_\(member.handle): try _parts.\(read)(\(index), as: \(member.typeName)._checkerSubject)"
         }
         let settings = system.configuration.isEmpty ? ".init()" : "try _parts._configuration(as: Configuration.self)"
-        let selected = "guard let _members = try _select(_choices) else { continue }"
+        let selected = reads.isEmpty ? "" : "guard let _members = try _select(_choices) else { continue }"
+        let arguments = reads.isEmpty ? [] : ["_swiftTLAMembers: _members"]
         let start: String
-        if let initial = try ownerStart(selected) {
+        if let initial = try ownerStart((selected, arguments)) {
             start = initial
         } else {
-            let inputs = system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }.joined(separator: ", ")
+            let inputs = arguments + system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }
             start = """
             \(selected)
-            result.append(SwiftTLA._withInitialBindings([], members: _members) { Self(\(inputs)) })
+            result.append(Self(\(inputs.joined(separator: ", "))))
             """
         }
+        // A required link is provided by the surrounding network and has no
+        // child value of its own to select or pass into the initializer.
+        let load = reads.isEmpty ? "" : "let _members = _SwiftTLAInitialMembers(\(reads.joined(separator: ", ")))"
+        let selectionArgument = reads.isEmpty ? "" : " { _ in _members }"
+        let selector = reads.isEmpty ? "" : ", selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?"
         let construction = """
             fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
                 restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
-                let _members = _SwiftTLAInitialMembers(\(reads.joined(separator: ", ")))
-                return try _holderStarts(configuration: \(settings), restoring: _saved) { _ in _members }
+                \(load)
+                return try _holderStarts(configuration: \(settings), restoring: _saved)\(selectionArgument)
             }
 
             private static func _holderStarts(configuration _configuration: \(configuration),
-                restoring _saved: SwiftTLA.TLAStateProjection? = nil,
-                selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+                restoring _saved: SwiftTLA.TLAStateProjection? = nil\(selector)) throws -> [Self] {
                 var result: [Self] = []
                 let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
                 repeat {
