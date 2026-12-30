@@ -142,7 +142,15 @@ public struct _AuthoredCursor: Sendable {
     /// the attempted choice and cannot consume the next draw.
     init(picking picker: ChoicePicker?) { source = .application(picker) }
 
-    var picker: ChoicePicker? {
+    /// The caller owns the draw stream for this operation. A nested check or
+    /// visitor receives only the cursor explicitly passed to it.
+    public static func random() -> Self { Self(picking: _applicationPicker()) }
+
+    public static func random(using generator: inout some RandomNumberGenerator) -> Self {
+        Self(picking: ChoicePicker(using: &generator))
+    }
+
+    @usableFromInline var picker: ChoicePicker? {
         guard case .application(let picker) = source else { return nil }
         return picker
     }
