@@ -141,15 +141,16 @@ extension LinkedCopiesTests {
     func reassignedSender() throws {
         let id = MemberID<HubLight>(number: 1)
         let copies = LinkedCopies([id: HubLight()], role: "lights")
-        let door = try #require(copies._assigned(to: "lamps")[id])
-        #expect(door.role == "lamps")
-        let log = _AuthoredEffectLog()
-        try _AuthoredEffectLog.$current.withValue(log) {
-            _enterOwned("hub")
-            defer { _leaveOwned() }
-            try door.send(.toggle)
-        }
-        let requests = log.takeRequests()
+        var mapped = copies._assigned(to: "lamps")
+        #expect(mapped[id]?.role == "lamps")
+        var parent = _MemberRequests(accepting: false)
+        var child: _MemberRequests? = parent.child
+        mapped._exchangeRequests(&child)
+        try mapped[id]?.send(.toggle)
+        mapped._exchangeRequests(&child)
+        parent.take(&child, from: "hub")
+        #expect(child == nil)
+        let requests = parent.items
         #expect(requests.map { Array($0.owner) } == [["hub"]])
         #expect(requests.map(\.output.baseName) == ["_send_lamps"])
         #expect(requests.map(\.output.copyNumber) == [1])

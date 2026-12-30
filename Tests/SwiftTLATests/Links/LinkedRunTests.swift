@@ -116,12 +116,12 @@ struct LinkedRunTests {
             let same = try current.storedCopies(0, as: Element.self, retained)
             let previous = try same.copies(as: Element.self)[0].machine._systemModelForStep()
             precondition(previous.value == 17)
-            let log = _AuthoredEffectLog()
-            _AuthoredEffectLog.$current.withValue(log) {
-                retained.removeValue(forKey: id)
-                retained.insert(Element(value: -4), forKey: id)
-            }
-            let resets = log.takeRequests()
+            var batch: _MemberRequests? = .init(accepting: false)
+            retained._exchangeRequests(&batch)
+            retained.removeValue(forKey: id)
+            retained.insert(Element(value: -4), forKey: id)
+            retained._exchangeRequests(&batch)
+            let resets = batch!.items
             precondition(resets.count == 1 && resets[0].output.copyNumber == id.number)
             let replaced = try current.storedCopies(0, as: Element.self, retained)
             let replacement = try replaced.copies(as: Element.self)[0].machine._systemModelForStep()

@@ -16,7 +16,7 @@ public struct StepPlan: Sendable {
 ///
 /// `step` invokes the action on this value. The running root checks external
 /// input domains at ingress. An owned call can supply any value of the input type.
-public protocol Model: Sendable, _SaysOutputs, _TurnScheduling where _Outputs.Output == Output {
+public protocol Model: Sendable, _MemberSender, _SaysOutputs, _TurnScheduling where _Outputs.Output == Output {
     /// The authored actions and their arguments. Internal process turns have no input case.
     associatedtype StepInput: Sendable
     /// One case per action, even when two actions return the same Swift type.

@@ -48,70 +48,70 @@ struct _AuthoredRequest: Sendable {
     }
 }
 
-/// The requests the author's method made through `effects` during one run, in order.
-final class _AuthoredEffectLog: Sendable {
-    @TaskLocal static var current: _AuthoredEffectLog?
-    private struct Outgoing {
-        var path: [String] = []
-        var requests: [_AuthoredRequest] = []
-    }
-    private let pending = Locked(Outgoing())
+/// The generated holder's sends, in execution order. Only an active step has an
+/// outbox. The model's field walk never observes it and publication takes it out.
+@_documentation(visibility: internal)
+public struct _MemberRequests: Sendable {
+    private(set) var items: [_AuthoredRequest] = []
+    private(set) var failure: (any Error)?
+    let accepting: Bool
 
-    let receiving: ReceiverDemand?
-    init(receiving: ReceiverDemand? = nil) { self.receiving = receiving }
+    public var count: Int { items.count }
 
-    func enter(_ role: String) { pending.withLock { $0.path.append(role) } }
-    func leave() { pending.withLock { _ = $0.path.removeLast() } }
-
-    func takeRequests() -> [_AuthoredRequest] {
-        pending.withLock { log in
-            defer { log.requests.removeAll(keepingCapacity: true) }
-            return log.requests
+    /// The member's requests precede the parent's synchronous handling of its outputs.
+    public mutating func take(_ child: inout _MemberRequests?, from role: String) {
+        guard let batch = child else { return }
+        child = nil
+        if failure == nil { failure = batch.failure }
+        for item in batch.items {
+            let path = [role] + item.owner
+            items.append(.init(owner: path[...], callerCopy: item.callerCopy, output: item.output))
         }
     }
 
-    func append(_ output: TransitionEffectObservation, callerCopy: Int? = nil) {
-        pending.withLock { log in
-            log.requests.append(.init(owner: log.path[...], callerCopy: callerCopy, output: output))
-        }
+    public var child: Self { .init(accepting: accepting) }
+
+    mutating func append(_ output: TransitionEffectObservation, callerCopy: Int? = nil) {
+        items.append(.init(callerCopy: callerCopy, output: output))
     }
 
-    var count: Int { pending.withLock { $0.requests.count } }
-
-    /// The first error of an `@Outputs` method of an owned member during the run: the step fails with it.
-    private let failure = Locked<(any Error)?>(nil)
-
-    func fail(_ error: any Error) { failure.withLock { if $0 == nil { $0 = error } } }
-
-    func takeFailure() -> (any Error)? {
-        failure.withLock { error in
-            defer { error = nil }
-            return error
-        }
+    mutating func fail(_ error: any Error) {
+        if failure == nil { failure = error }
     }
 }
 
-/// An `@Outputs` method of an owned member threw: the step fails with the error once the author's method returns. The
-/// method runs inside the member property's accessor, which cannot throw.
+/// A leaf has no doors or synchronous handlers. Only holders store the
+/// ordered requests of a candidate alongside their ordinary typed outputs.
 @_documentation(visibility: internal)
-public func _failOwnedOutputs(_ error: any Error) {
-    if let log = _AuthoredEffectLog.current { return log.fail(error) }
-    preconditionFailure("Send the action to the machine: \(error)")
+public protocol _MemberSender {
+    var _swiftTLARequests: _MemberRequests? { get set }
 }
 
-/// Outgoing requests count as effects even if no stored field changes.
-@_documentation(visibility: internal)
-public var _authoredSendCount: Int { _AuthoredEffectLog.current?.count ?? 0 }
+extension _MemberSender {
+    public var _swiftTLARequests: _MemberRequests? {
+        get { nil }
+        set { precondition(newValue?.items.isEmpty != false && newValue?.failure == nil) }
+    }
+}
 
-/// Records one send on the checked door in the current member access.
+/// A modifying accessor cannot throw. Carry the first handler error back to
+/// the enclosing attempted step, where a refusal discards that branch.
 @_documentation(visibility: internal)
-public func _recordAuthoredEffect(_ request: TransitionEffectObservation, callerCopy: Int? = nil) {
-    guard let log = _AuthoredEffectLog.current else { preconditionFailure("Send the action to the machine.") }
-    log.append(request, callerCopy: callerCopy)
+public func _failOwnedOutputs(_ error: any Error, in requests: inout _MemberRequests?) {
+    guard requests != nil else { preconditionFailure("Send the action to the machine: \(error)") }
+    requests!.fail(error)
+}
+
+/// Append the request at the original call site, after evaluating its arguments.
+@_documentation(visibility: internal)
+public func _recordAuthoredEffect(_ request: TransitionEffectObservation, callerCopy: Int? = nil,
+                                  in requests: inout _MemberRequests?) {
+    guard requests != nil else { preconditionFailure("Send the action to the machine.") }
+    requests!.append(request, callerCopy: callerCopy)
 }
 
 /// `_forEachAuthoredSuccessor` for a model with outputs: `visit` also gets what the run said, which `said` takes from
-/// the model, after the requests it sent through doors.
+/// the leaf after its assertion checks.
 /// Not inlined: Swift 6.4.2's StackNesting::fixNesting crashes on ClaimInspection._visitSuccessors when this is
 /// inlined into it.
 @_documentation(visibility: internal)
@@ -121,35 +121,32 @@ public func _forEachAuthoredSuccessor<Model>(
     _ body: (inout Model) throws -> Void,
     said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
-    let requests = { (model: Model, requests: [_AuthoredRequest]) in try visit(model, requests.map(\.output)) }
-    guard !_AuthoredAssertions.live else {
-        return try _forEachAuthoredSuccessor(of: model, resuming: cursor, body,
-                                         said: said, requests: requests)
+    try _forEachAuthoredSuccessor(of: model, sites: sites, resuming: cursor, body) { next in
+        var next = next
+        let outputs = said(&next)
+        try visit(next, outputs)
     }
-    let log = _AuthoredAssertions(sites: sites)
-    try _forEachAuthoredSuccessor(of: model, resuming: cursor,
-                                  { model in try _checkingAssertions(log) { try body(&model) } },
-                                  said: said, requests: requests)
 }
 
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
 /// itself said belongs to its own role.
-func _forEachAuthoredSuccessor<Model>(
+func _forEachAuthoredSuccessor<Model: _MemberSender>(
     of model: Model, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil, resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
     requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
-    let log = _AuthoredEffectLog(receiving: receiving)
-    try forEachSuccessor(of: model, continuingOutput: continuingOutput, resuming: cursor, { model in
-        // Discard any requests left by a refused attempt. Arrival claims run outside the recording scope.
-        _ = log.takeRequests()
-        _ = log.takeFailure()
-        try _AuthoredEffectLog.$current.withValue(log) { try body(&model) }
-        if let failure = log.takeFailure() { throw failure }
-    }, { model in
-        var model = model
-        let own = said(&model).map { _AuthoredRequest(output: $0) }
-        try visit(model, log.takeRequests() + own)
+    let accepting: Bool
+    if case .acceptance? = receiving { accepting = true } else { accepting = false }
+    try forEachSuccessor(of: model, continuingOutput: continuingOutput, resuming: cursor, { next in
+        next._swiftTLARequests = .init(accepting: accepting)
+        try body(&next)
+        if let failure = next._swiftTLARequests?.failure { throw failure }
+    }, { next in
+        var next = next
+        var requests = next._swiftTLARequests?.items ?? []
+        next._swiftTLARequests = nil
+        for output in said(&next) { requests.append(.init(output: output)) }
+        try visit(next, requests)
     })
 }
 
@@ -306,7 +303,7 @@ func _firstFailedAssert<Result>(_ body: () throws -> Result) rethrows -> (Result
 /// it, one way for each combination of choices. Only the first false assert of a way counts: the program stops there.
 /// `sites` are all the asserts of the step the claims know; a `site` or `sites` the compiler could not place match any.
 @_documentation(visibility: internal)
-public func _assertionHolds<Model>(
+public func _assertionHolds<Model: _MemberSender>(
     at site: AuthoredBranchLocation?, sites: [AuthoredBranchLocation]?, in model: Model, _ step: (inout Model) throws -> Void
 ) throws -> Bool {
     var holds = true
@@ -431,13 +428,11 @@ enum _TakenOutputs {
 /// the member's output after the access has ended.
 @_documentation(visibility: internal)
 public func _enterOwned(_ role: String) {
-    _AuthoredEffectLog.current?.enter(role)
     _TakenOutputs.observer?.withLock { $0.path.append(role) }
 }
 
 @_documentation(visibility: internal)
 public func _leaveOwned() {
-    _AuthoredEffectLog.current?.leave()
     _TakenOutputs.observer?.withLock { _ = $0.path.removeLast() }
 }
 

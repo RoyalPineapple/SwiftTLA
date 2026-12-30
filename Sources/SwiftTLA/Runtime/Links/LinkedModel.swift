@@ -1,6 +1,6 @@
 /// A model's bound inputs, internal turns and ordered emissions. The
 /// generated subject owns the value in both checking and execution.
-public protocol _LinkedModel: Sendable, _TurnScheduling {
+public protocol _LinkedModel: Sendable, _MemberSender, _TurnScheduling {
     /// Connect synchronous services on the running value. Passing nil restores
     /// its checked answers before a snapshot leaves the run.
     static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { get }

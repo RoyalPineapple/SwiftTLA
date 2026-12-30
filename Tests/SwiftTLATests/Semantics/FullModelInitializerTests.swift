@@ -50,11 +50,12 @@ import Testing
         #expect(door.member.heard == 1)
         var supplied = LinkedDoor<LinkedChime>(_requiring: "chime")
         supplied._bindCaller(MemberID<LinkedBell>(number: 3))
-        let log = _AuthoredEffectLog()
-        try _AuthoredEffectLog.$current.withValue(log) {
-            try supplied._assigned(to: "bell").send(.hear)
-        }
-        let requests = log.takeRequests()
+        var mapped = supplied._assigned(to: "bell")
+        var batch: _MemberRequests? = .init(accepting: false)
+        mapped._exchangeRequests(&batch)
+        try mapped.send(.hear)
+        mapped._exchangeRequests(&batch)
+        let requests = try #require(batch).items
         #expect(requests.map(\.callerCopy) == [3])
         #expect(requests.map(\.output.baseName) == ["_send_bell"])
     }
@@ -65,11 +66,13 @@ import Testing
         await #expect(processExitsWith: .success) {
             var supplied = LinkedDoor<LinkedChime>(_requiring: "chime")
             supplied._bindCaller(MemberID<LinkedBell>(number: 2))
-            let door = supplied._assigned(to: "bell")
+            var door = supplied._assigned(to: "bell")
             precondition(door.role == "bell")
-            let log = _AuthoredEffectLog()
-            try _AuthoredEffectLog.$current.withValue(log) { try door.send(.hear) }
-            precondition(log.takeRequests().map(\.callerCopy) == [2])
+            var batch: _MemberRequests? = .init(accepting: false)
+            door._exchangeRequests(&batch)
+            try door.send(.hear)
+            door._exchangeRequests(&batch)
+            precondition(batch?.items.map(\.callerCopy) == [2])
         }
     }
     #endif

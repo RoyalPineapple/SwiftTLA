@@ -97,7 +97,28 @@ extension OutputsHandlerTests {
 }
 
 extension OutputsHandlerTests {
-    @Test("Live machines and steps have no trace storage and leave the checker log untouched")
+    @Test("Each attempted press owns its nested sends and publishes in handler order only on success")
+    func orderedAttempt() throws {
+        let start = OrderChainPanel()
+        var attempts: [Int] = []
+        var batches: [[TLAValue]] = []
+        try _forEachAuthoredSuccessor(of: start, { panel in
+            let arm = try _oneOf([1, 2, 3])
+            attempts.append(arm)
+            try panel.press()
+            if arm == 2 { throw Refusal(reason: "discard all three sends") }
+        }, said: { _ in [] }, requests: { panel, requests in
+            #expect(panel._swiftTLARequests == nil)
+            #expect(panel.bell.rings == 1 && panel.chime.heard == 1)
+            #expect(requests.allSatisfy { $0.owner.isEmpty && $0.output.baseName == "_send_recorder" })
+            batches.append(try requests.map { try $0.output.arguments[1].formalValue })
+        })
+        #expect(attempts == [1, 2, 3])
+        #expect(batches == [[.int(1), .int(3), .int(2)], [.int(1), .int(3), .int(2)]])
+        #expect(start.bell.rings == 0 && start.chime.heard == 0 && start._swiftTLARequests == nil)
+    }
+
+    @Test("Live machines and steps publish neither a trace nor a pending sender batch")
     func liveExecution() async throws {
         typealias Machine = HandledLinkedDoorbell.Interleaving
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
@@ -113,19 +134,18 @@ extension OutputsHandlerTests {
         }
         #expect(successful == 1)
 
-        let observer = _AuthoredEffectLog()
-        try await _AuthoredEffectLog.$current.withValue(observer) {
-            #expect(_TakenOutputs.observer == nil)
-            var machine = try Machine.makeMachine()
-            _ = try machine.send(.press)
-            #expect(try machine._liveState.chimes == 1)
+        #expect(_TakenOutputs.observer == nil)
+        var machine = try Machine.makeMachine()
+        _ = try machine.send(.press)
+        #expect(try machine._liveState.chimes == 1)
+        #expect(try machine._liveState._swiftTLARequests == nil)
 
-            let actor = try await Machine.Actor()
-            try await actor.send(.press)
-            try await actor.settle()
-            #expect(try await actor.model.chimes == 1)
-        }
-        #expect(observer.count == 0)
+        let actor = try await Machine.Actor()
+        try await actor.send(.press)
+        try await actor.settle()
+        let settled = try await actor.model
+        #expect(settled.chimes == 1)
+        #expect(settled._swiftTLARequests == nil)
         #expect(_TakenOutputs.observer == nil)
     }
 }

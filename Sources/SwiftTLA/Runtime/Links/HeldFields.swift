@@ -2,7 +2,7 @@
 /// writes it, and each setting. The library builds the state's identity, its hash and its export from this one walk,
 /// so a model lists its fields once (`_heldFields`), and the struct is the state.
 @_documentation(visibility: internal)
-public protocol _HeldFields: Sendable {
+public protocol _HeldFields: Sendable, _MemberSender {
     /// Declare each read once. Only equality needs two values, and it stops reading at the first mismatch.
     static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws
 }

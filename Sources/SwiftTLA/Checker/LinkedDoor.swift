@@ -58,6 +58,13 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     /// of the destination of a message sent to a linked dictionary.
     private var callerCopy: Int?
     var copyNumber: Int?
+    private var outgoing: _MemberRequests?
+
+    /// The projected access lends this door the sender's ordered output value.
+    @_documentation(visibility: internal)
+    public mutating func _exchangeRequests(_ requests: inout _MemberRequests?) {
+        swap(&outgoing, &requests)
+    }
 
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String) {
@@ -72,20 +79,20 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
 
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
     /// step that sends it does not wait for it.
-    public func send(_ action: _CheckedSubject<Member>.Action) throws {
+    public mutating func send(_ action: _CheckedSubject<Member>.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
         guard !_CheckedSubject<Member>._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         // The addressed driver owns its source inbox. A guard-only reception
         // does not consume room, and a newly inserted copy starts empty.
         if copyNumber != nil, case .bound(let driver, _) = binding, !driver.inbox.hasRoom(for: 1) {
-            guard case .acceptance? = _AuthoredEffectLog.current?.receiving else {
+            guard outgoing?.accepting == true else {
                 throw Refusal(fullMailbox: "A copy's inbox has no room", demand: 1)
             }
         }
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
         var message = TransitionEffectObservation.door(action, named: role, call: call)
         message.copyNumber = copyNumber
-        _recordAuthoredEffect(message, callerCopy: callerCopy)
+        _recordAuthoredEffect(message, callerCopy: callerCopy, in: &outgoing)
     }
 
     /// A refinement can carry the whole door to a differently named role.
@@ -134,6 +141,13 @@ enum LinkedDoorSend {
 /// A linked dictionary exposes membership and addressed doors.
 public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
     private(set) var doors: [MemberID<Member>: LinkedDoor<Member>]
+    private var outgoing: _MemberRequests?
+
+    /// The projected access lends this door the sender's ordered output value.
+    @_documentation(visibility: internal)
+    public mutating func _exchangeRequests(_ requests: inout _MemberRequests?) {
+        swap(&outgoing, &requests)
+    }
     private(set) var role: String
 
     @_documentation(visibility: internal)
@@ -154,10 +168,20 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
         return copies
     }
 
-    public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {
+    private func addressed(_ id: MemberID<Member>) -> LinkedDoor<Member>? {
         guard var door = doors[id]?._assigned(to: role) else { return nil }
         door.copyNumber = id.number
         return door
+    }
+
+    public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {
+        get { addressed(id) }
+        _modify {
+            var door = addressed(id)
+            door?._exchangeRequests(&outgoing)
+            defer { door?._exchangeRequests(&outgoing) }
+            yield &door
+        }
     }
 
     /// An existing copy keeps its state and messages.
@@ -174,6 +198,6 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
         reset.copyNumber = id.number
-        _recordAuthoredEffect(reset)
+        _recordAuthoredEffect(reset, in: &outgoing)
     }
 }
