@@ -46,8 +46,8 @@ struct ComposedTurnTests {
                 if case .step(let step) = event, step.inside != nil { steps.append(step) }
                 return true
             }
-            try #require(steps.count == 1)
-            let step = steps[0]
+            #expect(steps.count == 1)
+            let step = try #require(steps.first)
             let receipt = try #require(step.receipt)
             let turn = try #require(try machine._recordedTurn(step.action, from: machine.snapshot,
                                                              to: step.successor.snapshot, receipt: receipt))
