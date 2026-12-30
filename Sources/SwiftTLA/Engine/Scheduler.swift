@@ -179,7 +179,7 @@ package struct Scheduler {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Scheduler>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.order
             }, Scheduler._nativeFormalVisit2)
@@ -864,7 +864,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("56aecd01f75652c741a5f8f54d09710a9a66f20da6c3e5be1e178eedd538b6ce", _build, [])
+        return ("f85dbbf67a322db12a084968d9fd2a1f9fe64630bafbc81affadb79b3cd0f1ef", _build, [])
     }
 
     @_documentation(visibility: internal)

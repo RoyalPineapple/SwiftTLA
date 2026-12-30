@@ -440,29 +440,50 @@ package struct LinkedPartition {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LinkedPartition>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.blocks
             }, LinkedPartition._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.next
             }, LinkedPartition._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.pc
             }, LinkedPartition._nativeFormalVisit11)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.representatives
             }, LinkedPartition._nativeFormalVisit17)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`observations`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`offsets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`labels`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`targets`
         }
     }
@@ -1360,7 +1381,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("87824d6c07ea7435dfcfd7b46cdb3963e7b76a1ed3b005bbba00aaf726f6b209", _build, [])
+        return ("a980a10673cb4341b471a5095802b59ab9b31b00fefa93907701e7de57ea447d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -402,7 +402,7 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ClaimReview>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 2), { model in
                 SwiftTLA._heldOutputs(model._swiftTLAOutputs)
             }, {
@@ -410,13 +410,22 @@ struct ClaimReview {
                             try $0.formalValue
                         }))
             })
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.stopOnReachability
             }, ClaimReview._nativeFormalVisit0)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.stopOnViolation
             }, ClaimReview._nativeFormalVisit0)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`inspection`)
         }
     }
@@ -1255,7 +1264,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("3e0a04e057f767b0b3930fa50449dd8806980c9a3ffb840565558a3ecb497c54", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("e39d19ca1133b7dcdee36b83cf9d0e6a46fbb0d46f80b40b2199c444ae740418", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

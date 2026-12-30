@@ -454,22 +454,37 @@ package struct PublicActionVerdict {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<PublicActionVerdict>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.evaluated
             }, PublicActionVerdict._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.expectedKind
             }, PublicActionVerdict._nativeFormalVisit9)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.observedKind
             }, PublicActionVerdict._nativeFormalVisit9)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.payloadMatches
             }, PublicActionVerdict._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.snapshotUnchanged
             }, PublicActionVerdict._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.verdict
             }, PublicActionVerdict._nativeFormalVisit13)
@@ -1351,7 +1366,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("438241b7765b6f05143ef15e00655cd7a484c6f480ad3baef44fd157535064bc", _build, [])
+        return ("ef7a66d72df4b7d59c509dec74614528d1a448be45cc5c66325e4b708c280a4e", _build, [])
     }
 
     @_documentation(visibility: internal)

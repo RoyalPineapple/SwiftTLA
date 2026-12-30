@@ -1012,59 +1012,110 @@ package struct ValueNumbering {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ValueNumbering>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.admitted
             }, ValueNumbering._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.classes
             }, ValueNumbering._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.costs
             }, ValueNumbering._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.counts
             }, ValueNumbering._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.cursors
             }, ValueNumbering._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.edge
             }, ValueNumbering._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.frames
             }, ValueNumbering._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.node
             }, ValueNumbering._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.number
             }, ValueNumbering._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.order
             }, ValueNumbering._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model._value_pc_12
             }, ValueNumbering._nativeFormalVisit13)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.value
             }, ValueNumbering._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.visited
             }, ValueNumbering._nativeFormalVisit15)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`count`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`code`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`offsets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`targets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`roots`
         }
     }
@@ -2582,7 +2633,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("deadc974d2a6a6ddd42e0330b676c8d964654a46fa04470430e50be96c76d36a", _build, [])
+        return ("66437165f5d624607f623646bc61b9e7d3313aff5fd5eb0addacd4d49b9fbe61", _build, [])
     }
 
     @_documentation(visibility: internal)

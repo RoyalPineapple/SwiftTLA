@@ -720,47 +720,86 @@ package struct InitializationCertificate {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<InitializationCertificate>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.admitted
             }, InitializationCertificate._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.cursor
             }, InitializationCertificate._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.initializedBy
             }, InitializationCertificate._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.offender
             }, InitializationCertificate._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.offendingEntry
             }, InitializationCertificate._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model._value_pc_6
             }, InitializationCertificate._nativeFormalVisit9)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.reason
             }, InitializationCertificate._nativeFormalVisit2)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`count`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`declared`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`entries`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`offsets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`reads`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`complete`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`independent`
         }
     }
@@ -1970,7 +2009,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("ec01925cbfdf5b104476005579cd271e1ea911427741f033557e144e460a7c6d", _build, [])
+        return ("141284866f010a56070622abc4b2e4a264135d0d072829ddcc3af4eebac1516d", _build, [])
     }
 
     @_documentation(visibility: internal)

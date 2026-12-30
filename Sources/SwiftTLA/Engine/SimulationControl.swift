@@ -1173,38 +1173,68 @@ struct SimulationControl {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<SimulationControl>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.depth
             }, SimulationControl._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.eligible
             }, SimulationControl._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.inspection
             }, SimulationControl._nativeFormalVisit9)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.observedRawSinceLastStep
             }, SimulationControl._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.outcome
             }, SimulationControl._nativeFormalVisit14)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
             }, SimulationControl._nativeFormalVisit21)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.rawSuccessorSeen
             }, SimulationControl._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.result
             }, SimulationControl._nativeFormalVisit27)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.tracesDone
             }, SimulationControl._nativeFormalVisit4)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`traceCount`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`maximumDepth`
         }
     }
@@ -3087,7 +3117,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("576a61ccfaaf007d4c1b417f61d6ee99d33d2ba25fb42503db767176e2cca30f", _build, [])
+        return ("75d0e6f5ae062eb5a6eb4ed52d9a37e1544a950d86c335a2ddbaeec37c223b23", _build, [])
     }
 
     @_documentation(visibility: internal)

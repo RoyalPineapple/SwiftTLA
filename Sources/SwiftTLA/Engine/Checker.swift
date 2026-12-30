@@ -1673,31 +1673,55 @@ struct Checker {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Checker>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.acceptsFinite
             }, Checker._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.boundaries
             }, Checker._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.claim
             }, Checker._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.decisiveMoves
             }, Checker._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.earlierFairFailure
             }, Checker._nativeFormalVisit0)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.graph
             }, Checker._nativeFormalVisit8)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.leadTrace
             }, Checker._nativeFormalVisit10)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.projected
             }, Checker._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 12), { model in
                 SwiftTLA._heldOutputs(model._swiftTLAOutputs)
             }, {
@@ -1705,58 +1729,112 @@ struct Checker {
                             try $0.formalValue
                         }))
             })
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.temporalStatus
             }, Checker._nativeFormalVisit15)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.temporalTrace
             }, Checker._nativeFormalVisit10)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.tracing
             }, Checker._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.visits
             }, Checker._nativeFormalVisit3)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`budget`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`goals`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`invariants`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`usesView`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`frozenFields`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`shorterStops`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`stopOnViolation`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`stopOnReachability`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`retainGraph`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`temporalClaims`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`explore`)
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`paths`)
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`replay`)
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`judge`)
         }
     }
@@ -4034,7 +4112,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("c73eddcd3171375de6fa63f167a3280511c8379a29999b9e3073c759b7addc5e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("2a3e835f4e04e2f76154df6141ebc708da4716d7068c6bd3516d57ca2ba175c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

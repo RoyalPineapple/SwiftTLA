@@ -858,46 +858,85 @@ struct TarjanSplitter {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<TarjanSplitter>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.asked
             }, TarjanSplitter._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.base
             }, TarjanSplitter._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.graph
             }, TarjanSplitter._nativeFormalVisit8)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), { model in
                 model.groups
             }, TarjanSplitter._nativeFormalVisit10)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model.height
             }, TarjanSplitter._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.index
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.lowlink
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.next
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.nodes
             }, TarjanSplitter._nativeFormalVisit9)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.order
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
                 model.path
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), { model in
                 model._value_pc_16
             }, TarjanSplitter._nativeFormalVisit17)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.reached
             }, TarjanSplitter._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         let arriving = visitor.arrivals
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), { model in
                 arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
@@ -906,12 +945,21 @@ struct TarjanSplitter {
                             try $0.formalValue
                         }))
             })
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.slot
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.stack
             }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.tried
             }, TarjanSplitter._nativeFormalVisit5)
@@ -2316,7 +2364,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("00bd4c7c1b56adfc3189f7a255fd127aa99aff177ff3f67e9cb7c7ee2dbe60d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ff68c2aa97a1709e4b48e8bde4b8334bd7ec13e7274fd37ad0fece731e9a6f1f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -374,13 +374,19 @@ struct GroupJudge {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<GroupJudge>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.fairness
             }, GroupJudge._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.graph
             }, GroupJudge._nativeFormalVisit11)
+        if visitor.finished {
+            return
+        }
         let arriving = visitor.arrivals
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
@@ -1205,7 +1211,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("ffb53f0748f7430d504c51b08d18418826497cf5c646dd39186411df3ad6b0dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("94fa3e2eb4f85bde0d050c7705ac62846ed47b66e40859feaa46ec4acdf76709", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

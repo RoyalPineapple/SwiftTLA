@@ -716,26 +716,44 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LiveExecution>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.committed
             }, LiveExecution._nativeFormalVisit0)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.everStopped
             }, LiveExecution._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.failure
             }, LiveExecution._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.inputCommitted
             }, LiveExecution._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
             }, LiveExecution._nativeFormalVisit11)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`stepLimit`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`scheduler`)
         }
     }
@@ -1797,7 +1815,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("877a838716c31a360befbbff96cf1356b5e9d6e5650d1185fb6a41c8b43922fb", _build, [Scheduler.self])
+        return ("7c144f5b7409cae72d982c66cb0135f3ac40466b38c85a54a8802ca8d89a1005", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

@@ -558,32 +558,56 @@ package struct NumericFold {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<NumericFold>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.accumulated
             }, NumericFold._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.negative
             }, NumericFold._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.nonnegative
             }, NumericFold._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.overflow
             }, NumericFold._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model._value_pc_5
             }, NumericFold._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.total
             }, NumericFold._nativeFormalVisit1)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`operands`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`minimum`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`maximum`
         }
     }
@@ -1596,7 +1620,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("688fb833a952f207b08a5b9cbab1b6d944e701af2607ae49ac8f280988dde4c9", _build, [])
+        return ("4a4e34f54d3d22e857d8d2f708aa6e8c8015075255767bbd27ee67ae249b1c2a", _build, [])
     }
 
     @_documentation(visibility: internal)

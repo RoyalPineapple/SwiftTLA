@@ -363,26 +363,44 @@ package struct GlobalFreezePolicy {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<GlobalFreezePolicy>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.admitted
             }, GlobalFreezePolicy._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.finished
             }, GlobalFreezePolicy._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.result
             }, GlobalFreezePolicy._nativeFormalVisit4)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`firstHits`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`successorLevel`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`changed`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`containsGoal`
         }
     }
@@ -1135,7 +1153,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("38ece7c8553734d177f025232b060c305ea2fac76b6298819efa0811b8805243", _build, [])
+        return ("f7bcb1f58505f2c3a5146480be33ce936b81ce7243b3678e5c1d6a6e833d9719", _build, [])
     }
 
     @_documentation(visibility: internal)

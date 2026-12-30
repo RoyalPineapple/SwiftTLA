@@ -509,22 +509,37 @@ struct ClaimInspection {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ClaimInspection>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.failed
             }, ClaimInspection._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
             }, ClaimInspection._nativeFormalVisit6)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.probe
             }, ClaimInspection._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.probeRan
             }, ClaimInspection._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.reached
             }, ClaimInspection._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         let arriving = visitor.arrivals
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
@@ -1600,7 +1615,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("0de3cab5f0a512ccd7e92e2ebb156cde9b78473956b4c73f9a4880364a1bce73", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2354b5da85328122d7560cac9dd360705ee3132aa28025bbec6add86a0ca365c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

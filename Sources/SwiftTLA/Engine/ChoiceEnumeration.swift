@@ -604,35 +604,62 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ChoiceEnumeration>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.ended
             }, ChoiceEnumeration._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.node
             }, ChoiceEnumeration._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.orderCount
             }, ChoiceEnumeration._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.orderNodes
             }, ChoiceEnumeration._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.phase
             }, ChoiceEnumeration._nativeFormalVisit6)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.script
             }, ChoiceEnumeration._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.sizes
             }, ChoiceEnumeration._nativeFormalVisit3)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.taken
             }, ChoiceEnumeration._nativeFormalVisit3)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`offered`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`first`
         }
     }
@@ -1493,7 +1520,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("90ed318ffcfe2addb27072c6e7cf01f7186a8d96a7c0cd4a03bd09fbbc42031e", _build, [])
+        return ("addd66695d9cd2cfcd89d3295713dca49ae8adf45530130a11f11664c2ba57e0", _build, [])
     }
 
     @_documentation(visibility: internal)

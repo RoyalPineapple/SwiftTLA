@@ -364,17 +364,26 @@ package struct OrderedSelection {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<OrderedSelection>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.finished
             }, OrderedSelection._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.position
             }, OrderedSelection._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.selected
             }, OrderedSelection._nativeFormalVisit2)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`matches`
         }
     }
@@ -1085,7 +1094,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("3f29e5de14706f9863e9a80ade9ad4fa90fd64c4874d6018448410cb3b1939c2", _build, [])
+        return ("2179692f1fac27db2f2872fce416ac972d1ef07081b46920d880d1bcd605459f", _build, [])
     }
 
     @_documentation(visibility: internal)

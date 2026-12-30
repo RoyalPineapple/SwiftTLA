@@ -341,18 +341,24 @@ extension Continuations: SwiftTLA._HeldFields where Value: Swift.Hashable & Swif
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
     into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
     try visitor.field(SwiftTLA._nativeFormalProjectionToken(validating: "ready")!, {
             $0.`ready`
         }) {
         try $1.projected($0.tlaValue)
+    }
+    if visitor.finished {
+        return
     }
     try visitor.field(SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, {
             $0.`waiting`
         }) {
         try $1.projected($0.tlaValue)
     }
-    try visitor.setting {
+    if visitor.finished {
+        return
+    }
+    visitor.setting {
         $0.`capacity`
     }
     }

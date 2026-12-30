@@ -411,10 +411,13 @@ struct RetainedClaims {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<RetainedClaims>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.published
             }, RetainedClaims._nativeFormalVisit0)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 1), { model in
                 SwiftTLA._heldOutputs(model._swiftTLAOutputs)
             }, {
@@ -422,31 +425,58 @@ struct RetainedClaims {
                             try $0.formalValue
                         }))
             })
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`initialAllowed`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`offsets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`targets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`redirects`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`projections`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`fairnessCount`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`scope`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`fairnessUnavailable`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             SwiftTLA._ownedIdentity($0.`review`)
         }
     }
@@ -1393,7 +1423,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("4049a684ef1426de224ab43ef26d1a77179c837284d4ac8d132b32076e68caff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("d8f1281946308eff7c3b749123443f3302f2bffd868f105cf78db5649b8f0520", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

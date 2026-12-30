@@ -570,23 +570,38 @@ public struct LeasePool {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LeasePool>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.closed
             }, LeasePool._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.pending
             }, LeasePool._nativeFormalVisit10)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.retired
             }, LeasePool._nativeFormalVisit11)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`endpoint`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`tickets`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`callers`
         }
     }
@@ -1559,7 +1574,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("7f0045a930fcda65a74d233a914ecdc4fbfbdc0c54628fe81379416cdfc61abe", _build, [])
+        return ("86cd6020fecb3bf7a5b32b7a09dd0bb52717a32e60c28967106ada64b2b42b7e", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -646,32 +646,56 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<FiniteDomainOperations>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
             }, FiniteDomainOperations._nativeFormalVisit8)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.picked
             }, FiniteDomainOperations._nativeFormalVisit10)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.points
             }, FiniteDomainOperations._nativeFormalVisit12)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.rank
             }, FiniteDomainOperations._nativeFormalVisit9)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`dimensions`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`radix`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`bound`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`requested`
         }
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`sample`
         }
     }
@@ -1690,7 +1714,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("62786a5eb11702a1a8d79804712d212f1a6aa87471e31e81d5e00e134c6fb767", _build, [])
+        return ("3264ef8f749198d4ca926e3aa94bc7928e4c0b37105042cb0a9e0bbc1383afb8", _build, [])
     }
 
     @_documentation(visibility: internal)

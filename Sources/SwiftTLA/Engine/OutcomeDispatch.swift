@@ -516,20 +516,32 @@ package struct OutcomeDispatch {
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<OutcomeDispatch>>(
         into visitor: inout Visitor
-    ) throws {
+    ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.observations
             }, OutcomeDispatch._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.outcome
             }, OutcomeDispatch._nativeFormalVisit8)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.phase
             }, OutcomeDispatch._nativeFormalVisit12)
+        if visitor.finished {
+            return
+        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.successes
             }, OutcomeDispatch._nativeFormalVisit13)
-        try visitor.setting {
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
             $0.`alternatives`
         }
     }
@@ -1427,7 +1439,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("ffee67ea237764799ec443213b42cb5ab8e97a3c2c21589e6b322366c1361f95", _build, [])
+        return ("e17d142fd3eed5bf7eac5e90396128354e476a89cbf6629283cd0f4916a0e045", _build, [])
     }
 
     @_documentation(visibility: internal)
