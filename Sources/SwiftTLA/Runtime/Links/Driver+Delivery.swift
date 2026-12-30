@@ -17,7 +17,7 @@ extension Driver: PhysicalDriver {
     private static func stored(_ machine: some SystemMemberMachine) throws -> M {
         let model = try machine._systemModelForStep()
         guard let receiver = model as? M else {
-            throw SystemMachineError.typeMismatch("driver receiver", M.self, type(of: model))
+            throw ModelCompositionError.typeMismatch("driver receiver", M.self, type(of: model))
         }
         return receiver
     }
@@ -51,7 +51,7 @@ extension Driver: PhysicalDriver {
         func mailbox<T: Sendable>(_ queue: (any WireMailbox)?) throws -> Mailbox<T> {
             guard let queue else { return Mailbox(capacity: 0) }
             guard let typed = queue as? Mailbox<T> else {
-                throw SystemMachineError.typeMismatch("driver mailbox", Mailbox<T>.self, type(of: queue))
+                throw ModelCompositionError.typeMismatch("driver mailbox", Mailbox<T>.self, type(of: queue))
             }
             return typed
         }
@@ -68,7 +68,7 @@ extension Driver: PhysicalDriver {
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
-        guard let request = inbox.pending.first else { throw SystemMachineError.emptyMailbox(member: box, output: false) }
+        guard let request = inbox.pending.first else { throw ModelCompositionError.emptyMailbox(member: box, output: false) }
         let selected = try action(request.input)
         let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
         let plan: PublicationPlan
@@ -94,7 +94,7 @@ extension Driver: PhysicalDriver {
             try demand.accepted()
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == Self._swiftTLAMember_receiver else {
-                    throw SystemMachineError.invalidSender(expected: Self._swiftTLAMember_receiver, actual: effect.owner.first)
+                    throw ModelCompositionError.invalidSender(expected: Self._swiftTLAMember_receiver, actual: effect.owner.first)
                 }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
             }
@@ -103,7 +103,7 @@ extension Driver: PhysicalDriver {
             var additions = after.outbox.pending.dropFirst(outbox.pending.count)
             let answer = try route.map { call, address -> (leases: LinkedLeases, label: TransitionEffectObservation?) in
                 guard case .reply(let ticket, let value)? = additions.popLast(), ticket == request.ticket else {
-                    throw SystemMachineError.invalidLease(endpoint: call.address.endpoint, ticket: call.address.ticket,
+                    throw ModelCompositionError.invalidLease(endpoint: call.address.endpoint, ticket: call.address.ticket,
                                                           problem: .noMatchingCompletion)
                 }
                 // Validate the case against the reserved operation even when no
@@ -118,7 +118,7 @@ extension Driver: PhysicalDriver {
             var labels: [TransitionEffectObservation] = []
             if handlers != nil {
                 for publication in additions {
-                    guard case .event(let event) = publication else { throw SystemMachineError.unexpectedReply(member: box) }
+                    guard case .event(let event) = publication else { throw ModelCompositionError.unexpectedReply(member: box) }
                     labels.append(M._Outputs._observation(event))
                 }
                 if let label = answer?.label { labels.append(label) }
@@ -138,10 +138,10 @@ extension Driver: PhysicalDriver {
             if outgoing.isEmpty {
                 (accepted, routed, posts) = (next, [], [])
             } else {
-                guard let owner = next as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
+                guard let owner = next as? any LinkedProvider else { throw ModelCompositionError.requestInsideWiredMember }
                 let result = try owner.posting(outgoing, includePosts: handlers != nil)
                 guard let subject = result.member as? Receiver else {
-                    throw SystemMachineError.typeMismatch("routed member \(box)", Receiver.self, type(of: result.member))
+                    throw ModelCompositionError.typeMismatch("routed member \(box)", Receiver.self, type(of: result.member))
                 }
                 (accepted, routed, posts) = (subject, result.outputs, result.posts)
             }

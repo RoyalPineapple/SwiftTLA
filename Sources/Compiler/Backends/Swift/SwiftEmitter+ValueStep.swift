@@ -116,7 +116,7 @@ extension SwiftEmitter {
         noInputStep + "\n" + """
         @_documentation(visibility: internal)
         public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
-            \(hasCases ? "throw SwiftTLA.SystemMachineError.unsupportedInput(Self.self, action)" : "")
+            \(hasCases ? "throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)" : "")
         }
         @_documentation(visibility: internal)
         public static func _deliveryAction(_ input: StepInput) throws -> \(action) {}
@@ -179,7 +179,7 @@ extension SwiftEmitter {
                     case .\(name)(let _value):
                     let operation = Self._LinkedOperation_\(method.name)
                     if let requested, requested != operation {
-                        throw SwiftTLA.SystemMachineError.wrongReply(expected: requested, actual: operation)
+                        throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
                     }
                     return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
                     """)
@@ -203,12 +203,12 @@ extension SwiftEmitter {
         if holder != nil || !allInputs {
             let action = holder == nil ? model.inputActionType : "_SwiftTLASystem.Action"
             let unwrap = holder == nil ? "let own = action" :
-                "guard let own = _SwiftTLASystem._ownAction(action) else { throw SwiftTLA.SystemMachineError.unsupportedInput(Self.self, action) }"
+                "guard let own = _SwiftTLASystem._ownAction(action) else { throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action) }"
             members += try nativeDeclarations("""
                 @_documentation(visibility: internal)
                 public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
                     \(unwrap)
-                    guard let input = Self._stepInput(own) else { throw SwiftTLA.SystemMachineError.unsupportedInput(Self.self, action) }
+                    guard let input = Self._stepInput(own) else { throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action) }
                     return input
                 }
                 @_documentation(visibility: internal)
@@ -221,7 +221,7 @@ extension SwiftEmitter {
         }
         let body: String
         let noReply = """
-            if let requested { throw SwiftTLA.SystemMachineError.wrongReply(expected: requested, actual: nil) }
+            if let requested { throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil) }
             return nil
             """
         if answers.isEmpty {

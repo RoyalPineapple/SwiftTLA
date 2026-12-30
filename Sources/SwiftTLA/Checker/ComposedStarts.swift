@@ -36,17 +36,17 @@ extension SystemSnapshot {
         let roles = _systemCopyRoles
         for (path, count) in bounds.sorted(by: { $0.key < $1.key }) {
             let models = roles.filter { $0.role == path }.map(\.model)
-            guard !models.isEmpty, count >= 0 else { throw SystemMachineError.copiesBound(path, roles.map(\.role)) }
+            guard !models.isEmpty, count >= 0 else { throw ModelCompositionError.copiesBound(path, roles.map(\.role)) }
             for model in models {
                 if let other = pools.sizes[model], other != count {
-                    throw SystemMachineError.copiesBoundsDiffer(path, roles.filter { $0.model == model }.map(\.role))
+                    throw ModelCompositionError.copiesBoundsDiffer(path, roles.filter { $0.model == model }.map(\.role))
                 }
                 pools.sizes[model] = count
             }
             pools.bounds[path] = count
         }
         if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
-            throw SystemMachineError.copiesUnbounded(unbounded.role)
+            throw ModelCompositionError.copiesUnbounded(unbounded.role)
         }
         return pools
     }
@@ -55,7 +55,7 @@ extension SystemSnapshot {
     public static func _memberStarts(
         configuration: Spec.Configuration, binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?
     ) throws -> [Self] {
-        guard requiredLinks == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        guard requiredLinks == binding.supplied else { throw ModelCompositionError.unresolvedLink(Spec.name) }
         let pools = binding.pools
         if let values = try ownedStarts(configuration: configuration, pools: pools, checking: &checking) { return values }
         let starts = try boundMembers(pools: pools) { member, start in
@@ -105,7 +105,7 @@ extension SystemSnapshot {
             let bindings = Spec._bindings.filter { $0.box == index }
             let names = Set(bindings.map(\.requirement))
             guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
-                throw SystemMachineError.unresolvedLink(member.role)
+                throw ModelCompositionError.unresolvedLink(member.role)
             }
             return try read(member, .init(supplied: names, pools: pools))
         }

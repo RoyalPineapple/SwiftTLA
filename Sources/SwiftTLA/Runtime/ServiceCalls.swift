@@ -191,7 +191,7 @@ public final class ServiceCalls: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public func _gatewayMismatch(_ model: Any.Type, expected: Any.Type) -> SystemMachineError {
+    public func _gatewayMismatch(_ model: Any.Type, expected: Any.Type) -> ModelCompositionError {
         .wrongType(site: "service gateway for \(String(reflecting: model))", expected: String(reflecting: expected),
                    actual: gateway.map { String(reflecting: Swift.type(of: $0)) } ?? "nil")
     }
@@ -203,7 +203,7 @@ public final class ServiceCalls: Sendable {
         func resolve<Owner: _LinkedModel>(_ owner: Owner.Type) throws -> (@Sendable (inout Value, ServiceCalls?) throws -> Void)? {
             guard let binding = owner._bindServices else { return nil }
             guard let typed = binding as? (@Sendable (inout Value, ServiceCalls?) throws -> Void) else {
-                throw SystemMachineError.typeMismatch("service binding", Value.self, Owner.self)
+                throw ModelCompositionError.typeMismatch("service binding", Value.self, Owner.self)
             }
             return typed
         }

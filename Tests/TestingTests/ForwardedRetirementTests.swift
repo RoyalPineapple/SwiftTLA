@@ -57,7 +57,7 @@ struct ForwardedRetirementTests {
 
     @Test("Nested copy bounds govern checked enumeration while live callers supply an explicit ID")
     func inheritedCopyBounds() throws {
-        #expect(throws: SystemMachineError.copiesUnbounded("shop.buyers")) {
+        #expect(throws: ModelCompositionError.copiesUnbounded("shop.buyers")) {
             _ = try Machine.initialMachines()
         }
 
@@ -125,7 +125,7 @@ struct ForwardedRetirementTests {
         var forged = sent
         forged.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
         var pending = machine.snapshot.leases
-        #expect(throws: SystemMachineError.invalidLease(endpoint: lease.address.endpoint, ticket: lease.address.ticket, problem: .wrongRoute)) {
+        #expect(throws: ModelCompositionError.invalidLease(endpoint: lease.address.endpoint, ticket: lease.address.ticket, problem: .wrongRoute)) {
             try pending.complete(lease, at: forged)
         }
         try pending.complete(lease, at: sent)

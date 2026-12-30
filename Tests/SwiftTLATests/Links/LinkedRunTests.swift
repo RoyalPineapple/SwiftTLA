@@ -73,7 +73,7 @@ struct LinkedRunTests {
         try driver.visitDelivery(summer, box: 0, demand: .delivery, services: nil,
             action: decode, returnPath: ({ 0 }, LinkedLeases()), reply: { _, _, _ in
                 Issue.record("An unticketed request must not publish a directed result")
-                throw SystemMachineError.unexpectedReply(member: 0)
+                throw ModelCompositionError.unexpectedReply(member: 0)
             }, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
                 guard case .step(let step, _, _, _) = event else {
                     Issue.record("Unexpected delivery event")

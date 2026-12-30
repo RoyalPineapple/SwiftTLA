@@ -1579,7 +1579,7 @@ private enum Polling: SystemSpecification {
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output {
-        throw SystemMachineError.missingBinding(Model.self, "output")
+        throw ModelCompositionError.missingBinding(Model.self, "output")
     }
     static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
     static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
@@ -1701,7 +1701,7 @@ extension PollingNetwork {
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output {
-        throw SystemMachineError.missingBinding(Model.self, "output")
+        throw ModelCompositionError.missingBinding(Model.self, "output")
     }
     static func load(_ models: SystemModels) throws -> Model { Model(models.members) }
     static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
@@ -1743,7 +1743,7 @@ extension BellNetwork {
         [SystemWire(from: 0, receiver: StartingBell.self, reply: StartingBell._stepResponse,
                     method: "receive", location: nil, handler: { root, _, choices, _ in
                         guard let receive = root.receive else {
-                            throw SystemMachineError.invalidWire(role: "bell", copy: nil, problem: .missingHandler)
+                            throw ModelCompositionError.invalidWire(role: "bell", copy: nil, problem: .missingHandler)
                         }
                         try receive(choices)
                     }, capacity: 1, delivery: 1, outputPort: 1)]

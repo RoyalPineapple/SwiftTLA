@@ -30,13 +30,13 @@ private extension ManualRoot {
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output {
-        throw SystemMachineError.missingBinding(Model.self, "output")
+        throw ModelCompositionError.missingBinding(Model.self, "output")
     }
-    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.missingBinding(Model.self, "load") }
+    static func load(_: SystemModels) throws -> Model { throw ModelCompositionError.missingBinding(Model.self, "load") }
     static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
                         assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] {
-        throw SystemMachineError.missingBinding(Model.self, "store")
+        throw ModelCompositionError.missingBinding(Model.self, "store")
     }
 }
 
@@ -76,12 +76,12 @@ private enum BadInitializer: ManualRoot {
 struct OwnedStartBoundaryTests {
     @Test func missingTypedStartRefusesPureTree() {
         typealias Manual = SystemSnapshot<MissingOwnedStart>
-        #expect(throws: SystemMachineError.missingBinding(LampRoom.self, "owned initial values")) { try Manual.initialMachines() }
+        #expect(throws: ModelCompositionError.missingBinding(LampRoom.self, "owned initial values")) { try Manual.initialMachines() }
     }
 
     @Test func absentAuthorConformanceRefusesPureTree() {
         typealias Manual = SystemSnapshot<UnsupportedOwner>
-        #expect(throws: SystemMachineError.missingBinding(UnsupportedOwner.Model.self, "owned execution")) {
+        #expect(throws: ModelCompositionError.missingBinding(UnsupportedOwner.Model.self, "owned execution")) {
             try Manual.initialMachines()
         }
     }

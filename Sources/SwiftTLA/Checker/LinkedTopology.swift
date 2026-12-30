@@ -191,11 +191,11 @@ extension SystemSnapshot: LinkedProvider {
 
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine {
         guard let model = value as? Spec.Model else {
-            throw SystemMachineError.typeMismatch("mounted owner", Spec.Model.self, type(of: value))
+            throw ModelCompositionError.typeMismatch("mounted owner", Spec.Model.self, type(of: value))
         }
         if !Spec._hasLinkedMembers {
             guard let root = model as? any _LinkedComposable else {
-                throw SystemMachineError.missingBinding(Spec.Model.self, "owned execution")
+                throw ModelCompositionError.missingBinding(Spec.Model.self, "owned execution")
             }
             return Self(owned: root, configuration: storage.configuration)
         }

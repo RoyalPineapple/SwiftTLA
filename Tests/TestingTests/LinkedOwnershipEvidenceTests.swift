@@ -78,10 +78,10 @@ extension LinkedOwnershipEvidenceTests {
         typealias Machine = CountRelay.Interleaving
         let relay = try Machine.makeMachine()
         let parts = relay.models
-        #expect(throws: SystemMachineError.missingMember(index: 1, available: 1)) {
+        #expect(throws: ModelCompositionError.missingMember(index: 1, available: 1)) {
             try parts.model(1, as: _CheckedSubject<FiniteChime>.self)
         }
-        let mismatch = SystemMachineError.wrongType(site: "owner configuration", expected: String(reflecting: Int.self),
+        let mismatch = ModelCompositionError.wrongType(site: "owner configuration", expected: String(reflecting: Int.self),
                                                     actual: String(reflecting: Machine.Configuration.self))
         #expect(throws: mismatch) { try parts._configuration(as: Int.self) }
     }
@@ -100,7 +100,7 @@ extension LinkedOwnershipEvidenceTests {
         var replaced = relay
         var parts = replaced.snapshot.members
         parts[leaf.index] = SystemMemberState(try LastUnit(configuredWith: .init()))
-        let mismatch = SystemMachineError.wrongType(site: "chime", expected: String(reflecting: _CheckedSubject<FiniteChime>.self),
+        let mismatch = ModelCompositionError.wrongType(site: "chime", expected: String(reflecting: _CheckedSubject<FiniteChime>.self),
                                                     actual: String(reflecting: _CheckedSubject<LastUnit>.self))
         #expect(throws: mismatch) { try replaced.install(parts) }
         #expect(replaced.snapshot == relay.snapshot)

@@ -37,7 +37,7 @@ struct ConfigurationAdmissionTests {
     @Test("A fixed getter needs the real author value even when there are no starts")
     func noGetterReceiver() throws {
         typealias Machine = _CheckedSubject<AdmissionNeedsOwner>
-        #expect(throws: SystemMachineError.noAssumptionReceiver(model: "AdmissionNeedsOwner", name: "ordered")) {
+        #expect(throws: ModelCompositionError.noAssumptionReceiver(model: "AdmissionNeedsOwner", name: "ordered")) {
             try Machine.initialMachines(configuration: .init(ids: []))
         }
         #expect(try Machine.initialMachines(configuration: .init(ids: [1, 2])).count == 2)
@@ -70,7 +70,7 @@ extension ConfigurationAdmissionTests {
         for bound in [0, 1] {
             let check = CheckRequest<Machine>("Empty", configuration: .init(order: [], bound: bound),
                                                checking: [], deadlock: nil)
-            #expect(throws: SystemMachineError.noAssumptionReceiver(model: "StandaloneAdmission", name: "allowed")) {
+            #expect(throws: ModelCompositionError.noAssumptionReceiver(model: "StandaloneAdmission", name: "allowed")) {
                 try check.checkReport(maximumStates: 4)
             }
         }

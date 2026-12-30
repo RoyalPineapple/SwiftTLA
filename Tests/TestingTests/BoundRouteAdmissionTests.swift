@@ -490,7 +490,7 @@ extension BoundRouteAdmissionTests {
         let fields = try first.formalProjection(of: first.snapshot).entries
         #expect(fields.first { $0.token.description == "sendersSelfValue" }?.value == .function([:]))
         #expect(Set(fields.map(\.token.description)) == Set(_CheckedSubject<EmptySenderFamily>._formalFieldNames))
-        #expect(throws: SystemMachineError.unresolvedLink("MissingSender")) {
+        #expect(throws: ModelCompositionError.unresolvedLink("MissingSender")) {
             try _CheckedSubject<MissingSender>.initialMachines()
         }
     }

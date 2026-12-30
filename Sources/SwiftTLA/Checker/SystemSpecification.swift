@@ -130,12 +130,12 @@ extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _Ow
 extension SystemSpecification {
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
     public static func _networkRoots(_: SystemModels) throws -> [Model] {
-        throw SystemMachineError.missingBinding(Model.self, "linked roots")
+        throw ModelCompositionError.missingBinding(Model.self, "linked roots")
     }
     public static func _recordedRoot(_: SystemModels, selecting _: TLAStateProjection) throws -> Model? { nil }
     public static func _recordedOwnerAction(_: FormalActionCall, pools _: MemberIDPools) throws -> Action? { nil }
     public static func _receive(_: any Sendable, address _: LinkedReturnAddress, on _: inout Model) throws {
-        throw SystemMachineError.missingBinding(Model.self, "reply handler")
+        throw ModelCompositionError.missingBinding(Model.self, "reply handler")
     }
     public static func _ownerFinished(_: Model) -> Bool { true }
     public static var _ownerInputs: [String: String] { [:] }
@@ -143,7 +143,7 @@ extension SystemSpecification {
     public static var _ownerChecksDeadlock: Bool { true }
     public static func _ownAction(_ action: Action) -> OwnAction? { nil }
     public static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall {
-        throw SystemMachineError.missingBinding(Model.self, "formal owner call")
+        throw ModelCompositionError.missingBinding(Model.self, "formal owner call")
     }
     public static func _ownerLabels(_ action: OwnAction) -> [String] { [] }
     public static func _ownerReplies(_ action: OwnAction) -> Bool { false }
@@ -159,7 +159,7 @@ extension SystemSpecification {
     public static var _ownerRecord: (@Sendable (Model) throws -> TLAValue)? { nil }
     public static var _hasLinkedMembers: Bool { false }
     public static func _ownedInitialValues(configuration _: Configuration, checking _: inout _FixedConfiguration?) throws -> [Model] {
-        throw SystemMachineError.missingBinding(Model.self, "owned initial values")
+        throw ModelCompositionError.missingBinding(Model.self, "owned initial values")
     }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> [TransitionEffectObservation] { [] }
@@ -167,14 +167,14 @@ extension SystemSpecification {
 
     public static func _ownerAction(_: _OwnedTurn) -> Action? { nil }
     public static func _takeOwnerTurn(_: _OwnedTurn, on _: inout Model, services _: ServiceCalls?, choices _: ChoiceScript?, assertions _: _AuthoredAssertions?) throws -> Bool {
-        throw SystemMachineError.missingBinding(Model.self, "owner turn")
+        throw ModelCompositionError.missingBinding(Model.self, "owner turn")
     }
 
     /// The network schedules only the owner's prefix. Members have their own physical sites.
     static func visitOwnerTurns(_ model: Model, at site: Int? = nil, for selected: Action? = nil, picking picker: ChoicePicker? = nil,
                                 _ visit: (_OwnedTurn, Action) throws -> Void) throws {
         func offer(_ turn: _OwnedTurn) throws {
-            guard let action = _ownerAction(turn) else { throw SystemMachineError.unknownTurn(role: name, site: turn.number) }
+            guard let action = _ownerAction(turn) else { throw ModelCompositionError.unknownTurn(role: name, site: turn.number) }
             if selected == nil || selected == action { try visit(turn, action) }
         }
         if let bindings = _ownerBindings(model) {
@@ -227,7 +227,7 @@ extension SystemSpecification {
                     sender = members.count
                 }
                 if case .requirement = request.destination {
-                    guard sender == members.count else { throw SystemMachineError.unresolvedLink(members[box].role) }
+                    guard sender == members.count else { throw ModelCompositionError.unresolvedLink(members[box].role) }
                     outputs.append(request)
                     return
                 }
@@ -248,20 +248,20 @@ extension SystemSpecification {
                         guard request.lease == nil,
                               request.callerSlots.count == address.hops.count,
                               let other else {
-                            throw SystemMachineError.invalidWire(role: members[wire.linkedMember].role, copy: wire.copyNumber,
+                            throw ModelCompositionError.invalidWire(role: members[wire.linkedMember].role, copy: wire.copyNumber,
                                                                      problem: .unboundReply)
                         }
                         let (slots, overflow) = wire.capacity.addingReportingOverflow(wires[other].capacity)
-                        guard !overflow else { throw SystemMachineError.exceededQueueBound }
+                        guard !overflow else { throw ModelCompositionError.exceededQueueBound }
                         request.lease = try leases.reserve(address, on: wire.endpoint, through: request.callerSlots, capacity: slots)
                     } else {
-                        throw SystemMachineError.invalidWire(role: members[wire.linkedMember].role, copy: wire.copyNumber, problem: .replyOnOutbox)
+                        throw ModelCompositionError.invalidWire(role: members[wire.linkedMember].role, copy: wire.copyNumber, problem: .replyOnOutbox)
                     }
                 }
                 request.copyNumber = nil
                 try states[wire.linkedMember].updateDriver(for: wire.copyNumber, role: members[wire.linkedMember].role) { _, driver in
                     guard let driver else {
-                        throw SystemMachineError.invalidWire(role: members[wire.linkedMember].role, copy: wire.copyNumber, problem: .missingDriver)
+                        throw ModelCompositionError.invalidWire(role: members[wire.linkedMember].role, copy: wire.copyNumber, problem: .missingDriver)
                     }
                     guard let next = try wire.post(driver, request) else { return driver }
                     if includePosts { posts.append(wire.publication(request, in: members)) }
@@ -271,14 +271,14 @@ extension SystemSpecification {
                 guard sender == members.count, let id = request.copyNumber,
                       case .member(let box, _) = request.destination, members.indices.contains(box),
                       members[box].isLinked else {
-                    throw SystemMachineError.unresolvedLink(request.destination?.name ?? request.baseName)
+                    throw ModelCompositionError.unresolvedLink(request.destination?.name ?? request.baseName)
                 }
                 // The addressed door existed when it accepted this send. Only
                 // revocation can explain its absence from the committed roster.
                 let present = states[box].copies.contains { $0.number == id }
                 guard LeasePool.receiverReview(copy: members[box].isCopies, present: present, reset: false,
                                                directed: request.address != nil || request.lease != nil) == .revoke else {
-                    throw SystemMachineError.invalidWire(role: members[box].role, copy: id, problem: .unroutableSend)
+                    throw ModelCompositionError.invalidWire(role: members[box].role, copy: id, problem: .unroutableSend)
                 }
             }
         }
@@ -286,17 +286,17 @@ extension SystemSpecification {
         // same inbox. Resolve each occurrence in the order the caller made it.
         for made in requests {
             guard let box = made.owner.first else {
-                guard made.callerCopy == nil else { throw SystemMachineError.requestInsideWiredMember }
+                guard made.callerCopy == nil else { throw ModelCompositionError.requestInsideWiredMember }
                 try post(made.request, from: made.box, through: routes.binding(from: made.box, to: made.request.destination))
                 continue
             }
             guard members.indices.contains(box), states.indices.contains(box),
                   !members[box].isLinked, LinkedDoorSend.isDoorMessage(made.request) else {
-                throw SystemMachineError.requestInsideWiredMember
+                throw ModelCompositionError.requestInsideWiredMember
             }
             let copy = members[box].isCopies ? made.callerCopy : nil
             let place = copy.flatMap { id in states[box].copies.firstIndex { $0.number == id } }
-            guard !members[box].isCopies || place != nil else { throw SystemMachineError.requestInsideWiredMember }
+            guard !members[box].isCopies || place != nil else { throw ModelCompositionError.requestInsideWiredMember }
             // A supplied door has no child transport. Bind it at its owner
             // without re-entering the child or replaying any handler.
             if made.owner.count == 1, let binding = routes.binding(from: box, to: made.request.destination) {
@@ -323,7 +323,7 @@ extension SystemSpecification {
         var models = SystemModels(members: members, configuration: configuration, owner: owner)
         let wires = SystemSnapshot<Self>.wires(for: members)
         guard queues.count == wires.count else {
-            throw SystemMachineError.wireCount(expected: wires.count, actual: queues.count)
+            throw ModelCompositionError.wireCount(expected: wires.count, actual: queues.count)
         }
         for (wire, queue) in zip(wires, queues) {
             let role = WireStorage.Role(index: wire.linkedMember, copy: wire.copyNumber)
@@ -373,7 +373,7 @@ extension SystemSpecification {
         var pending = step
         var batch: [TransitionEffectObservation] = []
         try pending.requests.removeAll { made in
-            guard made.box == sender else { throw SystemMachineError.invalidSender(expected: sender, actual: made.box) }
+            guard made.box == sender else { throw ModelCompositionError.invalidSender(expected: sender, actual: made.box) }
             if LinkedDoorSend.isDoorMessage(made.request) { return false }
             if !handler.dropped.contains(made.request.baseName) { batch.append(made.request) }
             return true
@@ -395,7 +395,7 @@ extension SystemSpecification {
     }
 }
 
-public enum SystemMachineError: Error, Equatable, Sendable {
+public enum ModelCompositionError: Error, Equatable, Sendable {
     /// A step lacks a finite reservation or published more messages than it allows.
     case exceededQueueBound
     /// Member indices are zero-based declaration slots. A copy ID is the authored dictionary key.

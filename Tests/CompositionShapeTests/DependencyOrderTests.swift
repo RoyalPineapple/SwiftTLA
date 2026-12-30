@@ -204,7 +204,7 @@ extension ArmingSites {
     }
     static func perform(_ action: OwnAction, on model: inout Model, choices _: ChoiceScript?,
                         assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
-        guard case .arm(let failAt) = action else { throw SystemMachineError.unsupportedInput(Model.self, action) }
+        guard case .arm(let failAt) = action else { throw ModelCompositionError.unsupportedInput(Model.self, action) }
         var members = model.members
         var first = try members[0].machine(as: ReadinessWitness.self)
         first.arm(failAt: failAt)

@@ -109,7 +109,7 @@ extension SystemMemberMachine {
     @_documentation(visibility: internal)
     public static func _requireOwnedCopyStart(role: String) throws {
         guard _systemCopyRoles.isEmpty else {
-            throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
+            throw ModelCompositionError.copiesNotBuilt(role, "nested dictionaries of copies")
         }
     }
 
@@ -120,7 +120,7 @@ extension SystemMemberMachine {
 
     public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
     public static func _ownedProjection(_: SystemModel, binding _: SystemLinkReference.Start) throws -> Self {
-        throw SystemMachineError.missingBinding(Self.self, "owned projection")
+        throw ModelCompositionError.missingBinding(Self.self, "owned projection")
     }
 
     public static var _inputNames: [String: String] { [:] }
@@ -273,19 +273,19 @@ public struct SystemMemberState: Hashable, Sendable {
     }
 
     func machine<Machine: SystemMemberMachine>(as _: Machine.Type, role: @autoclosure () -> String = "member") throws -> Machine {
-        guard let base else { throw SystemMachineError.expectedSingle(role: role()) }
+        guard let base else { throw ModelCompositionError.expectedSingle(role: role()) }
         guard let machine = base as? Machine else {
-            throw SystemMachineError.typeMismatch(role(), Machine.self, type(of: base))
+            throw ModelCompositionError.typeMismatch(role(), Machine.self, type(of: base))
         }
         return machine
     }
 
     /// The copies of a dictionary member whose machine is `Machine`, by id number in increasing order.
     func copies<Machine: SystemMemberMachine>(as _: Machine.Type, role: String = "member") throws -> [(number: Int, machine: Machine)] {
-        guard base == nil else { throw SystemMachineError.expectedCopies(role: role) }
+        guard base == nil else { throw ModelCompositionError.expectedCopies(role: role) }
         return try copies.map { copy in
             guard let machine = copy.machine as? Machine else {
-                throw SystemMachineError.typeMismatch("\(role)[\(copy.number)]", Machine.self, type(of: copy.machine))
+                throw ModelCompositionError.typeMismatch("\(role)[\(copy.number)]", Machine.self, type(of: copy.machine))
             }
             return (number: copy.number, machine: machine)
         }
@@ -306,7 +306,7 @@ public struct SystemMemberState: Hashable, Sendable {
     mutating func post(_ request: _AuthoredRequest, at place: Int?, role: String, includePosts: Bool) throws
         -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
         let subject = place.map { copies[$0].machine } ?? base
-        guard let owner = subject as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
+        guard let owner = subject as? any LinkedProvider else { throw ModelCompositionError.requestInsideWiredMember }
         let result = try owner.posting([request], includePosts: includePosts)
         let path: String
         if let place {
@@ -353,8 +353,8 @@ public struct SystemMemberState: Hashable, Sendable {
         } else if copy == nil, let base {
             driver = try transform(base, driver)
         } else {
-            if let copy { throw SystemMachineError.missingCopy(role: role(), id: String(copy)) }
-            throw SystemMachineError.expectedSingle(role: role())
+            if let copy { throw ModelCompositionError.missingCopy(role: role(), id: String(copy)) }
+            throw ModelCompositionError.expectedSingle(role: role())
         }
     }
 
@@ -431,7 +431,7 @@ public struct SystemModels: Sendable {
     /// The model's own Configuration, as the generated `load` builds the author's struct with it.
     public func _configuration<Configuration>(as _: Configuration.Type) throws -> Configuration {
         guard let configuration = configuration.value as? Configuration else {
-            throw SystemMachineError.typeMismatch("owner configuration", Configuration.self, type(of: self.configuration.value))
+            throw ModelCompositionError.typeMismatch("owner configuration", Configuration.self, type(of: self.configuration.value))
         }
         return configuration
     }
@@ -456,7 +456,7 @@ public struct SystemModels: Sendable {
             let sites = readiness.children[role] ?? [:]
             root._observeOwned(try snapshot.observe(root, inspected: sites, reading: .observation))
             guard let model = root as? Machine.SystemModel else {
-                throw SystemMachineError.typeMismatch("member \(role)", Machine.SystemModel.self, type(of: root))
+                throw ModelCompositionError.typeMismatch("member \(role)", Machine.SystemModel.self, type(of: root))
             }
             return model
         }
@@ -472,7 +472,7 @@ public struct SystemModels: Sendable {
         _ index: Int, as _: Machine.Type, role: String? = nil, _ read: (Machine) throws -> Value
     ) throws -> Value {
         guard members.indices.contains(index) else {
-            throw SystemMachineError.missingMember(index: index, available: members.count)
+            throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
         return try read(members[index].machine(as: Machine.self, role: role ?? "member \(index)"))
     }
@@ -480,9 +480,9 @@ public struct SystemModels: Sendable {
     /// The enclosing value retains its own control and settings while child machines advance.
     @_documentation(visibility: internal)
     public func _root<Model>(as _: Model.Type) throws -> Model {
-        guard let owner else { throw SystemMachineError.missingOwner(expected: String(reflecting: Model.self)) }
+        guard let owner else { throw ModelCompositionError.missingOwner(expected: String(reflecting: Model.self)) }
         guard let model = owner.value as? Model else {
-            throw SystemMachineError.typeMismatch("owner", Model.self, type(of: owner.value))
+            throw ModelCompositionError.typeMismatch("owner", Model.self, type(of: owner.value))
         }
         return model
     }
@@ -502,13 +502,13 @@ public struct SystemModels: Sendable {
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedCopies<Member> {
         guard members.indices.contains(index) else {
-            throw SystemMachineError.missingMember(index: index, available: members.count)
+            throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
-        guard members[index].base == nil else { throw SystemMachineError.expectedCopies(role: role) }
+        guard members[index].base == nil else { throw ModelCompositionError.expectedCopies(role: role) }
         var bound: [MemberID<Member>: LinkedDoor<Member>] = [:]
         for copy in members[index].copies {
             guard let subject = copy.machine as? _CheckedSubject<Member> else {
-                throw SystemMachineError.typeMismatch("\(role)[\(copy.number)]", _CheckedSubject<Member>.self, type(of: copy.machine))
+                throw ModelCompositionError.typeMismatch("\(role)[\(copy.number)]", _CheckedSubject<Member>.self, type(of: copy.machine))
             }
             let pair = installing[.init(index: index, copy: copy.number)]
             bound[MemberID(number: copy.number)] = try LinkedDoor(bound: subject, role: .member(index, role), queues: pair,
@@ -526,7 +526,7 @@ public struct SystemModels: Sendable {
         case .bound(let driver, let child):
             return try SystemMemberState(LinkedDoor.subject(driver, child: child), driver: driver)
         case .fresh(let member): return try stored(index, as: machine, member)
-        case .required: throw SystemMachineError.unresolvedLink(door.role)
+        case .required: throw ModelCompositionError.unresolvedLink(door.role)
         }
     }
 
@@ -546,7 +546,7 @@ public struct SystemModels: Sendable {
         }
         guard let provider = Machine.self as? any LinkedProvider.Type,
               let restored = try provider.mounting(model, on: storage) as? Machine else {
-            throw SystemMachineError.missingBinding(Machine.self, "mount member \(index), copy \(String(describing: copy))")
+            throw ModelCompositionError.missingBinding(Machine.self, "mount member \(index), copy \(String(describing: copy))")
         }
         return restored
     }
@@ -556,7 +556,7 @@ public struct SystemModels: Sendable {
         -> SystemMemberState {
         if members.isEmpty { return SystemMemberState(try project(index, copy: nil, as: Machine.self, model)) }
         guard members.indices.contains(index) else {
-            throw SystemMachineError.missingMember(index: index, available: members.count)
+            throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
         return SystemMemberState(try members[index].machine(as: Machine.self, role: "member \(index)")._systemStored(model))
     }
@@ -587,7 +587,7 @@ extension SystemModels {
         _ index: Int, as _: Machine.Type, _ read: (MemberID<Machine.SystemModel>, Machine) throws -> Value
     ) throws -> [MemberID<Machine.SystemModel>: Value] {
         guard members.indices.contains(index) else {
-            throw SystemMachineError.missingMember(index: index, available: members.count)
+            throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
         var models: [MemberID<Machine.SystemModel>: Value] = [:]
         for copy in try members[index].copies(as: Machine.self) {
@@ -603,7 +603,7 @@ extension SystemModels {
         _ index: Int, as type: _CheckedSubject<Member>.Type, _ doors: LinkedCopies<Member>, bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState where _CheckedSubject<Member>: UnconfiguredSystemMemberMachine {
         guard members.isEmpty || members.indices.contains(index) else {
-            throw SystemMachineError.missingMember(index: index, available: members.count)
+            throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
         return try SystemMemberState(copies: doors.doors.map { id, door in
             let machine: _CheckedSubject<Member>
@@ -615,7 +615,7 @@ extension SystemModels {
                 machine = members.isEmpty
                     ? try project(index, copy: id.number, as: type, member)
                     : try install(member, as: type, at: index, bindings: bindings)
-            case .required: throw SystemMachineError.unresolvedLink(door.role)
+            case .required: throw ModelCompositionError.unresolvedLink(door.role)
             }
             return SystemMemberCopy(number: id.number, machine: machine)
         })
@@ -631,7 +631,7 @@ extension SystemModels {
             })
         }
         guard members.indices.contains(index) else {
-            throw SystemMachineError.missingMember(index: index, available: members.count)
+            throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
         let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self).map { ($0.number, $0.machine) })
         return SystemMemberState(copies: try models.map { id, model in
@@ -672,18 +672,18 @@ extension SystemSnapshot {
         let carried = SystemConfiguration(value: configuration, pools: pools)
         return try starts.map { start in
             guard let value = start as? any _LinkedComposable else {
-                throw SystemMachineError.missingBinding(Spec.Model.self, "owned execution")
+                throw ModelCompositionError.missingBinding(Spec.Model.self, "owned execution")
             }
             return Self(owned: value, configuration: carried)
         }
     }
 
     public static func _ownedProjection(_ model: Spec.Model, binding: SystemLinkReference.Start) throws -> Self {
-        guard requiredLinks == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        guard requiredLinks == binding.supplied else { throw ModelCompositionError.unresolvedLink(Spec.name) }
         let configuration = SystemConfiguration(value: Spec._refinementConfiguration(of: model), pools: binding.pools)
         if !Spec._hasLinkedMembers {
             guard let value = model as? any _LinkedComposable else {
-                throw SystemMachineError.missingBinding(Spec.Model.self, "owned execution")
+                throw ModelCompositionError.missingBinding(Spec.Model.self, "owned execution")
             }
             return Self(owned: value, configuration: configuration)
         }
@@ -761,7 +761,7 @@ extension SystemSnapshot: SystemMemberMachine {
     /// attribute a failed turn to whichever input loaded the holder.
     public func _systemModelForStep() throws -> Spec.Model {
         guard let value = owner.value as? Spec.Model else {
-            throw SystemMachineError.typeMismatch("owner", Spec.Model.self, type(of: owner.value))
+            throw ModelCompositionError.typeMismatch("owner", Spec.Model.self, type(of: owner.value))
         }
         return value
     }
@@ -771,7 +771,7 @@ extension SystemSnapshot: SystemMemberMachine {
     public func _systemStored(_ model: Spec.Model) throws -> Self {
         if snapshot.owned != nil {
             guard let value = model as? any _LinkedComposable else {
-                throw SystemMachineError.missingBinding(Spec.Model.self, "owned execution")
+                throw ModelCompositionError.missingBinding(Spec.Model.self, "owned execution")
             }
             return Self(owned: value, configuration: snapshot.settings)
         }

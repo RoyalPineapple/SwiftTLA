@@ -18,7 +18,7 @@ public extension SystemMemberModel where _SwiftTLACheckerSubject: _ConfiguredSta
     @_documentation(visibility: internal)
     @_disfavoredOverload
     static func _initialValues(configuration _: _SwiftTLACheckerSubject.Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
-        throw SystemMachineError.unresolvedLink(String(describing: Self.self))
+        throw ModelCompositionError.unresolvedLink(String(describing: Self.self))
     }
 }
 
@@ -32,7 +32,7 @@ extension SystemMemberModel {
 /// A live start passes nil. No evidence is stored in the application or graph.
 @_documentation(visibility: internal)
 public struct _FixedConfiguration: Sendable {
-    var unavailable: SystemMachineError?
+    var unavailable: ModelCompositionError?
 
     private mutating func check<Value>(first: Value?, model: String, assumption: String,
                                        holds: (Value) throws -> Bool) throws {

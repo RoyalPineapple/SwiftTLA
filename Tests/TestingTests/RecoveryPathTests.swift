@@ -234,7 +234,7 @@ struct RecoveryPathTests {
         let bounds = ["clients": 2]
         let machine = try #require(try Machine.initialMachines(copies: bounds).first)
         let saved = try machine.formalProjection(of: machine.snapshot)
-        #expect(throws: SystemMachineError.copiesUnbounded("clients")) {
+        #expect(throws: ModelCompositionError.copiesUnbounded("clients")) {
             try Machine._recordedInitial(saved, copies: [:])
         }
         let root = try #require(try Machine._recordedInitial(saved, copies: bounds))

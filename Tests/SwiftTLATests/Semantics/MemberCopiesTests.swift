@@ -24,8 +24,8 @@ struct MemberCopiesTests {
 
     @Test("A check of copies needs a bound for each copies property")
     func refusesMissingBound() {
-        #expect(throws: SystemMachineError.self) { try _CheckedSubject<ExportHub>.initialMachines() }
-        #expect(throws: SystemMachineError.self) { try _CheckedSubject<ExportHub>.initialMachines(copies: ["lamps": 2]) }
+        #expect(throws: ModelCompositionError.self) { try _CheckedSubject<ExportHub>.initialMachines() }
+        #expect(throws: ModelCompositionError.self) { try _CheckedSubject<ExportHub>.initialMachines(copies: ["lamps": 2]) }
     }
 
     @Test("The app mints ids and the machine runs the copies")

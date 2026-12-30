@@ -437,7 +437,7 @@ struct LinkedPreparationTests {
             let starts = try _CheckedSubject<RetiredCallerStore>.initialMachines(copies: ["buyers": width])
             let owner = try #require(starts.first)
             #expect(owner.copyBounds == ["buyers": width])
-            #expect(throws: SystemMachineError.unresolvedLink("Checkout")) {
+            #expect(throws: ModelCompositionError.unresolvedLink("Checkout")) {
                 try _CheckedSubject<Checkout>.initialMachines()
             }
             return try owner.successors().count

@@ -14,7 +14,7 @@ struct OwnedOutputBoundsTests {
         try machine.visitLive(.add(id: ids[0]), inputOnly: true) { _ in offered += 1; return true }
         #expect(offered == 0)
         #expect(machine.snapshot == waiting)
-        #expect(throws: SystemMachineError.invalidInboxPath([0, 100])) {
+        #expect(throws: ModelCompositionError.invalidInboxPath([0, 100])) {
             _ = try machine.admits(demand: LinkSlots([], nested: [.init([0, 100], 1)]),
                                    on: machine.wires, from: waiting.models)
         }
@@ -49,7 +49,7 @@ struct OwnedOutputBoundsTests {
         #expect(incomplete[0] == LinkSlots.uncountable)
         let system = try _CheckedSubject<H8>(configuredWith: .init())
         #expect(try system.admits(demand: .none, on: system.wires, from: system.snapshot.models))
-        #expect(throws: SystemMachineError.exceededQueueBound) {
+        #expect(throws: ModelCompositionError.exceededQueueBound) {
             _ = try system.admits(demand: incomplete, on: system.wires, from: system.snapshot.models)
         }
         let answered = panel._take(turns[1])

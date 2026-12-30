@@ -17,7 +17,7 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
         let driver: Driver<Member>
         if queues == nil, let current {
             guard let installed = current as? Driver<Member> else {
-                throw SystemMachineError.typeMismatch(role.name, Driver<Member>.self, type(of: current))
+                throw ModelCompositionError.typeMismatch(role.name, Driver<Member>.self, type(of: current))
             }
             driver = installed
         } else {
@@ -32,12 +32,12 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
         if let child {
             guard let provider = _CheckedSubject<Member>.self as? any LinkedProvider.Type,
                   let subject = try provider.mounting(driver.receiver, on: child) as? _CheckedSubject<Member> else {
-                throw SystemMachineError.missingBinding(_CheckedSubject<Member>.self, "mount linked door")
+                throw ModelCompositionError.missingBinding(_CheckedSubject<Member>.self, "mount linked door")
             }
             return subject
         }
         guard let subject = driver.receiver as? _CheckedSubject<Member> else {
-            throw SystemMachineError.typeMismatch("linked receiver", _CheckedSubject<Member>.self, type(of: driver.receiver))
+            throw ModelCompositionError.typeMismatch("linked receiver", _CheckedSubject<Member>.self, type(of: driver.receiver))
         }
         return subject
     }

@@ -90,7 +90,7 @@ extension SystemSnapshot {
         guard let project = Spec._ownerRecord else { return nil }
         let model = try snapshot._systemModelForStep()
         guard case .record(let record) = try project(model) else {
-            throw SystemMachineError.invalidProjection(model: Spec.name, field: "owner record")
+            throw ModelCompositionError.invalidProjection(model: Spec.name, field: "owner record")
         }
         return record
     }
@@ -121,7 +121,7 @@ extension SystemSnapshot {
             let position = Spec._ownerPosition
             let value = _LinkedFormal.record(own, position: position?.field, locals: Spec._ownerLocals)
             guard case .record(let record) = try embeddedPosition(value, position) else {
-                throw SystemMachineError.invalidProjection(model: Spec.name, field: "embedded record")
+                throw ModelCompositionError.invalidProjection(model: Spec.name, field: "embedded record")
             }
             entries = try record.fields.map { try layout.entry($0.name, value: $0.value) }
         case .flat:
@@ -137,7 +137,7 @@ extension SystemSnapshot {
             entries += try member.projection(states[index], layout)
         }
         guard queues.count == bound.count else {
-            throw SystemMachineError.wireCount(expected: bound.count, actual: queues.count)
+            throw ModelCompositionError.wireCount(expected: bound.count, actual: queues.count)
         }
         // Binding expands each declaration into consecutive physical queues.
         // Consume them once, including zero queues for an empty copy family.
@@ -262,7 +262,7 @@ extension SystemMemberMachine {
 private func embeddedPosition(_ value: TLAValue, _ position: (field: String, constant: String?)?) throws -> TLAValue {
     guard let position, let label = position.constant else { return value }
     guard case .record(let record) = value, record.value(named: position.field) == nil else {
-        throw SystemMachineError.invalidPosition(field: position.field, expected: label)
+        throw ModelCompositionError.invalidPosition(field: position.field, expected: label)
     }
     return .record(record.replacing(.string(label), for: position.field))
 }

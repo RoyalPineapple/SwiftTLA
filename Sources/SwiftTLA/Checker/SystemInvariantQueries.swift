@@ -159,7 +159,7 @@ extension SystemSnapshot {
                                                              inspectedSites: row?.inspected ?? [:]))
             }
             guard let model = value as? Spec.Model else {
-                throw SystemMachineError.typeMismatch("invariant owner", Spec.Model.self, type(of: value))
+                throw ModelCompositionError.typeMismatch("invariant owner", Spec.Model.self, type(of: value))
             }
             return model
         }

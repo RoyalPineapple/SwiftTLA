@@ -184,7 +184,7 @@ extension SystemSnapshot {
 
             func deliver(_ next: Root, reply: TransitionEffectObservation?, taken: [HandlerInvocation]?) throws {
                 guard let action else {
-                    throw SystemMachineError.invalidEvidence(owner: Spec.name, site: number, problem: .missingAction)
+                    throw ModelCompositionError.invalidEvidence(owner: Spec.name, site: number, problem: .missingAction)
                 }
                 let observations = next._said.compactMap(Root._ownedObservation)
                 precondition(observations.count == next._said.count, "Missing public output observation")
@@ -240,7 +240,7 @@ extension SystemSnapshot {
                 var attempts = 0
                 for index in prefix.successes.indices {
                     guard let hit = prefix.successes[index], let next = hit.value as? Root else {
-                        throw SystemMachineError.invalidEvidence(owner: Spec.name, site: number, problem: .invalidPrefix(slot: index))
+                        throw ModelCompositionError.invalidEvidence(owner: Spec.name, site: number, problem: .invalidPrefix(slot: index))
                     }
                     prefix.successes[index] = nil
                     while attempts < hit.attempt {
@@ -279,10 +279,10 @@ extension SystemSnapshot {
                         let (accepted, failure, handlers) = try _firstFailedAssert(resuming: cursor) { assertions in
                             if let action, turn == nil, Self._hasReply(action) {
                                 guard let own = Spec._ownAction(action) else {
-                                    throw SystemMachineError.unsupportedInput(Spec.Model.self, action)
+                                    throw ModelCompositionError.unsupportedInput(Spec.Model.self, action)
                                 }
                                 guard var model = next as? Spec.Model else {
-                                    throw SystemMachineError.typeMismatch("reply owner", Spec.Model.self, Root.self)
+                                    throw ModelCompositionError.typeMismatch("reply owner", Spec.Model.self, Root.self)
                                 }
                                 do {
                                     reply = try Spec.perform(own, on: &model, choices: script, assertions: assertions)
@@ -291,10 +291,10 @@ extension SystemSnapshot {
                                     return false
                                 }
                                 guard let result = model as? Root else {
-                                    throw SystemMachineError.typeMismatch("reply result", Root.self, Spec.Model.self)
+                                    throw ModelCompositionError.typeMismatch("reply result", Root.self, Spec.Model.self)
                                 }
                                 guard reply != nil else {
-                                    throw SystemMachineError.invalidEvidence(owner: Spec.name, site: number, problem: .missingReply)
+                                    throw ModelCompositionError.invalidEvidence(owner: Spec.name, site: number, problem: .missingReply)
                                 }
                                 next = result
                                 return true
@@ -360,7 +360,7 @@ extension SystemSnapshot {
 
         func apply<Root: _LinkedComposable>(_ root: Root, _ action: Action, ordinal: Int) throws {
             guard let input = action as? Root._Input else {
-                throw SystemMachineError.typeMismatch("input \(ordinal)", Root._Input.self, type(of: action))
+                throw ModelCompositionError.typeMismatch("input \(ordinal)", Root._Input.self, type(of: action))
             }
             try outcomes(root, action, ordinal: ordinal) { $0._apply(input, admitted: true, choices: $1, assertions: $2) }
         }
@@ -378,7 +378,7 @@ extension SystemSnapshot {
                     try apply(root, action, ordinal: ordinal)
                 case .linked(let models, let shape):
                     guard let own = Spec._ownAction(action) else {
-                        throw SystemMachineError.unsupportedInput(Spec.Model.self, action)
+                        throw ModelCompositionError.unsupportedInput(Spec.Model.self, action)
                     }
                     guard try admits(demand: Spec._sends(action), on: shape.wires, from: models) else {
                         cursor?.refusals?.record("A wire this step can send on is full")
@@ -402,7 +402,7 @@ extension SystemSnapshot {
             }
             if source != .roster {
                 guard let selected else {
-                    throw SystemMachineError.invalidEvidence(owner: Spec.name, site: nil, problem: .missingAction)
+                    throw ModelCompositionError.invalidEvidence(owner: Spec.name, site: nil, problem: .missingAction)
                 }
                 if source == .external,
                    try !Spec._acceptsArguments(selected, on: snapshot._systemModelForStep(), refusals: cursor?.refusals) { return }
@@ -414,7 +414,7 @@ extension SystemSnapshot {
         func turns<Root: _LinkedComposable>(_ root: Root) throws {
             func offer(_ turn: Root._Turn) throws {
                 guard let site = turn as? _OwnedTurn else {
-                    throw SystemMachineError.typeMismatch("owned turn", _OwnedTurn.self, type(of: turn))
+                    throw ModelCompositionError.typeMismatch("owned turn", _OwnedTurn.self, type(of: turn))
                 }
                 // Idle is a question about the raw operation. Its role may
                 // have no public action and live reads need no step report.
@@ -425,7 +425,7 @@ extension SystemSnapshot {
                     return
                 }
                 guard let action = Root._ownedAction(turn) as? Action else {
-                    throw SystemMachineError.unknownTurn(role: Spec.name, site: site.number)
+                    throw ModelCompositionError.unknownTurn(role: Spec.name, site: site.number)
                 }
                 guard inside == nil || inside == site.number, assertion?.selects(site) != false else { return }
                 guard selected == nil || selected == action else { return }

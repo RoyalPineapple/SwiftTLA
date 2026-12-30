@@ -356,7 +356,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             // choices and possible faults belong to the action that inserts it.
             try Machine._requireOwnedCopyStart(role: role)
             guard binding.supplied == (Machine.self as? any LinkedProvider.Type)?.requiredLinks ?? [] else {
-                throw SystemMachineError.unresolvedLink(Machine._modelDeclarationName)
+                throw ModelCompositionError.unresolvedLink(Machine._modelDeclarationName)
             }
             return SystemMemberState(copies: [])
         }
@@ -408,10 +408,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     guard next < after.copies.count else { break }
                     guard old.number == after.copies[next].number else { continue }
                     guard let source = old.machine as? Machine else {
-                        throw SystemMachineError.typeMismatch("\(path(old.number)) before", Machine.self, type(of: old.machine))
+                        throw ModelCompositionError.typeMismatch("\(path(old.number)) before", Machine.self, type(of: old.machine))
                     }
                     guard let target = after.copies[next].machine as? Machine else {
-                        throw SystemMachineError.typeMismatch("\(path(old.number)) after", Machine.self, type(of: after.copies[next].machine))
+                        throw ModelCompositionError.typeMismatch("\(path(old.number)) after", Machine.self, type(of: after.copies[next].machine))
                     }
                     let demand = try reading(query, for: target, box: box, copy: old.number, from: source)
                     if try !source.satisfiesActionConstraint(to: target, reading: demand) { return false }
@@ -433,7 +433,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             // an invented copy. Move and temporal claims still require IDs.
             guard selected.isEmpty || selected.isSubset(of:
                 Machine.invariantProperties + Machine.reachabilityProperties + Machine.refinementProperties) else {
-                throw SystemMachineError.copiesNotBuilt(role, "temporal claims of copies")
+                throw ModelCompositionError.copiesNotBuilt(role, "temporal claims of copies")
             }
             return [:]
         }

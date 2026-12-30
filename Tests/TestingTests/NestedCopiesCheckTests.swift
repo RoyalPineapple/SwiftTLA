@@ -24,8 +24,8 @@ struct NestedCopiesCheckTests {
         let roles = _CheckedSubject<NestedCopiesDeli>._systemCopyRoles.map(\.role)
         #expect(roles == ["kitchen.cooks"])
         #expect(try _CheckedSubject<NestedCopiesDeli>.initialMachines(copies: ["kitchen.cooks": 2]).isEmpty == false)
-        #expect(throws: SystemMachineError.self) { try _CheckedSubject<NestedCopiesDeli>.initialMachines(copies: ["cooks": 2]) }
-        #expect(throws: SystemMachineError.self) { try _CheckedSubject<NestedCopiesDeli>.initialMachines(copies: [:]) }
+        #expect(throws: ModelCompositionError.self) { try _CheckedSubject<NestedCopiesDeli>.initialMachines(copies: ["cooks": 2]) }
+        #expect(throws: ModelCompositionError.self) { try _CheckedSubject<NestedCopiesDeli>.initialMachines(copies: [:]) }
     }
 
     @Test("Two dictionaries with one name and different bounds each deliver fairly to every copy they hold")

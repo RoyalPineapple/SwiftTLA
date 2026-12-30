@@ -154,7 +154,7 @@ func _forEachAuthoredSuccessor<Model: _MemberSender>(
             if let failure = next._swiftTLARequests?.failure { throw failure }
         } catch let refusal as Refusal {
             if let count = refusal.rejectedDemand {
-                guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+                guard count < LinkSlots.uncountable else { throw ModelCompositionError.exceededQueueBound }
                 try events(.capacityRejected(choices))
             }
             throw refusal

@@ -185,11 +185,11 @@ struct LinkedCopiesTests {
             var outputs: [TransitionEffectObservation] = []
             try Spec.retireCopy(reset, routes: routes, states: &states, leases: &leases, outputs: &outputs)
         }
-        #expect(throws: SystemMachineError.invalidWire(role: "lights", copy: id.number, problem: .invalidRetirement)) {
+        #expect(throws: ModelCompositionError.invalidWire(role: "lights", copy: id.number, problem: .invalidRetirement)) {
             try apply(machine)
         }
         try leases.complete(call, at: route)
-        #expect(throws: SystemMachineError.invalidWire(role: "lights", copy: id.number, problem: .invalidRetirement)) {
+        #expect(throws: ModelCompositionError.invalidWire(role: "lights", copy: id.number, problem: .invalidRetirement)) {
             try apply(machine)
         }
         #expect(try leases.consume(call).disposition == .resume)

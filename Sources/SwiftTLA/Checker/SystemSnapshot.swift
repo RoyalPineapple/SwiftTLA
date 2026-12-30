@@ -199,7 +199,7 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     }
 
     mutating func install(_ parts: [SystemMemberState]) throws {
-        guard Spec._hasLinkedMembers else { throw SystemMachineError.missingBinding(Spec.Model.self, "linked installation") }
+        guard Spec._hasLinkedMembers else { throw ModelCompositionError.missingBinding(Spec.Model.self, "linked installation") }
         owner = try Spec.updatedOwner(owner, parts, settings, queues: physicalQueues)
         transport.child = Spec.mount(parts)
     }
@@ -475,7 +475,7 @@ extension SystemSnapshot {
             try Spec.visitOwnerTurns(model, at: rest, for: selected, picking: cursor?.picker) { turn, action in
                 guard try room(), try admits(demand: Spec._sends(action), on: wires, from: models) else {
                     guard let owner = model as? any _LinkedComposable else {
-                        throw SystemMachineError.missingBinding(Spec.Model.self, "owned execution")
+                        throw ModelCompositionError.missingBinding(Spec.Model.self, "owned execution")
                     }
                     if owner._turnIsCurrent(turn), try !visit(.capacityRejected(action)) { throw EndOfRow.stop }
                     return
@@ -556,18 +556,18 @@ extension SystemSnapshot {
         if demand.sendsNothing { return true }
         // A missing plan cannot justify suppressing an occurrence, even if a
         // different port would refuse for lack of room.
-        guard demand.counted else { throw SystemMachineError.exceededQueueBound }
+        guard demand.counted else { throw ModelCompositionError.exceededQueueBound }
         for destination in demand.nested {
             var members = models.members
             for box in destination.path.dropLast() {
                 guard members.indices.contains(box), let child = members[box].base as? any ScheduledSystem else {
-                    throw SystemMachineError.invalidInboxPath(destination.path)
+                    throw ModelCompositionError.invalidInboxPath(destination.path)
                 }
                 members = child.members
             }
             guard let box = destination.path.last, members.indices.contains(box),
                   let queue = members[box].driver?.queues.inbox else {
-                throw SystemMachineError.invalidInboxPath(destination.path)
+                throw ModelCompositionError.invalidInboxPath(destination.path)
             }
             guard queue.hasRoom(for: destination.count) else {
                 return false
@@ -626,7 +626,7 @@ extension SystemSnapshot {
                 switch first {
                 case .step(let step, _, _, _): choices = step.choices
                 case .capacityRejected(let rejected): choices = rejected
-                case .attempt: throw SystemMachineError.invalidEvidence(owner: Spec.name, site: index + 1, problem: .incompleteDelivery)
+                case .attempt: throw ModelCompositionError.invalidEvidence(owner: Spec.name, site: index + 1, problem: .incompleteDelivery)
                 }
                 guard let choices, choices.advance() else { return }
                 attempt = _AuthoredCursor(script: choices)
@@ -651,7 +651,7 @@ extension SystemSnapshot {
                 let leases = step.acknowledged ?? self.leases
                 let delivered = try step.driver.map { driver -> (SystemWire<Spec>, any PhysicalDriver) in
                     guard let site, wires.indices.contains(site - 1) else {
-                        throw SystemMachineError.invalidEvidence(owner: Spec.name, site: site, problem: .invalidDeliverySite)
+                        throw ModelCompositionError.invalidEvidence(owner: Spec.name, site: site, problem: .invalidDeliverySite)
                     }
                     return (wires[site - 1], driver)
                 }
@@ -713,7 +713,7 @@ extension SystemSnapshot {
             switch LeasePool.receiverReview(copy: copy != nil, present: present, reset: false, directed: retained) {
             case .keep: try members[box].updateDriver(for: copy, role: Spec.members[box].role) { _, _ in driver }
             case .revoke: break
-            case .replace, .invalid: throw SystemMachineError.invalidWire(role: Spec.members[box].role, copy: copy, problem: .invalidRetirement)
+            case .replace, .invalid: throw ModelCompositionError.invalidWire(role: Spec.members[box].role, copy: copy, problem: .invalidRetirement)
             }
         }
         for change in settled.members where Spec.members[change.box].isLinked {
@@ -859,7 +859,7 @@ extension SystemSnapshot {
                 if let base = state.base { return try local(base, copy: nil) }
                 return try state.copies.allSatisfy { try local($0.machine, copy: $0.number) }
             }
-            guard let idle else { throw SystemMachineError.missingBinding(Spec.Model.self, "idle observation") }
+            guard let idle else { throw ModelCompositionError.missingBinding(Spec.Model.self, "idle observation") }
             return LinkedReadiness(isIdle: idle, children: results)
         }
 
@@ -1051,7 +1051,7 @@ private extension SystemWire {
     func admissionSite(_ site: Int, in queue: any WireMailbox) throws -> _OwnedTurn {
         var bound = address(site)
         if carried != nil, queue.count > 0 {
-            guard let receiving else { throw SystemMachineError.unknownTurn(role: Spec.members[linkedMember].role, site: site) }
+            guard let receiving else { throw ModelCompositionError.unknownTurn(role: Spec.members[linkedMember].role, site: site) }
             bound._receiving = try receiving(queue)
         }
         return bound
@@ -1081,17 +1081,17 @@ extension SystemSnapshot {
         if member.isCopies {
             let width = member.insideStepCount
             guard width > 0, state.copies.indices.contains((offset - 1) / width) else {
-                throw SystemMachineError.unknownTurn(role: member.role, site: offset)
+                throw ModelCompositionError.unknownTurn(role: member.role, site: offset)
             }
             let copy = state.copies[(offset - 1) / width]
             return MemberSite(machine: copy.machine, copy: copy.number, turn: (offset - 1) % width + 1)
         }
-        guard let instance = state.base else { throw SystemMachineError.expectedSingle(role: member.role) }
+        guard let instance = state.base else { throw ModelCompositionError.expectedSingle(role: member.role) }
         return MemberSite(machine: instance, copy: nil, turn: offset)
     }
 
     func routingSite(_ site: Int) throws -> _OwnedTurn? {
-        guard site > 0 else { throw SystemMachineError.unknownTurn(role: Spec.name, site: site) }
+        guard site > 0 else { throw ModelCompositionError.unknownTurn(role: Spec.name, site: site) }
         if let root = self.owned {
             var selected: _OwnedTurn?
             _ = root._turnSites { turn in
@@ -1106,7 +1106,7 @@ extension SystemSnapshot {
             let wire = wires[site - 1]
             guard wire.carried != nil else { return wire.address(site) }
             guard let inbox = parts[wire.linkedMember].driver(for: wire.copyNumber)?.queues.inbox else {
-                throw SystemMachineError.invalidWire(role: Spec.members[wire.linkedMember].role, copy: wire.copyNumber, problem: .missingInbox)
+                throw ModelCompositionError.invalidWire(role: Spec.members[wire.linkedMember].role, copy: wire.copyNumber, problem: .missingInbox)
             }
             return try wire.admissionSite(site, in: inbox)
         }
@@ -1117,6 +1117,6 @@ extension SystemSnapshot {
             if rest > width { rest -= width; continue }
             return try memberSite(box: box, offset: rest, in: parts).address(site, box: box)
         }
-        throw SystemMachineError.unknownTurn(role: Spec.name, site: site)
+        throw ModelCompositionError.unknownTurn(role: Spec.name, site: site)
     }
 }

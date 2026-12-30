@@ -22,7 +22,7 @@ struct LocalLifetimeTests {
             try leases.reserve($0, on: 2, through: [1], capacity: 6)
         }
         for endpoint in [2, 3] {
-            #expect(throws: SystemMachineError.callerAlreadyWaiting(route(service: "alias"))) {
+            #expect(throws: ModelCompositionError.callerAlreadyWaiting(route(service: "alias"))) {
                 try leases.reserve(route(service: "alias"), on: endpoint, through: [1], capacity: 6)
             }
         }
@@ -34,7 +34,7 @@ struct LocalLifetimeTests {
         let retired = try leases.consume(calls[0])
         #expect(retired.disposition == .retire && retired.value == current)
         #expect(leases.disposition(replacement) == .resume)
-        #expect(throws: SystemMachineError.callerAlreadyWaiting(current)) {
+        #expect(throws: ModelCompositionError.callerAlreadyWaiting(current)) {
             try leases.reserve(current, on: 2, through: [1], capacity: 6)
         }
     }
@@ -49,10 +49,10 @@ struct LocalLifetimeTests {
         var leases = LinkedLeases()
         var removed = first
         removed.retired = true
-        #expect(throws: SystemMachineError.invalidCaller(removed)) {
+        #expect(throws: ModelCompositionError.invalidCaller(removed)) {
             try leases.reserve(removed, on: 4, through: [1, 2], capacity: 1)
         }
-        #expect(throws: SystemMachineError.invalidLeaseCapacity(endpoint: 4, capacity: 0)) {
+        #expect(throws: ModelCompositionError.invalidLeaseCapacity(endpoint: 4, capacity: 0)) {
             try leases.reserve(first, on: 4, through: [1, 2], capacity: 0)
         }
         let old = try leases.reserve(first, on: 4, through: [1, 2], capacity: 1)
@@ -61,11 +61,11 @@ struct LocalLifetimeTests {
         try leases.complete(old, at: first)
         leases.retire(first.hops)
         let alias = route(2, 2, "other")
-        #expect(throws: SystemMachineError.callerAlreadyWaiting(alias)) {
+        #expect(throws: ModelCompositionError.callerAlreadyWaiting(alias)) {
             try leases.reserve(alias, on: 6, through: [1, 2], capacity: 1)
         }
         try leases.complete(live, at: second)
-        #expect(throws: SystemMachineError.callerAlreadyWaiting(alias)) {
+        #expect(throws: ModelCompositionError.callerAlreadyWaiting(alias)) {
             try leases.reserve(alias, on: 6, through: [1, 2], capacity: 1)
         }
         let replacement = try leases.reserve(first, on: 6, through: [1, 2], capacity: 1)
@@ -87,18 +87,18 @@ struct LocalLifetimeTests {
         let ready = try leases.reserve(first, on: 4, through: [1, 3], capacity: 2)
         let queued = try leases.reserve(second, on: 5, through: [1, 3], capacity: 2)
         let unaffected = try leases.reserve(independent, on: 5, through: [1, 3], capacity: 2)
-        #expect(throws: SystemMachineError.invalidLease(endpoint: 4, ticket: ready.address.ticket, problem: .wrongRoute)) {
+        #expect(throws: ModelCompositionError.invalidLease(endpoint: 4, ticket: ready.address.ticket, problem: .wrongRoute)) {
             try leases.complete(ready, at: independent)
         }
         #expect(leases.completion(ready) == nil)
         try leases.complete(ready, at: first)
-        #expect(throws: SystemMachineError.invalidLease(endpoint: 4, ticket: ready.address.ticket, problem: .noRequest)) {
+        #expect(throws: ModelCompositionError.invalidLease(endpoint: 4, ticket: ready.address.ticket, problem: .noRequest)) {
             try leases.complete(ready, at: first)
         }
-        #expect(throws: SystemMachineError.callerAlreadyWaiting(first)) {
+        #expect(throws: ModelCompositionError.callerAlreadyWaiting(first)) {
             try leases.reserve(first, on: 6, through: [1, 3], capacity: 2)
         }
-        #expect(throws: SystemMachineError.invalidLease(endpoint: 5, ticket: unaffected.address.ticket, problem: .noMatchingCompletion)) {
+        #expect(throws: ModelCompositionError.invalidLease(endpoint: 5, ticket: unaffected.address.ticket, problem: .noMatchingCompletion)) {
             try leases.consume(unaffected)
         }
         leases.retire(Array(first.hops.prefix(1)))
@@ -106,7 +106,7 @@ struct LocalLifetimeTests {
         let replacement = try leases.reserve(first, on: 4, through: [1, 3], capacity: 2)
         let retired = try leases.consume(ready)
         #expect(retired.disposition == .retire && retired.value == first)
-        #expect(throws: SystemMachineError.invalidLease(endpoint: 4, ticket: ready.address.ticket, problem: .noMatchingCompletion)) {
+        #expect(throws: ModelCompositionError.invalidLease(endpoint: 4, ticket: ready.address.ticket, problem: .noMatchingCompletion)) {
             try leases.consume(ready)
         }
         #expect(leases.disposition(replacement) == .resume)
@@ -127,13 +127,13 @@ struct LocalLifetimeTests {
         let active = try source.reserve(two, on: 4, through: [3], capacity: 2)
         try source.complete(retired, at: one)
         var target = LinkedLeases()
-        #expect(throws: SystemMachineError.callerAlreadyWaiting(route("client", copy: 1))) {
+        #expect(throws: ModelCompositionError.callerAlreadyWaiting(route("client", copy: 1))) {
             try target.carry(from: source, endpoint: 4, to: 7) { _ in (route("client", copy: 1), [5]) }
         }
         let existing = route("client", copy: 2)
         let existingCall = try target.reserve(existing, on: 6, through: [5], capacity: 1)
         try target.complete(existingCall, at: existing)
-        #expect(throws: SystemMachineError.callerAlreadyWaiting(existing)) {
+        #expect(throws: ModelCompositionError.callerAlreadyWaiting(existing)) {
             try target.carry(from: source, endpoint: 4, to: 7) { address in
                 (route("client", copy: try #require(address.copy)), [5])
             }

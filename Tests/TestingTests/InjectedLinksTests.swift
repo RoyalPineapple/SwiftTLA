@@ -71,6 +71,6 @@ struct InjectedLinksTests {
 
     @Test("A client with an unsupplied service cannot start on its own")
     func unbound() {
-        #expect(throws: SystemMachineError.self) { try _CheckedSubject<ChimeClient>.initialMachines() }
+        #expect(throws: ModelCompositionError.self) { try _CheckedSubject<ChimeClient>.initialMachines() }
     }
 }
