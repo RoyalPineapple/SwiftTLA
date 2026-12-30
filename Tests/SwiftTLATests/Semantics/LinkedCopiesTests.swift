@@ -129,6 +129,26 @@ struct LinkedCopiesTests {
         #expect(try machine._liveState.lit == [first, second])
     }
 
+    @Test("A send before removal expires with that copy, even when the same turn reuses its ID")
+    func postBeforeRemoval() throws {
+        let id = MemberID<MailRecipient>()
+        var machine = try MailboxReplacement.Interleaving.makeMachine()
+        try machine.step(.open(id: id))
+        try machine.step(.postAndClose(id: id))
+        #expect(try machine._liveState.$desks[id] == nil)
+        #expect(machine.snapshot.queues.isEmpty)
+
+        try machine.step(.open(id: id))
+        try machine.step(.postAndReopen(id: id))
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1])
+        #expect(try machine._liveState.$desks[id]?.member.order == [])
+        // The first send must still have room before the removal can run.
+        #expect(try !machine.isEnabled(.postAndClose(id: id)))
+        try machine.step(.deliver_self__send_desks(id))
+        #expect(try machine._liveState.$desks[id]?.member.order == [2])
+        #expect(try machine.isIdle)
+    }
+
     @Test("The root drains every live copy and parks again after removing a copy")
     func actors() async throws {
         let actor = try await Machine.Actor()
