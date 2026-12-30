@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-import SwiftTLA
+@testable import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -7,16 +7,16 @@ struct ComposedSwapsTests {
     @Test("Watching for ambiguous choices visits each candidate once")
     func choiceOrder() {
         var seen: [Int] = []
-        let (minimum, multiple) = ChoiceAmbiguity.watching {
-            _choose(from: [2, 4, 3, 1]) { seen.append($0); return $0 != 3 }
-        }
-        #expect(minimum == 1 && multiple)
+        let matches = Locked(false)
+        let minimum = _choose(from: [2, 4, 3, 1], where: { seen.append($0); return $0 != 3 },
+                              choices: ChoiceScript(multipleMatches: matches))
+        #expect(minimum == 1 && matches.withLock { $0 })
         #expect(seen == [2, 4, 3, 1])
         seen.removeAll()
-        let (only, ambiguous) = ChoiceAmbiguity.watching {
-            _choose(from: [[2], [4], [3], [1]]) { seen.append($0[0]); return $0 == [3] }
-        }
-        #expect(only == [3] && !ambiguous)
+        let other = Locked(false)
+        let only = _choose(from: [[2], [4], [3], [1]], where: { seen.append($0[0]); return $0 == [3] },
+                           choices: ChoiceScript(multipleMatches: other))
+        #expect(only == [3] && !other.withLock { $0 })
         #expect(seen == [2, 4, 3, 1])
     }
 
@@ -30,10 +30,7 @@ struct ComposedSwapsTests {
         let plan = try #require(ValueSymmetryPlan(facts, checking: safety, safety: safety))
         let search = try #require(plan.searches.first)
         let request = CheckRequest<Machine>("SwapFavouringTill", checking: safety, deadlock: nil, starts: { _ in initial })
-        let (report, ambiguous) = try ChoiceAmbiguity.watching {
-            try request.checkReport(initial: initial, maximumStates: 100, swapping: search.group)
-        }
-        #expect(!ambiguous)
+        let report = try request.checkReport(initial: initial, maximumStates: 100, swapping: search.group)
         guard case .exhausted(let reduced) = report.outcome else { Issue.record("Expected complete quotient"); return }
         #expect(report.coverage.propertyResults[.noReuben]?.observed == .satisfied)
         // The three possible fillings give 1 + 3 + 9 orders. With two interchangeable fillings the
@@ -75,6 +72,25 @@ struct ComposedSwapsTests {
         #expect(report.outcome == .violated("rackNeverEmpty"))
         #expect(report.swappedSearches == nil)
         #expect(report.swapsUnavailable == nil)
+    }
+
+    @Test("A reached #choose counts even if the attempt refuses, while #oneOf still visits the whole menu")
+    func refusedAfterChoosing() throws {
+        for inspect in [false, true] {
+            let report = try checkReport(named: "SwapRefusingTill", claims: [], failing: [], fairness: nil,
+                                         maximumStates: 10) {
+                try SwapRefusingTill.initialMachines(configuration: .init(menu: [.blt, .reuben], inspect: inspect))
+            }
+            #expect(report.outcome == .held)
+            if inspect {
+                #expect(report.swappedSearches == nil)
+                #expect(report.swapsUnavailable?.contains("order of the values") == true)
+                #expect(report.distinctStates == 3)
+            } else {
+                #expect(report.swappedSearches?.map(\.states) == [2])
+                #expect(report.swapsUnavailable == nil)
+            }
+        }
     }
 
     @Test("An ambiguous choice retries the whole model and reports why")

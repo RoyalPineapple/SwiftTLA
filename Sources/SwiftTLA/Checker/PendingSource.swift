@@ -8,12 +8,13 @@ struct PendingSource<Machine: StateMachine>: Sendable {
     static var readsBindings: Bool { LeafSource<Machine>.required || Machine.self is any CollectingOwner.Type }
 
     init(_ machine: Machine, order: PendingOrder = .declared, observingIdle: Bool = false,
-         enclosing: OwnedProcess<Machine.Action>? = nil) {
+         enclosing: OwnedProcess<Machine.Action>? = nil, multipleMatches: Locked<Bool>? = nil) {
         self.machine = machine
         if let owner = machine as? any CollectingOwner<Machine.Action> {
-            binding = owner.enablednessBinding(order: order, observingIdle: observingIdle, enclosing: enclosing)
-        } else if LeafSource<Machine>.required {
-            binding = .owned(LeafSource(machine: machine, order: order, enclosing: enclosing))
+            binding = owner.enablednessBinding(order: order, observingIdle: observingIdle,
+                                               enclosing: enclosing, multipleMatches: multipleMatches)
+        } else if LeafSource<Machine>.required || multipleMatches != nil {
+            binding = .owned(LeafSource(machine: machine, order: order, enclosing: enclosing, multipleMatches: multipleMatches))
         } else {
             binding = nil
         }
@@ -69,7 +70,8 @@ fileprivate protocol PendingMember: Sendable {
 extension PendingSource: PendingMember {}
 
 private protocol CollectingOwner<Action>: StateMachine {
-    func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?) -> _AuthoredEnabledness.Binding?
+    func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?,
+                            multipleMatches: Locked<Bool>?) -> _AuthoredEnabledness.Binding?
 }
 
 @usableFromInline protocol CollectedEnabledness: Sendable {
@@ -148,6 +150,14 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     typealias Machine = SystemMachine<Spec>
     let machine: Machine
     let order: PendingOrder
+    var multipleMatches: Locked<Bool>?
+
+    /// A receiver may be suspended after a successful or refused attempt.
+    /// Its script must not retain this source through the saved front.
+    var choiceAttempt: _AuthoredCursor? {
+        multipleMatches.map { _AuthoredCursor(script: ChoiceScript(multipleMatches: $0)) }
+    }
+
     let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none, fronts: [Int: Receipt]()))
 
     // A child's local snapshot can equal a sibling's. Share only at its physical
@@ -157,14 +167,14 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     func member<Child: SystemMemberMachine>(
         _ child: Child, box: Int, copy: Int?
     ) throws -> PendingSource<Child>? {
-        guard PendingSource<Child>.readsBindings else { return nil }
+        guard PendingSource<Child>.readsBindings || multipleMatches != nil else { return nil }
         let role = WireStorage.Role(index: box, copy: copy)
         let pending = try members.withLock { children -> PendingSource<Child> in
             if let stored = children[role] {
                 guard let pending = stored as? PendingSource<Child> else { throw SystemMachineError.memberMismatch }
                 return pending
             }
-            let pending = PendingSource(child, order: .member)
+            let pending = PendingSource(child, order: .member, multipleMatches: multipleMatches)
             children[role] = pending
             return pending
         }
@@ -205,7 +215,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
                receiving plan: ReceiverDemand, accepts: () throws -> Bool) throws -> Machine.Front {
         var first: SystemBoxEvent?
         do {
-            try wire.visitReceiver(models, demand: plan) { event in
+            try wire.visitReceiver(models, demand: plan, resuming: choiceAttempt) { event in
                 if case .attempt = event { return }
                 first = event
                 throw EndOfRow.stop
@@ -302,13 +312,16 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 }
 
 extension SystemMachine: CollectingOwner {
-    fileprivate func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?) -> _AuthoredEnabledness.Binding? {
+    fileprivate func enablednessBinding(
+        order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?, multipleMatches: Locked<Bool>?
+    ) -> _AuthoredEnabledness.Binding? {
         guard snapshot.owned != nil else {
-            let source = LinkedSource(machine: self, order: order)
+            let source = LinkedSource(machine: self, order: order, multipleMatches: multipleMatches)
             if observingIdle { source.requestIdle() }
             return .owned(source)
         }
-        return .owned(OwnedSource(machine: self, order: order, observingIdle: observingIdle, enclosing: enclosing))
+        return .owned(OwnedSource(machine: self, order: order, observingIdle: observingIdle,
+                                  turns: .init(multipleMatches: multipleMatches), enclosing: enclosing))
     }
 
     /// An authored guard uses its actual entry value. A standalone call

@@ -38,10 +38,10 @@ struct SwappedCheck<Machine: StateMachine> {
         for (position, search) in plan.searches.enumerated() {
             let selection = claims.only(search.claims)
             let scenario = request(selection, position == 0)
-            let (result, ambiguous) = try ChoiceAmbiguity.watching {
-                try scenario.checkReport(initial: initial, maximumStates: maximumStates, swapping: search.group)
-            }
-            if ambiguous {
+            let result: SwiftTLA.CheckReport<Machine>
+            do {
+                result = try scenario.checkReport(initial: initial, maximumStates: maximumStates, swapping: search.group)
+            } catch is OrderDependentChoice {
                 unavailable = "a #choose had more than one value to pick from, and its pick follows the order of the values"
                 return nil
             }

@@ -121,6 +121,27 @@ struct ValueSymmetryTests {
         }
     }
 
+    @Test("Only an attempted choice can supply uniqueness evidence", arguments: [false, true])
+    func choiceInAnActionOrGetter(getter: Bool) throws {
+        let selection = "#choose(from: items) { _ in true }"
+        let shelf = try #require(try models("""
+            @TLAModel
+            struct Shelf {
+                private(set) var items: Set<MenuItem> = []
+                private var selected: MenuItem { \(selection) }
+                @Action mutating func add(_ item: MenuItem) { items.insert(item) }
+                @Action mutating func remove() throws {
+                    try #when(!items.isEmpty)
+                    let item = \(getter ? "selected" : selection)
+                    items.remove(item)
+                }
+            }
+            """)["Shelf"])
+        let facts = try #require(shelf.valueSymmetries.first { $0.type.name == "MenuItem" })
+        #expect(facts.isSymmetric == !getter)
+        #expect(facts.choosesAmong == !getter)
+    }
+
     @Test func codeThatNamesAFillingKeepsItInPlace() throws {
         let source = Self.kitchen.replacingOccurrences(of: "tickets.append(Ticket(number: number, item: item))",
             with: "tickets.append(Ticket(number: number, item: item == .reuben ? .blt : item))")

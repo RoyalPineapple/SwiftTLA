@@ -786,14 +786,14 @@ extension CheckerRun {
 
     /// A search that visits one state of each family of states a swap of `group` turns into each other. The state it
     /// keeps for a family is the first one it reached, so every path it reports is a run of the model.
-    package static func symmetricSearch<Machine: StateMachine>(
-        _ group: ValueSymmetryGroup, initial: [Machine], maximumStates: Int
+    static func symmetricSearch<Machine: StateMachine>(
+        _ group: ValueSymmetryGroup, multipleMatches: Locked<Bool>?, initial: [Machine], maximumStates: Int
     ) -> ReachabilityGraph<Machine>.Search {
         { checking, stopOnViolation, stopOnReachability, fairness, retaining, observe in
             try CheckerRun.runWithIdentity(initialMachines: initial, maximumStates: maximumStates, checking: checking,
                 stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
                 identity: { machine, _ in group.canonical(try machine.formalProjection(of: machine.snapshot)) },
-                usesView: true, searchIdentity: .symmetry, retaining: retaining,
+                usesView: true, searchIdentity: .symmetry, multipleMatches: multipleMatches, retaining: retaining,
                 emit: observe)
         }
     }
@@ -841,6 +841,7 @@ extension CheckerRun {
         usesView: Bool,
         generatedView: Bool = false,
         searchIdentity identityKind: NativeSearchIdentity? = nil,
+        multipleMatches: Locked<Bool>? = nil,
         linkedReduction: Bool = false,
         capture: LinkedCapture<Machine>? = nil,
         retaining: Bool = false,
@@ -851,7 +852,7 @@ extension CheckerRun {
         var writer: CheckedEvidence<Machine>? = retaining ? .init() : nil
         let directory = CheckBreadcrumbs.current?.beginSearch(retaining: retaining)
         var discovery: Discovery.Writer? = retaining ? .init(maximumStates: maximumStates, directory: directory) : nil
-        return try search(initialMachines: initialMachines, request: (checking, maximumStates, capture),
+        return try search(initialMachines: initialMachines, request: (checking, maximumStates, capture, multipleMatches),
             stopping: (stopOnViolation, stopOnReachability), scope: (fairness, unresolved),
             identity: { machine, level in try observing { try identity(machine, level) } },
             projection: (usesView, generatedView, identityKind, linkedReduction),
@@ -868,7 +869,8 @@ extension CheckerRun {
     /// Synchronous visitors borrow the retained run's writer. No observer receives it.
     private static func search<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialMachines: [Machine],
-        request: (checks: ModelChecks<Machine.Property>, maximumStates: Int, capture: LinkedCapture<Machine>?),
+        request: (checks: ModelChecks<Machine.Property>, maximumStates: Int, capture: LinkedCapture<Machine>?,
+                  multipleMatches: Locked<Bool>?),
         stopping: (violation: Bool, reachability: Bool),
         scope: (fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], failure: (any Error)?),
         identity: (Machine, Int) throws -> Identity,
@@ -877,7 +879,7 @@ extension CheckerRun {
         discovery: inout Discovery.Writer?,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?, RecordedChoice?) throws -> Void
     ) throws -> Validation<Machine> {
-        let (checking, maximumStates, capture) = request
+        let (checking, maximumStates, capture, multipleMatches) = request
         let (stopOnViolation, stopOnReachability) = stopping
         let (fairness, fairnessFailure) = scope
         let (usesView, generatedView, identityKind, linkedReduction) = projection
@@ -1212,7 +1214,7 @@ extension CheckerRun {
         func review(_ candidate: Machine, from prior: PendingSource<Machine>? = nil, predecessor: Int? = nil,
                     action: Machine.Action? = nil, level: Int, permitted: Bool = true,
                     binding: (receipt: TurnReceipt?, choice: RecordedChoice?)? = nil) throws -> Bool {
-            let pending = PendingSource(candidate, observingIdle: observeIdle)
+            let pending = PendingSource(candidate, observingIdle: observeIdle, multipleMatches: multipleMatches)
             return try pending.collect(from: prior) {
                 try reviewPending(pending, from: prior?.machine, predecessor: predecessor, action: action, level: level,
                                   permitted: permitted, binding: binding)

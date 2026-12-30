@@ -181,10 +181,12 @@ private struct SymmetryReader {
         }
         var roots: [Expr] = []
         for action in model.actions {
-            roots += action.inputs
+            for parameter in action.parameters {
+                if case .members(let domain) = parameter.domain { roots.append(domain) }
+            }
+            if let result = action.result, !allowed(result, inAttempt: true) { return false }
             if let projection = action.fairnessProjection { roots.append(projection) }
         }
-        for take in model.takes { roots += take.body.flatMap(\.expressions) }
         for field in model.fields {
             switch field.start {
             case .value(let value), .anyOf(let value): roots.append(value)
@@ -213,21 +215,15 @@ private struct SymmetryReader {
     /// Each claim can be selected alone, so it must visit even helpers already read for another claim or the program.
     func claim(_ conditions: [Expr]) -> Set<Int>? {
         var reader = SymmetryReader(model: model, family: family)
-        guard conditions.allSatisfy({ reader.allowed($0) }), !reader.chooses else { return nil }
+        guard conditions.allSatisfy({ reader.allowed($0) }) else { return nil }
         return reader.named
     }
 
     private mutating func statementAllowed(_ statement: Stmt) -> Bool {
-        switch statement {
-        case .branch(_, let yes, let no, _): return (yes + no).allSatisfy { statementAllowed($0) }
-        case .when, .assertion, .assign, .send, .pick, .local: return true
-        // A request's replies name every case, in the order written.
-        case .request(_, let replies?, _): return allowed(replies)
-        case .request: return true
-        }
+        statement.expressions.allSatisfy { allowed($0, inAttempt: true) }
     }
 
-    private mutating func allowed(_ expr: Expr) -> Bool {
+    private mutating func allowed(_ expr: Expr, inAttempt: Bool = false) -> Bool {
         let mentioned = expr.type.mentions(family)
         switch expr.kind {
         case .enumCase(let index, _) where expr.type == .enumeration(family):
@@ -243,6 +239,10 @@ private struct SymmetryReader {
         case .apply(let op, let parts):
             if parts.contains(where: { $0.type.mentions(family) }) || mentioned, !Self.keepsSymmetry(op) { return false }
         case .quantified(.choose, _, let over, _) where over.type.mentions(family):
+            // Only a choice in the attempted method has an occurrence to
+            // witness uniqueness. Starts, domains, claims and pure getters
+            // can run independently, including before the search begins.
+            guard inAttempt else { return false }
             chooses = true
         case .call(let id, _):
             if readHelpers.insert(id.index).inserted, !allowed(model.helpers[id.index].value) { return false }
@@ -254,7 +254,7 @@ private struct SymmetryReader {
         default:
             break
         }
-        return expr.children.allSatisfy { allowed($0) }
+        return expr.children.allSatisfy { allowed($0, inAttempt: inAttempt) }
     }
 
     /// Operations that treat every case alike: they move values around, or compare them only for equality.

@@ -106,6 +106,9 @@ public struct ValueSymmetryRecord: Sendable {
     }
 }
 
+/// A quotient with an observed order-dependent choice cannot be published.
+package struct OrderDependentChoice: Error {}
+
 /// The swaps one search makes: every permutation of each enum's swappable cases, together.
 package struct ValueSymmetryGroup: Sendable, Equatable {
     /// For each enum swapped, the cases that move, in blocks: a swap moves a case only within its block.
@@ -118,7 +121,10 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
     /// The most swaps a search makes for each state. A larger group costs more than it saves.
     package static let maximumPermutations = 720
 
-    package init?(blocks: [[TLAValue]]) {
+    let checksChoices: Bool
+
+    package init?(blocks: [[TLAValue]], checksChoices: Bool) {
+        self.checksChoices = checksChoices
         let blocks = blocks.filter { $0.count > 1 }
         var permutations: [[TLAValue: TLAValue]] = [[:]]
         for block in blocks {
@@ -264,8 +270,6 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
     package let searches: [Search]
     /// The claims checked without swaps: temporal claims, and claims that tell the cases apart.
     package let unswapped: Set<Property>
-    /// Whether some part of the model picks with `#choose` among values that hold a swapped case.
-    package let chooses: Bool
 
     /// Nil when no claim of `checking` can be searched with swaps. `safety` are the claims checked state by state:
     /// invariants and reachability.
@@ -290,6 +294,7 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
             }
             groups[kept.map { $0! }, default: []].insert(claim)
         }
+        let checksChoices = usable.contains(where: \.choosesAmong)
         var searches: [Search] = []
         for (kept, claims) in groups.sorted(by: { $0.value.count > $1.value.count }) {
             var blocks: [[TLAValue]] = []
@@ -311,7 +316,7 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
                 }
                 blocks += signatureOrder.map { signatures[$0]! }
             }
-            guard let group = ValueSymmetryGroup(blocks: blocks) else {
+            guard let group = ValueSymmetryGroup(blocks: blocks, checksChoices: checksChoices) else {
                 unswapped.formUnion(claims)
                 continue
             }
@@ -320,7 +325,6 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
         guard !searches.isEmpty else { return nil }
         self.searches = searches
         self.unswapped = unswapped
-        chooses = usable.contains(where: \.choosesAmong)
     }
 }
 

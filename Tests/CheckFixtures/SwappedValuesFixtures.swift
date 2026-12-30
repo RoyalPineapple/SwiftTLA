@@ -265,3 +265,33 @@ struct SwapCounter {
 
     @Invariant var bltOnShelf: Bool { !order.contains(.blt) || shelf.stocked }
 }
+
+/// The two settings produce the same reachable states. Only one reaches
+/// a nonunique deterministic selection before refusing the action.
+@TLAModel
+struct SwapRefusingTill {
+    enum Filling: String, CaseIterable, Hashable, Sendable { case blt, reuben }
+    let menu: Set<Filling>
+    let inspect: Bool
+    private(set) var order: Set<Filling> = []
+
+    init(menu: Set<Filling>, inspect: Bool) {
+        self.menu = menu
+        self.inspect = inspect
+    }
+
+    @Action mutating func cook() throws {
+        try #when(order.isEmpty)
+        let item = try #oneOf(menu)
+        order.insert(item)
+    }
+
+    @Action mutating func reject() throws {
+        try #when(inspect && !menu.isEmpty)
+        let item = #choose(from: menu) { _ in true }
+        try #when(!menu.contains(item))
+        order.insert(item)
+    }
+
+    @Invariant var oneAtATime: Bool { order.count <= 1 }
+}

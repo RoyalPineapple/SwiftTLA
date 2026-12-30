@@ -89,10 +89,14 @@ public final class ChoiceScript: Sendable {
     // A nested isEnabled call may demand another binding on this source.
     // Saved runs contain only the choice history, never this borrow.
     let reading: (any CollectedEnabledness)?
+    /// Only a symmetry search needs proof that each reached #choose was unique.
+    /// This covers refused attempts too and is independent of #oneOf's odometer.
+    @usableFromInline let multipleMatches: Locked<Bool>?
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
                            expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, refusals: RefusalReasons? = nil,
-                           reading: (any CollectedEnabledness)? = nil) {
+                           reading: (any CollectedEnabledness)? = nil, multipleMatches: Locked<Bool>? = nil) {
+        self.multipleMatches = multipleMatches
         self.reading = reading
         self.refusals = refusals
         self.expectedValues = expectedValues

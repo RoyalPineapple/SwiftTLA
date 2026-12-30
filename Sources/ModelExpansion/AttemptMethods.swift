@@ -161,7 +161,7 @@ package enum AttemptMethods {
         }
 
         override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.macroName.text == "oneOf" { direct = true }
+            if node.macroName.text == "oneOf" || node.macroName.text == "choose" { direct = true }
             return .visitChildren
         }
 
@@ -220,7 +220,7 @@ package enum AttemptMethods {
                 guard name == "isEnabled" || plan.lifted.contains(name) else { return rewritten }
             } else if var access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base {
                 if base.trimmedDescription == "SwiftTLA",
-                   ["_oneOf", "_serviceAnswer", "_serviceAttempt", "_serviceAttemptReturn", "_serviceReturn"]
+                   ["_oneOf", "_choose", "_serviceAnswer", "_serviceAttempt", "_serviceAttemptReturn", "_serviceReturn"]
                     .contains(access.declName.baseName.text) {
                     append("choices", value: "_swiftTLAChoices", to: &call)
                     return ExprSyntax(call)

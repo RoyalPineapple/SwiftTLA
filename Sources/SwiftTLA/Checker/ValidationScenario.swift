@@ -375,12 +375,13 @@ extension ModelValidationScenario {
                              discovery: ((LinkedSearch.Discovery) -> Void)? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let run: ReachabilityGraph<Machine>.Search
+        let multipleMatches = group?.checksChoices == true ? Locked(false) : nil
         if let group {
             // Only claims every swap leaves unchanged come here: a claim over whole behaviors needs every state.
             guard !usesView, stateComparison == nil, plan == nil, capture == nil,
                   checking.properties.isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties))
             else { throw ExplorationError.configurationMismatch }
-            run = CheckerRun.symmetricSearch(group, initial: initial, maximumStates: maximumStates)
+            run = CheckerRun.symmetricSearch(group, multipleMatches: multipleMatches, initial: initial, maximumStates: maximumStates)
         } else if let capture, !usesView, stateComparison == nil, plan?.needsProjection != true {
             run = CheckerRun.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
         } else if let plan, plan.needsProjection, !usesView, stateComparison == nil {
@@ -393,13 +394,16 @@ extension ModelValidationScenario {
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,
             startingSelection: startingSelection, enumeratesAllInitialStates: enumeratesAllInitialStates && !usesSampledInitialStates,
             selectedViewName: selectedViewName)
-        return try CheckReport(initial: initial, checking: checking.comparingStates(using: stateComparison), maximumStates: maximumStates,
+        let report = try CheckReport(initial: initial, checking: checking.comparingStates(using: stateComparison),
+                                     maximumStates: maximumStates,
                                      behavior: behavior, fairness: fairnessConditions(on:), scenario: scenario,
                                      requirements: .init(properties: expectations, deadlock: deadlockExpectation,
                                                          publicActions: checkPublicActions()),
                                      search: (identity: group != nil ? .symmetry : usesView ? .view : .fullSnapshot,
                                               viewOperator: selectedViewOperator,
                                               run: run))
+        if multipleMatches?.withLock({ $0 }) == true { throw OrderDependentChoice() }
+        return report
     }
 
     package func explore(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> ReachabilityGraph<Machine> {

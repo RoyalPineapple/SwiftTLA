@@ -29,6 +29,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     let order: PendingOrder
     var retaining = true
     var enclosing: OwnedProcess<Machine.Action>?
+    var multipleMatches: Locked<Bool>?
     let bindings = Locked<[Machine.Action: Demand]>([:])
 
     static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._needsPendingSource == true }
@@ -51,7 +52,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             if let run = previous.continuation { return .resume(run) }
             return .answer(false)
         }
-        let script = ChoiceScript(refusals: refusals, reading: self)
+        let script = ChoiceScript(refusals: refusals, reading: self, multipleMatches: multipleMatches)
         switch next {
         case .answer(let result): return result
         case .start: break
@@ -211,8 +212,16 @@ public struct _AuthoredCursor: Sendable {
             }
         }
 
+        var multipleMatches: Locked<Bool>? {
+            guard case .authored(let choices, _) = self else { return nil }
+            return choices?.multipleMatches
+        }
+
         var probe: _AuthoredCursor? {
             guard case .authored(_, let assertions) = self else { return nil }
+            if let multipleMatches {
+                return _AuthoredCursor(script: ChoiceScript(refusals: refusals, multipleMatches: multipleMatches))
+            }
             return _AuthoredCursor(.probe(checked: assertions != nil), refusals: refusals)
         }
     }
@@ -344,7 +353,7 @@ public struct _AuthoredCursor: Sendable {
                     try produce(Self(script: script), deliver)
                 }
             }
-            let script = ChoiceScript(reading: source)
+            let script = ChoiceScript(reading: source, multipleMatches: source.multipleMatches)
             guard let prior else { return try remaining(script) }
             guard !prior.consumed else {
                 if enabled { throw ExplorationError.configurationMismatch }

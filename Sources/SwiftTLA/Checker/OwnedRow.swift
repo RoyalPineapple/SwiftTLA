@@ -29,6 +29,9 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
     }
 
     fileprivate let sites = Locked<[Site: Entry]>([:])
+    let multipleMatches: Locked<Bool>?
+
+    init(multipleMatches: Locked<Bool>? = nil) { self.multipleMatches = multipleMatches }
 
     fileprivate func save(_ prefix: Prefix, at site: Site) {
         sites.withLock { $0[site] = .pending(prefix) }
@@ -159,7 +162,8 @@ extension SystemMachine {
             try replay?.beginRecordedAttempt()
             let script = replay ?? ChoiceScript(picker: enabled == nil ? cursor?.picker : nil,
                                                  single: enabled == nil && cursor?.requiresUniqueChoice == true,
-                                                 refusals: cursor?.refusals ?? query.refusals, reading: reading)
+                                                 refusals: cursor?.refusals ?? query.refusals, reading: reading,
+                                                 multipleMatches: reuse?.multipleMatches ?? query.multipleMatches)
             var ready = false
 
             func observe() throws {
@@ -367,7 +371,7 @@ extension SystemMachine {
                     }
                     try evaluating(action) {
                         var reply: TransitionEffectObservation?
-                        try Spec.visitOwn(models, resuming: cursor, services: services, {
+                        try Spec.visitOwn(models, resuming: cursor ?? fronts?.choiceAttempt, services: services, {
                             reply = try Spec.perform(own, on: &$0, choices: $1, assertions: $2)
                         }) { event in
                             var result = event

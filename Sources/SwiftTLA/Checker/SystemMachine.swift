@@ -477,7 +477,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     return
                 }
                 try evaluating(action) {
-                    try Spec.visitOwn(models, resuming: cursor, services: services, {
+                    try Spec.visitOwn(models, resuming: cursor ?? fronts?.choiceAttempt, services: services, {
                         guard try Spec._takeOwnerTurn(turn, on: &$0, services: services, choices: $1, assertions: $2) else {
                             throw Refusal(reason: "The process cannot take this turn")
                         }
@@ -625,7 +625,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 guard let choices, choices.advance() else { return }
                 attempt = _AuthoredCursor(script: choices)
             }
-            try wire.visitReceiver(models, demand: demand, resuming: attempt, services: services, accept)
+            try wire.visitReceiver(models, demand: demand, resuming: attempt ?? fronts?.choiceAttempt, services: services, accept)
         }
         return front
     }
@@ -861,7 +861,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let wire = shape.wires[index]
             func accepts() throws -> Bool {
                 do {
-                    try wire.visitReceiver(models, demand: .acceptance) { _ in }
+                    try wire.visitReceiver(models, demand: .acceptance, resuming: source?.choiceAttempt) { _ in }
                     return false
                 } catch ReceiverDemand.Accepted.front {
                     return true

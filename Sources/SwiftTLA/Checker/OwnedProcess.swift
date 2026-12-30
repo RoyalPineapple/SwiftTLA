@@ -50,6 +50,6 @@ extension OwnedSource {
                 }
             }
         }
-        return try PendingSource(child, order: .member, enclosing: process).collect(body)
+        return try PendingSource(child, order: .member, enclosing: process, multipleMatches: turns.multipleMatches).collect(body)
     }
 }

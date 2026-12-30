@@ -22,17 +22,17 @@ public func _when(_ condition: Bool, _ reason: StaticString) throws(Refusal) {
 @_documentation(visibility: internal)
 @inlinable
 public func _choose<Members: Sequence>(
-    from members: Members, where test: (Members.Element) throws -> Bool,
+    from members: Members, where test: (Members.Element) throws -> Bool, choices: ChoiceScript? = nil,
     file: StaticString = #fileID, line: UInt = #line
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
     // Swapping is unsafe as soon as a second member passes the actual predicate.
-    var watching = ChoiceAmbiguity.isWatching
+    var multipleMatches = choices?.multipleMatches
     // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
     if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
         var chosen: Members.Element?
         for member in members where try test(member) {
             if let held = chosen {
-                if watching { ChoiceAmbiguity.recordAmbiguous(); watching = false }
+                if let evidence = multipleMatches { evidence.withLock { $0 = true }; multipleMatches = nil }
                 if !precedes(member, held) { continue }
             }
             chosen = member
@@ -45,7 +45,7 @@ public func _choose<Members: Sequence>(
     for member in members where try test(member) {
         let value = member.tlaValue
         if let held = chosen {
-            if watching { ChoiceAmbiguity.recordAmbiguous(); watching = false }
+            if let evidence = multipleMatches { evidence.withLock { $0 = true }; multipleMatches = nil }
             if !(value < held.value) { continue }
         }
         chosen = (member, value)
