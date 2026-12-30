@@ -122,8 +122,7 @@ struct TemporalEnginePolicyTests {
             offsets: [0, 1, 1], targets: [2], labels: [1], strong: [false], takes: [true], enabled: [true, false],
             target: 2, expected: 1, expectedLoop: [], expectedEdges: []))
         let evidence = CheckRequest<FormalEvidence>("temporalEvidence", configuration: .init(traversal: false,
-            viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, leafDifference: 0,
-                                    earlierFairFailure: false, hasRetainedSafety: true,
+            viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, hasRetainedSafety: true,
             retainedLength: 2, satisfiedOrVacuous: false, requiresIdentity: true, identityAvailable: true),
             checking: Set(FormalEvidence.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(evidence, declaration: "SelfChecks/TemporalObservationsSelfCheck", id: "temporal-evidence",
