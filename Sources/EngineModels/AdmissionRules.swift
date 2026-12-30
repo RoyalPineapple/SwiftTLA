@@ -6,15 +6,9 @@ package enum DrainWake: String, CaseIterable, Hashable, Sendable {
     case launch, keep, park
 }
 
-/// Equality observations for one physical ticket relative to the proposed wait.
-/// Resolve liveness in that ticket's own pool before comparing across endpoints.
 @TLAShared
-package struct WaitingCaller: Hashable, Sendable {
-    package let live: Bool
-    package let sameRoles: Bool
-    package let sameCopies: Bool
-    package let sameProcess: Bool
-    package let sameFamily: Bool
+package enum CallerReview: String, CaseIterable, Hashable, Sendable {
+    case refuse, inspect, preserve
 }
 
 /// Decisions shared by the bounded engine models and the running app.
@@ -50,15 +44,16 @@ package enum AdmissionRules {
         operationMatches && recipientMatches
     }
 
-    package static func sameInvocation(_ caller: WaitingCaller) -> Bool {
-        caller.live && caller.sameRoles && caller.sameCopies && caller.sameProcess && caller.sameFamily
+    /// Rebinding preserves retired tickets until they drain. Only live
+    /// processes may issue a request or compete for a new wait.
+    package static func callerReview(retired: Bool, capacity: Int, projecting: Bool) -> CallerReview {
+        projecting ? (retired ? .preserve : .inspect) : (retired || capacity <= 0 ? .refuse : .inspect)
     }
 
-    /// The process remains suspended when a request becomes a saved answer.
-    /// Neither the suspension site nor the chosen service identifies a new process.
-    package static func hasOutstandingCall(requests: [WaitingCaller], ready: [WaitingCaller]) -> Bool {
-        requests.contains { caller in Self.sameInvocation(caller) }
-            || ready.contains { caller in Self.sameInvocation(caller) }
+    /// Check one physical request or saved answer. A different suspension
+    /// site or service does not make this a different process.
+    package static func permitsWait(live: Bool, samePath: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {
+        !(live && samePath && sameProcess && sameFamily)
     }
 
     package static func retiresCaller(sameRole: Bool, sameCopy: Bool) -> Bool {

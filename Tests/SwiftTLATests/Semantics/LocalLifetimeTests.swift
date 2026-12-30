@@ -47,6 +47,14 @@ struct LocalLifetimeTests {
         }
         let first = route(1, 1, "west"), second = route(2, 1, "east")
         var leases = LinkedLeases()
+        var removed = first
+        removed.retired = true
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try leases.reserve(removed, on: 4, through: [1, 2], capacity: 1)
+        }
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try leases.reserve(first, on: 4, through: [1, 2], capacity: 0)
+        }
         let old = try leases.reserve(first, on: 4, through: [1, 2], capacity: 1)
         let live = try leases.reserve(second, on: 5, through: [1, 2], capacity: 1)
         #expect(old.address.ticket == live.address.ticket)
@@ -124,6 +132,7 @@ struct LocalLifetimeTests {
         }
         #expect(try target.consume(existingCall).disposition == .resume)
         source.retire(one.hops)
+        let replacement = try target.reserve(route("client", copy: 1), on: 6, through: [5], capacity: 1)
 
         try target.carry(from: source, endpoint: 4, to: 7) { address in
             (route("client", copy: try #require(address.copy)), [5])
@@ -135,6 +144,7 @@ struct LocalLifetimeTests {
         #expect(old.caller.path == [5] && new.caller.path == [5])
         #expect(target.disposition(retired) == .invalid && target.disposition(active) == .invalid)
         #expect(target.disposition(old) == .retire && target.disposition(new) == .resume)
+        #expect(target.disposition(replacement) == .resume)
         let receipt = try target.consume(old)
         #expect(receipt.disposition == .retire && receipt.value == first)
         target.retire(second.hops)

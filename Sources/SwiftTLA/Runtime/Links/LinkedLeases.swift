@@ -10,29 +10,32 @@ struct LinkedLeases: Sendable {
 
     /// Bind each ticket in its own pool. During projection the destination
     /// also includes the prefix already rebound but not yet published.
-    private func hasOutstandingCall(_ address: LinkedReturnAddress, carrying prefix: Projection? = nil) -> Bool {
-        var requests: [WaitingCaller] = []
-        var ready: [WaitingCaller] = []
-        func bind(_ pool: LeasePool, _ routes: [Int: LinkedReturnAddress], _ completions: [Completion]) {
-            func caller(_ ticket: Int, _ route: LinkedReturnAddress) -> WaitingCaller {
-                WaitingCaller(live: pool.liveCaller(ticket) != nil,
-                              sameRoles: address.hops.elementsEqual(route.hops) { $0.role == $1.role },
-                              sameCopies: address.hops.elementsEqual(route.hops) { $0.copy == $1.copy },
-                              sameProcess: address.process == route.process, sameFamily: address.family == route.family)
-            }
-            for (ticket, route) in routes { requests.append(caller(ticket, route)) }
-            for item in completions { ready.append(caller(item.request.address.ticket, item.value)) }
+    private func checkWait(_ address: LinkedReturnAddress, review: CallerReview, carrying prefix: Projection? = nil) throws {
+        switch review {
+        case .refuse: throw SystemMachineError.memberMismatch
+        case .preserve: return
+        case .inspect: break
         }
-        for slot in endpoints.values { bind(slot.calls, slot.requests, slot.replies.ready) }
-        if let prefix { bind(prefix.calls, prefix.requests, prefix.ready) }
-        return AdmissionRules.hasOutstandingCall(requests: requests, ready: ready)
+        func inspect(_ pool: LeasePool, _ routes: [Int: LinkedReturnAddress], _ completions: [Completion]) throws {
+            func check(_ ticket: Int, _ route: LinkedReturnAddress) throws {
+                let samePath = address.hops.elementsEqual(route.hops) { $0.role == $1.role && $0.copy == $1.copy }
+                guard AdmissionRules.permitsWait(live: pool.liveCaller(ticket) != nil, samePath: samePath,
+                                                 sameProcess: address.process == route.process, sameFamily: address.family == route.family)
+                else { throw SystemMachineError.memberMismatch }
+            }
+            for (ticket, route) in routes { try check(ticket, route) }
+            for item in completions { try check(item.request.address.ticket, item.value) }
+        }
+        for slot in endpoints.values { try inspect(slot.calls, slot.requests, slot.replies.ready) }
+        if let prefix { try inspect(prefix.calls, prefix.requests, prefix.ready) }
     }
 
     /// The finite ticket domain covers both queues. The request keeps the
     /// same ticket while changing queues, including on the quiet reply path.
     mutating func reserve(_ address: LinkedReturnAddress, on endpoint: Int, through boxes: [Int],
                           capacity: Int) throws -> LeasePool.Call {
-        guard !address.retired, !hasOutstandingCall(address), capacity > 0 else { throw SystemMachineError.memberMismatch }
+        let review = AdmissionRules.callerReview(retired: address.retired, capacity: capacity, projecting: false)
+        try checkWait(address, review: review)
         if endpoints[endpoint] == nil {
             endpoints[endpoint] = ReplyEndpoint(
                 calls: LeasePool(endpoint: endpoint, tickets: Array(1...capacity), callers: []),
@@ -63,11 +66,10 @@ struct LinkedLeases: Sendable {
             guard let prior = slot.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
             let (next, boxes) = try rebind(address)
             let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
+            let review = AdmissionRules.callerReview(retired: slot.calls.retired.contains(ticket),
+                                                     capacity: slot.replies.capacity, projecting: true)
+            try checkWait(next, review: review, carrying: (slot.calls, requests, ready))
             pending[ticket] = caller
-            if slot.calls.liveCaller(ticket) != nil,
-               hasOutstandingCall(next, carrying: (slot.calls, requests, ready)) {
-                throw SystemMachineError.memberMismatch
-            }
             return next
         }
         func call(_ original: LeasePool.Call) throws -> LeasePool.Call {

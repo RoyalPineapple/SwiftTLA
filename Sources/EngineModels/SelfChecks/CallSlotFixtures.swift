@@ -10,8 +10,7 @@ struct CallSlot {
 
     @Action mutating func begin(@In([1, 2]) at: Int) throws {
         try #when(!answered)
-        let caller = WaitingCaller(live: site != 0, sameRoles: true, sameCopies: true, sameProcess: true, sameFamily: true)
-        try #when(!AdmissionRules.hasOutstandingCall(requests: [caller], ready: []))
+        try #when(AdmissionRules.permitsWait(live: site != 0, samePath: true, sameProcess: true, sameFamily: true))
         site = at
     }
 
