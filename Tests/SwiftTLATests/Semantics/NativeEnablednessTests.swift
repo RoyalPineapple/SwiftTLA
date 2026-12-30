@@ -328,23 +328,39 @@ extension NativeEnablednessTests {
         #expect(graph.temporalResults[.available]?.status == .satisfied)
     }
 
-    @Test("A delayed getter reads retained and excluded evidence without invoking the operation")
-    func delayedEnabledness() throws {
+    @Test("Both endpoints lend collected answers without invoking the operation", arguments: [false, true])
+    func delayedEnabledness(sealed: Bool) throws {
         typealias Machine = BoundStepEnabledness
         let machine = try Machine.makeMachine(configuration: .init(choices: [1, 2]))
-        let actions: [Machine.Action] = [.advance(amount: 1)]
-        var rows = ClaimRows<Machine>(topology: .init(count: 1, offsets: [0, 1], targets: [1], initial: [1]),
-            snapshots: [machine.snapshot], actions: actions, redirects: [], fairness: [], firstFairVisit: nil, visits: [:])
-        rows.bindCompletedRows(omitting: [0: [.advance(amount: 2)]])
-        let predicate = _TemporalPredicate<Machine> { source, _ in
-            func available(_ action: Machine.Action) throws -> Bool {
-                try _AuthoredCursor.enabled(on: source, for: action) { _ in
-                    Issue.record("The sealed graph asked a transition to run again")
+        var next = machine
+        try next.send(.advance(amount: 2))
+        let predicate = _TemporalPredicate<Machine> { before, after in
+            func available(_ action: Machine.Action, on state: Machine) throws -> Bool {
+                try _AuthoredCursor.enabled(on: state, for: action) { _ in
+                    Issue.record("A collected transition ran again")
                 }
             }
-            return try available(.advance(amount: 1)) && available(.advance(amount: 2)) && !available(.finish)
+            return try available(.advance(amount: 1), on: before) && available(.advance(amount: 2), on: before)
+                && !available(.finish, on: before) && available(.finish, on: after) && !available(.advance(amount: 1), on: after)
         }
-        let projected = predicate.project(collecting: rows.observation) { _, _ in (machine, machine) }
-        #expect(try projected(0, 0))
+        let target = next
+        if sealed {
+            var rows = ClaimRows<Machine>(topology: .init(count: 2, offsets: [0, 1, 2], targets: [2, 2], initial: [1]),
+                snapshots: [machine.snapshot, target.snapshot], actions: [.advance(amount: 2), .finish],
+                redirects: [], fairness: [], firstFairVisit: nil, visits: [:])
+            rows.bindCompletedRows(omitting: [0: [.advance(amount: 1)]])
+            let projected = predicate.project(collecting: rows.observation) { _, _ in (machine, target) }
+            #expect(try projected(0, 1))
+        } else {
+            let from = PendingSource(machine)
+            let to = PendingSource(target)
+            try from.visit { _ in true }
+            try to.visit { _ in true }
+            try to.collect(from: from) {
+                #expect(try predicate(machine, target))
+            }
+            #expect(LeafSource.collecting(machine) == nil)
+            #expect(LeafSource.collecting(target) == nil)
+        }
     }
 }
