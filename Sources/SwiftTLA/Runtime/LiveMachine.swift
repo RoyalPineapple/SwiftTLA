@@ -290,8 +290,6 @@ extension _TurnOrder {
 }
 
 extension LiveExecution {
-    var hasCommitted: Bool { inputCommitted || committed > 0 }
-
     /// Ask for one binding at a time in the model's order. A successful turn
     /// spends its budget only once, whether it ran on a value or a wire.
     mutating func next<Result>(count: Int, oldestFirst: Bool = false,

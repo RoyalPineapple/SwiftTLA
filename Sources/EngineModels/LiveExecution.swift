@@ -125,12 +125,14 @@ package struct LiveExecution {
         phase = .idle
     }
 
+    var hasCommitted: Bool { inputCommitted || committed > 0 }
+
     @Action mutating func fail(@In([false, true]) session: Bool) throws {
         try #when(phase == .running)
         failure = session ? Failure.session : Failure.actor
         // The history records an irreversible failure independently of the phase transition.
         everStopped = everStopped || (!session && (inputCommitted || committed > 0))
-        phase = !session && (inputCommitted || committed > 0) ? Phase.stopped : Phase.idle
+        phase = !session && hasCommitted ? Phase.stopped : Phase.idle
     }
 
     @Invariant var inputIsOfferedOnce: Bool {
