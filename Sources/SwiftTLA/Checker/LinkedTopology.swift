@@ -1,14 +1,30 @@
+/// A checked declaration slot, scoped to the owner that made the send.
+/// The label accompanies the slot for formal projection and diagnostics.
+@_documentation(visibility: internal)
+public enum _LinkTarget: Hashable, Sendable {
+    case member(Int, String)
+    case requirement(Int, String)
+
+    var name: String {
+        switch self {
+        case .member(_, let name), .requirement(_, let name): name
+        }
+    }
+}
+
 /// A binding carries a declaration path only. Never store a Swift key path in a snapshot.
 @_documentation(visibility: internal)
 public struct SystemLinkReference: Sendable {
     let box: Int
-    let requirement: String
-    let target: String
+    let source: _LinkTarget
+    let destination: _LinkTarget
+    var requirement: String { source.name }
+    var target: String { destination.name }
 
-    public init(box: Int, requirement: String, target: String) {
+    public init(box: Int, requirement: _LinkTarget, target: _LinkTarget) {
         self.box = box
-        self.requirement = requirement
-        self.target = target
+        source = requirement
+        destination = target
     }
 
     /// A root validates the ID pools once. Each child inherits those pools and only

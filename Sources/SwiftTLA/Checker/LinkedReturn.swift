@@ -63,7 +63,7 @@ extension SystemSpecification {
                            states: inout [SystemMemberState], leases: inout LinkedLeases,
                            outputs: inout [TransitionEffectObservation]) throws {
         guard let number = reset.copyNumber,
-              let box = members.firstIndex(where: { $0.isCopies && reset.baseName == LinkedDoorSend.effectName($0.role) })
+              case .member(let box, _) = reset.destination, members.indices.contains(box), members[box].isCopies
         else { throw SystemMachineError.memberMismatch }
         if let wire = routes.receiver(for: box, copy: number) {
             try states[box].updateDriver(for: number) { subject, _ in try wire.start(subject, with: routes.wires) }
@@ -94,8 +94,9 @@ extension SystemSpecification {
                                      outputs: inout [TransitionEffectObservation]) {
         for binding in _bindings where binding.box == box {
             let path = [LinkedReturnAddress.Hop(role: members[box].role, requirement: binding.requirement, copy: number)]
-            if _requirements.contains(binding.target) {
+            if case .requirement = binding.destination {
                 var forwarded = TransitionEffectObservation(number, named: LinkedDoorSend.effectName(binding.target), fields: [])
+                forwarded.destination = binding.destination
                 forwarded.retirement = path
                 outputs.append(forwarded)
             } else {

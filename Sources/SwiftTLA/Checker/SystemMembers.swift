@@ -476,7 +476,7 @@ extension SystemSpecification {
                     return
                 }
                 if let binding {
-                    request = request.renamed(LinkedDoorSend.effectName(binding.target))
+                    request = request.forwarded(to: binding.destination, from: box)
                     let hop = LinkedReturnAddress.Hop(role: members[box].role,
                                                       requirement: binding.requirement, copy: request.copyNumber)
                     request.address?.hops.insert(hop, at: 0)
@@ -484,7 +484,8 @@ extension SystemSpecification {
                     request.copyNumber = nil
                     sender = members.count
                 }
-                if routes.forwards(request.baseName) {
+                if case .requirement = request.destination {
+                    guard sender == members.count else { throw SystemMachineError.unresolvedLink(members[box].role) }
                     outputs.append(request)
                     return
                 }
@@ -503,14 +504,13 @@ extension SystemSpecification {
                 if let address = request.address {
                     if wire.carried != nil {
                         guard request.lease == nil,
-                              let boxes = SystemMachine<Self>.recipient(address.hops[...], service: address.service,
-                                                                        from: members[wire.linkedMember].role),
+                              request.callerSlots.count == address.hops.count,
                               let other else {
                             throw SystemMachineError.memberMismatch
                         }
                         let (slots, overflow) = wire.capacity.addingReportingOverflow(wires[other].capacity)
                         guard !overflow else { throw SystemMachineError.exceededQueueBound }
-                        request.lease = try leases.reserve(address, on: wire.endpoint, through: boxes, capacity: slots)
+                        request.lease = try leases.reserve(address, on: wire.endpoint, through: request.callerSlots, capacity: slots)
                     } else {
                         throw SystemMachineError.memberMismatch
                     }
@@ -521,19 +521,19 @@ extension SystemSpecification {
                     return try wire.post(driver, request)
                 }
                 if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
-            } else if request.address != nil {
+            } else if door || request.address != nil {
                 throw SystemMachineError.memberMismatch
             }
         }
         // A single commit may alternate direct and forwarded sends to the
         // same inbox. Resolve each occurrence in the order the caller made it.
         for made in requests {
-            guard let role = made.owner.first else {
+            guard let box = made.owner.first else {
                 guard made.callerCopy == nil else { throw SystemMachineError.requestInsideWiredMember }
-                try post(made.request, from: made.box, through: routes.binding(from: made.box, effect: made.request.baseName))
+                try post(made.request, from: made.box, through: routes.binding(from: made.box, to: made.request.destination))
                 continue
             }
-            guard let box = members.firstIndex(where: { $0.role == role }), states.indices.contains(box),
+            guard members.indices.contains(box), states.indices.contains(box),
                   !members[box].isLinked, LinkedDoorSend.isDoorMessage(made.request) else {
                 throw SystemMachineError.requestInsideWiredMember
             }
@@ -542,7 +542,7 @@ extension SystemSpecification {
             guard !members[box].isCopies || place != nil else { throw SystemMachineError.requestInsideWiredMember }
             // A supplied door has no child transport. Bind it at its owner
             // without re-entering the child or replaying any handler.
-            if made.owner.count == 1, let binding = routes.binding(from: box, effect: made.request.baseName) {
+            if made.owner.count == 1, let binding = routes.binding(from: box, to: made.request.destination) {
                 var message = made.request
                 message.copyNumber = copy
                 try post(message, from: box, through: binding)
@@ -550,11 +550,11 @@ extension SystemSpecification {
             }
             let nested = _AuthoredRequest(owner: made.owner.dropFirst(), callerCopy: copy == nil ? made.callerCopy : nil,
                                           output: made.request)
-            let result = try states[box].post(nested, at: place, role: role)
+            let result = try states[box].post(nested, at: place, role: members[box].role)
             posts += result.posts
             for var message in result.outputs {
                 if let copy { message.copyNumber = copy }
-                try post(message, from: box, through: routes.binding(from: box, effect: message.baseName))
+                try post(message, from: box, through: routes.binding(from: box, to: message.destination))
             }
         }
         return (outputs, posts)
@@ -966,7 +966,7 @@ public struct SystemModels: Sendable {
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedDoor<Member> {
         try project(index, as: _CheckedSubject<Member>.self) {
-            try LinkedDoor(bound: $0, role: role, queues: installing[.init(index: index, copy: nil)],
+            try LinkedDoor(bound: $0, role: .member(index, role), queues: installing[.init(index: index, copy: nil)],
                            current: members[index].driver)
         }
     }
@@ -980,10 +980,10 @@ public struct SystemModels: Sendable {
         for copy in members[index].copies {
             guard let subject = copy.machine as? _CheckedSubject<Member> else { throw SystemMachineError.memberMismatch }
             let pair = installing[.init(index: index, copy: copy.number)]
-            bound[MemberID(number: copy.number)] = try LinkedDoor(bound: subject, role: role, queues: pair,
+            bound[MemberID(number: copy.number)] = try LinkedDoor(bound: subject, role: .member(index, role), queues: pair,
                                                                  current: copy.driver)
         }
-        return LinkedCopies(bound: bound, role: role)
+        return LinkedCopies(bound: bound, role: .member(index, role))
     }
 
     /// Reading a door never reconstructs an installed receiver.
@@ -1127,7 +1127,7 @@ struct SystemBoxRequest: Sendable {
     let box: Int
     let made: _AuthoredRequest
     var request: TransitionEffectObservation { made.output }
-    var owner: ArraySlice<String> { made.owner }
+    var owner: ArraySlice<Int> { made.owner }
     var callerCopy: Int? { made.callerCopy }
 }
 
@@ -1770,61 +1770,52 @@ enum ReceiverDemand {
 /// visits. The checked declaration has at most one FIFO in each direction
 /// per role and copy. A supplied port names its owner's existing inbox.
 struct SystemRoutes<Spec: SystemSpecification>: Sendable {
-    private enum Port: Hashable {
-        case inbox(String, Int?)
-        case receiver(Int, Int?)
-    }
-
     let handlers = Dictionary(Spec.handlers.map { ($0.sender, $0) }, uniquingKeysWith: { first, _ in first })
-    private var slots: [Port: Int] = [:]
-    private var references: [Int: [String: SystemLinkReference]] = [:]
-    private let forwarded = Set(Spec._requirements.map(LinkedDoorSend.effectName))
+    private var inboxes: [WireStorage.Role: Int] = [:]
+    private var publications: [WireStorage.Role: Int] = [:]
+    private var references: [Int: [Int: SystemLinkReference]] = [:]
     private(set) var wires: [SystemWire<Spec>] = []
 
     init(_ members: [SystemMemberState]) {
         for binding in Spec._bindings {
-            let key = LinkedDoorSend.effectName(binding.requirement)
-            if references[binding.box]?[key] == nil { references[binding.box, default: [:]][key] = binding }
+            guard case .requirement(let slot, _) = binding.source else { preconditionFailure("Expected a required link") }
+            references[binding.box, default: [:]][slot] = binding
         }
         bind(members)
     }
 
     mutating func bind(_ members: [SystemMemberState]) {
-        slots = [:]
+        inboxes.removeAll(keepingCapacity: true)
+        publications.removeAll(keepingCapacity: true)
         wires = SystemMachine<Spec>.wires(for: members) { index, wire in
-            // Either direction installs the same Driver. Prefer the
-            // publication side so a receiver lookup also locates its outbox.
-            let receiver = Port.receiver(wire.linkedMember, wire.copyNumber)
-            if let effect = wire.carried {
-                slots[.inbox(effect, wire.copyNumber)] = index
-                if slots[receiver] == nil { slots[receiver] = index }
-            } else {
-                slots[receiver] = index
-            }
+            let role = WireStorage.Role(index: wire.linkedMember, copy: wire.copyNumber)
+            if wire.carried == nil { publications[role] = index } else { inboxes[role] = index }
         }
     }
 
-    func binding(from box: Int, effect: String) -> SystemLinkReference? {
-        references[box]?[effect]
+    func binding(from box: Int, to destination: _LinkTarget?) -> SystemLinkReference? {
+        guard case .requirement(let slot, _) = destination else { return nil }
+        return references[box]?[slot]
     }
 
     func hasBindings(for box: Int) -> Bool { references[box] != nil }
 
-    func forwards(_ effect: String) -> Bool { forwarded.contains(effect) }
-
     func receiver(for box: Int, copy: Int?) -> SystemWire<Spec>? {
-        slots[.receiver(box, copy)].map { wires[$0] }
+        let role = WireStorage.Role(index: box, copy: copy)
+        return (publications[role] ?? inboxes[role]).map { wires[$0] }
     }
 
     func outbox(for box: Int, copy: Int?) -> Int? {
-        guard let index = slots[.receiver(box, copy)], wires[index].carried == nil else { return nil }
-        return index
+        publications[.init(index: box, copy: copy)]
     }
 
     func destination(of request: TransitionEffectObservation, sender: Int, owner: Int) -> Int? {
-        let effect = request.baseName
-        let slot = sender == owner ? slots[.inbox(effect, request.copyNumber)] : outbox(for: sender, copy: request.copyNumber)
-        guard let slot, wires[slot].carries(effect) else { return nil }
+        if sender == owner {
+            guard case .member(let box, _) = request.destination else { return nil }
+            return inboxes[.init(index: box, copy: request.copyNumber)]
+        }
+        guard request.destination == nil, let slot = outbox(for: sender, copy: request.copyNumber),
+              !wires[slot].dropped.contains(request.baseName) else { return nil }
         return slot
     }
 }
@@ -1949,8 +1940,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     static var outputsName: String { "outputs" }
     /// The outputs the wire to an `@Outputs` method does not carry: its switch only breaks for them.
     let dropped: Set<String>
-    /// Whether the wire carries the effect `name` of its sender. An output no wire carries is dropped.
-    func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? !dropped.contains(name) }
     /// Each wire connects a linked member with its parent. The parent may have no stored box.
     let linkedMember: Int
 
@@ -2038,7 +2027,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
             let request = inbox.pending[index]
             let sent = try action(request.input)
-            var message = try TransitionEffectObservation.door(sent, named: role, call: Receiver._systemFormalCall(for: sent))
+            var message = try TransitionEffectObservation.door(sent, to: .member(receiver, role), call: Receiver._systemFormalCall(for: sent))
             if let ticket = request.ticket {
                 let (call, address) = try leases.request(at: endpoint, ticket: ticket)
                 message.address = address

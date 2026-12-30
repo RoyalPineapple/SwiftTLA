@@ -12,7 +12,7 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     }
     let binding: Binding
 
-    init(bound subject: _CheckedSubject<Member>, role: String, queues: DriverQueues?,
+    init(bound subject: _CheckedSubject<Member>, role: _LinkTarget, queues: DriverQueues?,
          current: (any PhysicalDriver)?) throws {
         let driver: Driver<Member>
         if queues == nil, let current {
@@ -22,7 +22,7 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
             driver = try Driver<Member>(subject, inbox: queues?.inbox, outbox: queues?.outbox)
         }
         binding = .bound(driver, (subject as? any LinkedProvider)?.transport)
-        self.role = role
+        target = role
     }
 
     /// Project the same installed receiver. Never run its initializer again.
@@ -49,11 +49,12 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public init(_requiring role: String) {
+    public init(_requiring role: _LinkTarget) {
         binding = .required
-        self.role = role
+        target = role
     }
-    private(set) var role: String
+    private var target: _LinkTarget
+    var role: String { target.name }
     /// The address of an owned copy on a local or supplied link. Independent
     /// of the destination of a message sent to a linked dictionary.
     private var callerCopy: Int?
@@ -67,9 +68,9 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public init(_ member: Member, role: String) {
+    public init(_ member: Member, role: _LinkTarget) {
         binding = .fresh(member)
-        self.role = role
+        target = role
     }
 
     /// A property of the member, named only so that a key path can go through the door: `#check(Deli.self, copies:
@@ -90,7 +91,7 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
             }
         }
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
-        var message = TransitionEffectObservation.door(action, named: role, call: call)
+        var message = TransitionEffectObservation.door(action, to: target, call: call)
         message.copyNumber = copyNumber
         _recordAuthoredEffect(message, callerCopy: callerCopy, in: &outgoing)
     }
@@ -99,10 +100,10 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     /// Only a model's own door is assigned: `$x` is read-only, so a door from `LinkedCopies[id]` is never
     /// stored, and a door these rebuild has no copy number to lose.
     @_documentation(visibility: internal)
-    public func _assigned(to role: String) -> Self {
+    public func _assigned(to role: _LinkTarget) -> Self {
         precondition(copyNumber == nil, "A door of a linked copy is not stored")
         var door = self
-        door.role = role
+        door.target = role
         return door
     }
 
@@ -130,7 +131,7 @@ enum LinkedDoorSend {
     static func effectName(_ role: String) -> String { "_send_" + role }
 
     /// Whether `request` is a message sent through a door, not an output of the model that sent it.
-    static func isDoorMessage(_ request: TransitionEffectObservation) -> Bool { request.baseName.hasPrefix("_send_") }
+    static func isDoorMessage(_ request: TransitionEffectObservation) -> Bool { request.destination != nil }
 
     /// The action a message sent through a door carries.
     static func action<Action>(_ message: TransitionEffectObservation, as _: Action.Type) throws -> Action {
@@ -148,28 +149,29 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
     public mutating func _exchangeRequests(_ requests: inout _MemberRequests?) {
         swap(&outgoing, &requests)
     }
-    private(set) var role: String
+    private var target: _LinkTarget
+    var role: String { target.name }
 
     @_documentation(visibility: internal)
-    public init(_ models: [MemberID<Member>: Member], role: String) {
+    public init(_ models: [MemberID<Member>: Member], role: _LinkTarget) {
         doors = models.mapValues { LinkedDoor($0, role: role) }
-        self.role = role
+        target = role
     }
 
-    init(bound: [MemberID<Member>: LinkedDoor<Member>], role: String) {
+    init(bound: [MemberID<Member>: LinkedDoor<Member>], role: _LinkTarget) {
         doors = bound
-        self.role = role
+        target = role
     }
 
     @_documentation(visibility: internal)
-    public func _assigned(to role: String) -> Self {
+    public func _assigned(to role: _LinkTarget) -> Self {
         var copies = self
-        copies.role = role
+        copies.target = role
         return copies
     }
 
     private func addressed(_ id: MemberID<Member>) -> LinkedDoor<Member>? {
-        guard var door = doors[id]?._assigned(to: role) else { return nil }
+        guard var door = doors[id]?._assigned(to: target) else { return nil }
         door.copyNumber = id.number
         return door
     }
@@ -189,7 +191,7 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
         guard doors[id] == nil else { return }
         var copy = member
         copy._swiftTLAStartCopy()
-        doors[id] = LinkedDoor(copy, role: role)
+        doors[id] = LinkedDoor(copy, role: target)
     }
 
     /// Removing a copy retires its outstanding calls, and a copy inserted again starts fresh (GateCore's `CopyLifetime`).
@@ -197,6 +199,7 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
         guard doors.removeValue(forKey: id) != nil else { return }
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
+        reset.destination = target
         reset.copyNumber = id.number
         _recordAuthoredEffect(reset, in: &outgoing)
     }

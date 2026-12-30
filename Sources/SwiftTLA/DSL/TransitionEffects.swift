@@ -39,6 +39,9 @@ public struct OutputField: Hashable, Sendable {
 public struct TransitionEffectObservation: Hashable, Sendable {
     private let output: any Sendable
     let baseName: String
+    /// The checked route exists only until the request reaches its driver.
+    var destination: _LinkTarget?
+    var callerSlots: [Int] = []
     /// Address of a linked copy while routing. Its queue carries the address after routing.
     var copyNumber: Int?
     var address: LinkedReturnAddress?
@@ -56,8 +59,10 @@ public struct TransitionEffectObservation: Hashable, Sendable {
         arguments = fields
     }
 
-    func renamed(_ name: String) -> Self {
-        var changed = Self(output, named: name, fields: arguments)
+    func forwarded(to target: _LinkTarget, from box: Int) -> Self {
+        var changed = Self(output, named: LinkedDoorSend.effectName(target.name), fields: arguments)
+        changed.destination = target
+        if address != nil { changed.callerSlots = [box] + callerSlots }
         changed.copyNumber = copyNumber
         changed.address = address
         changed.lease = lease
@@ -158,20 +163,22 @@ public struct LinkedReturnAddress: Hashable, Codable, Sendable {
 }
 
 extension TransitionEffectObservation {
-    static func door<Action: Sendable>(_ action: Action, named role: String, call: FormalActionCall) -> Self {
+    static func door<Action: Sendable>(_ action: Action, to target: _LinkTarget, call: FormalActionCall) -> Self {
         let fields = [OutputField("action", TLAValue.string(call.name))]
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
-        return Self(action, named: LinkedDoorSend.effectName(role), fields: fields)
+        var result = Self(action, named: LinkedDoorSend.effectName(target.name), fields: fields)
+        result.destination = target
+        return result
     }
 
     @_documentation(visibility: internal)
-    public static func _call<M: SystemMemberMachine>(_ type: M.Type, _ action: M.Action, service: String,
+    public static func _call<M: SystemMemberMachine>(_ type: M.Type, _ action: M.Action, service: _LinkTarget,
                                                      process: String, site: Int, family: TLAValue? = nil) throws -> Self {
         guard M._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         let call = try M._systemFormalCall(for: action)
-        var message = door(action, named: service, call: call)
+        var message = door(action, to: service, call: call)
         message.address = .init(hops: [], family: family, process: process, site: site,
-                                service: service, operation: call.name, retired: false)
+                                service: service.name, operation: call.name, retired: false)
         return message
     }
 }

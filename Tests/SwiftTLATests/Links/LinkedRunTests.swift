@@ -102,7 +102,7 @@ struct LinkedRunTests {
             let id = MemberID<Element>(number: 1)
             let context = SystemModels(members: [SystemMemberState(copies: [])],
                                        configuration: .init(value: EmptyModelConfiguration()))
-            var doors = LinkedCopies<Element>([:], role: "lamps")
+            var doors = LinkedCopies<Element>([:], role: .member(0, "lamps"))
             doors.insert(Element(value: 17), forKey: id)
             let installed = try context.storedCopies(0, as: Element.self, doors)
             let copies = try installed.copies(as: Element.self)

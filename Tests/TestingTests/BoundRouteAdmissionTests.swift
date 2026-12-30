@@ -107,11 +107,10 @@ struct BoundRouteAdmissionTests {
             try SystemMachine<Spec>.validateRoutes(Spec._links)
             let routes = subject.shape(for: subject.snapshot.members).routes
             let sender = try #require(Spec.members.firstIndex { $0.role == "board" })
-            return try ["left", "right"].map { name in
-                let effect = LinkedDoorSend.effectName(name)
-                let binding = try #require(routes.binding(from: sender, effect: effect))
+            return try [RoomSwitchboard._swiftTLALink_left, RoomSwitchboard._swiftTLALink_right].map { port in
+                let binding = try #require(routes.binding(from: sender, to: port))
                 let call = try RoomSink._systemFormalCall(for: .accept)
-                let request = TransitionEffectObservation.door(RoomSink.Action.accept, named: binding.target, call: call)
+                let request = TransitionEffectObservation.door(RoomSink.Action.accept, to: binding.destination, call: call)
                 let owner = Spec.members.count
                 let slot = try #require(routes.destination(of: request, sender: owner, owner: owner))
                 try #require(routes.wires.indices.contains(slot))
