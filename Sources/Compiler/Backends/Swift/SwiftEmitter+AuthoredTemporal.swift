@@ -6,7 +6,7 @@ extension SwiftEmitter {
     /// The author supplies the values in one Swift getter, including its enabledness context.
     mutating func authoredTemporalProperty(
         _ property: CompiledTemporal<CompiledStateQuery>, configurationParameters: String, arguments: String
-    ) throws -> (declaration: String, check: String, ids: String?) {
+    ) throws -> (declaration: String, check: String) {
         // The reader keys the claim by its declared name; the compiled name may carry a suffix that avoids a TLA+ name.
         let declared = program.layout.properties.first { $0.id == property.id }?.declaration.name
         guard let authored = model.surface.authoredStruct,
@@ -91,34 +91,27 @@ extension SwiftEmitter {
             + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments), reading: query) }"
         let propertyCase = propertyCases[property.id]!
         guard !property.bindings.isEmpty else {
-            return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = \(condition) }", nil)
+            return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = (\(condition), nil) }")
         }
         let members = "_temporalMembers\(property.id.ordinal)"
         let loops = try property.bindings.map { binding in
             "for \(binder(binding.binder)) in SwiftTLA._claimIds(\(try actionDomain(binding, state: ""))) {"
         }.joined(separator: "\n")
+        let id = bound.count == 1 ? "SwiftTLA._reportValue(\(bound[0]))"
+            : "[" + bound.map { "SwiftTLA._reportValue(\($0))" }.joined(separator: ", ") + "].joined(separator: \", \")"
+        let labels = "_temporalLabels\(property.id.ordinal)"
         let check = """
         if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
         var \(members): [TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = []
+        var \(labels): [\(nativeStringType)] = []
         \(loops)
         \(members).append(\(condition))
+        \(labels).append(\(id))
         \(String(repeating: "}\n", count: property.bindings.count))
-        result[.\(propertyCase)] = .all(\(members))
+        result[.\(propertyCase)] = (.all(\(members)), \(labels))
         }
         """
-        // The ids of the claim's members, in the order of its conjunction, so that a report names the one that fails.
-        let id = bound.count == 1 ? "SwiftTLA._reportValue(\(bound[0]))"
-            : "[" + bound.map { "SwiftTLA._reportValue(\($0))" }.joined(separator: ", ") + "].joined(separator: \", \")"
-        let ids = """
-        if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
-        var _ids: [\(nativeStringType)] = []
-        \(loops)
-        _ids.append(\(id))
-        \(String(repeating: "}\n", count: property.bindings.count))
-        result[.\(propertyCase)] = _ids
-        }
-        """
-        return (declaration, check, ids)
+        return (declaration, check)
     }
 
     /// The Swift source of a temporal formula whose leaves are already Swift source.

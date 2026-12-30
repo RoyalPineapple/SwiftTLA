@@ -240,24 +240,24 @@ extension SystemSnapshot {
 
     public func temporalProperties(checking: Set<Property>)
         throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
-        try _temporalBindings(checking: checking).mapValues { $0._predicates() }
+        try _temporalBindings(checking: checking).mapValues { $0.condition._predicates() }
     }
 
     @_documentation(visibility: internal)
     public func _temporalBindings(checking: Set<Property>)
-        throws -> [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] {
-        var result: [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
+        throws -> [Property: _TemporalBinding<SystemSnapshot>] {
+        var result: [Property: _TemporalBinding<SystemSnapshot>] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             switch claim.kind {
             case .move(_, let holds):
-                result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1, $2)) }
+                result[claim.property] = (_TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1, $2)) }, nil)
             case .temporal(let shape, let move, let formula):
-                result[claim.property] = Self.condition(shape, formula, move: move, observing: claim.observesSystem)
+                result[claim.property] = (Self.condition(shape, formula, move: move, observing: claim.observesSystem), nil)
             case .temporalPerId(let shape, let ids):
                 let model = try Self.model(at: snapshot, reading: .observation, observing: claim.observesSystem)
-                result[claim.property] = .all(try ids(model, .observation).map {
-                    Self.condition(shape, $0.formula, observing: claim.observesSystem)
-                })
+                let members = try ids(model, .observation)
+                let conditions = members.map { Self.condition(shape, $0.formula, observing: claim.observesSystem) }
+                result[claim.property] = (.all(conditions), members.map(\.id))
             case .invariant, .reachable, .refinement: continue
             }
         }
@@ -281,17 +281,7 @@ extension SystemSnapshot {
     }
 
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
-        var result: [Property: [String]] = [:]
-        for claim in Spec.claims where checking.contains(claim.property) {
-            guard case .temporalPerId(_, let ids) = claim.kind else { continue }
-            let model = try Self.model(at: snapshot, reading: .observation, observing: claim.observesSystem)
-            result[claim.property] = try ids(model, .observation).map(\.id)
-        }
-        let parts = snapshot.members
-        for (index, member) in Spec.members.enumerated() {
-            try result.merge(member.temporalIds(parts[index], checking)) { first, _ in first }
-        }
-        return result
+        try _temporalBindings(checking: checking).compactMapValues { $0.ids }
     }
 
     /// Each wire is weakly fair: a message its receiver can take is delivered.

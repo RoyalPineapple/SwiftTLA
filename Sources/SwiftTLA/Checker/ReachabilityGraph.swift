@@ -75,7 +75,7 @@ public protocol StateMachine: Sendable {
     static func _moves(from before: Identity, to after: Identity) -> Bool
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Identity, Identity) throws -> Bool>]
     @_documentation(visibility: internal)
-    func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Identity>>]
+    func _temporalBindings(checking: Set<Property>) throws -> [Property: _TemporalBinding<Identity>]
     /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
     func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
     /// `level` is the behavior length: 1 for an initial state, then one per transition.
@@ -178,8 +178,13 @@ extension StateMachine {
     /// Hand-written machines already supply independent closures. Macro-generated
     /// machines preserve the common getter and give the judge its checked selectors.
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Identity>>] {
-        try temporalProperties(checking: checking).mapValues { $0.bound() }
+    public func _temporalBindings(checking: Set<Property>) throws -> [Property: _TemporalBinding<Identity>] {
+        let conditions = try temporalProperties(checking: checking)
+        guard !conditions.isEmpty else { return [:] }
+        let ids = try temporalPropertyIds(checking: Set(conditions.keys))
+        return Dictionary(uniqueKeysWithValues: conditions.map { property, condition in
+            (property, (condition.bound(), ids[property]))
+        })
     }
 
     /// A machine whose claims are each made once.
@@ -1006,6 +1011,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private var failedRefinementSlot: [Machine.Property: Int] = [:]
     private let arrivals: [Machine.Identity: CheckedEvidence<Machine>.Arrival]
     private let turnReceipts: [Int: TurnReceipt]
+    /// The failing member of each quantified declaration, as bound before exploration.
+    package private(set) var violatedTemporalIds: [Machine.Property: String] = [:]
     package private(set) var temporalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
     private let discovery: Discovery
     public let safetyViolations: [Machine.Identity: [SafetyViolation<Machine.Property>]]
@@ -1376,6 +1383,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 throw ExplorationError.configurationMismatch
             }
             temporalResults[property] = analysis
+            if analysis.status == .violated, let position = analysis.conjunct,
+               let ids = condition.ids, ids.indices.contains(position) {
+                violatedTemporalIds[property] = ids[position]
+            }
             if analysis.status == .violated, analysis.safetyPrefix?.isOutsideRetainedGraph != true,
                !turnReceipts.isEmpty {
                 temporalReceipts[property] = turnReceipts.onPath(trace.edges)

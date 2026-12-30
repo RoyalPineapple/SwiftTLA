@@ -219,9 +219,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let actionConstraintNames: [String]
     let allowsStep: (@Sendable (SystemMemberState, SystemMemberState, Int, _AuthoredCursor.Query) throws -> Bool)?
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
-        -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot<Spec>>>]
-    /// The ids of the member's claims made once for each id, as a report shows them.
-    let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
+        -> [Spec.Property: _TemporalBinding<SystemSnapshot<Spec>>]
     let fairness: @Sendable (Spec.Configuration, MemberIDPools, Int) throws -> [MachineFairnessCondition<SystemSnapshot<Spec>, Spec.Action>]
     let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
@@ -382,7 +380,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return [:]
         }
-        temporalIds = { _, _ in [:] }
         // A fair turn of one copy does not discharge another copy's obligation.
         fairness = { _, pools, index in
             guard Machine._systemInsideStepCount > 0 else { return [] }
@@ -591,20 +588,17 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         temporal = { state, checking, index in
             let selected = own(checking)
             guard !selected.isEmpty else { return [:] }
-            var result: [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot<Spec>>>] = [:]
-            for (claim, condition) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
-                result[property(claim)] = condition.map { leaf -> _TemporalPredicate<SystemSnapshot<Spec>> in
+            var result: [Spec.Property: _TemporalBinding<SystemSnapshot<Spec>>] = [:]
+            for (claim, binding) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
+                let projected = binding.condition.map { leaf -> _TemporalPredicate<SystemSnapshot<Spec>> in
                     leaf.project { start, end in
                         (try start.members[index].machine(as: Machine.self).snapshot,
                          try end.members[index].machine(as: Machine.self).snapshot)
                     }
                 }
+                result[property(claim)] = (projected, binding.ids)
             }
             return result
-        }
-        temporalIds = { state, checking in
-            let ids = try state.machine(as: Machine.self).temporalPropertyIds(checking: own(checking))
-            return Dictionary(ids.map { (property($0.key), $0.value) }) { first, _ in first }
         }
         fairness = { settings, pools, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot<Spec>, Spec.Action>

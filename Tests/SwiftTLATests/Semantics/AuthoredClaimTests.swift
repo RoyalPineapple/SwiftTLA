@@ -22,6 +22,18 @@ struct AuthoredClaimTests {
         #expect(!swift.contains("_temporal0_0"))
     }
 
+    @Test("A projected member keeps the idle demand of its temporal declaration", arguments: [false, true])
+    func memberIdleObservation(_ observesIdle: Bool) throws {
+        let condition = _TemporalPredicate<Int>.bind(.eventually(.state), observesIdle: observesIdle) { value, _, _ in
+            .eventually(value == 1)
+        }
+        let leaf = try #require(condition.predicates.first)
+        let projected: _TemporalPredicate<[Int]> = leaf.project { ($0[1], $1[1]) }
+        #expect(projected.observesIdle == observesIdle)
+        #expect(try projected([0, 1], [0, 1], reading: .observation))
+        #expect(try !projected([1, 0], [1, 0], reading: .observation))
+    }
+
     @Test("Safety and the selected fair scope share one native getter reading per admitted state")
     func getterCounts() throws {
         let calls = Locked<[Int]>([])

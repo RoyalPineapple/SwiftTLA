@@ -1,4 +1,5 @@
 @_spi(Checking) @testable import SwiftTLA
+@testable import SwiftTLATesting
 import Testing
 
 private struct SafetyOccurrence: StateMachine {
@@ -15,6 +16,7 @@ private struct SafetyOccurrence: StateMachine {
     enum Observation: Equatable, Sendable { case offer(Int), pair(Int, Int), fault }
     var arrival: Arrival?
     var observations: Locked<[Observation]>?
+    var idReads: Locked<Int>?
 
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
@@ -32,6 +34,14 @@ private struct SafetyOccurrence: StateMachine {
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         checking.contains(.finite) ? [.finite: claim] : [:]
+    }
+    func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
+        guard checking.contains(.finite), let idReads else { return [:] }
+        try idReads.withLock { reads in
+            reads += 1
+            if reads > 1 { throw ProbeFault.repeated }
+        }
+        return [.finite: ["zeta", "alpha"]]
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
@@ -87,6 +97,24 @@ struct FiniteSafetyObservationTests {
     private func retained(_ claim: Claim) throws -> Graph {
         try Graph(initialMachines: [.init(snapshot: 0, claim: claim)], maximumStates: 2,
                   checking: .init(properties: [.finite], checkDeadlock: false))
+    }
+
+    @Test("A report names the failing outer member twice without rebinding the initial domain")
+    func reportsBoundId() throws {
+        let reads = Locked(0)
+        let root = SafetyOccurrence(snapshot: 0, claim: .all([
+            .all([]), .all([.eventually { _, _ in false }, .eventually { _, _ in true }])
+        ]), tail: .admitted, idReads: reads)
+        let search = try root.checkReport(properties: [.finite], checkDeadlock: false, maximumStates: 3)
+        #expect(reads.withLock { $0 } == 1)
+        let selection = ClaimSelection<SafetyOccurrence>(checked: [.finite], failing: [.finite], leftOut: [])
+        for _ in 0..<2 {
+            let report = try SwiftTLATesting.CheckReport(model: "SafetyOccurrence", search: search,
+                describedBy: root, claims: selection)
+            #expect(report.outcome == .violated("finite"))
+            #expect(report.violatedId == "alpha")
+        }
+        #expect(reads.withLock { $0 } == 1)
     }
 
     @Test("A failing edge to the root precedes a later state limit or fault")
@@ -407,7 +435,7 @@ struct FiniteSafetyObservationTests {
     @Test("A later failing move cannot replace the first excluded start", arguments: [[2, 0], [0, 2]])
     func excludedStartBeforeStop(_ order: [Int]) throws {
         let starts = order.map { SafetyOccurrence(snapshot: $0, claim: .always { _, after in after == 0 }) }
-        let report = try CheckReport(initial: starts, checking: .init(properties: [.finite], checkDeadlock: false),
+        let report = try SwiftTLA.CheckReport(initial: starts, checking: .init(properties: [.finite], checkDeadlock: false),
             maximumStates: 2, behavior: .specification, fairness: nil,
             search: (.fullSnapshot, nil, Graph.search(starts, maximumStates: 2)))
         guard case .counterexample(let violation) = report.outcome else {
@@ -427,7 +455,7 @@ struct FiniteSafetyObservationTests {
         let fails = Claim.always { before, after in before != 0 || after != 1 }
         let holds = Claim.always { _, _ in true }
         let fair = Claim.eventually { _, _ in throw ProbeFault.unselected }
-        func report(_ children: [Claim]) throws -> CheckReport<SafetyOccurrence> {
+        func report(_ children: [Claim]) throws -> SwiftTLA.CheckReport<SafetyOccurrence> {
             let root = SafetyOccurrence(snapshot: 0, claim: .all(children))
             return try root.checkReport(properties: [.finite], checkDeadlock: false, maximumStates: 1)
         }

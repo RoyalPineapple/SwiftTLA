@@ -7,6 +7,12 @@ public enum _TemporalScope: Sendable {
     case predicate
 }
 
+/// The outer conjunction and its optional per-ID labels share a single binding order.
+@_documentation(visibility: internal)
+public typealias _TemporalBinding<Snapshot: Sendable> = (
+    condition: TemporalCondition<_TemporalPredicate<Snapshot>>, ids: [String]?
+)
+
 /// One column of a bound declaration. A getter returns its columns in authored
 /// order. Copies and physical occurrences select their own rows independently.
 @_documentation(visibility: internal)
@@ -48,7 +54,7 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         collecting owner: (@Sendable (Root, Root) -> _AuthoredEnabledness.Binding?)? = nil,
         _ values: @escaping @Sendable (Root, Root) throws -> (Snapshot, Snapshot)
     ) -> _TemporalPredicate<Root> {
-        _TemporalPredicate<Root>(scope: scope, column: column, binding: binding) { start, end, query in
+        _TemporalPredicate<Root>(scope: scope, column: column, binding: binding, observesIdle: observesIdle) { start, end, query in
             let reading = owner.map { _AuthoredCursor.Query(binding: $0(start, end)) } ?? query
             let pair = try values(start, end)
             return try read(pair.0, pair.1, reading)

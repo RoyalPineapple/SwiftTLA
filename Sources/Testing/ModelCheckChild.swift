@@ -416,7 +416,9 @@ extension CheckReport {
                 fixed: swaps.scope.fixed.map(\.reportText), states: counts?.distinctStates, transitions: counts?.retainedTransitions,
                 depth: counts?.maximumLevel, reachedLimit: limited))
         }
-        if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
+        if case .violated(let claim) = outcome, let property = named[claim], case .exhausted(let graph) = search.outcome {
+            violatedId = graph.violatedTemporalIds[property]
+        }
         if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
             viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)
         }
@@ -463,14 +465,6 @@ struct SearchTraces<Machine: StateMachine> {
             guard let path = search.partialSafety[property] else { return nil }
             return try trace(path, receipts: search.arrivalReceipts[property] ?? [:])
         }
-    }
-
-    /// For a claim made once for each id, the id whose promise the search found broken.
-    func violatedId(_ property: Machine.Property) throws -> String? {
-        guard case .exhausted(let graph) = search.outcome, let position = graph.temporalResults[property]?.conjunct,
-              let ids = try machine.temporalPropertyIds(checking: [property])[property], ids.indices.contains(position)
-        else { return nil }
-        return ids[position]
     }
 
     /// The steps to a reached state where no step is possible.

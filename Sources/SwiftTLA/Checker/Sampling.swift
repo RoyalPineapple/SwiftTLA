@@ -120,7 +120,7 @@ package enum Sampling {
         var safety: TemporalSafety<Machine> = []
         var analysis: TemporalSafety<Machine> = []
         for property in order {
-            guard let condition = temporal[property] else { throw ExplorationError.configurationMismatch }
+            guard let condition = temporal[property]?.condition else { throw ExplorationError.configurationMismatch }
             let finite = FiniteSafety<Machine.Identity>(bound: condition)
             if !finite.predicates.isEmpty { safety.append((property, finite)) }
             // Every sampled arrival answers these leaves. A completed all-safety

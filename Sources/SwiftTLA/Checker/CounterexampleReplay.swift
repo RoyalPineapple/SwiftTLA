@@ -293,7 +293,7 @@ extension SystemSnapshot {
             }
             return
         }
-        if let formula = try start._temporalBindings(checking: [property])[property] {
+        if let formula = try start._temporalBindings(checking: [property])[property]?.condition {
             guard !path.isEmpty, try Self.violates(formula, on: path, cycleStart: cycleStart) else {
                 throw CounterexampleReplayError.findingMismatch(step: last)
             }

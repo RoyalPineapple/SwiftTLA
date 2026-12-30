@@ -2529,18 +2529,16 @@ extension SwiftEmitter {
         }
         """)
         var temporalProperties: [String] = []
-        var temporalIds: [String] = []
         let captures = machineCaptures.joined(separator: ", ")
         let captureList = captures.isEmpty ? "" : "[\(captures)] "
         for property in program.behavior.temporalProperties {
             // The machine checks the author's own property.
-            let (declaration, check, ids) = try authoredTemporalProperty(property,
+            let (declaration, check) = try authoredTemporalProperty(property,
                 configurationParameters: configurationParameters, arguments: arguments)
             declarations += try fragments.declarations(declaration)
             temporalProperties.append(check)
-            if let ids { temporalIds.append(ids) }
         }
-        let conditionType = "TemporalCondition<SwiftTLA._TemporalPredicate<Self>>"
+        let conditionType = "SwiftTLA._TemporalBinding<Self>"
         let propertyBody = temporalProperties.isEmpty ? "return [:]" :
             "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result"
         let callable = "TemporalCondition<@Sendable (Self, Self) throws -> \(nativeBoolType)>"
@@ -2551,15 +2549,13 @@ extension SwiftEmitter {
         }
 
         public func temporalProperties(\(checking)) throws -> [Property: \(callable)] {
-            try _temporalBindings(checking: checking).mapValues { $0._predicates() }
+            try _temporalBindings(checking: checking).mapValues { $0.condition._predicates() }
         }
         """)
-        if !temporalIds.isEmpty {
+        if program.behavior.temporalProperties.contains(where: { !$0.bindings.isEmpty }) {
             declarations += try fragments.declarations("""
             public func temporalPropertyIds(\(checking)) throws -> [Property: [\(nativeStringType)]] {
-                var result: [Property: [\(nativeStringType)]] = [:]
-                \(temporalIds.joined(separator: "\n"))
-                return result
+                try _temporalBindings(checking: checking).compactMapValues { $0.ids }
             }
             """)
         }

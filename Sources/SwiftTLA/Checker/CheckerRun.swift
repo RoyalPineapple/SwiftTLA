@@ -1021,7 +1021,7 @@ extension CheckerRun {
         let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
         // A conditional belongs to the judge and cannot create an early finite counterexample.
         let bindings: [Machine.Property: FiniteSafety<Machine.Identity>] = try temporalProbeSelection.isEmpty
-            ? [:] : first._temporalBindings(checking: temporalProbeSelection).mapValues { FiniteSafety(bound: $0) }
+            ? [:] : first._temporalBindings(checking: temporalProbeSelection).mapValues { FiniteSafety(bound: $0.condition, ids: $0.ids) }
         let declarationOrder = bindings.keys.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
