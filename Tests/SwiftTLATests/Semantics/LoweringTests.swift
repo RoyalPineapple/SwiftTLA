@@ -1,4 +1,5 @@
 @testable import CheckFixtures
+import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLATesting
 import SwiftTLAExport
@@ -275,6 +276,30 @@ struct LoweringTests {
         #expect(shared.claims["secondWins"] == .reached)
         #expect(split.claims["noDenials"] == .held)
         #expect(split.claims["bothWin"] == .reached)
+    }
+
+    /// Compare the hand-composed clients with their own export. The native
+    /// row comparison above separately relates these drivers to the linked forms.
+    @Test(.enabled(if: pinnedTLCIsInstalled), arguments: [1, 2])
+    func ownedGraphsMatchTLC(_ capacity: Int) throws {
+        func compareOwned<Scenario: ModelValidationScenario>(
+            _ scenario: Scenario, id: String, states: Int, moves: Int
+        ) throws {
+            let fixture = try checkedScenario(scenario, in: "../CheckFixtures/LoweringFixtures.swift")
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario,
+                caseID: "\(id)-\(capacity)", rendered: fixture, maximumStates: 100, in: directory)
+            #expect(report.initialStates == 1)
+            #expect(report.states == states)
+            #expect(report.edges == moves)
+        }
+        let shared = CheckRequest<SharedClients.Interleaving>("SharedClients",
+            configuration: .init(capacity: capacity), checking: [.completed], deadlock: nil)
+        let separate = CheckRequest<SeparateClients.Interleaving>("SeparateClients",
+            configuration: .init(capacity: capacity), checking: [.completed], deadlock: nil)
+        try compareOwned(shared, id: "shared-clients", states: capacity == 1 ? 15 : 17, moves: capacity == 1 ? 16 : 20)
+        try compareOwned(separate, id: "separate-clients", states: 16, moves: 24)
     }
 
     /// One physical graph. TLC additionally names a stutter when every
