@@ -120,8 +120,8 @@ struct DieHardestCorpusCheckingTests {
         #expect(replay.final == states.last)
         let fastCopy = [[0, 0], [1, 0], [1, 0], [0, 0], [0, 3], [1, 2], [1, 2]]
         let delayed = states.enumerated().map { index, state in
-            DieHardestParallelModel(c1: state.c1,
-                c2: TotalMap([.j1: fastCopy[index][0], .j2: fastCopy[index][1]]), s1: state.s1, s2: state.s2)
+            DieHardestParallelModel(capacities: state.capacities, goal: state.goal, freeze: state.freeze,
+                c1: state.c1, c2: TotalMap([.j1: fastCopy[index][0], .j2: fastCopy[index][1]]), s1: state.s1, s2: state.s2)
         }
         let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel.request)
         let unrestricted = try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,

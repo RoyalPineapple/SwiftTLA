@@ -61,7 +61,8 @@ struct DieHardestParallelCorpusCheckingTests {
             }
             let expected = Set(next(entries(state.c1), capacities: [.j1: 9, .j2: 10]).flatMap { first in
                 next(entries(state.c2), capacities: [.j1: 1, .j2: 3]).map { second in
-                    DieHardestParallelModel(c1: TotalMap(first), c2: TotalMap(second), s1: 0, s2: 0)
+                    DieHardestParallelModel(capacities: state.capacities, goal: state.goal, freeze: state.freeze,
+                        c1: TotalMap(first), c2: TotalMap(second), s1: 0, s2: 0)
                 }
             })
             #expect(Set(transitions.map { $0.target }) == expected)
