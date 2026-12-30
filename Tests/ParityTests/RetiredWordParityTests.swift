@@ -46,13 +46,16 @@ struct RetiredWordParityTests {
     func evaluatedValues() throws {
         let values = try PrintValuesChecks.published.request.evaluateAssumptions()
         #expect(values.satisfied)
-        #expect(values.prints.count == 2)
+        let player = TLAValue.record(["game": .string("baseball"), "player": .string("McGuire"), "homers": .int(70)])
+        #expect(values.prints == [
+            .returning(.tuple([.string("Three more cats: "), .int(4)]), .bool(true)),
+            .returning(.tuple([.string("Here's a record: "), player]), .bool(true))
+        ])
         #expect(values.evaluatedValues.count == 4)
         let arithmetic = try CarTalkPuzzleChecks.arithmetic.request.evaluateAssumptions()
         #expect(arithmetic.satisfied)
-        #expect(arithmetic.evaluatedValues == [.record([
-            "marker": .string("$!@$!@$!@$!@$!"),
-            "weights": .tuple([.int(242), .int(121)])
+        #expect(arithmetic.evaluatedValues == [.tuple([
+            .string("$!@$!@$!@$!@$!"), .tuple([.int(242), .int(121)])
         ])])
     }
 }
