@@ -754,11 +754,11 @@ struct Replay {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -766,18 +766,13 @@ struct Replay {
         return _model.`asksOnlyMoves`
     }
 
-    private static func _invariant0(in state: Self, model _model: Replay,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     public static var invariantProperties: [Property] {
         [.asksOnlyMoves]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .asksOnlyMoves), try !Self._invariant0(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .asksOnlyMoves), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .asksOnlyMoves)
         }
         return result
@@ -787,7 +782,7 @@ struct Replay {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
@@ -1337,7 +1332,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("4eb599b29ab7901057021b4e07f42b638c204ebf501ced0362063730aebf3db3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c9ef02efced0cad86c256e10a985e7610d34cb1e53475c3de1f14a21290fff89", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

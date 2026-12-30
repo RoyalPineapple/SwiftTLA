@@ -1982,11 +1982,11 @@ struct LassoSearch {
 
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`witnessCloses`, name: "witnessCloses", swiftName: "witnessCloses", observesSystem: .fields) {
-                Self._readInvariant0($0)
+            .invariant(.`witnessCloses`, name: "witnessCloses", swiftName: "witnessCloses", observesSystem: .fields) { _model, _query in
+                Self._readInvariant0(_model)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: .fields, shape: .leadsTo(.state, .state)) {
-                $0.`answers`
+            .temporal(.`answers`, name: "answers", observesSystem: .fields, shape: .leadsTo(.state, .state)) { _model, _query in
+                _model.`answers`
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<LassoSearch>] = []
@@ -2526,7 +2526,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("725bc1d9e5a7421729ef1181f3aec1f9e85bb9acc1231a8c126ebc3c66a41afe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("6c28c99da40b5b6c911130fddca91887afce6270a6950cfa71fb794b489358da", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

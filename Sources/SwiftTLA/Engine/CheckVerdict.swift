@@ -1340,11 +1340,11 @@ package struct CheckVerdict {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1352,102 +1352,62 @@ package struct CheckVerdict {
         return _model.`failedRequirementDecidesSummary`
     }
 
-    private static func _invariant0(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`missingObservationDecidesUnfailedSummary`
-    }
-
-    private static func _invariant1(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`matchedRequirementsDecideSummary`
     }
 
-    private static func _invariant2(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`explicitExpectationsAndGoalObservations`
-    }
-
-    private static func _invariant3(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`firstFindingIsSelectedInNameOrder`
     }
 
-    private static func _invariant4(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
     fileprivate static func _readInvariant5(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`omittedSnapshotsWithholdSafetyProof`
-    }
-
-    private static func _invariant5(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
     }
 
     fileprivate static func _readInvariant6(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`missingReachabilityWithholdsProof`
     }
 
-    private static func _invariant6(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
     fileprivate static func _readInvariant7(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`completedReportHasPriority`
-    }
-
-    private static func _invariant7(in state: Self, model _model: CheckVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
     }
 
     public static var invariantProperties: [Property] {
         [.failedRequirementDecidesSummary, .missingObservationDecidesUnfailedSummary, .matchedRequirementsDecideSummary, .explicitExpectationsAndGoalObservations, .firstFindingIsSelectedInNameOrder, .omittedSnapshotsWithholdSafetyProof, .missingReachabilityWithholdsProof, .completedReportHasPriority]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .failedRequirementDecidesSummary), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .failedRequirementDecidesSummary), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .failedRequirementDecidesSummary)
         }
-        if SwiftTLA._nativeSetContains(checking, .missingObservationDecidesUnfailedSummary), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .missingObservationDecidesUnfailedSummary), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .missingObservationDecidesUnfailedSummary)
         }
-        if SwiftTLA._nativeSetContains(checking, .matchedRequirementsDecideSummary), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .matchedRequirementsDecideSummary), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .matchedRequirementsDecideSummary)
         }
-        if SwiftTLA._nativeSetContains(checking, .explicitExpectationsAndGoalObservations), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .explicitExpectationsAndGoalObservations), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .explicitExpectationsAndGoalObservations)
         }
-        if SwiftTLA._nativeSetContains(checking, .firstFindingIsSelectedInNameOrder), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .firstFindingIsSelectedInNameOrder), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .firstFindingIsSelectedInNameOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .omittedSnapshotsWithholdSafetyProof), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .omittedSnapshotsWithholdSafetyProof), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .omittedSnapshotsWithholdSafetyProof)
         }
-        if SwiftTLA._nativeSetContains(checking, .missingReachabilityWithholdsProof), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .missingReachabilityWithholdsProof), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .missingReachabilityWithholdsProof)
         }
-        if SwiftTLA._nativeSetContains(checking, .completedReportHasPriority), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .completedReportHasPriority), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .completedReportHasPriority)
         }
         return result
@@ -1457,11 +1417,12 @@ package struct CheckVerdict {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1470,8 +1431,8 @@ package struct CheckVerdict {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal8(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal8(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2203,7 +2164,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("fd7d9cd01c47d069cd018746d8c782b3fe022e389d2c4696ade4e8a660d5d0ab", _build, [])
+        return ("9c1e3a632b517fe4fd28cf0bb609feeb060d1a6240ed7f7fda44a1ce24164ea9", _build, [])
     }
 
     @_documentation(visibility: internal)

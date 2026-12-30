@@ -1259,11 +1259,11 @@ package struct ReplayControl {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1271,114 +1271,69 @@ package struct ReplayControl {
         return _model.`cursorCountsMatchedPrefix`
     }
 
-    private static func _invariant0(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`dispatchFollowsPrecedingMatches`
-    }
-
-    private static func _invariant1(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`arrivalChecksFollowDispatch`
     }
 
-    private static func _invariant2(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`acceptedChecksFollowTraceOrder`
-    }
-
-    private static func _invariant3(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`failureReasonsMatchObservations`
     }
 
-    private static func _invariant4(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
     fileprivate static func _readInvariant5(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`approvalsRequireMatchingObservations`
-    }
-
-    private static func _invariant5(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
     }
 
     fileprivate static func _readInvariant6(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`successMatchesWholeTrace`
     }
 
-    private static func _invariant6(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
     fileprivate static func _readInvariant7(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`branchFailurePrecedesDispatch`
-    }
-
-    private static func _invariant7(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
     }
 
     fileprivate static func _readInvariant8(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`doneHasVerdict`
     }
 
-    private static func _invariant8(in state: Self, model _model: ReplayControl,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant8(_model)
-    }
-
     public static var invariantProperties: [Property] {
         [.cursorCountsMatchedPrefix, .dispatchFollowsPrecedingMatches, .arrivalChecksFollowDispatch, .acceptedChecksFollowTraceOrder, .failureReasonsMatchObservations, .approvalsRequireMatchingObservations, .successMatchesWholeTrace, .branchFailurePrecedesDispatch, .doneHasVerdict]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorCountsMatchedPrefix), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cursorCountsMatchedPrefix), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorCountsMatchedPrefix)
         }
-        if SwiftTLA._nativeSetContains(checking, .dispatchFollowsPrecedingMatches), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .dispatchFollowsPrecedingMatches), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .dispatchFollowsPrecedingMatches)
         }
-        if SwiftTLA._nativeSetContains(checking, .arrivalChecksFollowDispatch), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .arrivalChecksFollowDispatch), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .arrivalChecksFollowDispatch)
         }
-        if SwiftTLA._nativeSetContains(checking, .acceptedChecksFollowTraceOrder), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .acceptedChecksFollowTraceOrder), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .acceptedChecksFollowTraceOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .failureReasonsMatchObservations), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .failureReasonsMatchObservations), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .failureReasonsMatchObservations)
         }
-        if SwiftTLA._nativeSetContains(checking, .approvalsRequireMatchingObservations), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .approvalsRequireMatchingObservations), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .approvalsRequireMatchingObservations)
         }
-        if SwiftTLA._nativeSetContains(checking, .successMatchesWholeTrace), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .successMatchesWholeTrace), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .successMatchesWholeTrace)
         }
-        if SwiftTLA._nativeSetContains(checking, .branchFailurePrecedesDispatch), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .branchFailurePrecedesDispatch), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .branchFailurePrecedesDispatch)
         }
-        if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), try !Self._invariant8(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .doneHasVerdict)
         }
         return result
@@ -1388,11 +1343,12 @@ package struct ReplayControl {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal9(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal9(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1401,8 +1357,8 @@ package struct ReplayControl {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal9(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal9(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2119,7 +2075,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("06070c62144d191473d164fb6197e966aff28c8240a115d8f1cbdb58d2e6bfb4", _build, [])
+        return ("82b3282fc07fad207c402f4aa859f1bbf7acba389b7098a088528cccae012e61", _build, [])
     }
 
     @_documentation(visibility: internal)

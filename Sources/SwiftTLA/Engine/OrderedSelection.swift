@@ -659,11 +659,11 @@ package struct OrderedSelection {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -671,30 +671,20 @@ package struct OrderedSelection {
         return _model.`earlierMembersDidNotMatch`
     }
 
-    private static func _invariant0(in state: Self, model _model: OrderedSelection,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`selectedIsFirstMatch`
-    }
-
-    private static func _invariant1(in state: Self, model _model: OrderedSelection,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     public static var invariantProperties: [Property] {
         [.earlierMembersDidNotMatch, .selectedIsFirstMatch]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .earlierMembersDidNotMatch), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .earlierMembersDidNotMatch), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .earlierMembersDidNotMatch)
         }
-        if SwiftTLA._nativeSetContains(checking, .selectedIsFirstMatch), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .selectedIsFirstMatch), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .selectedIsFirstMatch)
         }
         return result
@@ -704,11 +694,12 @@ package struct OrderedSelection {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal2(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal2(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -717,8 +708,8 @@ package struct OrderedSelection {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal2(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal2(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -1086,7 +1077,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("0facb7c112de965b0f50aee0380ba4f98924515d60877f028fa8732b555bf9b4", _build, [])
+        return ("bb07e1abf20d407292b6f38aa5bcd635c2a4e87fedd834023a56f1a71052edfd", _build, [])
     }
 
     @_documentation(visibility: internal)

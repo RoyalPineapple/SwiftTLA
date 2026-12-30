@@ -1450,11 +1450,11 @@ struct TarjanSplitter {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1462,54 +1462,34 @@ struct TarjanSplitter {
         return _model.`stackHoldsOpenStates`
     }
 
-    private static func _invariant0(in state: Self, model _model: TarjanSplitter,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`groupsAreComponents`
-    }
-
-    private static func _invariant1(in state: Self, model _model: TarjanSplitter,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`pathIsInDiscoveryOrder`
     }
 
-    private static func _invariant2(in state: Self, model _model: TarjanSplitter,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`answerCoversTheRequest`
-    }
-
-    private static func _invariant3(in state: Self, model _model: TarjanSplitter,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     public static var invariantProperties: [Property] {
         [.stackHoldsOpenStates, .groupsAreComponents, .pathIsInDiscoveryOrder, .answerCoversTheRequest]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .stackHoldsOpenStates), try !Self._invariant0(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .stackHoldsOpenStates), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .stackHoldsOpenStates)
         }
-        if SwiftTLA._nativeSetContains(checking, .groupsAreComponents), try !Self._invariant1(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .groupsAreComponents), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .groupsAreComponents)
         }
-        if SwiftTLA._nativeSetContains(checking, .pathIsInDiscoveryOrder), try !Self._invariant2(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .pathIsInDiscoveryOrder), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .pathIsInDiscoveryOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .answerCoversTheRequest), try !Self._invariant3(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .answerCoversTheRequest), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .answerCoversTheRequest)
         }
         return result
@@ -1519,7 +1499,7 @@ struct TarjanSplitter {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
@@ -2321,7 +2301,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("851d3f4cf8013e6be26ab6c0c303ec65a7fa202ed19eab3d1d89781d94acdb83", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3cbcc07c3ab135ca9e7e781866ac7167d67d701ca576c373d704e6c9dfcb5e3a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

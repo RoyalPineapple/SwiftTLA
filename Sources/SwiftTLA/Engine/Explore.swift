@@ -2115,14 +2115,14 @@ struct Explore {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`streamsWithoutEdges`, name: "streamsWithoutEdges", swiftName: "streamsWithoutEdges", observesSystem: .fields) {
-                Self._readInvariant0($0)
+            .invariant(.`streamsWithoutEdges`, name: "streamsWithoutEdges", swiftName: "streamsWithoutEdges", observesSystem: .fields) { _model, _query in
+                Self._readInvariant0(_model)
             },
-            .invariant(.`endsWithTheExploration`, name: "endsWithTheExploration", swiftName: "endsWithTheExploration", observesSystem: .fields) {
-                Self._readInvariant1($0)
+            .invariant(.`endsWithTheExploration`, name: "endsWithTheExploration", swiftName: "endsWithTheExploration", observesSystem: .fields) { _model, _query in
+                Self._readInvariant1(_model)
             },
-            .invariant(.`reviewsOnlyArrivals`, name: "reviewsOnlyArrivals", swiftName: "reviewsOnlyArrivals", observesSystem: .fields) {
-                Self._readInvariant2($0)
+            .invariant(.`reviewsOnlyArrivals`, name: "reviewsOnlyArrivals", swiftName: "reviewsOnlyArrivals", observesSystem: .fields) { _model, _query in
+                Self._readInvariant2(_model)
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<Explore>] = []
@@ -2671,7 +2671,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("4228075ad79790e5a60a2076d2a3eb842eb14ca108387e229c65b8b036c2dfaf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("c05736ac644087145dc530fb5d00832ede993d88858db6906f0b8fe6d3e37241", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1030,78 +1030,48 @@ package struct NumericFold {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
-    }
-
-    private static func _invariant0(in state: Self, model _model: NumericFold,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`cancelledOperandsKeepTheirSign`
     }
 
     fileprivate static func _readInvariant1(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`accumulationStaysRepresentable`
     }
 
-    private static func _invariant1(in state: Self, model _model: NumericFold,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
-    }
-
-    private static func _invariant2(in state: Self, model _model: NumericFold,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`successAccumulatesEveryRemainingValue`
-    }
-
     fileprivate static func _readInvariant3(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`cancellationConservesExactSum`
-    }
-
-    private static func _invariant3(in state: Self, model _model: NumericFold,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`accumulationMatchesExactPrefix`
     }
 
-    private static func _invariant4(in state: Self, model _model: NumericFold,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
-    private static func _invariant5(in state: Self, model _model: NumericFold,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`resultMatchesMathematicalSum`
-    }
-
     public static var invariantProperties: [Property] {
         [.cancelledOperandsKeepTheirSign, .accumulationStaysRepresentable, .successAccumulatesEveryRemainingValue, .cancellationConservesExactSum, .accumulationMatchesExactPrefix, .resultMatchesMathematicalSum]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cancelledOperandsKeepTheirSign), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cancelledOperandsKeepTheirSign), !self.`cancelledOperandsKeepTheirSign` {
             SwiftTLA._appendNativeOutcome(&result, .cancelledOperandsKeepTheirSign)
         }
-        if SwiftTLA._nativeSetContains(checking, .accumulationStaysRepresentable), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .accumulationStaysRepresentable), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .accumulationStaysRepresentable)
         }
-        if SwiftTLA._nativeSetContains(checking, .successAccumulatesEveryRemainingValue), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .successAccumulatesEveryRemainingValue), !self.`successAccumulatesEveryRemainingValue` {
             SwiftTLA._appendNativeOutcome(&result, .successAccumulatesEveryRemainingValue)
         }
-        if SwiftTLA._nativeSetContains(checking, .cancellationConservesExactSum), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cancellationConservesExactSum), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .cancellationConservesExactSum)
         }
-        if SwiftTLA._nativeSetContains(checking, .accumulationMatchesExactPrefix), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .accumulationMatchesExactPrefix), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .accumulationMatchesExactPrefix)
         }
-        if SwiftTLA._nativeSetContains(checking, .resultMatchesMathematicalSum), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .resultMatchesMathematicalSum), !self.`resultMatchesMathematicalSum` {
             SwiftTLA._appendNativeOutcome(&result, .resultMatchesMathematicalSum)
         }
         return result
@@ -1111,11 +1081,12 @@ package struct NumericFold {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal6(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal6(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1124,8 +1095,8 @@ package struct NumericFold {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal6(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -1623,7 +1594,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("b422c9258e653601f2959205360de8dae56353e0a43c1407cf5235fa5b645f04", _build, [])
+        return ("0d69a2e64c66db535a503973ae5b375a5da7cb4c5821a4106d6f8f37e9b367c8", _build, [])
     }
 
     @_documentation(visibility: internal)

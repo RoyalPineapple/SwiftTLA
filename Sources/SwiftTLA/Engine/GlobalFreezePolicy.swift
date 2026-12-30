@@ -643,11 +643,11 @@ package struct GlobalFreezePolicy {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -655,66 +655,41 @@ package struct GlobalFreezePolicy {
         return _model.`admissibleExactlyWhenFrozenFieldsMatch`
     }
 
-    private static func _invariant0(in state: Self, model _model: GlobalFreezePolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`eachFieldRetainsOneHitLevel`
-    }
-
-    private static func _invariant1(in state: Self, model _model: GlobalFreezePolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`rejectedMoveRecordsNoHits`
     }
 
-    private static func _invariant2(in state: Self, model _model: GlobalFreezePolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`existingHitsNeverChange`
-    }
-
-    private static func _invariant3(in state: Self, model _model: GlobalFreezePolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`admittedMoveRecordsExactlyNewHits`
     }
 
-    private static func _invariant4(in state: Self, model _model: GlobalFreezePolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
     public static var invariantProperties: [Property] {
         [.admissibleExactlyWhenFrozenFieldsMatch, .eachFieldRetainsOneHitLevel, .rejectedMoveRecordsNoHits, .existingHitsNeverChange, .admittedMoveRecordsExactlyNewHits]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .admissibleExactlyWhenFrozenFieldsMatch), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .admissibleExactlyWhenFrozenFieldsMatch), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .admissibleExactlyWhenFrozenFieldsMatch)
         }
-        if SwiftTLA._nativeSetContains(checking, .eachFieldRetainsOneHitLevel), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .eachFieldRetainsOneHitLevel), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .eachFieldRetainsOneHitLevel)
         }
-        if SwiftTLA._nativeSetContains(checking, .rejectedMoveRecordsNoHits), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .rejectedMoveRecordsNoHits), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .rejectedMoveRecordsNoHits)
         }
-        if SwiftTLA._nativeSetContains(checking, .existingHitsNeverChange), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .existingHitsNeverChange), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .existingHitsNeverChange)
         }
-        if SwiftTLA._nativeSetContains(checking, .admittedMoveRecordsExactlyNewHits), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .admittedMoveRecordsExactlyNewHits), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .admittedMoveRecordsExactlyNewHits)
         }
         return result
@@ -724,11 +699,12 @@ package struct GlobalFreezePolicy {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal5(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal5(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -737,8 +713,8 @@ package struct GlobalFreezePolicy {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal5(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal5(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -1153,7 +1129,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a2401e27753959e494e217f19d56ac4d2f7cbf92537989116036f490b106602b", _build, [])
+        return ("f05b835e39538f86ecd24a25b566f6f1485c807b695fe11cb81b6268c499b27a", _build, [])
     }
 
     @_documentation(visibility: internal)

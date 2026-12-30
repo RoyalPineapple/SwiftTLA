@@ -1495,11 +1495,11 @@ package struct ProjectionReview {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1507,222 +1507,132 @@ package struct ProjectionReview {
         return _model.`concreteRefinementEvidenceIsDecisive`
     }
 
-    private static func _invariant0(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`cursorsInRange`
-    }
-
-    private static func _invariant1(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`previousInitialsAreAllowed`
     }
 
-    private static func _invariant2(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`initialsPrecedeTransitionChecks`
-    }
-
-    private static func _invariant3(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`everyPreviousEdgeWasApproved`
     }
 
-    private static func _invariant4(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
     fileprivate static func _readInvariant5(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`everyNonstutterWasProbed`
-    }
-
-    private static func _invariant5(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
     }
 
     fileprivate static func _readInvariant6(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`failedObservationsAreDecisive`
     }
 
-    private static func _invariant6(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
     fileprivate static func _readInvariant7(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`onlyNonstutteringEdgesRequireProbe`
-    }
-
-    private static func _invariant7(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
     }
 
     fileprivate static func _readInvariant8(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`everyPreviousConditionWasApproved`
     }
 
-    private static func _invariant8(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant8(_model)
-    }
-
     fileprivate static func _readInvariant9(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`fairnessFollowsTransitionChecks`
-    }
-
-    private static func _invariant9(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant9(_model)
     }
 
     fileprivate static func _readInvariant10(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`doneHasVerdict`
     }
 
-    private static func _invariant10(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant10(_model)
-    }
-
     fileprivate static func _readInvariant11(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`initialFailureIsFirstRejected`
-    }
-
-    private static func _invariant11(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant11(_model)
     }
 
     fileprivate static func _readInvariant12(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`redirectsNamePhysicalSlots`
     }
 
-    private static func _invariant12(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant12(_model)
-    }
-
     fileprivate static func _readInvariant13(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`satisfiedExhaustsEveryCheck`
-    }
-
-    private static func _invariant13(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant13(_model)
     }
 
     fileprivate static func _readInvariant14(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`scopeLimitKeepsFirstOmission`
     }
 
-    private static func _invariant14(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant14(_model)
-    }
-
     fileprivate static func _readInvariant15(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`scopeVerdictFollowsChecks`
-    }
-
-    private static func _invariant15(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant15(_model)
     }
 
     fileprivate static func _readInvariant16(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`fairnessUnavailableHasPrecedence`
     }
 
-    private static func _invariant16(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant16(_model)
-    }
-
     fileprivate static func _readInvariant17(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`fairBehaviorRequiresAllConditions`
-    }
-
-    private static func _invariant17(in state: Self, model _model: ProjectionReview,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant17(_model)
     }
 
     public static var invariantProperties: [Property] {
         [.concreteRefinementEvidenceIsDecisive, .cursorsInRange, .previousInitialsAreAllowed, .initialsPrecedeTransitionChecks, .everyPreviousEdgeWasApproved, .everyNonstutterWasProbed, .failedObservationsAreDecisive, .onlyNonstutteringEdgesRequireProbe, .everyPreviousConditionWasApproved, .fairnessFollowsTransitionChecks, .doneHasVerdict, .initialFailureIsFirstRejected, .redirectsNamePhysicalSlots, .satisfiedExhaustsEveryCheck, .scopeLimitKeepsFirstOmission, .scopeVerdictFollowsChecks, .fairnessUnavailableHasPrecedence, .fairBehaviorRequiresAllConditions]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .concreteRefinementEvidenceIsDecisive), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .concreteRefinementEvidenceIsDecisive), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .concreteRefinementEvidenceIsDecisive)
         }
-        if SwiftTLA._nativeSetContains(checking, .cursorsInRange), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cursorsInRange), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .previousInitialsAreAllowed), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .previousInitialsAreAllowed), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .previousInitialsAreAllowed)
         }
-        if SwiftTLA._nativeSetContains(checking, .initialsPrecedeTransitionChecks), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .initialsPrecedeTransitionChecks), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .initialsPrecedeTransitionChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyPreviousEdgeWasApproved), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .everyPreviousEdgeWasApproved), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyPreviousEdgeWasApproved)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyNonstutterWasProbed), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .everyNonstutterWasProbed), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyNonstutterWasProbed)
         }
-        if SwiftTLA._nativeSetContains(checking, .failedObservationsAreDecisive), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .failedObservationsAreDecisive), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .failedObservationsAreDecisive)
         }
-        if SwiftTLA._nativeSetContains(checking, .onlyNonstutteringEdgesRequireProbe), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .onlyNonstutteringEdgesRequireProbe), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .onlyNonstutteringEdgesRequireProbe)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyPreviousConditionWasApproved), try !Self._invariant8(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .everyPreviousConditionWasApproved), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyPreviousConditionWasApproved)
         }
-        if SwiftTLA._nativeSetContains(checking, .fairnessFollowsTransitionChecks), try !Self._invariant9(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .fairnessFollowsTransitionChecks), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .fairnessFollowsTransitionChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), try !Self._invariant10(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .doneHasVerdict)
         }
-        if SwiftTLA._nativeSetContains(checking, .initialFailureIsFirstRejected), try !Self._invariant11(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .initialFailureIsFirstRejected), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .initialFailureIsFirstRejected)
         }
-        if SwiftTLA._nativeSetContains(checking, .redirectsNamePhysicalSlots), try !Self._invariant12(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .redirectsNamePhysicalSlots), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .redirectsNamePhysicalSlots)
         }
-        if SwiftTLA._nativeSetContains(checking, .satisfiedExhaustsEveryCheck), try !Self._invariant13(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .satisfiedExhaustsEveryCheck), !Self._readInvariant13(self) {
             SwiftTLA._appendNativeOutcome(&result, .satisfiedExhaustsEveryCheck)
         }
-        if SwiftTLA._nativeSetContains(checking, .scopeLimitKeepsFirstOmission), try !Self._invariant14(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .scopeLimitKeepsFirstOmission), !Self._readInvariant14(self) {
             SwiftTLA._appendNativeOutcome(&result, .scopeLimitKeepsFirstOmission)
         }
-        if SwiftTLA._nativeSetContains(checking, .scopeVerdictFollowsChecks), try !Self._invariant15(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .scopeVerdictFollowsChecks), !Self._readInvariant15(self) {
             SwiftTLA._appendNativeOutcome(&result, .scopeVerdictFollowsChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .fairnessUnavailableHasPrecedence), try !Self._invariant16(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .fairnessUnavailableHasPrecedence), !Self._readInvariant16(self) {
             SwiftTLA._appendNativeOutcome(&result, .fairnessUnavailableHasPrecedence)
         }
-        if SwiftTLA._nativeSetContains(checking, .fairBehaviorRequiresAllConditions), try !Self._invariant17(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .fairBehaviorRequiresAllConditions), !Self._readInvariant17(self) {
             SwiftTLA._appendNativeOutcome(&result, .fairBehaviorRequiresAllConditions)
         }
         return result
@@ -1732,11 +1642,12 @@ package struct ProjectionReview {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal18(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal18(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1745,8 +1656,8 @@ package struct ProjectionReview {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal18(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal18(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2568,7 +2479,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("b3a8ce6f78c201254ae6318402405689bea28b9c1e040e739489d880226a7b6a", _build, [])
+        return ("064d0d6e20b86df51f81c64861fa21a14f06b9b236075978fea2d42bef928a2e", _build, [])
     }
 
     @_documentation(visibility: internal)

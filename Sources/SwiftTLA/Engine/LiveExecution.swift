@@ -1445,41 +1445,41 @@ package struct LiveExecution {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`inputIsOfferedOnce`, name: "inputIsOfferedOnce", swiftName: "inputIsOfferedOnce", observesSystem: .fields) {
-                Self._readInvariant1($0)
+            .invariant(.`inputIsOfferedOnce`, name: "inputIsOfferedOnce", swiftName: "inputIsOfferedOnce", observesSystem: .fields) { _model, _query in
+                Self._readInvariant1(_model)
             },
-            .invariant(.`uniquePositions`, name: "uniquePositions", swiftName: "uniquePositions", observesSystem: .fields) {
-                Self._readInvariant2($0)
+            .invariant(.`uniquePositions`, name: "uniquePositions", swiftName: "uniquePositions", observesSystem: .fields) { _model, _query in
+                Self._readInvariant2(_model)
             },
-            .invariant(.`commitWithinBudget`, name: "commitWithinBudget", swiftName: "commitWithinBudget", observesSystem: .fields) {
-                Self._readInvariant3($0)
+            .invariant(.`commitWithinBudget`, name: "commitWithinBudget", swiftName: "commitWithinBudget", observesSystem: .fields) { _model, _query in
+                Self._readInvariant3(_model)
             },
-            .invariant(.`failureBeforeCommitIsRecoverable`, name: "failureBeforeCommitIsRecoverable", swiftName: "failureBeforeCommitIsRecoverable", observesSystem: .fields) {
-                Self._readInvariant4($0)
+            .invariant(.`failureBeforeCommitIsRecoverable`, name: "failureBeforeCommitIsRecoverable", swiftName: "failureBeforeCommitIsRecoverable", observesSystem: .fields) { _model, _query in
+                Self._readInvariant4(_model)
             },
-            .invariant(.`committedFailureStops`, name: "committedFailureStops", swiftName: "committedFailureStops", observesSystem: .fields) {
-                Self._readInvariant5($0)
+            .invariant(.`committedFailureStops`, name: "committedFailureStops", swiftName: "committedFailureStops", observesSystem: .fields) { _model, _query in
+                Self._readInvariant5(_model)
             },
-            .invariant(.`asynchronousFailureStops`, name: "asynchronousFailureStops", swiftName: "asynchronousFailureStops", observesSystem: .fields) {
-                Self._readInvariant6($0)
+            .invariant(.`asynchronousFailureStops`, name: "asynchronousFailureStops", swiftName: "asynchronousFailureStops", observesSystem: .fields) { _model, _query in
+                Self._readInvariant6(_model)
             },
-            .invariant(.`sessionCanResume`, name: "sessionCanResume", swiftName: "sessionCanResume", observesSystem: .fields) {
-                Self._readInvariant7($0)
+            .invariant(.`sessionCanResume`, name: "sessionCanResume", swiftName: "sessionCanResume", observesSystem: .fields) { _model, _query in
+                Self._readInvariant7(_model)
             },
-            .invariant(.`stoppingIsPermanent`, name: "stoppingIsPermanent", swiftName: "stoppingIsPermanent", observesSystem: .fields) {
-                Self._readInvariant8($0)
+            .invariant(.`stoppingIsPermanent`, name: "stoppingIsPermanent", swiftName: "stoppingIsPermanent", observesSystem: .fields) { _model, _query in
+                Self._readInvariant8(_model)
             },
-            .invariant(.`rejectsStoppedOrOutOfDomainInputs`, name: "rejectsStoppedOrOutOfDomainInputs", swiftName: "rejectsStoppedOrOutOfDomainInputs", observesSystem: .fields) {
-                Self._readInvariant9($0)
+            .invariant(.`rejectsStoppedOrOutOfDomainInputs`, name: "rejectsStoppedOrOutOfDomainInputs", swiftName: "rejectsStoppedOrOutOfDomainInputs", observesSystem: .fields) { _model, _query in
+                Self._readInvariant9(_model)
             },
-            .invariant(.`rejectsClosedOrReentrantSessions`, name: "rejectsClosedOrReentrantSessions", swiftName: "rejectsClosedOrReentrantSessions", observesSystem: .fields) {
-                Self._readInvariant10($0)
+            .invariant(.`rejectsClosedOrReentrantSessions`, name: "rejectsClosedOrReentrantSessions", swiftName: "rejectsClosedOrReentrantSessions", observesSystem: .fields) { _model, _query in
+                Self._readInvariant10(_model)
             },
-            .invariant(.`cancellationPrecedesBudget`, name: "cancellationPrecedesBudget", swiftName: "cancellationPrecedesBudget", observesSystem: .fields) {
-                Self._readInvariant11($0)
+            .invariant(.`cancellationPrecedesBudget`, name: "cancellationPrecedesBudget", swiftName: "cancellationPrecedesBudget", observesSystem: .fields) { _model, _query in
+                Self._readInvariant11(_model)
             },
-            .temporal(.`admittedRunEventuallyEnds`, name: "admittedRunEventuallyEnds", observesSystem: .fields, shape: .leadsTo(.state, .state)) {
-                $0.`admittedRunEventuallyEnds`
+            .temporal(.`admittedRunEventuallyEnds`, name: "admittedRunEventuallyEnds", observesSystem: .fields, shape: .leadsTo(.state, .state)) { _model, _query in
+                _model.`admittedRunEventuallyEnds`
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<LiveExecution>] = [
@@ -1779,7 +1779,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("5c8755b2acc854b91360581cb4cfa2df74de5c368662531e6b6cb2065e0f7cf9", _build, [Scheduler.self])
+        return ("1a7c5df67b85e25bb238385f53a91f8f881ff9e63c8c6670567369aa392b9845", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

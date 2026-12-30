@@ -2706,11 +2706,11 @@ struct TemporalJudge {
 
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`verdictHasEvidence`, name: "verdictHasEvidence", swiftName: "verdictHasEvidence", observesSystem: .fields) {
-                Self._readInvariant0($0)
+            .invariant(.`verdictHasEvidence`, name: "verdictHasEvidence", swiftName: "verdictHasEvidence", observesSystem: .fields) { _model, _query in
+                Self._readInvariant0(_model)
             },
-            .invariant(.`readsAnExistingNode`, name: "readsAnExistingNode", swiftName: "readsAnExistingNode", observesSystem: .fields) {
-                Self._readInvariant1($0)
+            .invariant(.`readsAnExistingNode`, name: "readsAnExistingNode", swiftName: "readsAnExistingNode", observesSystem: .fields) { _model, _query in
+                Self._readInvariant1(_model)
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<TemporalJudge>] = []
@@ -3334,7 +3334,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("4c86990a8df61f35630610e278c0db60adee08d9c6b65b6421e153c817120d46", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("41fd3f85d33f148114d5ee20a9474627affdf6ce6df425d27fb45b449f815d84", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

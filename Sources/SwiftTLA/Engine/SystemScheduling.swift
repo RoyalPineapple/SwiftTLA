@@ -1778,11 +1778,11 @@ struct SystemScheduling {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1790,117 +1790,52 @@ struct SystemScheduling {
         return _model.`orderIsPermutation`
     }
 
-    private static func _invariant0(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`onlyAnEnabledStepIsPicked`
-    }
-
-    private static func _invariant1(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`quietExactlyWhenNothingIsEnabled`
     }
 
-    private static func _invariant2(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`lastToRunEndsTheOrder`
-    }
-
-    private static func _invariant3(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`boundedOvertaking`
     }
 
-    private static func _invariant4(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
     fileprivate static func _readInvariant5(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`overtakingUsesEarlierPositions`
-    }
-
-    private static func _invariant5(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
     }
 
     fileprivate static func _readInvariant6(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`oldestFirstChoosesEarliest`
     }
 
-    private static func _invariant6(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
     fileprivate static func _readInvariant7(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`stoppingIsTheRule`
-    }
-
-    private static func _invariant7(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
     }
 
     fileprivate static func _readInvariant8(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`idleSystemIsQuiet`
     }
 
-    private static func _invariant8(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant8(_model)
-    }
-
     fileprivate static func _readInvariant9(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`queueWithinCapacity`
-    }
-
-    private static func _invariant9(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant9(_model)
     }
 
     fileprivate static func _readInvariant10(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`firstInFirstOut`
     }
 
-    private static func _invariant10(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant10(_model)
-    }
-
     fileprivate static func _readInvariant11(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`removedOnlyByAcceptance`
     }
 
-    private static func _invariant11(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant11(_model)
-    }
-
     fileprivate static func _readInvariant12(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`insideSendsAreAdmitted`
-    }
-
-    private static func _invariant12(in state: Self, model _model: SystemScheduling,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant12(_model)
     }
 
     private static func _assertion13(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2126,45 +2061,45 @@ struct SystemScheduling {
         [.orderIsPermutation, .onlyAnEnabledStepIsPicked, .quietExactlyWhenNothingIsEnabled, .lastToRunEndsTheOrder, .boundedOvertaking, .overtakingUsesEarlierPositions, .oldestFirstChoosesEarliest, .stoppingIsTheRule, .idleSystemIsQuiet, .queueWithinCapacity, .firstInFirstOut, .removedOnlyByAcceptance, .insideSendsAreAdmitted, .__step_assert_routeReturn_0, .__step_assert_routeReturn_1, .__step_assert_routeReturn_2]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .orderIsPermutation), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .orderIsPermutation), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .orderIsPermutation)
         }
-        if SwiftTLA._nativeSetContains(checking, .onlyAnEnabledStepIsPicked), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .onlyAnEnabledStepIsPicked), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .onlyAnEnabledStepIsPicked)
         }
-        if SwiftTLA._nativeSetContains(checking, .quietExactlyWhenNothingIsEnabled), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .quietExactlyWhenNothingIsEnabled), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .quietExactlyWhenNothingIsEnabled)
         }
-        if SwiftTLA._nativeSetContains(checking, .lastToRunEndsTheOrder), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .lastToRunEndsTheOrder), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .lastToRunEndsTheOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .boundedOvertaking), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .boundedOvertaking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .boundedOvertaking)
         }
-        if SwiftTLA._nativeSetContains(checking, .overtakingUsesEarlierPositions), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .overtakingUsesEarlierPositions), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .overtakingUsesEarlierPositions)
         }
-        if SwiftTLA._nativeSetContains(checking, .oldestFirstChoosesEarliest), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .oldestFirstChoosesEarliest), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .oldestFirstChoosesEarliest)
         }
-        if SwiftTLA._nativeSetContains(checking, .stoppingIsTheRule), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .stoppingIsTheRule), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .stoppingIsTheRule)
         }
-        if SwiftTLA._nativeSetContains(checking, .idleSystemIsQuiet), try !Self._invariant8(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .idleSystemIsQuiet), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .idleSystemIsQuiet)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), try !Self._invariant9(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueWithinCapacity)
         }
-        if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), try !Self._invariant10(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .firstInFirstOut)
         }
-        if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptance), try !Self._invariant11(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptance), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .removedOnlyByAcceptance)
         }
-        if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), try !Self._invariant12(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .insideSendsAreAdmitted)
         }
         if SwiftTLA._nativeSetContains(checking, .__step_assert_routeReturn_0), try !Self._assertion13(in: self, configuration: configuration) {
@@ -2183,11 +2118,12 @@ struct SystemScheduling {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal16(in state: Self, nextState: Self, configuration: Configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_78_0_4_0_1_1_s0_110: SwiftTLA.TLAValue.BooleanLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal16(in state: Self, nextState: Self, configuration: Configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_78_0_4_0_1_1_s0_110: SwiftTLA.TLAValue.BooleanLiteralType,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`enabledStepRuns`(step: ___binder_4_1_78_0_4_0_1_0_s0_109, phase: ___binder_4_1_78_0_4_0_1_1_s0_110)
     }
@@ -2204,8 +2140,8 @@ struct SystemScheduling {
                 return _arithmetic2
                             }())))) {
                 for ___binder_4_1_78_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
-                    _temporalMembers16.append(SwiftTLA._TemporalPredicate<Self>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110] state, nextState in
-                            try Self._temporal16(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110: ___binder_4_1_78_0_4_0_1_1_s0_110)
+                    _temporalMembers16.append(SwiftTLA._TemporalPredicate<Self>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110] state, nextState, query in
+                            try Self._temporal16(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110: ___binder_4_1_78_0_4_0_1_1_s0_110, reading: query)
                         })
                 }
             }
@@ -3225,7 +3161,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("547537f0e96a4665d2d0ecdcbeba2f4f9d23a1601f18ef670ede86ec727b9087", _build, [])
+        return ("32179f9dba97a2ada749e94d55a211de5459e775d1b5f97cdf93157b5cb8ab41", _build, [])
     }
 
     @_documentation(visibility: internal)

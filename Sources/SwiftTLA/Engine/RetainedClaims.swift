@@ -1054,11 +1054,11 @@ struct RetainedClaims {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`publishedOnlyAtAQuestionOrVerdict`, name: "publishedOnlyAtAQuestionOrVerdict", swiftName: "publishedOnlyAtAQuestionOrVerdict", observesSystem: .fields) {
-                Self._readInvariant0($0)
+            .invariant(.`publishedOnlyAtAQuestionOrVerdict`, name: "publishedOnlyAtAQuestionOrVerdict", swiftName: "publishedOnlyAtAQuestionOrVerdict", observesSystem: .fields) { _model, _query in
+                Self._readInvariant0(_model)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: .fields, shape: .eventually(.state)) {
-                $0.`answers`
+            .temporal(.`answers`, name: "answers", observesSystem: .fields, shape: .eventually(.state)) { _model, _query in
+                _model.`answers`
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<RetainedClaims>] = []
@@ -1357,7 +1357,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("c1895102bfdfea8ff89555efb309deaa2f1ce7e88140e4390016cd7802b4e73a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("5e0c1943e3642a792ddf6fd0e9adea234208e1abc1f3c17af3b106fa193f0bed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

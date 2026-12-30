@@ -3019,14 +3019,14 @@ struct Checker {
 
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`confirmationMatchesGraph`, name: "confirmationMatchesGraph", swiftName: "confirmationMatchesGraph", observesSystem: .fields) {
-                Self._readInvariant1($0)
+            .invariant(.`confirmationMatchesGraph`, name: "confirmationMatchesGraph", swiftName: "confirmationMatchesGraph", observesSystem: .fields) { _model, _query in
+                Self._readInvariant1(_model)
             },
-            .invariant(.`receiptBoundToAnArrival`, name: "receiptBoundToAnArrival", swiftName: "receiptBoundToAnArrival", observesSystem: .fields) {
-                Self._readInvariant2($0)
+            .invariant(.`receiptBoundToAnArrival`, name: "receiptBoundToAnArrival", swiftName: "receiptBoundToAnArrival", observesSystem: .fields) { _model, _query in
+                Self._readInvariant2(_model)
             },
-            .invariant(.`temporalOrder`, name: "temporalOrder", swiftName: "temporalOrder", observesSystem: .fields) {
-                Self._readInvariant3($0)
+            .invariant(.`temporalOrder`, name: "temporalOrder", swiftName: "temporalOrder", observesSystem: .fields) { _model, _query in
+                Self._readInvariant3(_model)
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<Checker>] = [
@@ -3810,7 +3810,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("8539a97de83b7a7fc87bd20830421c8766adf4c245acd7c5671983e74eb3da97", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("10b1fe5ce846f1e65e35972f3ee1fbbd8cfe8112e263d7dbd806ab18449383b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

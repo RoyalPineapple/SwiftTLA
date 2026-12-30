@@ -1605,11 +1605,11 @@ package struct VisibleSymbols {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1617,70 +1617,40 @@ package struct VisibleSymbols {
         return _model.`cursorsStayInRange`
     }
 
-    private static func _invariant0(in state: Self, model _model: VisibleSymbols,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`internTableHoldsEachPairOnce`
-    }
-
-    private static func _invariant1(in state: Self, model _model: VisibleSymbols,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`eachModuleShowsEachSymbolOnce`
     }
 
-    private static func _invariant2(in state: Self, model _model: VisibleSymbols,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
-    private static func _invariant3(in state: Self, model _model: VisibleSymbols,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`foldedModuleShowsExactly`
-    }
-
     fileprivate static func _readInvariant4(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`clashIsFirstDuplicate`
-    }
-
-    private static func _invariant4(in state: Self, model _model: VisibleSymbols,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
-    private static func _invariant5(in state: Self, model _model: VisibleSymbols,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
     }
 
     public static var invariantProperties: [Property] {
         [.cursorsStayInRange, .internTableHoldsEachPairOnce, .eachModuleShowsEachSymbolOnce, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, .clashIsFirstDuplicate, .finishedRunHasTheSymbolsOrTheFirstClash]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .internTableHoldsEachPairOnce), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .internTableHoldsEachPairOnce), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .internTableHoldsEachPairOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .eachModuleShowsEachSymbolOnce), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .eachModuleShowsEachSymbolOnce), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .eachModuleShowsEachSymbolOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols), !self.`foldedModuleShowsExactly` {
             SwiftTLA._appendNativeOutcome(&result, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols)
         }
-        if SwiftTLA._nativeSetContains(checking, .clashIsFirstDuplicate), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .clashIsFirstDuplicate), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .clashIsFirstDuplicate)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunHasTheSymbolsOrTheFirstClash), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .finishedRunHasTheSymbolsOrTheFirstClash), !self.`finishedRunHasTheSymbolsOrTheFirstClash` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunHasTheSymbolsOrTheFirstClash)
         }
         return result
@@ -1690,11 +1660,12 @@ package struct VisibleSymbols {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal6(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal6(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1703,8 +1674,8 @@ package struct VisibleSymbols {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal6(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2355,7 +2326,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("5a206c5e03d918c7ea2389490aba707fc3dcb19192c19ecb57519c8edf669e96", _build, [])
+        return ("3eeff1b6b5310de73f33d19da1809f399182f957271b4d81a7f83cab219d0c40", _build, [])
     }
 
     @_documentation(visibility: internal)

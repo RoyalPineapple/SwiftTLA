@@ -1741,11 +1741,11 @@ package struct ValueNumbering {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1753,110 +1753,60 @@ package struct ValueNumbering {
         return _model.`cursorsStayInRange`
     }
 
-    private static func _invariant0(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`walkIsAPathOfOpenNodes`
-    }
-
-    private static func _invariant1(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`classesAreTheKeysOfNumberedNodes`
     }
 
-    private static func _invariant2(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
-    private static func _invariant3(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`classesHaveDistinctKeys`
-    }
-
     fileprivate static func _readInvariant4(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`childrenAreNumberedFirst`
-    }
-
-    private static func _invariant4(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
     }
 
     fileprivate static func _readInvariant5(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`costsAreCapped`
     }
 
-    private static func _invariant5(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
-    }
-
-    private static func _invariant6(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunNumbersEveryEligibleNode`
-    }
-
     fileprivate static func _readInvariant7(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`costsAreTheCostsOfTheKeys`
-    }
-
-    private static func _invariant7(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
-    }
-
-    private static func _invariant8(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunCountsEveryUse`
-    }
-
-    private static func _invariant9(in state: Self, model _model: ValueNumbering,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedVisitsExactlyTheRootClosure`
     }
 
     public static var invariantProperties: [Property] {
         [.cursorsStayInRange, .walkIsAPathOfOpenNodes, .classesAreTheKeysOfNumberedNodes, .classesHaveDistinctKeys, .childrenAreNumberedFirst, .costsAreCapped, .finishedRunNumbersEveryEligibleNode, .costsAreTheCostsOfTheKeys, .finishedRunCountsEveryUse, .finishedVisitsExactlyTheRootClosure]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .walkIsAPathOfOpenNodes), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .walkIsAPathOfOpenNodes), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .walkIsAPathOfOpenNodes)
         }
-        if SwiftTLA._nativeSetContains(checking, .classesAreTheKeysOfNumberedNodes), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .classesAreTheKeysOfNumberedNodes), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .classesAreTheKeysOfNumberedNodes)
         }
-        if SwiftTLA._nativeSetContains(checking, .classesHaveDistinctKeys), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .classesHaveDistinctKeys), !self.`classesHaveDistinctKeys` {
             SwiftTLA._appendNativeOutcome(&result, .classesHaveDistinctKeys)
         }
-        if SwiftTLA._nativeSetContains(checking, .childrenAreNumberedFirst), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .childrenAreNumberedFirst), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .childrenAreNumberedFirst)
         }
-        if SwiftTLA._nativeSetContains(checking, .costsAreCapped), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .costsAreCapped), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .costsAreCapped)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunNumbersEveryEligibleNode), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .finishedRunNumbersEveryEligibleNode), !self.`finishedRunNumbersEveryEligibleNode` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunNumbersEveryEligibleNode)
         }
-        if SwiftTLA._nativeSetContains(checking, .costsAreTheCostsOfTheKeys), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .costsAreTheCostsOfTheKeys), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .costsAreTheCostsOfTheKeys)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunCountsEveryUse), try !Self._invariant8(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .finishedRunCountsEveryUse), !self.`finishedRunCountsEveryUse` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunCountsEveryUse)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedVisitsExactlyTheRootClosure), try !Self._invariant9(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .finishedVisitsExactlyTheRootClosure), !self.`finishedVisitsExactlyTheRootClosure` {
             SwiftTLA._appendNativeOutcome(&result, .finishedVisitsExactlyTheRootClosure)
         }
         return result
@@ -1866,11 +1816,12 @@ package struct ValueNumbering {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal10(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal10(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1879,8 +1830,8 @@ package struct ValueNumbering {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal10(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal10(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2628,7 +2579,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("3911da70e616b033f5aa29d692d2c630ea712039d411e7b971f55480bf9939fe", _build, [])
+        return ("3d4407846b089f15a5c50cc904909ce18f367dedc50bfa5a8c5fce5769f06e82", _build, [])
     }
 
     @_documentation(visibility: internal)

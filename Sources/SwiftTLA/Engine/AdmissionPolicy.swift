@@ -1198,11 +1198,11 @@ package struct AdmissionPolicy {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1210,102 +1210,62 @@ package struct AdmissionPolicy {
         return _model.`initialOrderAndChecksAreComplete`
     }
 
-    private static func _invariant0(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`actionBoundaryPrecedesOtherChecks`
-    }
-
-    private static func _invariant1(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`knownViewCollisionOnlyProbes`
     }
 
-    private static func _invariant2(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`claimsKeepTheirOrderAndBoundaryProbe`
-    }
-
-    private static func _invariant3(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`violationPrecedesReachability`
     }
 
-    private static func _invariant4(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
     fileprivate static func _readInvariant5(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`rawSampleFailurePrecedesAdmission`
-    }
-
-    private static func _invariant5(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
     }
 
     fileprivate static func _readInvariant6(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`fingerprintRequiresCompatibleIdentity`
     }
 
-    private static func _invariant6(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
     fileprivate static func _readInvariant7(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`probesAndAdmissionsAreIndependent`
-    }
-
-    private static func _invariant7(in state: Self, model _model: AdmissionPolicy,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
     }
 
     public static var invariantProperties: [Property] {
         [.initialOrderAndChecksAreComplete, .actionBoundaryPrecedesOtherChecks, .knownViewCollisionOnlyProbes, .claimsKeepTheirOrderAndBoundaryProbe, .violationPrecedesReachability, .rawSampleFailurePrecedesAdmission, .fingerprintRequiresCompatibleIdentity, .probesAndAdmissionsAreIndependent]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .initialOrderAndChecksAreComplete), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .initialOrderAndChecksAreComplete), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .initialOrderAndChecksAreComplete)
         }
-        if SwiftTLA._nativeSetContains(checking, .actionBoundaryPrecedesOtherChecks), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .actionBoundaryPrecedesOtherChecks), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .actionBoundaryPrecedesOtherChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .knownViewCollisionOnlyProbes), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .knownViewCollisionOnlyProbes), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .knownViewCollisionOnlyProbes)
         }
-        if SwiftTLA._nativeSetContains(checking, .claimsKeepTheirOrderAndBoundaryProbe), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .claimsKeepTheirOrderAndBoundaryProbe), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .claimsKeepTheirOrderAndBoundaryProbe)
         }
-        if SwiftTLA._nativeSetContains(checking, .violationPrecedesReachability), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .violationPrecedesReachability), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .violationPrecedesReachability)
         }
-        if SwiftTLA._nativeSetContains(checking, .rawSampleFailurePrecedesAdmission), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .rawSampleFailurePrecedesAdmission), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .rawSampleFailurePrecedesAdmission)
         }
-        if SwiftTLA._nativeSetContains(checking, .fingerprintRequiresCompatibleIdentity), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .fingerprintRequiresCompatibleIdentity), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .fingerprintRequiresCompatibleIdentity)
         }
-        if SwiftTLA._nativeSetContains(checking, .probesAndAdmissionsAreIndependent), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .probesAndAdmissionsAreIndependent), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .probesAndAdmissionsAreIndependent)
         }
         return result
@@ -1315,11 +1275,12 @@ package struct AdmissionPolicy {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1328,8 +1289,8 @@ package struct AdmissionPolicy {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal8(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal8(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -1973,7 +1934,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("43029f90b79f26c1e4d4495634db843813287287db566d200a09205880e36e24", _build, [])
+        return ("cc23fd5130556d78b8acf6dfe17d97c95924c0d11025eaa49142a7e6e46f4f27", _build, [])
     }
 
     @_documentation(visibility: internal)

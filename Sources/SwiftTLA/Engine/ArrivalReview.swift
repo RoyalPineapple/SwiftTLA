@@ -1502,17 +1502,17 @@ struct ArrivalReview {
 
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`admitsOnlyNewIncludedStates`, name: "admitsOnlyNewIncludedStates", swiftName: "admitsOnlyNewIncludedStates", observesSystem: .fields) {
-                Self._readInvariant0($0)
+            .invariant(.`admitsOnlyNewIncludedStates`, name: "admitsOnlyNewIncludedStates", swiftName: "admitsOnlyNewIncludedStates", observesSystem: .fields) { _model, _query in
+                Self._readInvariant0(_model)
             },
-            .invariant(.`retainsOnlyKnownStates`, name: "retainsOnlyKnownStates", swiftName: "retainsOnlyKnownStates", observesSystem: .fields) {
-                Self._readInvariant1($0)
+            .invariant(.`retainsOnlyKnownStates`, name: "retainsOnlyKnownStates", swiftName: "retainsOnlyKnownStates", observesSystem: .fields) { _model, _query in
+                Self._readInvariant1(_model)
             },
-            .invariant(.`reviewsOnlyInClaims`, name: "reviewsOnlyInClaims", swiftName: "reviewsOnlyInClaims", observesSystem: .fields) {
-                Self._readInvariant2($0)
+            .invariant(.`reviewsOnlyInClaims`, name: "reviewsOnlyInClaims", swiftName: "reviewsOnlyInClaims", observesSystem: .fields) { _model, _query in
+                Self._readInvariant2(_model)
             },
-            .invariant(.`probesOnlyRedirects`, name: "probesOnlyRedirects", swiftName: "probesOnlyRedirects", observesSystem: .fields) {
-                Self._readInvariant3($0)
+            .invariant(.`probesOnlyRedirects`, name: "probesOnlyRedirects", swiftName: "probesOnlyRedirects", observesSystem: .fields) { _model, _query in
+                Self._readInvariant3(_model)
             }
         ]
         public static let _assumptions: [SwiftTLA.SystemAssumption<ArrivalReview>] = []
@@ -1887,7 +1887,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("e45ecd06cde9dd8c0a5195f365475f97bdf6ba14025fbf92ad2046b120b3c230", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("e75812dc63e67279640f485408eaf5acb0c8a03be58642f5a923af6ccbe6b911", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

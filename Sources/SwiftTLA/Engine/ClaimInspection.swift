@@ -870,11 +870,11 @@ struct ClaimInspection {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -882,42 +882,27 @@ struct ClaimInspection {
         return _model.`probeWasRequested`
     }
 
-    private static func _invariant0(in state: Self, model _model: ClaimInspection,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`requiredProbeRan`
-    }
-
-    private static func _invariant1(in state: Self, model _model: ClaimInspection,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`noEarlyFailure`
     }
 
-    private static func _invariant2(in state: Self, model _model: ClaimInspection,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     public static var invariantProperties: [Property] {
         [.probeWasRequested, .requiredProbeRan, .noEarlyFailure]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .probeWasRequested), try !Self._invariant0(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .probeWasRequested), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .probeWasRequested)
         }
-        if SwiftTLA._nativeSetContains(checking, .requiredProbeRan), try !Self._invariant1(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .requiredProbeRan), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .requiredProbeRan)
         }
-        if SwiftTLA._nativeSetContains(checking, .noEarlyFailure), try !Self._invariant2(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .noEarlyFailure), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .noEarlyFailure)
         }
         return result
@@ -927,7 +912,7 @@ struct ClaimInspection {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
@@ -1579,7 +1564,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("79ace778e8e3a58c633dd647b3523006af138f3e260e756351b34a34a58d0e6b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7326c752a184bbba6aa4a07947af8a9759905730e8ccd87f74990f6f5946c7f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -770,11 +770,11 @@ package struct PublicActionVerdict {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -782,42 +782,27 @@ package struct PublicActionVerdict {
         return _model.`evaluatedInteractionHasAVerdict`
     }
 
-    private static func _invariant0(in state: Self, model _model: PublicActionVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`invalidStartIsSeparate`
-    }
-
-    private static func _invariant1(in state: Self, model _model: PublicActionVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`passedRequiresCorrectResultAndRollback`
     }
 
-    private static func _invariant2(in state: Self, model _model: PublicActionVerdict,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     public static var invariantProperties: [Property] {
         [.evaluatedInteractionHasAVerdict, .invalidStartIsSeparate, .passedRequiresCorrectResultAndRollback]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .evaluatedInteractionHasAVerdict), try !Self._invariant0(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .evaluatedInteractionHasAVerdict), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .evaluatedInteractionHasAVerdict)
         }
-        if SwiftTLA._nativeSetContains(checking, .invalidStartIsSeparate), try !Self._invariant1(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .invalidStartIsSeparate), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .invalidStartIsSeparate)
         }
-        if SwiftTLA._nativeSetContains(checking, .passedRequiresCorrectResultAndRollback), try !Self._invariant2(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .passedRequiresCorrectResultAndRollback), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .passedRequiresCorrectResultAndRollback)
         }
         return result
@@ -827,11 +812,12 @@ package struct PublicActionVerdict {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal3(in state: Self, nextState: Self) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal3(in state: Self, nextState: Self,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -840,8 +826,8 @@ package struct PublicActionVerdict {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { state, nextState in
-                try Self._temporal3(in: state, nextState: nextState)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { state, nextState, query in
+                try Self._temporal3(in: state, nextState: nextState, reading: query)
             }
         }
         return result
@@ -1357,7 +1343,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("73339331918588e88480c16b39789c8e651e26c340905a5cb28f4cf95572ea89", _build, [])
+        return ("67275e595824afc98e89498082f5233ab801a5908b7d957c8a9830ce2bd28f57", _build, [])
     }
 
     @_documentation(visibility: internal)

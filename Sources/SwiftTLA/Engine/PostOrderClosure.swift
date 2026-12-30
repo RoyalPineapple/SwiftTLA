@@ -1447,11 +1447,11 @@ package struct PostOrderClosure {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1459,94 +1459,54 @@ package struct PostOrderClosure {
         return _model.`cursorsStayInRange`
     }
 
-    private static func _invariant0(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`stackIsAPathFromTheRoot`
-    }
-
-    private static func _invariant1(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`everyEnteredNodeIsARootOrFoundByAnEdge`
     }
 
-    private static func _invariant2(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`edgesHoldEachReadEdgeOnce`
-    }
-
-    private static func _invariant3(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`finishedEdgesLeadToEarlierNodes`
     }
 
-    private static func _invariant4(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
-    private static func _invariant5(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunHasAnOrderOrACycle`
-    }
-
     fileprivate static func _readInvariant6(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`edgesFromEachNodeAreReadInOrder`
-    }
-
-    private static func _invariant6(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
-    private static func _invariant7(in state: Self, model _model: PostOrderClosure,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`cycleIsClosingEdgeAndStackSuffix`
     }
 
     public static var invariantProperties: [Property] {
         [.cursorsStayInRange, .stackIsAPathFromTheRoot, .everyEnteredNodeIsARootOrFoundByAnEdge, .edgesHoldEachReadEdgeOnce, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, .finishedRunHasAnOrderOrACycle, .edgesFromEachNodeAreReadInOrder, .cycleIsClosingEdgeAndStackSuffix]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .stackIsAPathFromTheRoot), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .stackIsAPathFromTheRoot), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .stackIsAPathFromTheRoot)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyEnteredNodeIsARootOrFoundByAnEdge), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .everyEnteredNodeIsARootOrFoundByAnEdge), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyEnteredNodeIsARootOrFoundByAnEdge)
         }
-        if SwiftTLA._nativeSetContains(checking, .edgesHoldEachReadEdgeOnce), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .edgesHoldEachReadEdgeOnce), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .edgesHoldEachReadEdgeOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunHasAnOrderOrACycle), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .finishedRunHasAnOrderOrACycle), !self.`finishedRunHasAnOrderOrACycle` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunHasAnOrderOrACycle)
         }
-        if SwiftTLA._nativeSetContains(checking, .edgesFromEachNodeAreReadInOrder), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .edgesFromEachNodeAreReadInOrder), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .edgesFromEachNodeAreReadInOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .cycleIsClosingEdgeAndStackSuffix), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cycleIsClosingEdgeAndStackSuffix), !self.`cycleIsClosingEdgeAndStackSuffix` {
             SwiftTLA._appendNativeOutcome(&result, .cycleIsClosingEdgeAndStackSuffix)
         }
         return result
@@ -1556,11 +1516,12 @@ package struct PostOrderClosure {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1569,8 +1530,8 @@ package struct PostOrderClosure {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal8(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal8(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2165,7 +2126,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("baf0bd1003bfcdc934504d67f1828da9a09079376d84a8c0ab842c690c10dc72", _build, [])
+        return ("3b5579b6a068e82be23ea1d9cb397f37cbbd3be54cdd25c74305550349e755ce", _build, [])
     }
 
     @_documentation(visibility: internal)

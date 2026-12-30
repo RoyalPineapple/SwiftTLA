@@ -1811,21 +1811,16 @@ struct PathSearch {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
     fileprivate static func _readInvariant0(_ _model: PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`pathFollowsMoves`
-    }
-
-    private static func _invariant0(in state: Self, model _model: PathSearch,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
     }
 
     private static func _assertion1(in state: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2055,9 +2050,9 @@ struct PathSearch {
         [.pathFollowsMoves, .__step_assert_prefix_0, .__step_assert_prefix_1, .__step_assert_prefix_2, .__step_assert_prefix_3, .__step_assert_prefix_4]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .pathFollowsMoves), try !Self._invariant0(in: self, model: self, atLevel: level) {
+        if SwiftTLA._nativeSetContains(checking, .pathFollowsMoves), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .pathFollowsMoves)
         }
         if SwiftTLA._nativeSetContains(checking, .__step_assert_prefix_0), try !Self._assertion1(in: self) {
@@ -2082,7 +2077,7 @@ struct PathSearch {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
@@ -3085,7 +3080,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("3eaa26fb0a6c79efe674bad7d38451beb7f9d0dbe20dfc509f84611b9d4f1fc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c8688b604b5938c99d66ce1a862f98c1afc490581537bda1df15a9cef71ad34a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

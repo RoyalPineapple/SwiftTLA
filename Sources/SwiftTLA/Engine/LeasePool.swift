@@ -883,11 +883,11 @@ public struct LeasePool {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -895,18 +895,13 @@ public struct LeasePool {
         return _model.`accounted`
     }
 
-    private static func _invariant0(in state: Self, model _model: LeasePool,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     public static var invariantProperties: [Property] {
         [.accounted]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .accounted), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .accounted), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .accounted)
         }
         return result
@@ -916,7 +911,7 @@ public struct LeasePool {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
@@ -1496,7 +1491,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("d4d21da002b9610118d076cab0b0bc4193704a749f595c454ad418efc2a96a9d", _build, [])
+        return ("67982a9bd8bb20dc3444708bd6812abae75922b00db6b24a3bfd73410e17128a", _build, [])
     }
 
     @_documentation(visibility: internal)

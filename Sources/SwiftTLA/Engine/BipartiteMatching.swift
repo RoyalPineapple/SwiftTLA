@@ -1451,11 +1451,11 @@ struct BipartiteMatching {
         false
     }
 
-    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1463,82 +1463,47 @@ struct BipartiteMatching {
         return _model.`cursorsStayInRange`
     }
 
-    private static func _invariant0(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
-    }
-
     fileprivate static func _readInvariant1(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`matchingIsAPartialInjectionOfCandidates`
-    }
-
-    private static func _invariant1(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
     }
 
     fileprivate static func _readInvariant2(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`leftVerticesBeforeTheRootAreMatched`
     }
 
-    private static func _invariant2(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
-    }
-
     fileprivate static func _readInvariant3(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`searchFollowsAlternatingPaths`
-    }
-
-    private static func _invariant3(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
     }
 
     fileprivate static func _readInvariant4(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
         return _model.`augmentationWalksBackToTheRoot`
     }
 
-    private static func _invariant4(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant4(_model)
-    }
-
-    private static func _invariant5(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`failureIsAHallViolation`
-    }
-
-    private static func _invariant6(in state: Self, model _model: BipartiteMatching,
-        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunMatchesEveryLeftVertex`
-    }
-
     public static var invariantProperties: [Property] {
         [.cursorsStayInRange, .matchingIsAPartialInjectionOfCandidates, .leftVerticesBeforeTheRootAreMatched, .searchFollowsAlternatingPaths, .augmentationWalksBackToTheRoot, .failureIsAHallViolation, .finishedRunMatchesEveryLeftVertex]
     }
 
-    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .matchingIsAPartialInjectionOfCandidates)
         }
-        if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .leftVerticesBeforeTheRootAreMatched)
         }
-        if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .searchFollowsAlternatingPaths)
         }
-        if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .augmentationWalksBackToTheRoot)
         }
-        if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), !self.`failureIsAHallViolation` {
             SwiftTLA._appendNativeOutcome(&result, .failureIsAHallViolation)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+        if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), !self.`finishedRunMatchesEveryLeftVertex` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunMatchesEveryLeftVertex)
         }
         return result
@@ -1548,11 +1513,12 @@ struct BipartiteMatching {
         []
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         return []
     }
 
-    private static func _temporal7(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+    private static func _temporal7(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
         return _model.`terminates`
     }
@@ -1561,8 +1527,8 @@ struct BipartiteMatching {
     public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
         var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                try Self._temporal7(in: state, nextState: nextState, configuration: configuration)
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                try Self._temporal7(in: state, nextState: nextState, configuration: configuration, reading: query)
             }
         }
         return result
@@ -2175,7 +2141,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("7fd7c2d60a4374bf0c55cd8450e1cea2d4cfd091f1020187d6d308acb5257838", _build, [])
+        return ("5084fd5fbd71161346ca55324550422309fa7919f50931f38c99c6863211ff2c", _build, [])
     }
 
     @_documentation(visibility: internal)
