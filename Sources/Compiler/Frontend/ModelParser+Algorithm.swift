@@ -885,9 +885,14 @@ extension ParserSession {
         if let access = expression.as(MemberAccessExprSyntax.self),
            let base = access.base,
            let type = typedFacadeValueType(base, scope: scope),
-           let target = algorithmTarget(base, scope: scope) {
-            let name = access.declName.baseName.sourceIdentifierName
-            if let field = type.recordFields?.first(where: { $0.name == name }) { return .field(target, field.name) }
+           let target = algorithmTarget(base, scope: scope), let fields = type.recordFields {
+            let member = access.declName.baseName
+            let name = member.sourceIdentifierName
+            guard let field = fields.first(where: { $0.name == name }) else {
+                rejectActionStatement(member, "Value of type '\(type.swiftType)' has no member '\(name)'.")
+                return nil
+            }
+            return .field(target, field.name)
         }
         return nil
     }
