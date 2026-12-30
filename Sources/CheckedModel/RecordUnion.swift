@@ -63,11 +63,12 @@ extension Model {
             helper.parameters.forEach { visit($0.type) }
             expressions(helper.value)
         }
-        for parameter in actions.flatMap(\.parameters) + temporals.flatMap(\.parameters) {
+        let operations = actions + memberOffers
+        for parameter in operations.flatMap(\.parameters) + temporals.flatMap(\.parameters) {
             visit(parameter.type)
             if case .members(let members) = parameter.domain { expressions(members) }
         }
-        for statement in actions.flatMap(\.body) + takes.flatMap(\.body) { statement.expressions.forEach(expressions) }
+        for statement in operations.flatMap(\.body) + takes.flatMap(\.body) { statement.expressions.forEach(expressions) }
         for symmetry in symmetries { symmetry.domains.forEach(expressions) }
         for claim in claims { expressions(claim.condition) }
         for temporal in temporals { temporal.shape.conditions.forEach(expressions) }

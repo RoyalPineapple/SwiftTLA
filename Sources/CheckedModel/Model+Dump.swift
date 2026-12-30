@@ -22,7 +22,7 @@ extension Model {
             let value = text(helper.value, helper.parameters.map(\.name))
             lines.append("helper \(helper.name.swift)(\(parameters)): \(helper.value.type) = \(value)")
         }
-        for action in actions {
+        func append(_ action: Action, kind: String) {
             let parameters = action.parameters.enumerated().map { index, parameter in
                 switch parameter.domain {
                 case .wholeType: "\(parameter.name.swift): \(parameter.type)"
@@ -32,10 +32,12 @@ extension Model {
                 }
             }
             let fairness = action.fairness == .none ? "" : " fair(\(action.fairness.rawValue))"
-            lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
+            lines.append("\(kind) \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
             if let result = action.result { lines.append("  return " + text(result, action.parameters.map(\.name))) }
         }
+        for offer in memberOffers { append(offer, kind: "memberOffer") }
+        for action in actions { append(action, kind: "action") }
         for process in processes {
             let family = [process.copy, process.family].compactMap { $0 }.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
             let steps = process.steps.map { actions[$0].name.swift }.joined(separator: ", ")
@@ -158,6 +160,8 @@ extension Model {
         case .local(let id): locals[id.index].name.swift
         case .enabled(let id, let arguments):
             "isEnabled(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
+        case .memberEnabled(let id, let arguments):
+            "memberEnabled(\(memberOffers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
         case .call(let id, let arguments):
             "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
         case .apply(let op, let operands):

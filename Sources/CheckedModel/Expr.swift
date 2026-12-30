@@ -57,6 +57,8 @@ public struct Expr: Hashable, Sendable, Codable {
         case call(HelperID, [Expr])
         /// Whether a selected action can take a step from the current state.
         case enabled(ActionID, [Expr])
+        /// A local member operation need not be an action of its holder.
+        case memberEnabled(MemberOfferID, [Expr])
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
@@ -198,6 +200,10 @@ public struct Expr: Hashable, Sendable, Codable {
         Expr(.enabled(id, arguments), .bool, span)
     }
 
+    package static func memberEnabled(_ id: MemberOfferID, _ arguments: [Expr], at span: SourceSpan) -> Expr {
+        Expr(.memberEnabled(id, arguments), .bool, span)
+    }
+
     /// A call. `result` is the helper's declared type; the model checks the arguments against
     /// the helper when it is assembled.
     package static func call(_ id: HelperID, _ arguments: [Expr], result: ModelType, at span: SourceSpan) -> Expr {
@@ -271,7 +277,14 @@ extension Expr {
         case .record(let parts): kind = .record(parts.map(m))
         case .recordField(let base, let index): kind = .recordField(m(base), index)
         case .recordWith(let base, let index, let value): kind = .recordWith(m(base), index, m(value))
-        case .enabled(let id, let arguments): kind = .enabled(id, arguments.map(m))
+        case .enabled(let id, let arguments):
+            if let enabled = move.enabled {
+                kind = .memberEnabled(enabled(id), arguments.map(m))
+            } else {
+                kind = .enabled(id, arguments.map(m))
+            }
+        case .memberEnabled(let id, let arguments):
+            kind = .memberEnabled(move.memberEnabled?(id) ?? id, arguments.map(m))
         case .call(let id, let arguments): kind = .call(move.helper(id), arguments.map(m))
         case .apply(let op, let operands): kind = .apply(op, operands.map(m))
         case .conditional(let test, let yes, let no): kind = .conditional(m(test), m(yes), m(no))

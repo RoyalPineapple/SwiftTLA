@@ -8,7 +8,8 @@ extension Model {
             if let domain = setting.domain {
                 try check(domain, parameters: [])
                 try require(domain.type == .set(setting.type), "Wrong domain for \(setting.name.swift)")
-                try require(domain.readFields.isEmpty && domain.calledHelpers.isEmpty && domain.queriedActions.isEmpty,
+                try require(domain.readFields.isEmpty && domain.calledHelpers.isEmpty
+                    && domain.queriedActions.isEmpty && domain.queriedMembers.isEmpty,
                     "The domain of \(setting.name.swift) depends on a state or helper")
             }
             if let value = setting.value {
@@ -79,8 +80,7 @@ extension Model {
         let queries = Self.helperQueries(helpers)
         try require(initialOrder(reads: helperReads, queries: queries) != nil,
             "A starting value can read earlier values, but cannot form a cycle or ask whether an action is enabled")
-        try require(Self.actionOrder(actions, queries: queries) != nil, "a cycle in enabledness queries")
-        for action in actions {
+        for action in actions + memberOffers {
             if let projection = action.fairnessProjection {
                 try require(action.fairness != .none, "A projection needs a fairness promise")
                 try check(projection, parameters: [])
@@ -106,6 +106,7 @@ extension Model {
             try check(action.body, parameters: action.parameters.map(\.type))
             if let result = action.result { try check(result, parameters: action.parameters.map(\.type)) }
         }
+        try require(acyclicQueries(queries), "a cycle in enabledness queries")
         func stored(_ field: FieldID, at path: [Int], copy: Parameter? = nil) throws(Expr.Malformed) -> ModelType {
             try require(fields.indices.contains(field.index), "no field \(field.index)")
             var type = fields[field.index].type
@@ -332,9 +333,16 @@ extension Model {
             try require(bound?.contains(id.index) ?? true, "local \(id.index) is read outside its scope")
         case .enabled(let id, let arguments):
             for argument in arguments { try check(argument, parameters: parameters, bound: bound) }
+            try require(expression.type == .bool, "enabledness must be Boolean")
             try require(actions.indices.contains(id.index), "no action \(id.index)")
             let action = actions[id.index]
             try require(action.parameters.map(\.type) == arguments.map(\.type), "\(action.name.swift) does not take these arguments")
+        case .memberEnabled(let id, let arguments):
+            for argument in arguments { try check(argument, parameters: parameters, bound: bound) }
+            try require(expression.type == .bool, "member enabledness must be Boolean")
+            try require(memberOffers.indices.contains(id.index), "no member offer \(id.index)")
+            let offer = memberOffers[id.index]
+            try require(offer.parameters.map(\.type) == arguments.map(\.type), "\(offer.name.swift) does not take these arguments")
         case .call(let id, let arguments):
             for argument in arguments { try check(argument, parameters: parameters, bound: bound) }
             try require(helpers.indices.contains(id.index), "no helper \(id.index)")
@@ -371,7 +379,7 @@ extension Expr {
         switch kind {
         case .bool, .int, .string, .keyValue, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
-             .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .record(let parts): parts
+             .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .memberEnabled(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
         case .binding(_, let value, let body): [value, body]
@@ -393,7 +401,7 @@ extension Expr {
     /// value means the same in any model that copies it.
     package var standsAlone: Bool {
         switch kind {
-        case .field, .constant, .setting, .parameter, .call, .enabled: false
+        case .field, .constant, .setting, .parameter, .call, .enabled, .memberEnabled: false
         default: children.allSatisfy(\.standsAlone)
         }
     }

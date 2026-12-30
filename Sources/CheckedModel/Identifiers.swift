@@ -16,6 +16,7 @@ public enum ParameterKind {}
 public enum LocalKind {}
 public enum HelperKind {}
 public enum ActionKind {}
+public enum MemberOfferKind {}
 public enum SettingKind {}
 
 /// A stored `var` of the model: one TLA+ variable.
@@ -33,6 +34,8 @@ public typealias SettingID = ID<SettingKind>
 public typealias HelperID = ID<HelperKind>
 /// The action selected by an enabledness query.
 public typealias ActionID = ID<ActionKind>
+/// An operation queried within a member, independent of the holder’s action list.
+public typealias MemberOfferID = ID<MemberOfferKind>
 
 /// What something is called: the Swift name, and the TLA+ name if the author gave one with
 /// `@TLAName`. Choosing the exported identifier is the writer's job.

@@ -12,7 +12,7 @@ extension Model {
 
     package enum ClaimInput: Hashable, Sendable {
         case field(MemberPath), keys(MemberPath), next(MemberPath), nextKeys(MemberPath), setting(SettingID)
-        case constant(ConstantID), helper(HelperID), enabled(ActionID)
+        case constant(ConstantID), helper(HelperID), enabled(ActionID), memberEnabled(MemberOfferID)
     }
 
     /// Keep a shortest path to an input for diagnostics. Source locations never
@@ -27,6 +27,7 @@ extension Model {
         package var nextFields: Set<FieldID> = []
         package var settings: Set<SettingID> = []
         package var enabled: Set<ActionID> = []
+        package var memberEnabled: Set<MemberOfferID> = []
         package var members: Set<MemberPath> = []
         package var keySets: Set<MemberPath> = []
         package var positions: Set<MemberPath> = []
@@ -62,6 +63,7 @@ extension Model {
                     classify(path, storage: stored[path.field.index].storage, rest: path.path[...], keysOnly: keysOnly)
                 case .setting(let id): settings.insert(id)
                 case .enabled(let id): enabled.insert(id)
+                case .memberEnabled(let id): memberEnabled.insert(id)
                 case .constant, .helper: break
                 }
             }
@@ -102,7 +104,7 @@ extension Model {
             let requirements = ClaimRequirements(
                 needsConfiguration: !settings.isEmpty,
                 needsSnapshot: !inputs.positions.isEmpty || !inputs.carried.isEmpty,
-                needsMachine: !inputs.enabled.isEmpty || !inputs.effects.isEmpty || !inputs.scheduler.isEmpty
+                needsMachine: !inputs.enabled.isEmpty || !inputs.memberEnabled.isEmpty || !inputs.effects.isEmpty || !inputs.scheduler.isEmpty
                     || !inputs.nextFields.isEmpty || claim.origin == .scheduler,
                 needsMembers: needsMembers)
             return ClaimDependencies(owner: name, index: index, name: claim.name, role: claim.role, span: claim.span,
@@ -149,9 +151,11 @@ extension Model {
             nodes = model.helpers.indices.map { ClaimInput.helper(HelperID($0)) }
                 + model.constants.indices.map { ClaimInput.constant(ConstantID($0)) }
                 + model.actions.indices.map { ClaimInput.enabled(ActionID($0)) }
+                + model.memberOffers.indices.map { ClaimInput.memberEnabled(MemberOfferID($0)) }
             direct = model.helpers.map { Self.reads([$0.value]) }
                 + model.constants.map { Self.reads([$0.value]) }
                 + model.actions.map { Self.reads($0.inputs) }
+                + model.memberOffers.map { Self.reads($0.inputs) }
                 + model.claims.map { Self.reads([$0.condition], next: $0.role.readsMove) }
         }
 
@@ -198,6 +202,7 @@ extension Model {
                 case .constant(let id): record(.constant(id))
                 case .call(let id, _): record(.helper(id))
                 case .enabled(let id, _): record(.enabled(id))
+                case .memberEnabled(let id, _): record(.memberEnabled(id))
                 case .recordField(let base, let index):
                     return visit(base, path: [index] + path, keysOnly: keysOnly)
                 case .apply(let op, let parts) where op == .dictKeys || op == .dictCount || op == .dictIsEmpty:

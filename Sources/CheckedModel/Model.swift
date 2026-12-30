@@ -56,6 +56,8 @@ public struct Model: Hashable, Sendable, Codable {
     public let locals: [Local]
     public let helpers: [Helper]
     public let actions: [Action]
+    /// Local enabledness relations only. They are never scheduled by the holder.
+    package let memberOffers: [Action]
     public let nextFairness: Fairness
     public let fairnessGroups: [FairnessGroup]
 
@@ -337,7 +339,8 @@ public struct Model: Hashable, Sendable, Codable {
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
         processes: [Process] = [], refinements: [Refinement] = [], symmetries: [Symmetry] = [],
-        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = [], keyParameters: [String] = []
+        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = [], keyParameters: [String] = [],
+        memberOffers: [Action] = []
     ) throws(Expr.Malformed) {
         self.nextFairness = nextFairness
         self.fairnessGroups = fairnessGroups
@@ -356,6 +359,7 @@ public struct Model: Hashable, Sendable, Codable {
         self.fields = fields
         self.locals = locals
         self.actions = actions
+        self.memberOffers = memberOffers
         self.claims = claims
         try checkAgreement()
     }
@@ -376,6 +380,7 @@ extension Model {
             refinements: data.decode([Refinement].self, forKey: .refinements), symmetries: data.decode([Symmetry].self, forKey: .symmetries),
             nextFairness: data.decode(Fairness.self, forKey: .nextFairness),
             fairnessGroups: data.decode([FairnessGroup].self, forKey: .fairnessGroups),
-            pools: data.decode([Pool].self, forKey: .pools), keyParameters: data.decode([String].self, forKey: .keyParameters))
+            pools: data.decode([Pool].self, forKey: .pools), keyParameters: data.decode([String].self, forKey: .keyParameters),
+            memberOffers: data.decodeIfPresent([Action].self, forKey: .memberOffers) ?? [])
     }
 }

@@ -13,14 +13,19 @@ package struct Move {
     package var parameter: (ParameterID, SourceSpan) -> Expr
     package var local: (LocalID) -> LocalID
     package var helper: (HelperID) -> HelperID
+    package var enabled: ((ActionID) -> MemberOfferID)?
+    package var memberEnabled: ((MemberOfferID) -> MemberOfferID)?
     /// What a reading of a local is, when it is a value rather than another local: the id a claim per id is about.
     package var localValue: ((LocalID, SourceSpan) -> Expr?)?
 
     package init(
         field: @escaping (FieldID, SourceSpan) -> Expr, constant: @escaping (ConstantID, SourceSpan) -> Expr,
         setting: @escaping (SettingID, SourceSpan) -> Expr, parameter: @escaping (ParameterID, SourceSpan) -> Expr, local: @escaping (LocalID) -> LocalID,
-        helper: @escaping (HelperID) -> HelperID, localValue: ((LocalID, SourceSpan) -> Expr?)? = nil
+        helper: @escaping (HelperID) -> HelperID, localValue: ((LocalID, SourceSpan) -> Expr?)? = nil,
+        enabled: ((ActionID) -> MemberOfferID)? = nil, memberEnabled: ((MemberOfferID) -> MemberOfferID)? = nil
     ) {
+        self.enabled = enabled
+        self.memberEnabled = memberEnabled
         self.localValue = localValue
         self.field = field
         self.constant = constant

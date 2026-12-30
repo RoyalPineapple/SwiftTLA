@@ -67,7 +67,7 @@ extension Model {
 
     private var heldTypes: [ModelType] {
         fields.map(\.type) + settings.map(\.type) + constants.map(\.type)
-            + actions.flatMap { $0.parameters.map(\.type) } + locals.map(\.type)
+            + (actions + memberOffers).flatMap { $0.parameters.map(\.type) } + locals.map(\.type)
     }
 
     /// The plain enums in the types of the model's state, settings, constants, inputs and locals, in the order met.
@@ -155,6 +155,7 @@ private struct SymmetryReader {
     var otherTexts: Set<String> = []
     /// Helpers already read, so a recursive helper is read once.
     private var readHelpers: Set<Int> = []
+    private var readOffers: Set<MemberOfferID> = []
 
     init(model: Model, family: ModelType.Enumeration) {
         self.model = model
@@ -165,7 +166,7 @@ private struct SymmetryReader {
     mutating func program() -> Bool {
         // A swap rewrites the case's formal text wherever it appears, so no other value may have the same text.
         let types = model.fields.map(\.type) + model.settings.map(\.type) + model.constants.map(\.type)
-            + model.actions.flatMap { $0.parameters.map(\.type) } + model.locals.map(\.type)
+            + (model.actions + model.memberOffers).flatMap { $0.parameters.map(\.type) } + model.locals.map(\.type)
         var others: Set<String> = []
         for type in types {
             guard let texts = type.texts(otherThan: family) else { return false }
@@ -244,6 +245,9 @@ private struct SymmetryReader {
             // can run independently, including before the search begins.
             guard inAttempt else { return false }
             chooses = true
+        case .memberEnabled(let id, _):
+            // A queried relation has no committed attempt of its own.
+            if readOffers.insert(id).inserted, !model.memberOffers[id.index].inputs.allSatisfy({ allowed($0) }) { return false }
         case .call(let id, _):
             if readHelpers.insert(id.index).inserted, !allowed(model.helpers[id.index].value) { return false }
         case .string:
