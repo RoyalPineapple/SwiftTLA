@@ -124,6 +124,7 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
 public struct _AuthoredCursor: Sendable {
     private enum Source: Sendable {
         case application(ChoicePicker?)
+        case selecting(ChoicePicker)
         case probe
         case resuming(ChoiceScript)
         case inspecting(ChoiceScript, @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void)
@@ -137,17 +138,22 @@ public struct _AuthoredCursor: Sendable {
     /// the attempted choice and cannot consume the next draw.
     init(picking picker: ChoicePicker?) { source = .application(picker) }
 
-    /// The caller owns the draw stream for this operation. A nested check or
-    /// visitor receives only the cursor explicitly passed to it.
-    public static func random() -> Self { Self(picking: _applicationPicker()) }
+    /// Selecting a checked outcome retains assertion guards. Only a live send
+    /// runs with application assertion semantics.
+    init(selecting picker: ChoicePicker) { source = .selecting(picker) }
+
+    public static func random() -> Self { Self(selecting: _applicationPicker()) }
 
     public static func random(using generator: inout some RandomNumberGenerator) -> Self {
-        Self(picking: ChoicePicker(using: &generator))
+        Self(selecting: ChoicePicker(using: &generator))
     }
 
     @usableFromInline var picker: ChoicePicker? {
-        guard case .application(let picker) = source else { return nil }
-        return picker
+        switch source {
+        case .application(let picker): picker
+        case .selecting(let picker): picker
+        case .resuming, .inspecting, .probe: nil
+        }
     }
     public enum Query: Sendable {
         case observation
@@ -161,7 +167,7 @@ public struct _AuthoredCursor: Sendable {
         switch cursor?.source {
         case .application: return nil
         case .probe: return _AuthoredAssertions.current.map { _ in _AuthoredAssertions(sites: sites) }
-        case .resuming, .inspecting, nil: return _AuthoredAssertions(sites: sites)
+        case .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
         }
     }
 
@@ -173,7 +179,7 @@ public struct _AuthoredCursor: Sendable {
     @usableFromInline var script: ChoiceScript? {
         switch source {
         case .resuming(let script), .inspecting(let script, _): return script
-        case .application, .probe: return nil
+        case .application, .selecting, .probe: return nil
         }
     }
 

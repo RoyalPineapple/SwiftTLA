@@ -14,6 +14,16 @@ struct AssertionPathTests {
         #expect(try machine.successors(for: .pick).map(\.value) == [2])
     }
 
+    @Test("A seeded checked step skips the failed assertion and commits only the successful arm")
+    func selectedAssertionPath() throws {
+        for seed in UInt64(0)..<16 {
+            var generator = SeededGenerator(state: seed)
+            var choice = try ChoicePathAssertion.makeMachine()
+            try choice.step(.pick, using: &generator)
+            #expect(choice.value == 2)
+        }
+    }
+
     #if os(macOS) || os(Linux)
     // Each check runs in a child: a machine that ran the author's step into a false Swift assert would stop it.
     @Test("A single endless step with no program counter is guarded by its assertion")
