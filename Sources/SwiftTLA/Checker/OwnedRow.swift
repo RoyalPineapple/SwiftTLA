@@ -401,8 +401,9 @@ extension SystemMachine {
                 let demand = source?.take(for: selected)
                 if var prior = demand?.prior {
                     if try prior.consume(visit), demand?.requested == true {
-                        let idle = prior.idle
-                        source?.demand.withLock { $0.idle = .linked(idle) }
+                        source?.demand.withLock { state in
+                            if let observed = state.prior { state.idle = .linked(observed.idle) }
+                        }
                     }
                     return
                 }

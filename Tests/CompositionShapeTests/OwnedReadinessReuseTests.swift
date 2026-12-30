@@ -332,23 +332,56 @@ struct OwnedReadinessReuseTests {
 
     enum FrontCase: CaseIterable, Sendable { case both, stopped, lateFault, refused }
 
-    @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
-    func queuedHandler(_ mode: FrontCase) throws {
-        let calls = Locked<[Int]>([])
+    private func queuedOwner(receive: @escaping @Sendable () throws -> Void) -> SystemMachine<QueuedPolling> {
         let bell = StartingBell()
         var output = Mailbox<Driver<StartingBell>.Publication>(capacity: 1)
         output.append(.event(.rang))
         let driver = Driver(receiver: bell, inbox: .init(capacity: 0), outbox: output, offers: [], tickets: [])
         let parts = [SystemMemberState(bell, driver: driver)]
         var model = SerialSites(parts)
-        model.receive = {
+        model.receive = receive
+        return SystemMachine<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
+                                            owner: NetworkOwner(model))
+    }
+
+    @Test("A linked move reads both endpoints while draining the source exactly once", arguments: [false, true])
+    func pairedLinkedIdle(stopping: Bool) throws {
+        let calls = Locked<[Int]>([])
+        let owner = queuedOwner {
+            let arm = try _oneOf(0...1)
+            calls.withLock { $0.append(arm) }
+        }
+        let source = PendingSource(owner, observingIdle: true)
+        let before = try source.collect { try owner.isIdle }
+        #expect(!before)
+        #expect(calls.withLock { $0 } == [0, 1])
+        var choices: [RecordedChoice] = []
+        try source.visit { event in
+            guard case .step(let step) = event else { return true }
+            let target = PendingSource(step.successor, observingIdle: true)
+            try target.collect(from: source) {
+                #expect(try step.successor.isIdle)
+                #expect(try !owner.isIdle)
+                #expect(source.linkedIdle?.observedIdle == nil)
+                #expect(calls.withLock { $0 } == [0, 1])
+            }
+            choices.append(try #require(recordedChoice(inside: step.inside)))
+            return !stopping
+        }
+        #expect(choices == (stopping ? [binding(0)] : [binding(0), binding(1)]))
+        #expect(source.linkedIdle?.observedIdle == (stopping ? nil : false))
+        #expect(calls.withLock { $0 } == [0, 1])
+    }
+
+    @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
+    func queuedHandler(_ mode: FrontCase) throws {
+        let calls = Locked<[Int]>([])
+        let owner = queuedOwner {
             let arm = try _oneOf(0...2)
             calls.withLock { $0.append(arm) }
             guard arm > 0 && mode != .refused else { throw Refusal(reason: "arm refused") }
             if arm == 2 && mode != .both { throw NativeMachineEvaluationError.divisionByZero }
         }
-        let owner = SystemMachine<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
-                                                 owner: NetworkOwner(model))
         let source = PendingSource(owner)
         func render(_ from: SystemSnapshot, _ to: SystemSnapshot, receipt: TurnReceipt?, choice: RecordedChoice) throws {
             let turn = try #require(try owner._recordedTurn(1, from: from, to: to, receipt: receipt))

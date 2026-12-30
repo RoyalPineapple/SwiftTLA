@@ -142,6 +142,15 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         let choices: ChoiceScript?
     }
 
+    typealias Observation = (fronts: [(Int, Machine.Front)], idle: LinkedReadiness)
+
+    var observation: Observation? {
+        demand.withLock { state in
+            guard let prior = state.prior, prior.recording == _TakenOutputs.recording else { return nil }
+            return (prior.fronts, prior.idle)
+        }
+    }
+
     func observed(_ index: Int) -> Machine.Front? {
         demand.withLock { state in
             if let prior = state.prior, prior.recording == _TakenOutputs.recording {
@@ -193,11 +202,19 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 
     struct Demand: Sendable {
         let recording = _TakenOutputs.recording
+        var fronts: [(Int, Machine.Front)] = []
+        var idle = LinkedReadiness(isIdle: false)
+        // Expansion moves the events out once. Arrival predicates can still
+        // read the source's observations while that stream is being consumed.
+        var events: Events?
+
+        init(order: PendingOrder) { events = Events(order: order) }
+    }
+
+    struct Events: Sendable {
         private typealias Entry = (MachineOutcome<Machine>, ChoiceScript.Run?)
         private var entries: [Entry?] = []
         private var sampled: [Spec.Action: [Entry?]]?
-        var fronts: [(Int, Machine.Front)] = []
-        var idle = LinkedReadiness(isIdle: false)
 
         init(order: PendingOrder) {
             if order == .sampled { sampled = [:] }
@@ -235,17 +252,21 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         }
     }
 
-    func take(for action: Spec.Action?) -> (prior: Demand?, requested: Bool) {
+    func take(for action: Spec.Action?) -> (prior: Events?, requested: Bool) {
         demand.withLock { state in
             if let action {
                 guard order == .sampled, let prior = state.prior, prior.recording == _TakenOutputs.recording else {
                     return (nil, false)
                 }
-                return (prior.selection(action), false)
+                return (prior.events?.selection(action), false)
             }
             guard order == .declared else { return (nil, false) }
-            defer { state.prior = nil }
-            return (state.prior?.recording == _TakenOutputs.recording ? state.prior : nil, state.requested)
+            guard state.prior?.recording == _TakenOutputs.recording else {
+                state.prior = nil
+                return (nil, state.requested)
+            }
+            defer { state.prior?.events = nil }
+            return (state.prior?.events, state.requested)
         }
     }
 }
@@ -293,10 +314,20 @@ extension SystemMachine: CollectingOwner {
     }
 
     var linkedSource: LinkedSource<Spec>? {
-        guard let source = _AuthoredEnabledness.owner as? LinkedSource<Spec>,
-              ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil,
-              source.machine.snapshot == snapshot, source.machine.hasSameConfiguration(as: self) else { return nil }
+        guard let source = _AuthoredEnabledness.owner as? LinkedSource<Spec>, matchesLinked(source) else { return nil }
         return source
+    }
+
+    private func matchesLinked(_ source: LinkedSource<Spec>) -> Bool {
+        ChoicePicker.current?.picks != true && _TakenOutputs.observer == nil
+            && source.machine.snapshot == snapshot && source.machine.hasSameConfiguration(as: self)
+    }
+
+    /// The prior endpoint can lend its observations, never a producer.
+    var previousLinkedObservation: LinkedSource<Spec>.Observation? {
+        guard case .move(let prior, _) = _AuthoredEnabledness.current,
+              let source = prior as? LinkedSource<Spec>, matchesLinked(source) else { return nil }
+        return source.observation
     }
 
     var collectedTurns: OwnedReadinessReuse<Spec>? {

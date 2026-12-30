@@ -814,7 +814,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // a queued request to determine whether that same queue is empty.
         if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return .init(isIdle: false) }
         let source = exhaustive ? linkedSource : nil
-        if let prior = source?.demand.withLock({ $0.prior }), prior.recording == _TakenOutputs.recording {
+        if exhaustive, let prior = source == nil ? previousLinkedObservation : source?.observation {
             for (index, front) in prior.fronts { reception(index, front) }
             return prior.idle
         }
@@ -825,7 +825,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             demand?.fronts.append((index, front))
             reception(index, front)
         }, inspected: { readiness.inspect($0, $1, $2) }) { event in
-            demand?.record(event)
+            demand?.events?.record(event)
             readiness.observe(event)
             return exhaustive || readiness.enabled.isEmpty
         }
