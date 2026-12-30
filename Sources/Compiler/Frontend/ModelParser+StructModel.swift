@@ -483,7 +483,7 @@ extension ParserSession {
                (try? sourceTypeResolver.resolve(parameter.type)).flatMap(wholeTypeDomain) == nil {
                 declarationLocations.sentByHolder[action.swiftName, default: []].append(index)
             }
-            do {
+            do throws(SourceParseDiagnostic) {
                 if model.holdsMembers, parameter.domain != nil {
                     // A holder binds an authored turn. Its @In function on the complete
                     // owner supplies both enumeration and membership. There are no
