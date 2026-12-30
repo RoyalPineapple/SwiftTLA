@@ -117,6 +117,16 @@ extension Model {
             for called in helper.value.calledHelpers.sorted() { try write(called) }
             declarations += try translate.helper(index)
         }
+        // A carried claim asks about its own member before the holder reserves
+        // room. Define that relation after its helpers but before any reader.
+        // Only physical actions below contribute to Next and fairness.
+        for offer in memberOffers {
+            for called in offer.calledHelpers.sorted() { try write(called) }
+            let parameters = offer.parameters.map { _ in translate.fresh("offerArgument") }
+            let scope = Translator.Scope(parameters: parameters.map { .name($0) })
+            let body = try sequencer.step(offer.body, scope)
+            declarations += translate.memberOffer(parameters, relation: formula(body.transition, names, linked), defined: body.defined)
+        }
         for index in helpers.indices where queries[index].isEmpty { try write(index) }
         // With one variable, `vars` would only rename it.
         let variables = fields.count == 1 ? names.fields[0] : names.variables
@@ -658,7 +668,7 @@ extension Translator {
         var helpers: [HelperID: Set<Input>] = [:]
         func inputs(_ expression: Expr) -> Set<Input> {
             switch expression.kind {
-            case .field, .enabled: return [.state]
+            case .field, .enabled, .memberEnabled: return [.state]
             case .parameter(let id): return [.argument(id.index)]
             case .local(let id): return [.local(id)]
             case .binding(let id, let value, let body):

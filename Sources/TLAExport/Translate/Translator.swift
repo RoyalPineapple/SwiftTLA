@@ -28,6 +28,8 @@ final class Translator {
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
     let queries: [Set<Int>]
+    private let memberQueries: [Set<Int>]
+    private var offers: [(relation: TLAName, safety: TLAName?)] = []
 
     private let linked: LinkedEncoding?
 
@@ -49,6 +51,7 @@ final class Translator {
         self.names = names
         self.reads = model.helperReads
         self.queries = Model.helperQueries(model.helpers)
+        self.memberQueries = model.memberOffers.isEmpty ? [] : Model.helperMemberQueries(model.helpers)
         if linked != nil { modules.insert(.tlc) }
     }
 
@@ -284,7 +287,11 @@ final class Translator {
         case .setting(let id): return plain(.name(names.settings[id.index]))
         case .parameter(let id): return plain(scope.parameters[id.index])
         case .enabled(let id, let arguments):
-            return try enabled(id, arguments, scope)
+            return try enabled(model.actions[id.index], arguments, scope, relation: names.actions[id.index])
+        case .memberEnabled(let id, let arguments):
+            guard offers.indices.contains(id.index) else { throw ExportDefect("A member offer must precede its reader") }
+            let offer = offers[id.index]
+            return try enabled(model.memberOffers[id.index], arguments, scope, relation: offer.relation, safety: offer.safety)
         case .call(let id, let arguments):
             return try helperCall(id, arguments, scope)
         case .local(let id): return plain(scope.locals[id.index] ?? .name(names.locals[id.index]))
@@ -400,13 +407,22 @@ final class Translator {
             ]))
     }
 
+    func memberOffer(_ parameters: [TLAName], relation: TLA, defined: TLA?) -> [TLADeclaration] {
+        let name = fresh("memberOffer")
+        let safety = defined.map { _ in fresh("memberOfferDefined") }
+        offers.append((name, safety))
+        var declarations: [TLADeclaration] = [.define(name, parameters: parameters, as: relation)]
+        if let defined, let safety { declarations.append(.define(safety, parameters: parameters, as: defined)) }
+        return declarations
+    }
+
     private func enabled(
-        _ id: ActionID, _ arguments: [Expr], _ scope: Scope
+        _ action: Model.Action, _ arguments: [Expr], _ scope: Scope, relation: TLAName, safety: TLAName? = nil
     ) throws(ExportDefect) -> Translated {
         var values: [TLA] = []
         var defined: [TLA?] = []
         var allowed: [TLA] = []
-        for (argument, parameter) in zip(arguments, model.actions[id.index].parameters) {
+        for (argument, parameter) in zip(arguments, action.parameters) {
             let part = try self.expression(argument, scope)
             defined.append(part.defined)
             // The argument sees previous assignments. The action and its domain
@@ -418,9 +434,18 @@ final class Translator {
             }
             values.append(part.tla)
         }
-        let step = TLA.call(names.actions[id.index], values)
-        var query = TLA.prefix(.enabled, step)
-        if !allowed.isEmpty { query = .ifThenElse(.conjunction(allowed), query, .bool(false)) }
+        var query = TLA.prefix(.enabled, .call(relation, values))
+        // An offer has no independent action check. Its guards and assertions
+        // matter only when a property demands an in-domain binding.
+        let safe = safety.map { TLA.call($0, values) }
+        if let safe { query = .ifThenElse(safe, query, .bool(false)) }
+        if allowed.isEmpty {
+            defined.append(safe)
+        } else {
+            let permits = TLA.conjunction(allowed)
+            query = .ifThenElse(permits, query, .bool(false))
+            defined.append(Defined.when(permits, safe))
+        }
         return Translated(tla: query, defined: Defined.all(defined))
     }
 
@@ -534,6 +559,7 @@ final class Translator {
         if op == .or || op == .and {
             let rhs = operands[1]
             let asks = !rhs.queriedActions.isEmpty || rhs.calledHelpers.contains { !queries[$0].isEmpty }
+                || (!offers.isEmpty && (!rhs.queriedMembers.isEmpty || rhs.calledHelpers.contains { !memberQueries[$0].isEmpty }))
             if op == .or, asks || parts[1].defined != nil {
                 return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
             }
