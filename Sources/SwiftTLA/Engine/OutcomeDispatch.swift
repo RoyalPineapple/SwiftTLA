@@ -205,25 +205,17 @@ package struct OutcomeDispatch {
     static func initialSelection(selected: Bool, matches: Bool) -> Selection {
         !selected ? Selection.enumerate : (matches ? Selection.one : Selection.empty)
     }
-
     mutating func visit(@In([false, true]) succeeds: Bool) throws {
-        try SwiftTLA._when(phase == .visiting && observations.count < alternatives, "phase == .visiting && observations.count < alternatives does not hold")
-        observations.append(succeeds)
-        if succeeds {
-            successes = Self.recordSuccess(successes)
-        } else {
-            phase = .failed
-        }
+        return try self.visit(succeeds: succeeds, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func finish() throws {
-        try SwiftTLA._when(phase == .visiting && observations.count == alternatives, "phase == .visiting && observations.count == alternatives does not hold")
-        phase = .done
-        outcome = Self.classify(successes: successes)
+        return try self.finish(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase != .visiting, "phase != .visiting does not hold") }
+    mutating func Terminating() throws {
+        return try self.Terminating(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    }
 
     var saturatedCountIsCorrect: Bool {
         let successful = observations.filter { succeeds in succeeds }.count
@@ -301,6 +293,26 @@ package struct OutcomeDispatch {
                 preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
+    }
+
+    mutating func visit(succeeds: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .visiting && observations.count < alternatives, "phase == .visiting && observations.count < alternatives does not hold")
+            observations.append(succeeds)
+            if succeeds {
+                successes = Self.recordSuccess(successes)
+            } else {
+                phase = .failed
+            }
+        }
+
+    mutating func finish(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .visiting && observations.count == alternatives, "phase == .visiting && observations.count == alternatives does not hold")
+            phase = .done
+            outcome = Self.classify(successes: successes)
+        }
+
+    mutating func Terminating(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+        try SwiftTLA._when(phase != .visiting, "phase != .visiting does not hold")
     }
 
     fileprivate static var _configurationIdentity: String {
@@ -602,42 +614,48 @@ package struct OutcomeDispatch {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, _succeeds_2: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, _succeeds_2: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`visit`(succeeds: _succeeds_2))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`visit`(succeeds: _succeeds_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`finish`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`finish`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`Terminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -685,7 +703,7 @@ package struct OutcomeDispatch {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .visit(succeeds: let _succeeds_2):
         return try Self._visitSuccessors0(from: self, _succeeds_2: _succeeds_2, configuration: configuration, resuming: _cursor, visit)
@@ -740,11 +758,11 @@ package struct OutcomeDispatch {
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -782,7 +800,9 @@ package struct OutcomeDispatch {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1027,19 +1047,22 @@ package struct OutcomeDispatch {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OutcomeDispatch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = OutcomeDispatch._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1176,23 +1199,25 @@ package struct OutcomeDispatch {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .visit(let _v0):
-            try SwiftTLA._authoredStep(self.`visit`(succeeds: _v0))
+            try SwiftTLA._authoredStep(self.`visit`(succeeds: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .visit
         case .finish:
-            try SwiftTLA._authoredStep(self.`finish`())
+            try SwiftTLA._authoredStep(self.`finish`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .finish
         case .Terminating:
-            try SwiftTLA._authoredStep(self.`Terminating`())
+            try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
     }
@@ -1316,8 +1341,10 @@ package struct OutcomeDispatch {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1410,7 +1437,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("29901215925b5f2654087e7dacd2bd31c3e4e2fe261fe440189f7c30fb946bdf", _build, [])
+        return ("817c76faf7b7c618e8db59d39a3f13382da5fc4c1eafa6b489a63eaa762a8191", _build, [])
     }
 
     @_documentation(visibility: internal)

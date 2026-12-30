@@ -332,20 +332,7 @@ package struct LiveExecution {
             _scheduler = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _scheduler._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("scheduler")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: Self._swiftTLAMember_scheduler)
-                    }
-                }
-                yield &_scheduler
-            }
-            _swiftTLATakeOutputs_scheduler()
+            yield &self[_swiftTLAChild_scheduler: nil, assertions: nil]
         }
     }
 
@@ -425,48 +412,28 @@ package struct LiveExecution {
     static func stepAdmission(steps: Int, limit: Int, cancelled: Bool) -> StepAdmission {
         cancelled ? StepAdmission.cancelled : (steps < limit ? StepAdmission.admit : StepAdmission.limit)
     }
-
     mutating func begin(@In([false, true]) inDomain: Bool) throws {
-        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
-        phase = .running
-        inputCommitted = false
-        committed = 0
-        failure = .none
+        return try self.begin(inDomain: inDomain, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func commitInput() throws {
-        try SwiftTLA._when(phase == .running && !inputCommitted && committed == 0, "phase == .running && !inputCommitted && committed == 0 does not hold")
-        inputCommitted = true
+        return try self.commitInput(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Fixed rosters are prepared once. A changed roster supplies the old
     /// order translated into the current positions, with zero for departures.
     mutating func prepare(@In([2]) count: Int, @In([[1, 2], [2, 1]]) previous: [Int]) throws {
-        try SwiftTLA._when(phase == .running && count >= 0, "phase == .running && count >= 0 does not hold")
-        let present = (1..<count + 1).map { position in position }
-        scheduler.reconcile(present, in: previous)
+        return try self.prepare(count: count, previous: previous, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func commit(@In([1, 2]) position: Int) throws {
-        try SwiftTLA._when(phase == .running && committed < stepLimit && scheduler.order.contains(position), "phase == .running && committed < stepLimit && scheduler.order.contains(position) does not hold")
-        scheduler.record(position)
-        committed += 1
+        return try self.commit(position: position, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func finish() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
-        phase = .idle
+        return try self.finish(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var hasCommitted: Bool { inputCommitted || committed > 0 }
-
     mutating func fail(@In([Failure.actor, Failure.session, Failure.drain, Failure.invalidReply]) cause: Failure) throws {
-        try SwiftTLA._when(phase == .running && cause != .none, "phase == .running && cause != .none does not hold")
-        failure = cause
-        // The history records an irreversible failure independently of the phase transition.
-        everStopped = everStopped || cause == .drain || cause == .invalidReply || (cause == .actor && (inputCommitted || committed > 0))
-        let terminal = cause == .drain || cause == .invalidReply || (cause == .actor && hasCommitted)
-        phase = terminal ? Phase.stopped : Phase.idle
+        return try self.fail(cause: cause, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var inputIsOfferedOnce: Bool {
@@ -536,6 +503,70 @@ package struct LiveExecution {
         }
     }
 
+    mutating func begin(inDomain: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
+            phase = .running
+            inputCommitted = false
+            committed = 0
+            failure = .none
+        }
+
+    mutating func commitInput(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .running && !inputCommitted && committed == 0, "phase == .running && !inputCommitted && committed == 0 does not hold")
+            inputCommitted = true
+        }
+
+    mutating func prepare(count: Int, previous: [Int], _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .running && count >= 0, "phase == .running && count >= 0 does not hold")
+            let present = (1 ..< count + 1).map { position in
+                position
+            }
+            self[_swiftTLAChild_scheduler: _swiftTLAChoices, assertions: _swiftTLAAssertions].reconcile(present, in: previous, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func commit(position: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .running && committed < stepLimit && scheduler.order.contains(position), "phase == .running && committed < stepLimit && scheduler.order.contains(position) does not hold")
+            self[_swiftTLAChild_scheduler: _swiftTLAChoices, assertions: _swiftTLAAssertions].record(position, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            committed += 1
+        }
+
+    mutating func finish(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .running, "phase == .running does not hold")
+            phase = .idle
+        }
+
+    mutating func fail(cause: Failure, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .running && cause != .none, "phase == .running && cause != .none does not hold")
+            failure = cause
+            // The history records an irreversible failure independently of the phase transition.
+            everStopped = everStopped || cause == .drain || cause == .invalidReply || (cause == .actor && (inputCommitted || committed > 0))
+            let terminal = cause == .drain || cause == .invalidReply || (cause == .actor && hasCommitted)
+            phase = terminal ? Phase.stopped : Phase.idle
+        }
+
+    subscript(_swiftTLAChild_scheduler _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Scheduler {
+        get {
+            _scheduler
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _scheduler._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("scheduler")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: Self._swiftTLAMember_scheduler)
+                    }
+                }
+                yield &_scheduler
+            }
+            _swiftTLATakeOutputs_scheduler(choices: _choices, assertions: _assertions)
+        }
+    }
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
@@ -577,36 +608,38 @@ package struct LiveExecution {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .begin(let _v0):
-            try SwiftTLA._authoredStep(self.`begin`(inDomain: _v0))
+            try SwiftTLA._authoredStep(self.`begin`(inDomain: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .begin
         case .commitInput:
-            try SwiftTLA._authoredStep(self.`commitInput`())
+            try SwiftTLA._authoredStep(self.`commitInput`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .commitInput
         case .prepare(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`prepare`(count: _v0, previous: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`prepare`(count: _v0, previous: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .prepare
         case .commit(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`commit`(position: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`commit`(position: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .commit
         case .finish:
-            try SwiftTLA._authoredStep(self.`finish`())
+            try SwiftTLA._authoredStep(self.`finish`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .finish
         case .fail(let _v0):
-            try SwiftTLA._authoredStep(self.`fail`(cause: _v0))
+            try SwiftTLA._authoredStep(self.`fail`(cause: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .fail
         }
     }
@@ -1047,7 +1080,9 @@ package struct LiveExecution {
         }
     }
 
-    private mutating func _swiftTLATakeOutputs_scheduler() {
+    private mutating func _swiftTLATakeOutputs_scheduler(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+    ) {
         SwiftTLA._dropOwnedOutputs(&_scheduler)
     }
 
@@ -1477,11 +1512,13 @@ package struct LiveExecution {
 
 
 
-        public static func perform(_ _action: OwnAction, on _model: inout LiveExecution) throws -> SwiftTLA.TransitionEffectObservation? {
+        public static func perform(_ _action: OwnAction, on _model: inout LiveExecution,
+                                   choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+            throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = LiveExecution._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            _ = try _model._performStep(_request)
+            _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
         }
 
@@ -1598,12 +1635,13 @@ package struct LiveExecution {
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 1:
         return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-            try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`scheduler`, includeStutters: true)
+            try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_scheduler: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
         }
         default:
             return false
@@ -1614,14 +1652,16 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
           _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
           let _request = Self._stepInput(_own) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try self._performStep(_request)
+            _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1738,7 +1778,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("e0ef1efe10882e54be8e558d0b2a8bda3456b420c1ffa83b6cbcd11df8d7040c", _build, [Scheduler.self])
+        return ("5266c77b76cec9de71e9039a0ec4111ee239045ead0fa5b875bf3e7bd5916b59", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

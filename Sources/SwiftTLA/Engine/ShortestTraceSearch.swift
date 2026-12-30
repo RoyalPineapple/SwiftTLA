@@ -253,65 +253,28 @@ package struct ShortestTraceSearch {
     /// Reads the next initial state and visits it at level one, unless it is listed twice. False when every
     /// initial state has been read.
     private mutating func admit() -> Bool {
-        if admitted == initial.count {
-            return false
-        }
-        admitted += 1
-        candidate = initial[admitted - 1]
-        if level[candidate - 1] == 0 {
-            level[candidate - 1] = 1
-            queue.append(candidate)
-            found = found || candidate == goal
-        }
-        return true
+        return self.admit(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Takes the next state from the queue to read its edges. False when the queue is read or the goal is found.
     private mutating func take() -> Bool {
-        if head == queue.count || found {
-            return false
-        }
-        head += 1
-        current = queue[head - 1]
-        edge = offsets[current - 1]
-        return true
+        return self.take(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read, and
     /// at the edge that finds the goal.
     private mutating func scan() -> Bool {
-        if edge == offsets[current] {
-            return false
-        }
-        candidate = targets[edge]
-        edge += 1
-        if level[candidate - 1] == 0 {
-            level[candidate - 1] = level[current - 1] + 1
-            parent[candidate - 1] = current
-            parentEdge[candidate - 1] = edge
-            queue.append(candidate)
-            found = candidate == goal
-        }
-        return !found
+        return self.scan(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Makes room for one trace entry for each level of the goal. False when the goal was not found.
     private mutating func startTrace() -> Bool {
-        if !found {
-            return false
-        }
-        trace = Array(repeating: 0, count: level[goal - 1])
-        traceEdges = Array(repeating: 0, count: level[goal - 1])
-        walker = goal
-        return true
+        return self.startTrace(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Writes `walker` at its level and moves to the state it was found from. False after the initial state.
     private mutating func extendTrace() -> Bool {
-        trace[level[walker - 1] - 1] = walker
-        traceEdges[level[walker - 1] - 1] = parentEdge[walker - 1]
-        walker = parent[walker - 1]
-        return walker != 0
+        return self.extendTrace(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cursorsStayInRange: Bool {
@@ -602,6 +565,63 @@ package struct ShortestTraceSearch {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func admit(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if admitted == initial.count {
+                return false
+            }
+            admitted += 1
+            candidate = initial[admitted - 1]
+            if level[candidate - 1] == 0 {
+                level[candidate - 1] = 1
+                queue.append(candidate)
+                found = found || candidate == goal
+            }
+            return true
+        }
+
+    private mutating func take(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if head == queue.count || found {
+                return false
+            }
+            head += 1
+            current = queue[head - 1]
+            edge = offsets[current - 1]
+            return true
+        }
+
+    private mutating func scan(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if edge == offsets[current] {
+                return false
+            }
+            candidate = targets[edge]
+            edge += 1
+            if level[candidate - 1] == 0 {
+                level[candidate - 1] = level[current - 1] + 1
+                parent[candidate - 1] = current
+                parentEdge[candidate - 1] = edge
+                queue.append(candidate)
+                found = candidate == goal
+            }
+            return !found
+        }
+
+    private mutating func startTrace(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if !found {
+                return false
+            }
+            trace = Array(repeating: 0, count: level[goal - 1])
+            traceEdges = Array(repeating: 0, count: level[goal - 1])
+            walker = goal
+            return true
+        }
+
+    private mutating func extendTrace(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            trace[level[walker - 1] - 1] = walker
+            traceEdges[level[walker - 1] - 1] = parentEdge[walker - 1]
+            walker = parent[walker - 1]
+            return walker != 0
+        }
 
     fileprivate static var _configurationIdentity: String {
         "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
@@ -1189,17 +1209,19 @@ package struct ShortestTraceSearch {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`admit`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`admit`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -1207,21 +1229,23 @@ package struct ShortestTraceSearch {
             _to = _ControlLocation.location1
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`take`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1229,21 +1253,23 @@ package struct ShortestTraceSearch {
             _to = _ControlLocation.location3
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1251,21 +1277,23 @@ package struct ShortestTraceSearch {
             _to = _ControlLocation.location1
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`startTrace`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`startTrace`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -1273,21 +1301,23 @@ package struct ShortestTraceSearch {
             _to = _ControlLocation.location5
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location4) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`extendTrace`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`extendTrace`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -1295,20 +1325,22 @@ package struct ShortestTraceSearch {
             _to = _ControlLocation.location5
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors5(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_13: state._value_pc_13)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1410,7 +1442,7 @@ package struct ShortestTraceSearch {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .admit:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1467,11 +1499,11 @@ package struct ShortestTraceSearch {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1507,7 +1539,9 @@ package struct ShortestTraceSearch {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1561,7 +1595,7 @@ package struct ShortestTraceSearch {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`admit`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`admit`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1575,7 +1609,7 @@ package struct ShortestTraceSearch {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "take")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`take`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`take`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1589,7 +1623,7 @@ package struct ShortestTraceSearch {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1603,7 +1637,7 @@ package struct ShortestTraceSearch {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startTrace")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "startTrace") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`startTrace`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`startTrace`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1617,7 +1651,7 @@ package struct ShortestTraceSearch {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendTrace")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "extendTrace") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`extendTrace`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`extendTrace`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -2051,7 +2085,8 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ShortestTraceSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -2061,7 +2096,7 @@ package struct ShortestTraceSearch {
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`admit`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`admit`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -2079,7 +2114,7 @@ package struct ShortestTraceSearch {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`take`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`take`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2096,7 +2131,7 @@ package struct ShortestTraceSearch {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2114,7 +2149,7 @@ package struct ShortestTraceSearch {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`startTrace`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startTrace`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -2131,7 +2166,7 @@ package struct ShortestTraceSearch {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`extendTrace`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`extendTrace`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -2153,7 +2188,9 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -2251,7 +2288,8 @@ package struct ShortestTraceSearch {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -2421,8 +2459,10 @@ package struct ShortestTraceSearch {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2589,7 +2629,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("62ce2001a7561793fd2802a7f94d308c67dde14326eee5b35f9e8496bac69b16", _build, [])
+        return ("9bf5ffc7854bb85bcae0a21a4ce132f496adafbf5ff7e6bc1341ea2787c3f178", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -118,29 +118,12 @@ package struct NumericFold {
 
     /// Combines the last negative and last nonnegative operand; says false once one sign is used up.
     private mutating func cancel() -> Bool {
-        if negative.isEmpty || nonnegative.isEmpty { return false }
-        let combined = negative[negative.count - 1] + nonnegative[nonnegative.count - 1]
-        negative.remove(at: negative.count - 1)
-        nonnegative.remove(at: nonnegative.count - 1)
-        if combined < 0 {
-            negative.append(combined)
-        } else {
-            nonnegative.append(combined)
-        }
-        return true
+        return self.cancel(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Adds the next operand if the total stays in range; says false when every operand is in or one overflows.
     private mutating func accumulate() -> Bool {
-        if accumulated == negative.count + nonnegative.count { return false }
-        let operand = accumulated < negative.count ? negative[accumulated] : nonnegative[accumulated - negative.count]
-        if Self.fits(total: total, adding: operand, minimum: minimum, maximum: maximum) {
-            total += operand
-            accumulated += 1
-            return true
-        }
-        overflow = true
-        return false
+        return self.accumulate(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cancelledOperandsKeepTheirSign: Bool {
@@ -278,6 +261,35 @@ package struct NumericFold {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func cancel(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if negative.isEmpty || nonnegative.isEmpty {
+                return false
+            }
+            let combined = negative[negative.count - 1] + nonnegative[nonnegative.count - 1]
+            negative.remove(at: negative.count - 1)
+            nonnegative.remove(at: nonnegative.count - 1)
+            if combined < 0 {
+                negative.append(combined)
+            } else {
+                nonnegative.append(combined)
+            }
+            return true
+        }
+
+    private mutating func accumulate(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if accumulated == negative.count + nonnegative.count {
+                return false
+            }
+            let operand = accumulated < negative.count ? negative[accumulated] : nonnegative[accumulated - negative.count]
+            if Self.fits(total: total, adding: operand, minimum: minimum, maximum: maximum) {
+                total += operand
+                accumulated += 1
+                return true
+            }
+            overflow = true
+            return false
+        }
 
     fileprivate static var _configurationIdentity: String {
         "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
@@ -667,17 +679,19 @@ package struct NumericFold {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`cancel`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`cancel`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -685,21 +699,23 @@ package struct NumericFold {
             _to = _ControlLocation.location1
         }
             let candidate = Self._binding(_value: _next, _value_pc_5: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`accumulate`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`accumulate`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -707,20 +723,22 @@ package struct NumericFold {
             _to = _ControlLocation.location2
         }
             let candidate = Self._binding(_value: _next, _value_pc_5: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_5: state._value_pc_5)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -792,7 +810,7 @@ package struct NumericFold {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .cancel:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -843,11 +861,11 @@ package struct NumericFold {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -883,7 +901,9 @@ package struct NumericFold {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -933,7 +953,7 @@ package struct NumericFold {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cancel")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "cancel") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`cancel`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`cancel`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -947,7 +967,7 @@ package struct NumericFold {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "accumulate")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "accumulate") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`accumulate`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`accumulate`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1245,7 +1265,8 @@ package struct NumericFold {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1255,7 +1276,7 @@ package struct NumericFold {
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`cancel`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`cancel`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -1276,7 +1297,7 @@ package struct NumericFold {
         let _was1 = _model.overflow
         let _was2 = _model.total
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`accumulate`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`accumulate`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1298,7 +1319,9 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -1372,7 +1395,8 @@ package struct NumericFold {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -1497,8 +1521,10 @@ package struct NumericFold {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1591,7 +1617,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("4008f4290b6698818749fd44685fc892dd866ed83600c3afcc7ec5f1239b0663", _build, [])
+        return ("6e042be9aede27d90ae910fc8465df1087675ae39b56f1f49d41eef8f7e090ce", _build, [])
     }
 
     @_documentation(visibility: internal)

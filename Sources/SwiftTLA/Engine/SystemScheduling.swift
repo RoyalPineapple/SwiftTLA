@@ -542,102 +542,40 @@ struct SystemScheduling {
     /// An outside input of `box`. Its step requests a message on wire `first`, then on wire `second` (zero: none).
     mutating func input(@In(\Self.boxNumbers) box: Int, @In(\Self.wireOrNothing) first: Int,
                                 @In(\Self.wireOrNothing) second: Int) throws {
-        try SwiftTLA._when(first == 0 || senders[first - 1] == box, "first == 0 || senders[first - 1] == box does not hold")
-        try SwiftTLA._when(second == 0 || senders[second - 1] == box, "second == 0 || senders[second - 1] == box does not hold")
-        let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try SwiftTLA._when(Self.admits(length: length, adding: added, capacities: capacities), "Self.admits(length: length, adding: added, capacities: capacities) does not hold")
-        queueIDs = (0..<senders.count).map { wire in queueAfter(wire: wire, taking: 0, adding: added[wire]) }
-        length = Self.plus(length, added)
-        sent = Self.counted(sent, added, capacities: capacities)
+        return try self.input(box: box, first: first, second: second, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func accept(@In(\Self.wireNumbers) wire: Int) throws {
-        try SwiftTLA._when(!accepting.contains(wire), "!accepting.contains(wire) does not hold")
-        accepting.insert(wire)
+        return try self.accept(wire: wire, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func refuse(@In(\Self.wireNumbers) wire: Int) throws {
-        try SwiftTLA._when(accepting.contains(wire), "accepting.contains(wire) does not hold")
-        accepting.remove(wire)
+        return try self.refuse(wire: wire, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The environment determines whether the front return belongs to a removed caller or a live waiting slot.
     /// Valid retirement and resumption both admit the same FIFO delivery; an invalid address leaves it refused.
     mutating func routeReturn(@In(\Self.wireNumbers) wire: Int, retired: Bool,
                                       operationMatches: Bool, recipientMatches: Bool) throws {
-        try SwiftTLA._when(length[wire - 1] > 0, "length[wire - 1] > 0 does not hold")
-        let route = Self.returnRoute(retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches)
-        // The three independent requirements describe exactly which decisions are legal.
-        assert((route == ReturnRoute.retire) == (retired && operationMatches && recipientMatches))
-        assert((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches))
-        assert((route == ReturnRoute.invalid) == (!operationMatches || !recipientMatches))
-        if route == ReturnRoute.invalid {
-            accepting.remove(wire)
-        } else {
-            accepting.insert(wire)
-        }
+        return try self.routeReturn(wire: wire, retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Inside step `step` sends on wire `sending` (zero: on none). For a delivery, that is the receiver's step when it
     /// takes the front message, and it sends only on a wire of the receiver. A process step may send on any wire.
     mutating func answer(@In(\Self.insideSteps) step: Int, @In(\Self.wireOrNothing) sending: Int) throws {
-        try SwiftTLA._when(replies[step - 1] != sending, "replies[step - 1] != sending does not hold")
-        try SwiftTLA._when(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1], "sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1] does not hold")
-        replies[step - 1] = sending
+        return try self.answer(step: step, sending: sending, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func enable(@In(\Self.insideSteps) step: Int) throws {
-        try SwiftTLA._when(step > senders.count, "step > senders.count does not hold")
-        try SwiftTLA._when(!ready.contains(step), "!ready.contains(step) does not hold")
-        ready.insert(step)
+        return try self.enable(step: step, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func disable(@In(\Self.insideSteps) step: Int) throws {
-        try SwiftTLA._when(step > senders.count, "step > senders.count does not hold")
-        try SwiftTLA._when(ready.contains(step), "ready.contains(step) does not hold")
-        ready.remove(step)
+        return try self.disable(step: step, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // MARK: The running system's step
 
     /// The inside step a running system takes: the one `nextToRun` chooses, carried out as `delivery` decides.
+    
     mutating func pick() throws {
-        let enabled = enabledNow
-        let chosen = nextStep
-        try SwiftTLA._when(chosen != 0, "chosen != 0 does not hold")
-        let wires = senders.count
-        let decision = chosen > wires ? Delivery.wait
-            : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen))
-        let taken = Self.one(on: decision == Delivery.wait ? 0 : chosen, wires: wires)
-        // A delivery the receiver takes and a process step send what the step answers.
-        let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
-        let added = Self.one(on: sending, wires: wires)
-        lastRemoved = decision == Delivery.wait ? -1
-            : queueIDs[chosen - 1][Self.frontIndex(queued: queueIDs[chosen - 1].count) - 1]
-        queueIDs = (0..<wires).map { wire in queueAfter(wire: wire, taking: taken[wire], adding: added[wire]) }
-        let remaining = Self.minus(length, taken)
-        let after = Self.plus(remaining, added)
-        ranAdmitted = Self.admits(length: length, adding: added, capacities: capacities)
-        length = after
-        sent = Self.counted(sent, added, capacities: capacities)
-        removed = Self.counted(removed, taken, capacities: capacities)
-        overtaken = oldestFirst
-            ? (1..<wires + processes + 1).map { step in
-                step == chosen ? 0
-                    : (enabled.contains(step) && overtaken[step - 1] < wires + processes
-                        ? overtaken[step - 1] + 1 : overtaken[step - 1])
-            }
-            : overtaken
-        order = AdmissionRules.afterRunning(chosen, in: order)
-        ran = chosen
-        if chosen > wires {
-            let process = chosen - wires - 1
-            let previousPhase = progress[process]
-            progress[process] = !previousPhase
-        }
-        ranAccepted = accepting.contains(chosen)
-        ranSent = sending
-        outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
+        return try self.pick(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // MARK: Claims
@@ -814,6 +752,114 @@ struct SystemScheduling {
             }
         }
     }
+
+    mutating func input(box: Int, first: Int, second: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(first == 0 || senders[first - 1] == box, "first == 0 || senders[first - 1] == box does not hold")
+            try SwiftTLA._when(second == 0 || senders[second - 1] == box, "second == 0 || senders[second - 1] == box does not hold")
+            let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
+            try SwiftTLA._when(Self.admits(length: length, adding: added, capacities: capacities), "Self.admits(length: length, adding: added, capacities: capacities) does not hold")
+            queueIDs = (0 ..< senders.count).map { wire in
+                queueAfter(wire: wire, taking: 0, adding: added[wire])
+            }
+            length = Self.plus(length, added)
+            sent = Self.counted(sent, added, capacities: capacities)
+        }
+
+    mutating func accept(wire: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(!accepting.contains(wire), "!accepting.contains(wire) does not hold")
+            accepting.insert(wire)
+        }
+
+    mutating func refuse(wire: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(accepting.contains(wire), "accepting.contains(wire) does not hold")
+            accepting.remove(wire)
+        }
+
+    mutating func routeReturn(wire: Int, retired: Bool,
+                                          operationMatches: Bool, recipientMatches: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(length[wire - 1] > 0, "length[wire - 1] > 0 does not hold")
+            let route = Self.returnRoute(retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches)
+            // The three independent requirements describe exactly which decisions are legal.
+            if !((route == ReturnRoute.retire) == (retired && operationMatches && recipientMatches)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/SystemScheduling.swift", line: 358, column: 15,
+            assertions: _swiftTLAAssertions)
+            }
+            if !((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/SystemScheduling.swift", line: 359, column: 15,
+            assertions: _swiftTLAAssertions)
+            }
+            if !((route == ReturnRoute.invalid) == (!operationMatches || !recipientMatches)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/SystemScheduling.swift", line: 360, column: 15,
+            assertions: _swiftTLAAssertions)
+            }
+            if route == ReturnRoute.invalid {
+                accepting.remove(wire)
+            } else {
+                accepting.insert(wire)
+            }
+        }
+
+    mutating func answer(step: Int, sending: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(replies[step - 1] != sending, "replies[step - 1] != sending does not hold")
+            try SwiftTLA._when(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1], "sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1] does not hold")
+            replies[step - 1] = sending
+        }
+
+    mutating func enable(step: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(step > senders.count, "step > senders.count does not hold")
+            try SwiftTLA._when(!ready.contains(step), "!ready.contains(step) does not hold")
+            ready.insert(step)
+        }
+
+    mutating func disable(step: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(step > senders.count, "step > senders.count does not hold")
+            try SwiftTLA._when(ready.contains(step), "ready.contains(step) does not hold")
+            ready.remove(step)
+        }
+
+    mutating func pick(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            let enabled = enabledNow
+            let chosen = nextStep
+            try SwiftTLA._when(chosen != 0, "chosen != 0 does not hold")
+            let wires = senders.count
+            let decision = chosen > wires ? Delivery.wait
+                : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen))
+            let taken = Self.one(on: decision == Delivery.wait ? 0 : chosen, wires: wires)
+            // A delivery the receiver takes and a process step send what the step answers.
+            let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
+            let added = Self.one(on: sending, wires: wires)
+            lastRemoved = decision == Delivery.wait ? -1
+                : queueIDs[chosen - 1] [Self.frontIndex(queued: queueIDs[chosen - 1].count) - 1]
+            queueIDs = (0 ..< wires).map { wire in
+                queueAfter(wire: wire, taking: taken[wire], adding: added[wire])
+            }
+            let remaining = Self.minus(length, taken)
+            let after = Self.plus(remaining, added)
+            ranAdmitted = Self.admits(length: length, adding: added, capacities: capacities)
+            length = after
+            sent = Self.counted(sent, added, capacities: capacities)
+            removed = Self.counted(removed, taken, capacities: capacities)
+            overtaken = oldestFirst
+                ? (1 ..< wires + processes + 1).map { step in
+                    step == chosen ? 0
+                        : (enabled.contains(step) && overtaken[step - 1] < wires + processes
+                            ? overtaken[step - 1] + 1 : overtaken[step - 1])
+                }
+                : overtaken
+            order = AdmissionRules.afterRunning(chosen, in: order)
+            ran = chosen
+            if chosen > wires {
+                let process = chosen - wires - 1
+                let previousPhase = progress[process]
+                progress[process] = !previousPhase
+            }
+            ranAccepted = accepting.contains(chosen)
+            ranSent = sending
+            outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
+        }
 
     fileprivate static var _configurationIdentity: String {
         "66d861845af8e97c85b1664f883dd1a1ce2a07162d5a950a805317677c555a00"
@@ -1385,107 +1431,123 @@ struct SystemScheduling {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, _box_24: SwiftTLA.TLAValue.IntegerLiteralType, _first_25: SwiftTLA.TLAValue.IntegerLiteralType, _second_26: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, _box_24: SwiftTLA.TLAValue.IntegerLiteralType, _first_25: SwiftTLA.TLAValue.IntegerLiteralType, _second_26: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`input`(box: _box_24, first: _first_25, second: _second_26))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`input`(box: _box_24, first: _first_25, second: _second_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, _wire_36: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, _wire_36: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`accept`(wire: _wire_36))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`accept`(wire: _wire_36, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, _wire_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, _wire_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_39))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`refuse`(wire: _wire_39, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, _wire_42: SwiftTLA.TLAValue.IntegerLiteralType, _retired_43: SwiftTLA.TLAValue.BooleanLiteralType, _operationMatches_44: SwiftTLA.TLAValue.BooleanLiteralType, _recipientMatches_45: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, _wire_42: SwiftTLA.TLAValue.IntegerLiteralType, _retired_43: SwiftTLA.TLAValue.BooleanLiteralType, _operationMatches_44: SwiftTLA.TLAValue.BooleanLiteralType, _recipientMatches_45: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`routeReturn`(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`routeReturn`(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, _step_49: SwiftTLA.TLAValue.IntegerLiteralType, _sending_50: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, _step_49: SwiftTLA.TLAValue.IntegerLiteralType, _sending_50: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`answer`(step: _step_49, sending: _sending_50))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`answer`(step: _step_49, sending: _sending_50, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors5(from state: Self, _step_52: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, _step_52: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`enable`(step: _step_52))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`enable`(step: _step_52, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors6(from state: Self, _step_54: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors6(
+        from state: Self, _step_54: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`disable`(step: _step_54))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`disable`(step: _step_54, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors7(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors7(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`pick`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`pick`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1563,7 +1625,7 @@ struct SystemScheduling {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .input(box: let _box_24, first: let _first_25, second: let _second_26):
         return try Self._visitSuccessors0(from: self, _box_24: _box_24, _first_25: _first_25, _second_26: _second_26, configuration: configuration, resuming: _cursor, visit)
@@ -1628,11 +1690,11 @@ struct SystemScheduling {
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1670,7 +1732,9 @@ struct SystemScheduling {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -2288,19 +2352,22 @@ struct SystemScheduling {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SystemScheduling,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = SystemScheduling._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -2752,38 +2819,40 @@ struct SystemScheduling {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .input(let _v0, let _v1, let _v2):
-            try SwiftTLA._authoredStep(self.`input`(box: _v0, first: _v1, second: _v2))
+            try SwiftTLA._authoredStep(self.`input`(box: _v0, first: _v1, second: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .input
         case .accept(let _v0):
-            try SwiftTLA._authoredStep(self.`accept`(wire: _v0))
+            try SwiftTLA._authoredStep(self.`accept`(wire: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .accept
         case .refuse(let _v0):
-            try SwiftTLA._authoredStep(self.`refuse`(wire: _v0))
+            try SwiftTLA._authoredStep(self.`refuse`(wire: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .refuse
         case .routeReturn(let _v0, let _v1, let _v2, let _v3):
-            try SwiftTLA._authoredStep(self.`routeReturn`(wire: _v0, retired: _v1, operationMatches: _v2, recipientMatches: _v3))
+            try SwiftTLA._authoredStep(self.`routeReturn`(wire: _v0, retired: _v1, operationMatches: _v2, recipientMatches: _v3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .routeReturn
         case .answer(let _v0, let _v1):
-            try SwiftTLA._authoredStep(self.`answer`(step: _v0, sending: _v1))
+            try SwiftTLA._authoredStep(self.`answer`(step: _v0, sending: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .answer
         case .enable(let _v0):
-            try SwiftTLA._authoredStep(self.`enable`(step: _v0))
+            try SwiftTLA._authoredStep(self.`enable`(step: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .enable
         case .disable(let _v0):
-            try SwiftTLA._authoredStep(self.`disable`(step: _v0))
+            try SwiftTLA._authoredStep(self.`disable`(step: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .disable
         case .pick:
-            try SwiftTLA._authoredStep(self.`pick`())
+            try SwiftTLA._authoredStep(self.`pick`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .pick
         }
     }
@@ -2927,8 +2996,10 @@ struct SystemScheduling {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -3151,7 +3222,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b2f0cb2281910df6f125a1a289ce29aed5991f3e21250beeef5cd8949f9a5ee2", _build, [])
+        return ("697b244379e7c0805bc9d66507c3329dbfc87d3b131652150f0701f87be8455c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -440,19 +440,8 @@ package struct AdmissionPolicy {
     static func needsFailingArrivalEvaluation(excluded: Bool, failed: Bool, stopOnViolation: Bool) -> Bool {
         !excluded && failed && stopOnViolation
     }
-
     mutating func decide() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-        viewFirst = Self.identityBeforeInitialClaims(view: usesView)
-        checkInitial = Self.initialClaimsRequired(view: usesView, admitted: stateAdmitted, known: knownIdentity)
-        beforeIdentity = Self.successorBeforeIdentity(permitted: actionPermitted, view: usesView)
-        afterIdentity = Self.successorAfterIdentity(view: usesView, known: knownIdentity, collision: redirected)
-        claims = Self.exhaustiveClaims(excluded: !actionPermitted || !stateAdmitted, collision: redirected)
-        finding = Self.decisiveFinding(failed: failed, reached: reached, stopOnViolation: stopOnViolation,
-                                       stopOnReachability: stopOnReachability)
-        sampled = Self.sampledAfterClaims(failed: failed, permitted: actionPermitted)
-        fingerprint = Self.usesFingerprints(generated: generated, word64: word64, requestedExact: requestedExact)
-        finished = true
+        return try self.decide(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var initialOrderAndChecksAreComplete: Bool {
@@ -566,6 +555,20 @@ package struct AdmissionPolicy {
             }
         }
     }
+
+    mutating func decide(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(!finished, "!finished does not hold")
+            viewFirst = Self.identityBeforeInitialClaims(view: usesView)
+            checkInitial = Self.initialClaimsRequired(view: usesView, admitted: stateAdmitted, known: knownIdentity)
+            beforeIdentity = Self.successorBeforeIdentity(permitted: actionPermitted, view: usesView)
+            afterIdentity = Self.successorAfterIdentity(view: usesView, known: knownIdentity, collision: redirected)
+            claims = Self.exhaustiveClaims(excluded: !actionPermitted || !stateAdmitted, collision: redirected)
+            finding = Self.decisiveFinding(failed: failed, reached: reached, stopOnViolation: stopOnViolation,
+                                           stopOnReachability: stopOnReachability)
+            sampled = Self.sampledAfterClaims(failed: failed, permitted: actionPermitted)
+            fingerprint = Self.usesFingerprints(generated: generated, word64: word64, requestedExact: requestedExact)
+            finished = true
+        }
 
     fileprivate static var _configurationIdentity: String {
         "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
@@ -1014,16 +1017,18 @@ package struct AdmissionPolicy {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`decide`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`decide`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1059,7 +1064,7 @@ package struct AdmissionPolicy {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .decide:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1106,11 +1111,11 @@ package struct AdmissionPolicy {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1146,7 +1151,9 @@ package struct AdmissionPolicy {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1420,19 +1427,22 @@ package struct AdmissionPolicy {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = AdmissionPolicy._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1625,17 +1635,19 @@ package struct AdmissionPolicy {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .decide:
-            try SwiftTLA._authoredStep(self.`decide`())
+            try SwiftTLA._authoredStep(self.`decide`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .decide
         }
     }
@@ -1783,8 +1795,10 @@ package struct AdmissionPolicy {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1955,7 +1969,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("13cce501ce2fb4ec7dd3bc4cdd548ddfb2ad421b6288693413693bb0de5b6b7e", _build, [])
+        return ("5997367cf7b72430eca94917738741ad51c846eeadbf29b2810eba10d38e4d1e", _build, [])
     }
 
     @_documentation(visibility: internal)

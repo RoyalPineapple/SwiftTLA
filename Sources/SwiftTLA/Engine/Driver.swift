@@ -51,20 +51,7 @@ public struct Driver<M: Model> {
             _receiver = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _receiver._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("receiver")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: Self._swiftTLAMember_receiver)
-                    }
-                }
-                yield &_receiver
-            }
-            _swiftTLATakeOutputs_receiver()
+            yield &self[_swiftTLAChild_receiver: nil, assertions: nil]
         }
     }
 
@@ -80,20 +67,7 @@ public struct Driver<M: Model> {
             _inbox = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _inbox._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("inbox")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: Self._swiftTLAMember_inbox)
-                    }
-                }
-                yield &_inbox
-            }
-            _swiftTLATakeOutputs_inbox()
+            yield &self[_swiftTLAChild_inbox: nil, assertions: nil]
         }
     }
 
@@ -109,20 +83,7 @@ public struct Driver<M: Model> {
             _outbox = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _outbox._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("outbox")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: Self._swiftTLAMember_outbox)
-                    }
-                }
-                yield &_outbox
-            }
-            _swiftTLATakeOutputs_outbox()
+            yield &self[_swiftTLAChild_outbox: nil, assertions: nil]
         }
     }
 
@@ -156,20 +117,16 @@ public struct Driver<M: Model> {
     /// A closed service admits no new work but continues servicing its
     /// accepted FIFO. The slot is free only after the final publication.
     public mutating func close() {
-        closed = true
+        return self.close(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     public var reusable: Bool {
         closed && inbox.pending.isEmpty && outbox.pending.isEmpty
     }
-
     public mutating func post(
         @In(\Self.offers) _ input: M.Input, @In(\Self.tickets) ticket: Int?
     ) throws(Refusal) {
-        try SwiftTLA._when(!closed, "receiver closed")
-        try SwiftTLA._when(ticket != 0, "ticket zero is reserved for owner events")
-        try SwiftTLA._when(inbox.hasRoom(for: 1), "full")
-        inbox.append(Request(ticket: ticket, input: input))
+        return try self.post(input, ticket: ticket, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private static func delivery() async throws {
@@ -177,50 +134,145 @@ public struct Driver<M: Model> {
             try await deliver()
         }
     }
-
     private mutating func deliver() throws(Refusal) {
-        let request = try inbox.current()
-        // Receiver events and the reply share the same physical destination.
-        // Reserve their combined bound before the first write, even on a quiet branch.
-        switch publicationPlan {
-        case .all:
-            let events = M.plan(of: request.input).toHolder
-            let replySlots = request.ticket == nil ? 0 : 1
-            guard outbox.admits(events, reserving: replySlots) else { throw .outboxFull(events) }
-        case .retained(_, let count):
-            guard outbox.hasRoom(for: count) else { throw .outboxFull(count) }
-        case .discard:
-            break
-        }
-        let reply = try receiver.step(request.input)
-        inbox.removeFirst()
-        if let ticket = request.ticket {
-            if publicationPlan != .discard {
-                outbox.append(.reply(ticket: ticket, value: reply))
-            }
-        }
+        return try self.deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     private mutating func publish(_ event: M.Output) {
-        switch publicationPlan {
-        case .all:
-            outbox.append(.event(event))
-        case .retained(let dropped, _):
-            if !dropped.contains(M._swiftTLAOutputName(event)) {
-                outbox.append(.event(event))
-            }
-        case .discard:
-            break
-        }
+        return self.publish(event, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     public mutating func drain() throws(Refusal) -> Publication {
-        let oldest = try outbox.current()
-        outbox.removeFirst()
-        return oldest
+        return try self.drain(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var bounded: Bool {
         inbox.pending.count <= inbox.capacity && outbox.pending.count <= outbox.capacity
+    }
+
+    public mutating func close(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            closed = true
+        }
+
+    public mutating func post(_ input: M.Input, ticket: Int?, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
+        ) throws(Refusal) {
+            try SwiftTLA._when(!closed, "receiver closed")
+            try SwiftTLA._when(ticket != 0, "ticket zero is reserved for owner events")
+            try SwiftTLA._when(inbox.hasRoom(for: 1), "full")
+            self[_swiftTLAChild_inbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].append(Request(ticket: ticket, input: input), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    private mutating func deliver(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) {
+            let request = try self[_swiftTLAChild_inbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].current(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            // Receiver events and the reply share the same physical destination.
+            // Reserve their combined bound before the first write, even on a quiet branch.
+            switch publicationPlan {
+            case .all:
+                let events = M.plan(of: request.input).toHolder
+                let replySlots = request.ticket == nil ? 0 : 1
+                guard outbox.admits(events, reserving: replySlots) else {
+                    throw .outboxFull(events)
+                }
+            case .retained(_, let count):
+                guard outbox.hasRoom(for: count) else {
+                    throw .outboxFull(count)
+                }
+            case .discard:
+                break
+            }
+            let reply = try self[_swiftTLAChild_receiver: _swiftTLAChoices, assertions: _swiftTLAAssertions].step(request.input, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            self[_swiftTLAChild_inbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].removeFirst(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            if let ticket = request.ticket {
+                if publicationPlan != .discard {
+                    self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].append(.reply(ticket: ticket, value: reply), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                }
+            }
+        }
+
+    private mutating func publish(_ event: M.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch publicationPlan {
+            case .all:
+                self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].append(.event(event), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            case .retained(let dropped, _):
+                if !dropped.contains(M._swiftTLAOutputName(event)) {
+                    self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].append(.event(event), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                }
+            case .discard:
+                break
+            }
+        }
+
+    public mutating func drain(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) -> Publication {
+            let oldest = try self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].current(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].removeFirst(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            return oldest
+        }
+
+    subscript(_swiftTLAChild_receiver _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> M {
+        get {
+            _receiver
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _receiver._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("receiver")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: Self._swiftTLAMember_receiver)
+                    }
+                }
+                yield &_receiver
+            }
+            _swiftTLATakeOutputs_receiver(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_inbox _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Mailbox<Request> {
+        get {
+            _inbox
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _inbox._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("inbox")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: Self._swiftTLAMember_inbox)
+                    }
+                }
+                yield &_inbox
+            }
+            _swiftTLATakeOutputs_inbox(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_outbox _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Mailbox<Publication> {
+        get {
+            _outbox
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _outbox._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("outbox")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: Self._swiftTLAMember_outbox)
+                    }
+                }
+                yield &_outbox
+            }
+            _swiftTLATakeOutputs_outbox(choices: _choices, assertions: _assertions)
+        }
     }
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
@@ -272,7 +324,9 @@ public struct Driver<M: Model> {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_receiver() {
+    private mutating func _swiftTLATakeOutputs_receiver(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_receiver._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -281,7 +335,7 @@ public struct Driver<M: Model> {
             SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
         handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
-                try SwiftTLA._authoredStep(`publish`(_output))
+                try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -294,7 +348,7 @@ public struct Driver<M: Model> {
             SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
         handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
-                try SwiftTLA._authoredStep(`publish`(_output))
+                try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -306,11 +360,15 @@ public struct Driver<M: Model> {
         }
     }
 
-    private mutating func _swiftTLATakeOutputs_inbox() {
+    private mutating func _swiftTLATakeOutputs_inbox(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+    ) {
         SwiftTLA._dropOwnedOutputs(&_inbox)
     }
 
-    private mutating func _swiftTLATakeOutputs_outbox() {
+    private mutating func _swiftTLATakeOutputs_outbox(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+    ) {
         SwiftTLA._dropOwnedOutputs(&_outbox)
     }
 
@@ -320,8 +378,8 @@ public struct Driver<M: Model> {
         SwiftTLA._unavailableProcessCall()
     }
 
-    @_spi(SwiftTLABinding) public mutating func _swiftTLAStep_deliver() throws(Refusal) {
-        try self.deliver()
+    @_spi(SwiftTLABinding) public mutating func _swiftTLAStep_deliver(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) {
+        try self.deliver(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
     }
 
     @_spi(SwiftTLABinding) public static func _swiftTLAVisit_publicationPlan<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
@@ -335,9 +393,10 @@ public struct Driver<M: Model> {
     }
 
     @_spi(SwiftTLABinding) public mutating func _swiftTLAWith_receiver<Result>(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?,
         _ body: (inout M) throws -> Result
     ) rethrows -> Result {
-        try body(&self.receiver)
+        try body(&self[_swiftTLAChild_receiver: _choices, assertions: _assertions])
     }
 
     @_spi(SwiftTLABinding) public var _swiftTLAInvariant_bounded: Swift.Bool {
@@ -361,33 +420,35 @@ public struct Driver<M: Model> {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .close:
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`close`())
+                try SwiftTLA._authoredStep(_candidate.`close`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .close
         case .post(let _v0, let _v1):
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`post`(_v0, ticket: _v1))
+                try SwiftTLA._authoredStep(_candidate.`post`(_v0, ticket: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .post
         case .drain:
-            return .drain(try SwiftTLA._pickInPlace {
+            return .drain(try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                let _reply = try SwiftTLA._authoredResult(_candidate.`drain`())
+                let _reply = try SwiftTLA._authoredResult(_candidate.`drain`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
                     return _reply
                 })

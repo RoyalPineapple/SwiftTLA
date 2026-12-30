@@ -270,16 +270,7 @@ package struct VisibleSymbols {
 
     /// Starts the next module. False when every module is folded; it closes `start`.
     private mutating func nextModule() -> Bool {
-        if module < moduleCount {
-            module += 1
-            start[module - 1] = members.count
-            local = localOffsets[module - 1]
-            edge = edgeOffsets[module - 1]
-            fromEdge = false
-            return true
-        }
-        start[moduleCount] = members.count
-        return false
+        return self.nextModule(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
@@ -325,54 +316,18 @@ package struct VisibleSymbols {
     /// module it relates to, moving on to its next relationship whose module shows a symbol. False when none is
     /// left. The atoms still to qualify the symbol with are `low` through `high`.
     private mutating func nextSymbol() -> Bool {
-        if local < localOffsets[module] {
-            local += 1
-            let last = chainOffsets[locals[local - 1]]
-            value = chainAtoms[last - 1]
-            high = last - 1
-            low = chainOffsets[locals[local - 1] - 1] + 1
-            return true
-        }
-        if edge == edgeOffsets[module - 1] || member == start[edgeTargets[edge - 1]] {
-            let next = nextRelationship(after: edge)
-            if next > edgeOffsets[module] {
-                return false
-            }
-            edge = next
-            member = start[edgeTargets[edge - 1] - 1]
-            fromEdge = true
-        }
-        member += 1
-        value = members[member - 1]
-        high = chainOffsets[edgeChains[edge - 1]]
-        low = chainOffsets[edgeChains[edge - 1] - 1] + 1
-        return true
+        return self.nextSymbol(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Qualifies the symbol with its next atom, from the last to the first: the symbol becomes the intern table's
     /// entry for the pair, added after the last entry if the pair is new. False when no atom is left.
     private mutating func qualify() -> Bool {
-        if high < low {
-            return false
-        }
-        let found = entry(joining: chainAtoms[high - 1], to: value, from: 0)
-        if found == pairAtoms.count {
-            pairAtoms.append(chainAtoms[high - 1])
-            pairSymbols.append(value)
-        }
-        value = atomCount + found + 1
-        high -= 1
-        return true
+        return self.qualify(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Adds the symbol to the module. False when the module shows it already: that symbol is the clash.
     private mutating func insert() -> Bool {
-        if (start[module - 1]..<members.count).contains(where: { shown in members[shown] == value }) {
-            clash = value
-            return false
-        }
-        members.append(value)
-        return true
+        return self.insert(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cursorsStayInRange: Bool {
@@ -577,6 +532,69 @@ package struct VisibleSymbols {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func nextModule(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if module < moduleCount {
+                module += 1
+                start[module - 1] = members.count
+                local = localOffsets[module - 1]
+                edge = edgeOffsets[module - 1]
+                fromEdge = false
+                return true
+            }
+            start[moduleCount] = members.count
+            return false
+        }
+
+    private mutating func nextSymbol(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if local < localOffsets[module] {
+                local += 1
+                let last = chainOffsets[locals[local - 1]]
+                value = chainAtoms[last - 1]
+                high = last - 1
+                low = chainOffsets[locals[local - 1] - 1] + 1
+                return true
+            }
+            if edge == edgeOffsets[module - 1] || member == start[edgeTargets[edge - 1]] {
+                let next = nextRelationship(after: edge)
+                if next > edgeOffsets[module] {
+                    return false
+                }
+                edge = next
+                member = start[edgeTargets[edge - 1] - 1]
+                fromEdge = true
+            }
+            member += 1
+            value = members[member - 1]
+            high = chainOffsets[edgeChains[edge - 1]]
+            low = chainOffsets[edgeChains[edge - 1] - 1] + 1
+            return true
+        }
+
+    private mutating func qualify(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if high < low {
+                return false
+            }
+            let found = entry(joining: chainAtoms[high - 1], to: value, from: 0)
+            if found == pairAtoms.count {
+                pairAtoms.append(chainAtoms[high - 1])
+                pairSymbols.append(value)
+            }
+            value = atomCount + found + 1
+            high -= 1
+            return true
+        }
+
+    private mutating func insert(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if (start[module - 1] ..< members.count).contains(where: { shown in
+                    members[shown] == value
+                }) {
+                clash = value
+                return false
+            }
+            members.append(value)
+            return true
+        }
 
     fileprivate static var _configurationIdentity: String {
         "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
@@ -1134,17 +1152,19 @@ package struct VisibleSymbols {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`nextModule`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`nextModule`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1152,21 +1172,23 @@ package struct VisibleSymbols {
             _to = _ControlLocation.location4
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`nextSymbol`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`nextSymbol`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1174,21 +1196,23 @@ package struct VisibleSymbols {
             _to = _ControlLocation.location0
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`qualify`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`qualify`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1196,21 +1220,23 @@ package struct VisibleSymbols {
             _to = _ControlLocation.location3
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`insert`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`insert`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1218,20 +1244,22 @@ package struct VisibleSymbols {
             _to = _ControlLocation.location4
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_13: state._value_pc_13)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1323,7 +1351,7 @@ package struct VisibleSymbols {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .nextModule:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1378,11 +1406,11 @@ package struct VisibleSymbols {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1418,7 +1446,9 @@ package struct VisibleSymbols {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1470,7 +1500,7 @@ package struct VisibleSymbols {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextModule")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextModule") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1484,7 +1514,7 @@ package struct VisibleSymbols {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextSymbol")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "nextSymbol") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1498,7 +1528,7 @@ package struct VisibleSymbols {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "qualify")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1512,7 +1542,7 @@ package struct VisibleSymbols {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "insert")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`insert`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`insert`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1832,7 +1862,8 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1841,7 +1872,7 @@ package struct VisibleSymbols {
             return false
         }
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1857,7 +1888,7 @@ package struct VisibleSymbols {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1874,7 +1905,7 @@ package struct VisibleSymbols {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1892,7 +1923,7 @@ package struct VisibleSymbols {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`insert`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`insert`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1912,7 +1943,9 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -2002,7 +2035,8 @@ package struct VisibleSymbols {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -2129,8 +2163,10 @@ package struct VisibleSymbols {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2313,7 +2349,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("ff5afb649632c07dec0f7a36f5628ec1b9cfc7c207aa1d9aed4ddd6b5f9d60c0", _build, [])
+        return ("b0cdf98dd6baa011a8582d4d07f94b7b6b2383b8411b86a9706f459b4dadc754", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -178,45 +178,14 @@ package struct StronglyConnectedComponents {
 
     /// Discovers the first state no walk has reached, after the last root. False when every state is discovered.
     private mutating func nextRoot() -> Bool {
-        let next = firstUndiscovered(from: root + 1, to: count + 1)
-        if next > count {
-            return false
-        }
-        root = next
-        discover(root)
-        return true
+        return self.nextRoot(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// One move of the walk: read the next edge of `current`, discovering its target if it is new; or, with every
     /// edge read, pop one state of the component `current` finishes, or return to the parent. False when the walk
     /// returns from its root.
     private mutating func walk() -> Bool {
-        if cursor[current - 1] < offsets[current] {
-            candidate = targets[cursor[current - 1]]
-            cursor[current - 1] += 1
-            if index[candidate - 1] == 0 {
-                discover(candidate)
-            } else if component[candidate - 1] == 0 && index[candidate - 1] < lowlink[current - 1] {
-                lowlink[current - 1] = index[candidate - 1]
-            }
-            return true
-        }
-        if lowlink[current - 1] == index[current - 1] {
-            candidate = stack[top - 1]
-            component[candidate - 1] = components + 1
-            top -= 1
-            if candidate != current {
-                return true
-            }
-            components += 1
-        }
-        // Return to the parent, passing the lowlink up.
-        let up = parent[current - 1]
-        if up != 0 && lowlink[current - 1] < lowlink[up - 1] {
-            lowlink[up - 1] = lowlink[current - 1]
-        }
-        current = up
-        return up != 0
+        return self.walk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Makes `state` the next discovered state, opens it on the stack and reads its edges next.
@@ -498,6 +467,45 @@ package struct StronglyConnectedComponents {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func nextRoot(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            let next = firstUndiscovered(from: root + 1, to: count + 1)
+            if next > count {
+                return false
+            }
+            root = next
+            discover(root)
+            return true
+        }
+
+    private mutating func walk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if cursor[current - 1] < offsets[current] {
+                candidate = targets[cursor[current - 1]]
+                cursor[current - 1] += 1
+                if index[candidate - 1] == 0 {
+                    discover(candidate)
+                } else if component[candidate - 1] == 0 && index[candidate - 1] < lowlink[current - 1] {
+                    lowlink[current - 1] = index[candidate - 1]
+                }
+                return true
+            }
+            if lowlink[current - 1] == index[current - 1] {
+                candidate = stack[top - 1]
+                component[candidate - 1] = components + 1
+                top -= 1
+                if candidate != current {
+                    return true
+                }
+                components += 1
+            }
+            // Return to the parent, passing the lowlink up.
+            let up = parent[current - 1]
+            if up != 0 && lowlink[current - 1] < lowlink[up - 1] {
+                lowlink[up - 1] = lowlink[current - 1]
+            }
+            current = up
+            return up != 0
+        }
 
     fileprivate static var _configurationIdentity: String {
         "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
@@ -1034,17 +1042,19 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`nextRoot`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1052,21 +1062,23 @@ package struct StronglyConnectedComponents {
             _to = _ControlLocation.location2
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1074,20 +1086,22 @@ package struct StronglyConnectedComponents {
             _to = _ControlLocation.location0
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_12: state._value_pc_12)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1159,7 +1173,7 @@ package struct StronglyConnectedComponents {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .nextRoot:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1210,11 +1224,11 @@ package struct StronglyConnectedComponents {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1250,7 +1264,9 @@ package struct StronglyConnectedComponents {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1304,7 +1320,7 @@ package struct StronglyConnectedComponents {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1318,7 +1334,7 @@ package struct StronglyConnectedComponents {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1712,7 +1728,8 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1721,7 +1738,7 @@ package struct StronglyConnectedComponents {
             return false
         }
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1738,7 +1755,7 @@ package struct StronglyConnectedComponents {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1760,7 +1777,9 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -1830,7 +1849,8 @@ package struct StronglyConnectedComponents {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -1994,8 +2014,10 @@ package struct StronglyConnectedComponents {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2120,7 +2142,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("e3a25129a416e75cdb4dc1de774e7571142330ee1d28043a84e64a43476adef3", _build, [])
+        return ("63959debc5f39fdfffd37ec4d3fa4170a49cb20834e0ee8020f247808fe494ff", _build, [])
     }
 
     @_documentation(visibility: internal)

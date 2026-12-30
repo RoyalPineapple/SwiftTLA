@@ -134,30 +134,16 @@ package struct LinkedPartition {
             Continuation(label: labels[edge], block: blocks[targets[edge]])
         })
     }
-
     mutating func classify() throws {
-        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
-        let state = next.count
-        let signature = Signature(block: blocks[state], successors: continuations(state))
-        let first = representatives[signature, default: state]
-        if first == state {
-            representatives.updateValue(state, forKey: signature)
-        }
-        next.append(first)
-        if next.count == blocks.count { pc = .finishRound }
+        return try self.classify(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
-        if blocks == next { pc = .done } else { pc = .classify }
-        blocks = next
-        next = []
-        representatives = [:]
+        return try self.finishRound(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
+        return try self.Terminating(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var phaseMatchesRows: Bool {
@@ -231,6 +217,36 @@ package struct LinkedPartition {
             }
         }
     }
+
+    mutating func classify(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
+            let state = next.count
+            let signature = Signature(block: blocks[state], successors: continuations(state))
+            let first = representatives[signature, default: state]
+            if first == state {
+                representatives.updateValue(state, forKey: signature)
+            }
+            next.append(first)
+            if next.count == blocks.count {
+                pc = .finishRound
+            }
+        }
+
+    mutating func finishRound(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
+            if blocks == next {
+                pc = .done
+            } else {
+                pc = .classify
+            }
+            blocks = next
+            next = []
+            representatives = [:]
+        }
+
+    mutating func Terminating(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(pc == .done, "pc == .done does not hold")
+        }
 
     fileprivate static var _configurationIdentity: String {
         "86b58e7a44137fec2fae9fc4ef6daf0c327d30f630785fc97d587e32a92eab12"
@@ -531,42 +547,48 @@ package struct LinkedPartition {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`classify`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`classify`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`finishRound`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`finishRound`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`Terminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -614,7 +636,7 @@ package struct LinkedPartition {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .classify:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -665,11 +687,11 @@ package struct LinkedPartition {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -705,7 +727,9 @@ package struct LinkedPartition {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -747,14 +771,14 @@ package struct LinkedPartition {
             case .`classify`:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "classify")
         try SwiftTLA._RunToCompletion.takeInPlace(at: "classify") {
-            try SwiftTLA._authoredStep(_model.`classify`())
+            try SwiftTLA._authoredStep(_model.`classify`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil))
         }
             case .`done`:
                 return steps
             case .`finishRound`:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finishRound")
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "finishRound") {
-            try SwiftTLA._authoredStep(_model.`finishRound`())
+            try SwiftTLA._authoredStep(_model.`finishRound`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil))
         }
             }
             steps += 1
@@ -957,19 +981,22 @@ package struct LinkedPartition {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LinkedPartition,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = LinkedPartition._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1122,23 +1149,25 @@ package struct LinkedPartition {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .classify:
-            try SwiftTLA._authoredStep(self.`classify`())
+            try SwiftTLA._authoredStep(self.`classify`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .classify
         case .finishRound:
-            try SwiftTLA._authoredStep(self.`finishRound`())
+            try SwiftTLA._authoredStep(self.`finishRound`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .finishRound
         case .Terminating:
-            try SwiftTLA._authoredStep(self.`Terminating`())
+            try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
     }
@@ -1238,8 +1267,10 @@ package struct LinkedPartition {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1324,7 +1355,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("8529eb4ba9a3ab1bdc77ceb3691b32ba27e59a42a4613abcb9304474d1284120", _build, [])
+        return ("b52a53127ada9d0d5a8fbe2d1dc1eb7cb5ff86052322f12c2141b3516be7e056", _build, [])
     }
 
     @_documentation(visibility: internal)

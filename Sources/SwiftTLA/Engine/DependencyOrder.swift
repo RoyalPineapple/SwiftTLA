@@ -194,48 +194,23 @@ package struct DependencyOrder {
     /// Places the first ready declaration and moves `lowest` to the first one still unplaced. False when no
     /// declaration is ready.
     private mutating func placeFirstReady() -> Bool {
-        let ready = firstReady(from: lowest)
-        if ready > count {
-            return false
-        }
-        rank[ready - 1] = order.count + 1
-        order.append(ready)
-        lowest = firstUnplaced(from: lowest)
-        return true
+        return self.placeFirstReady(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Whether a declaration is left unplaced, and so on a cycle or behind one; the walk then starts at `lowest`.
     private mutating func startCycle() -> Bool {
-        if order.count == count {
-            return false
-        }
-        candidate = lowest
-        return true
+        return self.startCycle(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Puts the candidate on the path and makes its first unplaced dependency the next candidate. False when the
     /// candidate is on the path already: the cycle starts there.
     private mutating func extendPath() -> Bool {
-        if onPath[candidate - 1] > 0 {
-            cursor = onPath[candidate - 1]
-            return false
-        }
-        onPath[candidate - 1] = path.count + 1
-        path.append(candidate)
-        edge = firstUnplacedDependency(from: offsets[candidate - 1])
-        candidate = targets[edge]
-        return true
+        return self.extendPath(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Copies the next declaration of the path into `cycle`, then closes it with the candidate.
     private mutating func copy() -> Bool {
-        if cursor <= path.count {
-            cycle.append(path[cursor - 1])
-            cursor += 1
-            return true
-        }
-        cycle.append(candidate)
-        return false
+        return self.copy(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cursorsStayInRange: Bool {
@@ -430,6 +405,47 @@ package struct DependencyOrder {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func placeFirstReady(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            let ready = firstReady(from: lowest)
+            if ready > count {
+                return false
+            }
+            rank[ready - 1] = order.count + 1
+            order.append(ready)
+            lowest = firstUnplaced(from: lowest)
+            return true
+        }
+
+    private mutating func startCycle(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if order.count == count {
+                return false
+            }
+            candidate = lowest
+            return true
+        }
+
+    private mutating func extendPath(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if onPath[candidate - 1] > 0 {
+                cursor = onPath[candidate - 1]
+                return false
+            }
+            onPath[candidate - 1] = path.count + 1
+            path.append(candidate)
+            edge = firstUnplacedDependency(from: offsets[candidate - 1])
+            candidate = targets[edge]
+            return true
+        }
+
+    private mutating func copy(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if cursor <= path.count {
+                cycle.append(path[cursor - 1])
+                cursor += 1
+                return true
+            }
+            cycle.append(candidate)
+            return false
+        }
 
     fileprivate static var _configurationIdentity: String {
         "a6076a43f80b2ff313b0b6ce5a2082791bea151ae046147740c8ceb101e333d8"
@@ -903,17 +919,19 @@ package struct DependencyOrder {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`placeFirstReady`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`placeFirstReady`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -921,21 +939,23 @@ package struct DependencyOrder {
             _to = _ControlLocation.location1
         }
             let candidate = Self._binding(_value: _next, _value_pc_9: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`startCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -943,21 +963,23 @@ package struct DependencyOrder {
             _to = _ControlLocation.location4
         }
             let candidate = Self._binding(_value: _next, _value_pc_9: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`extendPath`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`extendPath`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -965,21 +987,23 @@ package struct DependencyOrder {
             _to = _ControlLocation.location3
         }
             let candidate = Self._binding(_value: _next, _value_pc_9: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -987,20 +1011,22 @@ package struct DependencyOrder {
             _to = _ControlLocation.location4
         }
             let candidate = Self._binding(_value: _next, _value_pc_9: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_9: state._value_pc_9)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1092,7 +1118,7 @@ package struct DependencyOrder {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .placeFirstReady:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1147,11 +1173,11 @@ package struct DependencyOrder {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1187,7 +1213,9 @@ package struct DependencyOrder {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1240,7 +1268,7 @@ package struct DependencyOrder {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "placeFirstReady")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "placeFirstReady") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`placeFirstReady`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`placeFirstReady`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1254,7 +1282,7 @@ package struct DependencyOrder {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startCycle")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "startCycle") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`startCycle`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`startCycle`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1268,7 +1296,7 @@ package struct DependencyOrder {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendPath")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "extendPath") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`extendPath`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`extendPath`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1282,7 +1310,7 @@ package struct DependencyOrder {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`copy`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1627,7 +1655,8 @@ package struct DependencyOrder {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1637,7 +1666,7 @@ package struct DependencyOrder {
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`placeFirstReady`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`placeFirstReady`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -1655,7 +1684,7 @@ package struct DependencyOrder {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`startCycle`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1672,7 +1701,7 @@ package struct DependencyOrder {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`extendPath`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`extendPath`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1691,7 +1720,7 @@ package struct DependencyOrder {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`copy`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -1713,7 +1742,9 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -1799,7 +1830,8 @@ package struct DependencyOrder {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -1936,8 +1968,10 @@ package struct DependencyOrder {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2070,7 +2104,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("f0c78fc7f2ec77c0784524352e8b90b75594dd778769e9bc469821c931125e8e", _build, [])
+        return ("8a21602ed990656f09206a6441991c237ec26f2d5bf6bf661e2305de5e6f43eb", _build, [])
     }
 
     @_documentation(visibility: internal)

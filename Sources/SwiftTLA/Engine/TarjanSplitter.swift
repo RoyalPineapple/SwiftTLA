@@ -228,25 +228,7 @@ struct TarjanSplitter {
     /// asks, one request at a time; a new request starts over, so it never refuses. The tables are kept while the
     /// graph is the same.
     mutating func split(graph: StateGraph, _ nodes: Set<Int>) {
-        if graph != self.graph {
-            self.graph = graph
-            index = []
-            reached = 0
-        }
-        asked = true
-        self.nodes = nodes
-        if index.count != nodeCount {
-            index = (0..<nodeCount).map { _ in 0 }
-            lowlink = (0..<nodeCount).map { _ in 0 }
-            next = (0..<nodeCount).map { _ in 0 }
-            slot = (0..<nodeCount).map { _ in 0 }
-        }
-        base = reached
-        order = (1..<nodeCount + 1).filter { state in nodes.contains(state) }
-        tried = 0
-        height = 0
-        path = []
-        groups = []
+        return self.split(graph: graph, nodes, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private static func run() async throws {
@@ -259,54 +241,26 @@ struct TarjanSplitter {
                     try await answer()
                 }
     }
-
     private mutating func takeRequest() throws {
-        try SwiftTLA._when(asked, "asked does not hold")
+        return try self.takeRequest(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Tries the next state of the request, in state order: a walk starts there unless an earlier walk reached it.
     /// Returns false when every state has been tried.
     private mutating func startWalk() -> Bool {
-        if tried == order.count { return false }
-        let state = order[tried]
-        tried += 1
-        if index[state - 1] <= base { reach(state) }
-        return true
+        return self.startWalk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// One move of the walk. Returns whether the walk goes on.
     private mutating func walk() -> Bool {
-        if path.isEmpty { return false }
-        let state = path[path.count - 1]
-        if next[state - 1] < offsets[state] {
-            let target = targets[next[state - 1]]
-            next[state - 1] += 1
-            if nodes.contains(target) && index[target - 1] <= base {
-                reach(target)
-            } else if isOnStack(target) && index[target - 1] < lowlink[state - 1] {
-                lowlink[state - 1] = index[target - 1]
-            }
-        } else {
-            if lowlink[state - 1] == index[state - 1] {
-                let at = slot[state - 1]
-                groups.append(Set((at..<height).map { place in stack[place] }))
-                height = at
-            }
-            path.removeLast()
-            if !path.isEmpty && lowlink[state - 1] < lowlink[path[path.count - 1] - 1] {
-                lowlink[path[path.count - 1] - 1] = lowlink[state - 1]
-            }
-        }
-        return !path.isEmpty
+        return self.walk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var nodeCount: Int { graph.count }
     var offsets: [Int] { graph.offsets }
     var targets: [Int] { graph.targets }
-
     private mutating func answer() {
-        asked = false
-        outputs.split(into: groups)
+        return self.answer(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private mutating func reach(_ state: Int) {
@@ -462,6 +416,88 @@ struct TarjanSplitter {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    mutating func split(graph: StateGraph, _ nodes: Set<Int>, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            if graph != self.graph {
+                self.graph = graph
+                index = []
+                reached = 0
+            }
+            asked = true
+            self.nodes = nodes
+            if index.count != nodeCount {
+                index = (0 ..< nodeCount).map { _ in
+                    0
+                }
+                lowlink = (0 ..< nodeCount).map { _ in
+                    0
+                }
+                next = (0 ..< nodeCount).map { _ in
+                    0
+                }
+                slot = (0 ..< nodeCount).map { _ in
+                    0
+                }
+            }
+            base = reached
+            order = (1 ..< nodeCount + 1).filter { state in
+                nodes.contains(state)
+            }
+            tried = 0
+            height = 0
+            path = []
+            groups = []
+        }
+
+    private mutating func takeRequest(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(asked, "asked does not hold")
+        }
+
+    private mutating func startWalk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if tried == order.count {
+                return false
+            }
+            let state = order[tried]
+            tried += 1
+            if index[state - 1] <= base {
+                reach(state)
+            }
+            return true
+        }
+
+    private mutating func walk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if path.isEmpty {
+                return false
+            }
+            let state = path[path.count - 1]
+            if next[state - 1] < offsets[state] {
+                let target = targets[next[state - 1]]
+                next[state - 1] += 1
+                if nodes.contains(target) && index[target - 1] <= base {
+                    reach(target)
+                } else if isOnStack(target) && index[target - 1] < lowlink[state - 1] {
+                    lowlink[state - 1] = index[target - 1]
+                }
+            } else {
+                if lowlink[state - 1] == index[state - 1] {
+                    let at = slot[state - 1]
+                    groups.append(Set((at ..< height).map { place in
+                                stack[place]
+                            }))
+                    height = at
+                }
+                path.removeLast()
+                if !path.isEmpty && lowlink[state - 1] < lowlink[path[path.count - 1] - 1] {
+                    lowlink[path[path.count - 1] - 1] = lowlink[state - 1]
+                }
+            }
+            return !path.isEmpty
+        }
+
+    private mutating func answer(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            asked = false
+            outputs.split(into: groups)
+        }
 
     public enum Property: Hashable, CaseIterable, Sendable {
         case stackHoldsOpenStates
@@ -999,54 +1035,60 @@ struct TarjanSplitter {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: state._value_pc_16)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`takeRequest`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`takeRequest`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 _to = _ControlLocation.location1
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors2(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`startWalk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location2
@@ -1054,23 +1096,25 @@ struct TarjanSplitter {
                     _to = _ControlLocation.location3
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors3(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location2
@@ -1078,42 +1122,46 @@ struct TarjanSplitter {
                     _to = _ControlLocation.location1
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors4(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`answer`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`answer`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 _to = _ControlLocation.location0
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: state._value__swiftTLA_effects_15, _value_pc_16: state._value_pc_16)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
@@ -1224,7 +1272,7 @@ struct TarjanSplitter {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
         return try Self._visitSuccessors0(from: self, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, resuming: _cursor, visit)
@@ -1281,11 +1329,11 @@ struct TarjanSplitter {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1321,7 +1369,9 @@ struct TarjanSplitter {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1656,7 +1706,8 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1665,7 +1716,7 @@ struct TarjanSplitter {
             return false
         }
 
-        try SwiftTLA._authoredStep(_model.`takeRequest`())
+        try SwiftTLA._authoredStep(_model.`takeRequest`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
         let _to: _ControlLocation
         _to = _ControlLocation.location1
         _model._swiftTLAPosition = Self._authoredPosition(_to)
@@ -1677,7 +1728,7 @@ struct TarjanSplitter {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1695,7 +1746,7 @@ struct TarjanSplitter {
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1713,7 +1764,7 @@ struct TarjanSplitter {
             return false
         }
 
-        try SwiftTLA._authoredStep(_model.`answer`())
+        try SwiftTLA._authoredStep(_model.`answer`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = Self._authoredPosition(_to)
@@ -1729,13 +1780,15 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = TarjanSplitter._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1897,17 +1950,19 @@ struct TarjanSplitter {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .split(let _v0, let _v1):
-            try SwiftTLA._authoredStep(self.`split`(graph: _v0, _v1))
+            try SwiftTLA._authoredStep(self.`split`(graph: _v0, _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .split
         }
     }
@@ -2065,8 +2120,10 @@ struct TarjanSplitter {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2258,7 +2315,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8c7b68182e84f9f4795b458110321c7c7b2a6c2d19f2494d3e6c6e654caaac07", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7659638f61086f4d908176db6357988981f610f6d601a07508be3afa55c96ce2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

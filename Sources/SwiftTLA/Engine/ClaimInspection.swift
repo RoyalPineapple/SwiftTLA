@@ -173,42 +173,17 @@ struct ClaimInspection {
             yield &_swiftTLAState_probeRan
         }
     }
-
     mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool) throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
-        phase = .reachability
-        probe = AdmissionRules.temporalProbeRequired(excluded: excluded, collision: redirected)
-        reached = false
-        failed = false
-        probeRan = false
-        outputs.reachability()
+        return try self.begin(excluded: excluded, redirected: redirected, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func goal(@In([false, true]) found: Bool) throws {
-        try SwiftTLA._when(phase == .reachability, "phase == .reachability does not hold")
-        reached = found
-        phase = .invariant
-        outputs.invariants()
+        return try self.goal(found: found, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func safety(@In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(phase == .invariant, "phase == .invariant does not hold")
-        failed = violation
-        if probe {
-            phase = .temporal
-            outputs.temporal()
-        } else {
-            phase = .idle
-            outputs.complete(reached: reached, failed: failed)
-        }
+        return try self.safety(violation: violation, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func probed(@In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
-        probeRan = true
-        failed = failed || violation
-        phase = .idle
-        outputs.complete(reached: reached, failed: failed)
+        return try self.probed(violation: violation, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var probeWasRequested: Bool { phase != .temporal || probe }
@@ -268,6 +243,43 @@ struct ClaimInspection {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    mutating func begin(excluded: Bool, redirected: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+            phase = .reachability
+            probe = AdmissionRules.temporalProbeRequired(excluded: excluded, collision: redirected)
+            reached = false
+            failed = false
+            probeRan = false
+            outputs.reachability()
+        }
+
+    mutating func goal(found: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .reachability, "phase == .reachability does not hold")
+            reached = found
+            phase = .invariant
+            outputs.invariants()
+        }
+
+    mutating func safety(violation: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .invariant, "phase == .invariant does not hold")
+            failed = violation
+            if probe {
+                phase = .temporal
+                outputs.temporal()
+            } else {
+                phase = .idle
+                outputs.complete(reached: reached, failed: failed)
+            }
+        }
+
+    mutating func probed(violation: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
+            probeRan = true
+            failed = failed || violation
+            phase = .idle
+            outputs.complete(reached: reached, failed: failed)
+        }
 
     public enum Property: Hashable, CaseIterable, Sendable {
         case probeWasRequested
@@ -588,63 +600,71 @@ struct ClaimInspection {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, _excluded_1: SwiftTLA.TLAValue.BooleanLiteralType, _redirected_3: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, _excluded_1: SwiftTLA.TLAValue.BooleanLiteralType, _redirected_3: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`begin`(excluded: _excluded_1, redirected: _redirected_3))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`begin`(excluded: _excluded_1, redirected: _redirected_3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors1(from state: Self, _found_12: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, _found_12: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`goal`(found: _found_12))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`goal`(found: _found_12, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors2(from state: Self, _violation_18: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, _violation_18: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`safety`(violation: _violation_18))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`safety`(violation: _violation_18, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors3(from state: Self, _violation_26: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, _violation_26: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`probed`(violation: _violation_26))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`probed`(violation: _violation_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_5: _effects)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
@@ -698,7 +718,7 @@ struct ClaimInspection {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
         return try Self._visitSuccessors0(from: self, _excluded_1: _excluded_1, _redirected_3: _redirected_3, resuming: _cursor, visit)
@@ -755,11 +775,11 @@ struct ClaimInspection {
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -797,7 +817,9 @@ struct ClaimInspection {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1121,19 +1143,22 @@ struct ClaimInspection {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimInspection,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = ClaimInspection._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1268,26 +1293,28 @@ struct ClaimInspection {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .begin(let _v0, let _v1):
-            try SwiftTLA._authoredStep(self.`begin`(excluded: _v0, redirected: _v1))
+            try SwiftTLA._authoredStep(self.`begin`(excluded: _v0, redirected: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .begin
         case .goal(let _v0):
-            try SwiftTLA._authoredStep(self.`goal`(found: _v0))
+            try SwiftTLA._authoredStep(self.`goal`(found: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .goal
         case .safety(let _v0):
-            try SwiftTLA._authoredStep(self.`safety`(violation: _v0))
+            try SwiftTLA._authoredStep(self.`safety`(violation: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .safety
         case .probed(let _v0):
-            try SwiftTLA._authoredStep(self.`probed`(violation: _v0))
+            try SwiftTLA._authoredStep(self.`probed`(violation: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .probed
         }
     }
@@ -1414,8 +1441,10 @@ struct ClaimInspection {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1546,7 +1575,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("c15885952770ae19beee0b3376facec54cc05ef5a37073dc570fd42c08286781", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("dee4bfc6f7830dc2e47bbc3e5ac59915c10f105426c9ea3c8a66b8692bfcd0df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -32,23 +32,37 @@ public struct Mailbox<Element: Sendable> {
     public func admits(_ count: Int, reserving slots: Int) -> Bool {
         AdmissionRules.hasRoom(queued: pending.count, adding: count, reserved: slots, capacity: capacity)
     }
-
     public mutating func current() throws(Refusal) -> Element {
-        try SwiftTLA._when(!pending.isEmpty, "empty")
-        return pending[0]
+        return try self.current(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Publication after admission is total. A bad bound is a model fault.
     public mutating func append(_ element: Element) {
-        assert(hasRoom(for: 1))
-        pending.append(element)
+        return self.append(element, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     public mutating func removeFirst() {
-        pending = Array(pending.dropFirst())
+        return self.removeFirst(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var bounded: Bool { pending.count <= capacity }
+
+    public mutating func current(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) -> Element {
+            try SwiftTLA._when(!pending.isEmpty, "empty")
+            return pending[0]
+        }
+
+    public mutating func append(_ element: Element, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            if !(hasRoom(for: 1)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/Mailbox.swift", line: 34, column: 15,
+            assertions: _swiftTLAAssertions)
+            }
+            pending.append(element)
+        }
+
+    public mutating func removeFirst(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            pending = Array(pending.dropFirst())
+        }
 
     init(capacity: Int, pending: [Element]) {
         self.capacity = capacity
@@ -100,33 +114,35 @@ public struct Mailbox<Element: Sendable> {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .current:
-            return .current(try SwiftTLA._pickInPlace {
+            return .current(try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                let _reply = try SwiftTLA._authoredResult(_candidate.`current`())
+                let _reply = try SwiftTLA._authoredResult(_candidate.`current`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
                     return _reply
                 })
         case .append(let _v0):
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`append`(_v0))
+                try SwiftTLA._authoredStep(_candidate.`append`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .append
         case .removeFirst:
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`removeFirst`())
+                try SwiftTLA._authoredStep(_candidate.`removeFirst`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .removeFirst

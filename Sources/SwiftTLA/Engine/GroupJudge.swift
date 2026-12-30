@@ -91,8 +91,7 @@ struct GroupJudge {
 
     /// Only the holder asks: the graph and promises the groups to judge come from.
     mutating func load(graph: StateGraph, fairness: Fairness) {
-        self.graph = graph
-        self.fairness = fairness
+        return self.load(graph: graph, fairness: fairness, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var offsets: [Int] { graph.offsets }
@@ -104,14 +103,7 @@ struct GroupJudge {
 
     /// Only the holder asks, with a group of the loaded graph.
     mutating func judge(_ group: Set<Int>) {
-        let failing = firstFailingStrong(in: group)
-        if failing > 0 {
-            outputs.retry(group: group, with: Set(group.filter { state in !on(failing, at: state) }))
-        } else if (1..<conditionCount + 1).allSatisfy({ promise in holds(promise, in: group) }) {
-            outputs.fair(group: group)
-        } else {
-            outputs.unfair(group: group)
-        }
+        return self.judge(group, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     func on(_ promise: Int, at state: Int) -> Bool {
@@ -186,6 +178,26 @@ struct GroupJudge {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    mutating func load(graph: StateGraph, fairness: Fairness, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            self.graph = graph
+            self.fairness = fairness
+        }
+
+    mutating func judge(_ group: Set<Int>, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            let failing = firstFailingStrong(in: group)
+            if failing > 0 {
+                outputs.retry(group: group, with: Set(group.filter { state in
+                            !on(failing, at: state)
+                        }))
+            } else if (1 ..< conditionCount + 1).allSatisfy({ promise in
+                    holds(promise, in: group)
+                }) {
+                outputs.fair(group: group)
+            } else {
+                outputs.unfair(group: group)
+            }
+        }
 
     public enum Property: Hashable, CaseIterable, Sendable {
 
@@ -436,33 +448,37 @@ struct GroupJudge {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_2: _effects)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors1(from state: Self, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`judge`(_group_5))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`judge`(_group_5, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_2: _effects)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
@@ -515,7 +531,7 @@ struct GroupJudge {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
         return try Self._visitSuccessors0(from: self, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, resuming: _cursor, visit)
@@ -564,11 +580,11 @@ struct GroupJudge {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -604,7 +620,9 @@ struct GroupJudge {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -836,19 +854,22 @@ struct GroupJudge {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GroupJudge,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = GroupJudge._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -980,20 +1001,22 @@ struct GroupJudge {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .load(let _v0, let _v1):
-            try SwiftTLA._authoredStep(self.`load`(graph: _v0, fairness: _v1))
+            try SwiftTLA._authoredStep(self.`load`(graph: _v0, fairness: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .load
         case .judge(let _v0):
-            try SwiftTLA._authoredStep(self.`judge`(_v0))
+            try SwiftTLA._authoredStep(self.`judge`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .judge
         }
     }
@@ -1074,8 +1097,10 @@ struct GroupJudge {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1147,7 +1172,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("f761d72c8d5a606acd6de3da9e62e8edcffa18c6907d702f44f2fa66ea54f9db", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c2cd850b52cadc68b0b796879f38372adb93ecd68458e76491144f9dd05d761b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

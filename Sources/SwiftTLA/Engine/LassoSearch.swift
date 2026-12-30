@@ -118,20 +118,7 @@ struct LassoSearch {
             _cycles = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _cycles._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("cycles")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_cycles._swiftTLARequests, from: Self._swiftTLAMember_cycles)
-                    }
-                }
-                yield &_cycles
-            }
-            _swiftTLATakeOutputs_cycles()
+            yield &self[_swiftTLAChild_cycles: nil, assertions: nil]
         }
     }
 
@@ -144,20 +131,7 @@ struct LassoSearch {
             _paths = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _paths._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("paths")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
-                    }
-                }
-                yield &_paths
-            }
-            _swiftTLATakeOutputs_paths()
+            yield &self[_swiftTLAChild_paths: nil, assertions: nil]
         }
     }
 
@@ -455,13 +429,8 @@ struct LassoSearch {
         starts.count == 1 && region.via.isEmpty && region.visit.isEmpty
             && !region.first.contains(false) && !region.second.contains(false) && !region.allowed.contains(false) && !region.stutter.contains(false)
     }
-
     mutating func find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) {
-        prepare(input: input, groups: groups, region: region)
-        if phase == .layer {
-            paths.nearest(graph: graph, source: starts[0], eligible: eligible)
-            phase = .distance
-        }
+        return self.find(input: input, groups: groups, region: region, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// TemporalJudge owns the completed reach for this same unrestricted prefix.
@@ -469,18 +438,7 @@ struct LassoSearch {
     /// layer boundaries here so missing boundaries cannot certify absence.
     mutating func reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion,
                                 queue: [Int], ends: [Int], parent: [Int], via: [Int]) throws {
-        try SwiftTLA._when(input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count, "input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count does not hold")
-        try SwiftTLA._when(queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count, "queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count does not hold")
-        try SwiftTLA._when(parent.count == input.graph.count && via.count == input.graph.count, "parent.count == input.graph.count && via.count == input.graph.count does not hold")
-        try SwiftTLA._when(parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0, "parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0 does not hold")
-        try SwiftTLA._when(!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count, "!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count does not hold")
-        try SwiftTLA._when((1 ..< ends.count).allSatisfy { index in
-                ends[index - 1] < ends[index]
-            }, "(1..<ends.count).allSatisfy { index in ends[index - 1] < ends[index] } does not hold")
-        prepare(input: input, groups: groups, region: region)
-        if phase == .layer {
-            paths.reuse(graph: graph, source: starts[0], queue: queue, ends: ends, parent: parent, via: via)
-        }
+        return try self.reuse(input: input, groups: groups, region: region, queue: queue, ends: ends, parent: parent, via: via, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private mutating func prepare(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) {
@@ -539,52 +497,8 @@ struct LassoSearch {
             try await advance()
         }
     }
-
     private mutating func advance() throws {
-        try SwiftTLA._when(phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix, "phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix does not hold")
-        if phase == .layer {
-            selectLayer(queue: paths.queue, ends: paths.ends)
-        } else if phase == .group {
-            if group == groups.count || starts.isEmpty || (!region.via.isEmpty && triggers.isEmpty) {
-                phase = .idle
-                outputs.answer(trace: best)
-            } else {
-                let members = groups[group]
-                group += 1
-                let canVisit = region.visit.isEmpty || members.contains { state in region.visit[state - 1] }
-                if !members.isEmpty && canVisit {
-                    roots = members.sorted()
-                    required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
-                        : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
-                    beginRows()
-                }
-            }
-        } else if phase == .row {
-            addRow()
-        } else if phase == .root {
-            if root == roots.count {
-                phase = .group
-            } else {
-                root += 1
-                let cycleGraph = StateGraph(count: graph.count, offsets: offsets, targets: targets, initial: [])
-                let promises = Fairness(strong: fairness.strong, takes: takes, enabled: fairness.enabled)
-                cycles.find(graph: cycleGraph, ranks: moves.map { edge in actionRanks[edge] }, fairness: promises,
-                            required: StateSet(members: required), root: roots[root - 1])
-                phase = .cycle
-            }
-        } else {
-            if start == starts.count {
-                phase = .root
-            } else if !nearest.isEmpty {
-                paths.prefix(destination: roots[root - 1])
-                phase = .first
-            } else {
-                let target = triggers.isEmpty ? roots[root - 1] : triggers[trigger]
-                paths.find(graph: graph, from: only(starts[start]), to: only(target),
-                           within: StateSet(members: region.first), keeping: Array(repeating: true, count: graph.targets.count))
-                phase = .first
-            }
-        }
+        return try self.advance(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Build rows for the entire group in state order. Consecutive outside
@@ -618,20 +532,7 @@ struct LassoSearch {
         }
     }
     private mutating func answered(_ output: FairCycleSearch.Output) {
-        switch output {
-        case .answer(let found, let cycle, let cycleEdges):
-            if found {
-                loop = Array(cycle.dropFirst())
-                loopMoves = cycleEdges.map { edge in moves[edge - 1] }
-                start = 0
-                trigger = 0
-                phase = .prefix
-            } else {
-                // Each selected root in the nearest fair layer admits a fair walk.
-                assert(nearest.isEmpty)
-                phase = .root
-            }
-        }
+        return self.answered(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     func only(_ state: Int) -> StateSet {
@@ -647,25 +548,7 @@ struct LassoSearch {
         phase = .prefix
     }
     private mutating func received(_ output: PathSearch.Output) {
-        switch output {
-        case .reached: phase = .layer
-        case .unreachable: nextPrefix()
-        case .path(let trace):
-            if phase == .first && !triggers.isEmpty {
-                first = trace
-                paths.find(graph: graph, from: only(triggers[trigger]), to: only(roots[root - 1]),
-                           within: StateSet(members: region.second), keeping: Array(repeating: true, count: graph.targets.count))
-                phase = .second
-            } else {
-                let path = phase == .first ? trace.path : first.path + Array(trace.path.dropFirst())
-                let edges = phase == .first ? trace.edges : first.edges + trace.edges
-                let candidate = Trace(path: path, loop: loop, edges: edges + loopMoves)
-                if TemporalOrder.prefers(candidate, over: best, states: stateRanks, actions: actionRanks) {
-                    best = candidate
-                }
-                nextPrefix()
-            }
-        }
+        return self.received(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var witnessCloses: Bool {
@@ -726,6 +609,176 @@ struct LassoSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
+    mutating func find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            prepare(input: input, groups: groups, region: region)
+            if phase == .layer {
+                self[_swiftTLAChild_paths: _swiftTLAChoices, assertions: _swiftTLAAssertions].nearest(graph: graph, source: starts[0], eligible: eligible, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                phase = .distance
+            }
+        }
+
+    mutating func reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion,
+                                    queue: [Int], ends: [Int], parent: [Int], via: [Int], _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count, "input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count does not hold")
+            try SwiftTLA._when(queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count, "queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count does not hold")
+            try SwiftTLA._when(parent.count == input.graph.count && via.count == input.graph.count, "parent.count == input.graph.count && via.count == input.graph.count does not hold")
+            try SwiftTLA._when(parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0, "parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0 does not hold")
+            try SwiftTLA._when(!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count, "!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count does not hold")
+            try SwiftTLA._when((1 ..< ends.count).allSatisfy { index in
+                    ends[index - 1] < ends[index]
+                }, "(1..<ends.count).allSatisfy { index in ends[index - 1] < ends[index] } does not hold")
+            prepare(input: input, groups: groups, region: region)
+            if phase == .layer {
+                self[_swiftTLAChild_paths: _swiftTLAChoices, assertions: _swiftTLAAssertions].reuse(graph: graph, source: starts[0], queue: queue, ends: ends, parent: parent, via: via, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    private mutating func advance(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix, "phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix does not hold")
+            if phase == .layer {
+                selectLayer(queue: paths.queue, ends: paths.ends)
+            } else if phase == .group {
+                if group == groups.count || starts.isEmpty || (!region.via.isEmpty && triggers.isEmpty) {
+                    phase = .idle
+                    outputs.answer(trace: best)
+                } else {
+                    let members = groups[group]
+                    group += 1
+                    let canVisit = region.visit.isEmpty || members.contains { state in
+                        region.visit[state - 1]
+                    }
+                    if !members.isEmpty && canVisit {
+                        roots = members.sorted()
+                        required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
+                            : (1 ..< graph.count + 1).map { state in
+                            members.contains(state) && region.visit[state - 1]
+                        }
+                        beginRows()
+                    }
+                }
+            } else if phase == .row {
+                addRow()
+            } else if phase == .root {
+                if root == roots.count {
+                    phase = .group
+                } else {
+                    root += 1
+                    let cycleGraph = StateGraph(count: graph.count, offsets: offsets, targets: targets, initial: [])
+                    let promises = Fairness(strong: fairness.strong, takes: takes, enabled: fairness.enabled)
+                    self[_swiftTLAChild_cycles: _swiftTLAChoices, assertions: _swiftTLAAssertions].find(graph: cycleGraph, ranks: moves.map { edge in
+                            actionRanks[edge]
+                        }, fairness: promises,
+                                required: StateSet(members: required), root: roots[root - 1], _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                    phase = .cycle
+                }
+            } else {
+                if start == starts.count {
+                    phase = .root
+                } else if !nearest.isEmpty {
+                    self[_swiftTLAChild_paths: _swiftTLAChoices, assertions: _swiftTLAAssertions].prefix(destination: roots[root - 1], _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                    phase = .first
+                } else {
+                    let target = triggers.isEmpty ? roots[root - 1] : triggers[trigger]
+                    self[_swiftTLAChild_paths: _swiftTLAChoices, assertions: _swiftTLAAssertions].find(graph: graph, from: only(starts[start]), to: only(target),
+                               within: StateSet(members: region.first), keeping: Array(repeating: true, count: graph.targets.count), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                    phase = .first
+                }
+            }
+        }
+
+    private mutating func answered(_ output: FairCycleSearch.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .answer(let found, let cycle, let cycleEdges):
+                if found {
+                    loop = Array(cycle.dropFirst())
+                    loopMoves = cycleEdges.map { edge in
+                        moves[edge - 1]
+                    }
+                    start = 0
+                    trigger = 0
+                    phase = .prefix
+                } else {
+                    // Each selected root in the nearest fair layer admits a fair walk.
+                    if !(nearest.isEmpty) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/LassoSearch.swift", line: 225, column: 23,
+            assertions: _swiftTLAAssertions)
+                    }
+                    phase = .root
+                }
+            }
+        }
+
+    private mutating func received(_ output: PathSearch.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .reached:
+                phase = .layer
+            case .unreachable:
+                nextPrefix()
+            case .path(let trace):
+                if phase == .first && !triggers.isEmpty {
+                    first = trace
+                    self[_swiftTLAChild_paths: _swiftTLAChoices, assertions: _swiftTLAAssertions].find(graph: graph, from: only(triggers[trigger]), to: only(roots[root - 1]),
+                               within: StateSet(members: region.second), keeping: Array(repeating: true, count: graph.targets.count), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                    phase = .second
+                } else {
+                    let path = phase == .first ? trace.path : first.path + Array(trace.path.dropFirst())
+                    let edges = phase == .first ? trace.edges : first.edges + trace.edges
+                    let candidate = Trace(path: path, loop: loop, edges: edges + loopMoves)
+                    if TemporalOrder.prefers(candidate, over: best, states: stateRanks, actions: actionRanks) {
+                        best = candidate
+                    }
+                    nextPrefix()
+                }
+            }
+        }
+
+    subscript(_swiftTLAChild_cycles _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> FairCycleSearch {
+        get {
+            _cycles
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _cycles._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("cycles")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_cycles._swiftTLARequests, from: Self._swiftTLAMember_cycles)
+                    }
+                }
+                yield &_cycles
+            }
+            _swiftTLATakeOutputs_cycles(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_paths _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> PathSearch {
+        get {
+            _paths
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("paths")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
+                    }
+                }
+                yield &_paths
+            }
+            _swiftTLATakeOutputs_paths(choices: _choices, assertions: _assertions)
+        }
+    }
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
@@ -780,23 +833,25 @@ struct LassoSearch {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .find(let _v0, let _v1, let _v2):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`find`(input: _v0, groups: _v1, region: _v2))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`find`(input: _v0, groups: _v1, region: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .find
         case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5, let _v6):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`reuse`(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`reuse`(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .reuse
         }
@@ -1156,7 +1211,8 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LassoSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1167,7 +1223,7 @@ struct LassoSearch {
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<LassoSearch>(_model)
         let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
-        try SwiftTLA._authoredStep(_model.`advance`())
+        try SwiftTLA._authoredStep(_model.`advance`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = LassoSearch._authoredPosition(_to)
@@ -1443,7 +1499,9 @@ struct LassoSearch {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_cycles() {
+    private mutating func _swiftTLATakeOutputs_cycles(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_cycles._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -1452,7 +1510,7 @@ struct LassoSearch {
             SwiftTLA._observeTakenOutput(_output, of: _cycles._swiftTLAOutputs, from: "cycles",
         handler: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
-                try SwiftTLA._authoredStep(`answered`(_output))
+                try SwiftTLA._authoredStep(`answered`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -1465,7 +1523,7 @@ struct LassoSearch {
             SwiftTLA._observeTakenOutput(_output, of: _cycles._swiftTLAOutputs, from: "cycles",
         handler: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
-                try SwiftTLA._authoredStep(`answered`(_output))
+                try SwiftTLA._authoredStep(`answered`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -1480,7 +1538,9 @@ struct LassoSearch {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_paths() {
+    private mutating func _swiftTLATakeOutputs_paths(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_paths._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -1489,7 +1549,7 @@ struct LassoSearch {
             SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
         handler: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
-                try SwiftTLA._authoredStep(`received`(_output))
+                try SwiftTLA._authoredStep(`received`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -1502,7 +1562,7 @@ struct LassoSearch {
             SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
         handler: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
-                try SwiftTLA._authoredStep(`received`(_output))
+                try SwiftTLA._authoredStep(`received`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -1904,13 +1964,13 @@ struct LassoSearch {
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<FairCycleSearch>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`cycles`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_cycles: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 }),
             SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<PathSearch>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`paths`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_paths: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
@@ -1963,11 +2023,13 @@ struct LassoSearch {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout LassoSearch) throws -> SwiftTLA.TransitionEffectObservation? {
+        public static func perform(_ _action: OwnAction, on _model: inout LassoSearch,
+                                   choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+            throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = LassoSearch._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            _ = try _model._performStep(_request)
+            _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
         }
 
@@ -2157,18 +2219,20 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 0:
-            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)
+        return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters,
+                                  services: _services, choices: _choices, assertions: _assertions)
         case 1:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`cycles`, includeStutters: true)
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_cycles: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
             }
         case 2:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`paths`, includeStutters: true)
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_paths: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
             }
         default:
             return false
@@ -2179,14 +2243,16 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
           _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
           let _request = Self._stepInput(_own) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try self._performStep(_request)
+            _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -2459,7 +2525,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("58850b7f50dd3ced7cb0a011d649b5ee6cf3495fba07f1bd47c8b8c3208600c2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("fbc3f585c08cd14ae5984b3f09f476573e4e54d67ec44dc6df0e6e998a4dbc31", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

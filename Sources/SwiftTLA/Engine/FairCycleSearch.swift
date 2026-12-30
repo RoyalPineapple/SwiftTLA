@@ -336,28 +336,7 @@ struct FairCycleSearch {
 
     /// Only the holder asks, including from its output handlers. Every question starts a fresh search.
     mutating func find(graph: StateGraph, ranks: [Int], fairness: Fairness, required: StateSet, root: Int) {
-        self.graph = graph
-        self.ranks = ranks
-        self.fairness = fairness
-        self.required = required.members
-        self.root = root
-        node = []
-        visited = []
-        status = []
-        level = []
-        parent = []
-        parentEdge = []
-        numbered = [:]
-        head = 0
-        current = 0
-        edge = 0
-        bestParent = 0
-        bestEdge = 0
-        found = false
-        walker = 0
-        cycle = []
-        cycleEdges = []
-        searching = true
+        return self.find(graph: graph, ranks: ranks, fairness: fairness, required: required, root: root, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Whether some node is required.
@@ -470,95 +449,37 @@ struct FairCycleSearch {
 
     /// Numbers the configuration of the root before any edge: configuration one.
     private mutating func start() throws {
-        try SwiftTLA._when(searching, "searching does not hold")
-        let first = (1..<conditionCount + 1).map { condition in initialStatus(condition) }
-        let hasVisited = required[root - 1]
-        node = [root]
-        visited = [hasVisited]
-        status = first
-        level = [1]
-        parent = [0]
-        parentEdge = [0]
-        numbered = [key(at: root, hasVisited: hasVisited, statuses: first): 1]
+        return try self.start(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Takes the next configuration from the queue to read its node's edges. False when the queue is read, or when
     /// a completion is kept and its level is done.
     private mutating func take() -> Bool {
-        if head == node.count || (bestParent != 0 && level[head] != level[bestParent - 1]) {
-            return false
-        }
-        head += 1
-        current = head
-        edge = offsets[node[current - 1] - 1]
-        return true
+        return self.take(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Reads the next edge of `current`'s node. An edge that closes a fair cycle at the root is a completion, kept
     /// when it comes before the kept one; any other edge leads to a configuration, numbered if it is new and given
     /// the earlier way to it if it is on the next level. False when every edge is read.
     private mutating func scan() -> Bool {
-        if edge == offsets[node[current - 1]] {
-            return false
-        }
-        let target = targets[edge]
-        let nextStatus = (1..<conditionCount + 1).map { condition in
-            advancedStatus(condition, from: current, through: edge + 1)
-        }
-        let nextVisited = visited[current - 1] || required[target - 1]
-        let previous = numbered[key(at: target, hasVisited: nextVisited, statuses: nextStatus), default: 0]
-        if target == root && isFair(nextStatus, hasVisited: nextVisited) {
-            if bestParent == 0 || precedes(current, edge + 1, bestParent, bestEdge) {
-                bestParent = current
-                bestEdge = edge + 1
-            }
-        } else if previous == 0 {
-            numbered[key(at: target, hasVisited: nextVisited, statuses: nextStatus)] = node.count + 1
-            node.append(target)
-            visited.append(nextVisited)
-            status.append(contentsOf: nextStatus)
-            level.append(level[current - 1] + 1)
-            parent.append(current)
-            parentEdge.append(edge + 1)
-        } else if level[previous - 1] == level[current - 1] + 1
-                    && precedes(current, edge + 1, parent[previous - 1], parentEdge[previous - 1]) {
-            parent[previous - 1] = current
-            parentEdge[previous - 1] = edge + 1
-        }
-        edge += 1
-        return true
+        return self.scan(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Makes room for the kept completion's walk and starts it at the configuration the completion leaves from. False
     /// when no completion was kept.
     private mutating func startCycle() -> Bool {
-        if bestParent == 0 {
-            return false
-        }
-        found = true
-        cycle = Array(repeating: 0, count: level[bestParent - 1] + 1)
-        cycleEdges = Array(repeating: 0, count: level[bestParent - 1])
-        cycle[level[bestParent - 1]] = root
-        cycleEdges[level[bestParent - 1] - 1] = bestEdge
-        walker = bestParent
-        return true
+        return self.startCycle(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Writes `walker`'s node, and the edge it was found by, at its level, and moves to the configuration it was
     /// found from. False after the first configuration.
     private mutating func extendCycle() -> Bool {
-        cycle[level[walker - 1] - 1] = node[walker - 1]
-        if level[walker - 1] > 1 {
-            cycleEdges[level[walker - 1] - 2] = parentEdge[walker - 1]
-        }
-        walker = parent[walker - 1]
-        return walker != 0
+        return self.extendCycle(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Return to the waiting step before the holder can ask its next question.
     private mutating func answer() {
-        searching = false
-        outputs.answer(found: found, cycle: cycle, cycleEdges: cycleEdges)
+        return self.answer(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // Each configuration is numbered once, by its key, and the tables have one entry for each.
@@ -881,6 +802,115 @@ struct FairCycleSearch {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    mutating func find(graph: StateGraph, ranks: [Int], fairness: Fairness, required: StateSet, root: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            self.graph = graph
+            self.ranks = ranks
+            self.fairness = fairness
+            self.required = required.members
+            self.root = root
+            node = []
+            visited = []
+            status = []
+            level = []
+            parent = []
+            parentEdge = []
+            numbered = [:]
+            head = 0
+            current = 0
+            edge = 0
+            bestParent = 0
+            bestEdge = 0
+            found = false
+            walker = 0
+            cycle = []
+            cycleEdges = []
+            searching = true
+        }
+
+    private mutating func start(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(searching, "searching does not hold")
+            let first = (1 ..< conditionCount + 1).map { condition in
+                initialStatus(condition)
+            }
+            let hasVisited = required[root - 1]
+            node = [root]
+            visited = [hasVisited]
+            status = first
+            level = [1]
+            parent = [0]
+            parentEdge = [0]
+            numbered = [key(at: root, hasVisited: hasVisited, statuses: first): 1]
+        }
+
+    private mutating func take(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if head == node.count || (bestParent != 0 && level[head] != level[bestParent - 1]) {
+                return false
+            }
+            head += 1
+            current = head
+            edge = offsets[node[current - 1] - 1]
+            return true
+        }
+
+    private mutating func scan(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if edge == offsets[node[current - 1]] {
+                return false
+            }
+            let target = targets[edge]
+            let nextStatus = (1 ..< conditionCount + 1).map { condition in
+                advancedStatus(condition, from: current, through: edge + 1)
+            }
+            let nextVisited = visited[current - 1] || required[target - 1]
+            let previous = numbered[key(at: target, hasVisited: nextVisited, statuses: nextStatus), default: 0]
+            if target == root && isFair(nextStatus, hasVisited: nextVisited) {
+                if bestParent == 0 || precedes(current, edge + 1, bestParent, bestEdge) {
+                    bestParent = current
+                    bestEdge = edge + 1
+                }
+            } else if previous == 0 {
+                numbered[key(at: target, hasVisited: nextVisited, statuses: nextStatus)] = node.count + 1
+                node.append(target)
+                visited.append(nextVisited)
+                status.append(contentsOf: nextStatus)
+                level.append(level[current - 1] + 1)
+                parent.append(current)
+                parentEdge.append(edge + 1)
+            } else if level[previous - 1] == level[current - 1] + 1
+                        && precedes(current, edge + 1, parent[previous - 1], parentEdge[previous - 1]) {
+                parent[previous - 1] = current
+                parentEdge[previous - 1] = edge + 1
+            }
+            edge += 1
+            return true
+        }
+
+    private mutating func startCycle(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if bestParent == 0 {
+                return false
+            }
+            found = true
+            cycle = Array(repeating: 0, count: level[bestParent - 1] + 1)
+            cycleEdges = Array(repeating: 0, count: level[bestParent - 1])
+            cycle[level[bestParent - 1]] = root
+            cycleEdges[level[bestParent - 1] - 1] = bestEdge
+            walker = bestParent
+            return true
+        }
+
+    private mutating func extendCycle(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            cycle[level[walker - 1] - 1] = node[walker - 1]
+            if level[walker - 1] > 1 {
+                cycleEdges[level[walker - 1] - 2] = parentEdge[walker - 1]
+            }
+            walker = parent[walker - 1]
+            return walker != 0
+        }
+
+    private mutating func answer(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            searching = false
+            outputs.answer(found: found, cycle: cycle, cycleEdges: cycleEdges)
+        }
 
     public enum Property: Hashable, CaseIterable, Sendable {
         case configurationsAreNumberedOnce
@@ -1595,54 +1625,60 @@ struct FairCycleSearch {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`find`(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: state._value_pc_23)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`start`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`start`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 _to = _ControlLocation.location1
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors2(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`take`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location2
@@ -1650,23 +1686,25 @@ struct FairCycleSearch {
                     _to = _ControlLocation.location3
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors3(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location2
@@ -1674,23 +1712,25 @@ struct FairCycleSearch {
                     _to = _ControlLocation.location1
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors4(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`startCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location4
@@ -1698,23 +1738,25 @@ struct FairCycleSearch {
                     _to = _ControlLocation.location5
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location4) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`extendCycle`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`extendCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location4
@@ -1722,42 +1764,46 @@ struct FairCycleSearch {
                     _to = _ControlLocation.location5
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors6(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors6(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location5) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`answer`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`answer`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 _to = _ControlLocation.location0
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors7(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors7(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: state._value__swiftTLA_effects_22, _value_pc_23: state._value_pc_23)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
@@ -1888,7 +1934,7 @@ struct FairCycleSearch {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .find(graph: let ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: let ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: let ___binder_4_1_29_0_4_0_1_2_s0_2, required: let ___binder_4_1_29_0_4_0_1_3_s0_3, root: let ___binder_4_1_29_0_4_0_1_4_s0_4):
         return try Self._visitSuccessors0(from: self, ___binder_4_1_29_0_4_0_1_0_s0_0: ___binder_4_1_29_0_4_0_1_0_s0_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, ___binder_4_1_29_0_4_0_1_3_s0_3: ___binder_4_1_29_0_4_0_1_3_s0_3, ___binder_4_1_29_0_4_0_1_4_s0_4: ___binder_4_1_29_0_4_0_1_4_s0_4, resuming: _cursor, visit)
@@ -1949,11 +1995,11 @@ struct FairCycleSearch {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1989,7 +2035,9 @@ struct FairCycleSearch {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -2462,7 +2510,8 @@ struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -2471,7 +2520,7 @@ struct FairCycleSearch {
             return false
         }
 
-        try SwiftTLA._authoredStep(_model.`start`())
+        try SwiftTLA._authoredStep(_model.`start`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
         let _to: _ControlLocation
         _to = _ControlLocation.location1
         _model._swiftTLAPosition = Self._authoredPosition(_to)
@@ -2483,7 +2532,7 @@ struct FairCycleSearch {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`take`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`take`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2501,7 +2550,7 @@ struct FairCycleSearch {
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2519,7 +2568,7 @@ struct FairCycleSearch {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`startCycle`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -2537,7 +2586,7 @@ struct FairCycleSearch {
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`extendCycle`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`extendCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -2555,7 +2604,7 @@ struct FairCycleSearch {
             return false
         }
 
-        try SwiftTLA._authoredStep(_model.`answer`())
+        try SwiftTLA._authoredStep(_model.`answer`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = Self._authoredPosition(_to)
@@ -2571,13 +2620,15 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = FairCycleSearch._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -2796,17 +2847,19 @@ struct FairCycleSearch {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
-            try SwiftTLA._authoredStep(self.`find`(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4))
+            try SwiftTLA._authoredStep(self.`find`(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .find
         }
     }
@@ -3021,8 +3074,10 @@ struct FairCycleSearch {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -3278,7 +3333,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("ae2796064746fe2e24e517b1305a1368ba1b78b7c46f257affbcd587aea9c1bf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0ca8f7a9a622f57eaf965b586b6911b96f0cd8e31593b601f1d1c6b9551fe17e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -187,69 +187,25 @@ struct BipartiteMatching {
 
     /// Starts the round of the next left vertex; says false after the last one.
     private mutating func nextLeft() -> Bool {
-        if root == leftCount { return false }
-        root += 1
-        cursor[root - 1] = offsets[root - 1]
-        current = root
-        return true
+        return self.nextLeft(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Reads the next candidate of `current`. Says true while the search goes on (a seen candidate skipped, an owned
     /// one descended into, or a finished vertex left for its predecessor), and false once it found a free candidate
     /// or the root has read every candidate.
     private mutating func scan() -> Bool {
-        if cursor[current - 1] == offsets[current] {
-            if current == root {
-                current = 0
-                return false
-            }
-            current = from[current - 1]
-            return true
-        }
-        candidate = targets[cursor[current - 1]]
-        if seen[candidate - 1] == root {
-            cursor[current - 1] += 1
-            return true
-        }
-        if owner[candidate - 1] == 0 {
-            cursor[current - 1] += 1
-            seen[candidate - 1] = root
-            walker = current
-            gift = candidate
-            return false
-        }
-        cursor[current - 1] += 1
-        seen[candidate - 1] = root
-        from[owner[candidate - 1] - 1] = current
-        via[owner[candidate - 1] - 1] = candidate
-        cursor[owner[candidate - 1] - 1] = offsets[owner[candidate - 1] - 1]
-        current = owner[candidate - 1]
-        return true
+        return self.scan(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Whether the search found a free right vertex, `gift`, for `walker`. Otherwise the root has no augmenting
     /// path: the round failed.
     private mutating func foundPath() -> Bool {
-        if walker == 0 {
-            failed = true
-            return false
-        }
-        return true
+        return self.foundPath(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Hands `gift` to `walker` and moves one level up the path; says false once the root has its partner.
     private mutating func augment() -> Bool {
-        owner[gift - 1] = walker
-        partner[walker - 1] = gift
-        if walker == root {
-            walker = 0
-            gift = 0
-            current = 0
-            return false
-        }
-        gift = via[walker - 1]
-        walker = from[walker - 1]
-        return true
+        return self.augment(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cursorsStayInRange: Bool {
@@ -457,6 +413,68 @@ struct BipartiteMatching {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func nextLeft(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if root == leftCount {
+                return false
+            }
+            root += 1
+            cursor[root - 1] = offsets[root - 1]
+            current = root
+            return true
+        }
+
+    private mutating func scan(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if cursor[current - 1] == offsets[current] {
+                if current == root {
+                    current = 0
+                    return false
+                }
+                current = from[current - 1]
+                return true
+            }
+            candidate = targets[cursor[current - 1]]
+            if seen[candidate - 1] == root {
+                cursor[current - 1] += 1
+                return true
+            }
+            if owner[candidate - 1] == 0 {
+                cursor[current - 1] += 1
+                seen[candidate - 1] = root
+                walker = current
+                gift = candidate
+                return false
+            }
+            cursor[current - 1] += 1
+            seen[candidate - 1] = root
+            from[owner[candidate - 1] - 1] = current
+            via[owner[candidate - 1] - 1] = candidate
+            cursor[owner[candidate - 1] - 1] = offsets[owner[candidate - 1] - 1]
+            current = owner[candidate - 1]
+            return true
+        }
+
+    private mutating func foundPath(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if walker == 0 {
+                failed = true
+                return false
+            }
+            return true
+        }
+
+    private mutating func augment(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            owner[gift - 1] = walker
+            partner[walker - 1] = gift
+            if walker == root {
+                walker = 0
+                gift = 0
+                current = 0
+                return false
+            }
+            gift = via[walker - 1]
+            walker = from[walker - 1]
+            return true
+        }
 
     fileprivate static var _configurationIdentity: String {
         "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
@@ -978,17 +996,19 @@ struct BipartiteMatching {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`nextLeft`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`nextLeft`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -996,21 +1016,23 @@ struct BipartiteMatching {
             _to = _ControlLocation.location4
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1018,21 +1040,23 @@ struct BipartiteMatching {
             _to = _ControlLocation.location2
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`foundPath`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`foundPath`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -1040,21 +1064,23 @@ struct BipartiteMatching {
             _to = _ControlLocation.location4
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`augment`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`augment`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -1062,20 +1088,22 @@ struct BipartiteMatching {
             _to = _ControlLocation.location0
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_12: state._value_pc_12)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1167,7 +1195,7 @@ struct BipartiteMatching {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .nextLeft:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1222,11 +1250,11 @@ struct BipartiteMatching {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1262,7 +1290,9 @@ struct BipartiteMatching {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1316,7 +1346,7 @@ struct BipartiteMatching {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextLeft")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextLeft") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`nextLeft`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextLeft`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1330,7 +1360,7 @@ struct BipartiteMatching {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1344,7 +1374,7 @@ struct BipartiteMatching {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "foundPath")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "foundPath") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`foundPath`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`foundPath`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1358,7 +1388,7 @@ struct BipartiteMatching {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "augment")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "augment") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`augment`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`augment`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1692,7 +1722,8 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1701,7 +1732,7 @@ struct BipartiteMatching {
             return false
         }
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`nextLeft`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextLeft`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1718,7 +1749,7 @@ struct BipartiteMatching {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1736,7 +1767,7 @@ struct BipartiteMatching {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`foundPath`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`foundPath`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -1753,7 +1784,7 @@ struct BipartiteMatching {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`augment`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`augment`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -1775,7 +1806,9 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -1865,7 +1898,8 @@ struct BipartiteMatching {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -1997,8 +2031,10 @@ struct BipartiteMatching {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2133,7 +2169,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("abc2a2378cb3894bd7e3e9d979afd701144d2d11acc94367eb4b533bd5104814", _build, [])
+        return ("d735d62676fba31cdfd3cb06c2cb49e51977f69b6054f39c364fd95971023821", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -201,99 +201,34 @@ package struct CandidateIndex {
     }
     static func occupied(_ slot: Int) -> Bool { slot != 0 }
     static func compares(storedHash: Int, hash: Int) -> Bool { storedHash == hash }
-
     mutating func begin() throws {
-        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
-        if consumed == hashes.count {
-            phase = .done
-        } else if Self.keepsUnhashed(hasUnhashed: false, hashedCount: kept.count) {
-            position = 0
-            phase = .append
-        } else if slots.isEmpty {
-            position = 0
-            phase = .scan
-        } else {
-            position = Self.firstSlot(hash: hashes[consumed], capacity: slots.count)
-            phase = .probe
-        }
+        return try self.begin(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     func matches(_ member: Int) -> Bool {
         Self.compares(storedHash: hashes[kept[member - 1] - 1], hash: hashes[consumed])
             && identities[kept[member - 1] - 1] == identities[consumed]
     }
-
     mutating func scan() throws {
-        try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
-        if position == kept.count {
-            phase = .append
-        } else if matches(position + 1) {
-            consumed += 1
-            phase = .start
-        } else {
-            position += 1
-        }
+        return try self.scan(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func probe() throws {
-        try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
-        if !Self.occupied(slots[position]) {
-            phase = .append
-        } else if matches(slots[position]) {
-            consumed += 1
-            phase = .start
-        } else {
-            position = Self.nextSlot(position: position, capacity: slots.count)
-        }
+        return try self.probe(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func append() throws {
-        try SwiftTLA._when(phase == .append, "phase == .append does not hold")
-        kept.append(consumed + 1)
-        if slots.isEmpty {
-            if Self.usesSlots(candidateCount: kept.count, linearLimit: linearLimit) {
-                phase = .rebuild
-            } else {
-                consumed += 1
-                phase = .start
-            }
-        } else if Self.grows(candidateCount: kept.count, capacity: slots.count) {
-            phase = .rebuild
-        } else {
-            slots[position] = kept.count
-            consumed += 1
-            phase = .start
-        }
+        return try self.append(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func rebuild() throws {
-        try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
-        let capacity = Self.capacityFor(candidateCount: kept.count,
-            from: Self.startingCapacity(existing: slots.count, linearLimit: linearLimit))
-        slots = Array(repeating: 0, count: capacity)
-        rebuilding = 1
-        position = Self.firstSlot(hash: hashes[kept[0] - 1], capacity: capacity)
-        phase = .place
+        return try self.rebuild(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func place() throws {
-        try SwiftTLA._when(phase == .place, "phase == .place does not hold")
-        if Self.occupied(slots[position]) {
-            position = Self.nextSlot(position: position, capacity: slots.count)
-        } else {
-            slots[position] = rebuilding
-            if rebuilding == kept.count {
-                consumed += 1
-                phase = .start
-            } else {
-                rebuilding += 1
-                position = Self.firstSlot(hash: hashes[kept[rebuilding - 1] - 1], capacity: slots.count)
-            }
-        }
+        return try self.place(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
+    mutating func Terminating() throws {
+        return try self.Terminating(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    }
 
     var representativesAreUnique: Bool {
         (0..<kept.count).allSatisfy { member in
@@ -390,6 +325,95 @@ package struct CandidateIndex {
                 preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
+    }
+
+    mutating func begin(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .start, "phase == .start does not hold")
+            if consumed == hashes.count {
+                phase = .done
+            } else if Self.keepsUnhashed(hasUnhashed: false, hashedCount: kept.count) {
+                position = 0
+                phase = .append
+            } else if slots.isEmpty {
+                position = 0
+                phase = .scan
+            } else {
+                position = Self.firstSlot(hash: hashes[consumed], capacity: slots.count)
+                phase = .probe
+            }
+        }
+
+    mutating func scan(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
+            if position == kept.count {
+                phase = .append
+            } else if matches(position + 1) {
+                consumed += 1
+                phase = .start
+            } else {
+                position += 1
+            }
+        }
+
+    mutating func probe(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
+            if !Self.occupied(slots[position]) {
+                phase = .append
+            } else if matches(slots[position]) {
+                consumed += 1
+                phase = .start
+            } else {
+                position = Self.nextSlot(position: position, capacity: slots.count)
+            }
+        }
+
+    mutating func append(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .append, "phase == .append does not hold")
+            kept.append(consumed + 1)
+            if slots.isEmpty {
+                if Self.usesSlots(candidateCount: kept.count, linearLimit: linearLimit) {
+                    phase = .rebuild
+                } else {
+                    consumed += 1
+                    phase = .start
+                }
+            } else if Self.grows(candidateCount: kept.count, capacity: slots.count) {
+                phase = .rebuild
+            } else {
+                slots[position] = kept.count
+                consumed += 1
+                phase = .start
+            }
+        }
+
+    mutating func rebuild(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
+            let capacity = Self.capacityFor(candidateCount: kept.count,
+                from: Self.startingCapacity(existing: slots.count, linearLimit: linearLimit))
+            slots = Array(repeating: 0, count: capacity)
+            rebuilding = 1
+            position = Self.firstSlot(hash: hashes[kept[0] - 1], capacity: capacity)
+            phase = .place
+        }
+
+    mutating func place(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .place, "phase == .place does not hold")
+            if Self.occupied(slots[position]) {
+                position = Self.nextSlot(position: position, capacity: slots.count)
+            } else {
+                slots[position] = rebuilding
+                if rebuilding == kept.count {
+                    consumed += 1
+                    phase = .start
+                } else {
+                    rebuilding += 1
+                    position = Self.firstSlot(hash: hashes[kept[rebuilding - 1] - 1], capacity: slots.count)
+                }
+            }
+        }
+
+    mutating func Terminating(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 
     fileprivate static var _configurationIdentity: String {
@@ -747,94 +771,108 @@ package struct CandidateIndex {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`begin`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`begin`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`scan`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`probe`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`probe`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`append`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`append`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`rebuild`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`rebuild`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors5(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`place`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`place`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors6(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors6(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`Terminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }) { _next, _choices in
 
             let candidate = _next
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -906,7 +944,7 @@ package struct CandidateIndex {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .begin:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -965,11 +1003,11 @@ package struct CandidateIndex {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1005,7 +1043,9 @@ package struct CandidateIndex {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1279,19 +1319,22 @@ package struct CandidateIndex {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CandidateIndex,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = CandidateIndex._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1426,35 +1469,37 @@ package struct CandidateIndex {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .begin:
-            try SwiftTLA._authoredStep(self.`begin`())
+            try SwiftTLA._authoredStep(self.`begin`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .begin
         case .scan:
-            try SwiftTLA._authoredStep(self.`scan`())
+            try SwiftTLA._authoredStep(self.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .scan
         case .probe:
-            try SwiftTLA._authoredStep(self.`probe`())
+            try SwiftTLA._authoredStep(self.`probe`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .probe
         case .append:
-            try SwiftTLA._authoredStep(self.`append`())
+            try SwiftTLA._authoredStep(self.`append`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .append
         case .rebuild:
-            try SwiftTLA._authoredStep(self.`rebuild`())
+            try SwiftTLA._authoredStep(self.`rebuild`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .rebuild
         case .place:
-            try SwiftTLA._authoredStep(self.`place`())
+            try SwiftTLA._authoredStep(self.`place`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .place
         case .Terminating:
-            try SwiftTLA._authoredStep(self.`Terminating`())
+            try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
     }
@@ -1594,8 +1639,10 @@ package struct CandidateIndex {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1700,7 +1747,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("42e77ae82977813f267044b63529489ea7c9acd23ede5cf6f007df4bcf8cf028", _build, [])
+        return ("517397c9e59cccb1ddd227548ee7e3ace5415639232c066438389e9af5f939a8", _build, [])
     }
 
     @_documentation(visibility: internal)

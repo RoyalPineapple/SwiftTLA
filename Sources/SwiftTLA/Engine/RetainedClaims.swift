@@ -91,20 +91,7 @@ struct RetainedClaims {
             _review = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _review._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("review")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
-                    }
-                }
-                yield &_review
-            }
-            _swiftTLATakeOutputs_review()
+            yield &self[_swiftTLAChild_review: nil, assertions: nil]
         }
     }
 
@@ -131,43 +118,17 @@ struct RetainedClaims {
             try await advance()
         }
     }
-
     private mutating func advance() throws {
-        try SwiftTLA._when(!published, "!published does not hold")
-        if review.phase == .initials {
-            try review.scanInitial()
-        } else if review.phase == .edges {
-            try review.scanEdge()
-        } else {
-            if review.phase == .probing {
-                outputs.transition(source: review.source, slot: review.edge + 1)
-            } else if review.phase == .fairness {
-                outputs.condition(number: review.condition)
-            } else if review.phase == .fairBehavior {
-                outputs.behavior()
-            } else {
-                outputs.finished()
-            }
-            published = true
-        }
+        return try self.advance(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func answerTransition(allowed: Bool) throws {
-        try SwiftTLA._when(published, "published does not hold")
-        try review.answerTransition(allowed: allowed)
-        published = false
+        return try self.answerTransition(allowed: allowed, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func answerCondition(holds: Bool) throws {
-        try SwiftTLA._when(published, "published does not hold")
-        try review.answerFairness(holds: holds)
-        published = false
+        return try self.answerCondition(holds: holds, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func answerBehavior(exists: Bool) throws {
-        try SwiftTLA._when(published, "published does not hold")
-        try review.answerFairBehavior(exists: exists)
-        published = false
+        return try self.answerBehavior(exists: exists, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var publishedOnlyAtAQuestionOrVerdict: Bool {
@@ -229,6 +190,67 @@ struct RetainedClaims {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
+    private mutating func advance(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(!published, "!published does not hold")
+            if review.phase == .initials {
+                try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].scanInitial(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            } else if review.phase == .edges {
+                try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].scanEdge(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            } else {
+                if review.phase == .probing {
+                    outputs.transition(source: review.source, slot: review.edge + 1)
+                } else if review.phase == .fairness {
+                    outputs.condition(number: review.condition)
+                } else if review.phase == .fairBehavior {
+                    outputs.behavior()
+                } else {
+                    outputs.finished()
+                }
+                published = true
+            }
+        }
+
+    mutating func answerTransition(allowed: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(published, "published does not hold")
+            try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].answerTransition(allowed: allowed, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            published = false
+        }
+
+    mutating func answerCondition(holds: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(published, "published does not hold")
+            try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].answerFairness(holds: holds, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            published = false
+        }
+
+    mutating func answerBehavior(exists: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(published, "published does not hold")
+            try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].answerFairBehavior(exists: exists, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            published = false
+        }
+
+    subscript(_swiftTLAChild_review _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ProjectionReview {
+        get {
+            _review
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _review._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("review")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
+                    }
+                }
+                yield &_review
+            }
+            _swiftTLATakeOutputs_review(choices: _choices, assertions: _assertions)
+        }
+    }
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
@@ -276,28 +298,30 @@ struct RetainedClaims {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .answerTransition(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`answerTransition`(allowed: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`answerTransition`(allowed: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .answerTransition
         case .answerCondition(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`answerCondition`(holds: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`answerCondition`(holds: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .answerCondition
         case .answerBehavior(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`answerBehavior`(exists: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`answerBehavior`(exists: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .answerBehavior
         }
@@ -609,7 +633,8 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RetainedClaims,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -620,7 +645,7 @@ struct RetainedClaims {
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<RetainedClaims>(_model)
         let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
-        try SwiftTLA._authoredStep(_model.`advance`())
+        try SwiftTLA._authoredStep(_model.`advance`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = RetainedClaims._authoredPosition(_to)
@@ -742,7 +767,9 @@ struct RetainedClaims {
         }
     }
 
-    private mutating func _swiftTLATakeOutputs_review() {
+    private mutating func _swiftTLATakeOutputs_review(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+    ) {
         SwiftTLA._dropOwnedOutputs(&_review)
     }
 
@@ -1065,11 +1092,13 @@ struct RetainedClaims {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout RetainedClaims) throws -> SwiftTLA.TransitionEffectObservation? {
+        public static func perform(_ _action: OwnAction, on _model: inout RetainedClaims,
+                                   choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+            throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = RetainedClaims._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            _ = try _model._performStep(_request)
+            _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
         }
 
@@ -1220,14 +1249,16 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 0:
-            return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)
+        return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters,
+                                  services: _services, choices: _choices, assertions: _assertions)
         case 1:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`review`, includeStutters: true)
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_review: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
             }
         default:
             return false
@@ -1238,14 +1269,16 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
           _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
           let _request = Self._stepInput(_own) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try self._performStep(_request)
+            _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1323,7 +1356,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("ea1687f1dee8a2c512f00d063c13d2f5385eafb98207340d6e9703e6c794861a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("c4f62bbd28613404917f84c4ad35225c823937e4ee09c09ed4ccf24514011a10", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -208,34 +208,7 @@ package struct PostOrderClosure {
     /// finishes the node on top. False when every root is searched, or at an edge to a node on the stack:
     /// that edge closes a cycle.
     private mutating func walk() -> Bool {
-        if depth == 0 {
-            rootsRead = firstUnenteredRoot(from: rootsRead)
-            if rootsRead == roots.count {
-                return false
-            }
-            rootsRead += 1
-            candidate = roots[rootsRead - 1]
-            enter()
-            return true
-        }
-        let top = stack[depth - 1]
-        if cursor[top - 1] == offsets[top] {
-            order.append(top)
-            onStack[top - 1] = 0
-            depth -= 1
-            return true
-        }
-        candidate = targets[cursor[top - 1]]
-        cursor[top - 1] += 1
-        edges.append(cursor[top - 1])
-        if onStack[candidate - 1] > 0 {
-            return false
-        }
-        if discovered[candidate - 1] == 0 {
-            foundBy[candidate - 1] = cursor[top - 1]
-            enter()
-        }
-        return true
+        return self.walk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Pushes `candidate` and starts reading its edges.
@@ -251,22 +224,12 @@ package struct PostOrderClosure {
     /// Whether the walk stopped at an edge that closes a cycle, which leaves its nodes on the stack. The copy
     /// then starts where the edge's target is on the stack.
     private mutating func stoppedAtCycle() -> Bool {
-        if depth == 0 {
-            return false
-        }
-        copied = onStack[candidate - 1]
-        return true
+        return self.stoppedAtCycle(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Copies the next node of the stack into `cycle`, then closes it with the candidate.
     private mutating func copy() -> Bool {
-        if copied <= depth {
-            cycle.append(stack[copied - 1])
-            copied += 1
-            return true
-        }
-        cycle.append(candidate)
-        return false
+        return self.copy(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cursorsStayInRange: Bool {
@@ -490,6 +453,55 @@ package struct PostOrderClosure {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func walk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if depth == 0 {
+                rootsRead = firstUnenteredRoot(from: rootsRead)
+                if rootsRead == roots.count {
+                    return false
+                }
+                rootsRead += 1
+                candidate = roots[rootsRead - 1]
+                enter()
+                return true
+            }
+            let top = stack[depth - 1]
+            if cursor[top - 1] == offsets[top] {
+                order.append(top)
+                onStack[top - 1] = 0
+                depth -= 1
+                return true
+            }
+            candidate = targets[cursor[top - 1]]
+            cursor[top - 1] += 1
+            edges.append(cursor[top - 1])
+            if onStack[candidate - 1] > 0 {
+                return false
+            }
+            if discovered[candidate - 1] == 0 {
+                foundBy[candidate - 1] = cursor[top - 1]
+                enter()
+            }
+            return true
+        }
+
+    private mutating func stoppedAtCycle(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if depth == 0 {
+                return false
+            }
+            copied = onStack[candidate - 1]
+            return true
+        }
+
+    private mutating func copy(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if copied <= depth {
+                cycle.append(stack[copied - 1])
+                copied += 1
+                return true
+            }
+            cycle.append(candidate)
+            return false
+        }
 
     fileprivate static var _configurationIdentity: String {
         "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
@@ -1027,17 +1039,19 @@ package struct PostOrderClosure {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -1045,21 +1059,23 @@ package struct PostOrderClosure {
             _to = _ControlLocation.location1
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`stoppedAtCycle`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`stoppedAtCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1067,21 +1083,23 @@ package struct PostOrderClosure {
             _to = _ControlLocation.location3
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1089,20 +1107,22 @@ package struct PostOrderClosure {
             _to = _ControlLocation.location3
         }
             let candidate = Self._binding(_value: _next, _value_pc_13: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_13: state._value_pc_13)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1184,7 +1204,7 @@ package struct PostOrderClosure {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .walk:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1237,11 +1257,11 @@ package struct PostOrderClosure {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1277,7 +1297,9 @@ package struct PostOrderClosure {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1334,7 +1356,7 @@ package struct PostOrderClosure {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1348,7 +1370,7 @@ package struct PostOrderClosure {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "stoppedAtCycle")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1362,7 +1384,7 @@ package struct PostOrderClosure {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`copy`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1703,7 +1725,8 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -1713,7 +1736,7 @@ package struct PostOrderClosure {
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -1731,7 +1754,7 @@ package struct PostOrderClosure {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1748,7 +1771,7 @@ package struct PostOrderClosure {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`copy`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1770,7 +1793,9 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -1848,7 +1873,8 @@ package struct PostOrderClosure {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -1985,8 +2011,10 @@ package struct PostOrderClosure {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2131,7 +2159,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("1e57eaffda53dc650c7609ea4ebe105d9ff3974afe8d599eace8eaaaabb1a946", _build, [])
+        return ("4d7ec988a70eb8a0afcd7dc153645b5836893a82fc117e9adb226e31643da48f", _build, [])
     }
 
     @_documentation(visibility: internal)

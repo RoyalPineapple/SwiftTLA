@@ -230,27 +230,13 @@ package struct ValueNumbering {
 
     /// Reads the next root. False when every root is read.
     private mutating func nextRoot() -> Bool {
-        if admitted == roots.count {
-            return false
-        }
-        admitted += 1
-        return true
+        return self.nextRoot(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Starts the walk at the root read last. A root visited before starts none: it counts a use of its class, if
     /// it has one, and says false.
     private mutating func startWalk() -> Bool {
-        let root = roots[admitted - 1]
-        if visited[root - 1] {
-            if value[root - 1] > 0 {
-                counts[value[root - 1] - 1] += 1
-            }
-            return false
-        }
-        visited[root - 1] = true
-        frames.append(root)
-        cursors.append(offsets[root - 1])
-        return true
+        return self.startWalk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Walks down to a node whose children are all read and takes it off the walk to number it. False when the
@@ -263,32 +249,12 @@ package struct ValueNumbering {
     /// Reads the next child of the deepest node: counts a use of a visited one, or walks into a new one.
     /// False when the deepest node has no child left, or the walk is empty.
     private mutating func descend() -> Bool {
-        if frames.count == 0 || cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
-            return false
-        }
-        if visited[targets[cursors[cursors.count - 1]] - 1] {
-            if value[targets[cursors[cursors.count - 1]] - 1] > 0 {
-                counts[value[targets[cursors[cursors.count - 1]] - 1] - 1] += 1
-            }
-            cursors[cursors.count - 1] += 1
-            return true
-        }
-        let child = targets[cursors[cursors.count - 1]]
-        visited[child - 1] = true
-        frames.append(child)
-        cursors = Array(cursors.dropLast()) + [cursors[cursors.count - 1] + 1, offsets[child - 1]]
-        return true
+        return self.descend(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Takes the deepest node off the walk to number it. False when the walk is empty: it is over.
     private mutating func leave() -> Bool {
-        if frames.count == 0 {
-            return false
-        }
-        node = frames[frames.count - 1]
-        frames.remove(at: frames.count - 1)
-        cursors.remove(at: cursors.count - 1)
-        return true
+        return self.leave(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Finds the class of the node's key and records the node in it. A new key opens a class whose
@@ -296,39 +262,15 @@ package struct ValueNumbering {
     ///
     /// The Swift name cannot be `number`, the class field's name; `@TLAName` keeps the formal action
     /// `number`, and the exporter then names the field `number2`. `ValueNumberingModelTests` pins both names.
+    
     private mutating func numberNode() -> Bool {
-        if code[node - 1] == 0
-            || !(offsets[node - 1]..<offsets[node])
-                .allSatisfy({ child in value[targets[child] - 1] > 0 }) {
-            return false
-        }
-        let key = [code[node - 1]] + (offsets[node - 1]..<offsets[node]).map { child in
-            value[targets[child] - 1]
-        }
-        if classes.keys.contains(key) {
-            number = classes[key, default: 0]
-            record()
-            return false
-        }
-        number = counts.count + 1
-        classes.updateValue(number, forKey: key)
-        counts.append(0)
-        costs.append(offsets[node - 1] == offsets[node] ? 0 : 1)
-        edge = offsets[node - 1]
-        return true
+        return self.numberNode(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Adds the cost of the next child to the new class. Once every child is priced, records the node:
     /// false.
     private mutating func price() -> Bool {
-        if edge == offsets[node] {
-            record()
-            return false
-        }
-        edge += 1
-        let cost = costs[number - 1] + costs[value[targets[edge - 1] - 1] - 1]
-        costs[number - 1] = cost < 4 ? cost : 4
-        return true
+        return self.price(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Gives the node its class and counts the use.
@@ -607,6 +549,91 @@ package struct ValueNumbering {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    private mutating func nextRoot(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if admitted == roots.count {
+                return false
+            }
+            admitted += 1
+            return true
+        }
+
+    private mutating func startWalk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            let root = roots[admitted - 1]
+            if visited[root - 1] {
+                if value[root - 1] > 0 {
+                    counts[value[root - 1] - 1] += 1
+                }
+                return false
+            }
+            visited[root - 1] = true
+            frames.append(root)
+            cursors.append(offsets[root - 1])
+            return true
+        }
+
+    private mutating func descend(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if frames.count == 0 || cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
+                return false
+            }
+            if visited[targets[cursors[cursors.count - 1]] - 1] {
+                if value[targets[cursors[cursors.count - 1]] - 1] > 0 {
+                    counts[value[targets[cursors[cursors.count - 1]] - 1] - 1] += 1
+                }
+                cursors[cursors.count - 1] += 1
+                return true
+            }
+            let child = targets[cursors[cursors.count - 1]]
+            visited[child - 1] = true
+            frames.append(child)
+            cursors = Array(cursors.dropLast()) + [cursors[cursors.count - 1] + 1, offsets[child - 1]]
+            return true
+        }
+
+    private mutating func leave(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if frames.count == 0 {
+                return false
+            }
+            node = frames[frames.count - 1]
+            frames.remove(at: frames.count - 1)
+            cursors.remove(at: cursors.count - 1)
+            return true
+        }
+
+    private mutating func numberNode(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if code[node - 1] == 0
+                || !(offsets[node - 1] ..< offsets[node])
+                    .allSatisfy({ child in
+                    value[targets[child] - 1] > 0
+                }) {
+                return false
+            }
+            let key = [code[node - 1]] + (offsets[node - 1] ..< offsets[node]).map { child in
+                value[targets[child] - 1]
+            }
+            if classes.keys.contains(key) {
+                number = classes[key, default: 0]
+                record()
+                return false
+            }
+            number = counts.count + 1
+            classes.updateValue(number, forKey: key)
+            counts.append(0)
+            costs.append(offsets[node - 1] == offsets[node] ? 0 : 1)
+            edge = offsets[node - 1]
+            return true
+        }
+
+    private mutating func price(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if edge == offsets[node] {
+                record()
+                return false
+            }
+            edge += 1
+            let cost = costs[number - 1] + costs[value[targets[edge - 1] - 1] - 1]
+            costs[number - 1] = cost < 4 ? cost : 4
+            return true
+        }
 
     fileprivate static var _configurationIdentity: String {
         "dd1ef6a0d7ac7418d61d168bd8147600d77f00ed68a16e4fdc293ba027b289e5"
@@ -1158,17 +1185,19 @@ package struct ValueNumbering {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`nextRoot`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -1176,21 +1205,23 @@ package struct ValueNumbering {
             _to = _ControlLocation.location6
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`startWalk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1198,21 +1229,23 @@ package struct ValueNumbering {
             _to = _ControlLocation.location0
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`descend`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`descend`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -1220,21 +1253,23 @@ package struct ValueNumbering {
             _to = _ControlLocation.location3
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`leave`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`leave`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -1242,21 +1277,23 @@ package struct ValueNumbering {
             _to = _ControlLocation.location0
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location4) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`numberNode`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`numberNode`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location5
@@ -1264,21 +1301,23 @@ package struct ValueNumbering {
             _to = _ControlLocation.location2
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors5(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location5) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`price`()))
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`price`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
             let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location5
@@ -1286,20 +1325,22 @@ package struct ValueNumbering {
             _to = _ControlLocation.location2
         }
             let candidate = Self._binding(_value: _next, _value_pc_12: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
-    private static func _visitSuccessors6(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors6(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-            }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
 
             let candidate = Self._binding(_value: _next, _value_pc_12: state._value_pc_12)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
         }
     }
 
@@ -1411,7 +1452,7 @@ package struct ValueNumbering {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .nextRoot:
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
@@ -1470,11 +1511,11 @@ package struct ValueNumbering {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1510,7 +1551,9 @@ package struct ValueNumbering {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -1566,7 +1609,7 @@ package struct ValueNumbering {
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1580,7 +1623,7 @@ package struct ValueNumbering {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startWalk")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "startWalk") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1594,7 +1637,7 @@ package struct ValueNumbering {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "descend")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "descend") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`descend`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`descend`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1608,7 +1651,7 @@ package struct ValueNumbering {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "leave")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "leave") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`leave`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`leave`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1622,7 +1665,7 @@ package struct ValueNumbering {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "number")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "number") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`numberNode`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`numberNode`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -1636,7 +1679,7 @@ package struct ValueNumbering {
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "price")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "price") {
-            _turn = .some(try SwiftTLA._authoredResult(_model.`price`()))
+            _turn = .some(try SwiftTLA._authoredResult(_model.`price`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
                 let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
@@ -2016,7 +2059,8 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -2025,7 +2069,7 @@ package struct ValueNumbering {
             return false
         }
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location1
@@ -2041,7 +2085,7 @@ package struct ValueNumbering {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2058,7 +2102,7 @@ package struct ValueNumbering {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`descend`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`descend`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2076,7 +2120,7 @@ package struct ValueNumbering {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`leave`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`leave`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location4
@@ -2092,7 +2136,7 @@ package struct ValueNumbering {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`numberNode`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`numberNode`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location5
@@ -2109,7 +2153,7 @@ package struct ValueNumbering {
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`price`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`price`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location5
@@ -2131,7 +2175,9 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         return false
     }
 
@@ -2261,7 +2307,8 @@ package struct ValueNumbering {
     public enum StepReply: Sendable {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     @_documentation(visibility: internal)
@@ -2404,8 +2451,10 @@ package struct ValueNumbering {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2574,7 +2623,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("98110b9f9543055cc21012750eb42ecbdbb0a49bb29094e1f894fdb1282d63c2", _build, [])
+        return ("14f2b197f2c10563941b1160d08dd3c4892f4afc3191ab004b008ea24c601d99", _build, [])
     }
 
     @_documentation(visibility: internal)

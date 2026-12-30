@@ -300,20 +300,7 @@ struct Checker {
             _explore = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _explore._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("explore")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_explore._swiftTLARequests, from: Self._swiftTLAMember_explore)
-                    }
-                }
-                yield &_explore
-            }
-            _swiftTLATakeOutputs_explore()
+            yield &self[_swiftTLAChild_explore: nil, assertions: nil]
         }
     }
 
@@ -326,20 +313,7 @@ struct Checker {
             _paths = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _paths._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("paths")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
-                    }
-                }
-                yield &_paths
-            }
-            _swiftTLATakeOutputs_paths()
+            yield &self[_swiftTLAChild_paths: nil, assertions: nil]
         }
     }
 
@@ -352,20 +326,7 @@ struct Checker {
             _replay = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _replay._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("replay")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_replay._swiftTLARequests, from: Self._swiftTLAMember_replay)
-                    }
-                }
-                yield &_replay
-            }
-            _swiftTLATakeOutputs_replay()
+            yield &self[_swiftTLAChild_replay: nil, assertions: nil]
         }
     }
 
@@ -378,20 +339,7 @@ struct Checker {
             _judge = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _judge._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("judge")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
-                    }
-                }
-                yield &_judge
-            }
-            _swiftTLATakeOutputs_judge()
+            yield &self[_swiftTLAChild_judge: nil, assertions: nil]
         }
     }
 
@@ -551,39 +499,24 @@ struct Checker {
     /// The author selects the root kind before the first arrival. Missing scope admits only fair evidence.
     mutating func scopes(@In([GoalSet(members: [false]), GoalSet(members: [true])]) finite: GoalSet,
                                  @In([GoalSet(members: [false]), GoalSet(members: [true])]) moves: GoalSet) throws {
-        try SwiftTLA._when(explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty
-                          && finite.members.count == temporalClaims, "explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty && finite.members.count == temporalClaims does not hold")
-        try SwiftTLA._when(moves.members.count == temporalClaims, "moves.members.count == temporalClaims does not hold")
-        try SwiftTLA._when((0 ..< temporalClaims).allSatisfy { claim in
-                    !moves.members[claim] || (stopOnViolation && invariants > 0 && finite.members[claim])
-                }, "(0..<temporalClaims).allSatisfy { claim in !moves.members[claim] || (stopOnViolation && invariants > 0 && finite.members[claim]) } does not hold")
-        decisiveMoves = moves.members
-        acceptsFinite = finite.members
-        boundaryVisit = (0..<temporalClaims).map { _ in 0 }
-        boundarySource = boundaryVisit
+        return try self.scopes(finite: finite, moves: moves, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func start() throws {
-        try SwiftTLA._when(temporalHasGraph && judge.phase == .idle, "temporalHasGraph && judge.phase == .idle does not hold")
-        try explore.start()
+        return try self.start(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
                                  @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
                                  @In([false, true]) permitted: Bool) throws {
-        try explore.arrive(changed: changed, containsGoal: containsGoal, permitted: permitted)
-        if !acceptsFinite.isEmpty { visits += 1 }
+        return try self.arrive(changed: changed, containsGoal: containsGoal, permitted: permitted, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-    mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
+    mutating func constraint(@In([false, true]) holds: Bool) throws {
+        return try self.constraint(holds: holds, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    }
     mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        if decisiveMoves.contains(true) && seen > 0 && !moved && !explore.arrival.initial {
-            try explore.reviewMove(seen: seen)
-        } else {
-            try explore.identity(seen: seen, moved: moved)
-        }
+        return try self.identity(seen: seen, moved: moved, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     mutating func probed() throws {
-        try SwiftTLA._when(acceptsFinite.isEmpty, "acceptsFinite.isEmpty does not hold")
-        try explore.probed(violation: false)
+        return try self.probed(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The probe reads the root's safety predicates at the actual endpoint, before projection.
@@ -592,41 +525,29 @@ struct Checker {
         @In([GoalSet(members: [false]), GoalSet(members: [true])]) failed: GoalSet,
         @In([GoalSet(members: [false]), GoalSet(members: [true])]) leading: GoalSet
     ) throws {
-        try SwiftTLA._when(!acceptsFinite.isEmpty && visits > 0
-                          && failed.members.count == temporalClaims && leading.members.count == temporalClaims
-                          && (0 ..< temporalClaims).allSatisfy { claim in
-                              (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim])
-                          }, "!acceptsFinite.isEmpty && visits > 0 && failed.members.count == temporalClaims && leading.members.count == temporalClaims && (0..<temporalClaims).allSatisfy { claim in (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim]) } does not hold")
-        let source = explore.arrival.initial ? 0 : explore.exploration.head
-        // Excluded starts still need the independent root confirmation.
-        let broken = !explore.arrival.initial && (0..<temporalClaims).contains { claim in
-            leading.members[claim] && decisiveMoves[claim]
-        }
-        try explore.probed(violation: broken)
-        boundarySource = (0..<temporalClaims).map { claim in
-            failed.members[claim] && boundaryVisit[claim] == 0 ? source : boundarySource[claim]
-        }
-        boundaryVisit = (0..<temporalClaims).map { claim in
-            failed.members[claim] && boundaryVisit[claim] == 0 ? visits : boundaryVisit[claim]
-        }
+        return try self.observedBoundary(failed: failed, leading: leading, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
-        try explore.observedGoals(found: found)
+        return try self.observedGoals(found: found, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
-        try explore.safety(broken: broken)
+        return try self.safety(broken: broken, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     mutating func evaluationFailed() throws {
-        try explore.evaluationFailed()
+        return try self.evaluationFailed(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
-        try explore.checkedStop(stopped: stopped)
+        return try self.checkedStop(stopped: stopped, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-    mutating func initialsDone() throws { try explore.initialsDone() }
+    mutating func initialsDone() throws {
+        return try self.initialsDone(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    }
     mutating func expanded(@In([false, true]) stoppedWithMoves: Bool, @In([false, true]) stoppedWithout: Bool) throws {
-        try explore.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout)
+        return try self.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-    mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
+    mutating func stepped(@In([false, true]) taken: Bool) throws {
+        return try self.stepped(taken: taken, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    }
 
     /// A completed exploration asks its next claim. Standalone graph clients enter
     /// the identical protocol on an idle checker, with no subject to explore.
@@ -636,66 +557,28 @@ struct Checker {
         @In(Set<[TemporalClause]>([[TemporalClause(kind: .eventually, children: 0)]])) formula: [TemporalClause],
         @In([false, true]) safetyPrefixes: Bool, @In([false, true]) fairnessAvailable: Bool
     ) throws {
-        try SwiftTLA._when(judge.phase == .idle && !formula.isEmpty, "judge.phase == .idle && !formula.isEmpty does not hold")
-        try SwiftTLA._when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
-                          || (temporalClaims == 0 && explore.phase == .idle && retainGraph), "(claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial) || (temporalClaims == 0 && explore.phase == .idle && retainGraph) does not hold")
-        // A retained claim needs its own declared finite scope. A standalone client
-        // supplies that scope with the graph. Conditional branches still need fair evidence.
-        try SwiftTLA._when(formula.allSatisfy { clause in
-                clause.kind != .collected
-            }
-                          || (safetyPrefixes && (claim == 0 || (claim <= acceptsFinite.count && acceptsFinite[claim - 1]))), "formula.allSatisfy { clause in clause.kind != .collected } || (safetyPrefixes && (claim == 0 || (claim <= acceptsFinite.count && acceptsFinite[claim - 1]))) does not hold")
-        judge.judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
+        return try self.analyze(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func observedLeaf(
         @In([TemporalNode(kind: .eventually, children: 0, states: [true], moves: [], trigger: [])]) node: TemporalNode
     ) throws {
-        try judge.evaluated(node)
+        return try self.observedLeaf(node: node, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func observedPrefix(@In([Trace(path: [], loop: [], edges: [])]) prefix: Trace) throws {
-        try judge.collected(prefix: prefix)
+        return try self.observedPrefix(prefix: prefix, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The subject supplies typed predicates, and translates the selected trace
     /// back to the original physical slots before independent confirmation.
     private mutating func analyzed(_ output: TemporalJudge.Output) {
-        switch output {
-        case .evaluate(let index, let mask, let safety): outputs.evaluate(index: index, on: mask, safety: safety)
-        case .trigger(let index, let mask): outputs.trigger(index: index, on: mask)
-        case .answer(let result): outputs.analysis(result: result)
-        }
+        return self.analyzed(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// A finite safety answer has no loop and no implicit stutter. A boundary receipt
     /// identifies the observed final move, which has no concrete slot in the retained row.
     mutating func checkedPrefix(@In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [], edges: [])]) trace: Trace,
                                         @In(0...3) boundary: Int) throws {
-        try SwiftTLA._when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle, "claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle does not hold")
-        try SwiftTLA._when(acceptsFinite[claim - 1], "acceptsFinite[claim - 1] does not hold")
-        try SwiftTLA._when(trace.loop.isEmpty
-                    && ((boundary > 0 && boundary == boundaryVisit[claim - 1]
-                         && ((boundarySource[claim - 1] == 0 && trace.path.isEmpty && trace.edges.isEmpty)
-                             || (!trace.path.isEmpty && boundarySource[claim - 1] == trace.path[trace.path.count - 1])))
-                        || (boundary == 0 && !trace.path.isEmpty)), "trace.loop.isEmpty && ((boundary > 0 && boundary == boundaryVisit[claim - 1] && ((boundarySource[claim - 1] == 0 && trace.path.isEmpty && trace.edges.isEmpty) || (!trace.path.isEmpty && boundarySource[claim - 1] == trace.path[trace.path.count - 1]))) || (boundary == 0 && !trace.path.isEmpty)) does not hold")
-        try SwiftTLA._when(trace.path.isEmpty
-                    || (graph.initial.contains(trace.path[0])
-                        && trace.edges.count + 1 == trace.path.count
-                        && trace.path.allSatisfy {
-                    $0 > 0 && $0 <= graph.count
-                }
-                        && trace.edges.allSatisfy {
-                    $0 > 0 && $0 <= graph.targets.count && !projected.contains($0)
-                }), "trace.path.isEmpty || (graph.initial.contains(trace.path[0]) && trace.edges.count + 1 == trace.path.count && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.edges.allSatisfy { $0 > 0 && $0 <= graph.targets.count && !projected.contains($0) }) does not hold")
-        let number = claim
-        if trace.path.isEmpty {
-            claim = 0
-            reportTemporal(number, status: .violated, trace: trace)
-        } else {
-            claim = -number
-            replay.replay(trace: trace)
-        }
+        return try self.checkedPrefix(trace: trace, boundary: boundary, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Both graph consumers use the same fair groups, shortest paths and ranked witness. A supplied
@@ -703,52 +586,10 @@ struct Checker {
     mutating func judged(@In([TemporalStatus.satisfied, TemporalStatus.violated, TemporalStatus.vacuous,
                                       TemporalStatus.unavailable]) status: TemporalStatus,
                                  @In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [1], edges: [0])]) trace: Trace) throws {
-        try SwiftTLA._when(claim > 0 && judge.phase == .idle, "claim > 0 && judge.phase == .idle does not hold")
-        try SwiftTLA._when(boundaryVisit.isEmpty || boundaryVisit[claim - 1] == 0, "boundaryVisit.isEmpty || boundaryVisit[claim - 1] == 0 does not hold")
-        try SwiftTLA._when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
-                           && graph.initial.contains(trace.path[0])
-                           && trace.edges.count + 1 == trace.path.count + trace.loop.count
-                           && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1]
-                           && trace.path.allSatisfy {
-                    $0 > 0 && $0 <= graph.count
-                }
-                           && trace.loop.allSatisfy {
-                    $0 > 0 && $0 <= graph.count
-                }
-                           && trace.edges.allSatisfy {
-                    $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0)
-                })
-                          || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty), "(status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty && graph.initial.contains(trace.path[0]) && trace.edges.count + 1 == trace.path.count + trace.loop.count && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1] && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) }) || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty) does not hold")
-        let number = claim
-        if trace.path.isEmpty {
-            claim = 0
-            reportTemporal(number, status: status, trace: trace)
-        } else {
-            claim = -number
-            replay.replay(trace: trace)
-        }
+        return try self.judged(status: status, trace: trace, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     private mutating func explored(_ output: Explore.Output) {
-        switch output {
-        case .initialStates: outputs.initialStates()
-        case .expand(let state): outputs.expand(state: state)
-        case .probeStop(let state): outputs.probeStop(state: state)
-        case .finished(let outcome): outputs.finished(outcome: outcome)
-        case .checkConstraint: outputs.checkConstraint()
-        case .lookUpIdentity: outputs.lookUpIdentity()
-        case .probeTemporal:
-            outputs.probeTemporal()
-        case .reachability: outputs.reachability()
-        case .invariants: outputs.invariants()
-        case .temporal:
-            outputs.temporal()
-        case .admitted(let state): outputs.admitted(state: state)
-        case .retained(let state): outputs.retained(state: state)
-        case .skipped: outputs.skipped()
-        case .found(let number): outputs.found(number: number)
-        case .explored, .stateLimit: outputs.topology()
-        case .noInitialStates: askAboutExcludedStarts(after: 0)
-        }
+        return self.explored(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Without an admitted start no graph or fair behavior can be judged. Only an observed
@@ -788,65 +629,17 @@ struct Checker {
              StateGraph(count: 2, offsets: [0, 1, 1], targets: [2], initial: [1])]) graph: StateGraph,
         @In(Set<[Int]>([[], [1]])) projected: [Int]
     ) throws {
-        try SwiftTLA._when(retainGraph && self.graph.count == 0
-                          && (explore.exploration.outcome == .exhausted || explore.exploration.outcome == .stateLimit), "retainGraph && self.graph.count == 0 && (explore.exploration.outcome == .exhausted || explore.exploration.outcome == .stateLimit) does not hold")
-        try SwiftTLA._when(graph.count > 0 && graph.count == explore.exploration.discovered
-                          && graph.initial.count == explore.roots && graph.targets.count == explore.occurrences
-                          && projected.count == explore.redirects, "graph.count > 0 && graph.count == explore.exploration.discovered && graph.initial.count == explore.roots && graph.targets.count == explore.occurrences && projected.count == explore.redirects does not hold")
-        try SwiftTLA._when(EngineGraphs.isGraph(NumberedGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets)), "EngineGraphs.isGraph(NumberedGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets)) does not hold")
-        try SwiftTLA._when(!graph.initial.isEmpty && graph.initial.count <= graph.count
-                          && (0 ..< graph.initial.count).allSatisfy { index in
-                graph.initial[index] == index + 1
-            }, "!graph.initial.isEmpty && graph.initial.count <= graph.count && (0..<graph.initial.count).allSatisfy { index in graph.initial[index] == index + 1 } does not hold")
-        try SwiftTLA._when(graph.offsets[explore.exploration.head] == graph.targets.count, "graph.offsets[explore.exploration.head] == graph.targets.count does not hold")
-        try SwiftTLA._when((0 ..< projected.count).allSatisfy { index in
-                    projected[index] > 0 && projected[index] <= graph.targets.count
-                        && (index == 0 || projected[index - 1] < projected[index])
-                }, "(0..<projected.count).allSatisfy { index in projected[index] > 0 && projected[index] <= graph.targets.count && (index == 0 || projected[index - 1] < projected[index]) } does not hold")
-        self.graph = graph
-        self.projected = projected
-        let found = findings
-        // Initial findings lead the discovery order and have no incoming edge.
-        let initials = found.sources.filter { $0 == 0 }.count
-        tracing = initials < found.sources.count ? initials + 1 : -found.stop
-        outputs.findings(findings: found)
-        traceNext()
+        return try self.sealed(graph: graph, projected: projected, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Finds the shortest path to the next thing to trace, or, with none left, judges the temporal claims.
     private mutating func traceNext() {
-        if tracing == 0 && searchedAll && temporalClaims > 0 {
-            claim = 1
-            outputs.fairness(graph: graph)
-            outputs.temporalClaim(number: ClaimID(number: 1))
-        } else if tracing == 0 {
-            conclude()
-        } else {
-            let states = 1..<graph.count + 1
-            let target = tracing > 0 ? explore.sources[tracing - 1] : -tracing
-            paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
-                       to: StateSet(members: states.map { $0 == target }),
-                       within: StateSet(members: states.map { _ in true }),
-                       keeping: (0..<graph.targets.count).map { index in !projected.contains(index + 1) })
-        }
+        return self.traceNext(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Reports the replayed trace of the thing traced, and goes on to the next.
     private mutating func traced(_ trace: Trace) {
-        if tracing > 0 {
-            outputs.finding(number: tracing, trace: trace)
-        } else {
-            outputs.stopped(at: StateID(number: -tracing), trace: trace)
-        }
-        if tracing == lead || -tracing == leadStop {
-            leadTrace = trace
-        }
-        if tracing > 0 {
-            tracing = tracing < explore.sources.count ? tracing + 1 : -explore.stop
-        } else {
-            tracing = -tracing == explore.stop && leadStop != explore.stop ? -leadStop : 0
-        }
-        traceNext()
+        return self.traced(trace, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The verdict: broken with the lead's trace when the search found anything, else with the first broken
@@ -873,31 +666,10 @@ struct Checker {
         }
     }
     private mutating func found(_ output: PathSearch.Output) {
-        switch output {
-        case .path(let trace): replay.replay(trace: trace)
-        case .unreachable: outputs.checkerBug()
-        case .reached: outputs.checkerBug()
-        }
+        return self.found(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
     private mutating func replayed(_ output: Replay.Output) {
-        switch output {
-        case .confirm(let from, let to, let edge):
-            if !projected.contains(edge) && EngineGraphs.connects(edge, from: from.number, to: to.number, in: graph) {
-                outputs.confirm(from: from, to: to, edge: edge)
-            } else {
-                replay.retire()
-                outputs.checkerBug()
-            }
-        case .diverged: outputs.checkerBug()
-        case .confirmed(let trace):
-            if claim < 0 {
-                let number = -claim
-                claim = 0
-                reportTemporal(number, status: .violated, trace: trace)
-            } else {
-                traced(trace)
-            }
-        }
+        return self.replayed(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private mutating func reportTemporal(_ number: Int, status: TemporalStatus, trace: Trace) {
@@ -1002,6 +774,420 @@ struct Checker {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
+    mutating func scopes(finite: GoalSet, moves: GoalSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty
+                      && finite.members.count == temporalClaims, "explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty && finite.members.count == temporalClaims does not hold")
+            try SwiftTLA._when(moves.members.count == temporalClaims, "moves.members.count == temporalClaims does not hold")
+            try SwiftTLA._when((0 ..< temporalClaims).allSatisfy { claim in
+                !moves.members[claim] || (stopOnViolation && invariants > 0 && finite.members[claim])
+            }, "(0..<temporalClaims).allSatisfy { claim in !moves.members[claim] || (stopOnViolation && invariants > 0 && finite.members[claim]) } does not hold")
+            decisiveMoves = moves.members
+            acceptsFinite = finite.members
+            boundaryVisit = (0 ..< temporalClaims).map { _ in
+                0
+            }
+            boundarySource = boundaryVisit
+        }
+
+    mutating func start(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(temporalHasGraph && judge.phase == .idle, "temporalHasGraph && judge.phase == .idle does not hold")
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].start(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func arrive(changed: FieldSet, containsGoal: FieldSet, permitted: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].arrive(changed: changed, containsGoal: containsGoal, permitted: permitted, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            if !acceptsFinite.isEmpty {
+                visits += 1
+            }
+        }
+
+    mutating func constraint(holds: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+        try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].constraint(holds: holds, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+    }
+
+    mutating func identity(seen: Int, moved: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            if decisiveMoves.contains(true) && seen > 0 && !moved && !explore.arrival.initial {
+                try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].reviewMove(seen: seen, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            } else {
+                try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].identity(seen: seen, moved: moved, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    mutating func probed(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(acceptsFinite.isEmpty, "acceptsFinite.isEmpty does not hold")
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].probed(violation: false, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func observedBoundary(failed: GoalSet, leading: GoalSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
+        ) throws {
+            try SwiftTLA._when(!acceptsFinite.isEmpty && visits > 0
+                      && failed.members.count == temporalClaims && leading.members.count == temporalClaims
+                      && (0 ..< temporalClaims).allSatisfy { claim in
+                          (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim])
+                      }, "!acceptsFinite.isEmpty && visits > 0 && failed.members.count == temporalClaims && leading.members.count == temporalClaims && (0..<temporalClaims).allSatisfy { claim in (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim]) } does not hold")
+            let source = explore.arrival.initial ? 0 : explore.exploration.head
+            // Excluded starts still need the independent root confirmation.
+            let broken = !explore.arrival.initial && (0 ..< temporalClaims).contains { claim in
+                leading.members[claim] && decisiveMoves[claim]
+            }
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].probed(violation: broken, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            boundarySource = (0 ..< temporalClaims).map { claim in
+                failed.members[claim] && boundaryVisit[claim] == 0 ? source : boundarySource[claim]
+            }
+            boundaryVisit = (0 ..< temporalClaims).map { claim in
+                failed.members[claim] && boundaryVisit[claim] == 0 ? visits : boundaryVisit[claim]
+            }
+        }
+
+    mutating func observedGoals(found: GoalSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].observedGoals(found: found, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func safety(broken: InvariantSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].safety(broken: broken, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func evaluationFailed(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].evaluationFailed(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func checkedStop(stopped: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].checkedStop(stopped: stopped, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func initialsDone(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+        try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].initialsDone(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+    }
+
+    mutating func expanded(stoppedWithMoves: Bool, stoppedWithout: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_explore: _swiftTLAChoices, assertions: _swiftTLAAssertions].expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func stepped(taken: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+        try self[_swiftTLAChild_replay: _swiftTLAChoices, assertions: _swiftTLAAssertions].stepped(taken: taken, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+    }
+
+    mutating func analyze(input: TemporalGraph, formula: [TemporalClause], safetyPrefixes: Bool, fairnessAvailable: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
+        ) throws {
+            try SwiftTLA._when(judge.phase == .idle && !formula.isEmpty, "judge.phase == .idle && !formula.isEmpty does not hold")
+            try SwiftTLA._when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
+                      || (temporalClaims == 0 && explore.phase == .idle && retainGraph), "(claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial) || (temporalClaims == 0 && explore.phase == .idle && retainGraph) does not hold")
+            // A retained claim needs its own declared finite scope. A standalone client
+            // supplies that scope with the graph. Conditional branches still need fair evidence.
+            try SwiftTLA._when(formula.allSatisfy { clause in
+                    clause.kind != .collected
+                }
+                      || (safetyPrefixes && (claim == 0 || (claim <= acceptsFinite.count && acceptsFinite[claim - 1]))), "formula.allSatisfy { clause in clause.kind != .collected } || (safetyPrefixes && (claim == 0 || (claim <= acceptsFinite.count && acceptsFinite[claim - 1]))) does not hold")
+            self[_swiftTLAChild_judge: _swiftTLAChoices, assertions: _swiftTLAAssertions].judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func observedLeaf(node: TemporalNode, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
+        ) throws {
+            try self[_swiftTLAChild_judge: _swiftTLAChoices, assertions: _swiftTLAAssertions].evaluated(node, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func observedPrefix(prefix: Trace, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_judge: _swiftTLAChoices, assertions: _swiftTLAAssertions].collected(prefix: prefix, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    private mutating func analyzed(_ output: TemporalJudge.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .evaluate(let index, let mask, let safety):
+                outputs.evaluate(index: index, on: mask, safety: safety)
+            case .trigger(let index, let mask):
+                outputs.trigger(index: index, on: mask)
+            case .answer(let result):
+                outputs.analysis(result: result)
+            }
+        }
+
+    mutating func checkedPrefix(trace: Trace, boundary: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle, "claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle does not hold")
+            try SwiftTLA._when(acceptsFinite[claim - 1], "acceptsFinite[claim - 1] does not hold")
+            try SwiftTLA._when(trace.loop.isEmpty
+                && ((boundary > 0 && boundary == boundaryVisit[claim - 1]
+                     && ((boundarySource[claim - 1] == 0 && trace.path.isEmpty && trace.edges.isEmpty)
+                         || (!trace.path.isEmpty && boundarySource[claim - 1] == trace.path[trace.path.count - 1])))
+                    || (boundary == 0 && !trace.path.isEmpty)), "trace.loop.isEmpty && ((boundary > 0 && boundary == boundaryVisit[claim - 1] && ((boundarySource[claim - 1] == 0 && trace.path.isEmpty && trace.edges.isEmpty) || (!trace.path.isEmpty && boundarySource[claim - 1] == trace.path[trace.path.count - 1]))) || (boundary == 0 && !trace.path.isEmpty)) does not hold")
+            try SwiftTLA._when(trace.path.isEmpty
+                || (graph.initial.contains(trace.path[0])
+                    && trace.edges.count + 1 == trace.path.count
+                    && trace.path.allSatisfy {
+                        $0 > 0 && $0 <= graph.count
+                    }
+                    && trace.edges.allSatisfy {
+                        $0 > 0 && $0 <= graph.targets.count && !projected.contains($0)
+                    }), "trace.path.isEmpty || (graph.initial.contains(trace.path[0]) && trace.edges.count + 1 == trace.path.count && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.edges.allSatisfy { $0 > 0 && $0 <= graph.targets.count && !projected.contains($0) }) does not hold")
+            let number = claim
+            if trace.path.isEmpty {
+                claim = 0
+                reportTemporal(number, status: .violated, trace: trace)
+            } else {
+                claim = -number
+                self[_swiftTLAChild_replay: _swiftTLAChoices, assertions: _swiftTLAAssertions].replay(trace: trace, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    mutating func judged(status: TemporalStatus, trace: Trace, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(claim > 0 && judge.phase == .idle, "claim > 0 && judge.phase == .idle does not hold")
+            try SwiftTLA._when(boundaryVisit.isEmpty || boundaryVisit[claim - 1] == 0, "boundaryVisit.isEmpty || boundaryVisit[claim - 1] == 0 does not hold")
+            try SwiftTLA._when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
+                       && graph.initial.contains(trace.path[0])
+                       && trace.edges.count + 1 == trace.path.count + trace.loop.count
+                       && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1]
+                       && trace.path.allSatisfy {
+                        $0 > 0 && $0 <= graph.count
+                    }
+                       && trace.loop.allSatisfy {
+                        $0 > 0 && $0 <= graph.count
+                    }
+                       && trace.edges.allSatisfy {
+                        $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0)
+                    })
+                      || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty), "(status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty && graph.initial.contains(trace.path[0]) && trace.edges.count + 1 == trace.path.count + trace.loop.count && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1] && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) }) || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty) does not hold")
+            let number = claim
+            if trace.path.isEmpty {
+                claim = 0
+                reportTemporal(number, status: status, trace: trace)
+            } else {
+                claim = -number
+                self[_swiftTLAChild_replay: _swiftTLAChoices, assertions: _swiftTLAAssertions].replay(trace: trace, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    private mutating func explored(_ output: Explore.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .initialStates:
+                outputs.initialStates()
+            case .expand(let state):
+                outputs.expand(state: state)
+            case .probeStop(let state):
+                outputs.probeStop(state: state)
+            case .finished(let outcome):
+                outputs.finished(outcome: outcome)
+            case .checkConstraint:
+                outputs.checkConstraint()
+            case .lookUpIdentity:
+                outputs.lookUpIdentity()
+            case .probeTemporal:
+                outputs.probeTemporal()
+            case .reachability:
+                outputs.reachability()
+            case .invariants:
+                outputs.invariants()
+            case .temporal:
+                outputs.temporal()
+            case .admitted(let state):
+                outputs.admitted(state: state)
+            case .retained(let state):
+                outputs.retained(state: state)
+            case .skipped:
+                outputs.skipped()
+            case .found(let number):
+                outputs.found(number: number)
+            case .explored, .stateLimit:
+                outputs.topology()
+            case .noInitialStates:
+                askAboutExcludedStarts(after: 0)
+            }
+        }
+
+    mutating func sealed(graph: StateGraph, projected: [Int], _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?
+        ) throws {
+            try SwiftTLA._when(retainGraph && self.graph.count == 0
+                      && (explore.exploration.outcome == .exhausted || explore.exploration.outcome == .stateLimit), "retainGraph && self.graph.count == 0 && (explore.exploration.outcome == .exhausted || explore.exploration.outcome == .stateLimit) does not hold")
+            try SwiftTLA._when(graph.count > 0 && graph.count == explore.exploration.discovered
+                      && graph.initial.count == explore.roots && graph.targets.count == explore.occurrences
+                      && projected.count == explore.redirects, "graph.count > 0 && graph.count == explore.exploration.discovered && graph.initial.count == explore.roots && graph.targets.count == explore.occurrences && projected.count == explore.redirects does not hold")
+            try SwiftTLA._when(EngineGraphs.isGraph(NumberedGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets)), "EngineGraphs.isGraph(NumberedGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets)) does not hold")
+            try SwiftTLA._when(!graph.initial.isEmpty && graph.initial.count <= graph.count
+                      && (0 ..< graph.initial.count).allSatisfy { index in
+                    graph.initial[index] == index + 1
+                }, "!graph.initial.isEmpty && graph.initial.count <= graph.count && (0..<graph.initial.count).allSatisfy { index in graph.initial[index] == index + 1 } does not hold")
+            try SwiftTLA._when(graph.offsets[explore.exploration.head] == graph.targets.count, "graph.offsets[explore.exploration.head] == graph.targets.count does not hold")
+            try SwiftTLA._when((0 ..< projected.count).allSatisfy { index in
+                projected[index] > 0 && projected[index] <= graph.targets.count
+                    && (index == 0 || projected[index - 1] < projected[index])
+            }, "(0..<projected.count).allSatisfy { index in projected[index] > 0 && projected[index] <= graph.targets.count && (index == 0 || projected[index - 1] < projected[index]) } does not hold")
+            self.graph = graph
+            self.projected = projected
+            let found = findings
+            // Initial findings lead the discovery order and have no incoming edge.
+            let initials = found.sources.filter {
+                $0 == 0
+            } .count
+            tracing = initials < found.sources.count ? initials + 1 : -found.stop
+            outputs.findings(findings: found)
+            traceNext(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    private mutating func traceNext(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            if tracing == 0 && searchedAll && temporalClaims > 0 {
+                claim = 1
+                outputs.fairness(graph: graph)
+                outputs.temporalClaim(number: ClaimID(number: 1))
+            } else if tracing == 0 {
+                conclude()
+            } else {
+                let states = 1 ..< graph.count + 1
+                let target = tracing > 0 ? explore.sources[tracing - 1] : -tracing
+                self[_swiftTLAChild_paths: _swiftTLAChoices, assertions: _swiftTLAAssertions].find(graph: graph, from: StateSet(members: states.map {
+                            graph.initial.contains($0)
+                        }),
+                           to: StateSet(members: states.map {
+                            $0 == target
+                        }),
+                           within: StateSet(members: states.map { _ in
+                            true
+                        }),
+                           keeping: (0 ..< graph.targets.count).map { index in
+                        !projected.contains(index + 1)
+                    }, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    private mutating func traced(_ trace: Trace, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            if tracing > 0 {
+                outputs.finding(number: tracing, trace: trace)
+            } else {
+                outputs.stopped(at: StateID(number: -tracing), trace: trace)
+            }
+            if tracing == lead || -tracing == leadStop {
+                leadTrace = trace
+            }
+            if tracing > 0 {
+                tracing = tracing < explore.sources.count ? tracing + 1 : -explore.stop
+            } else {
+                tracing = -tracing == explore.stop && leadStop != explore.stop ? -leadStop : 0
+            }
+            traceNext(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    private mutating func found(_ output: PathSearch.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .path(let trace):
+                self[_swiftTLAChild_replay: _swiftTLAChoices, assertions: _swiftTLAAssertions].replay(trace: trace, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            case .unreachable:
+                outputs.checkerBug()
+            case .reached:
+                outputs.checkerBug()
+            }
+        }
+
+    private mutating func replayed(_ output: Replay.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .confirm(let from, let to, let edge):
+                if !projected.contains(edge) && EngineGraphs.connects(edge, from: from.number, to: to.number, in: graph) {
+                    outputs.confirm(from: from, to: to, edge: edge)
+                } else {
+                    self[_swiftTLAChild_replay: _swiftTLAChoices, assertions: _swiftTLAAssertions].retire(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                    outputs.checkerBug()
+                }
+            case .diverged:
+                outputs.checkerBug()
+            case .confirmed(let trace):
+                if claim < 0 {
+                    let number = -claim
+                    claim = 0
+                    reportTemporal(number, status: .violated, trace: trace)
+                } else {
+                    traced(trace, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                }
+            }
+        }
+
+    subscript(_swiftTLAChild_explore _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Explore {
+        get {
+            _explore
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _explore._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("explore")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_explore._swiftTLARequests, from: Self._swiftTLAMember_explore)
+                    }
+                }
+                yield &_explore
+            }
+            _swiftTLATakeOutputs_explore(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_paths _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> PathSearch {
+        get {
+            _paths
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("paths")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
+                    }
+                }
+                yield &_paths
+            }
+            _swiftTLATakeOutputs_paths(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_replay _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Replay {
+        get {
+            _replay
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _replay._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("replay")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_replay._swiftTLARequests, from: Self._swiftTLAMember_replay)
+                    }
+                }
+                yield &_replay
+            }
+            _swiftTLATakeOutputs_replay(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_judge _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> TemporalJudge {
+        get {
+            _judge
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _judge._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("judge")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
+                    }
+                }
+                yield &_judge
+            }
+            _swiftTLATakeOutputs_judge(choices: _choices, assertions: _assertions)
+        }
+    }
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
@@ -1074,113 +1260,115 @@ struct Checker {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .scopes(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`scopes`(finite: _v0, moves: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`scopes`(finite: _v0, moves: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .scopes
         case .start:
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`start`())
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`start`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .start
         case .arrive(let _v0, let _v1, let _v2):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`arrive`(changed: _v0, containsGoal: _v1, permitted: _v2))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`arrive`(changed: _v0, containsGoal: _v1, permitted: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .arrive
         case .constraint(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`constraint`(holds: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`constraint`(holds: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .constraint
         case .identity(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`identity`(seen: _v0, moved: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`identity`(seen: _v0, moved: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .identity
         case .probed:
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`probed`())
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`probed`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .probed
         case .observedBoundary(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`observedBoundary`(failed: _v0, leading: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`observedBoundary`(failed: _v0, leading: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .observedBoundary
         case .observedGoals(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`observedGoals`(found: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`observedGoals`(found: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .observedGoals
         case .safety(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`safety`(broken: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`safety`(broken: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .safety
         case .evaluationFailed:
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`evaluationFailed`())
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`evaluationFailed`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .evaluationFailed
         case .checkedStop(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`checkedStop`(stopped: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`checkedStop`(stopped: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .checkedStop
         case .initialsDone:
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`initialsDone`())
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`initialsDone`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .initialsDone
         case .expanded(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`expanded`(stoppedWithMoves: _v0, stoppedWithout: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`expanded`(stoppedWithMoves: _v0, stoppedWithout: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .expanded
         case .stepped(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`stepped`(taken: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`stepped`(taken: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .stepped
         case .analyze(let _v0, let _v1, let _v2, let _v3):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`analyze`(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`analyze`(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .analyze
         case .observedLeaf(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`observedLeaf`(node: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`observedLeaf`(node: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .observedLeaf
         case .observedPrefix(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`observedPrefix`(prefix: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`observedPrefix`(prefix: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .observedPrefix
         case .checkedPrefix(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`checkedPrefix`(trace: _v0, boundary: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`checkedPrefix`(trace: _v0, boundary: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .checkedPrefix
         case .judged(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`judged`(status: _v0, trace: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`judged`(status: _v0, trace: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .judged
         case .sealed(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`sealed`(graph: _v0, projected: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`sealed`(graph: _v0, projected: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .sealed
         }
@@ -2197,7 +2385,9 @@ struct Checker {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_explore() {
+    private mutating func _swiftTLATakeOutputs_explore(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_explore._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -2206,7 +2396,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _explore._swiftTLAOutputs, from: "explore",
         handler: "explored", location: .init(file: "Checker.swift", line: 283, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`explored`(_output))
+                try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2219,7 +2409,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _explore._swiftTLAOutputs, from: "explore",
         handler: "explored", location: .init(file: "Checker.swift", line: 283, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`explored`(_output))
+                try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2234,7 +2424,9 @@ struct Checker {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_paths() {
+    private mutating func _swiftTLATakeOutputs_paths(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_paths._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -2243,7 +2435,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
         handler: "found", location: .init(file: "Checker.swift", line: 427, column: 5, endLine: 434, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`found`(_output))
+                try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2256,7 +2448,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
         handler: "found", location: .init(file: "Checker.swift", line: 427, column: 5, endLine: 434, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`found`(_output))
+                try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2271,7 +2463,9 @@ struct Checker {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_replay() {
+    private mutating func _swiftTLATakeOutputs_replay(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_replay._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -2280,7 +2474,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _replay._swiftTLAOutputs, from: "replay",
         handler: "replayed", location: .init(file: "Checker.swift", line: 436, column: 5, endLine: 456, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`replayed`(_output))
+                try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2293,7 +2487,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _replay._swiftTLAOutputs, from: "replay",
         handler: "replayed", location: .init(file: "Checker.swift", line: 436, column: 5, endLine: 456, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`replayed`(_output))
+                try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2308,7 +2502,9 @@ struct Checker {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_judge() {
+    private mutating func _swiftTLATakeOutputs_judge(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_judge._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -2317,7 +2513,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, from: "judge",
         handler: "analyzed", location: .init(file: "Checker.swift", line: 223, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`analyzed`(_output))
+                try SwiftTLA._authoredStep(`analyzed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2330,7 +2526,7 @@ struct Checker {
             SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, from: "judge",
         handler: "analyzed", location: .init(file: "Checker.swift", line: 223, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
-                try SwiftTLA._authoredStep(`analyzed`(_output))
+                try SwiftTLA._authoredStep(`analyzed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -2795,23 +2991,23 @@ struct Checker {
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 3, SwiftTLA._CheckedSubject<TemporalJudge>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`judge`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_judge: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 }),
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<Explore>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`explore`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_explore: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 }),
             SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<PathSearch>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`paths`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_paths: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 }),
             SwiftTLA.SystemHandler(from: 2, SwiftTLA._CheckedSubject<Replay>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`replay`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_replay: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
@@ -2877,11 +3073,13 @@ struct Checker {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout Checker) throws -> SwiftTLA.TransitionEffectObservation? {
+        public static func perform(_ _action: OwnAction, on _model: inout Checker,
+                                   choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+            throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = Checker._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            _ = try _model._performStep(_request)
+            _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
         }
 
@@ -3155,24 +3353,25 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 1:
         return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-            try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`explore`, includeStutters: true)
+            try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_explore: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
         }
         case 2:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`paths`, includeStutters: true)
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_paths: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
             }
         case 3:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`replay`, includeStutters: true)
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_replay: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
             }
         case 4:
             return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`judge`, includeStutters: true)
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_judge: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
             }
         default:
             return false
@@ -3183,14 +3382,16 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
           _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
           let _request = Self._stepInput(_own) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try self._performStep(_request)
+            _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -3608,7 +3809,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("ae71066df3334d302e4832d27703ddadde650d1e22dd8a7ea6c172fb4e99e975", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("7df257bc01ae2e873f1908c03327caa7d426bff67672b8883701c2fcd7fccd2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

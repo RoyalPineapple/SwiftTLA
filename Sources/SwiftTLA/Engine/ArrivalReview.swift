@@ -248,20 +248,7 @@ struct ArrivalReview {
             _review = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _review._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("review")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
-                    }
-                }
-                yield &_review
-            }
-            _swiftTLATakeOutputs_review()
+            yield &self[_swiftTLAChild_review: nil, assertions: nil]
         }
     }
 
@@ -346,110 +333,45 @@ struct ArrivalReview {
     /// Initial states always answer the constraint first. With no view, even a repeated start
     /// answers the claims before the seen table is consulted.
     mutating func beginInitial() throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
-        reset(excluded: false)
-        initial = true
-        phase = .boundary
-        outputs.checkConstraint()
+        return try self.beginInitial(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// A successor arrives. `frozen`: a global freeze forbids the move. `permitted`: the action constraint allows it.
     mutating func arrive(@In([false, true]) frozen: Bool, @In([false, true]) permitted: Bool) throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
-        if frozen {
-            reset(excluded: false)
-            decide(.skip)
-        } else if !permitted {
-            try startReview(excluded: true, redirected: false)
-            reset(excluded: true)
-        } else if usesView {
-            reset(excluded: false)
-            phase = .boundary
-            outputs.checkConstraint()
-        } else {
-            reset(excluded: false)
-            phase = .identity
-            outputs.lookUpIdentity()
-        }
+        return try self.arrive(frozen: frozen, permitted: permitted, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The state constraint's answer: before identity with a view, after it without one.
     mutating func constraint(@In([false, true]) holds: Bool) throws {
-        try SwiftTLA._when(phase == .boundary || phase == .admission, "phase == .boundary || phase == .admission does not hold")
-        if phase == .boundary && holds && (!initial || usesView) {
-            phase = .identity
-            outputs.lookUpIdentity()
-        } else {
-            try startReview(excluded: !holds, redirected: redirected)
-            excluded = !holds
-        }
+        return try self.constraint(holds: holds, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Whether the identity was seen before, and whether a view moved it to another representative.
     /// `state`: the state the arrival is, or zero for a new one.
     mutating func identity(@In(0...3) state: Int, @In([false, true]) moved: Bool) throws {
-        try SwiftTLA._when(phase == .identity, "phase == .identity does not hold")
-        let seen = state > 0
-        if seen && !moved {
-            seenState = state
-            decide(.retain)
-        } else if seen && (usesView || initial) {
-            seenState = state
-            redirected = true
-            phase = .probing
-            outputs.probeTemporal()
-        } else if initial && !usesView {
-            decide(.admit)
-        } else if usesView {
-            // The review can say no, so it starts before anything changes.
-            try startReview(excluded: false, redirected: false)
-            seenState = state
-        } else {
-            seenState = state
-            redirected = seen && moved
-            phase = .admission
-            outputs.checkConstraint()
-        }
+        return try self.identity(state: state, moved: moved, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The state has already answered its own claims. Its new incoming edge has not.
     mutating func reviewMove(@In(1...3) state: Int) throws {
-        try SwiftTLA._when(phase == .identity && !initial && stopOnViolation && state > 0, "phase == .identity && !initial && stopOnViolation && state > 0 does not hold")
-        seenState = state
-        phase = .move
-        outputs.invariants()
+        return try self.reviewMove(state: state, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The temporal safety probe asked by a moved identity, or by the claim review.
     mutating func probed(@In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(phase == .probing || phase == .claims, "phase == .probing || phase == .claims does not hold")
-        if phase == .probing {
-            decide(violation && stopOnViolation ? .violation : .retain)
-        } else {
-            try review.probed(violation: violation)
-        }
+        return try self.probed(violation: violation, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func observedGoal(@In([false, true]) found: Bool) throws {
-        try SwiftTLA._when(phase == .claims, "phase == .claims does not hold")
-        try review.observedGoal(found: found)
+        return try self.observedGoal(found: found, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func safety(@In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(phase == .claims || phase == .move, "phase == .claims || phase == .move does not hold")
-        if phase == .move {
-            decide(violation ? .violation : .retain)
-        } else {
-            try review.safety(violation: violation)
-        }
+        return try self.safety(violation: violation, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Asks the claim review to start. It is called before this model writes anything in the step, because the
     /// review can refuse.
     private mutating func startReview(excluded: Bool, redirected: Bool) throws {
-        try review.begin(excluded: excluded, redirected: redirected, violations: stopOnViolation,
-                         goals: stopOnReachability)
-        phase = .claims
+        return try self.startReview(excluded: excluded, redirected: redirected, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Forgets the last arrival: what was known about it and what was decided.
@@ -474,20 +396,7 @@ struct ArrivalReview {
         }
     }
     private mutating func reviewed(_ output: ClaimReview.Output) {
-        switch output {
-        case .reachability: outputs.reachability()
-        case .invariants: outputs.invariants()
-        case .temporal: outputs.temporal()
-        case .violation: decide(.violation)
-        case .goal: decide(.goal)
-        case .keepGoing:
-            if initial && !usesView && !excluded {
-                phase = .identity
-                outputs.lookUpIdentity()
-            } else {
-                decide(excluded ? .skip : (known ? .retain : .admit))
-            }
-        }
+        return self.reviewed(output, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Only a new state that no constraint excludes is admitted.
@@ -542,6 +451,150 @@ struct ArrivalReview {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
+    mutating func beginInitial(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+            reset(excluded: false)
+            initial = true
+            phase = .boundary
+            outputs.checkConstraint()
+        }
+
+    mutating func arrive(frozen: Bool, permitted: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+            if frozen {
+                reset(excluded: false)
+                decide(.skip)
+            } else if !permitted {
+                try startReview(excluded: true, redirected: false, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                reset(excluded: true)
+            } else if usesView {
+                reset(excluded: false)
+                phase = .boundary
+                outputs.checkConstraint()
+            } else {
+                reset(excluded: false)
+                phase = .identity
+                outputs.lookUpIdentity()
+            }
+        }
+
+    mutating func constraint(holds: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .boundary || phase == .admission, "phase == .boundary || phase == .admission does not hold")
+            if phase == .boundary && holds && (!initial || usesView) {
+                phase = .identity
+                outputs.lookUpIdentity()
+            } else {
+                try startReview(excluded: !holds, redirected: redirected, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                excluded = !holds
+            }
+        }
+
+    mutating func identity(state: Int, moved: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .identity, "phase == .identity does not hold")
+            let seen = state > 0
+            if seen && !moved {
+                seenState = state
+                decide(.retain)
+            } else if seen && (usesView || initial) {
+                seenState = state
+                redirected = true
+                phase = .probing
+                outputs.probeTemporal()
+            } else if initial && !usesView {
+                decide(.admit)
+            } else if usesView {
+                // The review can say no, so it starts before anything changes.
+                try startReview(excluded: false, redirected: false, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+                seenState = state
+            } else {
+                seenState = state
+                redirected = seen && moved
+                phase = .admission
+                outputs.checkConstraint()
+            }
+        }
+
+    mutating func reviewMove(state: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .identity && !initial && stopOnViolation && state > 0, "phase == .identity && !initial && stopOnViolation && state > 0 does not hold")
+            seenState = state
+            phase = .move
+            outputs.invariants()
+        }
+
+    mutating func probed(violation: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .probing || phase == .claims, "phase == .probing || phase == .claims does not hold")
+            if phase == .probing {
+                decide(violation && stopOnViolation ? .violation : .retain)
+            } else {
+                try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].probed(violation: violation, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    mutating func observedGoal(found: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .claims, "phase == .claims does not hold")
+            try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].observedGoal(found: found, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func safety(violation: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(phase == .claims || phase == .move, "phase == .claims || phase == .move does not hold")
+            if phase == .move {
+                decide(violation ? .violation : .retain)
+            } else {
+                try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].safety(violation: violation, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            }
+        }
+
+    private mutating func startReview(excluded: Bool, redirected: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try self[_swiftTLAChild_review: _swiftTLAChoices, assertions: _swiftTLAAssertions].begin(excluded: excluded, redirected: redirected, violations: stopOnViolation,
+                             goals: stopOnReachability, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            phase = .claims
+        }
+
+    private mutating func reviewed(_ output: ClaimReview.Output, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            switch output {
+            case .reachability:
+                outputs.reachability()
+            case .invariants:
+                outputs.invariants()
+            case .temporal:
+                outputs.temporal()
+            case .violation:
+                decide(.violation)
+            case .goal:
+                decide(.goal)
+            case .keepGoing:
+                if initial && !usesView && !excluded {
+                    phase = .identity
+                    outputs.lookUpIdentity()
+                } else {
+                    decide(excluded ? .skip : (known ? .retain : .admit))
+                }
+            }
+        }
+
+    subscript(_swiftTLAChild_review _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ClaimReview {
+        get {
+            _review
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _review._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("review")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
+                    }
+                }
+                yield &_review
+            }
+            _swiftTLATakeOutputs_review(choices: _choices, assertions: _assertions)
+        }
+    }
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
@@ -585,49 +638,51 @@ struct ArrivalReview {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .beginInitial:
-            try SwiftTLA._authoredStep(self.`beginInitial`())
+            try SwiftTLA._authoredStep(self.`beginInitial`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .beginInitial
         case .arrive(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`arrive`(frozen: _v0, permitted: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`arrive`(frozen: _v0, permitted: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .arrive
         case .constraint(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`constraint`(holds: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`constraint`(holds: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .constraint
         case .identity(let _v0, let _v1):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`identity`(state: _v0, moved: _v1))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`identity`(state: _v0, moved: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .identity
         case .reviewMove(let _v0):
-            try SwiftTLA._authoredStep(self.`reviewMove`(state: _v0))
+            try SwiftTLA._authoredStep(self.`reviewMove`(state: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .reviewMove
         case .probed(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`probed`(violation: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`probed`(violation: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .probed
         case .observedGoal(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`observedGoal`(found: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`observedGoal`(found: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .observedGoal
         case .safety(let _v0):
-            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`safety`(violation: _v0))
+            try SwiftTLA._pickInPlace(choices: _choices, when: Self._inputCanChoose) { _choices in
+                try SwiftTLA._authoredStep(self.`safety`(violation: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }
             return .safety
         }
@@ -1118,7 +1173,9 @@ struct ArrivalReview {
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
     // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
     // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_review() {
+    private mutating func _swiftTLATakeOutputs_review(
+            choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+        ) {
         guard !_review._swiftTLAOutputs._said.isEmpty else {
             return
         }
@@ -1127,7 +1184,7 @@ struct ArrivalReview {
             SwiftTLA._observeTakenOutput(_output, of: _review._swiftTLAOutputs, from: "review",
         handler: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
             do {
-                try SwiftTLA._authoredStep(`reviewed`(_output))
+                try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -1140,7 +1197,7 @@ struct ArrivalReview {
             SwiftTLA._observeTakenOutput(_output, of: _review._swiftTLAOutputs, from: "review",
         handler: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
             do {
-                try SwiftTLA._authoredStep(`reviewed`(_output))
+                try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 return
@@ -1432,8 +1489,8 @@ struct ArrivalReview {
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<ClaimReview>.self,
                 dropping: [],
-                install: { _model, _batch in
-                    _model.`review`._swiftTLAOutputs._said = _batch
+                install: { _model, _batch, _choices, _assertions in
+                    _model[_swiftTLAChild_review: _choices, assertions: _assertions]._swiftTLAOutputs._said = _batch
                 })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
@@ -1489,11 +1546,13 @@ struct ArrivalReview {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview) throws -> SwiftTLA.TransitionEffectObservation? {
+        public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview,
+                                   choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+            throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = ArrivalReview._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            _ = try _model._performStep(_request)
+            _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
         }
 
@@ -1635,12 +1694,13 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn.box {
         case 1:
         return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-            try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`review`, includeStutters: true)
+            try SwiftTLA._takeOwnedTurn(_turn, on: &_root[_swiftTLAChild_review: _choices, assertions: _assertions], includeStutters: true, choices: _choices, assertions: _assertions)
         }
         default:
             return false
@@ -1651,14 +1711,16 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
           _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
           let _request = Self._stepInput(_own) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try self._performStep(_request)
+            _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -1824,7 +1886,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("34c71831b37fd43b7ad5f79991642dbfc5776b944bd8dc294fec371b4fcf58f1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("e96cceef75901becb9528b13e89c69c685043730d9b3400ef668ef450c4928e1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

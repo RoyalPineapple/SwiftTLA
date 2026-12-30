@@ -14,20 +14,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
             _calls = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _calls._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("calls")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_calls._swiftTLARequests, from: Self._swiftTLAMember_calls)
-                    }
-                }
-                yield &_calls
-            }
-            _swiftTLATakeOutputs_calls()
+            yield &self[_swiftTLAChild_calls: nil, assertions: nil]
         }
     }
 
@@ -43,20 +30,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
             _replies = newValue
         }
         _modify {
-            do {
-                if _swiftTLARequests != nil {
-                    _replies._swiftTLARequests = _swiftTLARequests?.child
-                }
-                SwiftTLA._enterOwned("replies")
-                defer {
-                    SwiftTLA._leaveOwned()
-                    if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_replies._swiftTLARequests, from: Self._swiftTLAMember_replies)
-                    }
-                }
-                yield &_replies
-            }
-            _swiftTLATakeOutputs_replies()
+            yield &self[_swiftTLAChild_replies: nil, assertions: nil]
         }
     }
 
@@ -72,9 +46,8 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
             yield &_swiftTLAState_requests
         }
     }
-
     mutating func reserve(_ ticket: Int, for caller: LeasePool.Caller, route: Route) throws(Refusal) -> LeasePool.Call {
-        try save(ticket, for: caller, route: route)
+        return try self.reserve(ticket, for: caller, route: route, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// A one-place service endpoint publishes a question exactly once.
@@ -94,37 +67,21 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
             SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("answered"))), .init(name: "values", value: .tupleLiteral([_payload0.stateExpr]))])))
         }
     }
-
     mutating func poll(_ route: Route) throws(Refusal) -> Poll {
-        try SwiftTLA._when(calls.tickets.count == 1 && calls.callers.count == 1, "expected one service site")
-        if !replies.ready.isEmpty { return .answered(replies.ready[0]) }
-        if !replies.waiting.isEmpty { return .waiting }
-        let call = try save(calls.tickets[0], for: calls.callers[0], route: route)
-        return .ask(call)
+        return try self.poll(route, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private mutating func save(_ ticket: Int, for caller: LeasePool.Caller, route: Route) throws(Refusal) -> LeasePool.Call {
-        try SwiftTLA._when(replies.waiting.count + replies.ready.count < replies.capacity, "no continuation slot")
-        let call = try calls.reserve(ticket, for: caller)
-        // Aliases forward the original request directly, without a second ticket.
-        try replies.suspend(call, awaiting: call)
-        requests.updateValue(route, forKey: ticket)
-        return call
+        return try self.save(ticket, for: caller, route: route, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func retire(_ caller: LeasePool.Caller) {
-        calls.retire(caller)
+        return self.retire(caller, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func close() {
-        calls.close()
+        return self.close(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
-
     mutating func complete(_ call: LeasePool.Call, value: Answer) throws(Refusal) {
-        let ticket = call.address.ticket
-        try SwiftTLA._when(calls.route(call) != .invalid && requests.keys.contains(ticket), "not an outstanding call")
-        replies.receive(call, value: value)
-        requests.removeValue(forKey: ticket)
+        return try self.complete(call, value: value, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Deliver the saved answer and its lifetime decision together. A
@@ -137,16 +94,105 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
             SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "value", value: _field0.stateExpr), .init(name: "disposition", value: _field1.stateExpr)])))
         }
     }
-
     mutating func consume(_ call: LeasePool.Call) throws(Refusal) -> Receipt {
-        let completion = try replies.resume(call)
-        let result = try calls.consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
-        return Receipt(value: completion.value, disposition: result)
+        return try self.consume(call, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var accounted: Bool {
         requests.keys.count == replies.waiting.count
             && calls.pending.keys.count == replies.waiting.count + replies.ready.count
+    }
+
+    mutating func reserve(_ ticket: Int, for caller: LeasePool.Caller, route: Route, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) -> LeasePool.Call {
+            try save(ticket, for: caller, route: route, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func poll(_ route: Route, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) -> Poll {
+            try SwiftTLA._when(calls.tickets.count == 1 && calls.callers.count == 1, "expected one service site")
+            if !replies.ready.isEmpty {
+                return .answered(replies.ready[0])
+            }
+            if !replies.waiting.isEmpty {
+                return .waiting
+            }
+            let call = try save(calls.tickets[0], for: calls.callers[0], route: route, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            return .ask(call)
+        }
+
+    private mutating func save(_ ticket: Int, for caller: LeasePool.Caller, route: Route, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) -> LeasePool.Call {
+            try SwiftTLA._when(replies.waiting.count + replies.ready.count < replies.capacity, "no continuation slot")
+            let call = try self[_swiftTLAChild_calls: _swiftTLAChoices, assertions: _swiftTLAAssertions].reserve(ticket, for: caller, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            // Aliases forward the original request directly, without a second ticket.
+            try self[_swiftTLAChild_replies: _swiftTLAChoices, assertions: _swiftTLAAssertions].suspend(call, awaiting: call, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            requests.updateValue(route, forKey: ticket)
+            return call
+        }
+
+    mutating func retire(_ caller: LeasePool.Caller, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            self[_swiftTLAChild_calls: _swiftTLAChoices, assertions: _swiftTLAAssertions].retire(caller, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func close(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            self[_swiftTLAChild_calls: _swiftTLAChoices, assertions: _swiftTLAAssertions].close(_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+        }
+
+    mutating func complete(_ call: LeasePool.Call, value: Answer, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) {
+            let ticket = call.address.ticket
+            try SwiftTLA._when(calls.route(call) != .invalid && requests.keys.contains(ticket), "not an outstanding call")
+            self[_swiftTLAChild_replies: _swiftTLAChoices, assertions: _swiftTLAAssertions].receive(call, value: value, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            requests.removeValue(forKey: ticket)
+        }
+
+    mutating func consume(_ call: LeasePool.Call, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) -> Receipt {
+            let completion = try self[_swiftTLAChild_replies: _swiftTLAChoices, assertions: _swiftTLAAssertions].resume(call, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            let result = try self[_swiftTLAChild_calls: _swiftTLAChoices, assertions: _swiftTLAAssertions].consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller, _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
+            return Receipt(value: completion.value, disposition: result)
+        }
+
+    subscript(_swiftTLAChild_calls _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> LeasePool {
+        get {
+            _calls
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _calls._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("calls")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_calls._swiftTLARequests, from: Self._swiftTLAMember_calls)
+                    }
+                }
+                yield &_calls
+            }
+            _swiftTLATakeOutputs_calls(choices: _choices, assertions: _assertions)
+        }
+    }
+
+    subscript(_swiftTLAChild_replies _choices: SwiftTLA.ChoiceScript?,
+                      assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Continuations<Answer> {
+        get {
+            _replies
+        }
+        _modify {
+            do {
+                if _swiftTLARequests != nil {
+                    _replies._swiftTLARequests = _swiftTLARequests?.child
+                }
+                SwiftTLA._enterOwned("replies")
+                defer {
+                    SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_replies._swiftTLARequests, from: Self._swiftTLAMember_replies)
+                    }
+                }
+                yield &_replies
+            }
+            _swiftTLATakeOutputs_replies(choices: _choices, assertions: _assertions)
+        }
     }
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
@@ -177,11 +223,15 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         [:]
     }
 
-    private mutating func _swiftTLATakeOutputs_calls() {
+    private mutating func _swiftTLATakeOutputs_calls(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+    ) {
         SwiftTLA._dropOwnedOutputs(&_calls)
     }
 
-    private mutating func _swiftTLATakeOutputs_replies() {
+    private mutating func _swiftTLATakeOutputs_replies(
+        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
+    ) {
         SwiftTLA._dropOwnedOutputs(&_replies)
     }
 
@@ -236,54 +286,56 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .reserve(let _v0, let _v1, let _v2):
-            return .reserve(try SwiftTLA._pickInPlace {
+            return .reserve(try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                let _reply = try SwiftTLA._authoredResult(_candidate.`reserve`(_v0, for: _v1, route: _v2))
+                let _reply = try SwiftTLA._authoredResult(_candidate.`reserve`(_v0, for: _v1, route: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
                     return _reply
                 })
         case .poll(let _v0):
-            return .poll(try SwiftTLA._pickInPlace {
+            return .poll(try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                let _reply = try SwiftTLA._authoredResult(_candidate.`poll`(_v0))
+                let _reply = try SwiftTLA._authoredResult(_candidate.`poll`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
                     return _reply
                 })
         case .retire(let _v0):
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`retire`(_v0))
+                try SwiftTLA._authoredStep(_candidate.`retire`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .retire
         case .close:
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`close`())
+                try SwiftTLA._authoredStep(_candidate.`close`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .close
         case .complete(let _v0, let _v1):
-            try SwiftTLA._pickInPlace {
+            try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                try SwiftTLA._authoredStep(_candidate.`complete`(_v0, value: _v1))
+                try SwiftTLA._authoredStep(_candidate.`complete`(_v0, value: _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
             }
             return .complete
         case .consume(let _v0):
-            return .consume(try SwiftTLA._pickInPlace {
+            return .consume(try SwiftTLA._pickInPlace(choices: _choices) { _choices in
                 var _candidate = self
-                let _reply = try SwiftTLA._authoredResult(_candidate.`consume`(_v0))
+                let _reply = try SwiftTLA._authoredResult(_candidate.`consume`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                 self = _candidate
                     return _reply
                 })

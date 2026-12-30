@@ -322,61 +322,27 @@ struct PathSearch {
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
     /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
     mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool]) {
-        collecting = false
-        begin(graph: graph, from: from, to: to, within: within, keeping: keeping)
+        return self.find(graph: graph, from: from, to: to, within: within, keeping: keeping, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The same breadth-first walk, exhausted instead of stopped on a destination.
     mutating func reach(graph: StateGraph, from: StateSet, within: StateSet) {
-        collecting = true
-        begin(graph: graph, from: from, to: StateSet(members: Array(repeating: false, count: graph.count)),
-              within: within, keeping: Array(repeating: true, count: graph.targets.count))
+        return self.reach(graph: graph, from: from, within: within, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// A single-source reach that finishes the entire first layer containing a destination.
     mutating func nearest(graph: StateGraph, source: Int, eligible: Set<Int>) {
-        collecting = true
-        begin(graph: graph, from: StateSet(members: (1..<graph.count + 1).map { state in state == source }),
-              to: StateSet(members: (1..<graph.count + 1).map { state in eligible.contains(state) }),
-              within: StateSet(members: Array(repeating: true, count: graph.count)),
-              keeping: Array(repeating: true, count: graph.targets.count))
+        return self.nearest(graph: graph, source: source, eligible: eligible, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// The holder's completed single-source reach on this exact unrestricted graph.
     mutating func reuse(graph: StateGraph, source: Int, queue: [Int], ends: [Int], parent: [Int], via: [Int]) {
-        self.graph = graph
-        from = [source]
-        within = Array(repeating: true, count: graph.count)
-        keeping = Array(repeating: true, count: graph.targets.count)
-        to = within
-        self.queue = queue
-        self.ends = ends
-        self.parent = parent
-        self.via = via
-        head = queue.count
-        found = 0
-        path = []
-        phase = .idle
+        return self.reuse(graph: graph, source: source, queue: queue, ends: ends, parent: parent, via: via, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Re-enter the writer with the original first-discovery moves, without expanding a row.
     mutating func prefix(destination: Int) {
-        // An exhausted unrestricted reach has no preselected destination.
-        // Its owner may now select any reached state for reconstruction.
-        assert(parent[destination - 1] >= 0)
-        if !to[destination - 1] {
-            assert(collecting && phase == .idle && head == queue.count && found == 0 && from.count == 1)
-            assert(to == Array(repeating: false, count: graph.count))
-            assert(within == Array(repeating: true, count: graph.count))
-            assert(keeping == Array(repeating: true, count: graph.targets.count))
-            to = within
-        }
-        collecting = false
-        found = destination
-        started = from.count
-        walker = 0
-        path = []
-        phase = .starting
+        return self.prefix(destination: destination, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private mutating func begin(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool]) {
@@ -414,72 +380,23 @@ struct PathSearch {
 
     /// Visits the next `from` state. False when every one is read, or one of them is in `to`.
     private mutating func start() throws -> Bool {
-        try SwiftTLA._when(phase == .starting, "phase == .starting does not hold")
-        if started == from.count || found != 0 {
-            phase = .searching
-            return false
-        }
-        started += 1
-        let state = from[started - 1]
-        if parent[state - 1] == -1 {
-            parent[state - 1] = 0
-            queue.append(state)
-            if to[state - 1] { found = state }
-        }
-        return true
+        return try self.start(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Takes the next state from the queue. False when the queue is read or a state in `to` is found.
     private mutating func take() -> Bool {
-        // Only after every row in the previous layer has been scanned is the next layer complete.
-        let boundary = ends.isEmpty || ends[ends.count - 1] == head
-        if collecting && boundary && head < queue.count {
-            ends.append(queue.count)
-        }
-        if head == queue.count || (found != 0 && (!collecting || boundary)) {
-            phase = .writing
-            walker = collecting ? 0 : found
-            return false
-        }
-        head += 1
-        current = queue[head - 1]
-        edge = graph.offsets[current - 1]
-        return true
+        return self.take(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Follows the next move of `current` to a new state inside `within`. False when every move is read, and at
     /// the move that finds a state in `to` unless collecting the whole layer.
     private mutating func scan() -> Bool {
-        if edge == graph.offsets[current] {
-            return false
-        }
-        let next = graph.targets[edge]
-        edge += 1
-        if keeping[edge - 1] && within[next - 1] && parent[next - 1] == -1 {
-            via[next - 1] = edge
-            parent[next - 1] = current
-            queue.append(next)
-            if to[next - 1] { found = next }
-        }
-        return collecting || found == 0
+        return self.scan(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Writes the path back from the state found, then answers. False once answered.
     private mutating func write() -> Bool {
-        if walker != 0 {
-            path.insert(walker, at: 0)
-            walker = parent[walker - 1]
-            return true
-        }
-        phase = .idle
-        if collecting {
-            outputs.reached(states: StateSet(members: parent.map { before in before >= 0 }))
-        } else if found == 0 {
-            outputs.unreachable()
-        } else {
-            outputs.path(trace: Trace(path: path, loop: [], edges: Array(path.dropFirst()).map { state in via[state - 1] }))
-        }
-        return false
+        return self.write(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Each saved edge must actually leave its predecessor and reach this state.
@@ -599,6 +516,157 @@ struct PathSearch {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool], _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            collecting = false
+            begin(graph: graph, from: from, to: to, within: within, keeping: keeping)
+        }
+
+    mutating func reach(graph: StateGraph, from: StateSet, within: StateSet, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            collecting = true
+            begin(graph: graph, from: from, to: StateSet(members: Array(repeating: false, count: graph.count)),
+                  within: within, keeping: Array(repeating: true, count: graph.targets.count))
+        }
+
+    mutating func nearest(graph: StateGraph, source: Int, eligible: Set<Int>, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            collecting = true
+            begin(graph: graph, from: StateSet(members: (1 ..< graph.count + 1).map { state in
+                        state == source
+                    }),
+                  to: StateSet(members: (1 ..< graph.count + 1).map { state in
+                        eligible.contains(state)
+                    }),
+                  within: StateSet(members: Array(repeating: true, count: graph.count)),
+                  keeping: Array(repeating: true, count: graph.targets.count))
+        }
+
+    mutating func reuse(graph: StateGraph, source: Int, queue: [Int], ends: [Int], parent: [Int], via: [Int], _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            self.graph = graph
+            from = [source]
+            within = Array(repeating: true, count: graph.count)
+            keeping = Array(repeating: true, count: graph.targets.count)
+            to = within
+            self.queue = queue
+            self.ends = ends
+            self.parent = parent
+            self.via = via
+            head = queue.count
+            found = 0
+            path = []
+            phase = .idle
+        }
+
+    mutating func prefix(destination: Int, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            // An exhausted unrestricted reach has no preselected destination.
+            // Its owner may now select any reached state for reconstruction.
+            if !(parent[destination - 1] >= 0) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/PathSearch.swift", line: 90, column: 15,
+            assertions: _swiftTLAAssertions)
+            }
+            if !to[destination - 1] {
+                if !(collecting && phase == .idle && head == queue.count && found == 0 && from.count == 1) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/PathSearch.swift", line: 92, column: 19,
+            assertions: _swiftTLAAssertions)
+                }
+                if !(to == Array(repeating: false, count: graph.count)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/PathSearch.swift", line: 93, column: 19,
+            assertions: _swiftTLAAssertions)
+                }
+                if !(within == Array(repeating: true, count: graph.count)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/PathSearch.swift", line: 94, column: 19,
+            assertions: _swiftTLAAssertions)
+                }
+                if !(keeping == Array(repeating: true, count: graph.targets.count)) {
+        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+            file: "SwiftTLA/PathSearch.swift", line: 95, column: 19,
+            assertions: _swiftTLAAssertions)
+                }
+                to = within
+            }
+            collecting = false
+            found = destination
+            started = from.count
+            walker = 0
+            path = []
+            phase = .starting
+        }
+
+    private mutating func start(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws -> Bool {
+            try SwiftTLA._when(phase == .starting, "phase == .starting does not hold")
+            if started == from.count || found != 0 {
+                phase = .searching
+                return false
+            }
+            started += 1
+            let state = from[started - 1]
+            if parent[state - 1] == -1 {
+                parent[state - 1] = 0
+                queue.append(state)
+                if to[state - 1] {
+                    found = state
+                }
+            }
+            return true
+        }
+
+    private mutating func take(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            // Only after every row in the previous layer has been scanned is the next layer complete.
+            let boundary = ends.isEmpty || ends[ends.count - 1] == head
+            if collecting && boundary && head < queue.count {
+                ends.append(queue.count)
+            }
+            if head == queue.count || (found != 0 && (!collecting || boundary)) {
+                phase = .writing
+                walker = collecting ? 0 : found
+                return false
+            }
+            head += 1
+            current = queue[head - 1]
+            edge = graph.offsets[current - 1]
+            return true
+        }
+
+    private mutating func scan(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if edge == graph.offsets[current] {
+                return false
+            }
+            let next = graph.targets[edge]
+            edge += 1
+            if keeping[edge - 1] && within[next - 1] && parent[next - 1] == -1 {
+                via[next - 1] = edge
+                parent[next - 1] = current
+                queue.append(next)
+                if to[next - 1] {
+                    found = next
+                }
+            }
+            return collecting || found == 0
+        }
+
+    private mutating func write(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if walker != 0 {
+                path.insert(walker, at: 0)
+                walker = parent[walker - 1]
+                return true
+            }
+            phase = .idle
+            if collecting {
+                outputs.reached(states: StateSet(members: parent.map { before in
+                            before >= 0
+                        }))
+            } else if found == 0 {
+                outputs.unreachable()
+            } else {
+                outputs.path(trace: Trace(path: path, loop: [], edges: Array(path.dropFirst()).map { state in
+                            via[state - 1]
+                        }))
+            }
+            return false
+        }
 
     public enum Property: Hashable, CaseIterable, Sendable {
         case pathFollowsMoves
@@ -1204,94 +1272,106 @@ struct PathSearch {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_20_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_20_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_20_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_20_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_20_0_4_0_1_4_s0_4: [SwiftTLA.TLAValue.BooleanLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors0(
+        from state: Self, ___binder_4_1_20_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_20_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_20_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_20_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_20_0_4_0_1_4_s0_4: [SwiftTLA.TLAValue.BooleanLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_20_0_4_0_1_0_s0_0, from: ___binder_4_1_20_0_4_0_1_1_s0_1, to: ___binder_4_1_20_0_4_0_1_2_s0_2, within: ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: ___binder_4_1_20_0_4_0_1_4_s0_4))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`find`(graph: ___binder_4_1_20_0_4_0_1_0_s0_0, from: ___binder_4_1_20_0_4_0_1_1_s0_1, to: ___binder_4_1_20_0_4_0_1_2_s0_2, within: ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: ___binder_4_1_20_0_4_0_1_4_s0_4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors1(from state: Self, ___binder_4_1_21_0_4_0_1_0_s0_38: StateGraph, ___binder_4_1_21_0_4_0_1_1_s0_39: StateSet, ___binder_4_1_21_0_4_0_1_2_s0_40: StateSet, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors1(
+        from state: Self, ___binder_4_1_21_0_4_0_1_0_s0_38: StateGraph, ___binder_4_1_21_0_4_0_1_1_s0_39: StateSet, ___binder_4_1_21_0_4_0_1_2_s0_40: StateSet, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`reach`(graph: ___binder_4_1_21_0_4_0_1_0_s0_38, from: ___binder_4_1_21_0_4_0_1_1_s0_39, within: ___binder_4_1_21_0_4_0_1_2_s0_40))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`reach`(graph: ___binder_4_1_21_0_4_0_1_0_s0_38, from: ___binder_4_1_21_0_4_0_1_1_s0_39, within: ___binder_4_1_21_0_4_0_1_2_s0_40, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors2(from state: Self, ___binder_4_1_22_0_4_0_1_0_s0_78: StateGraph, _source_79: SwiftTLA.TLAValue.IntegerLiteralType, _eligible_80: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors2(
+        from state: Self, ___binder_4_1_22_0_4_0_1_0_s0_78: StateGraph, _source_79: SwiftTLA.TLAValue.IntegerLiteralType, _eligible_80: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`nearest`(graph: ___binder_4_1_22_0_4_0_1_0_s0_78, source: _source_79, eligible: _eligible_80))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`nearest`(graph: ___binder_4_1_22_0_4_0_1_0_s0_78, source: _source_79, eligible: _eligible_80, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors3(from state: Self, ___binder_4_1_23_0_4_0_1_0_s0_126: StateGraph, _source_127: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_23_0_4_0_1_2_s0_128: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_3_s0_129: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_4_s0_130: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_5_s0_131: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors3(
+        from state: Self, ___binder_4_1_23_0_4_0_1_0_s0_126: StateGraph, _source_127: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_23_0_4_0_1_2_s0_128: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_3_s0_129: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_4_s0_130: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_5_s0_131: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`reuse`(graph: ___binder_4_1_23_0_4_0_1_0_s0_126, source: _source_127, queue: ___binder_4_1_23_0_4_0_1_2_s0_128, ends: ___binder_4_1_23_0_4_0_1_3_s0_129, parent: ___binder_4_1_23_0_4_0_1_4_s0_130, via: ___binder_4_1_23_0_4_0_1_5_s0_131))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`reuse`(graph: ___binder_4_1_23_0_4_0_1_0_s0_126, source: _source_127, queue: ___binder_4_1_23_0_4_0_1_2_s0_128, ends: ___binder_4_1_23_0_4_0_1_3_s0_129, parent: ___binder_4_1_23_0_4_0_1_4_s0_130, via: ___binder_4_1_23_0_4_0_1_5_s0_131, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors4(from state: Self, _destination_150: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors4(
+        from state: Self, _destination_150: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`prefix`(destination: _destination_150))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`prefix`(destination: _destination_150, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: state._value_pc_19)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors5(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`start`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`start`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location0
@@ -1299,23 +1379,25 @@ struct PathSearch {
                     _to = _ControlLocation.location1
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors6(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors6(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`take`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location2
@@ -1323,23 +1405,25 @@ struct PathSearch {
                     _to = _ControlLocation.location3
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors7(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors7(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location2
@@ -1347,23 +1431,25 @@ struct PathSearch {
                     _to = _ControlLocation.location1
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors8(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors8(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
         return
         }
         var _turn: (Bool)?
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                _turn = .some(try SwiftTLA._authoredResult($0.`write`()))
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`write`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
             let _to: _ControlLocation
                 if SwiftTLA._handedValue(_turn) {
                     _to = _ControlLocation.location3
@@ -1371,22 +1457,24 @@ struct PathSearch {
                     _to = _ControlLocation.location0
                 }
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _value_pc_19: _to)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
-    private static func _visitSuccessors9(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+    private static func _visitSuccessors9(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
 
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
-            }, effects: { _next, _effects in
+            }, effects: { _next, _effects, _choices in
 
             let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: state._value__swiftTLA_effects_18, _value_pc_19: state._value_pc_19)
-            try visit(candidate, nil)
+            try visit(candidate, nil, _choices)
             })
     }
 
@@ -1529,7 +1617,7 @@ struct PathSearch {
     }
 
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
             case .find(graph: let ___binder_4_1_20_0_4_0_1_0_s0_0, from: let ___binder_4_1_20_0_4_0_1_1_s0_1, to: let ___binder_4_1_20_0_4_0_1_2_s0_2, within: let ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_20_0_4_0_1_4_s0_4):
         return try Self._visitSuccessors0(from: self, ___binder_4_1_20_0_4_0_1_0_s0_0: ___binder_4_1_20_0_4_0_1_0_s0_0, ___binder_4_1_20_0_4_0_1_1_s0_1: ___binder_4_1_20_0_4_0_1_1_s0_1, ___binder_4_1_20_0_4_0_1_2_s0_2: ___binder_4_1_20_0_4_0_1_2_s0_2, ___binder_4_1_20_0_4_0_1_3_s0_3: ___binder_4_1_20_0_4_0_1_3_s0_3, ___binder_4_1_20_0_4_0_1_4_s0_4: ___binder_4_1_20_0_4_0_1_4_s0_4, resuming: _cursor, visit)
@@ -1594,11 +1682,11 @@ struct PathSearch {
 
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                         try _visitOutcomes(for: action, resuming: cursor, accept)
-                    }, { next, reply in
+                    }, { next, reply, _choices in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
-                                reply: reply, branch: branch))) else {
+                                reply: reply, branch: branch, choices: _choices))) else {
                                 throw _StopSuccessorTraversal()
                             }
                         } catch {
@@ -1634,7 +1722,9 @@ struct PathSearch {
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, resuming: _cursor, visit)
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
     }
 
@@ -2183,7 +2273,8 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PathSearch,
-                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil)
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
         switch _turn {
@@ -2194,7 +2285,7 @@ struct PathSearch {
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`start`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`start`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location0
@@ -2212,7 +2303,7 @@ struct PathSearch {
             return false
         }
             var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`take`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`take`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2230,7 +2321,7 @@ struct PathSearch {
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location2
@@ -2250,7 +2341,7 @@ struct PathSearch {
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         let _count = _model._swiftTLAOutputs._said.count
         var _turn: (Bool)?
-        _turn = .some(try SwiftTLA._authoredResult(_model.`write`()))
+        _turn = .some(try SwiftTLA._authoredResult(_model.`write`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
         let _to: _ControlLocation
         if SwiftTLA._handedValue(_turn) {
             _to = _ControlLocation.location3
@@ -2272,13 +2363,15 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard _admitted || Self._admits(_input, on: self),
           let _request = PathSearch._stepInput(_input) else {
             return false
         }
         return SwiftTLA._stepInPlace {
-            _ = try _performStep(_request)
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
     }
@@ -2601,29 +2694,31 @@ struct PathSearch {
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
-            try SwiftTLA._authoredStep(self.`find`(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4))
+            try SwiftTLA._authoredStep(self.`find`(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .find
         case .reach(let _v0, let _v1, let _v2):
-            try SwiftTLA._authoredStep(self.`reach`(graph: _v0, from: _v1, within: _v2))
+            try SwiftTLA._authoredStep(self.`reach`(graph: _v0, from: _v1, within: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .reach
         case .nearest(let _v0, let _v1, let _v2):
-            try SwiftTLA._authoredStep(self.`nearest`(graph: _v0, source: _v1, eligible: _v2))
+            try SwiftTLA._authoredStep(self.`nearest`(graph: _v0, source: _v1, eligible: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .nearest
         case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5):
-            try SwiftTLA._authoredStep(self.`reuse`(graph: _v0, source: _v1, queue: _v2, ends: _v3, parent: _v4, via: _v5))
+            try SwiftTLA._authoredStep(self.`reuse`(graph: _v0, source: _v1, queue: _v2, ends: _v3, parent: _v4, via: _v5, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .reuse
         case .prefix(let _v0):
-            try SwiftTLA._authoredStep(self.`prefix`(destination: _v0))
+            try SwiftTLA._authoredStep(self.`prefix`(destination: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .prefix
         }
     }
@@ -2765,8 +2860,10 @@ struct PathSearch {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
-                               services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters, services: _services)
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2982,7 +3079,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("058eb39a90333083bfeaa70dabe5674075626376637aa35530b672c7b0a72b19", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("dce99b0ae5c10211033fadad8faddf0e1a96a6a39f54de38b7f95e1f31ab1d91", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
