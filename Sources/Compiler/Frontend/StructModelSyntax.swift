@@ -110,10 +110,11 @@ package struct StructModelSyntax {
             return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
                     let parameter = action.parameters[$0]
+                    let name = Name.unescaped(parameter.name)
                     if parameter.domain != nil {
-                        return .authored(Self.domainFunctionName(method: action.swiftName, parameter: $0))
+                        return (name, .authored(Self.domainFunctionName(method: action.swiftName, parameter: $0)))
                     }
-                    return parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil
+                    return (name, parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil)
                 }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(

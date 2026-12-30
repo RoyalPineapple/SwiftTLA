@@ -1444,6 +1444,7 @@ extension SwiftEmitter {
 
     /// The values of one action parameter on the author's struct, and whether a value is one of them.
     struct AuthoredDomain {
+        let parameter: String
         /// The values the checker walks, in the order of `SwiftTLA._authoredDomain`.
         let values: String
         /// Whether `value` is a member, by the collection's own `contains`; `nil` when every value is, as for a value only
@@ -1462,6 +1463,7 @@ extension SwiftEmitter {
             throw unsupported("a parameter of '\(action.renderedName)' whose values the machine cannot read from the author's struct")
         }
         let name = method.name
+        let parameter: String
         let function: String?
         if let turn = method.turn {
             // The family ID has the same finite domains as an action parameter.
@@ -1469,29 +1471,31 @@ extension SwiftEmitter {
             guard let family = process.family, index == 0 else {
                 throw unsupported("a parameter of turn '\(name)' that is not the process identifier")
             }
+            parameter = family.name.unescapedSwift
             function = family.domain == .wholeType ? nil
                 : GeneratedSurface.AuthoredStruct.processDomainFunctionName + positionSuffix(of: turn.process)
         } else {
             guard let method = authored.actions[name], method.domains.count == action.bindings.count else {
                 throw unsupported("a parameter of '\(name)' without its domain")
             }
+            parameter = method.domains[index].parameter
             if method.sentByHolder.contains(index) {
                 // Only the holder calls the action, with a value it computed: the model alone tries none, and the
                 // holder's value is the author's argument, never refused for not being one of some values.
                 let element = program.bindingTypes[binding.binder]!
-                return AuthoredDomain(values: "([] as [\(try swiftType(element))])", membership: nil, readsModel: false)
+                return AuthoredDomain(parameter: parameter, values: "([] as [\(try swiftType(element))])", membership: nil, readsModel: false)
             }
-            switch method.domains[index] {
+            switch method.domains[index].domain {
             case .copyID(let type):
                 // Only a holder declares a finite roster. A live call can supply any ID.
                 let pools = model.directOwner ? "_pools" : "SwiftTLA.MemberIDPools.unbounded"
-                return AuthoredDomain(values: "\(pools).ids(of: \(type).self)", membership: nil, readsModel: false)
+                return AuthoredDomain(parameter: parameter, values: "\(pools).ids(of: \(type).self)", membership: nil, readsModel: false)
             case .authored(let name): function = name
             case nil: function = nil
             }
         }
         if let function {
-            return AuthoredDomain(values: "\(loaded).\(function)()",
+            return AuthoredDomain(parameter: parameter, values: "\(loaded).\(function)()",
                 membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true)
         }
         // A Bool or a finite enum ranges over every value of its type, which the compiler knows: one generated domain
@@ -1500,7 +1504,7 @@ extension SwiftEmitter {
             throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
         }
         let values = "\(admissionOwner).\(finiteDomainName(name, index: index))"
-        return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
+        return AuthoredDomain(parameter: parameter, values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
     }
 
     /// A holder enumerates and checks its own arguments on the authored value.
@@ -1539,7 +1543,7 @@ extension SwiftEmitter {
             guard let method = authoredMethod(of: action.id) else { continue }
             if method.turn == nil {
                 guard let domains = authored.actions[method.name]?.domains, domains.count == action.bindings.count else { continue }
-                for (index, binding) in action.bindings.enumerated() where domains[index] == nil {
+                for (index, binding) in action.bindings.enumerated() where domains[index].domain == nil {
                     guard let values = try finiteDomain(binding) else { continue }
                     let type = try swiftType(program.bindingTypes[binding.binder]!)
                     let name = finiteDomainName(method.name, index: index)
@@ -2084,7 +2088,7 @@ extension SwiftEmitter {
                         admitPattern.append("\(apiBinding.argumentPrefix)let \(name)")
                         checks.append("""
                         guard \(check) else {
-                            SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
+                            SwiftTLA._noteRefusal("\(authored.parameter) is not one of its @In values")
                             return false
                         }
                         """)

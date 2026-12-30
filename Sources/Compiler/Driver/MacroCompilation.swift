@@ -69,8 +69,9 @@ package struct GeneratedSurface: Sendable {
         package struct Method: Sendable {
             /// The argument label of each parameter, `nil` for `_`.
             package var labels: [String?]
+            /// Keep the local Swift name for diagnostics when the parameter shadows a stored field.
             /// Implicit finite types have no explicit domain. Copy IDs use the check's bound by type.
-            package var domains: [Domain?] = []
+            package var domains: [(parameter: String, domain: Domain?)] = []
             /// The parameters without `@In` that take what the model's holder sends: none is tried alone, and the holder's
             /// value is never refused for not being one.
             package var sentByHolder: Set<Int> = []

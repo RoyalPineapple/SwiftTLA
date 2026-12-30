@@ -78,6 +78,11 @@ struct LiveReadinessTests {
 
     @Test func directLeafEnablednessStopsAtTheFirstSuccess() throws {
         var member = try ReadinessWitness.makeMachine()
+        let start = member.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "failAt is not one of its @In values")) {
+            try member.send(.arm(failAt: 4))
+        }
+        #expect(member.snapshot == start)
         try member.step(.arm(failAt: 1))
         #expect(try member.isEnabled(.poll))
         #expect(try member.enabledActions().contains(.poll))
