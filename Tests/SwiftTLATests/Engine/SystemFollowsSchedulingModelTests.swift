@@ -58,7 +58,8 @@ struct SystemFollowsSchedulingModelTests {
         for (box, member) in Spec.members.enumerated() {
             if rest <= member.insideStepCount {
                 var steps: [SystemBoxStep] = []
-                try member.inside(system.snapshot.members[box], box, rest, nil, nil) { _, event in
+                // Supply the raw operation. The independent model below applies the real queue bounds.
+                try member.inside(system.snapshot.members[box], box, rest, nil, nil, { true }) { _, event in
                     if case .step(let step, _, _, _) = event { steps.append(step) }
                 }
                 return steps
