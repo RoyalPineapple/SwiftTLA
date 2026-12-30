@@ -117,6 +117,30 @@ struct FiniteSafetyObservationTests {
         #expect(reads.withLock { $0 } == 1)
     }
 
+    @Test("A decisive finite prefix names its outer member at the start, on a move and beyond a constraint",
+          arguments: [0, 1, 2])
+    func finiteBoundId(failingState: Int) throws {
+        let reads = Locked(0)
+        let root = SafetyOccurrence(snapshot: 0, claim: .all([
+            .all([]), .all([.always { _, after in after != failingState }])
+        ]), idReads: reads)
+        let search = try root.checkReport(properties: [.finite], checkDeadlock: false, maximumStates: 2)
+        guard case .counterexample(let violation) = search.outcome else {
+            Issue.record("Expected a decisive safety prefix")
+            return
+        }
+        let path = failingState == 0 ? [0] : [0, failingState]
+        #expect(violation.trace.map(\.state) == path)
+        if failingState == 2 { #expect(violation.admission == .excludedByStateConstraint) }
+        let selection = ClaimSelection<SafetyOccurrence>(checked: [.finite], failing: [.finite], leftOut: [])
+        let report = try SwiftTLATesting.CheckReport(model: "SafetyOccurrence", search: search,
+            describedBy: root, claims: selection)
+        #expect(report.outcome == .violated("finite"))
+        #expect(report.violatedId == "alpha")
+        #expect(report.trace?.steps.count == path.count)
+        #expect(reads.withLock { $0 } == 1)
+    }
+
     @Test("A failing edge to the root precedes a later state limit or fault")
     func backEdge() {
         for tail in [SafetyOccurrence.Tail.overBudget, .fault] {
@@ -434,7 +458,10 @@ struct FiniteSafetyObservationTests {
 
     @Test("A later failing move cannot replace the first excluded start", arguments: [[2, 0], [0, 2]])
     func excludedStartBeforeStop(_ order: [Int]) throws {
-        let starts = order.map { SafetyOccurrence(snapshot: $0, claim: .always { _, after in after == 0 }) }
+        let reads = Locked(0)
+        // The excluded start fails alpha. The first move from zero fails zeta.
+        let condition = Claim.all([.always { _, after in after != 1 }, .always { _, after in after != 2 }])
+        let starts = order.map { SafetyOccurrence(snapshot: $0, claim: condition, idReads: reads) }
         let report = try SwiftTLA.CheckReport(initial: starts, checking: .init(properties: [.finite], checkDeadlock: false),
             maximumStates: 2, behavior: .specification, fairness: nil,
             search: (.fullSnapshot, nil, Graph.search(starts, maximumStates: 2)))
@@ -447,6 +474,8 @@ struct FiniteSafetyObservationTests {
         #expect(violation.admission == .excludedByStateConstraint)
         #expect(violation.turnReceipts.isEmpty)
         #expect(report.partialSafety[.finite]?.map(\.state) == [2])
+        #expect(report.violatedTemporalIds[.finite] == "alpha")
+        #expect(reads.withLock { $0 } == 1)
         #expect(report.propertyResults[.finite]?.temporalReason == .violatingSafetyPrefix)
     }
 
@@ -544,10 +573,11 @@ struct FiniteSafetyObservationTests {
 
     @Test("An admitted or excluded finite leaf cannot replace an earlier fair violation", arguments: [0, 2])
     func fairSiblingWins(failingState: Int) throws {
+        let reads = Locked(0)
         let root = SafetyOccurrence(snapshot: 0, claim: .all([
             .eventually { _, _ in false },
             .always { _, after in after != failingState }
-        ]))
+        ]), idReads: reads)
         let result = try Graph.check(initialMachines: [root], maximumStates: 2,
                                      checking: .init(properties: [.finite], checkDeadlock: false))
         guard case .exhausted(let graph) = result else {
@@ -555,6 +585,8 @@ struct FiniteSafetyObservationTests {
             return
         }
         let answer = try #require(graph.temporalResults[.finite])
+        #expect(graph.violatedTemporalIds[.finite] == "zeta")
+        #expect(reads.withLock { $0 } == 1)
         #expect(answer.status == .violated)
         #expect(answer.reason == .violatingFairLasso)
         #expect(answer.witness != nil)

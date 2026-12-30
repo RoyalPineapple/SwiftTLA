@@ -1,12 +1,17 @@
 /// Exactly the leaves with finite-prefix authority, in the order the author wrote them.
 /// An implication or a conditional must wait for the temporal judge to select its scope.
 struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
-    let ids: [String]?
+    private let ids: [String]?
     let predicates: [(predicate: _TemporalPredicate<Snapshot>, conjunct: Int?)]
     let remaining: TemporalCondition<_TemporalPredicate<Snapshot>>?
     /// A later fair conjunct cannot outrank a failure in this leading finite portion.
     let leadingCount: Int
     var entirelyFinite: Bool { remaining == nil }
+
+    func id(for conjunct: Int?) -> String? {
+        guard let conjunct, let ids, ids.indices.contains(conjunct) else { return nil }
+        return ids[conjunct]
+    }
 
     init(bound condition: TemporalCondition<_TemporalPredicate<Snapshot>>, ids: [String]? = nil) {
         self.ids = ids

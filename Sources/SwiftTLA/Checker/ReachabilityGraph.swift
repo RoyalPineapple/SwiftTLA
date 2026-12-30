@@ -717,15 +717,19 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         rejected.first { $0.property == property }?.leaf
     }
 
+    /// Keep the failed leaf with the occurrence. The first concrete prefix and the
+    /// ranked boundary can name different members of the same quantified claim.
+    fileprivate typealias Probe = (snapshot: Machine.Identity, arrival: Arrival, visit: Int, leaf: Int)
+
     /// Keep a single occurrence until we know whether this search completes.
     /// Only a failure preceding all fair siblings may decide a partial run.
-    private var firstPrefix: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
+    private var firstPrefix: [Machine.Property: Probe] = [:]
 
-    mutating func observePrefix(_ property: Machine.Property, snapshot: Machine.Identity,
+    mutating func observePrefix(_ property: Machine.Property, leaf: Int, snapshot: Machine.Identity,
                                 predecessor: Int?, action: Machine.Action?) {
         guard firstPrefix[property] == nil else { return }
-        firstPrefix[property] = (snapshot, Arrival(source: predecessor, action: action,
-                                                  occurrence: pendingMove, receipt: incomingReceipt))
+        let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
+        firstPrefix[property] = (snapshot, arrival, currentVisit, leaf)
     }
 
     /// The arrival now has a committed slot. Fold by declaration and breadth-first rank.
@@ -768,9 +772,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     private var pendingMove = 0
     private var currentVisit = 0
-    private var boundaryReceipts: [Machine.Property: (visit: Int, leaf: Int)] = [:]
-    func boundaryVisit(for property: Machine.Property) -> Int? { boundaryReceipts[property]?.visit }
-    func boundaryLeaf(for property: Machine.Property) -> Int? { boundaryReceipts[property]?.leaf }
+    func boundaryVisit(for property: Machine.Property) -> Int? { temporalProbeWitnesses[property]?.visit }
 
     /// The authored checker selected this arrival. Check its receipt against the
     /// concrete observation before saving the independent visit and replay data.
@@ -784,9 +786,8 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
                   let leaf = rejectedLeaf(property), receipt.leaf == leaf + 1 else {
                 throw ExplorationError.configurationMismatch
             }
-            boundaryReceipts[property] = (currentVisit, leaf)
-            temporalProbeWitnesses[property] = (snapshot, Arrival(source: predecessor, action: action,
-                occurrence: pendingMove, receipt: incomingReceipt))
+            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
+            temporalProbeWitnesses[property] = (snapshot, arrival, currentVisit, leaf)
         }
     }
 
@@ -868,7 +869,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     /// Invariants violated at the first arrival at each state, in the order the machine reports them.
     fileprivate private(set) var violations: [Machine.Identity: [SafetyViolation<Machine.Property>]] = [:]
     fileprivate private(set) var deadlocked: [Int] = []
-    fileprivate private(set) var temporalProbeWitnesses: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
+    fileprivate private(set) var temporalProbeWitnesses: [Machine.Property: Probe] = [:]
     fileprivate private(set) var goalWitnesses: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
     fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Identity>] = [:]
     fileprivate private(set) var arrivals: [Machine.Identity: Arrival] = [:]
@@ -962,19 +963,26 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
         var receipts: [Machine.Property: [Int: TurnReceipt]] = [:]
-        func paths(_ findings: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)]) throws
-            -> ReachabilityGraph<Machine>.ArrivalPaths {
-            var result: ReachabilityGraph<Machine>.ArrivalPaths = [:]
-            for (property, item) in findings {
-                let route = try trace(to: .arrival(item.snapshot, item.arrival, []))
-                result[property] = route.steps
-                if !route.receipts.isEmpty { receipts[property] = route.receipts }
-            }
-            return result
+        var goals: ReachabilityGraph<Machine>.ArrivalPaths = [:]
+        var probes: ReachabilityGraph<Machine>.ArrivalPaths = [:]
+        var ids: [Machine.Property: String] = [:]
+        func path(_ property: Machine.Property, _ state: Machine.Identity, _ arrival: Arrival) throws
+            -> [(action: Machine.Action?, state: Machine.Identity)] {
+            let route = try trace(to: .arrival(state, arrival, []))
+            if !route.receipts.isEmpty { receipts[property] = route.receipts }
+            return route.steps
         }
-        let goals = try paths(goalWitnesses)
-        let probes = try paths(temporalProbeWitnesses)
-        return (goals, probes, receipts)
+        for (property, item) in goalWitnesses {
+            goals[property] = try path(property, item.snapshot, item.arrival)
+        }
+        for (property, item) in temporalProbeWitnesses {
+            guard let binding = conditions[property], binding.predicates.indices.contains(item.leaf) else {
+                throw ExplorationError.configurationMismatch
+            }
+            probes[property] = try path(property, item.snapshot, item.arrival)
+            ids[property] = binding.id(for: binding.predicates[item.leaf].conjunct)
+        }
+        return (goals, probes, receipts, ids)
     }
 }
 
@@ -990,7 +998,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     ) throws -> (summary: MachineValidationSummary<Machine.Property>, graph: CheckedGraph<Machine>?)
 
     package typealias ArrivalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Identity)]]
-    package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths, receipts: [Machine.Property: [Int: TurnReceipt]])
+    package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths,
+        receipts: [Machine.Property: [Int: TurnReceipt]], violatedTemporalIds: [Machine.Property: String])
 
     package struct CheckObservation {
         package let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>])?
@@ -1359,7 +1368,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         for property in capture.facts.claims {
             guard pending != nil, let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             let witness = capture.facts.temporalProbeWitnesses[property]
-            let boundaryLeaf = capture.facts.boundaryLeaf(for: property)
+            let boundaryLeaf = witness?.leaf
             var prior: (report: ClaimRows<Machine>.Report, prefix: Trace, receipts: [Int: TurnReceipt])?
             if let witness {
                 guard let boundaryLeaf, condition.predicates.indices.contains(boundaryLeaf) else {
@@ -1383,9 +1392,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 throw ExplorationError.configurationMismatch
             }
             temporalResults[property] = analysis
-            if analysis.status == .violated, let position = analysis.conjunct,
-               let ids = condition.ids, ids.indices.contains(position) {
-                violatedTemporalIds[property] = ids[position]
+            if analysis.status == .violated {
+                violatedTemporalIds[property] = condition.id(for: analysis.conjunct)
             }
             if analysis.status == .violated, analysis.safetyPrefix?.isOutsideRetainedGraph != true,
                !turnReceipts.isEmpty {
@@ -1397,13 +1405,12 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             if let boundary = analysis.safetyPrefix, boundary.isOutsideRetainedGraph {
                 guard let prior, let witness,
                       witness.snapshot == boundary.states.last,
-                      witness.arrival.action == boundary.actions.last.flatMap({ $0 }),
-                      let receipt = capture.facts.boundaryVisit(for: property) else {
+                      witness.arrival.action == boundary.actions.last.flatMap({ $0 }) else {
                     throw ExplorationError.configurationMismatch
                 }
                 if !prior.receipts.isEmpty { temporalReceipts[property] = prior.receipts }
                 trace = prior.prefix
-                reply = .checkedPrefix(trace: trace, boundary: receipt)
+                reply = .checkedPrefix(trace: trace, boundary: witness.visit)
             } else if status == .violated && trace.loop.isEmpty {
                 reply = .checkedPrefix(trace: trace, boundary: 0)
             } else {

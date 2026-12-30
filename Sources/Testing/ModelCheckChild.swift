@@ -416,8 +416,8 @@ extension CheckReport {
                 fixed: swaps.scope.fixed.map(\.reportText), states: counts?.distinctStates, transitions: counts?.retainedTransitions,
                 depth: counts?.maximumLevel, reachedLimit: limited))
         }
-        if case .violated(let claim) = outcome, let property = named[claim], case .exhausted(let graph) = search.outcome {
-            violatedId = graph.violatedTemporalIds[property]
+        if case .violated(let claim) = outcome, let property = named[claim] {
+            violatedId = search.violatedTemporalIds[property]
         }
         if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
             viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)

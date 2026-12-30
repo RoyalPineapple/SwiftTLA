@@ -42,6 +42,21 @@ struct AuthoredTemporalClaimTests {
         #expect(second == [true, true, true, false])
     }
 
+    @Test("A quantified step violation names its offset before the second transition is retained")
+    func selectedLeafReport() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(TypedStepLeaf.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("TypedStepLeaf violated shiftedBounds[2].") }
+        }
+        let failed = try #require(report)
+        #expect(failed.outcome == .violated("shiftedBounds"))
+        #expect(failed.violatedId == "2")
+        #expect(failed.transitions == 1)
+        #expect(failed.trace?.steps.compactMap { $0.state["value"] } == ["0", "1", "2"])
+    }
+
     @Test("A holder skips the unchanged Bool on its first move and rejects the second")
     func selectedHolder() async throws {
         let report = try await #check(TypedStepHolder.self, claims: \.finishesEarly, failing: \.finishesEarly)

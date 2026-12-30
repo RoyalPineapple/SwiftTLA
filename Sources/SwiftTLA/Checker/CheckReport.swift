@@ -505,6 +505,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let effectiveFairness: [FairnessScope]?
     public let publicActions: [PublicActionResult]
     public let description: String
+    package let violatedTemporalIds: [Machine.Property: String]
     package let partialSafety: ReachabilityGraph<Machine>.ArrivalPaths
     package let arrivalReceipts: [Machine.Property: [Int: TurnReceipt]]
     private let describeStartingSnapshot: @Sendable (Machine.Identity) throws -> String
@@ -574,7 +575,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
         var fairnessResolution = NativeFairnessResolution.notRequested
-        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:], receipts: [:])
+        var partialFindings: ReachabilityGraph<Machine>.PartialFindings =
+            (goals: [:], temporalSafety: [:], receipts: [:], violatedTemporalIds: [:])
         let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
             fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
             partialFindings: { partialFindings = $0 })
@@ -912,6 +914,11 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         lines.append("Selected requirements · \(selectionSummary.label)")
         self.propertyResults = propertyResults
         self.goals = goals
+        self.violatedTemporalIds = if case .exhausted(let graph) = outcome {
+            graph.violatedTemporalIds
+        } else {
+            partialFindings.violatedTemporalIds
+        }
         self.partialSafety = partialFindings.temporalSafety
         self.arrivalReceipts = arrivalReceipts
         description = lines.joined(separator: "\n")

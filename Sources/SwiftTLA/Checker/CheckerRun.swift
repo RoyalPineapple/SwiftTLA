@@ -1165,7 +1165,8 @@ extension CheckerRun {
                 let leading = failure.leaf < binding.leadingCount
                 let broken = deciding && leading && decisive.contains(property)
                 if leading {
-                    evidence?.observePrefix(property, snapshot: target.snapshot, predecessor: predecessor, action: action)
+                    evidence?.observePrefix(property, leaf: failure.leaf, snapshot: target.snapshot,
+                                            predecessor: predecessor, action: action)
                 }
                 // Publication is once per property. The checker selects the concrete
                 // witness after receiving the full boundary observation.
