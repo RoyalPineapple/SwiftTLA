@@ -988,7 +988,7 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .arrive:
             return 0
@@ -1911,7 +1911,7 @@ struct Explore {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         return SwiftTLA.LinkSlots.uncountable
                     }()])
         }
@@ -2265,7 +2265,7 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     return SwiftTLA.LinkSlots.uncountable
                 }()])
     }
@@ -2701,7 +2701,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("592f15b470be411906dbcf25c75142ea669b1eadd0b8f8fec7486d1c493206f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("e2eb19110c6894f833d18bea4b7be73cbd995fcd631f2eb8dad589ef18a811a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

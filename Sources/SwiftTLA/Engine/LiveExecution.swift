@@ -599,7 +599,7 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .begin:
             return 0
@@ -1797,7 +1797,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f65c6585b8484aee3a9870aa002e943277d2482f1657c949f192e4a417e40dd8", _build, [Scheduler.self])
+        return ("877a838716c31a360befbbff96cf1356b5e9d6e5650d1185fb6a41c8b43922fb", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

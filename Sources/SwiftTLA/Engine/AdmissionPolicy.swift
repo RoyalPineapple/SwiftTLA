@@ -1594,7 +1594,7 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .decide:
             return 0
@@ -1940,7 +1940,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("d91b88c93a342d52dc5916992ba574b9cbe8f98ed6cb8345bfc067a1d42aa9b1", _build, [])
+        return ("bb6b719771fd509b0552b587c4accc6259a46b9f706cc6da2595246613a8b7d6", _build, [])
     }
 
     @_documentation(visibility: internal)

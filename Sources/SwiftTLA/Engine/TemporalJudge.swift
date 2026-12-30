@@ -1206,7 +1206,7 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .collected:
             return 0
@@ -2400,7 +2400,7 @@ struct TemporalJudge {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
                             return 1
                         }
@@ -2853,7 +2853,7 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
                         return 1
                     }
@@ -3346,7 +3346,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("bf0a40df08d972c2a9d74fc762b11e7d7408d4ef41f09403b29fe112c6ffb431", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("e6638ffadd759200dc9d53a2eef8b435bfb3fb2afc55a04e65db3e72baf27e0d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

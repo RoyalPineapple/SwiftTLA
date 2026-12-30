@@ -1715,7 +1715,7 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -1969,7 +1969,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("769da759ff2ac8aba3607cd499ce732968582fd36385d28affc6740764e6605f", _build, [])
+        return ("1dfff3ee88519dd465a6a09e35739cd065339868a292634f835e542dd694c9f5", _build, [])
     }
 
     @_documentation(visibility: internal)

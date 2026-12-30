@@ -2219,7 +2219,7 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2563,7 +2563,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("a44cdf2f4c757c2b06b6a0d07e7ec1f743834099a245b64f07f53d66a8c963e9", _build, [])
+        return ("f7fa8bbe60874cdfed4fd250382c3787445bd2140b76609fdfb578de48f2dd6b", _build, [])
     }
 
     @_documentation(visibility: internal)

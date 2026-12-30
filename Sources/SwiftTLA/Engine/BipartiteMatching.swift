@@ -1869,7 +1869,7 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2143,7 +2143,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("733c7dbbcc2756bff01e7be03e1896299126f17336207e21cefd10be167cfcc8", _build, [])
+        return ("69095f02cefb0c32d37224b9fe756682a0a3e711a1479c3fdaea3f1160f4b235", _build, [])
     }
 
     @_documentation(visibility: internal)

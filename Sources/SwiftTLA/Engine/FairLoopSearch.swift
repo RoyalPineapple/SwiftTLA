@@ -437,7 +437,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .search:
             return 0
@@ -1089,7 +1089,7 @@ struct FairLoopSearch {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
                             return 1
                         }
@@ -1461,7 +1461,7 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
                         return 1
                     }
@@ -1715,7 +1715,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("10338d68ee40a88aac041277bab644c290fd50d317995033cdbafc8967209ac6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("2ff361524cad5b859c9b692e3b66869f0fc3f6532ed7eff135a82926d0c0f44c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

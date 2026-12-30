@@ -2024,7 +2024,7 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -2495,7 +2495,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("294f3a3cb24de90215309f58ab17552f06cc2e6d1a2dd0ca3cb5b983f232a6ba", _build, [])
+        return ("2968dc7eeb9232282037171551b51f61bfa2f05553960a8a92614449b53532b6", _build, [])
     }
 
     @_documentation(visibility: internal)

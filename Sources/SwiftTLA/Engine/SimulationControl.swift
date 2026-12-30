@@ -2557,7 +2557,7 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .admitInitial:
             return 0
@@ -3087,7 +3087,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("bd8b10916e3fec6ae3c521e6c62f149df47541c7c8a4e52da90edde86e3dc2a0", _build, [])
+        return ("576a61ccfaaf007d4c1b417f61d6ee99d33d2ba25fb42503db767176e2cca30f", _build, [])
     }
 
     @_documentation(visibility: internal)

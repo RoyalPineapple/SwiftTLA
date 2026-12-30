@@ -1106,7 +1106,7 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .replay:
             return 0
@@ -1238,7 +1238,7 @@ struct Replay {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     return SwiftTLA.LinkSlots.uncountable
                 }()])
     }
@@ -1342,7 +1342,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("909968f7d530075308c88fe1cfd12c29d4869b48361b3bf810d29d73d24f5cb6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("533b707da6e24093ebf509bc4c556533401b9d81b43df0a3ea3be0e256d9d521", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

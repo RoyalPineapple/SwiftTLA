@@ -2011,7 +2011,7 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2328,7 +2328,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("30a8bda37c14d580e1a751ca1ea8e0503c4c22ea8418ad3fda0d0d53267706ee", _build, [])
+        return ("177c9f2b0cc9123c271359ec1281a6e24cb04b2314a94aa989d1441b1cfc9652", _build, [])
     }
 
     @_documentation(visibility: internal)

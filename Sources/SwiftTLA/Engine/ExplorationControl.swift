@@ -1933,7 +1933,7 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .admitInitial:
             return 0
@@ -2369,7 +2369,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("f667b8222e47766bbf6425f33842808f49b76c31ff276be0ce795c8cd2c7a3c8", _build, [])
+        return ("1ce1d19030da88eb5b9d2717b598eb39defb26fdb84554736dd4904b2d08244f", _build, [])
     }
 
     @_documentation(visibility: internal)

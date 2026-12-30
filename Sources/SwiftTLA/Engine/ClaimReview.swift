@@ -263,7 +263,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .begin:
             return 0
@@ -719,7 +719,7 @@ struct ClaimReview {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         return SwiftTLA.LinkSlots.uncountable
                     }()])
         }
@@ -1008,7 +1008,7 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     return SwiftTLA.LinkSlots.uncountable
                 }()])
     }
@@ -1221,7 +1221,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("041cd8699e2b7c78933fadd174243e8ece158080ef1120e7788321874188ea23", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("3e0a04e057f767b0b3930fa50449dd8806980c9a3ffb840565558a3ecb497c54", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

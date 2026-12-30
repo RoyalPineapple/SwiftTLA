@@ -2772,7 +2772,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .find:
             return 0
@@ -2980,7 +2980,7 @@ struct FairCycleSearch {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn == 1 {
                         return 0
                     }
@@ -3270,7 +3270,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("f27082c6ee0fbb4d28057faec60aad3510393b59903474fb166d62f459fdb14a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("048b2ee84ccbdd8e7b8355a722551ab8176e05f171b8521b4394979b4a1289ae", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

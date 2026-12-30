@@ -1100,7 +1100,7 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1348,7 +1348,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("bae1305efa613cd99b5f824bf7d4ccf08f1af40fac28b164a0dfdc714573a4c0", _build, [])
+        return ("4652a099013dbc448c6ccd13a02b12c8692e50ef92a63a8d7e94abaeddec6f99", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2685,7 +2685,7 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .find:
             return 0
@@ -2850,7 +2850,7 @@ struct PathSearch {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn == 1 {
                         return 0
                     }
@@ -3094,7 +3094,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("fe677cdd5e4ab7407424007fdfdc07b9bc5cf5dd6f2ece862ef54a4de7f7747d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7a0be37e73252f11d26f98abfbe544f49256f0e78bfc20f6b08494ecadb2c32c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

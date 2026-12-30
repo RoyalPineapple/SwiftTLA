@@ -678,7 +678,7 @@ package struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .reconcile:
             return 0
@@ -864,7 +864,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f0bef755f5e72cef749a4eaf9d89776dda9a8270aeb6ee72dec8a4a55817229c", _build, [])
+        return ("56aecd01f75652c741a5f8f54d09710a9a66f20da6c3e5be1e178eedd538b6ce", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -292,7 +292,7 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .answerBehavior:
             return 0
@@ -843,7 +843,7 @@ struct RetainedClaims {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
                             return 1
                         }
@@ -1183,7 +1183,7 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
                         return 1
                     }
@@ -1369,7 +1369,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("49122f73304ee02816863085ea456552812e361843a2d4a0569a9bb248a5fe71", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("4049a684ef1426de224ab43ef26d1a77179c837284d4ac8d132b32076e68caff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

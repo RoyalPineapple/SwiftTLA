@@ -1699,7 +1699,7 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .answerBranch:
             return 0
@@ -2089,7 +2089,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("9fd245395b22c34e4a82289c3e80ff30c99c826b4aabf42f4928ab66f29d0ca3", _build, [])
+        return ("bea680ad594343a84ce67355693a96d1a5462ce78e03ad28b317b2bbfa9f3cbf", _build, [])
     }
 
     @_documentation(visibility: internal)

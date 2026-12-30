@@ -1171,7 +1171,7 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1427,7 +1427,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("620bc0d5a37f7ed04df439f8e073e35767cae2e0ed7abbf58b8139ae7cc40d8c", _build, [])
+        return ("ffee67ea237764799ec443213b42cb5ab8e97a3c2c21589e6b322366c1361f95", _build, [])
     }
 
     @_documentation(visibility: internal)

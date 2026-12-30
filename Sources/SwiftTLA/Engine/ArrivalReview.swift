@@ -627,7 +627,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .arrive:
             return 0
@@ -1323,7 +1323,7 @@ struct ArrivalReview {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         return SwiftTLA.LinkSlots.uncountable
                     }()])
         }
@@ -1638,7 +1638,7 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     return SwiftTLA.LinkSlots.uncountable
                 }()])
     }
@@ -1909,7 +1909,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("58751732ccd7c835f334079c2c9481345490f0a56d1beaca4e3bd776649af8a5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("7c176f396fd9b4070b9f8c89ceb11a0ef7113bb525d5c5262db94124650cfb5c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

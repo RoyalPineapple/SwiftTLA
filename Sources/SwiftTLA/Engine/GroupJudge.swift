@@ -1000,7 +1000,7 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .judge:
             return 0
@@ -1098,7 +1098,7 @@ struct GroupJudge {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     return SwiftTLA.LinkSlots.uncountable
                 }()])
     }
@@ -1186,7 +1186,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("15fdac8ae836f0cf2b5afbdff5deec8ceada41abd8771e2ff36b85818bc611c1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ffb53f0748f7430d504c51b08d18418826497cf5c646dd39186411df3ad6b0dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

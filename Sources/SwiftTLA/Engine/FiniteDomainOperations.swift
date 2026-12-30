@@ -1400,7 +1400,7 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1690,7 +1690,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("ec04496ca63e34f594bc8060ed7751ccea31b70ca8c42db7a293d3730b0546ea", _build, [])
+        return ("62786a5eb11702a1a8d79804712d212f1a6aa87471e31e81d5e00e134c6fb767", _build, [])
     }
 
     @_documentation(visibility: internal)

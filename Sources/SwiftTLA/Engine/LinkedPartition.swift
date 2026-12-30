@@ -1136,7 +1136,7 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1360,7 +1360,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("6b1316e579738d9e48c2dbdcbf7f0e4011fb83bd902a3bf5796b950d6e188951", _build, [])
+        return ("1c0a5471443ba2342b0103025058ce1cd85e742de9a6a6418dd7002c176352c4", _build, [])
     }
 
     @_documentation(visibility: internal)

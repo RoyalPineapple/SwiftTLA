@@ -2262,7 +2262,7 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2581,7 +2581,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("204c3e05adbb4d5257414bf936905f3a6d89555926ee0e78bf2a8b3b3863bd5d", _build, [])
+        return ("c5d0d55b2a4e9864a56c512a916940e337a5c5eab6ed924507664d68701e9e97", _build, [])
     }
 
     @_documentation(visibility: internal)

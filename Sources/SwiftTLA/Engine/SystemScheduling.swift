@@ -2733,7 +2733,7 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .accept:
             return 0
@@ -3169,7 +3169,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("f17df94dff75323009be1054b21a60bac79dd7691df1a2a6ee8187bd2fa2c403", _build, [])
+        return ("dd472a26ed49f2beae19f3f7a14f1d7c24701398cdb8e2b81f9cf5d1a71aa670", _build, [])
     }
 
     @_documentation(visibility: internal)

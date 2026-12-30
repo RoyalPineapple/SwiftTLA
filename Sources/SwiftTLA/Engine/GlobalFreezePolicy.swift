@@ -891,7 +891,7 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .decide:
             return 0
@@ -1135,7 +1135,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a2a4639990fa1e7b3033ba8ebea20a6855674f290d0975ad30c2f5b5d8acd8ad", _build, [])
+        return ("38ece7c8553734d177f025232b060c305ea2fac76b6298819efa0811b8805243", _build, [])
     }
 
     @_documentation(visibility: internal)

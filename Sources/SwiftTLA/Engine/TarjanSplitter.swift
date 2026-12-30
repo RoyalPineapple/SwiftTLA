@@ -1930,7 +1930,7 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .split:
             return 0
@@ -2087,7 +2087,7 @@ struct TarjanSplitter {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn == 1 {
                         return 0
                     }
@@ -2307,7 +2307,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("0b7c7514f4957e2dc5b0ada43c122fde29d0df80c02e327a4e2f49e8500510d5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("00bd4c7c1b56adfc3189f7a255fd127aa99aff177ff3f67e9cb7c7ee2dbe60d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

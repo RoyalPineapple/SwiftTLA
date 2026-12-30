@@ -1240,7 +1240,7 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .analyze:
             return 0
@@ -2712,7 +2712,7 @@ struct Checker {
             .none
         }
         public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+            SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                         if _site.box == 2, _site.inner.isEmpty, _site.turn == 1 {
                             return 0
                         }
@@ -3233,7 +3233,7 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn.box == 2, _turn.inner.isEmpty, _turn.turn == 1 {
                         return 0
                     }
@@ -3882,7 +3882,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("4cfac85e819db8ffe0598ecfc060dcd07e61b733b0af45e7ac058d6be6788e0a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("6568ae5ef93c7a035d6fa8058e72d9565312b5fc17665b2d4108842c2c0182d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

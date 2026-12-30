@@ -1102,7 +1102,7 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1351,7 +1351,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("47c7c5e4ceb57b805d41b6d621e7797a4019629bdeb3401c8912e7c4df72d2d2", _build, [])
+        return ("438241b7765b6f05143ef15e00655cd7a484c6f480ad3baef44fd157535064bc", _build, [])
     }
 
     @_documentation(visibility: internal)

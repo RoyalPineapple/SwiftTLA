@@ -1371,7 +1371,7 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -1596,7 +1596,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("07bfbf535b9b71a01909e36a57b40bd7126a354cc9fd36f81ccaf92d6b65fae4", _build, [])
+        return ("688fb833a952f207b08a5b9cbab1b6d944e701af2607ae49ac8f280988dde4c9", _build, [])
     }
 
     @_documentation(visibility: internal)

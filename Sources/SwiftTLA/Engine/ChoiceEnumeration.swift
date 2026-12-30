@@ -1223,7 +1223,7 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1491,7 +1491,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("6725a7446e24f935e11dece6642b9c1f2894bbefeab4d5b04b877478506d47ed", _build, [])
+        return ("5a734efef832823bbba606de81dec49bbe7d0977774b52ba934561a5f3fe19ab", _build, [])
     }
 
     @_documentation(visibility: internal)

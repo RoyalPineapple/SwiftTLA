@@ -1804,7 +1804,7 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -2174,7 +2174,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7c2ce372869e290cda020e8bbb292f6460a52883f57aed01bf086ad8db770c0d", _build, [])
+        return ("263bfe4ece436a26989861565f6f633887aac9948ea90438160db1de922b19e4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -277,7 +277,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .close:
             return 0

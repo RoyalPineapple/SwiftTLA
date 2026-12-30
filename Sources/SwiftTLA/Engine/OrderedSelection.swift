@@ -875,7 +875,7 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1085,7 +1085,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("0c17ca27fc03b57457199c0a37cf25ec8aa10ee422f768311eb138753e35fabe", _build, [])
+        return ("3f29e5de14706f9863e9a80ade9ad4fa90fd64c4874d6018448410cb3b1939c2", _build, [])
     }
 
     @_documentation(visibility: internal)

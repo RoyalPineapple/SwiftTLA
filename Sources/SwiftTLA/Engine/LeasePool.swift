@@ -1253,7 +1253,7 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .close:
             return 0
@@ -1559,7 +1559,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("5d43bb82c1ec0dbdce6836c4fe26f9f396093415d28578a6b7f624d0a6c6fc6b", _build, [])
+        return ("7f0045a930fcda65a74d233a914ecdc4fbfbdc0c54628fe81379416cdfc61abe", _build, [])
     }
 
     @_documentation(visibility: internal)

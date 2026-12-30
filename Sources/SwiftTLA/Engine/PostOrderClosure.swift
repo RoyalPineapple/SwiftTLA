@@ -1839,7 +1839,7 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2128,7 +2128,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("5d382894fcc89b51ce50bd3a02bf952a8b51fdadaea56219cb163a794fb0dd63", _build, [])
+        return ("0cc1840ae26afe52f24880fdff43b8b10aa8b3bc78ee259aca5725dd782f39bb", _build, [])
     }
 
     @_documentation(visibility: internal)

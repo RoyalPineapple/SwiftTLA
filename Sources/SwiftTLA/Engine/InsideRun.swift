@@ -1464,7 +1464,7 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -1697,7 +1697,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("f15f7fd95493ace793b76f66d1bb62d43a51f66b9ce1a1d70e3412dbc23d891c", _build, [])
+        return ("cc3502d2240cb8ae4b49dbae0f2b798bc907830f377a452f8a95114029934e74", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1796,7 +1796,7 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2073,7 +2073,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("0d771ed3ad82f52c3fd9e1d893db19a30e3f4e3a8ee515b7215f52a04bc881d2", _build, [])
+        return ("ca8671eeae1009cdeb1924d373b435aa24ad216dc0ca89d2791b46100029ba73", _build, [])
     }
 
     @_documentation(visibility: internal)

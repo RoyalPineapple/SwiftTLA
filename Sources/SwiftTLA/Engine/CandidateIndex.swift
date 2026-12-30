@@ -1427,7 +1427,7 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
         switch input {
         case .Terminating:
             return 0
@@ -1735,7 +1735,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("635545911b43163a97ae17e3fbbd47ae2142a690d1f71518a5d04646d6837e1b", _build, [])
+        return ("db16fdd2d5b929fde4102916936965e151d0250791807ac85bee3fb2ca01cbe0", _build, [])
     }
 
     @_documentation(visibility: internal)

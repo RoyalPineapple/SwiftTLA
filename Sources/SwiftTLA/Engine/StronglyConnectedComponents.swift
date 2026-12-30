@@ -1790,7 +1790,7 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -2086,7 +2086,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("53e691d6752672e75de12fd729c15236fbeeb4be54ebf973bb82976f425707d8", _build, [])
+        return ("a4475fc8a8916fcd6329ae84dfc5cbff56f0045e67de0e441c7fb30f1e0ca612", _build, [])
     }
 
     @_documentation(visibility: internal)
