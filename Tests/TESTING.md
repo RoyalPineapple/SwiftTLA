@@ -131,6 +131,12 @@ Each product runs in exactly one group and must pass at least one test.
 - `ordinary-testing` runs SwiftTLATestingTests and CompositionShapeTests.
 - `ordinary-temporal` runs both bounded temporal graph sweeps.
 
+Each job sets `SWIFTTLA_TEST_PRODUCTS` to its space-separated list of test targets.
+The Debug jobs build those targets and their Linux launchers together with
+`swift build --build-tests`. Each parallel or serial invocation runs with
+`--skip-build` and records its own Swift Testing events. Leave the variable
+unset for a full local run.
+
 A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
 machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
 ready (or when `ci.yml` is dispatched by hand on its branch). `swift-tests` fails while any of them is

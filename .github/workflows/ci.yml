@@ -390,8 +390,6 @@ jobs:
     env:
       # Package.swift builds the upstream ports and their tests only when this is set.
       SWIFTTLA_UPSTREAM_EXAMPLES: ${{ startsWith(matrix.suite, 'ordinary') == false && matrix.suite != 'tlc-backed' && '1' || '' }}
-      # These two suites run optimized; Package.swift says what they leave out.
-      SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || startsWith(matrix.suite, 'scenarios-')) && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -438,18 +436,30 @@ jobs:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: scripts/setup-finite-graph-tools.sh --tool-root "$GITHUB_WORKSPACE/.build/finite-graph-tools" --skip-inputs
 
-      # The ordinary product rebuilds the macro fixtures and test target after checkout,
-      # even on a dependency cache hit. Give compilation its own budget. The test step
-      # still builds incrementally and runs every selected product under its usual limit.
-      - name: Compile the ordinary Swift test target
-        if: matrix.suite == 'ordinary'
+      - name: Select the test products for this job
+        run: |
+          case '${{ matrix.suite }}' in
+            ordinary) products="SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests" ;;
+            ordinary-testing) products="SwiftTLATestingTests CompositionShapeTests" ;;
+            tlc-backed) products="SwiftTLATests SwiftTLAGateTests" ;;
+            upstream-examples) products="SwiftTLATests SwiftTLAParityTests" ;;
+            ordinary-temporal) products="LinkedCompositionTests" ;;
+            upstream|scenarios-[0-9]) products="SwiftTLAParityTests" ;;
+            *) exit 64 ;;
+          esac
+          echo "SWIFTTLA_TEST_PRODUCTS=$products" >> "$GITHUB_ENV"
+
+      # On Linux SwiftPM can build a selected product without its launcher. Build the aggregate
+      # for the products assigned to this job, then reuse it for every filter and serial rerun.
+      - name: Build test bundles and launchers
+        if: matrix.suite == 'ordinary' || matrix.suite == 'ordinary-testing' || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         timeout-minutes: 115
         run: |
           set -euo pipefail
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
-          swift build --target SwiftTLATests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
+          swift build --build-tests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
             -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors \
             -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
             2>&1 | tee .build/test-diagnostics/ordinary-build.log
@@ -475,8 +485,7 @@ jobs:
               serial=(cannotLaunchAfterStop writeWhileSuspended WorkerCancellationTests abandonedLock)
               serial_product=(--test-product SwiftTLATestingTests) ;;
             # Run both bounded graph sweeps once, optimized with assertions enabled.
-            ordinary-temporal) configuration=release; selection=(--filter 'LivenessRootSkipTests|LivenessSelfCheckTests')
-              export SWIFTTLA_TEMPORAL_TESTS_ONLY=1 ;;
+            ordinary-temporal) configuration=release; selection=(--filter 'LivenessRootSkipTests|LivenessSelfCheckTests') ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
@@ -536,25 +545,14 @@ jobs:
           # its time limit measures the queue. The manual upstream lanes keep running one test at a time.
           order=(--experimental-maximum-parallelization-width 8)
           [[ '${{ matrix.suite }}' == ordinary* || '${{ matrix.suite }}' == tlc-backed ]] || order=(--no-parallel)
-          # Each ordinary leg builds and runs only its own test products, one product at a time.
-          products=()
-          case '${{ matrix.suite }}' in
-            ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
-            # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
-            ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
-            # Linux SwiftBuild needs the aggregate launcher for this bundle.
-            ordinary-temporal) flags+=(-Xswiftc -enable-testing) ;;
-            # A runtime filter still builds unrelated test products. Only these two contain TLC-gated tests.
-            tlc-backed) products=(SwiftTLATests SwiftTLAGateTests) ;;
-            # The two published port suites live in SwiftTLATests. The remaining examples live in parity.
-            upstream-examples) products=(SwiftTLATests SwiftTLAParityTests) ;;
-          esac
-          if (( ${#products[@]} )); then
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then flags+=(-Xswiftc -enable-testing); fi
+          if [[ "$configuration" == debug ]]; then
+            read -ra products <<< "${SWIFTTLA_TEST_PRODUCTS:?missing product assignment}"
             : > .build/test-diagnostics/swift-test.log
             for product in "${products[@]}"; do
               echo "::group::$product"
               events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
-              "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${events[@]}" "${selection[@]}" \
+              "${launch[@]}" "${flags[@]}" "${order[@]}" --skip-build --test-product "$product" "${events[@]}" "${selection[@]}" \
                 2>&1 | tee ".build/test-diagnostics/swift-test-$product.log"
               echo "::endgroup::"
               cat ".build/test-diagnostics/swift-test-$product.log" >> .build/test-diagnostics/swift-test.log

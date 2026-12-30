@@ -246,22 +246,15 @@ if hasPorts {
     ]
 }
 
-// An optimized build compiles each test target as one unit, and several at once need more memory than a hosted
-// runner has. The release-mode port suites run only SwiftTLAParityTests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1
-// and build no other test target.
-if Context.environment["SWIFTTLA_TEMPORAL_TESTS_ONLY"] == "1" {
-    package.targets.removeAll { $0.type == .test && $0.name != "LinkedCompositionTests" }
-} else if Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] == "1" {
-    // SwiftPM also builds non-test fixture targets left in the manifest. These
-    // belong exclusively to the ordinary products and compete with UpstreamPorts.
-    package.targets.removeAll {
-        ($0.type == .test && $0.name != "SwiftTLAParityTests")
-            || $0.name == "CheckFixtures" || $0.name == "GateRecordFixtures"
-    }
+// A release build compiles a test module as a unit. Keep CI jobs within the hosted memory
+// limit by building only their selected test products. Unfiltered builds include every test.
+let testProducts = Context.environment["SWIFTTLA_TEST_PRODUCTS"].map { Set($0.split(separator: " ").map(String.init)) }
+if testProducts == ["SwiftTLAParityTests"] {
+    // SwiftPM also builds non-test fixtures left in the manifest, which compete with UpstreamPorts.
+    package.targets.removeAll { $0.name == "CheckFixtures" || $0.name == "GateRecordFixtures" }
 }
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
-   Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1",
-   Context.environment["SWIFTTLA_TEMPORAL_TESTS_ONLY"] != "1" {
+   testProducts?.contains("SwiftTLATests") != false {
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual policy library on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
@@ -293,4 +286,10 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax")
         ] + portTestDependencies, exclude: hasPorts ? [] : ["PortIntegration"], swiftSettings: settings)
     )
+}
+
+if let testProducts {
+    let available = Set(package.targets.filter { $0.type == .test }.map(\.name))
+    precondition(!testProducts.isEmpty && testProducts.isSubset(of: available), "Unknown or empty test product selection")
+    package.targets.removeAll { $0.type == .test && !testProducts.contains($0.name) }
 }
