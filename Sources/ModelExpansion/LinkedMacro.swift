@@ -198,24 +198,24 @@ extension OwnedExpansion {
         let copy = Gate.copyModel(in: binding)
         let begin: String, collect: String
         if copy == nil {
-            begin = "_\(name)._swiftTLARequests = _swiftTLARequests?.child"
-            collect = "_swiftTLARequests?.take(&_\(name)._swiftTLARequests, from: Self._swiftTLAMember_\(name))"
+            begin = "self._\(name)._swiftTLARequests = _swiftTLARequests?.child"
+            collect = "_swiftTLARequests?.take(&self._\(name)._swiftTLARequests, from: Self._swiftTLAMember_\(name))"
         } else {
             begin = """
-                for _index in _\(name).indices {
-                    _\(name).values[_index]._swiftTLARequests = _swiftTLARequests?.child
+                for _index in self._\(name).indices {
+                    self._\(name).values[_index]._swiftTLARequests = _swiftTLARequests?.child
                 }
                 """
             collect = """
-                for _index in _\(name).indices {
-                    _swiftTLARequests?.take(&_\(name).values[_index]._swiftTLARequests, from: Self._swiftTLAMember_\(name))
+                for _index in self._\(name).indices {
+                    _swiftTLARequests?.take(&self._\(name).values[_index]._swiftTLARequests, from: Self._swiftTLAMember_\(name))
                 }
                 """
         }
         return """
         subscript(_swiftTLAChild_\(raw: name) _choices: SwiftTLA.ChoiceScript?,
                           assertions _assertions: SwiftTLA._AuthoredAssertions?) -> \(raw: type) {
-            get { _\(raw: name) }
+            get { self._\(raw: name) }
             _modify {
                 do {
                     if _swiftTLARequests != nil { \(raw: begin) }
@@ -224,7 +224,7 @@ extension OwnedExpansion {
                         _assertions?.leaveOwned()
                         if _swiftTLARequests != nil { \(raw: collect) }
                     }
-                    yield &_\(raw: name)
+                    yield &self._\(raw: name)
                 }
                 _swiftTLATakeOutputs_\(raw: name)(choices: _choices, assertions: _assertions)
             }

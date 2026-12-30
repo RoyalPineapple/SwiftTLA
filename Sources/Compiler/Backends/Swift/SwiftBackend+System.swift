@@ -211,12 +211,12 @@ extension SwiftBackend {
                 private mutating func _swiftTLATakeOutputs_\(member.handle)(
                     choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
                 ) {
-                    SwiftTLA._dropOwnedOutputs(&_\(member.handle))
+                    SwiftTLA._dropOwnedOutputs(&self._\(member.handle))
                 }
                 """
             }
             // What the member said is on the member, typed: each goes to the author's method as it is.
-            let outbox = "_\(member.handle)._swiftTLAOutputs"
+            let outbox = "self._\(member.handle)._swiftTLAOutputs"
             let take = """
                 _assertions?.consumed(_output, of: \(outbox), from: \(String(reflecting: member.handle)),
                     handler: \(String(reflecting: handler.method)), location: \(sites[member.handle] ?? "nil"))
