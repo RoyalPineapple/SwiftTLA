@@ -38,7 +38,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     /// rejected choice can answer an assertion even when it yields no state.
     func answer(_ question: Question, for action: Machine.Action, refusals: RefusalReasons? = nil,
                 _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void) throws -> Bool {
-        let next: Next = try bindings.withLock { bindings in
+        let next: Next = bindings.withLock { bindings in
             guard let previous = bindings[action] else {
                 bindings[action] = Demand()
                 return .start
