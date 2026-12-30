@@ -1307,29 +1307,31 @@ struct ClaimInspection {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .begin:
-            return 0
+            return (0, input)
         case .goal:
-            return 1
+            return (1, input)
         case .probed:
-            return 2
+            return (2, input)
         case .safety:
-            return 3
+            return (3, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case begin
         case goal
         case safety
         case probed
+
     }
 
     @discardableResult
@@ -1357,15 +1359,6 @@ struct ClaimInspection {
             try SwiftTLA._authoredStep(self.`probed`(violation: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .probed
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1615,7 +1608,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("9e3f4c09220192d68b7fadfe6f1228bf0fdb383f537b9b7fd364f6cd393766ae", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9ac6d86137a2142640060b3508a07fc2cd53dd789b0f8408f93aa1a040958b40", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

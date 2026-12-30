@@ -656,7 +656,7 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
-    var _swiftTLATransport: SwiftTLA.WireStorage?
+    var _swiftTLATransport: SwiftTLA._InstalledTransport?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _review: ClaimReview
@@ -683,33 +683,37 @@ struct ArrivalReview {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
-        _action
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: _SwiftTLASystem.Action) -> StepInput? {
+        guard case ._input(let selected) = _action else {
+            return nil
+        }
+        return selected
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: _SwiftTLASystem.Action) {
         switch input {
         case .arrive:
-            return 0
+            return (0, ._input(input))
         case .beginInitial:
-            return 1
+            return (1, ._input(input))
         case .constraint:
-            return 2
+            return (2, ._input(input))
         case .identity:
-            return 3
+            return (3, ._input(input))
         case .observedGoal:
-            return 4
+            return (4, ._input(input))
         case .probed:
-            return 5
+            return (5, ._input(input))
         case .reviewMove:
-            return 6
+            return (6, ._input(input))
         case .safety:
-            return 7
+            return (7, ._input(input))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case beginInitial
         case arrive
         case constraint
@@ -718,6 +722,7 @@ struct ArrivalReview {
         case probed
         case observedGoal
         case safety
+
     }
 
     @discardableResult
@@ -769,48 +774,6 @@ struct ArrivalReview {
             }
             return .safety
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
-        guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
-        switch input {
-        case .beginInitial:
-            return ._input(.beginInitial)
-        case .arrive(let _v0, let _v1):
-            return ._input(.arrive(frozen: _v0, permitted: _v1))
-        case .constraint(let _v0):
-            return ._input(.constraint(holds: _v0))
-        case .identity(let _v0, let _v1):
-            return ._input(.identity(state: _v0, moved: _v1))
-        case .reviewMove(let _v0):
-            return ._input(.reviewMove(state: _v0))
-        case .probed(let _v0):
-            return ._input(.probed(violation: _v0))
-        case .observedGoal(let _v0):
-            return ._input(.observedGoal(found: _v0))
-        case .safety(let _v0):
-            return ._input(.safety(violation: _v0))
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public typealias Effects = OutputRequests.Declaration
@@ -905,7 +868,7 @@ struct ArrivalReview {
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
-    public static func _admits(_ _input: Action,
+    public static func _admits(_ _input: StepInput,
                                 on _load: @autoclosure () throws -> ArrivalReview,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
@@ -971,7 +934,7 @@ struct ArrivalReview {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: ArrivalReview, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: ArrivalReview, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
             try visit(.beginInitial)
         }
@@ -1329,38 +1292,6 @@ struct ArrivalReview {
 
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
-    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public init(configuredWith settings: _SwiftTLASystem.Configuration, using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings, using: &generator)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
-    }
-
-    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
-                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input)
-        }
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action,
-                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input, using: &generator)
-        }
-    }
-
     public struct OwnedState {
         public let `phase`: Phase
         public let `excluded`: SwiftTLA.TLAValue.BooleanLiteralType
@@ -1440,6 +1371,12 @@ struct ArrivalReview {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
+        public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? {
+            guard _hasLinkedMembers else {
+                return nil
+            }
+            return \Model._swiftTLATransport
+        }
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
@@ -1475,7 +1412,7 @@ struct ArrivalReview {
             guard case ._input = action else {
             return false
         }
-            return _ownAction(action) != nil
+            return true
         }
         public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             switch action {
@@ -1537,7 +1474,7 @@ struct ArrivalReview {
     public enum Action: Hashable, Sendable, CustomStringConvertible {
         case `_inside_self`(ArrivalReview.Action)
         case `_inside_review`(SwiftTLA._CheckedSubject<ClaimReview>.Action)
-        case _input(OwnAction)
+        case _input(Model.StepInput)
         public static var beginInitial: Self {
             ._input(.beginInitial)
         }
@@ -1696,10 +1633,10 @@ struct ArrivalReview {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview,
+        public static func perform(_ _action: Action, on _model: inout ArrivalReview,
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
-            guard let _request = ArrivalReview._stepInput(_action) else {
+            guard case ._input(let _request) = _action else {
                 throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
@@ -1793,7 +1730,7 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case ._input(let _own) = _input, let _request = Self._stepInput(_own) {
+        if case ._input(let _request) = _input {
         return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
@@ -1864,9 +1801,8 @@ struct ArrivalReview {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
-          let _request = Self._stepInput(_own) else {
+        guard case ._input(let _request) = _input,
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals) else {
             return false
         }
         return SwiftTLA._stepInPlace(choices: _choices) {
@@ -2036,7 +1972,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("1bc8eb59df5022a04711b11cb8efa8450f1677ec8d4b2b1b08971c93b4fd9a6e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("d913dad46b0c61f9a0747d166768c09a761a64582f5e9d6695b0e335cbce4bac", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

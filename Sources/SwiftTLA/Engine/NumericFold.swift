@@ -1391,11 +1391,7 @@ package struct NumericFold {
     public enum StepInput: Sendable {
     }
 
-    public enum StepReply: Sendable {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public enum StepReply: SwiftTLA._LinkedReply {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -1403,17 +1399,12 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
+    public static func _stepInput(_ action: Action) -> StepInput? {
+        nil
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Action {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1620,7 +1611,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("835297f9cb02a77a9cef83ed4212c175360be42eaf4d62ff12ed4751acfd75bd", _build, [])
+        return ("c05052cc44c82aca54e7f7a7a7bb403b3229a4a3f91bd61ac9ebd9f88ba293fa", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1826,11 +1826,7 @@ package struct StronglyConnectedComponents {
     public enum StepInput: Sendable {
     }
 
-    public enum StepReply: Sendable {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public enum StepReply: SwiftTLA._LinkedReply {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -1838,17 +1834,12 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
+    public static func _stepInput(_ action: Action) -> StepInput? {
+        nil
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Action {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2126,7 +2117,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("c104a9a44aa6f161fca7206637cf778f2a73b34ad924ac931a51c8e9cd411c4e", _build, [])
+        return ("43f047c8afe1de4d9101f2298b85d952583c2147302fbf474d5ad570d65d8734", _build, [])
     }
 
     @_documentation(visibility: internal)

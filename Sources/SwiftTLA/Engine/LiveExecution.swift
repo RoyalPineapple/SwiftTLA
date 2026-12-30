@@ -569,7 +569,7 @@ package struct LiveExecution {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
-    var _swiftTLATransport: SwiftTLA.WireStorage?
+    var _swiftTLATransport: SwiftTLA._InstalledTransport?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _scheduler: Scheduler
@@ -596,35 +596,40 @@ package struct LiveExecution {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
-        _action
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: _SwiftTLASystem.Action) -> StepInput? {
+        guard case ._input(let selected) = _action else {
+            return nil
+        }
+        return selected
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: _SwiftTLASystem.Action) {
         switch input {
         case .begin:
-            return 0
+            return (0, ._input(input))
         case .commit:
-            return 1
+            return (1, ._input(input))
         case .commitInput:
-            return 2
+            return (2, ._input(input))
         case .fail:
-            return 3
+            return (3, ._input(input))
         case .finish:
-            return 4
+            return (4, ._input(input))
         case .prepare:
-            return 5
+            return (5, ._input(input))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case begin
         case commitInput
         case prepare
         case commit
         case finish
         case fail
+
     }
 
     @discardableResult
@@ -662,44 +667,6 @@ package struct LiveExecution {
             try SwiftTLA._authoredStep(self.`fail`(cause: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .fail
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
-        guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
-        switch input {
-        case .begin(let _v0):
-            return ._input(.begin(inDomain: _v0))
-        case .commitInput:
-            return ._input(.commitInput)
-        case .prepare(let _v0, let _v1):
-            return ._input(.prepare(count: _v0, previous: _v1))
-        case .commit(let _v0):
-            return ._input(.commit(position: _v0))
-        case .finish:
-            return ._input(.finish)
-        case .fail(let _v0):
-            return ._input(.fail(cause: _v0))
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -762,7 +729,7 @@ package struct LiveExecution {
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
-    public static func _admits(_ _input: Action,
+    public static func _admits(_ _input: StepInput,
                                 on _load: @autoclosure () throws -> LiveExecution,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
@@ -803,7 +770,7 @@ package struct LiveExecution {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: LiveExecution, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: LiveExecution, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
             for _inDomain_2 in _model._swiftTLADomain_begin_0() {
                 try visit(.begin(inDomain: _inDomain_2))
@@ -1076,17 +1043,7 @@ package struct LiveExecution {
                                              query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         let _selected: _SwiftTLASystem.Action
         switch _action {
-        case .begin:
-            _selected = ._input(_action)
-        case .commitInput:
-            _selected = ._input(_action)
-        case .prepare:
-            _selected = ._input(_action)
-        case .commit:
-            _selected = ._input(_action)
-        case .finish:
-            _selected = ._input(_action)
-        case .fail:
+        case .begin, .commitInput, .prepare, .commit, .finish, .fail:
             _selected = ._input(_action)
         }
         return try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._ownedEnabled(_selected, on: _model, query: query)
@@ -1130,38 +1087,6 @@ package struct LiveExecution {
     }
 
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
-
-    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public init(configuredWith settings: _SwiftTLASystem.Configuration, using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings, using: &generator)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
-    }
-
-    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
-                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input)
-        }
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action,
-                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input, using: &generator)
-        }
-    }
 
     public struct OwnedState {
         public let `phase`: Phase
@@ -1296,6 +1221,12 @@ package struct LiveExecution {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
+        public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? {
+            guard _hasLinkedMembers else {
+                return nil
+            }
+            return \Model._swiftTLATransport
+        }
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
@@ -1329,7 +1260,7 @@ package struct LiveExecution {
             guard case ._input = action else {
             return false
         }
-            return _ownAction(action) != nil
+            return true
         }
         public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             switch action {
@@ -1391,7 +1322,7 @@ package struct LiveExecution {
     public enum Action: Hashable, Sendable, CustomStringConvertible {
         case `_inside_self`(LiveExecution.Action)
         case `_inside_scheduler`(SwiftTLA._CheckedSubject<Scheduler>.Action)
-        case _input(OwnAction)
+        case _input(Model.StepInput)
         public static func begin(inDomain _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
             ._input(.begin(inDomain: _a0))
         }
@@ -1594,10 +1525,10 @@ package struct LiveExecution {
 
 
 
-        public static func perform(_ _action: OwnAction, on _model: inout LiveExecution,
+        public static func perform(_ _action: Action, on _model: inout LiveExecution,
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
-            guard let _request = LiveExecution._stepInput(_action) else {
+            guard case ._input(let _request) = _action else {
                 throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
@@ -1737,9 +1668,8 @@ package struct LiveExecution {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
-          let _request = Self._stepInput(_own) else {
+        guard case ._input(let _request) = _input,
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals) else {
             return false
         }
         return SwiftTLA._stepInPlace(choices: _choices) {
@@ -1860,7 +1790,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("a0834f5136dff9dab6089523625b2e2c58ebed73017672136c44fc1b995abbb2", _build, [Scheduler.self])
+        return ("d5693e3a04ff84ea2828126d5493653f3216aa9f1450bf610d58f1d7b483c1ab", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

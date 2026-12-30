@@ -1152,26 +1152,28 @@ package struct LinkedPartition {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .classify:
-            return 1
+            return (1, input)
         case .finishRound:
-            return 2
+            return (2, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case classify
         case finishRound
         case Terminating
+
     }
 
     @discardableResult
@@ -1196,15 +1198,6 @@ package struct LinkedPartition {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1381,7 +1374,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("54f8f785dda78cf77cff13f2d89e4eeb025c0aeb47df95abc1683d9fe021c31f", _build, [])
+        return ("a8c62cae3c440ddcd97952792386f5e83db166e9ab510132bdd225fec4ddbcdd", _build, [])
     }
 
     @_documentation(visibility: internal)

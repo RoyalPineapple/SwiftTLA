@@ -904,20 +904,22 @@ package struct GlobalFreezePolicy {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .decide:
-            return 0
+            return (0, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case decide
+
     }
 
     @discardableResult
@@ -936,15 +938,6 @@ package struct GlobalFreezePolicy {
             try SwiftTLA._authoredStep(self.`decide`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .decide
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1153,7 +1146,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("b54daa6ac12deab3d9e50ab01ac438ae1cb60dbe8fb4d3d3f50ff06f873ac15f", _build, [])
+        return ("fef9f0a664fac2393bdca9afa9ad8758732d6d274ce0ca6bd4d618845ee2931f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -197,8 +197,6 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
-    var _swiftTLATransport: SwiftTLA.WireStorage?
-
     init(calls: LeasePool, replies: Continuations<Answer>) {
         self._swiftTLAState_requests = Self._swiftTLAStart_requests
         self._calls = calls
@@ -276,24 +274,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         case close
         case complete(call: LeasePool.Call, value: Answer)
         case consume(call: LeasePool.Call)
-    }
 
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        switch input {
-        case .close:
-            return 0
-        case .complete:
-            return 1
-        case .consume:
-            return 2
-        case .poll:
-            return 3
-        case .reserve:
-            return 4
-        case .retire:
-            return 5
-        }
     }
 
     public enum StepReply: Sendable {
@@ -303,6 +284,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         case close
         case complete
         case consume(Receipt)
+
     }
 
     @discardableResult

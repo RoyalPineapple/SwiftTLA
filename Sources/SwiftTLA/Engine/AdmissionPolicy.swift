@@ -1649,20 +1649,22 @@ package struct AdmissionPolicy {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .decide:
-            return 0
+            return (0, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case decide
+
     }
 
     @discardableResult
@@ -1681,15 +1683,6 @@ package struct AdmissionPolicy {
             try SwiftTLA._authoredStep(self.`decide`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .decide
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2000,7 +1993,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("4c6ba856a44b90b85b4b8ebe64babc1c0424eda63c00db16d814db0a6da65a0c", _build, [])
+        return ("32fc92452599f5337cf68c1b789b73283cd1a625950b27a2c4e7107648b2cbf1", _build, [])
     }
 
     @_documentation(visibility: internal)

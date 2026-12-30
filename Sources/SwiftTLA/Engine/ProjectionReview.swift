@@ -2076,35 +2076,37 @@ package struct ProjectionReview {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .answerFairBehavior:
-            return 1
+            return (1, input)
         case .answerFairness:
-            return 2
+            return (2, input)
         case .answerTransition:
-            return 3
+            return (3, input)
         case .scanEdge:
-            return 4
+            return (4, input)
         case .scanInitial:
-            return 5
+            return (5, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case scanInitial
         case scanEdge
         case answerTransition
         case answerFairness
         case answerFairBehavior
         case Terminating
+
     }
 
     @discardableResult
@@ -2138,15 +2140,6 @@ package struct ProjectionReview {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2552,7 +2545,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("f231056fe82c86356ea022e0d361828c54784a44fcbd3991a94130d9c64dac38", _build, [])
+        return ("098a7d577758d0c60e1f27cb93bafa6edf9325f2c4fe4f6a1f84992fc7775a13", _build, [])
     }
 
     @_documentation(visibility: internal)

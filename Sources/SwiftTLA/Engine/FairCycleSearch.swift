@@ -2838,9 +2838,11 @@ struct FairCycleSearch {
 
     public enum StepInput: Sendable {
         case find(graph: StateGraph, ranks: [SwiftTLA.TLAValue.IntegerLiteralType], fairness: Fairness, required: StateSet, root: SwiftTLA.TLAValue.IntegerLiteralType)
+
     }
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         switch _action {
         case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
             return .find(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4)
@@ -2850,15 +2852,16 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
-        case .find:
-            return 0
+        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
+            return (0, .find(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case find
+
     }
 
     @discardableResult
@@ -2877,32 +2880,6 @@ struct FairCycleSearch {
             try SwiftTLA._authoredStep(self.`find`(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .find
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        let own = action
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Action {
-        switch input {
-        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
-            return .find(graph: _v0, ranks: _v1, fairness: _v2, required: _v3, root: _v4)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3348,7 +3325,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("9bfd3ecff456afe8c16ddfcaab9fd70d420d9eb11b2ef91283679bca9733e967", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2e64f3bd28d420771fd40f5abfabd12c123a0ee670cf9325a7a565e9ac75dba3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

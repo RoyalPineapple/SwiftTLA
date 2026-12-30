@@ -2791,33 +2791,34 @@ struct SystemScheduling {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .accept:
-            return 0
+            return (0, input)
         case .answer:
-            return 1
+            return (1, input)
         case .disable:
-            return 2
+            return (2, input)
         case .enable:
-            return 3
+            return (3, input)
         case .input:
-            return 4
+            return (4, input)
         case .pick:
-            return 5
+            return (5, input)
         case .refuse:
-            return 6
+            return (6, input)
         case .routeReturn:
-            return 7
+            return (7, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case input
         case accept
         case refuse
@@ -2826,6 +2827,7 @@ struct SystemScheduling {
         case enable
         case disable
         case pick
+
     }
 
     @discardableResult
@@ -2865,15 +2867,6 @@ struct SystemScheduling {
             try SwiftTLA._authoredStep(self.`pick`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .pick
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3232,7 +3225,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("028f1307e89ed5d5bc11f837ad7c025257695351a188b6e5cb717741975bc76d", _build, [])
+        return ("6ba53407bb63dd30e09e52e73988bb9ad5f3560308fc97121db94c5e82cbe4ba", _build, [])
     }
 
     @_documentation(visibility: internal)

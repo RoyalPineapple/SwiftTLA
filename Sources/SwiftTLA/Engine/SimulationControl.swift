@@ -2582,55 +2582,56 @@ struct SimulationControl {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .admitInitial:
-            return 0
+            return (0, input)
         case .continueRun:
-            return 1
+            return (1, input)
         case .deadEnd:
-            return 2
+            return (2, input)
         case .deadlock:
-            return 3
+            return (3, input)
         case .finishAdmission:
-            return 4
+            return (4, input)
         case .finishFailure:
-            return 5
+            return (5, input)
         case .finishInconclusive:
-            return 6
+            return (6, input)
         case .initialFailure:
-            return 7
+            return (7, input)
         case .initialViolation:
-            return 8
+            return (8, input)
         case .inspectAction:
-            return 9
+            return (9, input)
         case .noInitialStates:
-            return 10
+            return (10, input)
         case .reachMaximumDepth:
-            return 11
+            return (11, input)
         case .reportFailure:
-            return 12
+            return (12, input)
         case .returnResult:
-            return 13
+            return (13, input)
         case .startTrace:
-            return 14
+            return (14, input)
         case .step:
-            return 15
+            return (15, input)
         case .successorViolation:
-            return 16
+            return (16, input)
         case .temporalViolation:
-            return 17
+            return (17, input)
         case .walkFailure:
-            return 18
+            return (18, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case admitInitial
         case initialViolation
         case initialFailure
@@ -2650,6 +2651,7 @@ struct SimulationControl {
         case reportFailure
         case continueRun
         case returnResult
+
     }
 
     @discardableResult
@@ -2722,15 +2724,6 @@ struct SimulationControl {
             try SwiftTLA._authoredStep(self.`returnResult`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .returnResult
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3117,7 +3110,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("6930eb0f8b691c95b95c8d2ee66502351ecc21ac76d31241e8a0274ac1a4271e", _build, [])
+        return ("d20bf4384949dd98ea01e3c8863cd3fab22f3fc5c26a58c43aea41b44d4b897d", _build, [])
     }
 
     @_documentation(visibility: internal)

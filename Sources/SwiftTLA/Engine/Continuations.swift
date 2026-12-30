@@ -157,24 +157,14 @@ public struct Continuations<Value: Sendable> {
         case suspend(upstream: LeasePool.Call, awaiting: LeasePool.Call)
         case receive(downstream: LeasePool.Call, value: Value)
         case resume(upstream: LeasePool.Call)
-    }
 
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        switch input {
-        case .receive:
-            return 0
-        case .resume:
-            return 1
-        case .suspend:
-            return 2
-        }
     }
 
     public enum StepReply: Sendable {
         case suspend
         case receive
         case resume(Completion)
+
     }
 
     @discardableResult

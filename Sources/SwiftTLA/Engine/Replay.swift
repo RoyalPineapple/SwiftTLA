@@ -82,17 +82,7 @@ struct Replay {
         }
     }
 
-    private(set) var trace: Trace {
-        @_transparent get {
-            _swiftTLAState_trace
-        }
-        set {
-            _swiftTLAState_trace = newValue
-        }
-        _modify {
-            yield &_swiftTLAState_trace
-        }
-    }
+    private(set) var trace: Trace
     private(set) var count: SwiftTLA.TLAValue.IntegerLiteralType {
         @_transparent get {
             _swiftTLAState_count
@@ -125,6 +115,13 @@ struct Replay {
         _modify {
             yield &_swiftTLAState_replaying
         }
+    }
+
+    init() {
+        self._swiftTLAState_count = Self._swiftTLAStart_count
+        self._swiftTLAState_step = Self._swiftTLAStart_step
+        self._swiftTLAState_replaying = Self._swiftTLAStart_replaying
+        trace = Trace(path: [], loop: [], edges: [])
     }
 
     /// A finite recording after the authenticated start consists solely of
@@ -288,7 +285,7 @@ struct Replay {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.asksOnlyMoves: .init(file: "Replay.swift", line: 84, column: 5, endLine: 89, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
+        [.asksOnlyMoves: .init(file: "Replay.swift", line: 86, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -296,7 +293,7 @@ struct Replay {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "6da66679a190577fc6d401d4a870b7aee66380be0e2a7b687c9e840483eb4d13"
+        "c69b8812988ac6f0f8ce161c8b611e0b50fa1cdf9259e1dd57eb43de31937790"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -485,10 +482,10 @@ struct Replay {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["recorded": .init(file: "Replay.swift", line: 21, column: 5, endLine: 25, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
-            "replay": .init(file: "Replay.swift", line: 27, column: 5, endLine: 41, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
-            "retire": .init(file: "Replay.swift", line: 48, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
-            "stepped": .init(file: "Replay.swift", line: 52, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
+        ["recorded": .init(file: "Replay.swift", line: 23, column: 5, endLine: 27, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+            "replay": .init(file: "Replay.swift", line: 29, column: 5, endLine: 43, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+            "retire": .init(file: "Replay.swift", line: 50, column: 5, endLine: 52, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+            "stepped": .init(file: "Replay.swift", line: 54, column: 5, endLine: 63, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
@@ -585,13 +582,13 @@ struct Replay {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, ___binder_4_1_6_0_4_0_1_0_s0_26: Trace, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, ___binder_4_1_7_0_4_0_1_0_s0_26: Trace, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`replay`(trace: ___binder_4_1_6_0_4_0_1_0_s0_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`replay`(trace: ___binder_4_1_7_0_4_0_1_0_s0_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -659,8 +656,8 @@ struct Replay {
         switch action {
             case .recorded(occurrences: let _occurrences_1):
             return FormalActionCall(name: "recorded", arguments: [SwiftTLA._nativeFormalInt(_occurrences_1)])
-        case .replay(trace: let ___binder_4_1_6_0_4_0_1_0_s0_26):
-            return FormalActionCall(name: "replay", arguments: [try Replay._nativeFormalValue1(___binder_4_1_6_0_4_0_1_0_s0_26)])
+        case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
+            return FormalActionCall(name: "replay", arguments: [try Replay._nativeFormalValue1(___binder_4_1_7_0_4_0_1_0_s0_26)])
         case .retire:
             return FormalActionCall(name: "retire", arguments: [])
         case .stepped(taken: let _taken_74):
@@ -676,7 +673,7 @@ struct Replay {
         case .recorded:
             ["occurrences"]
         case .replay:
-            ["__binder_4_1_6_0_4_0_1_0_s0"]
+            ["__binder_4_1_7_0_4_0_1_0_s0"]
         case .retire:
             []
         case .stepped:
@@ -689,8 +686,8 @@ struct Replay {
         switch action {
             case .recorded(occurrences: let _occurrences_1):
         return try Self._visitSuccessors0(from: self, _occurrences_1: _occurrences_1, resuming: _cursor, visit)
-        case .replay(trace: let ___binder_4_1_6_0_4_0_1_0_s0_26):
-            return try Self._visitSuccessors1(from: self, ___binder_4_1_6_0_4_0_1_0_s0_26: ___binder_4_1_6_0_4_0_1_0_s0_26, resuming: _cursor, visit)
+        case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
+            return try Self._visitSuccessors1(from: self, ___binder_4_1_7_0_4_0_1_0_s0_26: ___binder_4_1_7_0_4_0_1_0_s0_26, resuming: _cursor, visit)
         case .retire:
             return try Self._visitSuccessors2(from: self, resuming: _cursor, visit)
         case .stepped(taken: let _taken_74):
@@ -1148,9 +1145,9 @@ struct Replay {
                 return false
             }
             return true
-        case .replay(trace: let ___binder_4_1_6_0_4_0_1_0_s0_26):
+        case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
             let _model = try _load()
-            guard _model._swiftTLADomain_replay_0(contains: ___binder_4_1_6_0_4_0_1_0_s0_26) else {
+            guard _model._swiftTLADomain_replay_0(contains: ___binder_4_1_7_0_4_0_1_0_s0_26) else {
                 _refusals?.record("trace is not one of its @In values")
                 return false
             }
@@ -1175,8 +1172,8 @@ struct Replay {
         }
 
         do {
-            for ___binder_4_1_6_0_4_0_1_0_s0_26 in _model._swiftTLADomain_replay_0() {
-                try visit(.replay(trace: ___binder_4_1_6_0_4_0_1_0_s0_26))
+            for ___binder_4_1_7_0_4_0_1_0_s0_26 in _model._swiftTLADomain_replay_0() {
+                try visit(.replay(trace: ___binder_4_1_7_0_4_0_1_0_s0_26))
             }
         }
 
@@ -1194,29 +1191,31 @@ struct Replay {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .recorded:
-            return 0
+            return (0, input)
         case .replay:
-            return 1
+            return (1, input)
         case .retire:
-            return 2
+            return (2, input)
         case .stepped:
-            return 3
+            return (3, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case recorded
         case replay
         case retire
         case stepped
+
     }
 
     @discardableResult
@@ -1244,15 +1243,6 @@ struct Replay {
             try SwiftTLA._authoredStep(self.`stepped`(taken: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .stepped
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1381,17 +1371,11 @@ struct Replay {
         true
     }
 
-    init(trace: Trace = Replay._swiftTLAStart_trace, count: SwiftTLA.TLAValue.IntegerLiteralType = Replay._swiftTLAStart_count, step: SwiftTLA.TLAValue.IntegerLiteralType = Replay._swiftTLAStart_step, replaying: SwiftTLA.TLAValue.BooleanLiteralType = Replay._swiftTLAStart_replaying) {
-        self._swiftTLAState_trace = trace
+    init(trace: Trace, count: SwiftTLA.TLAValue.IntegerLiteralType, step: SwiftTLA.TLAValue.IntegerLiteralType, replaying: SwiftTLA.TLAValue.BooleanLiteralType) {
+        self.trace = trace
         self._swiftTLAState_count = count
         self._swiftTLAState_step = step
         self._swiftTLAState_replaying = replaying
-    }
-
-    private var _swiftTLAState_trace: Trace
-
-    private static var _swiftTLAStart_trace: Trace {
-        Trace(path: [], loop: [], edges: [])
     }
 
     private var _swiftTLAState_count: SwiftTLA.TLAValue.IntegerLiteralType
@@ -1413,7 +1397,7 @@ struct Replay {
     }
 
     private init(_swiftTLAFields _: (), trace: Trace, count: SwiftTLA.TLAValue.IntegerLiteralType, step: SwiftTLA.TLAValue.IntegerLiteralType, replaying: SwiftTLA.TLAValue.BooleanLiteralType) {
-        self._swiftTLAState_trace = trace
+        self.trace = trace
         self._swiftTLAState_count = count
         self._swiftTLAState_step = step
         self._swiftTLAState_replaying = replaying
@@ -1472,16 +1456,16 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("bbb2c132c473694fe11d6abd84c7e6df740d4b356ef2f31d4e23e0b692a8183d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4adf135552c502146ef154bd0f4029a7eca5c39b6280905c5556e084ca656a4c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Replay", "7ac6d98e6de7de65")
+        ("Replay", "6527fadbef281288")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "Replay", digest: "7ac6d98e6de7de65",
+        .init(name: "Replay", digest: "6527fadbef281288",
               symmetry: .init(enums: [], texts: ["confirm", "confirmed", "diverged", "recorded", "replay", "retire", "stepped"]))
     }
 }

@@ -1112,23 +1112,25 @@ package struct PublicActionVerdict {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .inspect:
-            return 1
+            return (1, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case inspect
         case Terminating
+
     }
 
     @discardableResult
@@ -1150,15 +1152,6 @@ package struct PublicActionVerdict {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1366,7 +1359,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9dd3861f44f80d7e8b6fc47f034313554ab912deddbdb78ae89f08d8673d5c13", _build, [])
+        return ("548ce0411232a318b5bd4410d60de695eba55064aeaef40c5887e39459e6f65a", _build, [])
     }
 
     @_documentation(visibility: internal)

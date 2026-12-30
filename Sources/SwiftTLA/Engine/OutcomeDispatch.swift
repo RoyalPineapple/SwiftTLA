@@ -1178,26 +1178,28 @@ package struct OutcomeDispatch {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .finish:
-            return 1
+            return (1, input)
         case .visit:
-            return 2
+            return (2, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case visit
         case finish
         case Terminating
+
     }
 
     @discardableResult
@@ -1222,15 +1224,6 @@ package struct OutcomeDispatch {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1439,7 +1432,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("bfe27d125900598d3f100d586d73a9740787e7348a4ba8dd8081ca6649583cf5", _build, [])
+        return ("f0cda92bfc2dbd2e1a15ceb65e6384f208a89adadcb9d5b4ed96bee6b2c57d84", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -790,7 +790,7 @@ struct LassoSearch {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
-    var _swiftTLATransport: SwiftTLA.WireStorage?
+    var _swiftTLATransport: SwiftTLA._InstalledTransport?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _cycles: FairCycleSearch
@@ -822,9 +822,23 @@ struct LassoSearch {
         _ = PathSearch._SwiftTLAHoldable.self
     }
 
-    public enum StepInput: Sendable {
+    public enum StepInput: Swift.Hashable, Sendable {
         case find(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion)
         case reuse(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion, queue: [SwiftTLA.TLAValue.IntegerLiteralType], ends: [SwiftTLA.TLAValue.IntegerLiteralType], parent: [SwiftTLA.TLAValue.IntegerLiteralType], via: [SwiftTLA.TLAValue.IntegerLiteralType])
+        fileprivate var _ownerAction: Action {
+        switch self {
+        case .find(let _v0, let _v1, let _v2):
+            return .find(input: _v0, groups: _v1, region: _v2)
+        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5, let _v6):
+            return .reuse(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6)
+        }
+        }
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._ownerAction == rhs._ownerAction
+        }
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_ownerAction)
+        }
     }
 
     fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
@@ -839,18 +853,27 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _stepInput(_ _action: _SwiftTLASystem.Action) -> StepInput? {
+        guard case ._input(let selected) = _action else {
+            return nil
+        }
+        return selected
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: _SwiftTLASystem.Action) {
         switch input {
         case .find:
-            return 0
+            return (0, ._input(input))
         case .reuse:
-            return 1
+            return (1, ._input(input))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case find
         case reuse
+
     }
 
     @discardableResult
@@ -876,36 +899,6 @@ struct LassoSearch {
             }
             return .reuse
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
-        guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
-        switch input {
-        case .find(let _v0, let _v1, let _v2):
-            return ._input(.find(input: _v0, groups: _v1, region: _v2))
-        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5, let _v6):
-            return ._input(.reuse(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6))
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public typealias Effects = OutputRequests.Declaration
@@ -1103,13 +1096,13 @@ struct LassoSearch {
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
-    public static func _admits(_ _input: Action,
+    public static func _admits(_ _input: StepInput,
                                 on _load: @autoclosure () throws -> LassoSearch,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    fileprivate static func _visitActionCandidates(model _model: LassoSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: LassoSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
             for _input_0 in ([] as [TemporalGraph]) {
                 for ___binder_4_1_31_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
@@ -1583,10 +1576,11 @@ struct LassoSearch {
                                              query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         let _selected: _SwiftTLASystem.Action
         switch _action {
-        case .find:
-            _selected = ._input(_action)
-        case .reuse:
-            _selected = ._input(_action)
+        case .find, .reuse:
+            guard let input = Self._stepInput(_action) else {
+                return false
+            }
+            _selected = ._input(input)
         case .advance:
             _selected = .`_inside_self`(_action)
         }
@@ -1685,38 +1679,6 @@ struct LassoSearch {
     }
 
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
-
-    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public init(using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
-    }
-
-    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
-                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input)
-        }
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action,
-                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input, using: &generator)
-        }
-    }
 
     public struct OwnedState {
         public let `phase`: Phase
@@ -1850,6 +1812,12 @@ struct LassoSearch {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
+        public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? {
+            guard _hasLinkedMembers else {
+                return nil
+            }
+            return \Model._swiftTLATransport
+        }
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
@@ -1916,7 +1884,7 @@ struct LassoSearch {
             guard case ._input = action else {
             return false
         }
-            return _ownAction(action) != nil
+            return true
         }
         public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             return false
@@ -1936,12 +1904,7 @@ struct LassoSearch {
         public static func _ownAction(_ action: Action) -> OwnAction? {
             switch action {
             case ._input(let value):
-            switch value {
-            case .find, .reuse:
-                return value;
-            default:
-                return nil
-            }
+            return value._ownerAction
         case .`_inside_self`(let value):
             switch value {
             case .advance:
@@ -1991,7 +1954,7 @@ struct LassoSearch {
         case `_inside_self`(LassoSearch.Action)
         case `_inside_cycles`(SwiftTLA._CheckedSubject<FairCycleSearch>.Action)
         case `_inside_paths`(SwiftTLA._CheckedSubject<PathSearch>.Action)
-        case _input(OwnAction)
+        case _input(Model.StepInput)
         public static func find(input _a0: TemporalGraph, groups _a1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region _a2: LassoRegion) -> Self {
             ._input(.find(input: _a0, groups: _a1, region: _a2))
         }
@@ -2162,10 +2125,10 @@ struct LassoSearch {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout LassoSearch,
+        public static func perform(_ _action: Action, on _model: inout LassoSearch,
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
-            guard let _request = LassoSearch._stepInput(_action) else {
+            guard case ._input(let _request) = _action else {
                 throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
@@ -2295,7 +2258,7 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case ._input(let _own) = _input, let _request = Self._stepInput(_own) {
+        if case ._input(let _request) = _input {
         return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
@@ -2385,9 +2348,8 @@ struct LassoSearch {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
-          let _request = Self._stepInput(_own) else {
+        guard case ._input(let _request) = _input,
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals) else {
             return false
         }
         return SwiftTLA._stepInPlace(choices: _choices) {
@@ -2664,7 +2626,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("0e95b07f97659fbd70afee95029dfc1e70c4bfa083d66e25d46e4e32ebf42212", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("76b2e9a822064908b5bd80d8f97ab6ed605891b0fa39ea8017994135b3c42031", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

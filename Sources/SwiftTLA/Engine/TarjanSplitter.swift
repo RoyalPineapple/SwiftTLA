@@ -1975,9 +1975,11 @@ struct TarjanSplitter {
 
     public enum StepInput: Sendable {
         case split(graph: StateGraph, nodes: Set<SwiftTLA.TLAValue.IntegerLiteralType>)
+
     }
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         switch _action {
         case .split(let _v0, let _v1):
             return .split(graph: _v0, nodes: _v1)
@@ -1987,15 +1989,16 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
-        case .split:
-            return 0
+        case .split(let _v0, let _v1):
+            return (0, .split(graph: _v0, nodes: _v1))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case split
+
     }
 
     @discardableResult
@@ -2014,32 +2017,6 @@ struct TarjanSplitter {
             try SwiftTLA._authoredStep(self.`split`(graph: _v0, _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .split
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        let own = action
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Action {
-        switch input {
-        case .split(let _v0, let _v1):
-            return .split(graph: _v0, nodes: _v1)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2364,7 +2341,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("d330f142922a4b89c6679b42dad3bfc3261fc7defba916bccbfbb9e3b8ac36c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b2f75cacdd909cdac9db53bf853be8d358de3963fb9e4668841c70acd29daecc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

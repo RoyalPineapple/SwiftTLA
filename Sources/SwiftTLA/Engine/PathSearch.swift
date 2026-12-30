@@ -2741,9 +2741,11 @@ struct PathSearch {
         case nearest(graph: StateGraph, source: SwiftTLA.TLAValue.IntegerLiteralType, eligible: Set<SwiftTLA.TLAValue.IntegerLiteralType>)
         case reuse(graph: StateGraph, source: SwiftTLA.TLAValue.IntegerLiteralType, queue: [SwiftTLA.TLAValue.IntegerLiteralType], ends: [SwiftTLA.TLAValue.IntegerLiteralType], parent: [SwiftTLA.TLAValue.IntegerLiteralType], via: [SwiftTLA.TLAValue.IntegerLiteralType])
         case prefix(destination: SwiftTLA.TLAValue.IntegerLiteralType)
+
     }
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         switch _action {
         case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
             return .find(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4)
@@ -2761,27 +2763,28 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
-        case .find:
-            return 0
-        case .nearest:
-            return 1
-        case .prefix:
-            return 2
-        case .reach:
-            return 3
-        case .reuse:
-            return 4
+        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
+            return (0, .find(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4))
+        case .nearest(let _v0, let _v1, let _v2):
+            return (1, .nearest(graph: _v0, source: _v1, eligible: _v2))
+        case .prefix(let _v0):
+            return (2, .prefix(destination: _v0))
+        case .reach(let _v0, let _v1, let _v2):
+            return (3, .reach(graph: _v0, from: _v1, within: _v2))
+        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5):
+            return (4, .reuse(graph: _v0, source: _v1, queue: _v2, ends: _v3, parent: _v4, via: _v5))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case find
         case reach
         case nearest
         case reuse
         case prefix
+
     }
 
     @discardableResult
@@ -2812,40 +2815,6 @@ struct PathSearch {
             try SwiftTLA._authoredStep(self.`prefix`(destination: _v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .prefix
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        let own = action
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Action {
-        switch input {
-        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
-            return .find(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4)
-        case .reach(let _v0, let _v1, let _v2):
-            return .reach(graph: _v0, from: _v1, within: _v2)
-        case .nearest(let _v0, let _v1, let _v2):
-            return .nearest(graph: _v0, source: _v1, eligible: _v2)
-        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5):
-            return .reuse(graph: _v0, source: _v1, queue: _v2, ends: _v3, parent: _v4, via: _v5)
-        case .prefix(let _v0):
-            return .prefix(destination: _v0)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3170,7 +3139,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("cb26d7e42b440e950f7341cb4ed8fa0e715c1a3397df1428bd6d7b1d56d4884e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("afda016fc778194521b538171f01cb667e7dcfc60d509aa61a2cfee590bed488", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

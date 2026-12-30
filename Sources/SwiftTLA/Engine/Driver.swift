@@ -278,8 +278,6 @@ public struct Driver<M: Model> {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
-    var _swiftTLATransport: SwiftTLA.WireStorage?
-
     public init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?]) {
         self._swiftTLAState_closed = Self._swiftTLAStart_closed
         self._swiftTLAState_publicationPlan = Self._swiftTLAStart_publicationPlan
@@ -414,24 +412,14 @@ public struct Driver<M: Model> {
         case close
         case post(input: M.Input, ticket: Int?)
         case drain
-    }
 
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        switch input {
-        case .close:
-            return 0
-        case .drain:
-            return 1
-        case .post:
-            return 2
-        }
     }
 
     public enum StepReply: Sendable {
         case close
         case post
         case drain(Publication)
+
     }
 
     @discardableResult

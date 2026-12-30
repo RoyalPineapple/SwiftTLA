@@ -879,23 +879,25 @@ package struct OrderedSelection {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .scan:
-            return 1
+            return (1, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case scan
         case Terminating
+
     }
 
     @discardableResult
@@ -917,15 +919,6 @@ package struct OrderedSelection {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1094,7 +1087,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("177e8a1e7cba50f2cb8ab889fac8fd00101224cfe0e935be6f575cdf29f29bf9", _build, [])
+        return ("8d6cf4c4f57a4372f5fe597620fad5292e177ae7dbd557a73901f80f1d98143b", _build, [])
     }
 
     @_documentation(visibility: internal)

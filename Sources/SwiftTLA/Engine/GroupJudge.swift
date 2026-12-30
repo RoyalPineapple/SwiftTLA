@@ -1020,23 +1020,25 @@ struct GroupJudge {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .judge:
-            return 0
+            return (0, input)
         case .load:
-            return 1
+            return (1, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case load
         case judge
+
     }
 
     @discardableResult
@@ -1058,15 +1060,6 @@ struct GroupJudge {
             try SwiftTLA._authoredStep(self.`judge`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .judge
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1211,7 +1204,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("f7ee029753302e6f80304855c4241ef31b4a3dd5fac42096f0ca83b23bbc2873", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c37f85c0c3ee927e3edc8de591f98151465b189e49646fad61d0de617ce06b2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

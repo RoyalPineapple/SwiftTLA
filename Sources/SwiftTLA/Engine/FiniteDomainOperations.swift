@@ -1419,35 +1419,37 @@ package struct FiniteDomainOperations {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .begin:
-            return 1
+            return (1, input)
         case .draw:
-            return 2
+            return (2, input)
         case .enumerate:
-            return 3
+            return (3, input)
         case .finishEnumeration:
-            return 4
+            return (4, input)
         case .finishSample:
-            return 5
+            return (5, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case begin
         case enumerate
         case finishEnumeration
         case draw
         case finishSample
         case Terminating
+
     }
 
     @discardableResult
@@ -1481,15 +1483,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1714,7 +1707,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("3b2a6707496cfca44a33b33446fa9512f7650fd437d0f00b075569a3aa1bd39c", _build, [])
+        return ("2d3417bbcd349a0e345bfedc173ba51692d0190e11cfd75198641ef12280e879", _build, [])
     }
 
     @_documentation(visibility: internal)

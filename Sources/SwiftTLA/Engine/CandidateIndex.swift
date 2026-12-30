@@ -1447,31 +1447,32 @@ package struct CandidateIndex {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .Terminating:
-            return 0
+            return (0, input)
         case .append:
-            return 1
+            return (1, input)
         case .begin:
-            return 2
+            return (2, input)
         case .place:
-            return 3
+            return (3, input)
         case .probe:
-            return 4
+            return (4, input)
         case .rebuild:
-            return 5
+            return (5, input)
         case .scan:
-            return 6
+            return (6, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case begin
         case scan
         case probe
@@ -1479,6 +1480,7 @@ package struct CandidateIndex {
         case rebuild
         case place
         case Terminating
+
     }
 
     @discardableResult
@@ -1515,15 +1517,6 @@ package struct CandidateIndex {
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .Terminating
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1760,7 +1753,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("e2eca236921509020037f583707eadf904349711784cd50ce67f06d484160369", _build, [])
+        return ("9c0cd39770dbe644fff125e416bf120834903cd48e2179bbf562d87d7426d446", _build, [])
     }
 
     @_documentation(visibility: internal)

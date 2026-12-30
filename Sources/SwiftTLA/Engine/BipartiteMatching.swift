@@ -1913,11 +1913,7 @@ struct BipartiteMatching {
     public enum StepInput: Sendable {
     }
 
-    public enum StepReply: Sendable {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public enum StepReply: SwiftTLA._LinkedReply {
     }
 
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
@@ -1925,17 +1921,12 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
+    public static func _stepInput(_ action: Action) -> StepInput? {
+        nil
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Action {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2191,7 +2182,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("5b807b840f3fb2caefb9e1d9d11fb10c5d295ba30f91c569fac1d4c913931ef6", _build, [])
+        return ("150e31b6ac560f6497d1991edceb0befa2e7a5e80a3264ee6012e7d161cb7938", _build, [])
     }
 
     @_documentation(visibility: internal)

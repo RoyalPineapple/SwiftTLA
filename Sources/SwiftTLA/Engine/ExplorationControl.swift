@@ -1955,51 +1955,52 @@ struct ExplorationControl {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .admitInitial:
-            return 0
+            return (0, input)
         case .arrivalViolation:
-            return 1
+            return (1, input)
         case .discoverSuccessor:
-            return 2
+            return (2, input)
         case .evaluationFailed:
-            return 3
+            return (3, input)
         case .exhaust:
-            return 4
+            return (4, input)
         case .finishAdmission:
-            return 5
+            return (5, input)
         case .finishSource:
-            return 6
+            return (6, input)
         case .initialOverBudget:
-            return 7
+            return (7, input)
         case .initialReachability:
-            return 8
+            return (8, input)
         case .initialViolation:
-            return 9
+            return (9, input)
         case .noInitialStates:
-            return 10
+            return (10, input)
         case .noStop:
-            return 11
+            return (11, input)
         case .startLayer:
-            return 12
+            return (12, input)
         case .successorOverBudget:
-            return 13
+            return (13, input)
         case .successorReachability:
-            return 14
+            return (14, input)
         case .successorViolation:
-            return 15
+            return (15, input)
         case .takeSource:
-            return 16
+            return (16, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case admitInitial
         case initialOverBudget
         case initialViolation
@@ -2017,6 +2018,7 @@ struct ExplorationControl {
         case evaluationFailed
         case finishSource
         case exhaust
+
     }
 
     @discardableResult
@@ -2083,15 +2085,6 @@ struct ExplorationControl {
             try SwiftTLA._authoredStep(self.`exhaust`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .exhaust
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2396,7 +2389,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("93d37f6fa33c00738fdbecf538ca925d7b8e52ba6c0c3fe28e2a6464eb1b9213", _build, [])
+        return ("9dec9ca57caa85cb301ec3d74eef1e7bdc0e697bcd72e619f0b57743b32b18c6", _build, [])
     }
 
     @_documentation(visibility: internal)

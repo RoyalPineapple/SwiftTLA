@@ -1263,29 +1263,53 @@ public struct LeasePool {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .close:
-            return 0
+            return (0, input)
         case .consume:
-            return 1
+            return (1, input)
         case .reserve:
-            return 2
+            return (2, input)
         case .retire:
-            return 3
+            return (3, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case reserve(_LinkedResult_reserve)
         case retire
         case close
         case consume(_LinkedResult_consume)
+        @_documentation(visibility: internal)
+        public func _observation(matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        switch self {
+        case .reserve(let _value):
+            let operation = LeasePool._LinkedOperation_reserve
+            if let requested, requested != operation {
+                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
+            }
+            return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
+        case .consume(let _value):
+            let operation = LeasePool._LinkedOperation_consume
+            if let requested, requested != operation {
+                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
+            }
+            return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
+        default:
+            if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
+        }
+            return nil
+        }
+        }
     }
 
     @discardableResult
@@ -1310,30 +1334,6 @@ public struct LeasePool {
             return .close
         case .consume(let _v0, let _v1, let _v2):
             return .consume(try SwiftTLA._authoredResult(self.`consume`(endpoint: _v0, ticket: _v1, caller: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        switch reply {
-        case .reserve(let _value):
-            let operation = Self._LinkedOperation_reserve
-            if let requested, requested != operation {
-                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
-            }
-            return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
-        case .consume(let _value):
-            let operation = Self._LinkedOperation_consume
-            if let requested, requested != operation {
-                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
-            }
-            return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
-        default:
-            if let requested {
-                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-            }
-            return nil
         }
     }
 
@@ -1574,7 +1574,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("7fe97e947e76c6b686a634c246100d424a7194e66fff9037527460d27205c116", _build, [])
+        return ("3f76ca5e622b17dc3ab543d0f4585ae014c451671bb8dacec0281a96c047f012", _build, [])
     }
 
     @_documentation(visibility: internal)

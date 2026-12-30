@@ -673,23 +673,25 @@ package struct Scheduler {
 
     public typealias StepInput = Action
 
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
         switch input {
         case .reconcile:
-            return 0
+            return (0, input)
         case .record:
-            return 1
+            return (1, input)
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case reconcile
         case record
+
     }
 
     @discardableResult
@@ -711,15 +713,6 @@ package struct Scheduler {
             try SwiftTLA._authoredStep(self.`record`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .record
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -864,7 +857,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("51d926decaa492f18b8127e6f2fd547e6c3b46de3b69c6013fa57e0aff10148d", _build, [])
+        return ("bdc7bf19cd2e2f7466ae28e4668e97651a5be7fd1bdc09e1681d71291ac04cbd", _build, [])
     }
 
     @_documentation(visibility: internal)

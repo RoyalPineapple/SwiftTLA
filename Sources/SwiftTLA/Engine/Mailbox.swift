@@ -107,24 +107,14 @@ public struct Mailbox<Element: Sendable> {
         case current
         case append(element: Element)
         case removeFirst
-    }
 
-    @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        switch input {
-        case .append:
-            return 0
-        case .current:
-            return 1
-        case .removeFirst:
-            return 2
-        }
     }
 
     public enum StepReply: Sendable {
         case current(Element)
         case append
         case removeFirst
+
     }
 
     @discardableResult

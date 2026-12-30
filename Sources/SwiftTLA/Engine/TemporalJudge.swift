@@ -1168,7 +1168,7 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
-    var _swiftTLATransport: SwiftTLA.WireStorage?
+    var _swiftTLATransport: SwiftTLA._InstalledTransport?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _paths: PathSearch
@@ -1207,41 +1207,53 @@ struct TemporalJudge {
         _ = LassoSearch._SwiftTLAHoldable.self
     }
 
-    public enum StepInput: Sendable {
+    public enum StepInput: Swift.Hashable, Sendable {
         case judge(input: TemporalGraph, formula: [TemporalClause], safetyPrefixes: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable: SwiftTLA.TLAValue.BooleanLiteralType)
         case collected(prefix: Trace)
         case evaluated(node: TemporalNode)
-    }
-
-    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
-        switch _action {
+        fileprivate var _ownerAction: Action {
+        switch self {
         case .judge(let _v0, let _v1, let _v2, let _v3):
             return .judge(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3)
         case .collected(let _v0):
             return .collected(prefix: _v0)
         case .evaluated(let _v0):
             return .evaluated(node: _v0)
-        default:
-            return nil
+        }
+        }
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._ownerAction == rhs._ownerAction
+        }
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_ownerAction)
         }
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryOperation(_ input: StepInput) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    public static func _stepInput(_ _action: _SwiftTLASystem.Action) -> StepInput? {
+        guard case ._input(let selected) = _action else {
+            return nil
+        }
+        return selected
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: _SwiftTLASystem.Action) {
         switch input {
         case .collected:
-            return 0
+            return (0, ._input(input))
         case .evaluated:
-            return 1
+            return (1, ._input(input))
         case .judge:
-            return 2
+            return (2, ._input(input))
         }
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
         case judge
         case collected
         case evaluated
+
     }
 
     @discardableResult
@@ -1266,38 +1278,6 @@ struct TemporalJudge {
             try SwiftTLA._authoredStep(self.`evaluated`(_v0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .evaluated
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
-        guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
-        }
-        return input
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
-        switch input {
-        case .judge(let _v0, let _v1, let _v2, let _v3):
-            return ._input(.judge(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3))
-        case .collected(let _v0):
-            return ._input(.collected(prefix: _v0))
-        case .evaluated(let _v0):
-            return ._input(.evaluated(node: _v0))
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
-        throws -> SwiftTLA.TransitionEffectObservation? {
-        if let requested {
-            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
-        }
-        return nil
     }
 
     public typealias Effects = OutputRequests.Declaration
@@ -1520,7 +1500,7 @@ struct TemporalJudge {
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
-    public static func _admits(_ _input: Action,
+    public static func _admits(_ _input: StepInput,
                                 on _load: @autoclosure () throws -> TemporalJudge,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
@@ -1539,7 +1519,7 @@ struct TemporalJudge {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: TemporalJudge, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: TemporalJudge, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
             for ___binder_4_1_38_0_4_0_1_0_s0_0 in ([] as [TemporalGraph]) {
                 for ___binder_4_1_38_0_4_0_1_1_s0_1 in ([] as [[TemporalClause]]) {
@@ -2359,38 +2339,6 @@ struct TemporalJudge {
 
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
-    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public init(using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
-    }
-
-    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
-    }
-
-    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
-                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input)
-        }
-    }
-
-    @discardableResult
-    public mutating func send(_ input: _SwiftTLASystem.Action,
-                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
-        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
-            try $0.send(input, using: &generator)
-        }
-    }
-
     public struct OwnedState {
         public let `phase`: Phase
         public let `asking`: SwiftTLA.TLAValue.BooleanLiteralType
@@ -2543,6 +2491,12 @@ struct TemporalJudge {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
+        public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? {
+            guard _hasLinkedMembers else {
+                return nil
+            }
+            return \Model._swiftTLATransport
+        }
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
@@ -2639,7 +2593,7 @@ struct TemporalJudge {
             guard case ._input = action else {
             return false
         }
-            return _ownAction(action) != nil
+            return true
         }
         public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             return false
@@ -2659,12 +2613,7 @@ struct TemporalJudge {
         public static func _ownAction(_ action: Action) -> OwnAction? {
             switch action {
             case ._input(let value):
-            switch value {
-            case .judge, .collected, .evaluated:
-                return value;
-            default:
-                return nil
-            }
+            return value._ownerAction
         case .`_inside_self`(let value):
             switch value {
             case .advance:
@@ -2715,7 +2664,7 @@ struct TemporalJudge {
         case `_inside_paths`(SwiftTLA._CheckedSubject<PathSearch>.Action)
         case `_inside_loops`(SwiftTLA._CheckedSubject<FairLoopSearch>.Action)
         case `_inside_lassos`(SwiftTLA._CheckedSubject<LassoSearch>.Action)
-        case _input(OwnAction)
+        case _input(Model.StepInput)
         public static func judge(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
             ._input(.judge(input: _a0, formula: _a1, safetyPrefixes: _a2, fairnessAvailable: _a3))
         }
@@ -2914,10 +2863,10 @@ struct TemporalJudge {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout TemporalJudge,
+        public static func perform(_ _action: Action, on _model: inout TemporalJudge,
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
-            guard let _request = TemporalJudge._stepInput(_action) else {
+            guard case ._input(let _request) = _action else {
                 throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
@@ -3085,7 +3034,7 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case ._input(let _own) = _input, let _request = Self._stepInput(_own) {
+        if case ._input(let _request) = _input {
         return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
@@ -3184,9 +3133,8 @@ struct TemporalJudge {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
-          let _request = Self._stepInput(_own) else {
+        guard case ._input(let _request) = _input,
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals) else {
             return false
         }
         return SwiftTLA._stepInPlace(choices: _choices) {
@@ -3497,7 +3445,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("864cd12c4a4d55b44d941321148e42c34a23d25093e34b89b60fd995fe10dbca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("31bd95e9204385bc375922f7eada2a7fab3bb2a4a7abe0940ec9acf83b79414b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)
