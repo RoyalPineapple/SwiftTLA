@@ -281,9 +281,14 @@ to find the broken result and refused message in the mutated services.
     `ConfigurationValueExportTests`, `WideDivisionTests` and `SwiftHelperArgumentTests`.
   - Generic delivery uses `GenericModelPortTests` for renamed clients and
     forwarding, `SpecializedDeliveryPortTests` for unaddressed calls, and
-    `TicketTrialExportTests` for both clients and the edited holder. These
-    run in the TLC supplement. The additional `isolatedOffers` comparison
-    requires a staged downstream fixture and an explicit `R3_MATRIX` value.
+    `TicketTrialExportTests` for both clients and three faulty FIFO subjects.
+    These run in the TLC supplement. For the full Inventory comparison, run
+    `python3 scripts/check-inventory.py` from a clean checkout on macOS
+    or Linux with Swift 6.4 and Python 3.9 or later. It stages the downstream
+    packages in a disposable worktree and installs pinned Java and TLC. It
+    checks 108 offers × four subjects × direct Swift, generated machines,
+    public `#check` and the `isolatedOffers` TLC comparison. The printed
+    `.build/inventory-…` directory holds logs, plugin outputs and `four-legs.tsv`.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
     `TemporalFairLassoGraphTLCTests` and the `formalSelections` comparison
     in `FairProgressMatrixTests`.
