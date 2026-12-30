@@ -1,3 +1,4 @@
+import SwiftBasicFormat
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -320,7 +321,9 @@ package enum AttemptMethods {
                     assertions: _swiftTLAAssertions)
             }
             """
-            return failure.with(\.leadingTrivia, original.leadingTrivia).with(\.trailingTrivia, original.trailingTrivia)
+            let indent = original.firstToken(viewMode: .sourceAccurate)?.indentationOfLine ?? []
+            return failure.indented(by: indent).with(\.leadingTrivia, original.leadingTrivia)
+                .with(\.trailingTrivia, original.trailingTrivia)
         }
     }
 }
