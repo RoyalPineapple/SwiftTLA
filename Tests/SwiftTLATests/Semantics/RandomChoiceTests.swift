@@ -89,11 +89,12 @@ struct RandomChoiceTests {
         }
         #expect(stops == [1, 2, 4, 5])
         var delivered = 0
-        #expect(try start.visitSuccessors(for: .drive) { _ in
+        let found = try start.visitSuccessors(for: .drive) { _ in
             #expect(recordedChoice() == nil)
             delivered += 1
             return false
-        })
+        }
+        #expect(found)
         #expect(delivered == 1)
     }
 
