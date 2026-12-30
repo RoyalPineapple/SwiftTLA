@@ -879,11 +879,11 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     /// Discovery follows concrete admissions only. Never resolve a prefix by looking for another
     /// action with the same label and target. The parent slot is fixed at admission.
     fileprivate func prefix(endingAt id: Int) throws -> Trace {
-        try Self.prefix(endingAt: id, discovery: discovery, topology: topology, redirects: Set(columns.redirects.keys))
+        try Self.prefix(endingAt: id, discovery: discovery, topology: topology, redirects: columns.redirects.keys)
     }
 
     fileprivate static func prefix(endingAt id: Int, discovery: Discovery,
-                                   topology: StateGraph, redirects: Set<Int>) throws -> Trace {
+                                   topology: StateGraph, redirects: some Collection<Int>) throws -> Trace {
         try discovery.prefix(endingAt: id, root: { topology.initial.contains($0 + 1) },
             edge: { source, slot, target in
                 !redirects.contains(slot - 1) && EngineGraphs.connects(slot, from: source + 1, to: target + 1, in: topology)
@@ -892,7 +892,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     fileprivate func trace(to finding: Finding, observing evidence: ValidationBranchEvidence? = nil) throws
         -> (steps: [(action: Machine.Action?, state: Machine.Identity)], branches: [Int: ObservedBranchEvidence],
-            slots: [Int: Int], receipts: [Int: TurnReceipt]) {
+            prefix: Trace, receipts: [Int: TurnReceipt]) {
         let goal: Int
         let final: (action: Machine.Action, state: Machine.Identity)?
         switch finding {
@@ -900,17 +900,17 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             goal = state
             final = nil
         case .arrival(let snapshot, let arrival, _):
-            guard let source = arrival.source, let action = arrival.action else { return ([(nil, snapshot)], [:], [:], [:]) }
+            guard let source = arrival.source, let action = arrival.action else {
+                return ([(nil, snapshot)], [:], Trace(path: [], loop: [], edges: []), [:])
+            }
             goal = source
             final = (action, snapshot)
         }
         let prefix = try prefix(endingAt: goal)
         var steps: [(action: Machine.Action?, state: Machine.Identity)] = [(nil, snapshots[prefix.path[0] - 1])]
         var branches: [Int: ObservedBranchEvidence] = [:]
-        var slots: [Int: Int] = [:]
         for edge in prefix.edges {
             if let branch = evidence?.edges[edge - 1] { branches[steps.count] = branch }
-            slots[steps.count] = edge
             steps.append((actions[edge - 1], snapshots[topology.targets[edge - 1] - 1]))
         }
         if let final {
@@ -921,7 +921,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         if case .arrival(_, let arrival, _) = finding, let receipt = arrival.receipt {
             receipts[steps.count - 1] = receipt
         }
-        return (steps, branches, slots, receipts)
+        return (steps, branches, prefix, receipts)
     }
 
     func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
@@ -1239,7 +1239,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 witness.admission = admission
             }
             witness.locations = Machine.authoredBranchLocations
-            witness.slots = path.slots
+            witness.slots = Dictionary(uniqueKeysWithValues: zip(1..., path.prefix.edges))
             witness.turnReceipts = path.receipts
             let partial = try capture.partialFindings()
             witness.reached = partial.goals
@@ -1309,13 +1309,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         visits = capture.facts.visits
         self.fairnessFailure = fairnessFailure
         let properties = capture.facts.conditions
-        for (property, recorded) in capture.facts.temporalProbeWitnesses where properties[property] != nil {
-            let trace = try capture.facts.trace(to: .arrival(recorded.snapshot, recorded.arrival, []))
-            if !trace.receipts.isEmpty { temporalReceipts[property] = trace.receipts }
-            temporalResults[property] = .init(status: .violated, reason: .violatingSafetyPrefix,
-                safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
-                    isOutsideRetainedGraph: true))
-        }
         var rows = ClaimRows<Machine>(topology: topology, snapshots: snapshots, actions: actions,
             redirects: redirects, fairness: fairnessFailure == nil ? fairness : [],
             firstFairVisit: fairnessFailure == nil ? firstFairVisit : nil, visits: visits)
@@ -1327,8 +1320,18 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
         for property in capture.facts.claims {
             guard pending != nil, let condition = properties[property] else { throw ExplorationError.configurationMismatch }
+            let witness = capture.facts.temporalProbeWitnesses[property]
+            var prior: (report: ClaimRows<Machine>.Report, prefix: Trace)?
+            if let witness {
+                let route = try capture.facts.trace(to: .arrival(witness.snapshot, witness.arrival, []))
+                if !route.receipts.isEmpty { temporalReceipts[property] = route.receipts }
+                let report = ClaimRows<Machine>.Report(status: .violated, reason: .violatingSafetyPrefix,
+                    safetyPrefix: .init(states: route.steps.map(\.state), actions: route.steps.dropFirst().map(\.action),
+                        isOutsideRetainedGraph: true))
+                prior = (report, route.prefix)
+            }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
-            let answer = try rows.evaluateClaim(condition, using: &pending!, prior: temporalResults[property],
+            let answer = try rows.evaluateClaim(condition, using: &pending!, prior: prior?.report,
                 receipt: capture.facts.finiteReceipt(for: property),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
@@ -1347,16 +1350,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             if status != .violated { trace = .init(path: [], loop: [], edges: []) }
             let reply: Checker.StepInput
             if let boundary = analysis.safetyPrefix, boundary.isOutsideRetainedGraph {
-                guard let witness = capture.facts.temporalProbeWitnesses[property],
+                guard let prior, let witness,
                       witness.snapshot == boundary.states.last,
-                      witness.arrival.action == boundary.actions.last.flatMap({ $0 }) else {
+                      witness.arrival.action == boundary.actions.last.flatMap({ $0 }),
+                      let receipt = capture.facts.boundaryVisit(for: property) else {
                     throw ExplorationError.configurationMismatch
                 }
-                trace = try witness.arrival.source.map { try capture.facts.prefix(endingAt: $0) }
-                    ?? Trace(path: [], loop: [], edges: [])
-                guard let receipt = capture.facts.boundaryVisit(for: property) else {
-                    throw ExplorationError.configurationMismatch
-                }
+                trace = prior.prefix
                 reply = .checkedPrefix(trace: trace, boundary: receipt)
             } else if status == .violated && trace.loop.isEmpty {
                 reply = .checkedPrefix(trace: trace, boundary: 0)
