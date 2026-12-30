@@ -129,39 +129,6 @@ package struct SharedDiscovery: ~Copyable {
         }
     }
 
-    package init?(writing directory: URL, capacity: Int) {
-        self.init(directory, requested: capacity)
-    }
-
-    package init?(reading directory: URL) {
-        self.init(directory, requested: nil)
-    }
-
-    private init?(_ directory: URL, requested: Int?) {
-        guard let limit = Self.length(requested ?? Self.maximum) else { return nil }
-        let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard folder >= 0 else { return nil }
-        defer { close(folder) }
-        var info = stat()
-        guard fstat(folder, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o077 == 0 else { return nil }
-        let writing = requested != nil
-        guard let records = Region.open(folder, name: Self.name, writing: writing, limit: limit, minimum: Self.header) else { return nil }
-        if let requested {
-            records.bytes.storeBytes(of: Self.magic, as: UInt64.self)
-            records.bytes.storeBytes(of: requested, toByteOffset: 8, as: Int.self)
-            records.bytes.storeBytes(of: Self.commit(0), toByteOffset: 16, as: UInt64.self)
-        }
-        let n = records.bytes.load(fromByteOffset: 8, as: Int.self)
-        let count = records.bytes.load(fromByteOffset: 16, as: UInt64.self)
-        let admitted = Int(UInt32(truncatingIfNeeded: count))
-        guard records.bytes.load(as: UInt64.self) == Self.magic, let bound = Self.length(n), records.size <= bound,
-              count == Self.commit(admitted), admitted <= n, Self.header + admitted * Self.rowBytes <= records.size else { return nil }
-        rows = consume records
-        receipts = Region.open(folder, name: Self.inputs, writing: writing, limit: Self.allowance, minimum: 0)
-        capacity = n
-        published = admitted
-    }
-
     private static func commit(_ value: Int) -> UInt64 {
         let word = UInt64(value)
         return (~word << 32) | word
@@ -305,5 +272,41 @@ package struct SharedDiscovery: ~Copyable {
                 }
             }
         }
+    }
+}
+
+// Delegate only after validation so failure paths never destroy partially initialized
+// noncopyable storage. Swift 6.2 miscompiles that cleanup in the assigning initializer.
+extension SharedDiscovery {
+    package init?(writing directory: URL, capacity: Int) {
+        self.init(directory, requested: capacity)
+    }
+
+    package init?(reading directory: URL) {
+        self.init(directory, requested: nil)
+    }
+
+    private init?(_ directory: URL, requested: Int?) {
+        guard let limit = Self.length(requested ?? Self.maximum) else { return nil }
+        let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard folder >= 0 else { return nil }
+        defer { close(folder) }
+        var info = stat()
+        guard fstat(folder, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o077 == 0 else { return nil }
+        let writing = requested != nil
+        guard let records = Region.open(folder, name: Self.name, writing: writing, limit: limit, minimum: Self.header) else { return nil }
+        if let requested {
+            records.bytes.storeBytes(of: Self.magic, as: UInt64.self)
+            records.bytes.storeBytes(of: requested, toByteOffset: 8, as: Int.self)
+            records.bytes.storeBytes(of: Self.commit(0), toByteOffset: 16, as: UInt64.self)
+        }
+        let n = records.bytes.load(fromByteOffset: 8, as: Int.self)
+        let count = records.bytes.load(fromByteOffset: 16, as: UInt64.self)
+        let admitted = Int(UInt32(truncatingIfNeeded: count))
+        guard records.bytes.load(as: UInt64.self) == Self.magic, let bound = Self.length(n), records.size <= bound,
+              count == Self.commit(admitted), admitted <= n, Self.header + admitted * Self.rowBytes <= records.size else { return nil }
+        self.init(capacity: n, rows: consume records,
+                  receipts: Region.open(folder, name: Self.inputs, writing: writing, limit: Self.allowance, minimum: 0),
+                  published: admitted)
     }
 }
