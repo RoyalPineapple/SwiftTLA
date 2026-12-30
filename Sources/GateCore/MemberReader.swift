@@ -263,13 +263,19 @@ struct Held {
         return try .apply(.dictSetting, [.field(field, fieldType, at: span), .local(copies.key, copies.type, at: span), value], at: span)
     }
 
-    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false, _ scope: inout Scope) -> Expr {
+    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false,
+                 initial: [Expr?]? = nil, _ scope: inout Scope) -> Expr {
         let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
-        return value.moved(move(parameter: { id, span in
+        var translation = move(parameter: { id, span in
             guard next else { return .parameter(id, parameters[id.index].type, at: span) }
             // swiftlint:disable:next force_try
             return try! .recordField(state(at: span, next: true), member.positions[id.index]!, at: span)
-        }, local: { locals[$0]! }))
+        }, local: { locals[$0]! })
+        if let initial {
+            // Ordered starts have already bound each field this expression reads.
+            translation.field = { id, _ in initial[id.index]! }
+        }
+        return value.moved(translation)
     }
 
     /// Deliveries and process turns use the same address. An absent copy has no enabled turn.

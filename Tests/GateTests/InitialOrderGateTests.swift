@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -48,6 +49,50 @@ struct InitialOrderGateTests {
         let choice = try #require(tla.range(of: "items \\in SwiftArrays"))
         let check = try #require(tla.range(of: "IF 0 <= lastIndex THEN 0..lastIndex ELSE Assert(FALSE"))
         #expect(choice.upperBound < check.lowerBound)
+    }
+
+    @Test func ownedChoicesUseEarlierChildBindings() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Selection {
+                private(set) var chosen: Int
+                private(set) var bound: Int
+                private(set) var seed: Int
+                init() {
+                    seed = #anyOf([1, 2])
+                    bound = seed + 1
+                    chosen = #anyOf(0..<bound)
+                }
+                @Action mutating func clear() { chosen = 0 }
+            }
+            @TLAModel struct Owner {
+                @Owned private(set) var selection = Selection()
+                @Action mutating func clear() { selection.clear() }
+            }
+            """, file: "Starts.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let owner = try #require(result.models.first { $0.name.swift == "Owner" })
+        let field = try #require(owner.fields.first { $0.name.swift == "selection" })
+        guard case .anyOf(let records) = field.start else {
+            Issue.record("The member lost its initial choices")
+            return
+        }
+        #expect(records.readFields.isEmpty)
+        _ = try owner.exported()
+    }
+
+    @Test func anAcyclicReadOfALaterAssignmentIsRefused() {
+        let result = Gate.check(source: """
+            @TLAModel struct Late {
+                private(set) var bound: Int
+                private(set) var chosen: Int
+                init() {
+                    chosen = #anyOf(0..<bound)
+                    bound = 2
+                }
+            }
+            """, file: "Late.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("`bound` its starting value before using it") })
     }
 
     @Test func aCycleHasNoFirstValue() {
