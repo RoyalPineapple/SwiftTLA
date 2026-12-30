@@ -241,6 +241,9 @@ struct FairnessVisitTests {
             return
         }
         #expect(trace.map { $0.state } == [0, 0, 1])
+        // The first raw binding is excluded and the repeated zero uses a single draw.
+        #expect(trace.map(\.slot) == [nil, 2, 2])
+        #expect(trace.map(\.ordinal) == [1, 2, 4])
         #expect(generator.count == 5)
         #expect(producers.withLock { $0 } == [1, 4, 1])
         #expect(labels.withLock { $0 } == [4, 1, 4, 1, 4, 1])

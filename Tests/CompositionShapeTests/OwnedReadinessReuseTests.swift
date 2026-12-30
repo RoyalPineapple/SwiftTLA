@@ -535,6 +535,42 @@ struct OwnedReadinessReuseTests {
         #expect(calls.withLock { $0 } == (stopping ? probed : probed + [binding(1)]))
     }
 
+    @Test("A failing excluded sample reports the exact queued handler without asking its siblings again")
+    func sampledHandler() throws {
+        let calls = Locked<[Int]>([])
+        let owner = queuedOwner { script in
+            let arm = try _oneOf(0...2, choices: script)
+            calls.withLock { $0.append(arm) }
+            guard arm > 0 else { throw Refusal(reason: "arm refused") }
+        }
+        var random = SeededRandom(seed: 55)
+        let result = try MachineSimulator.run(initialMachines: [owner], maximumDepth: 1,
+            checking: .init(properties: [.observed], checkDeadlock: false), using: &random)
+        guard case .counterexample(let witness) = result else {
+            Issue.record("The first delivery violates stillQueued before the action constraint can exclude it")
+            return
+        }
+        #expect(witness.violations == [.invariant(.observed)])
+        let path = try #require(witness.sampledTrace)
+        try #require(path.count == 2)
+        let step = path[1]
+        #expect(step.action == 1 && step.inside == 1 && step.ordinal == 1)
+        let receipt = try #require(witness.turnReceipts[1])
+        let script = RecordedChoice(taken: [1], sizes: [3], values: [.int(1)], inside: 1)
+        #expect(receipt.choice == script)
+        let turn = try #require(try owner._recordedTurn(step.action, from: path[0].state, to: step.state, receipt: receipt))
+        #expect(turn.choice == script)
+        #expect(turn.events.moves.map(\.action) == ["receive"])
+        #expect(turn.events.delivered.map(\.effect) == ["rang"])
+        #expect(turn.events.moves.first?.output == turn.events.delivered.first)
+        #expect(calls.withLock { $0 } == [0, 1])
+        var subject = owner
+        try subject.replay(afterStart: [turn])
+        try subject.validateFinding(.observed, after: 1)
+        #expect(subject.snapshot == step.state)
+        #expect(calls.withLock { $0 } == [0, 1, 1])
+    }
+
     @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
     func queuedHandler(_ mode: FrontCase) throws {
         let calls = Locked<[Int]>([])

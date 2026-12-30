@@ -263,6 +263,8 @@ struct SampledVisitTests {
         }
         #expect(claim == .allowed)
         #expect(trace.map(\.state) == [0, 1, 0, 1, 0])
+        #expect(trace.map(\.slot) == [nil, 1, 1, 1, 1])
+        #expect(trace.map(\.ordinal) == [1, 1, 1, 1, 1])
         #expect(start.levels.withLock { $0 } == [1, 2, 3, 4, 5])
         #expect(lasso.cycle.first == lasso.cycle.last)
         #expect(lasso.cycleActions == [.advance, .advance])
