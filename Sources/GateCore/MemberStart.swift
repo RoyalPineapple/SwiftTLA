@@ -13,7 +13,7 @@ extension Held {
                     values.append(carried(value, &scope))
                 case .anyOf(let input):
                     guard allowChoices else {
-                        throw Refusal(message: "A member that starts with `#anyOf` is not exported to TLA+ yet.", span: span)
+                        throw Refusal(message: "A dynamically inserted copy needs a single starting value.", span: span)
                     }
                     let domain = carried(input, &scope)
                     let id = scope.bind("initial", field.type, at: field.span)

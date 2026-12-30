@@ -144,7 +144,7 @@ extension LinkedCopiesExportTests {
         #expect(fixed.diagnostics.isEmpty)
         #expect(fixed.models.contains { $0.name.swift == "ChosenServer" })
         let ambiguous = checked("#anyOf(1...2)")
-        #expect(ambiguous.diagnostics.map(\.message) == ["A member that starts with `#anyOf` is not exported to TLA+ yet."])
+        #expect(ambiguous.diagnostics.map(\.message) == ["A dynamically inserted copy needs a single starting value."])
         #expect(!ambiguous.models.contains { $0.name.swift == "ChosenServer" })
     }
 }

@@ -802,7 +802,9 @@ struct ModelReader {
                     helpers.append(.init(name: Name(label, tla: "\(name)_\(helper.name.tla ?? helper.name.swift)"), parameters: helper.parameters,
                         value: held.carried(helper.value, parameters: helper.parameters, &scope), span: helper.span))
                 }
-                let start = try held.start(in: &scope, at: at, allowChoices: !declared.copies && queues == nil)
+                // Each fixed role owns one start binding. Linked aliases address that
+                // same role. A dynamic insertion still requires a single fresh value.
+                let start = try held.start(in: &scope, at: at, allowChoices: !declared.copies)
                 if declared.copies, case .value(let value) = start {
                     held.copies?.fresh = value
                 } else {
