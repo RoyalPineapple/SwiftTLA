@@ -1,3 +1,4 @@
+import ModelRunSupport
 import SwiftParser
 import SwiftSyntax
 import Testing
@@ -63,3 +64,18 @@ struct StructInitialSelectionTests {
         }
     }
 }
+
+#if os(macOS) || os(Linux)
+extension StructInitialSelectionTests {
+    @Test("An enclosing action can build a selected machine but cannot choose an unbound start")
+    func actionChoicesCannotSupplyInitialValues() async throws {
+        let selected = try _pickInPlace { try PreferredSelectionFields.makeMachine() }
+        #expect(selected == PreferredSelectionFields.initial)
+        expectTrap(.unboundStart, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            try _pickInPlace {
+                atTrap { PreferredSelectionFields() }
+            }
+        })
+    }
+}
+#endif

@@ -179,15 +179,15 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
     }
 }
 
-/// `#anyOf(elements)`: the values a state property starts from, `private(set) var ready = #anyOf(0...1)`. A check
-/// starts from each of them.
+/// A machine binds each finite starting value before calling the initializer.
+/// An unbound Swift initializer cannot borrow a choice from an enclosing action.
 @_documentation(visibility: internal)
-@inlinable
 public func _anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element {
-    guard let script = ChoiceScript.current, let index = try? script.choose(among: elements.count) else {
-        preconditionFailure("#anyOf needs a value to start from, while a check or a machine builds the model.")
+    if elements.isEmpty {
+        preconditionFailure("#anyOf cannot construct a value from an empty domain.")
+    } else {
+        preconditionFailure("#anyOf needs a selected starting value. Use makeMachine or supply the initial state.")
     }
-    return elements[elements.index(elements.startIndex, offsetBy: index)]
 }
 
 /// `#anyOf(Array.all(of: alphabet))`: an initial sequence selected from `Seq(S)`. A supplied initial state can check

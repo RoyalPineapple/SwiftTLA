@@ -29,6 +29,7 @@ package enum SwiftTrap: String {
     case previous = "is the model one move ago"
     case prefix = "prefix length exceeds"
     case range = "range requires"
+    case unboundStart = "#anyof needs a selected starting value"
     case choice = "#choose(from:) found no member"
     case link = "links to a mailbox of another linksystem"
     case inbox = "takes from a mailbox of another linksystem"
