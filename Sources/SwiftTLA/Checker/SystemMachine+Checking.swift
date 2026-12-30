@@ -129,13 +129,13 @@ extension SystemMachine {
         // A live caller supplies a concrete ID. A bounded check still asks
         // whether this binding is in the check's declared roster.
         if snapshot.configuration.pools.sizes.isEmpty, Self._isInput(action), !Self._systemCopyRoles.isEmpty {
-            try visitLive(action, inputOnly: true) { _ in
+            try visitLive(action, inputOnly: true, resuming: .readiness) { _ in
                 enabled = true
                 return false
             }
         } else {
             do {
-                try visitOutcomes(for: action) { event in
+                try visitBindings(row, selected: action, room: { true }, resuming: .readiness) { event in
                     guard case .step(let step) = event, step.visible else { return true }
                     enabled = true
                     return false

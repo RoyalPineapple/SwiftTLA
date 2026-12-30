@@ -341,7 +341,7 @@ extension SystemMachine: ActorMachine {
             return true
         }
         do {
-            try visitBindings(row, selected: nil, room: { true }, inputsOnly: true, collect)
+            try visitBindings(row, selected: nil, room: { true }, resuming: .readiness, inputsOnly: true, collect)
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
         return enabled
     }

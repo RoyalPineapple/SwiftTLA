@@ -835,8 +835,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var demand = source.map { LinkedSource<Spec>.Demand(order: $0.order) }
         var readiness = RowReadiness(models)
-        try visitBindings(.linked(models, shape), selected: nil, room: { true }, inputs: false, qualified: true,
-                          fronts: source, reception: { index, front in
+        // Only a pending expansion consumes the observed turns as physical evidence.
+        try visitBindings(.linked(models, shape), selected: nil, room: { true }, inputs: false,
+                          resuming: source == nil ? .readiness : nil, qualified: true, fronts: source, reception: { index, front in
             demand?.fronts.append((index, front))
             reception(index, front)
         }, inspected: { readiness.inspect($0, $1, $2) }) { event in

@@ -993,6 +993,43 @@ struct OwnedReadinessReuseTests {
         #expect(nested.attempts == [1, 1, 2])
     }
 
+    @Test func liveReadsSkipOutputProjectionUntilTheCheckedTurn() throws {
+        let projected = Locked<[Int]>([])
+        var root = try start()._systemModelForStep()
+        root.pollOutput = { arm in
+            projected.withLock { $0.append(arm) }
+            return TransitionEffectObservation(arm, named: "polled", fields: [.init("arm", arm)])
+        }
+        let child = try Machine._ownedProjection(root, binding: .root)
+        let parts = [SystemMemberState(child)]
+        let owner = SystemMachine<LinkedPolling>(members: parts, configuration: child.snapshot.configuration,
+                                                owner: NetworkOwner(SerialSites(parts)))
+        #expect(try !child._liveState.tree.isIdle)
+        #expect(try owner._liveState.observedIdle == false)
+        #expect(try child._ownedEnabled(1))
+        #expect(try owner.isEnabled(1))
+        #expect(root.attempts == [1, 2, 1, 1, 1])
+        #expect(projected.withLock { $0.isEmpty })
+
+        let pending = PendingSource(owner, observingIdle: true)
+        #expect(try !owner.isIdle(reading: pending.query))
+        #expect(projected.withLock { $0 } == [0, 1])
+        var received: [Int] = []
+        try pending.visit { event in
+            guard case .step(let step) = event else { return true }
+            let receipt = try #require(step.receipt)
+            let nested = try #require(receipt.nested[0])
+            #expect(receipt.choice == binding(received.count))
+            #expect(nested.choice == receipt.choice)
+            #expect(nested.taken.map(\.method) == ["receive"])
+            received += try nested.taken.map { try $0.output.value(as: Int.self) }
+            return true
+        }
+        #expect(received == [0, 1])
+        #expect(projected.withLock { $0 } == received)
+        #expect(root.attempts == [1, 2, 1, 1, 1, 1, 1, 2])
+    }
+
     @Test func liveAndExhaustiveObservationsHaveSeparateLifetimes() throws {
         let machine = try start(failAt: 1)
         let live = try machine._liveState
@@ -1021,6 +1058,7 @@ private struct CountedTree: _LinkedComposable {
     var attempts: [Int] { calls.withLock { $0 } }
     // A later failure aborts idle projection before the getter can return.
     private let witness = Locked<RecordedChoice?>(nil)
+    var pollOutput: (@Sendable (Int) -> TransitionEffectObservation)?
     var firstWitness: RecordedChoice? { witness.withLock { $0 } }
 
     private let reads = Locked<[Bool]>([])
@@ -1058,6 +1096,11 @@ private struct CountedTree: _LinkedComposable {
         calls.withLock { $0.append(turn.number) }
         let accepted = try tree._take(turn, includeStutters: includeStutters, services: services, choices: choices, assertions: assertions)
         if accepted {
+            // Like a generated handler, project its argument only when the
+            // surrounding operation retains the invocation.
+            if let pollOutput, let arm = choices?.recorded(inside: turn.number)?.taken.first {
+                assertions?.consumed(pollOutput(arm), from: "left", handler: "receive", location: nil)
+            }
             witness.withLock { value in
                 if value == nil { value = choices?.recorded(inside: turn.number) }
             }

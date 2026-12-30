@@ -152,6 +152,9 @@ public struct _AuthoredCursor: Sendable {
         self.init(selection?.source ?? .probe(checked: true), refusals: refusals)
     }
 
+    /// A read that discards the turn still observes assertion failures.
+    static let readiness = Self(.probe(checked: true), refusals: nil)
+
     /// Only the run driver receives the committed picker. Observers run outside
     /// the attempted choice and cannot consume the next draw.
     init(picking picker: ChoicePicker?, refusals: RefusalReasons? = nil) {

@@ -94,8 +94,9 @@ extension SystemMachine {
         inspectedSites: [Int: Bool] = [:]
     ) throws -> _OwnedReadiness {
         var enabled: [_OwnedTurn] = []
-        try visitBindings(.value(root), selected: nil, room: { true }, inputs: false, reuse: reuse,
-                       exhaustive: exhaustive, inspectedSites: inspectedSites, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
+        try visitBindings(.value(root), selected: nil, room: { true }, inputs: false,
+                          resuming: reuse == nil ? .readiness : nil, reuse: reuse, exhaustive: exhaustive,
+                          inspectedSites: inspectedSites, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
         return _OwnedReadiness(turns: enabled)
     }
 
@@ -105,7 +106,8 @@ extension SystemMachine {
         query: _AuthoredCursor.Query = .observation
     ) throws -> Bool {
         var found = false
-        try visitBindings(.value(root), selected: action, room: { true }, inside: inside, reuse: reuse,
+        try visitBindings(.value(root), selected: action, room: { true }, inside: inside,
+                          resuming: reuse == nil ? query.probe ?? .readiness : nil, reuse: reuse,
                           query: query, enabled: { _ in found = true }) { _ in true }
         return found
     }
@@ -269,10 +271,7 @@ extension SystemMachine {
                     let taken: [HandlerInvocation]?
                     let took: Bool
                     do {
-                        // A pending getter can supply a real successor. It needs the
-                        // same evidence as a direct expansion, even without a caller log.
-                        let attemptCursor = shared == nil ? cursor ?? query.probe : cursor
-                        let (accepted, failure, handlers) = try _firstFailedAssert(resuming: attemptCursor) { assertions in
+                        let (accepted, failure, handlers) = try _firstFailedAssert(resuming: cursor) { assertions in
                             if let action, turn == nil, Self._hasReply(action) {
                                 guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
                                     throw SystemMachineError.memberMismatch
