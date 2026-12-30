@@ -193,8 +193,7 @@ struct LiveReadinessTests {
         var right = left
         try right.step(.arm(failAt: 1))
         let members = [SystemMemberState(left), SystemMemberState(right)]
-        let machine = SystemSnapshot<TwinSites>(members: members,
-            configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
+        let machine = SystemSnapshot<TwinSites>(configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
         let source = PendingSource(machine)
         let failure = ReadinessWitness.Property.__pcal_assert_0
         #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1, reading: source.query) == [failure])
@@ -377,8 +376,7 @@ struct LiveReadinessTests {
         var member = try ReadinessWitness(configuredWith: .init())
         try member.step(.arm(failAt: 2))
         let members = [SystemMemberState(member), SystemMemberState(member)]
-        let start = SystemSnapshot<TwinSites>(members: members,
-                                               configuration: .init(value: EmptyModelConfiguration()),
+        let start = SystemSnapshot<TwinSites>(configuration: .init(value: EmptyModelConfiguration()),
                                                owner: NetworkOwner(SerialSites(members)))
         typealias Machine = SystemSnapshot<TwinSites>
         var steps: [MachineStep<Machine>] = []

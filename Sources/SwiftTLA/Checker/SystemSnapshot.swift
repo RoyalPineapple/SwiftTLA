@@ -48,10 +48,7 @@ extension Mailbox: WireMailbox {
     func resized(to capacity: Int) -> any WireMailbox { Self(capacity: capacity, pending: pending) }
 }
 
-/// Transport belonging to an owned subtree. The subtree's value lives in
-/// the authoring struct. Keep only the pending calls and id pools
-/// that the struct cannot represent. Linked doors retain their own bound
-/// subjects and therefore need no entry here.
+/// Each owned subtree carries its own installed calls and ID pools.
 struct WireStorage: Sendable {
     struct Role: Hashable, Sendable {
         let index: Int
@@ -59,10 +56,9 @@ struct WireStorage: Sendable {
     }
     let leases: LinkedLeases
     let configuration: SystemConfiguration
-    var child: [Role: WireStorage] = [:]
 }
 
-/// Only application values with installed links carry transport. Value copies
+/// A value with installed links keeps its transport when extracted from an owner. Copies
 /// share this immutable metadata until a send produces the next installation.
 @_documentation(visibility: internal)
 public final class _InstalledTransport: Sendable {
@@ -111,24 +107,8 @@ extension SystemSpecification {
         }
     }
     fileprivate static func installed(_ owner: NetworkOwner, _ storage: WireStorage) throws -> [SystemMemberState] {
-        let models = SystemModels(members: [], configuration: storage.configuration, owner: owner, child: storage.child)
+        let models = SystemModels(members: [], configuration: storage.configuration, owner: owner, supplied: _bindings)
         return try store(models._root(as: Model.self), into: models)
-    }
-
-    fileprivate static func mount(_ parts: [SystemMemberState]) -> [WireStorage.Role: WireStorage] {
-        var result: [WireStorage.Role: WireStorage] = [:]
-        let roles = members
-        for (index, part) in parts.enumerated() where !roles[index].isLinked && roles[index].provider != nil {
-            if let nested = part.base as? any LinkedProvider {
-                result[.init(index: index, copy: nil)] = nested.transport
-            }
-            for copy in part.copies {
-                if let nested = copy.machine as? any LinkedProvider {
-                    result[.init(index: index, copy: copy.number)] = nested.transport
-                }
-            }
-        }
-        return result
     }
 }
 
@@ -139,31 +119,19 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     private(set) var owner: NetworkOwner
     private(set) var transport: WireStorage
 
-    /// The app keeps the installed wire metadata alongside its actual root. The
-    /// checker already owns it separately, so roots in its graph never carry it.
-    fileprivate var applicationValue: Spec.Model {
+    /// Expose the stored value without probing idleness or stepping any receiver.
+    var applicationValue: Spec.Model {
         guard let value = owner.value as? Spec.Model else {
             preconditionFailure("An installed system must retain its declared root")
         }
         return attachingTransport(to: value)
     }
 
-    private func attachingTransport(to root: Spec.Model) -> Spec.Model {
+    func attachingTransport(to root: Spec.Model) -> Spec.Model {
         guard let field = Spec._transport else { return root }
         var value = root
         value[keyPath: field] = _InstalledTransport(transport)
         return value
-    }
-
-    fileprivate static func installedValue(_ root: Spec.Model) throws -> Self {
-        var value = root
-        guard let field = Spec._transport, let installed = value[keyPath: field] else {
-            // A plain Swift initializer supplies a complete value. Install its
-            // endpoints without selecting a different starting value.
-            return try _ownedProjection(value, binding: .root)
-        }
-        value[keyPath: field] = nil
-        return Self(owner: NetworkOwner(value), transport: installed.wires)
     }
 
     /// A declared network can have no wires in a particular state, e.g.
@@ -201,7 +169,6 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     mutating func install(_ parts: [SystemMemberState]) throws {
         guard Spec._hasLinkedMembers else { throw ModelCompositionError.missingBinding(Spec.Model.self, "linked installation") }
         owner = try Spec.updatedOwner(owner, parts, settings, queues: physicalQueues)
-        transport.child = Spec.mount(parts)
     }
 
     init(owner: NetworkOwner, transport: WireStorage) {
@@ -330,16 +297,13 @@ extension SystemSnapshot {
         return Shape(routes: routes, layout: Self.layout(members, routes.wires, identifying: identifying))
     }
 
-    init(members: [SystemMemberState], configuration: SystemConfiguration,
-         owner: NetworkOwner, leases: LinkedLeases = LinkedLeases()) {
-        let storage = WireStorage(leases: leases, configuration: configuration, child: Spec.mount(members))
-        self.init(owner: owner, transport: storage)
+    init(configuration: SystemConfiguration, owner: NetworkOwner, leases: LinkedLeases = LinkedLeases()) {
+        self.init(owner: owner, transport: WireStorage(leases: leases, configuration: configuration))
     }
 
     /// Bind the owner to the installed drivers after a start, restoration or turn.
     init(loading parts: SystemModels) throws {
-        self.init(members: parts.members, configuration: parts.configuration,
-                  owner: try NetworkOwner(Spec.load(parts)), leases: parts.leases)
+        self.init(configuration: parts.configuration, owner: try NetworkOwner(Spec.load(parts)), leases: parts.leases)
     }
 
     /// The model's own Configuration.
@@ -968,7 +932,7 @@ extension SystemMemberModel {
 
     public func isEnabled<S: SystemSpecification>(_ input: S.Action) throws -> Bool
         where _SwiftTLACheckerSubject == SystemSnapshot<S> {
-        try SystemSnapshot<S>.installedValue(self).isEnabled(input)
+        try SystemSnapshot<S>._ownedProjection(self, binding: .root).isEnabled(input)
     }
 
     public func connect<S: SystemSpecification>(
@@ -976,7 +940,7 @@ extension SystemMemberModel {
         isolation: isolated any Actor = #isolation
     ) throws -> MachineSession<SystemSnapshot<S>>
         where _SwiftTLACheckerSubject == SystemSnapshot<S> {
-        try SystemSnapshot<S>.installedValue(self).connect(receive, isolation: isolation)
+        try SystemSnapshot<S>._ownedProjection(self, binding: .root).connect(receive, isolation: isolation)
     }
 
     @discardableResult
@@ -989,7 +953,7 @@ extension SystemMemberModel {
     @discardableResult
     public mutating func send<S: SystemSpecification>(_ input: S.Action, using generator: inout some RandomNumberGenerator) throws -> [S.Output]
         where _SwiftTLACheckerSubject == SystemSnapshot<S> {
-        var subject = try SystemSnapshot<S>.installedValue(self)
+        var subject = try SystemSnapshot<S>._ownedProjection(self, binding: .root)
         defer { self = subject.applicationValue }
         return try subject.send(input, using: &generator)
     }

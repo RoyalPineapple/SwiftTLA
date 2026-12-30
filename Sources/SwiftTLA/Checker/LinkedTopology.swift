@@ -151,6 +151,7 @@ struct LinkedNode: Sendable {
 
 protocol LinkedProvider: ScheduledSystem, SystemMemberMachine {
     associatedtype Declaration: SystemSpecification
+    var applicationValue: SystemModel { get }
     static var requiredLinks: Set<String> { get }
     static var hasTransport: Bool { get }
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine

@@ -396,7 +396,6 @@ public struct SystemModels: Sendable {
     /// The model's own Configuration, which the author's struct holds in its `let` fields.
     let configuration: SystemConfiguration
     let owner: NetworkOwner?
-    let child: [WireStorage.Role: WireStorage]
     private let supplied: [SystemLinkReference]?
     let leases: LinkedLeases
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
@@ -405,9 +404,7 @@ public struct SystemModels: Sendable {
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
-         leases: LinkedLeases = LinkedLeases(), child: [WireStorage.Role: WireStorage] = [:],
-         supplied: [SystemLinkReference]? = nil) {
-        self.child = child
+         leases: LinkedLeases = LinkedLeases(), supplied: [SystemLinkReference]? = nil) {
         self.supplied = supplied
         self.members = members
         self.configuration = configuration
@@ -423,7 +420,6 @@ public struct SystemModels: Sendable {
         self.configuration = configuration
         self.owner = owner
         leases = LinkedLeases()
-        child = [:]
         supplied = nil
         observed = (wires: wires, readiness: readiness)
     }
@@ -451,7 +447,13 @@ public struct SystemModels: Sendable {
     }
 
     private func load<Machine: SystemMemberMachine>(_ machine: Machine, at role: WireStorage.Role) throws -> Machine.SystemModel {
-        guard let readiness = observed?.readiness else { return try machine._systemModelForStep() }
+        guard let readiness = observed?.readiness else {
+            guard let nested = machine as? any LinkedProvider else { return try machine._systemModelForStep() }
+            guard let model = nested.applicationValue as? Machine.SystemModel else {
+                throw ModelCompositionError.typeMismatch("member \(role)", Machine.SystemModel.self, type(of: nested))
+            }
+            return model
+        }
         if let snapshot = machine as? any ScheduledSystem, var root = snapshot.owned {
             let sites = readiness.children[role] ?? [:]
             root._observeOwned(try snapshot.observe(root, inspected: sites, reading: .observation))
@@ -537,24 +539,10 @@ public struct SystemModels: Sendable {
         return try Machine._ownedProjection(model, binding: .init(supplied: names, pools: configuration.pools))
     }
 
-    private func project<Machine: SystemMemberMachine>(
-        _ index: Int, copy: Int?, as _: Machine.Type, _ model: Machine.SystemModel
-    ) throws -> Machine {
-        let role = WireStorage.Role(index: index, copy: copy)
-        guard let storage = child[role] else {
-            return try install(model, as: Machine.self, at: index, bindings: supplied ?? [])
-        }
-        guard let provider = Machine.self as? any LinkedProvider.Type,
-              let restored = try provider.mounting(model, on: storage) as? Machine else {
-            throw ModelCompositionError.missingBinding(Machine.self, "mount member \(index), copy \(String(describing: copy))")
-        }
-        return restored
-    }
-
     /// The box at `index`, whose machine is `Machine`, at the state that `model` holds.
     public func stored<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type, _ model: Machine.SystemModel) throws
         -> SystemMemberState {
-        if members.isEmpty { return SystemMemberState(try project(index, copy: nil, as: Machine.self, model)) }
+        if members.isEmpty { return SystemMemberState(try install(model, as: Machine.self, at: index, bindings: supplied ?? [])) }
         guard members.indices.contains(index) else {
             throw ModelCompositionError.missingMember(index: index, available: members.count)
         }
@@ -613,7 +601,7 @@ extension SystemModels {
                 return SystemMemberCopy(number: id.number, machine: machine, driver: driver)
             case .fresh(let member):
                 machine = members.isEmpty
-                    ? try project(index, copy: id.number, as: type, member)
+                    ? try install(member, as: type, at: index, bindings: supplied ?? [])
                     : try install(member, as: type, at: index, bindings: bindings)
             case .required: throw ModelCompositionError.unresolvedLink(door.role)
             }
@@ -627,7 +615,7 @@ extension SystemModels {
     ) throws -> SystemMemberState {
         if members.isEmpty {
             return SystemMemberState(copies: try models.map { id, model in
-                SystemMemberCopy(number: id.number, machine: try project(index, copy: id.number, as: Machine.self, model))
+                SystemMemberCopy(number: id.number, machine: try install(model, as: Machine.self, at: index, bindings: supplied ?? []))
             })
         }
         guard members.indices.contains(index) else {
@@ -680,6 +668,11 @@ extension SystemSnapshot {
 
     public static func _ownedProjection(_ model: Spec.Model, binding: SystemLinkReference.Start) throws -> Self {
         guard requiredLinks == binding.supplied else { throw ModelCompositionError.unresolvedLink(Spec.name) }
+        if let field = Spec._transport, let installed = model[keyPath: field] {
+            var root = model
+            root[keyPath: field] = nil
+            return Self(owner: NetworkOwner(root), transport: installed.wires)
+        }
         let configuration = SystemConfiguration(value: Spec._refinementConfiguration(of: model), pools: binding.pools)
         if !Spec._hasLinkedMembers {
             guard let value = model as? any _LinkedComposable else {
@@ -750,7 +743,7 @@ extension SystemSnapshot: SystemMemberMachine {
     }
 
     public func _systemModel() throws -> Spec.Model {
-        try _systemModel(reading: .observation)
+        try attachingTransport(to: _systemModel(reading: .observation))
     }
 
     func _systemModel(reading query: _AuthoredCursor.Query) throws -> Spec.Model {

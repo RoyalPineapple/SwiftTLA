@@ -54,7 +54,7 @@ extension SystemSnapshot {
         var members = models.members
         for change in step.members { members[change.box] = change.member }
         if let owner = step.owner {
-            return Self(members: members, configuration: snapshot.settings, owner: owner, leases: snapshot.leases)
+            return Self(owner: owner, transport: snapshot.transport)
         }
         return try restoring(snapshot.owner, members: members, from: models.members)
     }
@@ -165,6 +165,6 @@ extension SystemSnapshot {
             return queue.resized(to: wire.capacity)
         }
         let installed = try Spec.updatedOwner(owner, stored, snapshot.settings, queues: queues)
-        return Self(members: stored, configuration: snapshot.settings, owner: installed, leases: leases)
+        return Self(configuration: snapshot.settings, owner: installed, leases: leases)
     }
 }

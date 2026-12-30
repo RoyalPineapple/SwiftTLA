@@ -43,7 +43,7 @@ struct SystemFollowsSchedulingModelTests {
             if let target, models.queues[target].count > 0 {
                 models.queues[target] = empty[target]
                 let owner = try Spec.updatedOwner(system.snapshot.owner, models.members, models.configuration, queues: models.queues)
-                models = SystemSnapshot<Spec>(members: models.members, configuration: models.configuration,
+                models = SystemSnapshot<Spec>(configuration: models.configuration,
                                              owner: owner, leases: models.leases).snapshot.models
             }
             var results: [SystemBoxStep] = []

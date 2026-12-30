@@ -162,11 +162,11 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
+        let owner = SystemSnapshot<LinkedPolling>(configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(parts)))
         if nested {
             let sites = [SystemMemberState(owner)]
-            let enclosing = SystemSnapshot<NestedPolling<LinkedPolling>>(members: sites, configuration: child.settings,
+            let enclosing = SystemSnapshot<NestedPolling<LinkedPolling>>(configuration: child.settings,
                                                                           owner: NetworkOwner(SerialSites(sites)))
             try checkSampledNetwork(enclosing, root: root, seed: seed)
         } else {
@@ -356,7 +356,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.settings,
+        let owner = Owner(configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let state = SystemMemberState(owner)
         let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false, bounds: [:],
@@ -385,7 +385,7 @@ struct OwnedReadinessReuseTests {
         let child = try start(failAt: stopping ? 1 : 2)
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.settings,
+        let owner = Owner(configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         let capture = try #require(source.linkedIdle)
@@ -407,10 +407,10 @@ struct OwnedReadinessReuseTests {
         let root = CountedTree(tree: ReadinessTree(), excluded: false)
         let child = try Machine._ownedProjection(root, binding: .root)
         let worker = [SystemMemberState(child)]
-        let network = SystemSnapshot<LinkedPolling>(members: worker, configuration: child.settings,
+        let network = SystemSnapshot<LinkedPolling>(configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(worker)))
         let sites = [SystemMemberState(network)]
-        let owner = SystemSnapshot<NestedPolling<LinkedPolling>>(members: sites, configuration: child.settings,
+        let owner = SystemSnapshot<NestedPolling<LinkedPolling>>(configuration: child.settings,
                                                  owner: NetworkOwner(SerialSites(sites)))
         let source = PendingSource(owner, observingIdle: true)
         #expect(root.attempts.isEmpty)
@@ -444,7 +444,7 @@ struct OwnedReadinessReuseTests {
         let parts = [SystemMemberState(bell, driver: driver)]
         var model = SerialSites(parts)
         model.receive = receive
-        return SystemSnapshot<Spec>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
+        return SystemSnapshot<Spec>(configuration: .init(value: EmptyModelConfiguration()),
                                     owner: NetworkOwner(model))
     }
 
@@ -671,7 +671,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.settings,
+        let owner = Owner(configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         let capture = try #require(source.linkedIdle)
@@ -715,7 +715,7 @@ struct OwnedReadinessReuseTests {
         let parts = [SystemMemberState(single), SystemMemberState(copies: [
             .init(number: 1, machine: inactive), .init(number: 3, machine: armed)
         ]), SystemMemberState(StartingBell())]
-        let machine = Owner(members: parts, configuration: single.settings,
+        let machine = Owner(configuration: single.settings,
                             owner: NetworkOwner(SerialSites(parts)))
         let pending = PendingSource(machine, observingIdle: true)
         let model: SerialSites
@@ -745,7 +745,7 @@ struct OwnedReadinessReuseTests {
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         func family(_ copies: [SystemMemberCopy]) -> Owner {
             let parts = [SystemMemberState(copies: copies)]
-            return Owner(members: parts, configuration: first.settings,
+            return Owner(configuration: first.settings,
                          owner: NetworkOwner(SerialSites(parts)))
         }
         #expect(try family([]).isIdle)
@@ -782,7 +782,7 @@ struct OwnedReadinessReuseTests {
         let last = try start()
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
-        let owner = Owner(members: parts, configuration: first.settings,
+        let owner = Owner(configuration: first.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let models = owner.models
         let shape = owner.shape(for: models.members)
@@ -820,7 +820,7 @@ struct OwnedReadinessReuseTests {
         let first = try worker(), last = try worker()
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
-        let owner = SystemSnapshot<CopiedPolling>(members: parts, configuration: first.settings,
+        let owner = SystemSnapshot<CopiedPolling>(configuration: first.settings,
                                                 owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         try #require(try owner.satisfiesStateConstraint(reading: source.query))
@@ -845,7 +845,7 @@ struct OwnedReadinessReuseTests {
         let first = try start(), last = try start()
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
-        let owner = Owner(members: parts, configuration: first.settings,
+        let owner = Owner(configuration: first.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner, order: .sampled)
         var actions: [Int] = []
@@ -889,7 +889,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.settings,
+        let owner = Owner(configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         var steps: [MachineStep<Owner>] = []
         for site in [1, 2] {
@@ -1174,7 +1174,7 @@ struct OwnedReadinessReuseTests {
         nested.admission = admissions
         let child = try Machine._ownedProjection(nested, binding: .root)
         let parts = [SystemMemberState(child)]
-        let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
+        let owner = SystemSnapshot<LinkedPolling>(configuration: child.settings,
             owner: NetworkOwner(SerialSites(parts)))
         let linked = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
             checking: .init(properties: [.networkReadiness, .nestedReadiness], checkDeadlock: false))
@@ -1185,7 +1185,7 @@ struct OwnedReadinessReuseTests {
         #expect(nested.attempts == [1, 1, 2])
 
         let sites = [SystemMemberState(owner)]
-        let enclosing = SystemSnapshot<NestedPolling<LinkedPolling>>(members: sites, configuration: child.settings,
+        let enclosing = SystemSnapshot<NestedPolling<LinkedPolling>>(configuration: child.settings,
                                                       owner: NetworkOwner(SerialSites(sites)))
         let carried = try ReachabilityGraph(initialMachines: [enclosing], maximumStates: 2,
             checking: .init(properties: [.networkReadiness, .nestedReadiness], checkDeadlock: false))
@@ -1201,7 +1201,7 @@ struct OwnedReadinessReuseTests {
         typealias Owner = SystemSnapshot<LinkedPolling>
         func holder(_ child: Machine) -> Owner {
             let parts = [SystemMemberState(child)]
-            return Owner(members: parts, configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
+            return Owner(configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
         }
         let child = try start()
         let root = try child._systemModelForStep()
@@ -1239,7 +1239,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
+        let owner = Owner(configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
         let property: Claim = enabledOnly ? .enabledOnly : .nestedReadiness
         let claims = try owner._temporalBindings(checking: [property])
         let leaf = try #require(claims[property]?.condition.predicates.first)
@@ -1275,7 +1275,7 @@ struct OwnedReadinessReuseTests {
         let bell = StartingBell()
         let driver = Driver(receiver: bell, inbox: .init(capacity: 1), outbox: .init(capacity: 0), offers: [], tickets: [])
         let parts = [SystemMemberState(child), SystemMemberState(bell, driver: driver)]
-        let owner = SystemSnapshot<BlockedPolling>(members: parts, configuration: child.settings,
+        let owner = SystemSnapshot<BlockedPolling>(configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(parts)))
         return (owner, root)
     }
@@ -1292,7 +1292,7 @@ struct OwnedReadinessReuseTests {
     func delayedBlockedNetwork(includeMember: Bool) throws {
         let (inner, root) = try blockedNetwork()
         let parts = [SystemMemberState(inner)]
-        let owner = SystemSnapshot<NestedPolling<BlockedPolling>>(members: parts, configuration: inner.settings,
+        let owner = SystemSnapshot<NestedPolling<BlockedPolling>>(configuration: inner.settings,
                                                                  owner: NetworkOwner(SerialSites(parts)))
         try checkBlockedClaims(owner, root, includeMember: includeMember)
     }
@@ -1374,7 +1374,7 @@ struct OwnedReadinessReuseTests {
         }
         let child = try Machine._ownedProjection(root, binding: .root)
         let parts = [SystemMemberState(child)]
-        let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
+        let owner = SystemSnapshot<LinkedPolling>(configuration: child.settings,
                                                 owner: NetworkOwner(SerialSites(parts)))
         #expect(try !child._liveState.tree.isIdle)
         #expect(try owner._liveState.observedIdle == false)

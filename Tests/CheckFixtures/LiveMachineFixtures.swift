@@ -75,3 +75,16 @@ struct LiveDoorbell {
         }
     }
 }
+
+@TLAModel
+struct DoorbellHall {
+    @Owned private(set) var bell = LiveDoorbell()
+    @Action mutating func mute() throws { try bell.mute() }
+    @Action mutating func press() throws { try bell.press() }
+    @Outputs(of: \Self.bell) private mutating func receive(_ notice: LiveDoorbell.Output) {
+        switch notice {
+        case .clicked: break
+        case .rang: break
+        }
+    }
+}

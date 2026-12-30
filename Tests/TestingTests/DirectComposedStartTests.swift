@@ -78,6 +78,16 @@ struct DirectComposedStartTests {
         #expect(bell.button.presses == 2)
     }
 
+    @Test("An owned value extracted from its holder keeps the same blocked queue")
+    func extractedReceiver() throws {
+        var hall = try DoorbellHall(configuredWith: .init())
+        try hall.send(.mute)
+        try hall.send(.press)
+        #expect(try !hall.isEnabled(.press))
+        try checkWaitingRing(hall.bell)
+        #expect(hall.bell.button.presses == 1)
+    }
+
     private func checkWaitingRing(_ state: LiveDoorbell) throws {
         var copy = state
         #expect(copy.button.presses == 1)
