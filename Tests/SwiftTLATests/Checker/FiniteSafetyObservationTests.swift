@@ -4,12 +4,17 @@ import Testing
 private struct SafetyOccurrence: StateMachine {
     typealias Snapshot = Int
     enum Action: Hashable, Sendable { case stay }
-    enum Property: String, CaseIterable, Sendable { case finite }
+    enum Property: String, CaseIterable, Sendable { case finite, rawGoal }
     let snapshot: Int
     let claim: TemporalCondition<@Sendable (Int, Int) throws -> Bool>
 
     enum Tail { case excluded, admitted, overBudget, fault }
     var tail: Tail = .excluded
+
+    enum Arrival: CaseIterable, Sendable { case back, redirect, outside, budget }
+    enum Observation: Equatable, Sendable { case offer(Int), pair(Int, Int), fault }
+    var arrival: Arrival?
+    var observations: Locked<[Observation]>?
 
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
@@ -17,7 +22,7 @@ private struct SafetyOccurrence: StateMachine {
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { false }
     static var invariantProperties: [Property] { [] }
-    static var reachabilityProperties: [Property] { [] }
+    static var reachabilityProperties: [Property] { [.rawGoal] }
     static var refinementProperties: [Property] { [] }
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
@@ -30,7 +35,9 @@ private struct SafetyOccurrence: StateMachine {
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+        checking.contains(.rawGoal) && snapshot == 2 ? [.rawGoal] : []
+    }
     func actionCandidates() throws -> [Action] { [.stay] }
     func successors() throws -> [(action: Action, machine: Self)] { throw ProbeFault.replayed }
     func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -38,6 +45,18 @@ private struct SafetyOccurrence: StateMachine {
         guard try visit(.attempt(.stay)) else { return }
         func send(_ next: Self) throws -> Bool {
             try visit(.step(.init(action: .stay, successor: next)))
+        }
+        if let arrival {
+            // The second move has a real predecessor. A redirect maps 2 to 1,
+            // so substituting the representative makes the failing pair pass.
+            let target = snapshot == 0 ? 1 : (arrival == .back ? 0 : 2)
+            observations?.withLock { $0.append(.offer(target)) }
+            let more = try send(.init(snapshot: target, claim: claim, tail: tail, arrival: arrival, observations: observations))
+            if snapshot == 1 && more {
+                observations?.withLock { $0.append(.fault) }
+                throw MachineActionEvaluationFailure(action: Action.stay, reason: .divisionByZero)
+            }
+            return
         }
         if tail == .overBudget || tail == .fault {
             if snapshot == 0 {
@@ -265,18 +284,111 @@ struct FiniteSafetyObservationTests {
         #expect(violation.trace.compactMap { $0.action } == [.stay])
     }
 
-    @Test("A concrete excluded target keeps its finite receipt without ending the graph check")
+    @Test("A concrete excluded target keeps its finite receipt on a nonstopping traversal")
     func excludedDoesNotStop() throws {
-        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, after in after != 2 })
-        let result = try Graph.check(initialMachines: [root], maximumStates: 2,
-                                     checking: .init(properties: [.finite], checkDeadlock: false))
-        guard case .exhausted(let graph) = result else {
-            Issue.record("A rejected edge replaced graph completion")
-            return
-        }
+        let graph = try retained(.always { _, after in after != 2 })
+        #expect(graph.transitions[1]?.map(\.target) == [0, 1])
         let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
         #expect(prefix.isOutsideRetainedGraph)
         #expect(prefix.states == [0, 2])
+    }
+
+    @Test("AdmissionVerdict preserves the physical arrival and stops only on a decisive finite claim",
+          arguments: [false, true], [false, true])
+    func admissionVerdict(stop: Bool, fairOnly: Bool) throws {
+        for arrival in SafetyOccurrence.Arrival.allCases {
+            try checkArrival(arrival, stop: stop, fairOnly: fairOnly)
+        }
+    }
+
+    private func checkArrival(_ arrival: SafetyOccurrence.Arrival, stop: Bool, fairOnly: Bool) throws {
+        let observations = Locked<[SafetyOccurrence.Observation]>([])
+        let direct = Claim.always { before, after in
+            if before != after { observations.withLock { $0.append(.pair(before, after)) } }
+            return before != 1 || after == 1
+        }
+        let claim = fairOnly ? Claim.conditional({ _, _ in true }, then: direct, else: .all([])) : direct
+        let root = SafetyOccurrence(snapshot: 0, claim: claim, tail: arrival == .outside ? .excluded : .admitted,
+                                    arrival: arrival, observations: observations)
+        let checks = ModelChecks<SafetyOccurrence.Property>(properties: [.finite, .rawGoal],
+                                                             checkDeadlock: false).retainingInvocationScope
+        let target = arrival == .back ? 0 : 2
+        let path = [0, 1, target]
+        let decisive = stop && !fairOnly
+        let hasGoal = arrival == .outside || arrival == .budget
+        var goals: [Int] = []
+        var edges: [Int] = []
+        let search: Graph.Search = { checking, safety, reachability, fairness, retain, observe in
+            #expect(safety == stop)
+            func record(_ item: MachineValidationObservation<SafetyOccurrence>) throws {
+                switch item.event {
+                case .edge(_, _, let to): edges.append(to)
+                case .reachability(.rawGoal, let state, let from, let action):
+                    #expect(from == 1 && action == .stay)
+                    goals.append(state)
+                default: break
+                }
+                try observe(item)
+            }
+            if arrival == .redirect {
+                return try CheckerRun.validate(initialMachines: [root], maximumStates: 2, checking: checking,
+                    stopOnViolation: safety, stopOnReachability: reachability, fairness: fairness,
+                    retaining: retain, identity: { machine, _ in min(machine.snapshot, 1) }, observe: record)
+            }
+            return try Graph.search([root], maximumStates: 2)(checking, safety, reachability, fairness, retain, record)
+        }
+        do {
+            if stop {
+                guard case .counterexample(let violation) = try Graph.check(initialMachines: [root], maximumStates: 2,
+                    checking: checks, behavior: .specification, fairness: [], search: search) else {
+                    Issue.record("Expected a decisive violation, limit or fault at \(arrival)")
+                    return
+                }
+                #expect(decisive)
+                #expect(violation.violations == [.invariant(.finite)])
+                #expect(violation.trace.map(\.state) == path)
+                #expect(violation.trace.map(\.action) == [nil, .stay, .stay])
+                #expect(violation.reached[.rawGoal]?.map(\.state) == (hasGoal ? path : nil))
+            } else {
+                _ = try Graph(initialMachines: [root], maximumStates: 2, checking: checks,
+                              behavior: .specification, fairness: [], search: search)
+                Issue.record("Expected a limit or fault at \(arrival)")
+            }
+        } catch let limit as ObservedNativeStateLimit {
+            try #require(arrival == .budget && !decisive)
+            #expect(limit.maximumStates == 2 && limit.traversal.retainedTransitions == 1)
+            let partial = try #require(limit.partialFindings as? Graph.PartialFindings)
+            #expect(partial.goals[.rawGoal]?.map(\.state) == path)
+            #expect(partial.temporalSafety[.finite]?.map(\.state) == (fairOnly ? nil : path))
+            if !fairOnly {
+                #expect(partial.temporalSafety[.finite]?.map(\.action) == [nil, .stay, .stay])
+            }
+        } catch NativeMachineEvaluationError.divisionByZero {
+            #expect(!decisive && arrival != .budget)
+        }
+        #expect(goals == (hasGoal ? [2] : []))
+        var expected: [SafetyOccurrence.Observation] = fairOnly
+            ? [.offer(1), .offer(target)]
+            : [.offer(1), .pair(0, 1), .offer(target), .pair(1, target)]
+        if !decisive && arrival != .budget { expected.append(.fault) }
+        #expect(observations.withLock { $0 } == expected, "Arrival: \(arrival)")
+        let retainsSecond = !decisive && (arrival == .back || arrival == .redirect)
+        #expect(edges == (retainsSecond ? [1, arrival == .back ? 0 : 1] : [1]))
+    }
+
+    @Test("A later state limit keeps the earlier failing move back to the root")
+    func retainedFailureBeforeLimit() throws {
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { $0 != 1 || $1 != 0 }, tail: .overBudget)
+        let checks = ModelChecks<SafetyOccurrence.Property>(properties: [.finite], checkDeadlock: false)
+        do {
+            _ = try Graph(initialMachines: [root], maximumStates: 2, checking: checks.retainingInvocationScope)
+            Issue.record("Expected the third identity to exceed the budget")
+        } catch let limit as ObservedNativeStateLimit {
+            let partial = try #require(limit.partialFindings as? Graph.PartialFindings)
+            let failure = try #require(partial.temporalSafety[.finite])
+            #expect(failure.map(\.state) == [0, 1, 0])
+            #expect(failure.map(\.action) == [nil, .stay, .stay])
+        }
     }
 
     @Test("A finite leaf cannot replace an earlier fair violation of the same claim")
