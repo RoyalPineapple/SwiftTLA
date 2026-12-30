@@ -81,10 +81,24 @@ struct NestedComposableMacroConformanceTests {
 
     @Test("@TLAModel rejects reference-typed state")
     func modelWithReferenceStateDoesNotTypeCheck() throws {
-        let build = try buildExternalConsumer("InvalidModelStoredState")
-
-        #expect(build.status != 0)
-        #expect(build.output.contains("`MutableReferenceState` is not declared inside this model"))
+        // A missing binding also fails in swiftc. Require the gate's actual reason at the stored field.
+        func check(_ declaration: String) throws -> (status: Int32, output: String) {
+            try runGateOnly(files: [("Holder.swift", """
+            import SwiftTLA
+            import SwiftTLAMacros
+            @TLAModel
+            struct Holder {
+                \\(declaration)
+                private(set) var value: Payload = Payload(count: 0)
+                @Action mutating func step() { value = Payload(count: value.count + 1) }
+            }
+            """)])
+        }
+        let allowed = try check("struct Payload { var count: Int }")
+        try #require(allowed.status == 0, "\\(allowed.output)")
+        let rejected = try check("final class Payload { var count: Int; init(count: Int) { self.count = count } }")
+        #expect(rejected.status != 0)
+        #expect(rejected.output.contains("`value` stores a reference type"), "\\(rejected.output)")
     }
 
     @Test("@TLAName on a model rejects a dynamic module name")

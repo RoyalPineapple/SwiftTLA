@@ -55,10 +55,6 @@ let package = Package(
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
-      name: "InvalidModelStoredState",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
       name: "InvalidObservedModelState",
       dependencies: generatedMachineDependencies
     ),
