@@ -63,6 +63,21 @@ struct OwnedReadinessReuseTests {
         #expect(first == binding(0))
         #expect(root.attempts == [1])
 
+        // No room now. The earlier raw success must neither cross this
+        // boundary nor be lost when room becomes available below.
+        var rejected: [Int] = []
+        try machine.visitBindings(.value(root), selected: 1, room: { false }, inside: 1,
+                                  inputs: false, reuse: reuse) { event in
+            guard case .capacityRejected(let action) = event else {
+                Issue.record("A full wire must reject the poll before attempting a choice")
+                return false
+            }
+            rejected.append(action)
+            return true
+        }
+        #expect(rejected == [1])
+        #expect(root.attempts == [1])
+
         var actions: [Int] = []
         var receipts: [RecordedChoice] = []
         try machine.visitBindings(.value(root), selected: nil, room: { true }, reuse: reuse, consuming: true) { event in

@@ -11,6 +11,48 @@ struct EntryBalanceTests {
         .noMatchingSuccessor(reason: amount == 3 ? "amount refused" : "amount is not one of its @In values")
     }
 
+    @Test("An enabled internal debit cannot bypass the external domain on the same row", arguments: [4, 5])
+    func rawDebitBeforeAdmission(_ amount: Int) throws {
+        let machine = try EntryBalance.makeMachine()
+        let input = EntryBalance.Action.debit(amount: amount)
+        // Supply a member row explicitly. This leaf has no claims that would
+        // otherwise ask the checker to retain its early enabledness reads.
+        let row = LeafSource(machine: machine, order: .member)
+        let refusals = RefusalReasons()
+        let query = _AuthoredCursor.Query(binding: .owned(row), refusals: refusals)
+        var offers: [Int] = []
+        func raw() throws -> Bool {
+            try _AuthoredCursor.enabled(on: machine, for: input, query: query) { cursor, accept in
+                try _forEachAuthoredSuccessor(of: machine, resuming: cursor, { next, choices, assertions in
+                    _ = try next.step(.debit(amount: amount), _swiftTLAChoices: choices, _swiftTLAAssertions: assertions)
+                }, { next, choices in
+                    offers.append(next.balance)
+                    try accept(next, nil, choices)
+                })
+            }
+        }
+        try #require(try raw())
+        let enabled = try machine._bindingEnabled(input, query: query)
+        #expect(enabled == (amount == 4))
+        if amount == 5 { #expect(refusals.reason == "amount is not one of its @In values") }
+
+        var attempts: [EntryBalance.Action] = []
+        var admitted: [Int] = []
+        try machine.visitOutcomes(for: input, resuming: .init(collecting: row)) { event in
+            switch event {
+            case .attempt(let action): attempts.append(action)
+            case .step(let step): admitted.append(step.successor.balance)
+            case .capacityRejected: Issue.record("A debit needs no wire capacity")
+            }
+            return true
+        }
+        #expect(attempts == [input])
+        #expect(admitted == (amount == 4 ? [1] : []))
+        #expect(try raw())
+        #expect(offers == [internalCall[amount]])
+        #expect(machine.balance == 5)
+    }
+
     @Test(arguments: 0...5)
     func quietInputFinishesInOneRun(_ amount: Int) throws {
         var machine = try EntryBalance.makeMachine()
