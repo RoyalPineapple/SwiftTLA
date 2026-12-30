@@ -986,6 +986,13 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
+        try expandExtensions(attachedTo: original, providingExtensionsOf: type, conformingTo: protocols, prepared: nil)
+    }
+
+    static func expandExtensions(
+        attachedTo original: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
+        conformingTo protocols: [TypeSyntax], prepared: Gate.DeclarationResult?
+    ) throws -> [ExtensionDeclSyntax] {
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
@@ -995,7 +1002,7 @@ extension ModelExpansion {
         let executable = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "Model" }
         var extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
             conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked, executable: executable,
-            assumptionModel: assumptionModel)
+            assumptionModel: assumptionModel, prepared: prepared)
         // Swift asks the macro for each explicitly named conformance, including
         // this inherited one. Templates already supply it without a machine.
         let emitted = extensions.flatMap { item in
@@ -1022,14 +1029,15 @@ extension ModelExpansion {
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
         conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
-        executable: Bool = false, assumptionModel: Bool = false, prepared: Gate.DeclarationResult? = nil
+        executable: Bool = false, assumptionModel: Bool = false, prepared: Gate.DeclarationResult? = nil,
+        targetBinding: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
         // The member callback owns validation and generates the witnesses. Extending
         // a holder requires its header, never another operation or layout read.
         let checked: Gate.DeclarationResult?
         let header: Gate.ModelHeader?
-        if let bound = prepared ?? MacroExpansionHost.engineCheck {
+        if let bound = prepared {
             checked = bound
             header = bound.header
         } else if Gate.hasMembers(model) {
@@ -1082,7 +1090,7 @@ extension ModelExpansion {
         guard let checked, checked.diagnostics.isEmpty else { return [] }
         // Keep the Hashable conformance with its checked witnesses. If the
         // attached macro claims it first, Swift may also try to synthesize ==.
-        if checked.needsTargetNames, prepared == nil, Gate.Record.namesMachine(model) { return [] }
+        if checked.needsTargetNames, !targetBinding, Gate.Record.namesMachine(model) { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
         guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
         var extensions: [ExtensionDeclSyntax] = []
