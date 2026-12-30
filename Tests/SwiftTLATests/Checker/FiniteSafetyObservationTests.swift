@@ -330,12 +330,24 @@ struct FiniteSafetyObservationTests {
                 }
                 try observe(item)
             }
+            let result: CheckerRun.Validation<SafetyOccurrence>
             if arrival == .redirect {
-                return try CheckerRun.validate(initialMachines: [root], maximumStates: 2, checking: checking,
+                result = try CheckerRun.validate(initialMachines: [root], maximumStates: 2, checking: checking,
                     stopOnViolation: safety, stopOnReachability: reachability, fairness: fairness,
                     retaining: retain, identity: { machine, _ in min(machine.snapshot, 1) }, observe: record)
+            } else {
+                result = try Graph.search([root], maximumStates: 2)(checking, safety, reachability, fairness, retain, record)
             }
-            return try Graph.search([root], maximumStates: 2)(checking, safety, reachability, fairness, retain, record)
+            if case .evaluationFailure = result.summary.completion {
+                #expect(result.graph == nil)
+                let partial = try #require(result.summary.partialFindings as? Graph.PartialFindings)
+                #expect(partial.goals[.rawGoal]?.map(\.state) == (hasGoal ? path : nil))
+                #expect(partial.temporalSafety[.finite]?.map(\.state) == (fairOnly ? nil : path))
+                if !fairOnly {
+                    #expect(partial.temporalSafety[.finite]?.map(\.action) == [nil, .stay, .stay])
+                }
+            }
+            return result
         }
         do {
             if stop {
