@@ -50,6 +50,12 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         return _AuthoredCursor(collecting: owner)
     }
 
+    /// Only discarded arrivals need this drain. Resume the same choice sequence
+    /// demanded by the constraint. No successor from this row will be admitted.
+    func inspectArrival() throws {
+        if Machine._checksArrivalEvaluation { try visit { _ in true } }
+    }
+
     func visit(for action: Machine.Action? = nil, _ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
         try machine.visitOutcomes(for: action, resuming: cursor, visitor)
     }

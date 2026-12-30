@@ -1112,9 +1112,10 @@ extension CheckerRun {
                 : inspectedExclusions.insert(identity).inserted
         }
 
-        func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
+        func checkInvariants(_ pending: PendingSource<Machine>, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
                              identity: Identity?, excluded: Bool, expandingSource: Bool,
                              reading query: _AuthoredCursor.Query) throws -> [Bool] {
+            let machine = pending.machine
             let started = invariantTime.start()
             // The configured formal check tests the action-evaluation invariant before a user invariant.
             // The producer suspended on a self-edge owns the remaining bindings.
@@ -1123,7 +1124,7 @@ extension CheckerRun {
                 let inspected = if let identity { !firstExclusionInspection(identity) } else { false }
                 if AdmissionPolicy.needsExcludedEvaluation(alreadyInspected: inspected) {
                     breadcrumbs?.site("the actions of an excluded arrival")
-                    try machine._checkArrivalEvaluation()
+                    try pending.inspectArrival()
                 }
             }
             guard !invariantOrder.isEmpty else {
@@ -1136,7 +1137,7 @@ extension CheckerRun {
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level, reading: query)
             if AdmissionPolicy.needsFailingArrivalEvaluation(excluded: excluded, failed: !failures.isEmpty,
                                                               stopOnViolation: stopOnViolation) {
-                try machine._checkArrivalEvaluation()
+                try pending.inspectArrival()
             }
             invariantTime.finish(started)
             for property in failures {
@@ -1303,7 +1304,7 @@ extension CheckerRun {
                 // incoming transition is still a new occurrence.
                 let repeated = !initial && !redirected && lookup?.id != nil
                 var broken = repeated ? Array(repeating: false, count: invariantOrder.count)
-                    : try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
+                    : try checkInvariants(pending, atLevel: level, predecessor: predecessor, action: action,
                                           identity: value, excluded: boundary != nil,
                                           expandingSource: boundary != nil && parent?.snapshot == snapshot, reading: query)
                 if capture != nil { capturedInvariants = broken }

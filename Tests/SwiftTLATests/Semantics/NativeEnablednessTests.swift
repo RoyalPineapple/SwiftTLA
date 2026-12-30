@@ -401,6 +401,25 @@ extension NativeEnablednessTests {
 }
 
 extension NativeEnablednessTests {
+    @Test("The validity check drains the same leaf row regardless of which observation comes first",
+          arguments: [false, true])
+    func arrivalValidity(probeFirst: Bool) throws {
+        let machine = try EnabledChoiceLeaf.makeMachine()
+        let pending = PendingSource(machine)
+        if probeFirst {
+            #expect(try machine.violatedInvariants(checking: [.ready], atLevel: 1, reading: pending.query).isEmpty)
+        }
+        try pending.inspectArrival()
+        let available = try _AuthoredCursor.enabled(on: machine, for: .choose, query: pending.query) { _, _ in
+            Issue.record("The exhausted arrival must supply the answer")
+        }
+        #expect(available)
+        let valid = try _AuthoredCursor.holds(at: nil, on: machine, for: .choose, query: pending.query) { _, _, _ in
+            Issue.record("Inspecting the arrival left an unvisited choice")
+        }
+        #expect(valid)
+    }
+
     @Test("An enabled action can have every destination excluded from the retained row")
     func excludedLeafActions() throws {
         let request = CheckRequest<EnabledChoiceLeaf>("excluded", checking: [.ready, .available], deadlock: nil)

@@ -45,7 +45,6 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             }
             switch question {
             case .enabled where previous.enabled: return .answer(true)
-            case .failed where previous.consumed && order != .member: throw ExplorationError.configurationMismatch
             case .failed where previous.failures.contains(where: question.matches): return .answer(true)
             default: break
             }
@@ -345,17 +344,13 @@ public struct _AuthoredCursor: Sendable {
                 }
                 try visit(next, reply, script)
             }
-            // The enclosing network can ask about idle before checking its
-            // members. Preserve rejected arms too, without retaining their states.
+            // A member or excluded arrival can be inspected before its
+            // invariants. Preserve the first failed site of each rejected arm.
             func remaining(_ script: ChoiceScript) throws {
-                if source.order == .member {
-                    let inspecting = Self(inspecting: script) { first in
-                        source.bindings.withLock { $0[action]?.failures.append(first) }
-                    }
-                    try produce(inspecting, deliver)
-                } else {
-                    try produce(Self(script: script), deliver)
+                let inspecting = Self(inspecting: script) { first in
+                    source.bindings.withLock { $0[action]?.failures.append(first) }
                 }
+                try produce(inspecting, deliver)
             }
             let script = ChoiceScript(reading: .owned(source), multipleMatches: source.multipleMatches)
             guard let prior else { return try remaining(script) }

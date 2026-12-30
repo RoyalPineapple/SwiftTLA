@@ -101,10 +101,9 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
                        _ visit: (MachineOutcome<Self>) throws -> Bool) throws
-    /// A compiler-owned validity check for actions at a probed arrival. This does not
-    /// publish application effects or admit the candidate.
+    /// Whether this declaration requires action validity at a probed arrival.
     @_documentation(visibility: internal)
-    func _checkArrivalEvaluation() throws
+    static var _checksArrivalEvaluation: Bool { get }
     /// The model's declaration name and the identity of its compiled program, as the TLA+ export names them.
     @_documentation(visibility: internal)
     static var _modelDeclarationName: String { get }
@@ -187,7 +186,7 @@ extension StateMachine {
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
 
     @_documentation(visibility: internal)
-    public func _checkArrivalEvaluation() throws {}
+    public static var _checksArrivalEvaluation: Bool { false }
 
     @_documentation(visibility: internal)
 

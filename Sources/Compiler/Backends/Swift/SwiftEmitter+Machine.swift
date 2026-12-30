@@ -81,9 +81,7 @@ extension SwiftEmitter {
             """
         let arrivalEvaluation = if checksArrivalEvaluation {
             """
-            public func _checkArrivalEvaluation() throws {
-                try visitOutcomes(for: nil) { _ in true }
-            }
+            public static var _checksArrivalEvaluation: \(nativeBoolType) { true }
             """
         } else { "" }
         let configurationComparison: String
