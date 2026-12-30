@@ -415,5 +415,19 @@ public func _authoredResult<Result>(_ result: Result) throws -> Result { result 
 public protocol _OutputBinding {
     associatedtype Output
     var _said: [Output] { get set }
+    static func _caseIndex(_ output: Output) -> Int
     static func _observation(_ output: Output) -> TransitionEffectObservation
+}
+
+/// A handler arm bound to one case of its output declaration.
+/// Only the route ledger needs the spelling. Delivery uses declaration indices.
+@_documentation(visibility: internal)
+public struct _OutputCase<Output>: Sendable {
+    let name: String
+    let index: Int
+
+    public init(_ name: String, index: Int) {
+        self.name = name
+        self.index = index
+    }
 }

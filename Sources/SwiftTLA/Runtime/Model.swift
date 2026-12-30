@@ -47,8 +47,8 @@ public extension Model {
 
 extension Model {
     /// The output declaration's case, independent of its associated values.
-    package static func _swiftTLAOutputName(_ output: Output) -> String {
-        _Outputs._observation(output).baseName
+    package static func _swiftTLAOutputCase(_ output: Output) -> Int {
+        _Outputs._caseIndex(output)
     }
 }
 
@@ -71,6 +71,7 @@ public struct _SilentOutputs: _OutputBinding, Sendable {
         get { [] }
         set { _ = newValue }
     }
+    public static func _caseIndex(_ output: Never) -> Int {}
     public static func _observation(_ output: Never) -> TransitionEffectObservation {}
 }
 

@@ -68,7 +68,9 @@ extension EffectsExpansion {
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var modelMethods: [String] = []
         var observations: [String] = []
-        for (methodName, parameters) in operations {
+        var caseIndices: [String] = []
+        for (index, operation) in operations.enumerated() {
+            let (methodName, parameters) = operation
             let labels = parameters.map(\.label)
             let inputs = parameters.enumerated().map { "\($0.element.label.map { "`\($0)`" } ?? "_") _arg\($0.offset): \($0.element.type)" }
             let values = labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "_arg\($0.offset)" }
@@ -79,11 +81,19 @@ extension EffectsExpansion {
                 _said.append(\(constructor))
             }
             """)
+            caseIndices.append("case \(caseBinding(name: methodName, labels: labels, binding: false)): return \(index)")
             observations.append("""
             case \(caseBinding(name: methodName, labels: labels)):
                 return SwiftTLA.TransitionEffectObservation(\(constructor), named: \(String(reflecting: methodName)),
                     fields: [\(fields.joined(separator: ", "))])
             """)
+        }
+        let groups = operations.enumerated().map { index, operation in
+            """
+            \(access)static var _case_\(operation.name): SwiftTLA._OutputCase<\(name)> {
+                .init(\(String(reflecting: operation.name)), index: \(index))
+            }
+            """
         }
         let generated = DeclSyntax(stringLiteral: """
         nonisolated \(access)struct \(name)Requests {
@@ -99,6 +109,12 @@ extension EffectsExpansion {
                 \(access)var _said: [\(name)] = []
                 \(access)init() {}
                 \(modelMethods.joined(separator: "\n"))
+                \(groups.joined(separator: "\n"))
+                \(access)static func _caseIndex(_ output: \(name)) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                    switch output {
+                    \(caseIndices.joined(separator: "\n"))
+                    }
+                }
                 \(access)static func _observation(_ output: \(name)) -> SwiftTLA.TransitionEffectObservation {
                     \(name)Requests._observation(output)
                 }
@@ -133,8 +149,8 @@ extension EffectsExpansion {
 struct OutputsEnum: EffectsExpansion {}
 
 /// The pattern of one case that binds each argument in order: `.name(label: let _arg0, ...)`. An unlabeled argument binds without a label.
-private func caseBinding(name: String, labels: [String?]) -> String {
+private func caseBinding(name: String, labels: [String?], binding: Bool = true) -> String {
     guard !labels.isEmpty else { return ".`\(name)`" }
-    return ".`\(name)`(" + labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "let _arg\($0.offset)" }
+    return ".`\(name)`(" + labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + (binding ? "let _arg\($0.offset)" : "_") }
         .joined(separator: ", ") + ")"
 }

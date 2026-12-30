@@ -74,10 +74,10 @@ extension ExprReader {
         return try selecting(input, values: values, at: access, scope: &scope)
     }
 
-    /// The spelling comes from the same bound output enum as the handler's payload.
-    func outputName(_ call: FunctionCallExprSyntax, scope: inout Scope) throws(Refusal) -> Expr? {
+    /// The handler and the native output binding use the same declaration order.
+    func outputCase(_ call: FunctionCallExprSyntax, scope: inout Scope) throws(Refusal) -> Expr? {
         guard let method = call.calledExpression.as(MemberAccessExprSyntax.self),
-              method.declName.baseName.text == "_swiftTLAOutputName", method.declName.argumentNames == nil,
+              method.declName.baseName.text == "_swiftTLAOutputCase", method.declName.argumentNames == nil,
               let base = method.base?.as(DeclReferenceExprSyntax.self),
               receivers[base.baseName.text] != nil, scope.reference(base.baseName.text, at: span(base)) == nil else { return nil }
         guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
@@ -88,7 +88,7 @@ extension ExprReader {
         let expected = ModelType.enumeration(events)
         let output = try read(argument.expression, &scope, expecting: expected)
         guard output.type == expected else { throw refuse(argument.expression, "Use this receiver's output type.") }
-        let values = events.cases.map { Expr.string($0.name, at: span(call)) }
+        let values = events.cases.indices.map { Expr.int($0, at: span(call)) }
         return try selecting(output, values: values, at: call, scope: &scope)
     }
 

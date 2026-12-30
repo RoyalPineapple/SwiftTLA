@@ -35,7 +35,7 @@ extension Driver: PhysicalDriver {
 
     /// The process already reserved its whole batch. Feed this occurrence to the
     /// same receiver handler as delivery and report only a physical enqueue.
-    func publishing(_ event: M.Output, dropping dropped: Set<String>) -> Self? {
+    func publishing(_ event: M.Output, dropping dropped: Set<Int>) -> Self? {
         var next = dropped.isEmpty ? self : binding(receiver, plan: .retained(dropping: dropped, count: 1))
         next._swiftTLAWith_receiver(choices: nil, assertions: nil) { $0._swiftTLAOutputs._said.append(event) }
         guard next.outbox.pending.count != outbox.pending.count else { return nil }

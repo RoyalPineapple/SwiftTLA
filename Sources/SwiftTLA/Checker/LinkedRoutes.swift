@@ -45,19 +45,19 @@ enum ReceiverDemand {
     /// The unfiltered plan belongs to the receiver. A handler that drops
     /// cases supplies its own checked bound for the same physical FIFO.
     case delivery
-    case retained(dropping: Set<String>, count: Int)
+    case retained(dropping: Set<Int>, count: Int)
     case unpublished
 
     init<Spec: SystemSpecification>(publishing target: SystemWire<Spec>?, bounds: LinkSlots) throws {
         guard let target else { self = .unpublished; return }
-        guard !target.dropped.isEmpty else { self = .delivery; return }
+        guard !target.droppedIndices.isEmpty else { self = .delivery; return }
         guard let port = target.outputPort, port >= 0,
               bounds.counts.isEmpty || bounds.counts.indices.contains(port) else {
             throw SystemMachineError.memberMismatch
         }
         let count = bounds[port]
         guard count >= 0 && count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-        self = .retained(dropping: target.dropped, count: count)
+        self = .retained(dropping: target.droppedIndices, count: count)
     }
 
     enum Accepted: Error { case front }
@@ -138,7 +138,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// A receiver process may also publish without taking an input.
     /// Both paths use the same typed outbox, including directed results.
     private static func publications<M: Model>(
-        of _: M.Type, dropping dropped: Set<String> = [],
+        of _: M.Type, dropping dropped: Set<Int> = [],
         reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         receive: (@Sendable (Self, SystemModels, M.Output, ReceiverDemand, _AuthoredCursor?, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
     ) -> (Post, Label, Deliver) {
@@ -241,6 +241,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     static var outputsName: String { "outputs" }
     /// The outputs the wire to an `@Outputs` method does not carry: its switch only breaks for them.
     let dropped: Set<String>
+    let droppedIndices: Set<Int>
     /// Each wire connects a linked member with its parent. The parent may have no stored box.
     let linkedMember: Int
 
@@ -296,6 +297,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.sender = sender
         carried = nil
         dropped = []
+        droppedIndices = []
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
@@ -350,6 +352,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         }
         carried = LinkedDoorSend.effectName(role)
         dropped = []
+        droppedIndices = []
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
@@ -383,20 +386,21 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, M.Output, ChoiceScript?, _AuthoredAssertions?) throws -> Void,
-        dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,
+        dropping dropped: [_OutputCase<M.Output>] = [], capacity: Int, delivery: Spec.Action,
         outputPort: Int
     ) {
         self.sender = sender
         handlerName = method
         self.outputPort = outputPort
         carried = nil
-        self.dropped = dropped
+        self.dropped = Set(dropped.map(\.name))
+        droppedIndices = Set(dropped.map(\.index))
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
         (post, label, deliver) = Self.publications(
-            of: receiver, dropping: dropped, reply: reply
+            of: receiver, dropping: droppedIndices, reply: reply
         ) { wire, models, output, demand, cursor, services, visit in
             try Spec.visitOwn(models, receiving: demand, resuming: cursor, services: services, {
                 $2?.consumed(M._Outputs._observation(output), from: wire.path(in: Spec.members),

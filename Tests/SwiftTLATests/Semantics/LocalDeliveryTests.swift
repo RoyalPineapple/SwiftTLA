@@ -16,7 +16,8 @@ struct LocalDeliveryTests {
     func boundPublicationIdentity() throws {
         func driver(_ count: Int) -> InventoryDriver {
             InventoryDriver(receiver: DeliveryInventory(initial: 4), inbox: .init(capacity: 2), outbox: .init(capacity: 3),
-                offers: [], tickets: [], closed: false, publicationPlan: .retained(dropping: ["notice"], count: count))
+                offers: [], tickets: [], closed: false,
+                publicationPlan: .retained(dropping: [DeliveryInventory._Outputs._case_notice.index], count: count))
         }
         let one = driver(1)
         let two = driver(2)
@@ -60,11 +61,29 @@ struct LocalDeliveryTests {
         #expect(result.outbox.pending.isEmpty)
     }
 
+    @Test("Process publication can discard a payload case without discarding the other case")
+    func selectedProcessOutput() throws {
+        let driver = Driver<FilteredDesk>(
+            receiver: FilteredDesk(), inbox: .init(capacity: 1), outbox: .init(capacity: 1),
+            offers: [], tickets: [])
+        let dropped: Set<Int> = [FilteredDesk._Outputs._case_issued.index]
+        for number in [1, 2] {
+            #expect(driver.publishing(.issued(number: number), dropping: dropped) == nil)
+        }
+        var published = try #require(driver.publishing(.notice, dropping: dropped))
+        guard case .event(.notice) = try published.drain() else {
+            Issue.record("Only notice belongs in this outbox")
+            return
+        }
+        #expect(published.outbox.pending.isEmpty)
+    }
+
     @Test("The driver reserves one retained event and one directed reply before taking the head")
     func retainedBatchWaitsForBothSlots() throws {
         var driver = Driver<FilteredDesk>(
             receiver: FilteredDesk(), inbox: .init(capacity: 2), outbox: .init(capacity: 2),
-            offers: [], tickets: [], closed: false, publicationPlan: .retained(dropping: ["notice"], count: 2))
+            offers: [], tickets: [], closed: false,
+            publicationPlan: .retained(dropping: [FilteredDesk._Outputs._case_notice.index], count: 2))
         try driver.post(.take, ticket: 7)
         try driver.post(.take, ticket: 9)
         try driver._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)

@@ -19,7 +19,7 @@ public struct Driver<M: Model> {
     /// drops cases. The batch includes the addressed reply, if any.
     enum PublicationPlan: Hashable, Sendable {
         case all
-        case retained(dropping: Set<String>, count: Int)
+        case retained(dropping: Set<Int>, count: Int)
         case discard
     }
 
@@ -85,7 +85,7 @@ public struct Driver<M: Model> {
         case .all:
             outbox.append(.event(event))
         case .retained(let dropped, _):
-            if !dropped.contains(M._swiftTLAOutputName(event)) {
+            if !dropped.contains(M._swiftTLAOutputCase(event)) {
                 outbox.append(.event(event))
             }
         case .discard:

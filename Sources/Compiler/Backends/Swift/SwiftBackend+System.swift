@@ -888,7 +888,7 @@ extension SwiftBackend {
                             try SwiftTLA._authoredStep(_model.\(name(system.handlerCall(handler.method)))(_output\(many ? ", from: _id" : ""),
                                 _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
                         },
-                        dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
+                        dropping: [\(handler.dropped.map { "\(member.typeName)._Outputs._case_\($0)" }.joined(separator: ", "))],
                         capacity: \(member.widths.outbox), delivery: .\(name(delivery))\(many ? "(_id)" : ""),
                         outputPort: \(capacity.links.count + 1 + index))
                     """
