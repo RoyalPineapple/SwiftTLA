@@ -75,8 +75,8 @@ extension LinkedOwnershipEvidenceTests {
 extension LinkedOwnershipEvidenceTests {
     @Test("A missing member and a mismatched owner configuration identify the requested slot and type")
     func malformedStorage() throws {
-        typealias Machine = CountRelay.Interleaving
-        let relay = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<CountRelay>
+        let relay = try Machine(configuredWith: .init())
         let parts = relay.models
         #expect(throws: ModelCompositionError.missingMember(index: 1, available: 1)) {
             try parts.model(1, as: _CheckedSubject<FiniteChime>.self)
