@@ -24,13 +24,21 @@ import SwiftTLAModelExpansion
 // The files are meant to be committed. `--check` writes nothing and fails when a committed file
 // differs from what the sources give now, which is what CI runs.
 
-func fail(_ message: String) -> Never {
+func digest(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+}
+
+var staging: URL?
+
+@MainActor func fail(_ message: String, status: Int32 = 2) -> Never {
+    if let staging { try? FileManager.default.removeItem(at: staging) }
     FileHandle.standardError.write(Data((message + "\n").utf8))
-    exit(2)
+    exit(status)
 }
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 var checkOnly = false
+var replaceTarget = false
 var output: URL?
 var inputs: [URL] = []
 var libraryInputs: [(module: String, file: String)] = []
@@ -42,6 +50,7 @@ var module: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
+    case "--replace-target": replaceTarget = true
     case "--check": checkOnly = true
     case "--output":
         guard !arguments.isEmpty else { fail("--output needs a folder") }
@@ -88,6 +97,25 @@ if let bindings {
     }
 }
 
+// Only Gate owns a whole output folder. Ordinary CLI exports can share a
+// directory with project files and must never prune it.
+if replaceTarget {
+    guard let bindings, output.lastPathComponent == "Exported",
+          output.standardizedFileURL.deletingLastPathComponent().path == bindings.standardizedFileURL.deletingLastPathComponent().path,
+          bindings.lastPathComponent.hasPrefix("SwiftTLABindings"), bindings.pathExtension == "swift"
+    else { fail("--replace-target requires the plugin's private Exported folder beside its bindings") }
+    if !checkOnly {
+        let scratch = output.deletingLastPathComponent().appendingPathComponent(".Exported-\(UUID().uuidString)")
+        do {
+            if FileManager.default.fileExists(atPath: output.path) {
+                try FileManager.default.removeItem(at: output)
+            }
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            staging = scratch
+        } catch { fail("cannot stage \(output.path): \(error)") }
+    }
+}
+
 var libraries: [String: [(file: String, source: String)]] = [:]
 for (module, path) in libraryInputs {
     guard let source = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
@@ -110,6 +138,29 @@ sources.sort { $0.path < $1.path }
 var refused = 0
 var stale: [String] = []
 var written = 0
+var expected = Set<String>()
+var outputs: [String: [String: String]] = [:]
+
+@MainActor func emit(_ data: Data, at file: URL) -> String {
+    let base = output.standardizedFileURL.pathComponents
+    let parts = file.standardizedFileURL.pathComponents
+    guard parts.starts(with: base), parts.count > base.count else { fail("invalid export path \(file.path)") }
+    let name = parts.dropFirst(base.count).joined(separator: "/")
+    guard expected.insert(name).inserted else { fail("duplicate output \(name)") }
+    let destination = staging?.appendingPathComponent(name) ?? file
+    if staging == nil, (try? Data(contentsOf: file)) == data { return name }
+    if checkOnly {
+        stale.append(file.path)
+    } else {
+        do {
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: destination, options: .atomic)
+            written += 1
+        } catch { fail("cannot write \(destination.path): \(error)") }
+    }
+    return name
+}
+
 var seen: [String: String] = [:]
 let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
@@ -145,21 +196,12 @@ for (model, identity) in result.declarations {
     let main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
     let searches = exported.reachability.sorted { $0.key < $1.key }.map { ("\(name).reach.\($0.key).cfg", $0.value) }
     for (file, content) in main + searches {
-        let target = folder.appendingPathComponent(file)
-        let current = try? String(contentsOf: target, encoding: .utf8)
-        if current == content { continue }
-        if checkOnly {
-            stale.append(target.path)
-        } else {
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try content.write(to: target, atomically: true, encoding: .utf8)
-                written += 1
-            } catch { fail("cannot write \(target.path): \(error)") }
-        }
+        let data = Data(content.utf8)
+        let path = emit(data, at: folder.appendingPathComponent(file))
+        if comparisonRoot != nil { outputs[identity.key, default: [:]][path] = digest(data) }
     }
 }
-if refused > 0 { exit(1) }
+if refused > 0 { fail("target export refused", status: 1) }
 if let bindings, let module {
     let owners = result.memberRecords
     guard Set(owners.map(\.key)).count == owners.count else { fail("duplicate owner in \(module)") }
@@ -172,9 +214,6 @@ if let bindings, let module {
         let folder = output.standardizedFileURL.pathComponents
         let common = zip(root, folder).prefix { $0 == $1 }.count
         let relative = Array(repeating: "..", count: root.count - common) + folder.dropFirst(common)
-        func digest(_ data: Data) -> String {
-            SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         var inputs: [String: String] = [:]
@@ -187,17 +226,22 @@ if let bindings, let module {
         }
         let fingerprint = digest(try encoder.encode(inputs))
         for (model, owner) in result.declarations where owner.canNameMachine {
-            let artifact = ComparisonArtifact(declaration: owner.name, digest: owner.digest, inputs: fingerprint, model: model)
+            var files = outputs[owner.key] ?? [:]
+            var pending = model.refinements.map(\.target)
+            while let dependency = pending.popLast() {
+                let name = dependency.name.tla ?? dependency.name.swift
+                let file = name + ".tla"
+                if files[file] != nil { continue }
+                guard let group = groups[name], group.count == 1, let info = group.first,
+                      let checksum = outputs[info.record.key]?[file] else { fail("missing refinement module \(name)") }
+                files[file] = checksum
+                pending += dependency.refinements.map(\.target)
+            }
+            let artifact = ComparisonArtifact(declaration: owner.name, digest: owner.digest, inputs: fingerprint,
+                outputs: files, model: model)
             let data = try encoder.encode(artifact)
             let path = output.appendingPathComponent("\(owner.name).checked.json")
-            if (try? Data(contentsOf: path)) != data {
-                if checkOnly {
-                    stale.append(path.path)
-                } else {
-                    try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-                    try data.write(to: path, options: .atomic)
-                }
-            }
+            _ = emit(data, at: path)
             let name = (relative + [path.lastPathComponent]).joined(separator: "/")
             comparisons[owner.key] = ", comparison: (\(String(reflecting: name)), \(String(reflecting: digest(data))))"
         }
@@ -268,10 +312,22 @@ if let bindings, let module {
     if checkOnly {
         if (try? String(contentsOf: bindings, encoding: .utf8)) != text { stale.append(bindings.path) }
     } else {
-        do { try text.write(to: bindings, atomically: true, encoding: .utf8) } catch { fail("cannot write \(bindings.path): \(error)") }
+        do {
+            if let staging { try FileManager.default.moveItem(at: staging, to: output) }
+            try text.write(to: bindings, atomically: true, encoding: .utf8)
+        } catch {
+            if staging != nil { try? FileManager.default.removeItem(at: output) }
+            fail("cannot publish \(bindings.path): \(error)")
+        }
     }
 }
 if checkOnly {
+    if replaceTarget, FileManager.default.fileExists(atPath: output.path) {
+        for name in try FileManager.default.subpathsOfDirectory(atPath: output.path) where !expected.contains(name) {
+            let item = output.appendingPathComponent(name)
+            if try item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true { stale.append(item.path) }
+        }
+    }
     for path in stale { print("\(path): error: out of date; run swifttla-export without --check and commit the result") }
     if !stale.isEmpty { exit(1) }
     print("\(seen.count) model(s): exported files are up to date")
