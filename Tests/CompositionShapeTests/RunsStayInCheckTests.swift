@@ -174,26 +174,39 @@ enum RunsStayInCheck {
     ) throws {
         var generator = SeededRandom(seed: random.next())
         var order = _TurnOrder()
-        try order.execution.begin(inDomain: true)
         let run = MachineRun<Machine>(picking: ChoicePicker(using: &generator))
         var (previous, machine) = (start, start)
         func commit(_ input: Machine.Action?, _ after: Machine) {
             log.append(CommittedStep(input: input, before: machine.snapshot, after: after.snapshot))
             (previous, machine) = (machine, after)
         }
-        for _ in 0..<inputsPerRun {
-            var stale = previous
-            if let taken = try run.take(stale, schedule: &order) {
-                stale = taken.taken.machine
-                commit(nil, stale)
-                continue
+        // Use the actor's run boundaries and scheduler. Only the value read for each move is stale.
+        var remaining = inputsPerRun
+        func settle(_ active: inout _TurnOrder) throws {
+            while remaining > 0, let taken = try run.take(previous, schedule: &active) {
+                remaining -= 1
+                commit(nil, taken.taken.machine)
             }
-            guard let input = actions.randomElement(using: &random) else { break }
-            guard try previous._acceptsArguments(input), let outcome = try? run.input(input, to: previous) else {
+        }
+        try order.withRun(.actor, settle)
+        while remaining > 0, let input = actions.randomElement(using: &random) {
+            remaining -= 1
+            guard try previous._acceptsArguments(input) else {
                 verdict.refused += 1
                 continue
             }
-            commit(input, outcome.machine)
+            try order.withRun(.actor) { active in
+                let outcome: MachineRun<Machine>.Outcome
+                do {
+                    outcome = try run.input(input, to: previous, admitted: true)
+                } catch GeneratedMachineError.noMatchingSuccessor {
+                    verdict.refused += 1
+                    return
+                }
+                try active.execution.commitInput()
+                commit(input, outcome.machine)
+                try settle(&active)
+            }
         }
     }
 }

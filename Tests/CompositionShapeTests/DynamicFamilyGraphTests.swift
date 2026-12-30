@@ -29,7 +29,7 @@ struct DynamicFamilyGraphTests {
     @Test func checkerMatchesEveryBoundMoveOfTheTwoCopyDesk() throws {
         let starts = try Root.initialMachines(copies: ["workers": 2])
         let report = try CheckRequest<Root>("DynamicFamilyDesk", checking: [], deadlock: nil,
-            starts: { _ in starts }).checkReport(maximumStates: 128)
+            starts: { _ in starts }).checkReport(maximumStates: 162)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected an exhaustive dynamic family search")
             return
@@ -48,8 +48,10 @@ struct DynamicFamilyGraphTests {
         let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
         var rows = try graph.initialStates.map(key)
         let keys = try Dictionary(uniqueKeysWithValues: graph.states.map { ($0, try key($0)) })
-        #expect(Set(keys.values).count == 110)
-        #expect(graph.stateCount == 110 && graph.edgeCount == 230)
+        // Each ID can be absent, paused at one of three histories or resumed at
+        // one of five. Open is independent of both workers, even while they run.
+        #expect(Set(keys.values).count == 2 * 9 * 9)
+        #expect(graph.stateCount == 162 && graph.edgeCount == 702)
         for (from, edges) in graph.transitions {
             let source = try #require(keys[from])
             for edge in edges {

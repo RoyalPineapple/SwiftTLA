@@ -30,6 +30,10 @@ struct LiveReadinessTests {
         let before = machine.snapshot
         #expect(try machine.violatedInvariants(checking: [.twice], atLevel: 1).isEmpty)
 
+        for alternate in 0...2 {
+            #expect(try !machine.isEnabled(.arm(failAt: alternate)))
+        }
+
         // The successful silent first binding satisfies both reads. The
         // second binding is still due when exploration visits this source.
         let turn = _CheckedSubject<ReadinessQuestions>.Action._inside_worker(.poll)

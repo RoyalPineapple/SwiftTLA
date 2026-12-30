@@ -11,11 +11,15 @@ struct RoutedRequestTests {
         var direct = start
         let session = start.connect { _, _ in }
         let actor = try await MachineActor(machine: start, handler: nil)
-        let refused = GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained)
         #expect(try !start.isEnabled(outside))
-        #expect(throws: refused) { try direct.step(outside) }
-        #expect(throws: refused) { try direct.send(outside) }
-        #expect(throws: refused) { try session.send(outside) }
+        // A single step finds no successor. Live sends also report which input failed admission.
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained)) {
+            try direct.step(outside)
+        }
+        #expect(direct.snapshot == start.snapshot)
+        let outsideDomain = GeneratedMachineError.noMatchingSuccessor(reason: "item is not one of its @In values")
+        #expect(throws: outsideDomain) { try direct.send(outside) }
+        #expect(throws: outsideDomain) { try session.send(outside) }
         await #expect(throws: MachineActorError.outOfDomain) { try await actor.send(outside) }
         #expect(direct.snapshot == start.snapshot)
         #expect(session.machine.snapshot == start.snapshot)

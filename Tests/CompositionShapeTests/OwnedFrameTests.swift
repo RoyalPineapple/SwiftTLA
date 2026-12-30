@@ -51,6 +51,26 @@ struct OwnedFrameTests {
         #expect(turns.map { OwnedFrameReader._linkedName($0) } == ["sample", "write", "record"])
     }
 
+    // Both exported holders allow acknowledge at every reader position. It changes only accepted.
+    private func readerStep<Spec: SystemSpecification>(
+        _ name: String, from source: SystemSnapshot<Spec>, alongside input: Spec.Action
+    ) throws -> SystemSnapshot<Spec> {
+        #expect(try source.actionCandidates().contains(input))
+        #expect(try source.isEnabled(input))
+        let moves = try source.successors()
+        let calls = try moves.map { try source.formalCall(for: $0.action) }
+        try #require(calls == [FormalActionCall(name: "acknowledge"), FormalActionCall(name: name)])
+        #expect(moves[0].action == input)
+        guard case .record(let before) = try source.exportedRecord(),
+              case .record(let advanced) = try moves[1].machine.exportedRecord() else {
+            throw ModelCompositionError.invalidProjection(model: Spec.name, field: "reader")
+        }
+        #expect(before.value(named: "accepted") == .bool(false))
+        #expect(try moves[0].machine.exportedRecord() == .record(before.replacing(.bool(true), for: "accepted")))
+        #expect(advanced.value(named: "accepted") == .bool(false))
+        return moves[1].machine
+    }
+
     @Test func embeddedOwnFieldsUseTheExportedNamesAndSavedValue() throws {
         var machine = try _CheckedSubject<EmbeddedFrameHolder>(configuredWith: .init())
         func check(_ state: _CheckedSubject<EmbeddedFrameHolder>, position: String, saved: TLAValue) throws {
@@ -67,18 +87,9 @@ struct OwnedFrameTests {
             #expect(marker.value(named: "marked") == .bool(false))
         }
         try check(machine, position: "sample", saved: .constant("None"))
-        // Acknowledge is a declared input. The reader's two enabled process steps each hold it back.
-        #expect(try machine.actionCandidates().contains(.acknowledge))
-        #expect(try !machine.isEnabled(.acknowledge))
-        let moves = try machine.successors()
-        try #require(moves.count == 1)
-        machine = moves[0].machine
+        machine = try readerStep("reader_sample", from: machine, alongside: .acknowledge)
         try check(machine, position: "record", saved: .int(2))
-
-        #expect(try !machine.isEnabled(.acknowledge))
-        let records = try machine.successors()
-        try #require(records.count == 1)
-        machine = records[0].machine
+        machine = try readerStep("reader_record", from: machine, alongside: .acknowledge)
         let finished = try machine._systemModel()
         #expect(finished.reader.observed == 2)
         #expect(!finished.accepted)
@@ -101,17 +112,14 @@ struct OwnedFrameTests {
     }
 
     @Test func equalFieldsKeepDistinctSavedReadsUntilTheyResume() throws {
-        func advance(_ machine: _CheckedSubject<OwnedFrameHolder>) throws -> _CheckedSubject<OwnedFrameHolder> {
-            let moves = try machine.successors()
-            try #require(moves.count == 1)
-            return moves[0].machine
-        }
-
         let start = try _CheckedSubject<OwnedFrameHolder>(configuredWith: .init())
         var other = try start._systemModel()
         other.seedForFrameTest(3)
         let starts = [start, try start._systemStored(other)]
-        let suspended = try starts.map { try advance(advance($0)) }
+        let suspended = try starts.map { machine in
+            let sampled = try readerStep("reader_sample", from: machine, alongside: .acknowledge)
+            return try readerStep("reader_write", from: sampled, alongside: .acknowledge)
+        }
         for machine in suspended {
             let model = try machine._systemModel()
             #expect(!model.accepted)
@@ -121,7 +129,9 @@ struct OwnedFrameTests {
 
         // Both readers are waiting at record(saved). Only the saved read differs.
         #expect(Set(suspended.map(\.snapshot)).count == 2)
-        let resumed = try suspended.map { try advance($0)._systemModel().reader.observed }
+        let resumed = try suspended.map {
+            try readerStep("reader_record", from: $0, alongside: .acknowledge)._systemModel().reader.observed
+        }
         #expect(resumed == [2, 3])
     }
 

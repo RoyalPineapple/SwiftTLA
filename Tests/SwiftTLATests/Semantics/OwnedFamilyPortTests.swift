@@ -33,24 +33,22 @@ struct OwnedFamilyPortTests {
         var edges: [CanonicalEdge] = []
         for order in [[], [false], [true], [false, true], [true, false]] {
             for done in [false, true] {
-                let current = try state(order, done: done, accepted: false, nested: nested)
-                states.append(current)
-                for member in [false, true] where !order.contains(member) {
-                    let next = try state(order + [member], done: done, accepted: false, nested: nested)
-                    let label = site + (member ? "(TRUE)" : "(FALSE)")
-                    edges.append(.init(source: current.key, action: label, target: next.key))
-                }
-                if !done {
-                    let next = try state(order, done: true, accepted: false, nested: nested)
-                    edges.append(.init(source: current.key, action: "sibling_finish", target: next.key))
-                } else if order.count == 2 {
-                    // Admit iff Rows is empty. The fixture accepts again at TRUE,
-                    // and TLC also emits its process termination stutter.
-                    let end = try state(order, done: true, accepted: true, nested: nested)
-                    states.append(end)
-                    for source in [current, end] {
-                        edges.append(.init(source: source.key, action: "accept", target: end.key))
-                        edges.append(.init(source: source.key, action: "Terminating", target: source.key))
+                // Accept can precede, interrupt or follow any of the three turns.
+                let acceptedState = try state(order, done: done, accepted: true, nested: nested)
+                for accepted in [false, true] {
+                    let current = try state(order, done: done, accepted: accepted, nested: nested)
+                    states.append(current)
+                    edges.append(.init(source: current.key, action: "accept", target: acceptedState.key))
+                    for member in [false, true] where !order.contains(member) {
+                        let next = try state(order + [member], done: done, accepted: accepted, nested: nested)
+                        let label = site + (member ? "(TRUE)" : "(FALSE)")
+                        edges.append(.init(source: current.key, action: label, target: next.key))
+                    }
+                    if !done {
+                        let next = try state(order, done: true, accepted: accepted, nested: nested)
+                        edges.append(.init(source: current.key, action: "sibling_finish", target: next.key))
+                    } else if order.count == 2 {
+                        edges.append(.init(source: current.key, action: "Terminating", target: current.key))
                     }
                 }
             }
@@ -104,8 +102,8 @@ struct OwnedFamilyPortTests {
         try #require(comparison.matches, "\(comparison.differences)")
         let graph = actual.graph
         #expect(graph.initialStateKeys.count == 1)
-        #expect(graph.states.count == 12)
-        #expect(graph.edgeCount == 21)
+        #expect(graph.states.count == 20)
+        #expect(graph.edgeCount == 50)
 
         // Collapse just the first TRUE label to FALSE. Both concrete targets,
         // every reachable state, all labels and the edge count survive.
@@ -181,12 +179,12 @@ struct OwnedFamilyPortTests {
             }
         }
         let expected = try run(CanonicalGraph(initialStates: starts, states: states, edges: edges))
-        let actual = try observePinnedGraph(bundle, labels: labels, callbacks: 230)
+        let actual = try observePinnedGraph(bundle, labels: labels, callbacks: 702)
         let comparison = compareFiniteGraphs(tlc: actual, swift: expected)
         try #require(comparison.matches, "\(comparison.differences)")
         #expect(actual.graph.initialStateKeys.count == 1)
-        #expect(actual.graph.states.count == 110)
-        #expect(actual.graph.edgeCount == 230)
-        #expect(actual.graph.edges.filter { $0.source == $0.target }.count == 65)
+        #expect(actual.graph.states.count == 162)
+        #expect(actual.graph.edgeCount == 702)
+        #expect(actual.graph.edges.filter { $0.source == $0.target }.count == 261)
     }
 }

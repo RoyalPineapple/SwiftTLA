@@ -16,14 +16,22 @@ struct DynamicFamilyTests {
         #expect(worker.position[true] == .record)
         let initial = try hired.successors()
         #expect(initial.map(\.action) == [
+            .hire(id: MemberID<Worker>(number: 1)), .resume(id: id), .open,
             ._inside_workers(id, .record(process: false)),
             ._inside_workers(id, .record(process: true))
         ])
 
+        var opened = hired
+        try opened.step(.open)
+        let beforeRecord = try opened._liveState
+        #expect(beforeRecord.opened)
+        let untouched = try #require(beforeRecord.workers[id])
+        #expect(untouched.order.isEmpty)
+        #expect(untouched.position == [false: .record, true: .record])
+
         for first in [false, true] {
             var desk = hired
             try desk.step(._inside_workers(id, .record(process: first)))
-            // The other binding waits, so the parent may accept an input.
             try desk.step(.open)
             let paused = try desk._liveState
             let waiting = try #require(paused.workers[id])

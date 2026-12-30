@@ -66,7 +66,12 @@ struct ReadinessClaims {
 struct ReadinessQuestions {
     @Owned private(set) var worker = ReadinessWitness()
 
-    @Action mutating func arm(@In(0...2) failAt: Int) { worker.arm(failAt: failAt) }
+    // Fix the selected failing arm for the entire poll. An outside input can
+    // otherwise reconfigure the worker before exploration resumes its next choice.
+    @Action mutating func arm(@In(0...2) failAt: Int) throws {
+        try #when(!worker.armed)
+        worker.arm(failAt: failAt)
+    }
 
     private var readyToPoll: Bool { isEnabled(.action(.poll)) }
     @Eventually var canPoll: Bool { readyToPoll }
