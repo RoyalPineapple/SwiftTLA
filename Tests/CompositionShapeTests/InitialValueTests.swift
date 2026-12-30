@@ -122,7 +122,7 @@ extension InitialValueTests {
     @Test("The holder passes settings in init order and assigns a choice to its own _selected field")
     func reorderedSettingsAndSelectedField() throws {
         let shelves = try ReorderedShelf._initialValues(configuration: .init(a: 3, b: 7))
-        let rows = shelves.map { [$0.a, $0.b, $0._selected, $0.leaf.value] }
+        let rows = shelves.map { [$0.a, $0.b, $0.field._selected, $0.leaf.value] }
         #expect(rows == [[3, 7, 3, 0], [3, 7, 3, 1], [3, 7, 7, 0], [3, 7, 7, 1]])
     }
 }

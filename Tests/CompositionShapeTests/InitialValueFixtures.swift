@@ -80,16 +80,31 @@ struct OrderedChoicePair {
 }
 
 @TLAModel
+struct SelectedField {
+    let a: Int
+    let b: Int
+    private(set) var _selected: Int
+
+    init(a: Int, b: Int) {
+        self.a = a
+        self.b = b
+        _selected = #anyOf([a, b])
+    }
+
+    @Action mutating func clear() { _selected = a }
+}
+
+@TLAModel
 struct ReorderedShelf {
     let a: Int
     let b: Int
+    @Owned private(set) var field: SelectedField
     @Owned private(set) var leaf = RestoredLeaf()
-    private(set) var _selected: Int
 
     init(b: Int, a: Int) {
         self.a = a
         self.b = b
-        _selected = #anyOf([a, b])
+        field = SelectedField(a: a, b: b)
     }
 
     @Action mutating func clear() { leaf.clear() }
