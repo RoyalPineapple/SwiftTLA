@@ -165,20 +165,30 @@ struct ComposedTurnTests {
             tapes.append(try #require(step.recordedBinding().choice))
             return true
         }
-        let first = try #require(steps.first)
-        let site = try #require(first.inside)
+        // The outside input has no site. The empty delivery at site 1 precedes the child at site 2.
+        try #require(steps.count == 7)
+        #expect(steps[0].action == .notify)
+        #expect(steps[0].inside == nil)
+        #expect(steps[0].successor.snapshot.queues.map(\.pending.count) == [1])
+        let site = 2
+        for step in steps.dropFirst() {
+            #expect(step.action == ._inside_signal(.pick))
+            #expect(step.inside == site)
+        }
         func tape(_ child: Int, _ handler: Int) -> RecordedChoice {
             .init(taken: [child, handler], sizes: [3, 3], values: [.int(child), .int(handler + 3)], inside: site)
         }
         // Child arm 0 refuses before emitting. Only its two successful siblings run the handler.
-        #expect(tapes == [tape(1, 0), tape(1, 1), tape(1, 2), tape(2, 0), tape(2, 1), tape(2, 2)])
-        #expect(try steps.map { try $0.successor._systemModelForStep().result } == [13, 14, 15, 23, 24, 25])
+        #expect(tapes == [.init(taken: [], sizes: []),
+                          tape(1, 0), tape(1, 1), tape(1, 2), tape(2, 0), tape(2, 1), tape(2, 2)])
+        #expect(try steps.map { try $0.successor._systemModelForStep().result } == [0, 13, 14, 15, 23, 24, 25])
         for (step, script) in zip(steps, tapes) {
             var delivered = 0
             try start.replayOccurrence(step.action, choice: script) { replay in
                 delivered += 1
                 #expect(replay.successor.snapshot == step.successor.snapshot)
                 #expect(replay.recordedBinding().choice == script)
+                #expect(replay.receipt == step.receipt)
                 return true
             }
             #expect(delivered == 1)
@@ -186,6 +196,7 @@ struct ComposedTurnTests {
 
         let invalid: [RecordedChoice] = [
             tape(0, 0),
+            .init(taken: [1, 0], sizes: [3, 3], values: [.int(1), .int(3)], inside: 1),
             .init(taken: [1], sizes: [3], values: [.int(1)], inside: site),
             .init(taken: [1, 0], sizes: [3, 2], values: [.int(1), .int(3)], inside: site),
             .init(taken: [1, 0], sizes: [3, 3], values: [.int(1), .int(4)], inside: site),
@@ -193,7 +204,7 @@ struct ComposedTurnTests {
         ]
         for script in invalid {
             #expect(throws: RecordedChoiceError.mismatch) {
-                try start.replayOccurrence(first.action, choice: script) { _ in
+                try start.replayOccurrence(._inside_signal(.pick), choice: script) { _ in
                     Issue.record("Invalid composed script delivered a turn")
                     return true
                 }
