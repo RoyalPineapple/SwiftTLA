@@ -71,6 +71,7 @@ package enum MacroExpansionHost {
     package struct OwnedMacro: OwnedExpansion {}
     package struct StateFieldMacro: StateFieldExpansion {}
     package struct StartMembersMacro: StartMembersExpansion {}
+    package struct AttemptMacro: AttemptExpansion {}
     package struct ServiceMacro: ServiceExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
     package struct ValueEnumMacro: ValueEnumExpansion {}
@@ -122,6 +123,7 @@ package enum MacroExpansionHost {
         "Owned": MacroSpec(type: OwnedMacro.self),
         "_TLAStateField": MacroSpec(type: StateFieldMacro.self),
         "_TLAStartMembers": MacroSpec(type: StartMembersMacro.self),
+        "_TLAAttempt": MacroSpec(type: AttemptMacro.self),
         "Linked": MacroSpec(type: LinkedMacro.self),
         "Service": MacroSpec(type: ServiceMacro.self),
         "Outputs": MacroSpec(type: FormalNameMacro.self),

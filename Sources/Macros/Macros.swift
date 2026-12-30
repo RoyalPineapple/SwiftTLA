@@ -341,6 +341,10 @@ public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 
 @_documentation(visibility: internal)
 @attached(body)
+public macro _TLAAttempt() = #externalMacro(module: "SwiftTLAModelPlugin", type: "AttemptMacro")
+
+@_documentation(visibility: internal)
+@attached(body)
 public macro _TLAStartMembers(_ defaults: [String: String], selecting: [String]) = #externalMacro(module: "SwiftTLAModelPlugin", type: "StartMembersMacro")
 
 @_documentation(visibility: internal)

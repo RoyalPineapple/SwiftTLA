@@ -14,6 +14,7 @@ public struct LinkedMacro: LinkedExpansion {}
 public struct OwnedMacro: OwnedExpansion {}
 public struct StateFieldMacro: StateFieldExpansion {}
 public struct StartMembersMacro: StartMembersExpansion {}
+public struct AttemptMacro: AttemptExpansion {}
 public struct ServiceMacro: ServiceExpansion {}
 public struct WhenMacro: WhenExpansion {}
 public struct OneOfMacro: OneOfExpansion {}
@@ -33,6 +34,7 @@ struct SwiftTLAModelPlugin: CompilerPlugin {
         OwnedMacro.self,
         StateFieldMacro.self,
         StartMembersMacro.self,
+        AttemptMacro.self,
         ServiceMacro.self,
         WhenMacro.self,
         OneOfMacro.self,
