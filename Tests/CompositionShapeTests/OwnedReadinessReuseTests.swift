@@ -601,12 +601,12 @@ struct OwnedReadinessReuseTests {
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner, order: .sampled)
         var actions: [Int] = []
-        var secondCopy: RecordedChoice?
+        var secondCopy: [RecordedChoice] = []
         try source.collect {
             try #require(try !owner.isIdle)
             for action in [32, 31, 12, 11] {
                 let found = try owner.visitOccurrences(for: action) { step in
-                    if action == 31 { secondCopy = try #require(recordedChoice(inside: step.inside)) }
+                    if action == 31 { secondCopy.append(try #require(recordedChoice(inside: step.inside))) }
                     actions.append(step.action)
                     return true
                 }
@@ -619,8 +619,9 @@ struct OwnedReadinessReuseTests {
 
         // Global site 3 is local site 1 on the second copy. The first
         // copy has identical arms but cannot satisfy this occurrence.
-        let script = try #require(secondCopy)
-        #expect(script.inside == 3 && script.taken == [1])
+        try #require(secondCopy.map(\.taken) == [[0], [1]])
+        #expect(secondCopy.allSatisfy { $0.inside == 3 })
+        let script = secondCopy[1]
         #expect(throws: RecordedChoiceError.mismatch) {
             try owner.replayOccurrence(11, choice: script, recording: true) { _ in
                 Issue.record("Wrong copy delivered")
