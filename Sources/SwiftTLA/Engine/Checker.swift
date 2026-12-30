@@ -934,20 +934,23 @@ struct Checker {
             try SwiftTLA._when(claim > 0 && judge.phase == .idle, "claim > 0 && judge.phase == .idle does not hold")
             try SwiftTLA._when(boundaries.isEmpty || boundaries[claim - 1].visit == 0
                       || (earlierFairFailure && status == .violated), "boundaries.isEmpty || boundaries[claim - 1].visit == 0 || (earlierFairFailure && status == .violated) does not hold")
-            try SwiftTLA._when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
-                       && graph.initial.contains(trace.path[0])
-                       && trace.edges.count + 1 == trace.path.count + trace.loop.count
-                       && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1]
-                       && trace.path.allSatisfy {
+            if status == .violated {
+                try SwiftTLA._when(!trace.path.isEmpty && !trace.loop.isEmpty, "!trace.path.isEmpty && !trace.loop.isEmpty does not hold")
+                try SwiftTLA._when(graph.initial.contains(trace.path[0]), "graph.initial.contains(trace.path[0]) does not hold")
+                try SwiftTLA._when(trace.edges.count + 1 == trace.path.count + trace.loop.count, "trace.edges.count + 1 == trace.path.count + trace.loop.count does not hold")
+                try SwiftTLA._when(trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1], "trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1] does not hold")
+                try SwiftTLA._when(trace.path.allSatisfy {
                         $0 > 0 && $0 <= graph.count
-                    }
-                       && trace.loop.allSatisfy {
+                    }, "trace.path.allSatisfy { $0 > 0 && $0 <= graph.count } does not hold")
+                try SwiftTLA._when(trace.loop.allSatisfy {
                         $0 > 0 && $0 <= graph.count
-                    }
-                       && trace.edges.allSatisfy {
+                    }, "trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count } does not hold")
+                try SwiftTLA._when(trace.edges.allSatisfy {
                         $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0)
-                    })
-                      || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty), "(status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty && graph.initial.contains(trace.path[0]) && trace.edges.count + 1 == trace.path.count + trace.loop.count && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1] && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count } && trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) }) || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty) does not hold")
+                    }, "trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) } does not hold")
+            } else {
+                try SwiftTLA._when(trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty, "trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty does not hold")
+            }
             let number = claim
             if trace.path.isEmpty {
                 claim = 0
@@ -1009,9 +1012,9 @@ struct Checker {
                 }, "!graph.initial.isEmpty && graph.initial.count <= graph.count && (0..<graph.initial.count).allSatisfy { index in graph.initial[index] == index + 1 } does not hold")
             try SwiftTLA._when(graph.offsets[explore.exploration.head] == graph.targets.count, "graph.offsets[explore.exploration.head] == graph.targets.count does not hold")
             try SwiftTLA._when((0 ..< projected.count).allSatisfy { index in
-                projected[index] > 0 && projected[index] <= graph.targets.count
-                    && (index == 0 || projected[index - 1] < projected[index])
-            }, "(0..<projected.count).allSatisfy { index in projected[index] > 0 && projected[index] <= graph.targets.count && (index == 0 || projected[index - 1] < projected[index]) } does not hold")
+                let slot = projected[index]
+                return slot > 0 && slot <= graph.targets.count && (index == 0 || projected[index - 1] < slot)
+            }, "(0..<projected.count).allSatisfy { index in let slot = projected[index] return slot > 0 && slot <= graph.targets.count && (index == 0 || projected[index - 1] < slot) } does not hold")
             self.graph = graph
             self.projected = projected
             let found = findings
@@ -1503,7 +1506,7 @@ struct Checker {
             "expanded": .init(file: "Checker.swift", line: 187, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "identity": .init(file: "Checker.swift", line: 138, column: 5, endLine: 144, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "initialsDone": .init(file: "Checker.swift", line: 186, column: 5, endLine: 186, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
-            "judged": .init(file: "Checker.swift", line: 262, column: 5, endLine: 284, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "judged": .init(file: "Checker.swift", line: 262, column: 5, endLine: 287, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "observedBoundary": .init(file: "Checker.swift", line: 152, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "observedGoals": .init(file: "Checker.swift", line: 174, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "observedLeaf": .init(file: "Checker.swift", line: 210, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
@@ -1511,7 +1514,7 @@ struct Checker {
             "probed": .init(file: "Checker.swift", line: 145, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "safety": .init(file: "Checker.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "scopes": .init(file: "Checker.swift", line: 114, column: 5, endLine: 125, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-            "sealed": .init(file: "Checker.swift", line: 341, column: 5, endLine: 368, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            "sealed": .init(file: "Checker.swift", line: 344, column: 5, endLine: 371, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "start": .init(file: "Checker.swift", line: 127, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
             "stepped": .init(file: "Checker.swift", line: 190, column: 5, endLine: 190, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
     }
@@ -2467,7 +2470,7 @@ struct Checker {
         if self._explore._swiftTLAOutputs._said.count == 1 {
             let _output = self._explore._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: self._explore._swiftTLAOutputs, from: "explore",
-        handler: "explored", location: .init(file: "Checker.swift", line: 286, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "explored", location: .init(file: "Checker.swift", line: 289, column: 5, endLine: 311, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2480,7 +2483,7 @@ struct Checker {
         self._explore._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: self._explore._swiftTLAOutputs, from: "explore",
-        handler: "explored", location: .init(file: "Checker.swift", line: 286, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "explored", location: .init(file: "Checker.swift", line: 289, column: 5, endLine: 311, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2506,7 +2509,7 @@ struct Checker {
         if self._paths._swiftTLAOutputs._said.count == 1 {
             let _output = self._paths._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
-        handler: "found", location: .init(file: "Checker.swift", line: 430, column: 5, endLine: 437, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "found", location: .init(file: "Checker.swift", line: 433, column: 5, endLine: 440, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2519,7 +2522,7 @@ struct Checker {
         self._paths._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
-        handler: "found", location: .init(file: "Checker.swift", line: 430, column: 5, endLine: 437, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "found", location: .init(file: "Checker.swift", line: 433, column: 5, endLine: 440, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2545,7 +2548,7 @@ struct Checker {
         if self._replay._swiftTLAOutputs._said.count == 1 {
             let _output = self._replay._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: self._replay._swiftTLAOutputs, from: "replay",
-        handler: "replayed", location: .init(file: "Checker.swift", line: 439, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "replayed", location: .init(file: "Checker.swift", line: 442, column: 5, endLine: 462, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -2558,7 +2561,7 @@ struct Checker {
         self._replay._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: self._replay._swiftTLAOutputs, from: "replay",
-        handler: "replayed", location: .init(file: "Checker.swift", line: 439, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
+        handler: "replayed", location: .init(file: "Checker.swift", line: 442, column: 5, endLine: 462, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -3882,16 +3885,16 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("6568ae5ef93c7a035d6fa8058e72d9565312b5fc17665b2d4108842c2c0182d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("53b942029f0c04a9fd0a3c595ef05e4fca59ad4f9742fc77ac6ecdb1227e2c3c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "2d95d61f1b4c31ff")
+        ("Checker", "f6a0382df97538a4")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "Checker", digest: "2d95d61f1b4c31ff",
+        .init(name: "Checker", digest: "f6a0382df97538a4",
               symmetry: .init(enums: [.init(cases: [.string("admitting"), .string("expanding"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("running"), .string("exhausted"), .string("violation"), .string("reachability"), .string("evaluationFailure"), .string("stateLimit"), .string("noInitialStates")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("boundary"), .string("identity"), .string("probing"), .string("admission"), .string("claims"), .string("move")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("none"), .string("skip"), .string("retain"), .string("admit"), .string("violation"), .string("goal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("admitting"), .string("expanding"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("starting"), .string("searching"), .string("writing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("start"), .string("take"), .string("scan"), .string("write"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("takeRequest"), .string("startWalk"), .string("walk"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("judgeNext"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("start"), .string("take"), .string("scan"), .string("startCycle"), .string("extendCycle"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("distance"), .string("layer"), .string("group"), .string("row"), .string("root"), .string("cycle"), .string("prefix"), .string("first"), .string("second")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("advance"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("enter"), .string("returning"), .string("skipping"), .string("reading"), .string("reachable"), .string("population"), .string("triggerRegion"), .string("readTrigger"), .string("afterTrigger"), .string("restricted"), .string("filtering"), .string("searching"), .string("nextMove"), .string("path"), .string("suffix"), .string("safetyLayer")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("always"), .string("eventually"), .string("alwaysEventually"), .string("eventuallyAlways"), .string("leadsTo"), .string("eventuallyIfEver"), .string("all"), .string("conditional"), .string("collected"), .string("fairBehavior"), .string("weakPromise"), .string("strongPromise")], fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], claims: ["confirmationMatchesGraph": [], "explore.arrival.admitsOnlyNewIncludedStates": [], "explore.arrival.probesOnlyRedirects": [], "explore.arrival.retainsOnlyKnownStates": [], "explore.arrival.review.beginsWithoutAnswers": [], "explore.arrival.review.inspection.noEarlyFailure": [], "explore.arrival.review.inspection.probeWasRequested": [], "explore.arrival.review.inspection.requiredProbeRan": [], "explore.arrival.reviewsOnlyInClaims": [], "explore.endsWithTheExploration": [], "explore.exploration.admissionHasNoActiveLayer": [], "explore.exploration.completedSearchHasFinishedLayer": [], "explore.exploration.doneHasOutcome": [], "explore.exploration.everyLayerIsNonempty": [], "explore.exploration.exhaustedMeansNothingPending": [], "explore.exploration.failureClosesTheSearch": [], "explore.exploration.heldViolationStaysInItsLevel": [], "explore.exploration.initialAbsenceHasNoAdmissions": [], "explore.exploration.ordered": [], "explore.exploration.startedLayerContainsASource": [], "explore.exploration.stateLimitRequiresFullBudget": [], "explore.exploration.terminates": [], "explore.exploration.visitingOnlyWhileExpanding": [], "explore.reviewsOnlyArrivals": [], "explore.streamsWithoutEdges": [], "judge.lassos.answers": [], "judge.lassos.cycles.completionsMatchFairnessDefinition": [], "judge.lassos.cycles.configurationsAreNumberedOnce": [], "judge.lassos.cycles.configurationsDescribeTheirWalks": [], "judge.lassos.cycles.configurationsFollowTheirEdge": [], "judge.lassos.cycles.expandedEdgesAreAccountedFor": [], "judge.lassos.cycles.finishedCycleIsAFairClosedWalk": [], "judge.lassos.cycles.finishedCycleIsFairByDefinition": [], "judge.lassos.cycles.finishedCycleIsTheKeptCompletion": [], "judge.lassos.cycles.foundExpandedTheWinningLevel": [], "judge.lassos.cycles.keptCompletionIsFair": [], "judge.lassos.cycles.keptCompletionIsShortest": [], "judge.lassos.cycles.notFoundMeansNoFairCycle": [], "judge.lassos.cycles.queueCursorsAreValid": [], "judge.lassos.cycles.queueIsInLevelOrder": [], "judge.lassos.cycles.startsWithTheRootConfiguration": [], "judge.lassos.paths.pathFollowsMoves": [], "judge.lassos.witnessCloses": [], "judge.loops.fairGroupsAreFair": [], "judge.loops.finishes": [], "judge.loops.retriesShrink": [], "judge.loops.splitter.answerCoversTheRequest": [], "judge.loops.splitter.groupsAreComponents": [], "judge.loops.splitter.pathIsInDiscoveryOrder": [], "judge.loops.splitter.stackHoldsOpenStates": [], "judge.paths.pathFollowsMoves": [], "judge.readsAnExistingNode": [], "judge.verdictHasEvidence": [], "paths.pathFollowsMoves": [], "receiptBoundToAnArrival": [], "replay.asksOnlyMoves": [], "temporalOrder": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("satisfied"), .string("violated"), .string("unavailable"), .string("vacuous")], fixed: [0, 1, 2, 3], claims: ["confirmationMatchesGraph": [], "explore.arrival.admitsOnlyNewIncludedStates": [], "explore.arrival.probesOnlyRedirects": [], "explore.arrival.retainsOnlyKnownStates": [], "explore.arrival.review.beginsWithoutAnswers": [], "explore.arrival.review.inspection.noEarlyFailure": [], "explore.arrival.review.inspection.probeWasRequested": [], "explore.arrival.review.inspection.requiredProbeRan": [], "explore.arrival.reviewsOnlyInClaims": [], "explore.endsWithTheExploration": [], "explore.exploration.admissionHasNoActiveLayer": [], "explore.exploration.completedSearchHasFinishedLayer": [], "explore.exploration.doneHasOutcome": [], "explore.exploration.everyLayerIsNonempty": [], "explore.exploration.exhaustedMeansNothingPending": [], "explore.exploration.failureClosesTheSearch": [], "explore.exploration.heldViolationStaysInItsLevel": [], "explore.exploration.initialAbsenceHasNoAdmissions": [], "explore.exploration.ordered": [], "explore.exploration.startedLayerContainsASource": [], "explore.exploration.stateLimitRequiresFullBudget": [], "explore.exploration.terminates": [], "explore.exploration.visitingOnlyWhileExpanding": [], "explore.reviewsOnlyArrivals": [], "explore.streamsWithoutEdges": [], "judge.lassos.answers": [], "judge.lassos.cycles.completionsMatchFairnessDefinition": [], "judge.lassos.cycles.configurationsAreNumberedOnce": [], "judge.lassos.cycles.configurationsDescribeTheirWalks": [], "judge.lassos.cycles.configurationsFollowTheirEdge": [], "judge.lassos.cycles.expandedEdgesAreAccountedFor": [], "judge.lassos.cycles.finishedCycleIsAFairClosedWalk": [], "judge.lassos.cycles.finishedCycleIsFairByDefinition": [], "judge.lassos.cycles.finishedCycleIsTheKeptCompletion": [], "judge.lassos.cycles.foundExpandedTheWinningLevel": [], "judge.lassos.cycles.keptCompletionIsFair": [], "judge.lassos.cycles.keptCompletionIsShortest": [], "judge.lassos.cycles.notFoundMeansNoFairCycle": [], "judge.lassos.cycles.queueCursorsAreValid": [], "judge.lassos.cycles.queueIsInLevelOrder": [], "judge.lassos.cycles.startsWithTheRootConfiguration": [], "judge.lassos.paths.pathFollowsMoves": [], "judge.lassos.witnessCloses": [], "judge.loops.fairGroupsAreFair": [], "judge.loops.finishes": [], "judge.loops.retriesShrink": [], "judge.loops.splitter.answerCoversTheRequest": [], "judge.loops.splitter.groupsAreComponents": [], "judge.loops.splitter.pathIsInDiscoveryOrder": [], "judge.loops.splitter.stackHoldsOpenStates": [], "judge.paths.pathFollowsMoves": [], "judge.readsAnExistingNode": [], "judge.verdictHasEvidence": [1, 3], "paths.pathFollowsMoves": [], "receiptBoundToAnArrival": [], "replay.asksOnlyMoves": [], "temporalOrder": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("reachability"), .string("invariants"), .string("temporal"), .string("violation"), .string("goal"), .string("keepGoing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "admission", "admit", "admitted", "admitting", "advance", "afterTrigger", "all", "always", "alwaysEventually", "analyze", "answer", "arrive", "boundary", "checkConstraint", "checkedPrefix", "checkedStop", "claims", "collected", "complete", "conditional", "confirm", "confirmed", "constraint", "cycle", "distance", "diverged", "done", "enter", "evaluate", "evaluationFailed", "evaluationFailure", "eventually", "eventuallyAlways", "eventuallyIfEver", "exhausted", "expand", "expanded", "expanding", "explored", "extendCycle", "fair", "fairBehavior", "filtering", "finished", "first", "found", "goal", "group", "identity", "idle", "initialStates", "initialsDone", "invariant", "invariants", "judgeNext", "judge_advance", "judge_lassos_advance", "judge_lassos_cycles_answer", "judge_lassos_cycles_extendCycle", "judge_lassos_cycles_scan", "judge_lassos_cycles_start", "judge_lassos_cycles_startCycle", "judge_lassos_cycles_take", "judge_lassos_paths_scan", "judge_lassos_paths_start", "judge_lassos_paths_take", "judge_lassos_paths_write", "judge_loops_judgeNext", "judge_loops_splitter_answer", "judge_loops_splitter_startWalk", "judge_loops_splitter_takeRequest", "judge_loops_splitter_walk", "judge_paths_scan", "judge_paths_start", "judge_paths_take", "judge_paths_write", "judged", "keepGoing", "layer", "leadsTo", "lookUpIdentity", "move", "nextMove", "noInitialStates", "none", "observedBoundary", "observedGoals", "observedLeaf", "observedPrefix", "path", "paths_scan", "paths_start", "paths_take", "paths_write", "population", "prefix", "probeStop", "probeTemporal", "probed", "probing", "reachability", "reachable", "reached", "readTrigger", "reading", "restricted", "retain", "retained", "retry", "returning", "root", "row", "running", "safety", "safetyLayer", "satisfied", "scan", "scopes", "sealed", "searching", "second", "skip", "skipped", "skipping", "split", "start", "startCycle", "startWalk", "starting", "stateLimit", "stepped", "strongPromise", "suffix", "take", "takeRequest", "temporal", "trigger", "triggerRegion", "unavailable", "unfair", "unreachable", "vacuous", "violated", "violation", "walk", "weakPromise", "write", "writing"]))
     }
 }

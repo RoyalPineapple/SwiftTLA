@@ -209,29 +209,27 @@ struct BipartiteMatching {
     }
 
     var cursorsStayInRange: Bool {
-        partner.count == leftCount && from.count == leftCount
+        let leftShape: Bool = partner.count == leftCount && from.count == leftCount
             && via.count == leftCount && cursor.count == leftCount
-            && owner.count == rightCount && seen.count == rightCount
-            && root >= 0 && root <= leftCount
+        let shape: Bool = leftShape && owner.count == rightCount && seen.count == rightCount
+        let pathInRange: Bool = shape && root >= 0 && root <= leftCount
             && current >= 0 && current <= root
             && walker >= 0 && walker <= root
-            && candidate >= 0 && candidate <= rightCount
+        let endpointsInRange: Bool = pathInRange && candidate >= 0 && candidate <= rightCount
             && gift >= 0 && gift <= rightCount
-            && (0..<rightCount).allSatisfy { right in
-                seen[right] >= 0 && seen[right] <= root
-                    && owner[right] >= 0 && owner[right] < root + 1
-            }
-            && (0..<leftCount).allSatisfy { left in
-                partner[left] >= 0 && partner[left] <= rightCount
-                    && from[left] >= 0 && from[left] <= leftCount
-                    && via[left] >= 0 && via[left] <= rightCount
-                    && (((left + 1) > root && cursor[left] == 0)
-                        || (cursor[left] >= offsets[left]
-                            && cursor[left] <= offsets[(left + 1)]))
-            }
-            && (current == 0
-                || (cursor[current - 1] >= offsets[current - 1]
-                    && cursor[current - 1] <= offsets[current]))
+        let rightInRange: Bool = endpointsInRange && (0..<rightCount).allSatisfy { right in
+            seen[right] >= 0 && seen[right] <= root
+                && owner[right] >= 0 && owner[right] < root + 1
+        }
+        let leftInRange: Bool = rightInRange && (0..<leftCount).allSatisfy { left in
+            let linksInRange: Bool = partner[left] >= 0 && partner[left] <= rightCount
+                && from[left] >= 0 && from[left] <= leftCount
+                && via[left] >= 0 && via[left] <= rightCount
+            return linksInRange && (((left + 1) > root && cursor[left] == 0)
+                || (cursor[left] >= offsets[left] && cursor[left] <= offsets[(left + 1)]))
+        }
+        return leftInRange && (current == 0
+            || (cursor[current - 1] >= offsets[current - 1] && cursor[current - 1] <= offsets[current]))
     }
 
     // The matching is a partial injection along candidate edges: each partner is a candidate of its
@@ -254,28 +252,30 @@ struct BipartiteMatching {
     // Rounds go in number order: every left vertex before the root has a partner, and every one
     // after it has none and has never been entered.
     var leftVerticesBeforeTheRootAreMatched: Bool {
-        (0..<leftCount).allSatisfy { left in
-            ((left + 1) >= root || partner[left] > 0)
-                && ((left + 1) <= root || (partner[left] == 0 && from[left] == 0))
+        let matchedPrefix: Bool = (0..<leftCount).allSatisfy { left in
+            let vertex: Int = left + 1
+            let matched: Bool = vertex >= root || partner[left] > 0
+            return matched && (vertex <= root || (partner[left] == 0 && from[left] == 0))
         }
-        && (root == 0 || from[root - 1] == 0)
+        return matchedPrefix && (root == 0 || from[root - 1] == 0)
     }
 
     // During a search, every right vertex the round has seen is free only if it is the one being
     // handed on, and its owner was entered through it from a left vertex the round has entered,
     // which had read it: the root or the owner of another seen right vertex.
     var searchFollowsAlternatingPaths: Bool {
-        walker != 0 || current == 0
-            || (0..<rightCount).allSatisfy { right in
-                seen[right] != root || root == 0
-                    || (owner[right] != 0 && via[owner[right] - 1] == (right + 1)
-                        && from[owner[right] - 1] != 0
-                        && (from[owner[right] - 1] == root
-                            || seen[partner[from[owner[right] - 1] - 1] - 1] == root)
-                        && (offsets[from[owner[right] - 1] - 1]..<cursor[from[owner[right] - 1] - 1]).contains { slot in
-                            targets[slot] == (right + 1)
-                        })
+        if walker != 0 || current == 0 { return true }
+        return (0..<rightCount).allSatisfy { right in
+            if seen[right] != root || root == 0 { return true }
+            let left: Int = owner[right]
+            guard left != 0 && via[left - 1] == right + 1 else { return false }
+            let source: Int = from[left - 1]
+            guard source != 0 else { return false }
+            let entered: Bool = source == root || seen[partner[source - 1] - 1] == root
+            return entered && (offsets[source - 1]..<cursor[source - 1]).contains { slot in
+                targets[slot] == right + 1
             }
+        }
     }
 
     // An augmentation walks from the left vertex that found a free right vertex back to the root:
@@ -476,7 +476,7 @@ struct BipartiteMatching {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
+        "4fce52538ee023754593b8517ce5eb0d8b88442a5781d6a9323433cae25d8d16"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -553,10 +553,10 @@ struct BipartiteMatching {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-            .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 216, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-            .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 232, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-            .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 243, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+        [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 209, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 214, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 230, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 242, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
             .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 259, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
             .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 272, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
             .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 293, column: 5, endLine: 298, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
@@ -567,7 +567,7 @@ struct BipartiteMatching {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
+        "4fce52538ee023754593b8517ce5eb0d8b88442a5781d6a9323433cae25d8d16"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2143,16 +2143,16 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("69095f02cefb0c32d37224b9fe756682a0a3e711a1479c3fdaea3f1160f4b235", _build, [])
+        return ("9441ea7997d9864d4848d6949960bda40e78cb4f89f8766318416bcee28c7206", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("BipartiteMatching", "a1863574e2947363")
+        ("BipartiteMatching", "89a44ea9ba9c8f40")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "BipartiteMatching", digest: "a1863574e2947363",
+        .init(name: "BipartiteMatching", digest: "89a44ea9ba9c8f40",
               symmetry: .init(enums: [.init(cases: [.string("nextLeft"), .string("scan"), .string("foundPath"), .string("augment"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"]))
     }
 }

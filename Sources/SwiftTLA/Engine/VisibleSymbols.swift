@@ -223,35 +223,35 @@ package struct VisibleSymbols {
     // Every chain, local list and relationship list is a run in order; every number names what it
     // should. A local symbol has at least one atom; a relationship leads to an earlier module.
     var validConfiguration: Bool {
-        atomCount >= 0 && moduleCount >= 0
+        let shape: Bool = atomCount >= 0 && moduleCount >= 0
             && chainOffsets.count >= 1 && chainOffsets[0] == 0
             && chainOffsets[chainOffsets.count - 1] == chainAtoms.count
-            && (1..<chainOffsets.count).allSatisfy { chain in
-                chainOffsets[chain - 1] <= chainOffsets[chain]
-            }
-            && (0..<chainAtoms.count).allSatisfy { atom in
-                chainAtoms[atom] >= 1 && chainAtoms[atom] <= atomCount
-            }
-            && localOffsets.count == moduleCount + 1 && localOffsets[0] == 0
+        let orderedChains: Bool = shape && (1..<chainOffsets.count).allSatisfy { chain in
+            chainOffsets[chain - 1] <= chainOffsets[chain]
+        }
+        let atomsInRange: Bool = orderedChains && (0..<chainAtoms.count).allSatisfy { atom in
+            chainAtoms[atom] >= 1 && chainAtoms[atom] <= atomCount
+        }
+        let localShape: Bool = atomsInRange && localOffsets.count == moduleCount + 1 && localOffsets[0] == 0
             && localOffsets[moduleCount] == locals.count
-            && edgeOffsets.count == moduleCount + 1 && edgeOffsets[0] == 0
-            && edgeOffsets[moduleCount] == edgeTargets.count
-            && edgeChains.count == edgeTargets.count
-            && (0..<moduleCount).allSatisfy { module in
-                localOffsets[module] <= localOffsets[(module + 1)]
-                    && edgeOffsets[module] <= edgeOffsets[(module + 1)]
-            }
-            && (0..<moduleCount).allSatisfy { module in
-                (edgeOffsets[module]..<edgeOffsets[(module + 1)])
-                    .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
-            }
-            && (0..<locals.count).allSatisfy { slot in
-                locals[slot] >= 1 && locals[slot] < chainOffsets.count
-                    && chainOffsets[locals[slot] - 1] < chainOffsets[locals[slot]]
-            }
-            && (0..<edgeChains.count).allSatisfy { relationship in
-                edgeChains[relationship] >= 1 && edgeChains[relationship] < chainOffsets.count
-            }
+        let edgeShape: Bool = localShape && edgeOffsets.count == moduleCount + 1 && edgeOffsets[0] == 0
+            && edgeOffsets[moduleCount] == edgeTargets.count && edgeChains.count == edgeTargets.count
+        let orderedModules: Bool = edgeShape && (0..<moduleCount).allSatisfy { module in
+            localOffsets[module] <= localOffsets[(module + 1)]
+                && edgeOffsets[module] <= edgeOffsets[(module + 1)]
+        }
+        let earlierModules: Bool = orderedModules && (0..<moduleCount).allSatisfy { module in
+            (edgeOffsets[module]..<edgeOffsets[(module + 1)])
+                .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
+        }
+        let nonemptyLocals: Bool = earlierModules && (0..<locals.count).allSatisfy { slot in
+            let chain: Int = locals[slot]
+            return chain >= 1 && chain < chainOffsets.count
+                && chainOffsets[chain - 1] < chainOffsets[chain]
+        }
+        return nonemptyLocals && (0..<edgeChains.count).allSatisfy { relationship in
+            edgeChains[relationship] >= 1 && edgeChains[relationship] < chainOffsets.count
+        }
     }
 
     /// Folds each module in order: its local symbols, then the symbols of each module it relates to.
@@ -350,12 +350,13 @@ package struct VisibleSymbols {
     // Each pair is in the table once; it joins an atom to a symbol made before it.
     var internTableHoldsEachPairOnce: Bool {
         (0..<pairAtoms.count).allSatisfy { entry in
-            pairAtoms[entry] >= 1 && pairAtoms[entry] <= atomCount
-                && pairSymbols[entry] >= 1 && pairSymbols[entry] < atomCount + (entry + 1)
-                && (1..<(entry + 1)).allSatisfy { earlier in
-                    pairAtoms[earlier - 1] != pairAtoms[entry]
-                        || pairSymbols[earlier - 1] != pairSymbols[entry]
-                }
+            let atom: Int = pairAtoms[entry]
+            guard atom >= 1 && atom <= atomCount else { return false }
+            let symbol: Int = pairSymbols[entry]
+            let earlierSymbol: Bool = symbol >= 1 && symbol < atomCount + (entry + 1)
+            return earlierSymbol && (1..<(entry + 1)).allSatisfy { earlier in
+                pairAtoms[earlier - 1] != atom || pairSymbols[earlier - 1] != symbol
+            }
         }
     }
 
@@ -596,7 +597,7 @@ package struct VisibleSymbols {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
+        "094e0397baf8b6cca0e481cf622ef2381bdbd60ca99df2d61d913aa2ce2dba87"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -680,11 +681,11 @@ package struct VisibleSymbols {
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
         [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 245, column: 5, endLine: 260, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-            .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 263, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-            .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 275, column: 5, endLine: 292, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-            .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 296, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-            .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 321, column: 5, endLine: 325, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-            .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 341, column: 5, endLine: 343, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 263, column: 5, endLine: 273, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+            .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 276, column: 5, endLine: 293, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+            .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 297, column: 5, endLine: 318, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+            .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 322, column: 5, endLine: 326, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+            .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 342, column: 5, endLine: 344, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -692,7 +693,7 @@ package struct VisibleSymbols {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
+        "094e0397baf8b6cca0e481cf622ef2381bdbd60ca99df2d61d913aa2ce2dba87"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2328,16 +2329,16 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("177c9f2b0cc9123c271359ec1281a6e24cb04b2314a94aa989d1441b1cfc9652", _build, [])
+        return ("3e91ca1405d9ba7c756db1222fca60e196c0db2254a415cad4d9b37d0ddb2dd2", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("VisibleSymbols", "283c8bf4bb68cd54")
+        ("VisibleSymbols", "8d1b37665543e459")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "VisibleSymbols", digest: "283c8bf4bb68cd54",
+        .init(name: "VisibleSymbols", digest: "8d1b37665543e459",
               symmetry: .init(enums: [.init(cases: [.string("nextModule"), .string("nextSymbol"), .string("qualify"), .string("insert"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"]))
     }
 }

@@ -295,34 +295,35 @@ package struct ValueNumbering {
     // its cursor read last, and no node is on the path twice.
     var walkIsAPathOfOpenNodes: Bool {
         (0..<frames.count).allSatisfy { depth in
-            visited[frames[depth] - 1] && value[frames[depth] - 1] == 0
-                && !order.contains(frames[depth])
-                && ((depth + 1) == 1 || targets[cursors[depth - 1] - 1] == frames[depth])
-                && ((depth + 1)..<frames.count).allSatisfy { deeper in
-                    frames[deeper] != frames[depth]
-                }
+            let member: Int = frames[depth]
+            let isOpen: Bool = visited[member - 1] && value[member - 1] == 0 && !order.contains(member)
+            return isOpen && (depth == 0 || targets[cursors[depth - 1] - 1] == member)
+                && ((depth + 1)..<frames.count).allSatisfy { deeper in frames[deeper] != member }
         }
     }
 
     // Each numbered node is in `order` once, has a code, and has the class of its key; every
     // class has a numbered node, and two classes have different keys.
     var classesAreTheKeysOfNumberedNodes: Bool {
-        (0..<order.count).allSatisfy { slot in
-            let member = order[slot]
-            return visited[member - 1] && code[member - 1] > 0
+        let numbered: Bool = (0..<order.count).allSatisfy { slot in
+            let member: Int = order[slot]
+            let eligible: Bool = visited[member - 1] && code[member - 1] > 0
                 && value[member - 1] >= 1 && value[member - 1] <= counts.count
-                && order.filter { other in other == member }.count == 1
-                && classes[[code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { edge in
-                    value[targets[edge] - 1]
-                }, default: 0] == value[member - 1]
+            return eligible && order.filter { other in other == member }.count == 1 && hasMatchingClass(member)
         }
-        && (0..<count).allSatisfy { node in
+        let complete: Bool = numbered && (0..<count).allSatisfy { node in
             value[node] == 0 || order.contains((node + 1))
         }
-        && classes.keys.count == counts.count
-        && classes.keys.allSatisfy { key in
+        return complete && classes.keys.count == counts.count && classes.keys.allSatisfy { key in
             classes[key, default: 0] >= 1 && classes[key, default: 0] <= counts.count
         }
+    }
+
+    func hasMatchingClass(_ member: Int) -> Bool {
+        let key = [code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { child in
+            value[targets[child] - 1]
+        }
+        return classes[key, default: 0] == value[member - 1]
     }
 
     // The table is a bijection between keys and their class numbers. At completion each class has a representative.
@@ -634,7 +635,7 @@ package struct ValueNumbering {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "dd1ef6a0d7ac7418d61d168bd8147600d77f00ed68a16e4fdc293ba027b289e5"
+        "a0de47a408926f701f8292033191d4d32d7dcb9c759fc32069626030c541deec"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -726,15 +727,15 @@ package struct ValueNumbering {
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
         [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 233, column: 5, endLine: 243, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 247, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 260, column: 5, endLine: 277, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 280, column: 5, endLine: 285, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 289, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .costsAreCapped: .init(file: "ValueNumbering.swift", line: 300, column: 5, endLine: 304, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 308, column: 5, endLine: 324, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 328, column: 5, endLine: 334, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 339, column: 5, endLine: 347, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .finishedVisitsExactlyTheRootClosure: .init(file: "ValueNumbering.swift", line: 364, column: 5, endLine: 366, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
+            .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 247, column: 5, endLine: 254, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 258, column: 5, endLine: 271, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 281, column: 5, endLine: 286, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 290, column: 5, endLine: 298, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .costsAreCapped: .init(file: "ValueNumbering.swift", line: 301, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 309, column: 5, endLine: 325, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 329, column: 5, endLine: 335, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 340, column: 5, endLine: 348, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .finishedVisitsExactlyTheRootClosure: .init(file: "ValueNumbering.swift", line: 365, column: 5, endLine: 367, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -742,7 +743,7 @@ package struct ValueNumbering {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "dd1ef6a0d7ac7418d61d168bd8147600d77f00ed68a16e4fdc293ba027b289e5"
+        "a0de47a408926f701f8292033191d4d32d7dcb9c759fc32069626030c541deec"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2581,16 +2582,16 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("c5d0d55b2a4e9864a56c512a916940e337a5c5eab6ed924507664d68701e9e97", _build, [])
+        return ("deadc974d2a6a6ddd42e0330b676c8d964654a46fa04470430e50be96c76d36a", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ValueNumbering", "457eae2104a82082")
+        ("ValueNumbering", "acd356d672507d9f")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "ValueNumbering", digest: "457eae2104a82082",
+        .init(name: "ValueNumbering", digest: "acd356d672507d9f",
               symmetry: .init(enums: [.init(cases: [.string("nextRoot"), .string("startWalk"), .string("descend"), .string("leave"), .string("number"), .string("price"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "descend", "leave", "nextRoot", "number", "price", "startWalk"]))
     }
 }

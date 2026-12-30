@@ -140,18 +140,19 @@ package struct DependencyOrder {
 
     // One run of dependencies for each declaration, in declaration order; each run increases.
     var validConfiguration: Bool {
-        count >= 0 && offsets.count == count + 1
+        let shape: Bool = count >= 0 && offsets.count == count + 1
             && offsets[0] == 0 && offsets[count] == targets.count
-            && (0..<count).allSatisfy { number in offsets[number] <= offsets[(number + 1)] }
-            && (0..<count).allSatisfy { number in
-                offsets[number] == offsets[(number + 1)]
-                    || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
-                        targets[dependency - 1] < targets[dependency]
-                    }
+        let ordered: Bool = shape && (0..<count).allSatisfy { number in offsets[number] <= offsets[(number + 1)] }
+        let increasing: Bool = ordered && (0..<count).allSatisfy { number in
+            let start: Int = offsets[number]
+            let end: Int = offsets[number + 1]
+            return start == end || (start + 1..<end).allSatisfy { dependency in
+                targets[dependency - 1] < targets[dependency]
             }
-            && (0..<targets.count).allSatisfy { dependency in
-                targets[dependency] >= 1 && targets[dependency] <= count
-            }
+        }
+        return increasing && (0..<targets.count).allSatisfy { dependency in
+            targets[dependency] >= 1 && targets[dependency] <= count
+        }
     }
 
     /// Whether declaration `number` is unplaced and everything it depends on is placed.
@@ -305,15 +306,16 @@ package struct DependencyOrder {
     // The cycle is the suffix of the path from the first declaration the walk met twice, closed by the
     // dependency the walk followed last, which is the first unplaced one of the path's last declaration.
     var cycleIsFirstRepeatedPathSuffix: Bool {
-        position != .finished || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
-            && path.count > 0 && cycle.count == path.count - onPath[candidate - 1] + 2
-            && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { slot in
-                cycle[slot] == path[onPath[candidate - 1] + slot - 1]
-            }
-            && edge >= offsets[path[path.count - 1] - 1] && edge < offsets[path[path.count - 1]]
-            && targets[edge] == candidate
-            && (offsets[path[path.count - 1] - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 })
+        if position != .finished || cycle.isEmpty { return true }
+        guard candidate >= 1 && candidate <= count else { return false }
+        let first: Int = onPath[candidate - 1]
+        guard first > 0 && path.count > 0 && cycle.count == path.count - first + 2 else { return false }
+        let suffix: Bool = cycle[cycle.count - 1] == candidate
+            && (0..<cycle.count - 1).allSatisfy { slot in cycle[slot] == path[first + slot - 1] }
+        guard suffix else { return false }
+        let last: Int = path[path.count - 1]
+        let closes: Bool = edge >= offsets[last - 1] && edge < offsets[last] && targets[edge] == candidate
+        return closes && (offsets[last - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 }
     }
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
@@ -448,7 +450,7 @@ package struct DependencyOrder {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "0f0722c67795717e307ed01ecda27797d3fdb628b9536a1e6aaf55b012488bff"
+        "9e83d41989b1d81ece5434220c33ee0c957ea39ff314816b14f5ad0ab10b4262"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -527,14 +529,14 @@ package struct DependencyOrder {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 172, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 183, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 192, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .lowestIsTheFirstUnplacedDeclaration: .init(file: "DependencyOrder.swift", line: 207, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 214, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 238, column: 5, endLine: 250, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 254, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+        [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 164, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 173, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 184, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 193, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .lowestIsTheFirstUnplacedDeclaration: .init(file: "DependencyOrder.swift", line: 208, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 215, column: 5, endLine: 235, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 239, column: 5, endLine: 251, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 255, column: 5, endLine: 266, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -542,7 +544,7 @@ package struct DependencyOrder {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "0f0722c67795717e307ed01ecda27797d3fdb628b9536a1e6aaf55b012488bff"
+        "9e83d41989b1d81ece5434220c33ee0c957ea39ff314816b14f5ad0ab10b4262"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -816,10 +818,10 @@ package struct DependencyOrder {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["copy": .init(file: "DependencyOrder.swift", line: 153, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            "extendPath": .init(file: "DependencyOrder.swift", line: 140, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            "placeFirstReady": .init(file: "DependencyOrder.swift", line: 118, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-            "startCycle": .init(file: "DependencyOrder.swift", line: 130, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+        ["copy": .init(file: "DependencyOrder.swift", line: 154, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            "extendPath": .init(file: "DependencyOrder.swift", line: 141, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            "placeFirstReady": .init(file: "DependencyOrder.swift", line: 119, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+            "startCycle": .init(file: "DependencyOrder.swift", line: 131, column: 5, endLine: 137, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -2074,16 +2076,16 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("f54a4151c0e0c631c01bd6251fa402cb0dc0404b97ce0d31fe234141ee1e5104", _build, [])
+        return ("b3c8973feac26b30c2bb8afce652602d190108e7b9704ba968824ec701a58768", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("DependencyOrder", "3f40a6fe097946fa")
+        ("DependencyOrder", "cf0d49df5d144eae")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "DependencyOrder", digest: "3f40a6fe097946fa",
+        .init(name: "DependencyOrder", digest: "cf0d49df5d144eae",
               symmetry: .init(enums: [.init(cases: [.string("placeFirstReady"), .string("startCycle"), .string("extendPath"), .string("copy"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"]))
     }
 }

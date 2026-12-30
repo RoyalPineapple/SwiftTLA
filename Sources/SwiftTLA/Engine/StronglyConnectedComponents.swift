@@ -219,15 +219,14 @@ package struct StronglyConnectedComponents {
 
     // Each discovered state has its own index, and the indices are one through `discovered`.
     var indicesNumberTheDiscoveredStates: Bool {
-        (1..<count + 1).filter { number in index[number - 1] > 0 }.count
-            == discovered
-            && (0..<count).allSatisfy { number in
-                index[number] >= 0 && index[number] <= discovered
-                    && (index[number] == 0
-                        || (0..<count).allSatisfy { other in
-                            (other + 1) == (number + 1) || index[other] != index[number]
-                        })
-            }
+        let numbered: Int = (1..<count + 1).filter { number in index[number - 1] > 0 }.count
+        return numbered == discovered && (0..<count).allSatisfy { number in
+            let rank: Int = index[number]
+            return rank >= 0 && rank <= discovered && (rank == 0
+                || (0..<count).allSatisfy { other in
+                    other == number || index[other] != rank
+                })
+        }
     }
 
     // Every state up to the root is discovered: a walk starts at the first state not discovered.
@@ -237,13 +236,12 @@ package struct StronglyConnectedComponents {
 
     // The stack holds exactly the open states, each once, in the order of their indices.
     var stackHoldsExactlyTheOpenStates: Bool {
-        (0..<top).allSatisfy { slot in
-            stack[slot] >= 1 && stack[slot] <= count
-                && index[stack[slot] - 1] > 0 && component[stack[slot] - 1] == 0
-                && ((slot + 1) == top
-                    || index[stack[slot] - 1] < index[stack[(slot + 1)] - 1])
+        let ordered: Bool = (0..<top).allSatisfy { slot in
+            let state: Int = stack[slot]
+            let isOpen: Bool = state >= 1 && state <= count && index[state - 1] > 0 && component[state - 1] == 0
+            return isOpen && (slot + 1 == top || index[state - 1] < index[stack[slot + 1] - 1])
         }
-        && (0..<count).allSatisfy { number in
+        return ordered && (0..<count).allSatisfy { number in
             index[number] == 0 || component[number] > 0
                 || (0..<top).contains { slot in stack[slot] == (number + 1) }
         }
@@ -270,14 +268,13 @@ package struct StronglyConnectedComponents {
     // The search path: `current` is discovered, and each state's parent was discovered before it and has
     // read the edge it was discovered by. Between two searches no state is open.
     var searchPathFollowsReadEdges: Bool {
-        ((current == 0 && top == 0) || (current > 0 && index[current - 1] > 0))
-        && (0..<count).allSatisfy { number in
-            parent[number] == 0
-                || (index[number] > index[parent[number] - 1]
-                    && index[parent[number] - 1] > 0
-                    && (offsets[parent[number] - 1]..<cursor[parent[number] - 1]).contains { edge in
-                        targets[edge] == (number + 1)
-                    })
+        let active: Bool = (current == 0 && top == 0) || (current > 0 && index[current - 1] > 0)
+        return active && (0..<count).allSatisfy { number in
+            let source: Int = parent[number]
+            return source == 0 || (index[number] > index[source - 1] && index[source - 1] > 0
+                && (offsets[source - 1]..<cursor[source - 1]).contains { edge in
+                    targets[edge] == number + 1
+                })
         }
     }
 
@@ -352,10 +349,11 @@ package struct StronglyConnectedComponents {
     // reached from it and also reach it.
     var finishedEdgesLeadToEarlierComponents: Bool {
         (0..<count).allSatisfy { number in
-            component[number] == 0 || component[number] > components
-                || (offsets[number]..<offsets[(number + 1)]).allSatisfy { edge in
-                    component[targets[edge] - 1] > 0
-                        && component[targets[edge] - 1] <= component[number]
+            let source: Int = component[number]
+            return source == 0 || source > components
+                || (offsets[number]..<offsets[number + 1]).allSatisfy { edge in
+                    let destination: Int = component[targets[edge] - 1]
+                    return destination > 0 && destination <= source
                 }
         }
     }
@@ -365,18 +363,15 @@ package struct StronglyConnectedComponents {
     // the others.
     var finishedComponentsAreStronglyConnected: Bool {
         (0..<components).allSatisfy { number in
-            Set<Int>.all(subsetsOf: (1..<count + 1).filter { member in
-                component[member - 1] == (number + 1)
-            }).allSatisfy { part in
-                part.isEmpty
-                    || part.count == (1..<count + 1).filter { member in
-                        component[member - 1] == (number + 1)
-                    }.count
-                    || part.contains { member in
-                        (offsets[member - 1]..<offsets[member]).contains { edge in
-                            component[targets[edge] - 1] == (number + 1) && !part.contains(targets[edge])
-                        }
+            let group: Int = number + 1
+            let members = (1..<count + 1).filter { member in component[member - 1] == group }
+            return Set<Int>.all(subsetsOf: members).allSatisfy { part in
+                part.isEmpty || part.count == members.count || part.contains { member in
+                    (offsets[member - 1]..<offsets[member]).contains { edge in
+                        let target: Int = targets[edge]
+                        return component[target - 1] == group && !part.contains(target)
                     }
+                }
             }
         }
     }
@@ -507,7 +502,7 @@ package struct StronglyConnectedComponents {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
+        "ee4e98a1e7ae210530ff0595065d6e7029247b2a2867248e7412f5a3623ee2c6"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -607,18 +602,18 @@ package struct StronglyConnectedComponents {
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
         [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 170, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 187, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 200, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 205, column: 5, endLine: 216, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 221, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 238, column: 5, endLine: 248, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 252, column: 5, endLine: 262, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .componentsFinishInDepthFirstOrder: .init(file: "StronglyConnectedComponents.swift", line: 278, column: 5, endLine: 285, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .discoveryFollowsRootAndEdgeOrder: .init(file: "StronglyConnectedComponents.swift", line: 289, column: 5, endLine: 302, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 306, column: 5, endLine: 314, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 319, column: 5, endLine: 327, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 332, column: 5, endLine: 348, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-            .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 351, column: 5, endLine: 356, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
+            .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 187, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 199, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 204, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 219, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 236, column: 5, endLine: 245, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 249, column: 5, endLine: 259, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .componentsFinishInDepthFirstOrder: .init(file: "StronglyConnectedComponents.swift", line: 275, column: 5, endLine: 282, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .discoveryFollowsRootAndEdgeOrder: .init(file: "StronglyConnectedComponents.swift", line: 286, column: 5, endLine: 299, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 303, column: 5, endLine: 311, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 316, column: 5, endLine: 325, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 330, column: 5, endLine: 343, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 346, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -626,7 +621,7 @@ package struct StronglyConnectedComponents {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
+        "ee4e98a1e7ae210530ff0595065d6e7029247b2a2867248e7412f5a3623ee2c6"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2086,16 +2081,16 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("a4475fc8a8916fcd6329ae84dfc5cbff56f0045e67de0e441c7fb30f1e0ca612", _build, [])
+        return ("a33b5ec10305a62902ba17df1e8b12dde467c39fcd81d139e245ee0bf003d971", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("StronglyConnectedComponents", "bec74d42b245bfa9")
+        ("StronglyConnectedComponents", "24920437fb431f57")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "StronglyConnectedComponents", digest: "bec74d42b245bfa9",
+        .init(name: "StronglyConnectedComponents", digest: "24920437fb431f57",
               symmetry: .init(enums: [.init(cases: [.string("nextRoot"), .string("walk"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "nextRoot", "walk"]))
     }
 }

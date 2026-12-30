@@ -119,14 +119,14 @@ package struct LinkedPartition {
     }
 
     var validGraph: Bool {
-        observations.count > 0 && offsets.count == observations.count + 1
+        let shape: Bool = observations.count > 0 && offsets.count == observations.count + 1
             && offsets[0] == 0 && offsets[observations.count] == targets.count && labels.count == targets.count
-            && (0..<observations.count).allSatisfy { i in
-                observations[i] >= 0 && observations[i] < observations.count && offsets[i] <= offsets[i + 1]
-            }
-            && (0..<targets.count).allSatisfy { i in
-                labels[i] >= 0 && labels[i] < targets.count && targets[i] >= 0 && targets[i] < observations.count
-            }
+        let rows: Bool = shape && (0..<observations.count).allSatisfy { i in
+            observations[i] >= 0 && observations[i] < observations.count && offsets[i] <= offsets[i + 1]
+        }
+        return rows && (0..<targets.count).allSatisfy { i in
+            labels[i] >= 0 && labels[i] < targets.count && targets[i] >= 0 && targets[i] < observations.count
+        }
     }
 
     func continuations(_ state: Int) -> Set<Continuation> {
@@ -147,9 +147,9 @@ package struct LinkedPartition {
     }
 
     var phaseMatchesRows: Bool {
-        (pc != .classify || next.count < blocks.count)
-            && (pc != .finishRound || next.count == blocks.count)
-            && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
+        let classifying: Bool = pc != .classify || next.count < blocks.count
+        let round: Bool = classifying && (pc != .finishRound || next.count == blocks.count)
+        return round && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
     }
 
     /// When done, two states share a block exactly when they observe the same and their moves lead to the
@@ -248,7 +248,7 @@ package struct LinkedPartition {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "86b58e7a44137fec2fae9fc4ef6daf0c327d30f630785fc97d587e32a92eab12"
+        "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -314,7 +314,7 @@ package struct LinkedPartition {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "86b58e7a44137fec2fae9fc4ef6daf0c327d30f630785fc97d587e32a92eab12"
+        "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1360,16 +1360,16 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("1c0a5471443ba2342b0103025058ce1cd85e742de9a6a6418dd7002c176352c4", _build, [])
+        return ("87824d6c07ea7435dfcfd7b46cdb3963e7b76a1ed3b005bbba00aaf726f6b209", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LinkedPartition", "5cd41a3ee9c6df62")
+        ("LinkedPartition", "8a05c6e3cc1b2f6b")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "LinkedPartition", digest: "5cd41a3ee9c6df62",
+        .init(name: "LinkedPartition", digest: "8a05c6e3cc1b2f6b",
               symmetry: .init(enums: [.init(cases: [.string("classify"), .string("finishRound"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "classify", "done", "finishRound"]))
     }
 }

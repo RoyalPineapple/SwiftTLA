@@ -181,17 +181,19 @@ package struct ChoiceEnumeration {
 
     // A tree: every child is a later node, and every node but the first is the child of exactly one choice.
     var validConfiguration: Bool {
-        offered.count >= 1 && first.count == offered.count
-            && (0..<offered.count).allSatisfy { place in
-                offered[place] >= 0
-                    && (offered[place] == 0
-                        || (first[place] > place + 1 && first[place] + offered[place] - 1 <= offered.count))
+        let shape: Bool = offered.count >= 1 && first.count == offered.count
+        let childrenInRange: Bool = shape && (0..<offered.count).allSatisfy { place in
+            let width: Int = offered[place]
+            return width >= 0 && (width == 0
+                || (first[place] > place + 1 && first[place] + width - 1 <= offered.count))
+        }
+        return childrenInRange && (2..<offered.count + 1).allSatisfy { place in
+            let parents = (0..<offered.count).filter { parent in
+                let width = offered[parent]
+                return width > 0 && first[parent] <= place && place < first[parent] + width
             }
-            && (2..<offered.count + 1).allSatisfy { place in
-                (0..<offered.count).filter { parent in
-                    offered[parent] > 0 && first[parent] <= place && place < first[parent] + offered[parent]
-                }.count == 1
-            }
+            return parents.count == 1
+        }
     }
 
     /// The position after the last choice, counting from one, that has another value, from position `from` back; zero
@@ -364,7 +366,7 @@ package struct ChoiceEnumeration {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "78d785b30291e780491683b3314d65c4a0636d4bb6f912a368bd6842a00f1a3c"
+        "3e9fb0ee214fc398f8eba10c167908236727cbd304ba738ee13e111fba625513"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -425,10 +427,10 @@ package struct ChoiceEnumeration {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.scriptNamesOfferedValues: .init(file: "ChoiceEnumeration.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-            .cachedOrdersFollowTheScript: .init(file: "ChoiceEnumeration.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-            .noCombinationRunsTwice: .init(file: "ChoiceEnumeration.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-            .everyCombinationRuns: .init(file: "ChoiceEnumeration.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
+        [.scriptNamesOfferedValues: .init(file: "ChoiceEnumeration.swift", line: 165, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+            .cachedOrdersFollowTheScript: .init(file: "ChoiceEnumeration.swift", line: 177, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+            .noCombinationRunsTwice: .init(file: "ChoiceEnumeration.swift", line: 183, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+            .everyCombinationRuns: .init(file: "ChoiceEnumeration.swift", line: 187, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -436,7 +438,7 @@ package struct ChoiceEnumeration {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "78d785b30291e780491683b3314d65c4a0636d4bb6f912a368bd6842a00f1a3c"
+        "3e9fb0ee214fc398f8eba10c167908236727cbd304ba738ee13e111fba625513"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -636,9 +638,9 @@ package struct ChoiceEnumeration {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["Terminating": .init(file: "ChoiceEnumeration.swift", line: 158, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-            "ask": .init(file: "ChoiceEnumeration.swift", line: 128, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-            "endRun": .init(file: "ChoiceEnumeration.swift", line: 141, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
+        ["Terminating": .init(file: "ChoiceEnumeration.swift", line: 160, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+            "ask": .init(file: "ChoiceEnumeration.swift", line: 130, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+            "endRun": .init(file: "ChoiceEnumeration.swift", line: 143, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -1491,16 +1493,16 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5a734efef832823bbba606de81dec49bbe7d0977774b52ba934561a5f3fe19ab", _build, [])
+        return ("90ed318ffcfe2addb27072c6e7cf01f7186a8d96a7c0cd4a03bd09fbbc42031e", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ChoiceEnumeration", "13179eeb8d17a58a")
+        ("ChoiceEnumeration", "fa96fc7f8d883644")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "ChoiceEnumeration", digest: "13179eeb8d17a58a",
+        .init(name: "ChoiceEnumeration", digest: "fa96fc7f8d883644",
               symmetry: .init(enums: [.init(cases: [.string("running"), .string("done")], fixed: [0, 1], claims: ["cachedOrdersFollowTheScript": [], "everyCombinationRuns": [1], "noCombinationRunsTwice": [], "scriptNamesOfferedValues": [], "terminates": [1]], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Terminating", "ask", "done", "endRun", "running"]))
     }
 }
