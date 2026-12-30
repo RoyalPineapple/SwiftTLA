@@ -30,7 +30,7 @@ extension ModelExpansion {
             return ["@_TLAStateField"]
         }
         guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self) || member.is(InitializerDeclSyntax.self)
-            || member.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil else { return [] }
+            || member.is(FunctionDeclSyntax.self) else { return [] }
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
                   || (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
@@ -57,6 +57,10 @@ extension ModelExpansion {
                 if inherited.contains("TLAValueType") { return ["@_TLAValueEnum"] }
             }
             return []
+        }
+        if let function = member.as(FunctionDeclSyntax.self),
+           let attempt = AttemptMethods.attribute(for: function, in: declaration) {
+            return [attempt]
         }
         if let initializer = member.as(InitializerDeclSyntax.self) {
             let stored = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init)
@@ -187,9 +191,16 @@ extension ModelExpansion {
         }
         // A holder's demand functions and checker binding use the same declaration identity.
         let receipt = declaration.as(StructDeclSyntax.self).flatMap { operationDemand(of: $0, in: context) }
-        let requests: [DeclSyntax] = system == nil ? [] : [
-            "@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?"
-        ]
+        // The implementation must share private access with the authored method.
+        // A separate target binding calls it through the model's typed accessors.
+        var lexical: [DeclSyntax] = []
+        if let model = declaration.as(StructDeclSyntax.self) {
+            lexical = AttemptMethods.members(in: model, context: context)
+            lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
+            if system != nil {
+                lexical.append("@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?")
+            }
+        }
         // A template is a declaration, not a checked machine. Only a client
         // binding can contribute the plan for a concrete receiver.
         if let model = declaration.as(StructDeclSyntax.self), let header = checked?.header,
@@ -203,7 +214,7 @@ extension ModelExpansion {
             }
             steps += holderInputs(in: model, header: header)
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
-            return requests + storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
+            return lexical + storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
                 target: links.target != nil, binding: receipt)
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
@@ -240,8 +251,11 @@ extension ModelExpansion {
                     if !role.isLinked {
                         access.append("""
                             mutating func _swiftTLAWith_\(raw: role.handle)<Result>(
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?,
                                 _ body: (inout \(raw: type)) throws -> Result
-                            ) rethrows -> Result { try body(&self.\(raw: role.handle)) }
+                            ) rethrows -> Result {
+                                try body(&self[_swiftTLAChild_\(raw: role.handle): _choices, assertions: _assertions])
+                            }
                             """)
                     }
                 }
@@ -280,7 +294,7 @@ extension ModelExpansion {
                 let clear = fields.compactMap { field in buffers[field.name].map { "self.\(field.identifier.text) = \($0)" } }
                 access.append("mutating func _swiftTLAReleaseBuffers() { \(raw: clear.joined(separator: "\n")) }")
             }
-            return requests + access + checkingMembers(of: model, header: header, checked: nil,
+            return lexical + access + checkingMembers(of: model, header: header, checked: nil,
                 target: links.target != nil, binding: receipt)
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system, links: links,
@@ -292,7 +306,7 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return requests + members + checkingMembers(of: model, header: header, checked: checked?.model,
+        return lexical + members + checkingMembers(of: model, header: header, checked: checked?.model,
                                      target: links.target != nil, binding: receipt)
     }
 
@@ -399,9 +413,10 @@ extension ModelExpansion {
                let role = Gate.StoredProperty(item) {
                 access.append("""
                     @_spi(SwiftTLABinding) public mutating func _swiftTLAWith_\(raw: role.name)<Result>(
+                        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?,
                         _ body: (inout \(type.trimmed)) throws -> Result
                     ) rethrows -> Result {
-                        try body(&self.\(raw: role.identifier.text))
+                        try body(&self[_swiftTLAChild_\(raw: role.name): _choices, assertions: _assertions])
                     }
                     """)
             }
@@ -702,7 +717,9 @@ extension ModelExpansion {
             let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(declaration, linked: links,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, own: system?.own, checked: checked, targetBinding: targetBinding)
-            var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
+            let surfaceOwner = system?.own?.checked ?? checked
+            var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart,
+                in: declaration, owner: surfaceOwner, context: context)
             if targetBinding {
                 surface.removeAll { item in
                     if let variable = item.as(VariableDeclSyntax.self) {
@@ -753,13 +770,17 @@ extension ModelExpansion {
 
 extension ModelExpansion {
     private static func structModelDeclarations(
-        _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
+        _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool,
+        in declaration: some DeclGroupSyntax, owner: Gate.DeclarationResult?, context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         declarations.compactMap { generated in
             // The system declares Configuration once. Its process consumes the same type.
             if ownPart, let record = generated.as(StructDeclSyntax.self),
                record.name.text == model.surface.authoredHeader?.configuration { return nil }
-            if generated.is(FunctionDeclSyntax.self) {
+            if let method = generated.as(FunctionDeclSyntax.self) {
+                if owner?.implicitSteps[method.name.text] != nil {
+                    return DeclSyntax(AttemptMethods.implicit(method, in: declaration, context: context))
+                }
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }

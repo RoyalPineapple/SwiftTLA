@@ -186,6 +186,8 @@ extension MacroExpansionHost {
             guard let attribute = Gate.modelAttribute(in: model) else { throw EngineExpansionError.unsupportedLayout }
             var system = try WiredSystemSyntax.read(model, checked: binding.owner)
             system?.targetBinding = true
+            // The attached role already owns the authored overloads and lending
+            // accessors. Only implicit process turns need bodies in this extension.
             let members = try ModelMacro.Expansion.emitMembers(of: attribute, declaration: model, checked: binding.owner,
                 system: system, links: links, separateSurface: nil, receipt: (module, binding.record),
                 targetBinding: true, in: context)
