@@ -236,7 +236,7 @@ struct FiniteSafetyObservationTests {
         #expect(prefix.states == [0, 1])
         #expect(prefix.actions == [.stay])
         #expect(!prefix.isOutsideRetainedGraph)
-        #expect(report.conjunct == nil)
+        #expect(report.conjunct == 0)
     }
 
     @Test("A conditional stays in its selected behavior, even beside an unconditional finite leaf")
@@ -460,8 +460,21 @@ struct FiniteSafetyObservationTests {
         let report = try #require(graph.temporalResults[.finite])
         let prefix = try #require(report.safetyPrefix)
         #expect(report.status == .violated)
+        #expect(report.conjunct == 0)
         #expect(prefix.isOutsideRetainedGraph)
         #expect(prefix.states == [0, 2])
+    }
+
+    @Test("An excluded failure names its outer conjunct even when the earlier sibling has no finite leaves")
+    func excludedConjunct() throws {
+        let graph = try retained(.all([
+            .eventually { _, after in after == 0 },
+            .all([.always { _, after in after != 2 }])
+        ]))
+        let report = try #require(graph.temporalResults[.finite])
+        #expect(report.conjunct == 1)
+        #expect(report.safetyPrefix?.isOutsideRetainedGraph == true)
+        #expect(report.safetyPrefix?.states == [0, 2])
     }
 
     @Test("A later arrival can disprove an earlier leaf than an excluded start")
@@ -474,7 +487,9 @@ struct FiniteSafetyObservationTests {
         let roots = [2, 0].map { SafetyOccurrence(snapshot: $0, claim: condition) }
         let graph = try Graph(initialMachines: roots, maximumStates: 2,
                               checking: .init(properties: [.finite], checkDeadlock: false))
-        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        let report = try #require(graph.temporalResults[.finite])
+        #expect(report.conjunct == 0)
+        let prefix = try #require(report.safetyPrefix)
         #expect(prefix.isOutsideRetainedGraph)
         #expect(prefix.states == [0, 2])
         #expect(prefix.actions == [.stay])

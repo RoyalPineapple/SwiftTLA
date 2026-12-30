@@ -1337,17 +1337,21 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         for property in capture.facts.claims {
             guard pending != nil, let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             let witness = capture.facts.temporalProbeWitnesses[property]
+            let boundaryLeaf = capture.facts.boundaryLeaf(for: property)
             var prior: (report: ClaimRows<Machine>.Report, prefix: Trace, receipts: [Int: TurnReceipt])?
             if let witness {
+                guard let boundaryLeaf, condition.predicates.indices.contains(boundaryLeaf) else {
+                    throw ExplorationError.configurationMismatch
+                }
                 let route = try capture.facts.trace(to: .arrival(witness.snapshot, witness.arrival, []))
                 let report = ClaimRows<Machine>.Report(status: .violated, reason: .violatingSafetyPrefix,
                     safetyPrefix: .init(states: route.steps.map(\.state), actions: route.steps.dropFirst().map(\.action),
-                        isOutsideRetainedGraph: true))
+                        isOutsideRetainedGraph: true), conjunct: condition.predicates[boundaryLeaf].conjunct)
                 prior = (report, route.prefix, route.receipts)
             }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
             let answer = try rows.evaluateClaim(condition, using: &pending!, prior: prior?.report,
-                boundaryLeaf: capture.facts.boundaryLeaf(for: property), receipt: capture.facts.finiteReceipt(for: property),
+                boundaryLeaf: boundaryLeaf, receipt: capture.facts.finiteReceipt(for: property),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
             var trace = answer.trace
@@ -1719,7 +1723,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
                 trace = failure.prefix
                 result = .init(status: .violated, reason: .violatingSafetyPrefix,
                     safetyPrefix: .init(states: trace.path.map { snapshots[$0 - 1] }, actions: trace.edges.map { actions[$0 - 1] }),
-                    conjunct: boundary == nil ? binding.predicates[failure.leaf].conjunct : nil)
+                    conjunct: binding.predicates[failure.leaf].conjunct)
             } else if let prior {
                 return (prior, empty)
             } else {
