@@ -470,7 +470,10 @@ jobs:
               serial=(LinkedRunTests ConcurrentNativeCheckTests)
               serial_product=(--test-product SwiftTLATests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
-            ordinary-testing) configuration=debug; selection=() ;;
+            ordinary-testing) configuration=debug; selection=()
+              # Keep the one-minute service, cancellation and lock deadlines independent of the parallel queue.
+              serial=(cannotLaunchAfterStop writeWhileSuspended WorkerCancellationTests abandonedLock)
+              serial_product=(--test-product SwiftTLATestingTests) ;;
             # Run every bounded prefix check against the runtime without first building the compiler fixtures.
             # The Linux SwiftBuild aggregate links a separate launcher as well as the test bundle.
             ordinary-temporal) configuration=debug; selection=(--filter LivenessRootSkipTests)
