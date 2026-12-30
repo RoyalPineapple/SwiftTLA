@@ -195,7 +195,7 @@ public struct _AuthoredCursor: Sendable {
     ) throws -> Bool {
         guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
         return try !source.answer(.failed(site), for: action) { cursor, accept in
-            try produce(action, cursor) { next, reply in try accept(next, reply) }
+            try withoutActuallyEscaping(accept) { try produce(action, cursor, $0) }
         }
     }
 
