@@ -63,9 +63,15 @@ struct FairLoopSearch {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _splitter._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("splitter")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_splitter._swiftTLARequests, from: "splitter")
+                    }
                 }
                 yield &_splitter
             }
@@ -83,9 +89,15 @@ struct FairLoopSearch {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _judge._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("judge")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: "judge")
+                    }
                 }
                 yield &_judge
             }
@@ -332,6 +344,8 @@ struct FairLoopSearch {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _splitter: TarjanSplitter
@@ -684,14 +698,14 @@ struct FairLoopSearch {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<FairLoopSearch>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
+        let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
         try SwiftTLA._authoredStep(_model.`judgeNext`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<FairLoopSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<FairLoopSearch>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
             return false
         }
         return true
@@ -808,6 +822,33 @@ struct FairLoopSearch {
         return SwiftTLA.TLAValue.record(TLARecord([.init("members", try FairLoopSearch._nativeFormalValue12(value.`members`))]))
     }
 
+    private enum _EnabledStep: Sendable {
+        case action(Action)
+    }
+
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch step {
+        case .action(let action):
+            do {
+                return try Self._swiftTLAEnabled(action, on: self)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
+        }
+    }
+
+    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _selected: Interleaving.Action
+        switch _action {
+        case .search:
+            _selected = ._input(_action)
+        case .judgeNext:
+            _selected = .`_inside_self`(_action)
+        }
+        return try Interleaving._ownedEnabled(_selected, on: _model)
+    }
+
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
     /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
     /// answers the same outside it.
@@ -831,7 +872,7 @@ struct FairLoopSearch {
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -843,7 +884,7 @@ struct FairLoopSearch {
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -866,7 +907,7 @@ struct FairLoopSearch {
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -878,7 +919,7 @@ struct FairLoopSearch {
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1595,7 +1636,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("8b2b68c467646f94707c3386cf701c5a1839c879392de3111476249d55e105d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("1e3378bf0762a6c903e6661c0b99ad0625c76dd01e5b5ad5a2564009aaf63e93", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

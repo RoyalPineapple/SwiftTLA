@@ -15,9 +15,15 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _calls._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("calls")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_calls._swiftTLARequests, from: "calls")
+                    }
                 }
                 yield &_calls
             }
@@ -38,9 +44,15 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _replies._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("replies")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_replies._swiftTLARequests, from: "replies")
+                    }
                 }
                 yield &_replies
             }
@@ -136,6 +148,8 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         requests.keys.count == replies.waiting.count
             && calls.pending.keys.count == replies.waiting.count + replies.ready.count
     }
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     init(calls: LeasePool, replies: Continuations<Answer>) {
         self._swiftTLAState_requests = Self._swiftTLAStart_requests

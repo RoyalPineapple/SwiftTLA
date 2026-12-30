@@ -52,9 +52,15 @@ public struct Driver<M: Model> {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _receiver._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("receiver")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: "receiver")
+                    }
                 }
                 yield &_receiver
             }
@@ -75,9 +81,15 @@ public struct Driver<M: Model> {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _inbox._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("inbox")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: "inbox")
+                    }
                 }
                 yield &_inbox
             }
@@ -98,9 +110,15 @@ public struct Driver<M: Model> {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _outbox._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("outbox")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: "outbox")
+                    }
                 }
                 yield &_outbox
             }
@@ -205,6 +223,8 @@ public struct Driver<M: Model> {
         inbox.pending.count <= inbox.capacity && outbox.pending.count <= outbox.capacity
     }
 
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
+
     public init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?]) {
         self._swiftTLAState_closed = Self._swiftTLAStart_closed
         self._swiftTLAState_publicationPlan = Self._swiftTLAStart_publicationPlan
@@ -251,7 +271,7 @@ public struct Driver<M: Model> {
             do {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -263,7 +283,7 @@ public struct Driver<M: Model> {
             do {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)

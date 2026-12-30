@@ -249,9 +249,15 @@ struct ArrivalReview {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _review._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("review")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: "review")
+                    }
                 }
                 yield &_review
             }
@@ -544,6 +550,8 @@ struct ArrivalReview {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _review: ClaimReview
@@ -1133,7 +1141,7 @@ struct ArrivalReview {
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -1145,7 +1153,7 @@ struct ArrivalReview {
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1810,7 +1818,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("4ef0361e90f813f6a6db5f20edfa2543bc6ff38f82574be8f05f7231b0443441", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("7f6ba6bb1930db9c3f261c9928cc2127bcdc08c08b4bbbeabe2ce96116307546", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -333,9 +333,15 @@ package struct LiveExecution {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _scheduler._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("scheduler")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: "scheduler")
+                    }
                 }
                 yield &_scheduler
             }
@@ -535,6 +541,8 @@ package struct LiveExecution {
             case `fail` = "fail"
         }
     }
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _scheduler: Scheduler
@@ -984,6 +992,41 @@ package struct LiveExecution {
                 return SwiftTLA._nativeFormalString("session")
             }
         }()
+    }
+
+    private enum _EnabledStep: Sendable {
+        case action(Action)
+    }
+
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch step {
+        case .action(let action):
+            do {
+                return try Self._swiftTLAEnabled(action, on: self)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
+        }
+    }
+
+    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _selected: Interleaving.Action
+        switch _action {
+        case .begin:
+            _selected = ._input(_action)
+        case .commitInput:
+            _selected = ._input(_action)
+        case .prepare:
+            _selected = ._input(_action)
+        case .commit:
+            _selected = ._input(_action)
+        case .finish:
+            _selected = ._input(_action)
+        case .fail:
+            _selected = ._input(_action)
+        }
+        return try Interleaving._ownedEnabled(_selected, on: _model)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -1690,7 +1733,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("6f7400bd7164baa406b4c8b376719d8dca7772497af0ef2cf32d24414b6013e5", _build, [Scheduler.self])
+        return ("64fcd6c3e6992f7e8eb18e8c3a951dd2f8688f33a39c2b58975ad3dbea060410", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

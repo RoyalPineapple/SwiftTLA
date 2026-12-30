@@ -119,9 +119,15 @@ struct LassoSearch {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _cycles._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("cycles")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_cycles._swiftTLARequests, from: "cycles")
+                    }
                 }
                 yield &_cycles
             }
@@ -139,9 +145,15 @@ struct LassoSearch {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("paths")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: "paths")
+                    }
                 }
                 yield &_paths
             }
@@ -714,6 +726,8 @@ struct LassoSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _cycles: FairCycleSearch
         let _paths: PathSearch
@@ -1154,14 +1168,14 @@ struct LassoSearch {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<LassoSearch>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
+        let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
         try SwiftTLA._authoredStep(_model.`advance`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = LassoSearch._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
             return false
         }
         return true
@@ -1391,6 +1405,35 @@ struct LassoSearch {
         return SwiftTLA.TLAValue.record(TLARecord([.init("first", try LassoSearch._nativeFormalValue27(value.`first`)), .init("via", try LassoSearch._nativeFormalValue27(value.`via`)), .init("second", try LassoSearch._nativeFormalValue27(value.`second`)), .init("visit", try LassoSearch._nativeFormalValue27(value.`visit`)), .init("allowed", try LassoSearch._nativeFormalValue27(value.`allowed`)), .init("stutter", try LassoSearch._nativeFormalValue27(value.`stutter`))]))
     }
 
+    private enum _EnabledStep: Sendable {
+        case action(Action)
+    }
+
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch step {
+        case .action(let action):
+            do {
+                return try Self._swiftTLAEnabled(action, on: self)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
+        }
+    }
+
+    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _selected: Interleaving.Action
+        switch _action {
+        case .find:
+            _selected = ._input(_action)
+        case .reuse:
+            _selected = ._input(_action)
+        case .advance:
+            _selected = .`_inside_self`(_action)
+        }
+        return try Interleaving._ownedEnabled(_selected, on: _model)
+    }
+
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
     /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
     /// answers the same outside it.
@@ -1414,7 +1457,7 @@ struct LassoSearch {
             do {
                 try SwiftTLA._authoredStep(`answered`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -1426,7 +1469,7 @@ struct LassoSearch {
             do {
                 try SwiftTLA._authoredStep(`answered`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1449,7 +1492,7 @@ struct LassoSearch {
             do {
                 try SwiftTLA._authoredStep(`received`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -1461,7 +1504,7 @@ struct LassoSearch {
             do {
                 try SwiftTLA._authoredStep(`received`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2405,7 +2448,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("b7a7ade03b14282903f75e6c6720f431130b9d20bb4e94ab0f79d654ffcc2872", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("05a64fdca942807bf9f5e30fa487dc861aa308b22de208ba9b3f9615247985fd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

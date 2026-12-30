@@ -261,9 +261,15 @@ struct Explore {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _exploration._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("exploration")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_exploration._swiftTLARequests, from: "exploration")
+                    }
                 }
                 yield &_exploration
             }
@@ -284,9 +290,15 @@ struct Explore {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _arrival._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("arrival")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_arrival._swiftTLARequests, from: "arrival")
+                    }
                 }
                 yield &_arrival
             }
@@ -876,6 +888,8 @@ struct Explore {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _exploration: ExplorationControl
@@ -1673,7 +1687,7 @@ struct Explore {
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -1685,7 +1699,7 @@ struct Explore {
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2540,7 +2554,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("e331a078f5efa4a49bfa3eb8124c4f89b324cfeb2715142708aa9e6f8ec0eb8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("8150f412edceb87b8bdc7133ce2cbb48fe585249b496bda2dad1856f6ed158fd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

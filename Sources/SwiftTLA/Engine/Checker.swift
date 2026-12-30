@@ -301,9 +301,15 @@ struct Checker {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _explore._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("explore")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_explore._swiftTLARequests, from: "explore")
+                    }
                 }
                 yield &_explore
             }
@@ -321,9 +327,15 @@ struct Checker {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("paths")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: "paths")
+                    }
                 }
                 yield &_paths
             }
@@ -341,9 +353,15 @@ struct Checker {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _replay._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("replay")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_replay._swiftTLARequests, from: "replay")
+                    }
                 }
                 yield &_replay
             }
@@ -361,9 +379,15 @@ struct Checker {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _judge._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("judge")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: "judge")
+                    }
                 }
                 yield &_judge
             }
@@ -1010,6 +1034,8 @@ struct Checker {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _explore: Explore
@@ -2222,7 +2248,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`explored`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2234,7 +2260,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`explored`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2257,7 +2283,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`found`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2269,7 +2295,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`found`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2292,7 +2318,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2304,7 +2330,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2327,7 +2353,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`analyzed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2339,7 +2365,7 @@ struct Checker {
             do {
                 try SwiftTLA._authoredStep(`analyzed`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -3567,7 +3593,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("97fc3069bd56ac5e8c9ca9c9481e1786441e92dafad4f76d96646da35b3e6a05", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("e86881ab059f0f03d1e6a89e1e217ef1539f825c5ddac87b7230488fa2a66882", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

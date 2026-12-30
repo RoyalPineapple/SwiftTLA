@@ -92,9 +92,15 @@ struct RetainedClaims {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _review._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("review")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: "review")
+                    }
                 }
                 yield &_review
             }
@@ -239,6 +245,8 @@ struct RetainedClaims {
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _review: ProjectionReview
@@ -634,14 +642,14 @@ struct RetainedClaims {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<RetainedClaims>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
+        let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
         try SwiftTLA._authoredStep(_model.`advance`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = RetainedClaims._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
             return false
         }
         return true
@@ -677,6 +685,37 @@ struct RetainedClaims {
 
     private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
         try out.boolean(value)
+    }
+
+    private enum _EnabledStep: Sendable {
+        case action(Action)
+    }
+
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch step {
+        case .action(let action):
+            do {
+                return try Self._swiftTLAEnabled(action, on: self)
+            }
+            catch {
+                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+            }
+        }
+    }
+
+    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _selected: Interleaving.Action
+        switch _action {
+        case .answerTransition:
+            _selected = ._input(_action)
+        case .answerCondition:
+            _selected = ._input(_action)
+        case .answerBehavior:
+            _selected = ._input(_action)
+        case .advance:
+            _selected = .`_inside_self`(_action)
+        }
+        return try Interleaving._ownedEnabled(_selected, on: _model)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -1285,7 +1324,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("40dd86fd9dd4f5840b3791ee2bd76d24831c7736e509a9cc85d0c520a593fbe2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("c4ca5e9184fe9c23cfba94a5f6ad355b14b167d0689e3d1cf76fac87bad41a60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

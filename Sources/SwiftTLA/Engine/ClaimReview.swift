@@ -91,9 +91,15 @@ struct ClaimReview {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _inspection._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("inspection")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_inspection._swiftTLARequests, from: "inspection")
+                    }
                 }
                 yield &_inspection
             }
@@ -195,6 +201,8 @@ struct ClaimReview {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _inspection: ClaimInspection
@@ -574,7 +582,7 @@ struct ClaimReview {
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -586,7 +594,7 @@ struct ClaimReview {
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1154,7 +1162,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e93577f54f68a348464a55f9bb4c1ec84b6644468c4f320db47e12b5ec927b94", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("26f4ab15f2f9a35280628dfec50a6b9794a5b45f4c39eb56e4a9fb50ce4d7ba7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

@@ -148,9 +148,15 @@ struct TemporalJudge {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("paths")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: "paths")
+                    }
                 }
                 yield &_paths
             }
@@ -168,9 +174,15 @@ struct TemporalJudge {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _loops._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("loops")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_loops._swiftTLARequests, from: "loops")
+                    }
                 }
                 yield &_loops
             }
@@ -188,9 +200,15 @@ struct TemporalJudge {
         }
         _modify {
             do {
+                if _swiftTLARequests != nil {
+                    _lassos._swiftTLARequests = _swiftTLARequests?.child
+                }
                 SwiftTLA._enterOwned("lassos")
                 defer {
                     SwiftTLA._leaveOwned()
+                    if _swiftTLARequests != nil {
+                        _swiftTLARequests?.take(&_lassos._swiftTLARequests, from: "lassos")
+                    }
                 }
                 yield &_lassos
             }
@@ -1062,6 +1080,8 @@ struct TemporalJudge {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _paths: PathSearch
         let _loops: FairLoopSearch
@@ -1558,14 +1578,14 @@ struct TemporalJudge {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<TemporalJudge>(_model)
-        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount
+        let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
         try SwiftTLA._authoredStep(_model.`advance`())
         let _to: _ControlLocation
         _to = _ControlLocation.location0
         _model._swiftTLAPosition = TemporalJudge._authoredPosition(_to)
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._authoredSendCount {
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
             return false
         }
         return true
@@ -2033,7 +2053,7 @@ struct TemporalJudge {
             do {
                 try SwiftTLA._authoredStep(`walked`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2045,7 +2065,7 @@ struct TemporalJudge {
             do {
                 try SwiftTLA._authoredStep(`walked`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2068,7 +2088,7 @@ struct TemporalJudge {
             do {
                 try SwiftTLA._authoredStep(`grouped`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2080,7 +2100,7 @@ struct TemporalJudge {
             do {
                 try SwiftTLA._authoredStep(`grouped`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2103,7 +2123,7 @@ struct TemporalJudge {
             do {
                 try SwiftTLA._authoredStep(`selected`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
             return
         }
@@ -2115,7 +2135,7 @@ struct TemporalJudge {
             do {
                 try SwiftTLA._authoredStep(`selected`(_output))
             } catch {
-                SwiftTLA._failOwnedOutputs(error)
+                SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -3215,7 +3235,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("7edb9acb5d8fa0ccd422ca07af38bbba7db9b48bafd1c7dfa518c7cc45dd96a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("75d626a8afd364a5f0ed24f13e6987eec7eb86db6cd96d2db3a2792f2b145535", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)
