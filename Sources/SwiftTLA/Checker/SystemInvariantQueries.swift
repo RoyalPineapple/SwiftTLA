@@ -415,12 +415,12 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     }
 
     /// The fixed key domain is independent of the current values of the claim.
-    public static func temporal<IDs: Sequence>(
+    public static func temporal<Key: Hashable & Sendable>(
         _ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
-        ids: @escaping @Sendable (Spec.Model) throws -> IDs,
+        ids: @escaping @Sendable (Spec.Model) throws -> [Key],
         eachId word: @escaping @Sendable (_TemporalPredicate<SystemSnapshot<Spec>>) -> TemporalCondition<_TemporalPredicate<SystemSnapshot<Spec>>>,
-        _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TotalMap<IDs.Element, Bool>
-    ) -> Self where IDs.Element: Hashable & Sendable {
+        _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TotalMap<Key, Bool>
+    ) -> Self {
         typealias State = SystemSnapshot<Spec>
         return Self(property: property, name: name, kind: .temporal { start in
             let keys = try ids(start._systemModelForStep())
