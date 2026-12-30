@@ -265,14 +265,17 @@ struct Checker {
         try #when(claim > 0 && judge.phase == .idle)
         try #when(boundaries.isEmpty || boundaries[claim - 1].visit == 0
                   || (earlierFairFailure && status == .violated))
-        try #when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
-                   && graph.initial.contains(trace.path[0])
-                   && trace.edges.count + 1 == trace.path.count + trace.loop.count
-                   && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1]
-                   && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count }
-                   && trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count }
-                   && trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) })
-                  || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty))
+        if status == .violated {
+            try #when(!trace.path.isEmpty && !trace.loop.isEmpty)
+            try #when(graph.initial.contains(trace.path[0]))
+            try #when(trace.edges.count + 1 == trace.path.count + trace.loop.count)
+            try #when(trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1])
+            try #when(trace.path.allSatisfy { $0 > 0 && $0 <= graph.count })
+            try #when(trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count })
+            try #when(trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) })
+        } else {
+            try #when(trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty)
+        }
         let number = claim
         if trace.path.isEmpty {
             claim = 0
@@ -354,8 +357,8 @@ struct Checker {
                   && (0..<graph.initial.count).allSatisfy { index in graph.initial[index] == index + 1 })
         try #when(graph.offsets[explore.exploration.head] == graph.targets.count)
         try #when((0..<projected.count).allSatisfy { index in
-            projected[index] > 0 && projected[index] <= graph.targets.count
-                && (index == 0 || projected[index - 1] < projected[index])
+            let slot = projected[index]
+            return slot > 0 && slot <= graph.targets.count && (index == 0 || projected[index - 1] < slot)
         })
         self.graph = graph
         self.projected = projected
