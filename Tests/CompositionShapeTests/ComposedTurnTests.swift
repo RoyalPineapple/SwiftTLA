@@ -2,6 +2,38 @@
 import Testing
 
 struct ComposedTurnTests {
+    @Test func inputProbeKeepsTheHandlersOfTheSuspendedTurn() throws {
+        typealias Machine = ProductInspector.Interleaving
+        let start = try Machine.makeMachine()
+        var steps: [MachineStep<Machine>] = []
+        try TurnReceipt.recording {
+            try PendingSource(start).visit { outcome in
+                if case .step(let step) = outcome { steps.append(step) }
+                return true
+            }
+        }
+        try #require(steps.count == 3)
+        let input = steps[0]
+        #expect(input.action == .inspect)
+        #expect(try input.successor._systemModelForStep().inspected)
+        let inputReceipt = try #require(input.receipt)
+        #expect(inputReceipt.taken.isEmpty)
+        // The guard found arm 1 after arm 0 refused. Only arm 2 runs on resume.
+        for value in 1...2 {
+            let turn = steps[value]
+            let model = try turn.successor._systemModelForStep()
+            #expect(!model.inspected && model.signal.value == value && model.result == value)
+            let receipt = try #require(turn.receipt)
+            #expect(receipt.choice?.taken == [value])
+            #expect(receipt.taken.map(\.method) == ["read"])
+            #expect(try receipt.taken.map { try $0.output.value(as: ProductSignal.Output.self) }
+                == [.measured(value: value)])
+            let reported = try #require(try start._recordedTurn(turn.action, from: start.snapshot,
+                                                                to: turn.successor.snapshot, receipt: receipt))
+            #expect(reported.events.moves.map(\.action) == ["pick", "read"])
+        }
+    }
+
     @Test func bothHandlersShareTheTurnAndKeepTheirSends() throws {
         let start = try ProductPairHolder.Interleaving.makeMachine()
         var steps: [MachineStep<ProductPairHolder.Interleaving>] = []

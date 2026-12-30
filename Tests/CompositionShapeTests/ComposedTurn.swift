@@ -17,6 +17,25 @@ struct ProductSignal {
 }
 
 @TLAModel
+struct ProductInspector {
+    @Owned private(set) var signal = ProductSignal()
+    private(set) var inspected = false
+    private(set) var result = 0
+
+    @Action mutating func inspect() throws {
+        try #when(isEnabled(.action(.pick)))
+        inspected = true
+    }
+
+    @Outputs(of: \Self.signal)
+    private mutating func read(_ output: ProductSignal.Output) {
+        switch output {
+        case .measured(let value): result = value
+        }
+    }
+}
+
+@TLAModel
 struct ProductSink {
     private(set) var seen = false
     @Action mutating func ping() { seen = true }

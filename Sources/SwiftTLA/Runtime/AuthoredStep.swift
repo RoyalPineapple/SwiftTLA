@@ -380,11 +380,11 @@ enum _TakenOutputs {
         return false
     }
 
-    /// Nested readiness may collect a separate prefix. It must not
-    /// append that prefix's requests to the surrounding attempt.
+    /// A nested probe can supply the next physical turn. Keep recording its
+    /// handlers on that turn's receipt, separate from the enclosing attempt.
     static func isolating<R>(_ body: () throws -> R) rethrows -> R {
-        let local: Scope? = recording ? .report : nil
-        return try $scope.withValue(local, operation: body)
+        guard case .attempt = scope else { return try body() }
+        return try reporting(body)
     }
 
     static var observer: Locked<Capture>? {
