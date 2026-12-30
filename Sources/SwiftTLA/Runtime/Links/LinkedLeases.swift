@@ -10,7 +10,7 @@ struct LinkedLeases: Sendable {
 
     /// Bind each ticket in its own pool. During projection the destination
     /// also includes the prefix already rebound but not yet published.
-    private func checkWait(_ address: LinkedReturnAddress, review: CallerReview, carrying prefix: Projection? = nil) throws {
+    private func checkWait(_ address: LinkedReturnAddress, review: LeasePool.CallerReview, carrying prefix: Projection? = nil) throws {
         switch review {
         case .refuse: throw SystemMachineError.memberMismatch
         case .preserve: return
@@ -34,8 +34,7 @@ struct LinkedLeases: Sendable {
     /// same ticket while changing queues, including on the quiet reply path.
     mutating func reserve(_ address: LinkedReturnAddress, on endpoint: Int, through boxes: [Int],
                           capacity: Int) throws -> LeasePool.Call {
-        let review = AdmissionRules.callerReview(retired: address.retired, capacity: capacity, projecting: false)
-        try checkWait(address, review: review)
+        try checkWait(address, review: LeasePool.requestReview(retired: address.retired, capacity: capacity))
         if endpoints[endpoint] == nil {
             endpoints[endpoint] = ReplyEndpoint(
                 calls: LeasePool(endpoint: endpoint, tickets: Array(1...capacity), callers: []),
@@ -66,9 +65,7 @@ struct LinkedLeases: Sendable {
             guard let prior = slot.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
             let (next, boxes) = try rebind(address)
             let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
-            let review = AdmissionRules.callerReview(retired: slot.calls.retired.contains(ticket),
-                                                     capacity: slot.replies.capacity, projecting: true)
-            try checkWait(next, review: review, carrying: (slot.calls, requests, ready))
+            try checkWait(next, review: slot.calls.projectionReview(ticket), carrying: (slot.calls, requests, ready))
             pending[ticket] = caller
             return next
         }

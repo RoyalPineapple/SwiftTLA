@@ -35,6 +35,21 @@ public struct LeasePool {
         case resume, retire, invalid
     }
 
+    enum CallerReview: String, CaseIterable, Sendable {
+        case refuse, inspect, preserve
+    }
+
+    /// A new request must come from a live process and have a ticket domain.
+    static func requestReview(retired: Bool, capacity: Int) -> CallerReview {
+        retired || capacity <= 0 ? .refuse : .inspect
+    }
+
+    /// A projected retired ticket still has to drain, even when its
+    /// replacement already owns the same process binding.
+    func projectionReview(_ ticket: Int) -> CallerReview {
+        retired.contains(ticket) ? .preserve : .inspect
+    }
+
     public let endpoint: Int
     public let tickets: [Int]
     public let callers: [Caller]

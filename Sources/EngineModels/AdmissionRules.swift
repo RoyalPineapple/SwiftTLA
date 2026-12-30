@@ -6,11 +6,6 @@ package enum DrainWake: String, CaseIterable, Hashable, Sendable {
     case launch, keep, park
 }
 
-@TLAShared
-package enum CallerReview: String, CaseIterable, Hashable, Sendable {
-    case refuse, inspect, preserve
-}
-
 /// Decisions shared by the bounded engine models and the running app.
 @TLALibrary
 package enum AdmissionRules {
@@ -42,12 +37,6 @@ package enum AdmissionRules {
 
     package static func acceptsReply(operationMatches: Bool, recipientMatches: Bool) -> Bool {
         operationMatches && recipientMatches
-    }
-
-    /// Rebinding preserves retired tickets until they drain. Only live
-    /// processes may issue a request or compete for a new wait.
-    package static func callerReview(retired: Bool, capacity: Int, projecting: Bool) -> CallerReview {
-        projecting ? (retired ? .preserve : .inspect) : (retired || capacity <= 0 ? .refuse : .inspect)
     }
 
     /// Check one physical request or saved answer. A different suspension
