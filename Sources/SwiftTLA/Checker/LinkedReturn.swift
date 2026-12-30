@@ -110,3 +110,47 @@ extension SystemSpecification {
         }
     }
 }
+
+extension SystemMachine {
+    /// Carry each installed driver's FIFO and the matching return endpoint together.
+    /// A target may reorder or rename roles and change the declared capacities.
+    func project<Source: SystemSpecification>(
+        _ model: Spec.Model, from source: SystemSnapshot, in _: Source.Type,
+        roles: [Int], sourceMembers: [SystemMemberState]
+    ) throws -> Self {
+        let owner = NetworkOwner(model)
+        let target = SystemModels(members: roles.map { sourceMembers[$0] }, configuration: snapshot.configuration, owner: owner)
+        let stored = try Spec.store(model, into: target)
+        var leases = LinkedLeases()
+        let queues = try Self.wires(for: stored).map { wire in
+            let box = wire.linkedMember
+            guard let driver = sourceMembers[roles[box]].driver(for: wire.copyNumber) else { throw SystemMachineError.memberMismatch }
+            let pair = driver.queues
+            guard let queue = wire.carried == nil ? pair.outbox : pair.inbox else { throw SystemMachineError.memberMismatch }
+            if wire.carried != nil {
+                let receiver = Spec.members[box].role
+                guard let endpoint = SystemWire<Source>.endpoint(for: roles[box], copy: wire.copyNumber) else {
+                    throw SystemMachineError.memberMismatch
+                }
+                try leases.carry(from: source.leases, endpoint: endpoint, to: wire.endpoint) { address in
+                    var hops = address.hops
+                    if let first = hops.first {
+                        guard let role = roles.firstIndex(where: { Source.members[$0].role == first.role }) else {
+                            throw SystemMachineError.memberMismatch
+                        }
+                        hops[0] = .init(role: Spec.members[role].role, requirement: first.requirement, copy: first.copy)
+                    }
+                    let service = hops.isEmpty ? receiver : address.service
+                    guard let path = Self.recipient(hops[...], service: service, from: receiver) else {
+                        throw SystemMachineError.memberMismatch
+                    }
+                    return (.init(hops: hops, family: address.family, process: address.process, site: address.site,
+                                  service: service, operation: address.operation, retired: address.retired), path)
+                }
+            }
+            return queue.resized(to: wire.capacity)
+        }
+        let installed = try Spec.updatedOwner(owner, stored, snapshot.configuration, queues: queues)
+        return Self(members: stored, configuration: snapshot.configuration, owner: installed, leases: leases)
+    }
+}

@@ -1,3 +1,7 @@
+extension SystemSpecification where Configuration == EmptyModelConfiguration {
+    public static func _refinementConfiguration(of _: Model) -> Configuration { .init() }
+}
+
 extension SystemSnapshot {
     /// A projected fairness condition reads the two actual roots of a system edge.
     @_documentation(visibility: internal)

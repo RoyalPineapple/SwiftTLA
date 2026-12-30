@@ -25,6 +25,19 @@ struct SystemRefinementTests {
         }
     }
 
+    @Test func aReorderedMemberMustMatchTheAbstractConfiguration() throws {
+        typealias Machine = ReorderedTicks.Interleaving
+        // Every public value and tick matches. Only the tally's setting differs from the target's 2.
+        let model = ReorderedTicks(tally: TickTally(cap: 3), ticker: TickSource(limit: 2))
+        let start = try Machine.makeMachine()._systemStored(model)
+        let run = CheckRequest<Machine>("ticks", checking: [], deadlock: nil, starts: { _ in [start] })
+        var graph = try run.explore(maximumStates: 4)
+        try #require(graph.states.count == 3)
+        #expect(throws: ExplorationError.configurationMismatch) {
+            _ = try start.refinementFailures(in: &graph, checking: [.counter])
+        }
+    }
+
     @Test func theMappingKeepsAQueuedInputAndTheWorkersHiddenPosition() throws {
         let run = CheckRequest<DetailedDispatch.Interleaving>("dispatch", checking: [.Deliver], expectingViolations: [.wrong], deadlock: nil)
         let graph = try run.explore(maximumStates: 6)

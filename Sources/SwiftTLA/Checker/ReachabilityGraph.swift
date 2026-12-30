@@ -1667,6 +1667,67 @@ extension StateMachine {
     }
 }
 
+extension SystemClaim {
+    /// An authored mapping supplies the target's settings and public state. Each held machine also
+    /// keeps its own control and nested queues. Deliveries belong to wires, independently of the
+    /// order the two models declare their members.
+    public static func refinement<Target: SystemSpecification>(
+        _ property: Spec.Property, name: String, swiftName: String, target: SystemMachine<Target>.Type,
+        behavior: ModelBehavior, roles: [String: String], mapping: @escaping @Sendable (Spec.Model) throws -> Target.Model
+    ) -> Self {
+        Self(property: property, name: name, kind: .refinement(swiftName: swiftName) { source, visitor in
+            let configuration = try Target._refinementConfiguration(of: mapping(source._systemModel()))
+            var bounds: [String: Int] = [:]
+            for (role, _) in target._systemCopyRoles {
+                bounds[role] = source.copyBounds[roles[role] ?? role]
+            }
+            let initial = try target.initialMachines(configuration: configuration, copies: bounds)
+            guard let start = initial.first else { throw ExplorationError.noInitialStates }
+
+            let concrete = Spec.members
+            let members = try Target.members.map { member in
+                guard let role = roles[member.role],
+                      let index = concrete.firstIndex(where: { $0.role == role && $0.isLinked == member.isLinked }),
+                      concrete[index].isCopies == member.isCopies,
+                      !member.isCopies || concrete[index].copyRoles.first?.model == member.copyRoles.first?.model else {
+                    throw SystemMachineError.memberMismatch
+                }
+                return index
+            }
+            // Validate both directions even when a family has no live copies.
+            let wires = Spec.wires
+            for wire in Target.wires {
+                guard wires.contains(where: {
+                    $0.linkedMember == members[wire.linkedMember] && ($0.carried == nil) == (wire.carried == nil)
+                }) else { throw SystemMachineError.memberMismatch }
+            }
+            let starts = start.snapshot.members
+            try visitor.visit(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
+                let model = try mapping(SystemMachine<Spec>.model(at: snapshot))
+                guard Target._refinementConfiguration(of: model) == configuration else {
+                    throw ExplorationError.configurationMismatch
+                }
+                let parts = snapshot.members
+                for (index, member) in members.enumerated() {
+                    switch (parts[member].base, starts[index].base) {
+                    case let (.some(actual), .some(expected)):
+                        try checkConfiguration(actual, against: expected)
+                    case (nil, nil): break
+                    default: throw SystemMachineError.memberMismatch
+                    }
+                }
+                if !Target._hasLinkedMembers { return try start._systemStored(model) }
+                return try start.project(model, from: snapshot, in: Spec.self, roles: members, sourceMembers: parts)
+            }
+        })
+    }
+
+    private static func checkConfiguration<Member: SystemMemberMachine>(_ member: Member, against target: any SystemMemberMachine) throws {
+        guard let target = target as? Member else { throw SystemMachineError.memberMismatch }
+        guard member.hasSameConfiguration(as: target) else { throw ExplorationError.configurationMismatch }
+    }
+}
+
 /// Checks each refinement claim a model hands over against this graph.
 private final class GraphRefinements<Machine: StateMachine>: _RefinementVisitor {
     var graph: ReachabilityGraph<Machine>
