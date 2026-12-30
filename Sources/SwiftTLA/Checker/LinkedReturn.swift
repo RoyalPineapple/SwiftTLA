@@ -62,11 +62,16 @@ extension SystemSpecification {
     static func retireCopy(_ reset: TransitionEffectObservation, routes: SystemRoutes<Self>,
                            states: inout [SystemMemberState], leases: inout LinkedLeases,
                            outputs: inout [TransitionEffectObservation]) throws {
-        guard let number = reset.copyNumber,
-              case .member(let box, _) = reset.destination, members.indices.contains(box), members[box].isCopies
-        else { throw SystemMachineError.memberMismatch }
-        if let wire = routes.receiver(for: box, copy: number) {
+        guard let number = reset.copyNumber, case .member(let box, _) = reset.destination,
+              members.indices.contains(box), members[box].isLinked else { throw SystemMachineError.memberMismatch }
+        let wire = routes.receiver(for: box, copy: number)
+        let retained = leases.hasOutstanding(at: SystemWire<Self>.endpoint(for: box, copy: number))
+        switch LeasePool.receiverReview(copy: members[box].isCopies, present: wire != nil, reset: true, directed: retained) {
+        case .replace:
+            guard let wire else { throw SystemMachineError.memberMismatch }
             try states[box].updateDriver(for: number) { subject, _ in try wire.start(subject, with: routes.wires) }
+        case .revoke: break
+        case .keep, .invalid: throw SystemMachineError.memberMismatch
         }
         retireCaller(box: box, number: number, leases: &leases, outputs: &outputs)
     }

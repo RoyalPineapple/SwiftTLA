@@ -39,6 +39,18 @@ public struct LeasePool {
         case refuse, inspect, preserve
     }
 
+    enum ReceiverReview: String, CaseIterable, Sendable {
+        case keep, revoke, replace, invalid
+    }
+
+    /// Removing a dictionary entry revokes its one-way traffic, including
+    /// sends earlier in that turn. A later entry at the same key starts empty.
+    /// Directed work must instead drain after close, even for retired callers.
+    static func receiverReview(copy: Bool, present: Bool, reset: Bool, directed: Bool) -> ReceiverReview {
+        present && !reset ? ReceiverReview.keep
+            : (!copy || directed ? ReceiverReview.invalid : (present ? ReceiverReview.replace : ReceiverReview.revoke))
+    }
+
     /// A new request must come from a live process and have a ticket domain.
     static func requestReview(retired: Bool, capacity: Int) -> CallerReview {
         retired || capacity <= 0 ? .refuse : .inspect

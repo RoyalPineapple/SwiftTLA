@@ -106,6 +106,12 @@ struct LinkedLeases: Sendable {
         }
     }
 
+    /// The pool still owns the request while an answer waits for delivery.
+    func hasOutstanding(at endpoint: @autoclosure () -> Int?) -> Bool {
+        guard !endpoints.isEmpty, let endpoint = endpoint() else { return false }
+        return endpoints[endpoint]?.calls.pending.isEmpty == false
+    }
+
     func completion(_ call: LeasePool.Call) -> LinkedReturnAddress? {
         endpoints[call.address.endpoint]?.replies.ready.first { $0.request == call }?.value
     }

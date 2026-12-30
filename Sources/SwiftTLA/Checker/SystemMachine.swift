@@ -699,8 +699,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var routes = original
         if !Self.hasFixedShape { routes.bind(members) }
         // An output handler may retire its sender as part of this same turn.
-        if let (wire, driver) = delivered, Self.hasFixedShape || routes.receiver(for: wire.linkedMember, copy: wire.copyNumber) != nil {
-            try members[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, _ in driver }
+        if let (wire, driver) = delivered {
+            let box = wire.linkedMember, copy = wire.copyNumber
+            let present = Self.hasFixedShape || routes.receiver(for: box, copy: copy) != nil
+            let retained = leases.hasOutstanding(at: SystemWire<Spec>.endpoint(for: box, copy: copy))
+            switch LeasePool.receiverReview(copy: copy != nil, present: present, reset: false, directed: retained) {
+            case .keep: try members[box].updateDriver(for: copy) { _, _ in driver }
+            case .revoke: break
+            case .replace, .invalid: throw SystemMachineError.memberMismatch
+            }
         }
         for change in settled.members where Spec.members[change.box].isLinked {
             let box = change.box

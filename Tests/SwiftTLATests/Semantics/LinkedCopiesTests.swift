@@ -140,6 +140,58 @@ struct LinkedCopiesTests {
         #expect(try machine._liveState.lit == [first, second])
     }
 
+    @Test("Removing a one-way recipient revokes both accepted input and unpublished output")
+    func removeWithBothQueuesFull() throws {
+        var machine = try Machine.makeMachine()
+        let id = MemberID<HubLight>()
+        try machine.step(.pair(id: id))
+        let fresh = machine.snapshot
+        try machine.step(.toggle(id: id))
+        try machine.step(.deliver_self__send_lights(id))
+        try machine.step(.toggle(id: id))
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1, 1])
+
+        try machine.step(.unpair(id: id))
+        #expect(machine.snapshot.queues.isEmpty)
+        try machine.step(.pair(id: id))
+        #expect(machine.snapshot == fresh)
+        #expect(try !machine.isEnabled(.deliver_self__send_lights(id)))
+        #expect(try !machine.isEnabled(.deliver_lights_outputs(id)))
+    }
+
+    @Test("A reset cannot revoke a receiver while a directed request or its answer owns the endpoint")
+    func rejectResetBeforeDrain() throws {
+        var machine = try Machine.makeMachine()
+        let id = MemberID<HubLight>()
+        try machine.step(.pair(id: id))
+        let wire = try #require(machine.wires.first)
+        let endpoint = try wire.endpoint
+        var doors = try machine._liveState.$lights
+        var batch: _MemberRequests? = .init(accepting: false)
+        doors._exchangeRequests(&batch)
+        doors.removeValue(forKey: id)
+        doors._exchangeRequests(&batch)
+        let reset = try #require(batch?.items.first?.output)
+
+        // Addressed doors accept one-way sends only. Supply a conflicting
+        // lease directly to check the binding boundary against corrupt input.
+        let route = LinkedReturnAddress(hops: [], family: nil, process: "caller", site: 1,
+                                        service: "lights", operation: "toggle", retired: false)
+        var leases = LinkedLeases()
+        let call = try leases.reserve(route, on: endpoint, through: [], capacity: 1)
+        func apply<Spec>(_ owner: SystemMachine<Spec>) throws {
+            var states = owner.snapshot.members
+            let routes = SystemRoutes<Spec>(states)
+            var outputs: [TransitionEffectObservation] = []
+            try Spec.retireCopy(reset, routes: routes, states: &states, leases: &leases, outputs: &outputs)
+        }
+        #expect(throws: SystemMachineError.memberMismatch) { try apply(machine) }
+        try leases.complete(call, at: route)
+        #expect(throws: SystemMachineError.memberMismatch) { try apply(machine) }
+        #expect(try leases.consume(call).disposition == .resume)
+        try apply(machine)
+    }
+
     @Test("A send before removal expires with that copy, even when the same turn reuses its ID")
     func postBeforeRemoval() throws {
         let id = MemberID<MailRecipient>()

@@ -513,12 +513,14 @@ extension SystemSpecification {
                     return next
                 }
             } else if door || request.address != nil {
-                // A send through an addressed door required a live copy. Removing
-                // that copy later in the turn also removed its entire inbox.
-                guard sender == members.count, request.address == nil, let id = request.copyNumber,
+                guard sender == members.count, let id = request.copyNumber,
                       case .member(let box, _) = request.destination, members.indices.contains(box),
-                      members[box].isLinked, members[box].isCopies,
-                      !states[box].copies.contains(where: { $0.number == id }) else {
+                      members[box].isLinked else { throw SystemMachineError.memberMismatch }
+                // The addressed door existed when it accepted this send. Only
+                // revocation can explain its absence from the committed roster.
+                let present = states[box].copies.contains { $0.number == id }
+                guard LeasePool.receiverReview(copy: members[box].isCopies, present: present, reset: false,
+                                               directed: request.address != nil || request.lease != nil) == .revoke else {
                     throw SystemMachineError.memberMismatch
                 }
             }
@@ -1940,12 +1942,17 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     /// A declaration and concrete copy determine the physical endpoint.
     /// The order of live copies and aliases has no bearing on the identity.
+    static func endpoint(for box: Int, copy: Int?) -> Int? {
+        guard let copy else { return box }
+        let (base, overflow) = copy.multipliedReportingOverflow(by: Spec.members.count)
+        guard !overflow, copy > 0, base <= Int.max - box else { return nil }
+        return base + box
+    }
+
     var endpoint: Int {
         get throws {
-            guard let copyNumber else { return linkedMember }
-            let (base, overflow) = copyNumber.multipliedReportingOverflow(by: Spec.members.count)
-            guard !overflow, copyNumber > 0, base <= Int.max - linkedMember else { throw SystemMachineError.memberMismatch }
-            return base + linkedMember
+            guard let id = Self.endpoint(for: linkedMember, copy: copyNumber) else { throw SystemMachineError.memberMismatch }
+            return id
         }
     }
 
