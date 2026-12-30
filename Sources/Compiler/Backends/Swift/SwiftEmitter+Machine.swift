@@ -2239,7 +2239,7 @@ extension SwiftEmitter {
         if !admitCases.isEmpty, incomplete {
             admitCases.append("default: return true")
         }
-        let allowed = admitCases.isEmpty ? "true" : """
+        let allowed = model.directOwner && inputs.isEmpty ? "switch _input {}" : admitCases.isEmpty ? "true" : """
             switch _input {
             \(admitCases.joined(separator: "\n"))
             }
