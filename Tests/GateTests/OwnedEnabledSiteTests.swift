@@ -40,9 +40,7 @@ struct OwnedEnabledSiteTests {
         let observer = try #require(model.actions.first { $0.name.unescapedSwift == "observe" })
         let query = try #require(model.claims.first { $0.name.unescapedSwift == "admissible" })
         let target = try #require(query.condition.queriedActions.first)
-        // The input also checks for blocking moves in every owned process.
-        let blocking = model.processes.filter { !$0.linked && !$0.path.isEmpty }.flatMap(\.steps)
-        #expect(observer.queriedActions == Set(blocking + [target]))
+        #expect(observer.queriedActions == [target])
         #expect(query.condition.queriedActions == [target])
         let process = try #require(model.processes.first { $0.steps.contains(target) })
         #expect(!process.linked && process.path.count == role.count)
@@ -71,7 +69,7 @@ struct OwnedEnabledSiteTests {
         #expect(selected.enabledDeclarations(module: "Test").isEmpty)
     }
 
-    @Test func siblingPriorityChecksAreNotSelections() {
+    @Test func unguardedInputDoesNotQuerySiblingProcesses() throws {
         let source = Self.leaf + """
 
             @TLAModel struct Pair {
@@ -83,6 +81,9 @@ struct OwnedEnabledSiteTests {
             """
         let result = Gate.check(source: source, file: "Pair.swift")
         #expect(result.diagnostics.isEmpty)
+        let pair = try #require(result.models.first { $0.name.swift == "Pair" })
+        let enter = try #require(pair.actions.first { $0.name.unescapedSwift == "enter" })
+        #expect(enter.queriedActions.isEmpty)
         #expect(result.enabledDeclarations(module: "Test").isEmpty)
     }
 
