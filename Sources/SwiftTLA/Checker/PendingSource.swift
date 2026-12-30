@@ -51,7 +51,15 @@ struct PendingSource<Machine: StateMachine>: Sendable {
     }
 }
 
-enum PendingOrder: Sendable { case declared, sampled }
+// A bound member sees a selected action even when its owner consumes the whole row.
+enum PendingOrder: Sendable { case declared, sampled, member }
+
+fileprivate protocol PendingMember: Sendable {
+    associatedtype Machine: StateMachine
+    var machine: Machine { get }
+}
+
+extension PendingSource: PendingMember {}
 
 private protocol CollectingOwner {
     func enablednessBinding(order: PendingOrder, observingIdle: Bool) -> _AuthoredEnabledness.Binding?
@@ -111,6 +119,7 @@ struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
     let order: PendingOrder
     let observingIdle: Bool
     let turns = OwnedReadinessReuse<Spec>()
+    var enclosing: OwnedProcess<Spec.Action>?
 
     var completedIdle: RowIdle? { observingIdle ? .owned(turns.completed()) : nil }
 
@@ -132,6 +141,30 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     let machine: Machine
     let order: PendingOrder
     let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none, fronts: [Int: Receipt]()))
+
+    // A child's local snapshot can equal a sibling's. Share only at its physical
+    // role and copy ID in this concrete source, including for nested systems.
+    fileprivate let members = Locked<[WireStorage.Role: any PendingMember]>([:])
+
+    func withMember<Child: SystemMemberMachine, Result>(
+        _ child: Child, box: Int, copy: Int?, _ body: () throws -> Result
+    ) throws -> Result {
+        guard PendingSource<Child>.readsBindings else { return try body() }
+        let role = WireStorage.Role(index: box, copy: copy)
+        let pending = try members.withLock { children -> PendingSource<Child> in
+            if let stored = children[role] {
+                guard let pending = stored as? PendingSource<Child> else { throw SystemMachineError.memberMismatch }
+                return pending
+            }
+            let pending = PendingSource(child, order: .member)
+            children[role] = pending
+            return pending
+        }
+        guard pending.machine.snapshot == child.snapshot, pending.machine.hasSameConfiguration(as: child) else {
+            return try body()
+        }
+        return try pending.collect(body)
+    }
 
     /// NoUnacceptedMessage asks only about the receiver. Its successful
     /// occurrence still owes settlement, publication and any later choices.

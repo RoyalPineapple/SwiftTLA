@@ -1189,34 +1189,49 @@ extension MachineStep where M: SystemMemberMachine {
     }
 }
 
-extension SystemMemberMachine {
-    fileprivate func visitTurn<A: Hashable & Sendable>(
-        _ number: Int, box: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
-        services: ServiceCalls?, room: () throws -> Bool, as lift: (Action) -> A,
-        replacing: (Self, [TransitionEffectObservation]) -> SystemMemberStep,
-        _ visit: (A, SystemBoxEvent) throws -> Void
+/// One box of a system: lift a member turn into the holder's concrete site.
+public struct SystemMember<Spec: SystemSpecification>: Sendable {
+    private static func visitTurn<Child: SystemMemberMachine>(
+        _ child: Child, site: (box: Int, copy: Int?, turn: Int), for selected: Child.Action?, resuming cursor: _AuthoredCursor?,
+        services: ServiceCalls?, room: () throws -> Bool, as lift: (Child.Action) -> Spec.Action,
+        replacing: (Child, [TransitionEffectObservation]) -> SystemMemberStep,
+        _ visit: (Spec.Action, SystemBoxEvent) throws -> Void
     ) throws {
         do {
-            let bind = try services?.binding(for: Self.self)
-            var source = self
+            let bind = try services?.binding(for: Child.self)
+            var source = child
             try bind?(&source, services)
-            try source._visitSystemInside(number, for: selected, resuming: cursor, services: services, room: room) { event in
+            func deliver(_ event: MachineOutcome<Child>) throws -> Bool {
                 switch event {
                 case .attempt(let name): try visit(lift(name), .attempt)
                 case .capacityRejected(let name): try visit(lift(name), .capacityRejected)
                 case .step(let step):
-                    try visit(lift(step.action), step.boxResult(box, unbinding: bind, replacing: replacing))
+                    try visit(lift(step.action), step.boxResult(site.box, unbinding: bind, replacing: replacing))
                 }
                 return true
             }
-        } catch let error as MachineActionEvaluationFailure<Action> {
+            guard cursor == nil, services == nil, PendingSource<Child>.readsBindings,
+                  let parent = _AuthoredEnabledness.owner as? LinkedSource<Spec>,
+                  selected == nil || parent.order != .declared,
+                  ChoicePicker.picking == nil, _TakenOutputs.observer == nil else {
+                return try source._visitSystemInside(site.turn, for: selected, resuming: cursor,
+                                                     services: services, room: room, deliver)
+            }
+            // Only the child producer owns this binding. Room, routing, handlers
+            // and the visit of each successor still run in the enclosing source.
+            let outer = _AuthoredEnabledness.current
+            try parent.withMember(source, box: site.box, copy: site.copy) {
+                try source._visitSystemInside(site.turn, for: selected, resuming: nil, services: nil, room: {
+                    try _AuthoredEnabledness.$current.withValue(outer, operation: room)
+                }) { event in
+                    try _AuthoredEnabledness.$current.withValue(outer) { try deliver(event) }
+                }
+            }
+        } catch let error as MachineActionEvaluationFailure<Child.Action> {
             throw MachineActionEvaluationFailure(action: lift(error.action), reason: error.reason)
         }
     }
-}
 
-/// One box of a system: lift a member turn into the holder's concrete site.
-public struct SystemMember<Spec: SystemSpecification>: Sendable {
     typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
 
     struct Claims: Sendable {
@@ -1260,6 +1275,22 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         return (lifted, claims)
     }
 
+    private static func checkMember<Child: SystemMemberMachine>(
+        _ machine: Child, box: Int, copy: Int?, action: @escaping @Sendable (Child.Action) -> Spec.Action,
+        checking selected: Set<Child.Property>, atLevel level: Int
+    ) throws -> [Child.Property] {
+        func check() throws -> [Child.Property] {
+            try machine.violatedInvariants(checking: selected, atLevel: level)
+        }
+        if let parent = OwnedSource<Spec>.current {
+            return try parent.withMember(machine, box: box, copy: copy, action: action, check)
+        }
+        if let parent = _AuthoredEnabledness.owner as? LinkedSource<Spec> {
+            return try parent.withMember(machine, box: box, copy: copy, check)
+        }
+        return try check()
+    }
+
     let role: String
     let checksDeadlock: Bool
     let hasProcess: Bool
@@ -1270,7 +1301,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let initial: @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [SystemMemberState]
     let recordedStart: @Sendable (Spec.Configuration, SystemLinkReference.Start, TLAStateProjection) throws -> SystemMemberState?
     let recordedAction: @Sendable (SystemMemberState, FormalActionCall) throws -> Spec.Action?
-    let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
+    let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
     let stateConstraintNames: [String]
@@ -1377,12 +1408,14 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                   try machine.formalCall(for: turn) == local else { return nil }
             return action(id, turn)
         }
-        violated = { state, checking, level in
+        violated = { state, checking, level, box in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
             var violated: Set<Machine.Property> = []
             for copy in try state.copies(as: Machine.self) {
-                violated.formUnion(try copy.machine.violatedInvariants(checking: selected, atLevel: level))
+                let id = MemberID<Machine.SystemModel>(number: copy.number)
+                violated.formUnion(try Self.checkMember(copy.machine, box: box, copy: copy.number,
+                    action: { action(id, $0) }, checking: selected, atLevel: level))
             }
             return Machine.Property.allCases.filter(violated.contains).map(property)
         }
@@ -1505,7 +1538,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let id = MemberID<Machine.SystemModel>(number: state.copies[index].number)
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn?.0 == id else { return }
-            try machine.visitTurn((number - 1) % count + 1, box: box, for: turn?.1, resuming: cursor,
+            try Self.visitTurn(machine, site: (box, id.number, (number - 1) % count + 1),
+                                  for: turn?.1, resuming: cursor,
                                   services: services, room: room, as: { action(id, $0) },
                                   replacing: { state.replacing(index, with: $0, requests: $1) }, visit)
         }
@@ -1601,10 +1635,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             try checking?.checkLeaf(alternatives)
             return try alternatives.map { SystemMemberState(try $0._systemStep().member) }
         }
-        violated = { state, checking, level in
+        violated = { state, checking, level, box in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
-            return try state.machine(as: Machine.self).violatedInvariants(checking: selected, atLevel: level).map(property)
+            return try Self.checkMember(state.machine(as: Machine.self), box: box, copy: nil,
+                action: action, checking: selected, atLevel: level).map(property)
         }
         reached = { state, checking in
             let selected = own(checking)
@@ -1682,7 +1717,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn != nil else { return }
             let machine = try state.machine(as: Machine.self)
-            try machine.visitTurn(number, box: box, for: turn, resuming: cursor,
+            try Self.visitTurn(machine, site: (box, nil, number), for: turn, resuming: cursor,
                                   services: services, room: room, as: action, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
             }, visit)
