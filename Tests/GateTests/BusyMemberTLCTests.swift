@@ -3,12 +3,11 @@ import SwiftTLAGateCore
 import Testing
 
 extension CheckedOutputTLCTests {
-    /// A linked member is busy while one of its owned members can take a turn, and a message waits for it then: it is
-    /// not refused. `Top` sends `ring`, then `after`; `Holder` rings its owned `Worker`, whose `finish` makes `Holder`
-    /// hear. `after` waits for what `finish` does, so `NoUnacceptedMessage` holds; when `after` would refuse once
-    /// `finish` has run, or always, the claim fails.
-    @Test(arguments: [("heard", true), ("!heard", false), ("second", false)])
-    func aBusyMemberHoldsAMessageBack(_ condition: String, accepted: Bool) throws {
+    /// The second message can reach the head both before and after the
+    /// worker finishes. A guard requiring either value of heard therefore
+    /// rejects a reachable front. The single-use guard accepts both orders.
+    @Test(arguments: [("heard", false), ("!heard", false), ("second", false), ("!second", true)])
+    func receptionCompetesWithTheOwnedTurn(_ condition: String, accepted: Bool) throws {
         let source = """
             import SwiftTLA
             import SwiftTLAMacros
@@ -80,6 +79,6 @@ extension CheckedOutputTLCTests {
         let (status, stdout, _) = try runTLC(model, in: directory)
         let refused = stdout.contains("Invariant NoUnacceptedMessage is violated")
         #expect(refused != accepted, "\(condition): \(stdout)")
-        if accepted { #expect(status == 0, "\(stdout)") }
+        #expect((status == 0) == accepted, "\(condition): \(stdout)")
     }
 }
