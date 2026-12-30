@@ -494,15 +494,12 @@ ones. `@Eventually` may instead read its ids from state and return
 its Bool true and an id that never shows up owes nothing. A failed claim names
 its id in the report: `everyoneEats[ann]`.
 
-A `@Temporal` property is one temporal formula: `.always`, `.eventually`,
-`.alwaysEventually`, `.eventuallyAlways`, `.leadsTo`, `.alwaysStep(on:)`,
-`.all` and `.conditional`. The compiler reads which words the formula uses, and
-in which nesting, once from the source. The checker then calls your property in
-each state it asks about and reads only the truth values of the formula's
-parts. So the words cannot depend on the state: write
-`.conditional(test, then: ..., else: ...)`, not `if`. All parts of the formula
-run each time, so a part that traps, such as a division by zero, is a finding
-even where another part decides the answer. A step part,
+A `@Temporal` property can use `.always`, `.eventually`, `.alwaysEventually`,
+`.eventuallyAlways`, `.leadsTo`, `.eventuallyIfEver`, `.alwaysStep(on:)`,
+`.all` and `.conditional`. The compiler reads the nesting from the source.
+Use `.conditional(test, then: ..., else: ...)` to select a branch at the start
+of each behavior. With `.eventuallyIfEver(p, q)`, if `p` ever holds, `q` must
+hold somewhere on that behavior, even if it held before `p`. A step part,
 `.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
 step that changes `v`. An `@Invariant` can read `lastOutputs`, what
 the move into its state said, in order: `lastOutputs == [.sent]`. Only the
@@ -626,8 +623,8 @@ the app.
 
 ## 6. Checking
 
-Check a model in a Swift Testing test. Add the `SwiftTLATesting` product to the
-test target.
+Apply the [SwiftTLAGate build plugin](GettingStarted.md#try-it-in-swift) to
+the target that declares the model. Add `SwiftTLATesting` to the test target.
 
 ```swift
 @Test func cyclingCounterStaysBelowThree() async throws {
@@ -640,42 +637,46 @@ test target.
 `CyclingCounter` counts to 2 and resets to 0
 ([fixture](../Tests/CheckFixtures/ChildProcessCheckFixtures.swift)).
 
-`#check` starts from every legal start and checks every claim the model
-declares. It runs in a child process, so a trap in your code is a finding: the
-outcome `.crashed` names the action and its arguments, what Swift said and the
-line it named, with the trace to the state the action started from. Every
-finding records one issue at the `#check` with the report's text, so the test
-fails without an assertion, and the report still comes back.
+By default `#check` explores every legal start and checks every claim. It runs
+in a child process. A Swift trap produces a `.crashed` outcome. Unexpected
+findings record a Swift Testing issue at the call and the report still comes back.
 
-The arguments after the model come in this order, each optional:
-`configuration:` for a model with configuration inputs (one `#check` for each
-configuration), `claims:` and `maximumStates:`.
+Pass arguments in this order where applicable. Supply `configuration:` for
+a configured model and `copies:` to bound member IDs. Then list `claims:` and
+`failing:`. Where the overload accepts `fairness:`, use it to select a
+`@Fairness` group. Put `maximumStates:` last. Assumption-only models take
+just the model type and, if needed, its configuration.
 
 ```swift
-let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
-let report = try await #check(TicketOffice.self, maximumStates: 10_000)
+let report = try await #check(CyclingCounter.self, claims: \.belowThree, maximumStates: 10_000)
 ```
 
-`claims:` names the claims to check: a key path to a claim property
-(`\.noDoubleSale`, `\.phone.paired` for a claim of the member `phone`), or
-`TicketOffice.respondsToEveryone` for a `@Temporal func`. Swift rejects a name
-the model does not have; a member that is not a claim fails the check with
-"`x` is not a claim of TicketOffice". The claims left out are not evaluated at
-all. A reached state where some process has not finished and no step can run
+Name a claim by a key path to a property, such as `\.belowThree`, or a
+method reference for a `@Temporal func`, such as
+[`ClimbingCounter.returnsTo`](../Tests/CheckFixtures/AuthoredTemporalClaimFixtures.swift).
+Swift rejects a missing member. The checker rejects a member that isn’t a
+claim. When either list is present, the checker selects the union of
+`claims:` and `failing:` and skips unselected claims.
+
+Each claim in `failing:` must be violated, or unreached for a reachability
+goal. This expectation leaves the report unchanged. If the check stops early
+and another selected claim is undecided, Swift Testing still records an issue.
+See the [expected failure tests](../Tests/TestingTests/ExpectedFailureCoverageTests.swift).
+
+A reached state where some process has not finished and no step can run
 ends the check as `.stopped`; a model with no process never stops this way.
 `maximumStates:` is one million by default; the report
 names the limit it ran with. A model with members is checked as its system
 of members.
 
-The report is the full result: the outcome (`.held`, `.violated` with the
-claim's name, `.stopped`, `.crashed`, `.stateLimitReached` or
+The report includes the outcome (`.held`, `.violated` with the
+claim's name, `.stopped`, `.crashed`, `.neverIdle`, `.runsPastGuard`, `.stateLimitReached` or
 `.undetermined`), each checked claim with its result, the claims left out,
 the constraints that limited the search, the fairness it assumed, whether a
-stop was allowed, the state limit, the counts of the search, and for every
-finding the trace: the starting state, then each step's action with its
-arguments and the state after it, as field names and printed values. A failing
-`@Temporal` claim's trace ends in a cycle, and `cycleStart` marks where it
-starts. A reached `@Reachable` claim has its trace in `witnesses`.
+stop was allowed, the state limit, the counts of the search, and the trace when
+available. A finite safety violation can end at the offending step. For a
+repeating counterexample, `cycleStart` marks the first state of the loop.
+A reached `@Reachable` claim has its trace in `witnesses`.
 `print(report)` lays it out as text with only the fields each step changed;
 `report.verboseDescription` shows every field.
 [Getting started](GettingStarted.md#check-a-model-in-a-test)

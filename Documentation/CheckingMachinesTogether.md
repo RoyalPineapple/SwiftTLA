@@ -110,24 +110,14 @@ dropped output waits nowhere and makes no step.
 
 Owned members must not answer each other without end. If `left`'s output makes
 the method call `right.hear()`, and `right`'s output makes it call
-`left.hear()` again, no step would ever finish. The check refuses such a model
-before it starts, and names each output in the loop and the line of the case
-that takes it. It reads output by output, so a request and its answer, which
-end, are fine. To keep a real back-and-forth, make one side `@Linked`: its
-answer is then a step of its own. A target built with the `SwiftTLAGate` build
-plugin gets the same refusal from the same rule at build time, as an error at
-that line.
+`left.hear()` again, no step would ever finish. The compiler rejects this cycle at the
+responsible output handler. It follows each output case separately, so a
+request and answer that come to an end are fine. To keep a back-and-forth,
+make one side `@Linked` so its answer is a separate step.
 
-A step that says no changes nothing, so its checks come before its writes. When
-an action calls owned members one after another, `try lamp.flip()` then
-`try counter.add()`, the later call's checks (its action's first
-`try #when` lines) run before the earlier calls' bodies. The gate allows this
-only when it changes nothing: the checks read no property an earlier call
-writes (a member is one property, and so is a linked member's queue), and no
-earlier call can trap after its checks. Otherwise the gate refuses the later
-call, at the call: call it first, or split the step. A debug build runs such an
-action both ways on every state it checks, and names the call if the two
-differ.
+Put checks that can refuse a step before writes and outputs. This includes
+checks inside a called member or its output handler. If the compiler flags
+a late refusal, move the check earlier or split the work into separate steps.
 
 For a **linked** member, retained outputs wait in its outbox, and the method
 runs later, as a step of its own. The inbox holds what `$chime.send` sends.
@@ -486,7 +476,7 @@ in delivery order. Even choices that reach the same state can run different
 handlers. A refused attempt contributes no handlers. Rendering the report
 reads this evidence without calling the action again.
 
-For a temporal violation, the trace shows the prefix and one closed loop. The
+For a repeating violation, the trace shows the prefix and one closed loop. The
 original check supplies the fairness finding. A schedule in a trace does not
 establish how often a normally scheduled actor will take it.
 

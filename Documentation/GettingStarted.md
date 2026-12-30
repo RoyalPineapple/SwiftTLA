@@ -189,7 +189,7 @@ import Testing
 
 ## Put the machine in your app
 
-Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.clean` to draw the badge.
+Move `SaveBadge` to your feature target and add `SwiftTLA`, `SwiftTLAMacros` and the `SwiftTLAGate` build plugin there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.clean` to draw the badge.
 
 When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs your own `finished()` method, the one the checker explored. Your app handles the actual file write.
 
@@ -203,14 +203,14 @@ A check covers the starts, the configuration and the state limit it was given, a
 
 | Outcome | What you can say |
 |---|---|
-| `.violated(claim)` | "These steps break the claim." The issue at the `#check` shows the trace. |
+| `.violated(claim)` | "These steps break the claim." Read the trace in the report. |
 | `.stopped` | "A process has not finished and no step is possible." The trace leads to it. |
-| `.crashed(crash)` | "The model's own code stopped the process here." The trace leads to the state it started from. |
+| `.crashed(crash)` | "The model's own code stopped the process here." Check the report for the last recorded operation. |
 | `.held` | "Every checked claim held in every state this search could reach, from these starts and with this configuration." |
-| `.stateLimitReached` | "The search stopped with work left." Nothing is established. |
+| `.stateLimitReached` | "The search stopped with work left." The search cannot establish that all claims hold. |
 | `.undetermined(claim)` | "The search finished, but the checker could not decide this claim." |
 
-A `@Reachable` claim is `.reached` when the search reached it, with its trace in `witnesses`; one the finished search did not reach is `.notReached` and does not change the outcome. Claims that `claims:` left out establish nothing. Constraints and fairness limit what was explored: the report lists both.
+Read reachability results separately. A `.reached` goal has a trace in `witnesses`. A goal that the completed search missed is `.notReached` and leaves the outcome unchanged. The checker selects claims named in either `claims:` or `failing:`. Omit both lists to check every claim. The report lists the constraints and fairness assumptions that apply.
 
 ## Next steps
 
