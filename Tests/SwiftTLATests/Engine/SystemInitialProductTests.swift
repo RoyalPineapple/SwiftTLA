@@ -19,11 +19,10 @@ struct SystemInitialProductTests {
         // be recreated by running the model's declared starts again.
         let chosen = try #require(starts.last)
         let turn = try #require(try chosen._recordedTurn(nil, from: nil, to: chosen.snapshot))
-        typealias Replay = SystemReplay<InitialProductSystem._SwiftTLASystem>
-        let replay = try Replay(initial: starts, turns: [turn], cycleStart: nil, property: nil)
-        #expect(replay.start.snapshot == chosen.snapshot)
+        let replay = try InitialProductSystem.Interleaving.replayStart(in: starts, matching: turn)
+        #expect(replay.snapshot == chosen.snapshot)
         do {
-            _ = try Replay(initial: Array(starts.dropLast()), turns: [turn], cycleStart: nil, property: nil)
+            _ = try InitialProductSystem.Interleaving.replayStart(in: Array(starts.dropLast()), matching: turn)
             Issue.record("Replay reintroduced an unchecked initial assignment")
         } catch CounterexampleReplayError.snapshotMismatch(let index) {
             #expect(index == 0)

@@ -191,10 +191,8 @@ struct ForwardedRetirementTests {
         #expect(try machine.isIdle)
 
         // Replay the manually chosen schedule with the full forwarded addresses.
-        let replay = try SystemReplay<ForwardedRetirementStore._SwiftTLASystem>(
-            initial: starts, turns: turns, cycleStart: nil, property: .reinserted)
-        var verified = replay.start
-        try replay.run(&verified)
+        var verified = try Machine.replayStart(in: starts, matching: turns.first)
+        try verified.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
         #expect(verified.snapshot == machine.snapshot)
     }
 }

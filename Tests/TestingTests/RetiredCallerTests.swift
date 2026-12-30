@@ -169,10 +169,9 @@ struct RetiredCallerTests {
         #expect(try machine.isIdle)
 
         // Replay the complete hand-selected interleaving against the concrete bounded machine.
-        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
-                                      turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
-        var verified = replay.start
-        try replay.run(&verified)
+        let authenticated = try Machine.replayStart(in: starts, matching: turns.first)
+        var verified = authenticated
+        try verified.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
         #expect(verified.snapshot == machine.snapshot)
         let staleTurn = try #require(turns.firstIndex { turn in
             turn.events.delivered.contains { $0.address?.retired == true && $0.effect == "_return_reserve" }
@@ -182,10 +181,10 @@ struct RetiredCallerTests {
         let staleMessage = try #require(changed.delivered.firstIndex { $0.address?.retired == true })
         changed.delivered[staleMessage].address?.retired = false
         turns[staleTurn] = recorded.replacingEvents(changed)
-        let corrupt = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
-                                       turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
-        var wrong = corrupt.start
-        try expectTurnMismatch(at: staleTurn) { try corrupt.run(&wrong) }
+        var wrong = authenticated
+        try expectTurnMismatch(at: staleTurn) {
+            try wrong.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
+        }
     }
 
     @Test("The bounded check can remove and reinsert the same ID")
@@ -201,11 +200,9 @@ struct RetiredCallerTests {
         #expect(checked.distinctStates == concrete.distinctStates)
         let witness = try #require(checked.witnesses["reinserted"])
         let starts = try Machine.initialMachines(copies: ["buyers": 1])
-        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
-                                      turns: witness.steps.compactMap(\.turn), cycleStart: nil,
-                                      property: Machine.Property.reinserted)
-        var replayed = replay.start
-        try replay.run(&replayed)
+        let turns = witness.steps.compactMap(\.turn)
+        var replayed = try Machine.replayStart(in: starts, matching: turns.first)
+        try replayed.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
         #expect(try replayed._systemModel().phase == 3)
     }
 }

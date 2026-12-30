@@ -190,9 +190,8 @@ extension SystemMachine: LinkedProvider {
             guard let claimed = value as? Property else { throw LinkedPlanError.replay }
             return claimed
         }
-        let replay = try SystemReplay<Spec>(initial: starts, turns: turns, cycleStart: nil, property: goal)
-        var value = replay.start
-        try replay.run(&value)
+        var subject = try replayStart(in: starts, matching: turns.first)
+        try subject.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: goal)
     }
 
     func projected(by children: LinkedSearch) throws -> SystemMemberState {

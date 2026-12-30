@@ -177,3 +177,158 @@ struct ConcreteReplay<Machine: StateMachine> {
         return true
     }
 }
+
+private extension RecordedTurn {
+    // Snapshot mismatches have a separate diagnostic. Equal snapshots alone
+    // cannot identify the occurrence, especially on a stuttering edge.
+    func matchesOccurrence(_ other: Self) -> Bool {
+        call == other.call && configuration == other.configuration && inside == other.inside
+            && choice == other.choice && events == other.events && emitted == other.emitted && reply == other.reply
+    }
+}
+
+extension SystemMachine {
+    /// Match the recorded root against the actual checked starts, including their installed
+    /// children, frames and copy bounds. Different concrete roots cannot share a recording.
+    package static func replayStart(in initial: [Self], matching turn: RecordedTurn?) throws -> Self {
+        guard let first = turn, first.call == nil else { throw CounterexampleReplayError.malformedTrace(step: 0) }
+        guard let root = initial.first else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+        guard try first.configuration == root.configuration.formalParameters().entries.map(RecordedTurn.Field.init) else {
+            throw CounterexampleReplayError.configurationMismatch(step: 0)
+        }
+        var matched: Self?
+        for candidate in initial {
+            guard candidate.hasSameConfiguration(as: root), candidate.copyBounds == root.copyBounds else {
+                throw CounterexampleReplayError.configurationMismatch(step: 0)
+            }
+            guard try candidate._recordedTurn(nil, from: nil, to: candidate.snapshot) == first else { continue }
+            if let matched, matched.snapshot != candidate.snapshot { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+            matched = candidate
+        }
+        guard let start = matched else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+        return start
+    }
+
+    private func replayAction(_ expected: RecordedTurn, at index: Int, cycleStart: Int?) throws -> Action? {
+        guard let call = expected.call else {
+            guard let cycleStart, index > cycleStart else { throw CounterexampleReplayError.malformedTrace(step: index) }
+            return nil
+        }
+        let matches = try Set(actionCandidates().filter { try formalCall(for: $0) == call })
+        guard let selected = matches.first else { throw CounterexampleReplayError.disabledAction(step: index) }
+        guard matches.count == 1 else { throw CounterexampleReplayError.ambiguousAction(step: index) }
+        return selected
+    }
+
+    /// Execute the recorded choice once in replay. Compare the actual consumed
+    /// outputs of that attempt, including indistinguishable destination states.
+    private mutating func replayMove(_ action: Action, matching expected: RecordedTurn, at index: Int) throws -> RecordedTurn {
+        // Every physical turn records its script, including deterministic replies.
+        // A missing binding must never start enumerating the sender's siblings.
+        guard let choice = expected.choice, choice.inside == expected.inside else {
+            throw CounterexampleReplayError.turnMismatch(step: index)
+        }
+        var chosen: (step: MachineStep<Self>, turn: RecordedTurn)?
+        do {
+            try replayOccurrence(action, choice: choice, recording: true) { step in
+                guard let receipt = step.receipt, receipt.choice == choice,
+                      let turn = try _recordedTurn(action, from: snapshot,
+                                                   to: step.successor.snapshot, receipt: receipt),
+                      turn.matchesOccurrence(expected) else { throw CounterexampleReplayError.turnMismatch(step: index) }
+                guard chosen == nil else { throw CounterexampleReplayError.ambiguousAction(step: index) }
+                chosen = (step, turn)
+                return true
+            }
+        } catch RecordedChoiceError.mismatch {
+            throw CounterexampleReplayError.turnMismatch(step: index)
+        }
+        guard let chosen else { throw CounterexampleReplayError.turnMismatch(step: index) }
+        for request in chosen.step.outputs { _ = try Self._liveOutput(request) }
+        self = chosen.step.successor
+        return chosen.turn
+    }
+
+    /// The authenticated start occupies position zero. The suffix contains only the
+    /// remaining positions, including any implicit stutter at the end of a lasso.
+    package mutating func replay(afterStart suffix: ArraySlice<RecordedTurn>, cycleStart: Int?, property: Property?) throws {
+        let last = suffix.count
+        if let cycleStart, !(0..<last).contains(cycleStart) {
+            throw CounterexampleReplayError.malformedTrace(step: 0)
+        }
+        let start = self
+        // Stops, state invariants and reachability require only the final state.
+        // Move predicates and temporal claims also need the intermediate positions.
+        let goal = property.map { Self.reachabilityProperties.contains($0) } ?? false
+        let retainPath = cycleStart != nil || (!goal && property.map { !Self.invariantProperties.contains($0) } == true)
+        var path: [Identity] = retainPath ? [snapshot] : []
+        var selected: RecordedTurn?
+        func turn(_ index: Int) -> RecordedTurn { suffix[suffix.startIndex + index - 1] }
+        try replaySteps(configuration: start, count: last + 1, hasCommand: { $0 > 0 }, action: { source, index in
+            try source.replayAction(turn(index), at: index, cycleStart: cycleStart)
+        }, applying: { target, input, index in
+            selected = try target.replayMove(input, matching: turn(index), at: index)
+        }) { current, before, action, index in
+            guard index > 0 else { return true }  // replayStart already checked the complete initial turn.
+            defer { selected = nil }
+            let expected = turn(index)
+            let actual: RecordedTurn
+            if let selected {
+                actual = selected
+            } else if let turn = try current._recordedTurn(action, from: before, to: current.snapshot),
+                      turn.matchesOccurrence(expected) {
+                actual = turn
+            } else {
+                throw CounterexampleReplayError.turnMismatch(step: index)
+            }
+            if retainPath { path.append(current.snapshot) }
+            return actual.state == expected.state
+        }
+        if let cycleStart, path[cycleStart] != snapshot {
+            throw CounterexampleReplayError.snapshotMismatch(step: last)
+        }
+        guard let property else {
+            guard cycleStart == nil else { throw CounterexampleReplayError.findingMismatch(step: last) }
+            // Match Explore's stop probe. Even a silent physical occurrence
+            // refutes a stop, before any later binding can fail.
+            let found = try visitOccurrences(for: nil) { _ in false }
+            guard try _isStopped(hasSuccessor: found) else {
+                throw CounterexampleReplayError.findingMismatch(step: last)
+            }
+            return
+        }
+        if let formula = try start._temporalBindings(checking: [property])[property] {
+            guard !path.isEmpty, try Self.violates(formula, on: path, cycleStart: cycleStart) else {
+                throw CounterexampleReplayError.findingMismatch(step: last)
+            }
+        } else if goal {
+            guard cycleStart == nil, try matchedReachabilityProperties(checking: [property]).contains(property)
+            else { throw CounterexampleReplayError.findingMismatch(step: last) }
+        } else {
+            guard cycleStart == nil,
+                  try violatedInvariants(checking: [property], atLevel: last + 1).contains(property) else {
+                throw CounterexampleReplayError.findingMismatch(step: last)
+            }
+        }
+    }
+
+    /// Check the formula on this path only. Positions distinguish repeated visits to a state.
+    /// Require progress along the recorded edges so implicit stuttering cannot replace the loop.
+    /// The original check supplies the fairness verdict for the recorded schedule.
+    private static func violates(_ formula: TemporalCondition<_TemporalPredicate<SystemSnapshot>>,
+                                 on path: [SystemSnapshot], cycleStart: Int?) throws -> Bool {
+        let count = cycleStart == nil ? path.count : path.count - 1
+        var edges = [Int: [GraphEdge<Int, Int>]]()
+        for index in 0..<count {
+            guard let next = index + 1 < count ? index + 1 : cycleStart else { break }
+            edges[index] = [.init(source: index, action: index, target: next)]
+        }
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: Set(0..<count), transitions: edges,
+            fairness: [(scope: 0, isStrong: false)], matches: { _, _ in true }, changes: { _, _, _ in true },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+        let indexed = formula.map { predicate -> _TemporalPredicate<Int> in
+            predicate.project { (path[$0], path[$1]) }
+        }
+        return try checker.evaluate(bound: indexed, initialStates: [0], checkSafetyPrefixes: cycleStart == nil,
+                                   renderScope: { _ in "recorded step" }).report.status == .violated
+    }
+}

@@ -405,20 +405,18 @@ struct BoundRouteAdmissionTests {
         #expect(turns.map { $0.events.queued.map(\.receiver) } == [
             ["second", "first", "first"], ["first", "second", "first"]
         ])
-        typealias Replay = SystemReplay<OrderedPosts._SwiftTLASystem>
+        let authenticated = try OrderedPosts.Interleaving.replayStart(in: [start], matching: initial)
         for turn in turns {
             #expect(turn.reply?.arguments == [.bool(true)])
             #expect(turn.events.pending.map(\.receiver) == ["first", "first", "second"])
-            let replay = try Replay(initial: [start], turns: [initial, turn], cycleStart: nil, property: .noPost)
-            var subject = replay.start
-            try replay.run(&subject)
+            var subject = authenticated
+            try subject.replay(afterStart: [turn], cycleStart: nil, property: .noPost)
             #expect(subject.snapshot == row[0].machine.snapshot)
         }
         func reject(_ wrong: RecordedTurn) throws {
-            let replay = try Replay(initial: [start], turns: [initial, wrong], cycleStart: nil, property: .noPost)
-            var subject = replay.start
+            var subject = authenticated
             do {
-                try replay.run(&subject)
+                try subject.replay(afterStart: [wrong], cycleStart: nil, property: .noPost)
                 Issue.record("Replay accepted the right destination with the wrong turn")
             } catch CounterexampleReplayError.turnMismatch(let step) {
                 #expect(step == 1)
