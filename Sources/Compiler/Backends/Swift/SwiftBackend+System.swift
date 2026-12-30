@@ -988,11 +988,15 @@ extension SwiftBackend {
                 property: Property.\(role))
             """
         }
+        func read(_ getter: String) -> String {
+            system.reads.expression(getter, on: "_model", query: "_query")
+        }
         let actionConstraints = system.actionConstraints.map { constraint in
             let method = constraint.check.name.unescapedSwift
             let label = constraint.check.name.tla ?? method
+            let check = system.reads.expression(method, on: "_model", query: "_query", arguments: "next: _next")
             return "(name: \(String(reflecting: label)), observesSystem: .\(constraint.observesSystem.rawValue), "
-                + "allows: { $0.\(name(method))(next: $1) })"
+                + "allows: { _model, _next, _query in \(check) })"
         }
         var assumptions: [String] = []
         var constraints: [String] = []
@@ -1006,40 +1010,41 @@ extension SwiftBackend {
                 return nil
             case .constraint:
                 constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: .\(claim.observesSystem.rawValue), "
-                    + "holds: { _model in _model.\(name(claim.name)) })")
+                    + "holds: { _model, _query in \(read(claim.name)) })")
                 return nil
             case .invariant:
+                let check = system.reads.contains(claim.name) ? read(claim.name) : "Self._readInvariant\(index)(_model)"
                 return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
-                    + "{ Self._readInvariant\(index)($0) }"
+                    + "{ _model, _query in \(check) }"
             case .move:
                 guard let body = claim.declaration.bindings.first?.accessorBlock?.getterBody else {
                     throw SourceParseDiagnostic(message: "A move invariant needs a getter.", source: claim.declaration)
                 }
-                temporalMoves.append(PreviousReads.method(claim.name, body: body))
+                temporalMoves.append(PreviousReads.method(claim.name, body: body, reads: system.reads))
                 return ".move(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
-                    + "{ $1._swiftTLAPrevious_\(claim.name)($0) }"
+                    + "{ $1._swiftTLAPrevious_\(claim.name)($0, reading: $2) }"
             case .reachable:
                 return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
-                    + "observesSystem: .\(claim.observesSystem.rawValue)) { $0.\(name(claim.name)) }"
+                    + "observesSystem: .\(claim.observesSystem.rawValue)) { _model, _query in \(read(claim.name)) }"
             case .temporal:
                 guard let observation = claim.observation else { return nil }
                 let binding: String
                 if let move = observation.move {
                     let method = "_swiftTLAMove\(index)"
                     temporalMoves.append(move.declaration(method, parameters: []))
-                    binding = ", move: { $0.\(method)($1) }"
+                    binding = ", move: { $0.\(method)($1, reading: $2) }"
                 } else {
                     binding = ""
                 }
-                return "\(temporal), shape: \(observation.shape)\(binding)) { $0.\(name(claim.name)) }"
+                return "\(temporal), shape: \(observation.shape)\(binding)) { _model, _query in \(read(claim.name)) }"
             case .marked(let word, _, perId: true):
-                return "\(temporal), eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
+                return "\(temporal), eachId: { .\(word)($0) }) { _model, _query in \(read(claim.name)) }"
             case .marked(let word, let source, perId: false):
-                let start = source.map { "$0.\(name($0)), " } ?? ""
+                let start = source.map { read(Name.unescaped($0)) + ", " } ?? ""
                 let scopes = source == nil ? ".state" : ".state, .state"
-                return "\(temporal), shape: .\(word)(\(scopes))) { .\(word)(\(start)$0.\(name(claim.name))) }"
+                return "\(temporal), shape: .\(word)(\(scopes))) { _model, _query in .\(word)(\(start)\(read(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
