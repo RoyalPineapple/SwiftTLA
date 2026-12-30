@@ -78,6 +78,25 @@ fileprivate protocol PendingMember: Sendable {
 
 extension PendingSource: PendingMember {}
 
+/// A role belongs to one concrete source. A pending network addresses it by
+/// box and copy. A sealed projection includes the row and all enclosing boxes.
+struct PendingMembers<Role: Hashable & Sendable>: Sendable {
+    private let members = Locked<[Role: any PendingMember]>([:])
+
+    func source<Child: StateMachine>(_ child: Child, at role: Role,
+                                     multipleMatches: Locked<Bool>? = nil) throws -> PendingSource<Child> {
+        try members.withLock { children -> PendingSource<Child> in
+            if let stored = children[role] {
+                guard let pending = stored as? PendingSource<Child> else { throw SystemMachineError.memberMismatch }
+                return pending
+            }
+            let pending = PendingSource(child, order: .member, multipleMatches: multipleMatches)
+            children[role] = pending
+            return pending
+        }
+    }
+}
+
 private protocol CollectingOwner<Action>: StateMachine {
     func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?,
                             multipleMatches: Locked<Bool>?) -> _AuthoredEnabledness.Binding?
@@ -177,22 +196,14 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 
     // A child's local snapshot can equal a sibling's. Share only at its physical
     // role and copy ID in this concrete source, including for nested systems.
-    fileprivate let members = Locked<[WireStorage.Role: any PendingMember]>([:])
+    fileprivate let members = PendingMembers<WireStorage.Role>()
 
     func member<Child: SystemMemberMachine>(
         _ child: Child, box: Int, copy: Int?
     ) throws -> PendingSource<Child>? {
         guard PendingSource<Child>.readsBindings || multipleMatches != nil else { return nil }
         let role = WireStorage.Role(index: box, copy: copy)
-        let pending = try members.withLock { children -> PendingSource<Child> in
-            if let stored = children[role] {
-                guard let pending = stored as? PendingSource<Child> else { throw SystemMachineError.memberMismatch }
-                return pending
-            }
-            let pending = PendingSource(child, order: .member, multipleMatches: multipleMatches)
-            children[role] = pending
-            return pending
-        }
+        let pending = try members.source(child, at: role, multipleMatches: multipleMatches)
         guard pending.machine.snapshot == child.snapshot, pending.machine.hasSameConfiguration(as: child) else {
             return nil
         }
@@ -359,7 +370,7 @@ extension SystemSnapshot: CollectingOwner {
                 return try observed.snapshot._ownedEnabled(action, query: query)
             }
             if let answer = observed.enabled(action) { return answer }
-            guard let local = observed.local else { throw ExplorationError.configurationMismatch }
+            guard let local = try observed.local else { throw ExplorationError.configurationMismatch }
             return try local.machine._ownedEnabled(action, query: local.query)
         }
         if let source = query.binding?.matching(OwnedSource<Spec>.self, where: {
@@ -399,10 +410,10 @@ extension SystemSnapshot: CollectingOwner {
         return source.observation
     }
 
-    func turns(for binding: _AuthoredEnabledness.Binding?) -> OwnedReadinessReuse<Spec>? {
+    func turns(for binding: _AuthoredEnabledness.Binding?) throws -> OwnedReadinessReuse<Spec>? {
         if let row = binding?.owner as? CompletedRow<Self>,
            let endpoint = row.endpoint(where: { $0 == self && $0.hasSameConfiguration(as: self) }),
-           let local = endpoint.local {
+           let local = try endpoint.local {
             return (local.query.binding?.owner as? OwnedSource<Spec>)?.turns
         }
         return binding?.matching(OwnedSource<Spec>.self) {

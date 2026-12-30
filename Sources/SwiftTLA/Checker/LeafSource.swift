@@ -88,6 +88,12 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     }
 }
 
+/// Equal siblings have distinct physical paths within a completed row.
+struct ProjectedRole: Hashable, Sendable {
+    let row: Int
+    var boxes: [Int] = []
+}
+
 /// A delayed claim borrows the sealed row. A successful binding remains
 /// enabled even when its only arrival was rejected by a constraint.
 struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
@@ -97,21 +103,30 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
         let readiness: RowIdle?
         private enum Bindings: Sendable {
             case row(ArraySlice<Machine.Action>, Set<Machine.Action>)
-            case member(PendingSource<Machine>, @Sendable (Machine.Action) -> Bool?)
+            case member(Machine, @Sendable (Machine.Action) -> Bool?)
         }
         private let bindings: Bindings
+        private let demands: PendingMembers<ProjectedRole>
+        private let path: ProjectedRole
 
-        init(snapshot: Machine.Identity, actions: ArraySlice<Machine.Action>, omitted: Set<Machine.Action>, readiness: RowIdle?) {
+        init(snapshot: Machine.Identity, actions: ArraySlice<Machine.Action>, omitted: Set<Machine.Action>, readiness: RowIdle?,
+             demands: PendingMembers<ProjectedRole> = .init(), row: Int = 0) {
+            self.demands = demands
+            path = ProjectedRole(row: row)
             self.snapshot = snapshot
             self.readiness = readiness
             bindings = .row(actions, omitted)
         }
 
         init<Parent: StateMachine>(_ child: Machine, readiness: RowIdle?, parent: CompletedRow<Parent>.Endpoint,
-                                   lift: @escaping @Sendable (Machine.Action) -> Parent.Action) {
+                                   box: Int, lift: @escaping @Sendable (Machine.Action) -> Parent.Action) {
             snapshot = child.snapshot
             self.readiness = readiness
-            bindings = .member(PendingSource(child, order: .member)) { parent.enabled(lift($0)) }
+            demands = parent.demands
+            var role = parent.path
+            role.boxes.append(box)
+            path = role
+            bindings = .member(child) { parent.enabled(lift($0)) }
         }
 
         // A private input is a local question, not a refusal inferred from
@@ -128,8 +143,14 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
         }
 
         var local: PendingSource<Machine>? {
-            guard case .member(let source, _) = bindings else { return nil }
-            return source
+            get throws {
+                guard case .member(let child, _) = bindings else { return nil }
+                let pending = try demands.source(child, at: path)
+                guard pending.machine.snapshot == snapshot, pending.machine.hasSameConfiguration(as: child) else {
+                    throw ExplorationError.configurationMismatch
+                }
+                return pending
+            }
         }
     }
 
@@ -342,7 +363,9 @@ public struct _AuthoredCursor: Sendable {
         if let row = query.binding?.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
             if let answer = observed.enabled(action, memberSite: memberSite) { return answer }
-            if let source = observed.local?.leaf {
+            if var source = try observed.local?.leaf {
+                // A sealed row needs the answer but will never expand this child.
+                source.retaining = false
                 return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
             }
         }

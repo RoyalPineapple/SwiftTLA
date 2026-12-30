@@ -1781,10 +1781,14 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
 
     mutating func bindCompletedRows(omitting omitted: [Int: Set<Machine.Action>], readiness: [RowIdle] = []) {
         let offsets = topology.offsets
+        // New for each projection. Only a local question missing from the
+        // physical row creates demand, shared by every selected declaration.
+        let demands = PendingMembers<ProjectedRole>()
         observation = { [actions, snapshots] source, target in
             func endpoint(_ index: Int) -> CompletedRow<Machine>.Endpoint {
                 .init(snapshot: snapshots[index], actions: actions[offsets[index]..<offsets[index + 1]],
-                      omitted: omitted[index] ?? [], readiness: readiness.isEmpty ? nil : readiness[index])
+                      omitted: omitted[index] ?? [], readiness: readiness.isEmpty ? nil : readiness[index],
+                      demands: demands, row: index)
             }
             return .owned(CompletedRow<Machine>(source: endpoint(source), destination: source == target ? nil : endpoint(target)))
         }

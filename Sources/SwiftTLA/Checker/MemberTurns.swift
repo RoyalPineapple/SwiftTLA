@@ -225,7 +225,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             guard let endpoint = row.endpoint(where: { $0 == parent && $0.hasSameConfiguration(as: parent) }) else {
                 throw ExplorationError.configurationMismatch
             }
-            return try .init(child, readiness: parent.memberReadiness(endpoint.readiness, at: box), parent: endpoint, lift: action)
+            return try .init(child, readiness: parent.memberReadiness(endpoint.readiness, at: box), parent: endpoint, box: box, lift: action)
         }
         let source = try project(start, previous)
         let destination = try sameChild ? nil : project(end, machine)
