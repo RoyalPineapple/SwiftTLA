@@ -784,7 +784,8 @@ struct ModelReader {
                 let queries = Model.helperQueries(member.model.helpers)
                 guard Model.actionQueries(member.model.actions, queries: queries).allSatisfy(\.isEmpty),
                       member.model.claims.allSatisfy({ claim in
-                          claim.condition.queriedActions.isEmpty && claim.condition.calledHelpers.allSatisfy { queries[$0].isEmpty }
+                          claim.role == .invariant || claim.role == .reachable
+                              || (claim.condition.queriedActions.isEmpty && claim.condition.calledHelpers.allSatisfy { queries[$0].isEmpty })
                       }) else {
                     throw expressions.refuse(node, "A member that queries its own actions cannot move those queries into a holder.")
                 }
@@ -886,7 +887,8 @@ struct ModelReader {
                     }
                     let domains = temporal.parameters.map { parameter -> Model.Parameter in
                         guard case .members(let ids) = parameter.domain else { return parameter }
-                        return .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(ids, &scope)), span: parameter.span)
+                        return .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(ids, parameters: parameters, &scope)),
+                            span: parameter.span)
                     }
                     temporals.append(.init(name: Name("\(name).\(temporal.name.swift)", tla: "\(name)_\(temporal.name.tla ?? temporal.name.swift)",
                         displayLabel: temporal.name.displayLabel), parameters: domains, shape: try carried(temporal.shape), span: temporal.span))
@@ -2240,9 +2242,7 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
-            for predicate in model.helpers.map(\.value) + model.temporals.flatMap({ $0.shape.conditions }) {
-                for action in predicate.queriedActions { member.offers[ActionID(action)] = model.actions[action] }
-            }
+            member.bindObservations(of: model)
             member.pairedCopies = try CopyLifetime.checkedPairs(roles, in: member)
             member.roomWaits = carriedWaits.union(scope.roomWaits)
             member.queries = queries

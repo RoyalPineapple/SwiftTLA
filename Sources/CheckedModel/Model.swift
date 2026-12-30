@@ -117,13 +117,19 @@ public struct Model: Hashable, Sendable, Codable {
             case alwaysStep(on: Expr, before: LocalID, after: LocalID, predicate: Expr)
 
             /// The Boolean predicates, in the order the authored property evaluates them.
-            public var conditions: [Expr] {
+            public var conditions: [Expr] { expressions(includingSelections: false) }
+
+            /// Includes the selected value of a move, which need not be Boolean.
+            package var observations: [Expr] { expressions(includingSelections: true) }
+
+            private func expressions(includingSelections: Bool) -> [Expr] {
                 switch self {
                 case .always(let one), .eventually(let one), .alwaysEventually(let one), .eventuallyAlways(let one): [one]
                 case .leadsTo(let from, let to), .eventuallyIfEver(let from, let to): [from, to]
-                case .all(let claims): claims.flatMap(\.conditions)
-                case .conditional(let test, let yes, let no): [test] + yes.conditions + no.conditions
-                case .alwaysStep(_, _, _, let predicate): [predicate]
+                case .all(let claims): claims.flatMap { $0.expressions(includingSelections: includingSelections) }
+                case .conditional(let test, let yes, let no):
+                    [test] + yes.expressions(includingSelections: includingSelections) + no.expressions(includingSelections: includingSelections)
+                case .alwaysStep(let selected, _, _, let predicate): includingSelections ? [selected, predicate] : [predicate]
                 }
             }
         }

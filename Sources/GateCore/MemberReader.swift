@@ -87,7 +87,22 @@ struct Member {
     let model: Model
     /// Retain the checked local admission of queried actions. The bodies in
     /// model.actions are instead admitted by the enclosing operation.
-    var offers: [ActionID: Model.Action] = [:]
+    private(set) var offers: [ActionID: Model.Action] = [:]
+
+    mutating func bindObservations(of checked: Model) {
+        func bind(_ value: Expr) {
+            for id in value.queriedActions { offers[ActionID(id)] = checked.actions[id] }
+        }
+        for helper in checked.helpers { bind(helper.value) }
+        for claim in checked.claims { bind(claim.condition) }
+        for temporal in checked.temporals {
+            for parameter in temporal.parameters {
+                if case .members(let values) = parameter.domain { bind(values) }
+            }
+            temporal.shape.observations.forEach(bind)
+        }
+    }
+
     /// The `$effects` field, if the member has outputs.
     let outputs: FieldID?
     /// The member's state as one value.
@@ -302,10 +317,11 @@ struct Held {
         receiver.queues = nil
         receiver.readingOffer = true
         for action in model.memberOffers + selected.map({ member.offers[$0]! }) {
+            let bindings = action.parameters.map { Model.Helper.Parameter(name: $0.name, type: $0.type) }
             let parameters = action.parameters.map { parameter -> Model.Parameter in
                 guard case .members(let values) = parameter.domain else { return parameter }
                 return .init(name: parameter.name, type: parameter.type,
-                    domain: .members(carried(values, &scope)), span: parameter.span)
+                    domain: .members(carried(values, parameters: bindings, &scope)), span: parameter.span)
             }
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                 inner.parameters = parameters.map { ($0.name.swift, $0.type) }
@@ -1154,7 +1170,11 @@ extension StmtReader {
         var said = said
         for (position, statement) in body.enumerated() {
             switch statement {
-            case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
+            case .assertion(let test, let at):
+                // A failed assertion has no successor. The physical action
+                // owns the failure, even if a different alternative is enabled.
+                let check = test.moved(move)
+                result.append(held.readingOffer ? .when(check, at) : .assertion(check, at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
