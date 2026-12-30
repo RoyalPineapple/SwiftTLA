@@ -47,6 +47,48 @@ struct RandomChoiceTests {
         #expect(try run(seed: 42) != run(seed: 43))
     }
 
+    @MainActor
+    @Test("A session handler can enumerate every outcome of an independent machine")
+    func sessionGuestSuccessors() throws {
+        let start = try RandomStop.makeMachine()
+        let guest = try RandomStop.makeMachine()
+        var control = start
+        var controlSeed = SeededGenerator(state: 42)
+        let expected = try control.send(.drive, using: &controlSeed)
+        var delivered: [RandomStop.Output] = []
+        var rows: [[Int]] = []
+        let session = start.connect { output, state in
+            delivered.append(output)
+            #expect(output == .arrived(stop: state.stop))
+            do {
+                rows.append(try guest.successors(for: .drive).map(\.stop))
+            } catch {
+                Issue.record(error)
+            }
+        }
+        var seed = SeededGenerator(state: 42)
+        try session.send(.drive, using: &seed)
+        #expect(session.machine.stop == control.stop)
+        #expect(delivered == expected)
+        #expect(rows == [[1, 2, 4, 5]])
+    }
+
+    @Test("A guest value step cannot add choices to a raw outcome visitor")
+    func visitorGuestStep() throws {
+        let start = try RandomStop.makeMachine()
+        var stops: [Int] = []
+        try start.visitOutcomes(for: .drive) { event in
+            if case .step(let step) = event {
+                stops.append(step.successor.stop)
+                var guest = RepeatedPick()
+                try guest.step(.pick)
+                #expect(guest.value == 1 || guest.value == 2)
+            }
+            return true
+        }
+        #expect(stops == [1, 2, 4, 5])
+    }
+
     @Test("a value the collection lists twice is picked twice as often")
     func repeatedValuesWeigh() throws {
         let start = try RepeatedPick.makeMachine()
