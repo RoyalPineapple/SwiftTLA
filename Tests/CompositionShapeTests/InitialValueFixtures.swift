@@ -78,3 +78,19 @@ struct OrderedChoicePair {
 
     @Action mutating func clearLeft() { left.clear() }
 }
+
+@TLAModel
+struct ReorderedShelf {
+    let a: Int
+    let b: Int
+    @Owned private(set) var leaf = RestoredLeaf()
+    private(set) var _selected: Int
+
+    init(b: Int, a: Int) {
+        self.a = a
+        self.b = b
+        _selected = #anyOf([a, b])
+    }
+
+    @Action mutating func clear() { leaf.clear() }
+}
