@@ -2059,6 +2059,23 @@ struct ModelReader {
                         let list = try queue(field, path)
                         if case .array = list.type {
                             if let adding = most[destination], adding > 0 {
+                                if adding > room, path.isEmpty {
+                                    let link = fields[field.index].name.swift
+                                    func warning(_ count: Int, for input: String? = nil) -> Refusal {
+                                        let operation = input.map { " for `\($0)`" } ?? ""
+                                        return Refusal(message: "`\(action.name.swift)`\(operation) can add \(count) messages to `\(link)`, "
+                                            + "which holds \(room): the batch never fits, even when empty.", span: action.span)
+                                    }
+                                    if let dispatch = admissions[index], case .enumeration(let inputs) = dispatch.head.type {
+                                        for (input, row) in zip(inputs.cases, dispatch.operations) {
+                                            if let count = row[destination], count > room {
+                                                warnings.append(warning(count, for: input.name))
+                                            }
+                                        }
+                                    } else {
+                                        warnings.append(warning(adding))
+                                    }
+                                }
                                 if let dispatch = admissions[index],
                                    dispatch.operations.contains(where: { $0[destination, default: 0] != adding }) {
                                     // The head is bound only on a nonempty queue. Consult it
@@ -2075,12 +2092,6 @@ struct ModelReader {
                                     continue
                                 }
                                 waits.append(.when(try fits(list, capacity: room - adding), at))
-                                if adding > room, path.isEmpty {
-                                    let link = fields[field.index].name.swift
-                                    warnings.append(Refusal(message: "`\(action.name.swift)` can add \(adding) messages to `\(link)`, "
-                                        + "which holds \(room): the batch never fits, even when empty.",
-                                        span: action.span))
-                                }
                             }
                             continue
                         }

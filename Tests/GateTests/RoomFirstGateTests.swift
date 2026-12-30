@@ -150,4 +150,55 @@ struct RoomFirstGateTests {
         #expect(Self.line(of: warning, in: source).contains("func press()"))
         #expect(warning.description.contains(": warning: "))
     }
+
+    @Test(arguments: [1, 2, 3])
+    func impossibleDeliveriesNameOnlyTheBlockedInputs(_ room: Int) throws {
+        let source = """
+            @TLAModel
+            struct Chime {
+                @Outputs enum Output: Hashable, Sendable { case chimed }
+
+                @Action mutating func twice() {
+                    outputs.chimed()
+                    outputs.chimed()
+                }
+                @Action mutating func once() { outputs.chimed() }
+                @Action mutating func thrice() {
+                    outputs.chimed()
+                    outputs.chimed()
+                    outputs.chimed()
+                }
+            }
+
+            @TLAModel
+            struct Door {
+                @Linked(capacity: 3, outboxCapacity: \(room)) var chime = Chime()
+                private(set) var answers = 0
+
+                @Action mutating func press() throws {
+                    try $chime.send(.once)
+                    try $chime.send(.twice)
+                    try $chime.send(.thrice)
+                }
+
+                @Outputs(of: \\Self.$chime)
+                private mutating func chimeSaid(_ output: Chime.Output) {
+                    switch output {
+                    case .chimed: answers += 1
+                    }
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Door.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        try #require(result.models.contains { $0.name.swift == "Door" })
+        let expected = [("twice", 2), ("thrice", 3)].filter { $0.1 > room }
+        #expect(result.warnings.count == expected.count)
+        for (input, count) in expected {
+            let warning = try #require(result.warnings.first { $0.message.contains("`\(input)`") })
+            #expect(warning.severity == .warning)
+            #expect(warning.message.contains("`$chime.receive`"))
+            #expect(warning.message.contains("\(count) messages to `$chime.outbox`, which holds \(room)"))
+        }
+    }
 }
