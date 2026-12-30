@@ -21,6 +21,7 @@ struct RecordedInitialStateTests {
         func site(_ phase: String) {}
         func invariant(_ name: String, at location: AuthoredBranchLocation?) {}
         func action(_ value: (any Sendable)?, at source: Int) {}
+        func finishedAction(on machine: Any.Type) {}
         func fairness(_ names: [String]) {}
         func temporal(_ property: any Sendable, at id: Int?) {}
     }

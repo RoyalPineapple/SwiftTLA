@@ -405,7 +405,10 @@ extension SystemSnapshot {
                    try !Spec._acceptsArguments(selected, on: snapshot._systemModelForStep(), refusals: cursor?.refusals) { return }
                 return try offer(selected)
             }
-            try Spec._visitOwnerInputs(snapshot._systemModelForStep(), pools: snapshot.settings.pools, offer)
+            try Spec._visitOwnerInputs(snapshot._systemModelForStep(), pools: snapshot.settings.pools) { action in
+                try offer(action)
+                if selected == nil { CheckBreadcrumbs.current?.finishedAction(on: Self.self) }
+            }
         }
 
         func turns<Root: _LinkedComposable>(_ root: Root) throws {

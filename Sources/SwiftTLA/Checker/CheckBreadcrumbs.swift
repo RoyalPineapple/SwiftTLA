@@ -17,6 +17,8 @@ package protocol CheckSiteRecorder: Sendable {
     /// Keep the arrival's predecessor while identifying its selected getter.
     func invariant(_ name: String, at location: AuthoredBranchLocation?)
     func action(_ value: (any Sendable)?, at source: Int)
+    /// All alternatives of this binding have returned. The next domain can trap before another attempt.
+    func finishedAction(on machine: Any.Type)
     func fairness(_ names: [String])
     func temporal(_ property: any Sendable, at id: Int?)
 }

@@ -126,6 +126,21 @@ struct FailingInputDomain {
     }
 }
 
+/// At value one, advance succeeds before the next domain traps. The source is still one.
+@TLAModel
+struct FailingOwnerInputDomain {
+    @Owned private(set) var counter = CyclingCounter()
+
+    @Action mutating func advance() throws { try counter.advance() }
+
+    var numbers: ClosedRange<Int> { 1...(1 - counter.value) }
+
+    @Action mutating func select(@In(\Self.numbers) number: Int) throws {
+        try #when(number == 1)
+        try counter.advance()
+    }
+}
+
 /// Seat 3 is offered but has no entry, so `sold[3]!` traps.
 @TLAModel
 struct TicketOffice {

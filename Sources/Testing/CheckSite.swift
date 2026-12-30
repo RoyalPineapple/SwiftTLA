@@ -191,7 +191,12 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
         private let bytes: UnsafeMutableRawPointer
         private var generation: UInt64 = 0
         var current = -1
-        var phase = ""
+        enum Phase {
+            case site(String)
+            case enumeration
+            case action
+        }
+        var phase = Phase.site("")
         var assumptions: [String]?
         var lastAction: Machine.Action?
         var actionName = ""
@@ -206,7 +211,11 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
             generation &+= 1
             bytes.storeBytes(of: generation, as: UInt64.self)
             change()
-            var name = phase
+            var name = switch phase {
+            case .site(let text): text
+            case .enumeration: "enumerating actions"
+            case .action: actionName
+            }
             name.withUTF8 { text in
                 guard !text.isEmpty, text.count <= CheckSite.sealOffset - CheckSite.header,
                       let start = text.baseAddress else { return }
@@ -247,7 +256,7 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
             state.publish {
                 state.current = -1
                 state.active = 0
-                state.phase = "starting the search"
+                state.phase = .site("starting the search")
             }
             guard retaining, state.sequence < Int.max else { return nil }
             state.sequence += 1
@@ -263,15 +272,16 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
             state.publish {
                 state.current = -1
                 state.active = 0
-                state.phase = "building the initial states"
+                state.phase = .site("building the initial states")
             }
         }
     }
 
     func startingChoice(_ selected: Int, of count: Int) {
         lock.withLock { state in
-            guard state.phase.utf8.count <= CheckSite.sealOffset - CheckSite.header - 64 else { return }
-            state.publish { state.phase += " [\(selected)/\(count)]" }
+            guard case .site(let phase) = state.phase,
+                  phase.utf8.count <= CheckSite.sealOffset - CheckSite.header - 64 else { return }
+            state.publish { state.phase = .site(phase + " [\(selected)/\(count)]") }
         }
     }
 
@@ -279,7 +289,7 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
         lock.withLock { state in
             state.publish {
                 state.current = -1
-                state.phase = phase
+                state.phase = .site(phase)
             }
         }
     }
@@ -287,8 +297,9 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
     func invariant(_ name: String, at location: AuthoredBranchLocation?) {
         lock.withLock { state in
             state.publish {
-                state.phase = "invariant " + name
-                if let location { state.phase += " at \(location)" }
+                var phase = "invariant " + name
+                if let location { phase += " at \(location)" }
+                state.phase = .site(phase)
             }
         }
     }
@@ -314,15 +325,24 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
             state.publish {
                 state.current = source
                 guard let action = value as? Machine.Action else {
-                    state.phase = "enumerating actions"
+                    state.phase = .enumeration
                     return
                 }
                 if state.lastAction != action {
                     state.actionName = "action " + _reportValue(action)
                     state.lastAction = action
                 }
-                state.phase = state.actionName
+                state.phase = .action
             }
+        }
+    }
+
+    func finishedAction(on machine: Any.Type) {
+        // A nested member or a probe during an invariant does not own the outer action's site.
+        guard machine == Machine.self else { return }
+        lock.withLock { state in
+            guard case .action = state.phase else { return }
+            state.publish { state.phase = .enumeration }
         }
     }
 
@@ -330,7 +350,7 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
         guard let property = property as? Machine.Property else { return }
         lock.withLock { state in
             state.publish {
-                state.phase = "temporal claim " + ClaimSelection<Machine>.name(property)
+                state.phase = .site("temporal claim " + ClaimSelection<Machine>.name(property))
                 state.current = id ?? -1
             }
         }

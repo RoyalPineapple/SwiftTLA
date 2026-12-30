@@ -322,8 +322,25 @@ struct ChildProcessCheckTests {
         #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
         let path = try #require(report?.trace)
         #expect(path.steps.map { $0.state["value"] } == ["0"])
-        #expect(crash.during?.contains("action previous") == false)
-        #expect(crash.during?.contains("enumerating actions") == true || crash.during?.contains("select") == true)
+        #expect(crash.during == "enumerating actions")
+    }
+
+    @Test("An owner input domain trap after a successful binding still points at the expanding source")
+    func failingOwnerInputDomain() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(FailingOwnerInputDomain.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("FailingOwnerInputDomain crashed") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an invalid range on the second source")
+            return
+        }
+        #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
+        #expect(crash.during == "enumerating actions")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "advance"])
     }
 
     @Test("An arrival constraint trap retains the predecessor admitted in the original child")

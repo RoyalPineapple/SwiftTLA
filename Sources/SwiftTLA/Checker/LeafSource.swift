@@ -445,5 +445,7 @@ public struct _AuthoredCursor: Sendable {
             script.run.withLock { $0 = run }
             if script.advance() { try remaining(script) }
         }
+        // Keep the action through every choice, including faults after an earlier yield.
+        if !selected { CheckBreadcrumbs.current?.finishedAction(on: Machine.self) }
     }
 }
