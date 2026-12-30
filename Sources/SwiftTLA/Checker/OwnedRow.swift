@@ -464,6 +464,9 @@ extension SystemSnapshot {
                     try visitInside(site, from: models, on: shape, for: selected, room: room, resuming: cursor, services: services,
                                     fronts: fronts, inspected: inspection, reception: reception) { event in
                         readiness?.observe(event)
+                        if let source, source.order == .sampled {
+                            source.demand.withLock { $0.sample?.observe(event, at: site) }
+                        }
                         return try visit(event)
                     }
                 }

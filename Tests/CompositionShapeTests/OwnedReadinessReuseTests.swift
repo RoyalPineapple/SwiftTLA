@@ -142,6 +142,32 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers == [true])
     }
 
+    @Test("A sampled network checks only missing bindings for delayed idle", arguments: [1, 55])
+    func sampledNetworkReadiness(seed: Int) throws {
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
+                                                   owner: NetworkOwner(SerialSites(parts)))
+        var random = SeededRandom(seed: UInt64(seed))
+        var expected = random
+        _ = Int.random(in: 0..<1, using: &expected)
+        let order = [1, 2].shuffled(using: &expected)
+        _ = Int.random(in: 0..<1, using: &expected)
+
+        let result = try MachineSimulator.run(initialMachines: [owner], maximumDepth: 1,
+            checking: .init(properties: [.networkReadiness], checkDeadlock: true), using: &random)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("The member poll is an explicit self-loop in its enclosing network")
+            return
+        }
+        #expect(trace.count == 2 && trace.last?.action == 1 && trace.last?.state == owner.snapshot)
+        // The right refusal may precede the draw or still be owed to the idle getter.
+        #expect(root.attempts == order.flatMap { $0 == 1 ? [1, 1] : [2] })
+        #expect(root.firstWitness == binding(0))
+        #expect(random.state == expected.state)
+    }
+
     @Test("Silent polls prevent sampled deadlock without adding a draw", arguments: [1, 55])
     func sampledSilentPolls(seed: Int) throws {
         let initial = try start()
@@ -159,6 +185,28 @@ struct OwnedReadinessReuseTests {
             return
         }
         #expect(trace.count == 1 && trace.first?.state == initial.snapshot)
+        #expect(root.attempts == order.flatMap { $0 == 1 ? [1, 1] : [2] })
+        #expect(root.firstWitness == binding(0))
+        #expect(random.state == expected.state)
+    }
+
+    @Test("Delayed sampled claims share silent successes and refusals from the selected visit", arguments: [1, 55])
+    func sampledTemporalReadiness(seed: Int) throws {
+        let initial = try start()
+        let root = try initial._systemModelForStep()
+        var random = SeededRandom(seed: UInt64(seed))
+        var expected = random
+        _ = Int.random(in: 0..<1, using: &expected)
+        let order = [1, 2].shuffled(using: &expected)
+
+        let result = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 1,
+            checking: .init(properties: [.enabledOnly, .nestedReadiness], checkDeadlock: true), using: &random)
+        guard case .inconclusive(let trace, .deadEnd) = result else {
+            Issue.record("Both predicates hold here, but the sample cannot prove them")
+            return
+        }
+        #expect(trace.count == 1 && trace.first?.state == initial.snapshot)
+        #expect(root.answers == [true, true, false, true, true, false])
         #expect(root.attempts == order.flatMap { $0 == 1 ? [1, 1] : [2] })
         #expect(root.firstWitness == binding(0))
         #expect(random.state == expected.state)

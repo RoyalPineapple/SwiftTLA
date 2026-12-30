@@ -168,10 +168,10 @@ extension SystemSnapshot {
         if observing == .idle {
             if case .incomplete = row, let endpoint {
                 network = try endpoint.network(for: snapshot)
-            } else if exhaustive, row == nil, case .move(let prior, _) = query.binding,
-                      let source = prior as? LinkedSource<Spec>, source.machine.snapshot == snapshot,
-                      source.machine.hasSameConfiguration(as: snapshot) {
-                network = source
+            } else if exhaustive, row == nil {
+                network = query.binding?.matching(LinkedSource<Spec>.self) {
+                    $0.machine.snapshot == snapshot && $0.machine.hasSameConfiguration(as: snapshot)
+                }
             }
         }
         switch (observing, network?.completedIdle ?? row) {

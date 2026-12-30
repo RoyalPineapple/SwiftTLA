@@ -194,11 +194,22 @@ package enum Sampling {
         var machine: Machine { source.machine }
         let actions: [Machine.Action]
         private var observed: [Int: [Machine.Identity]] = [:]
+        private let network: (any LinkedIdleSource<Machine.Action>)?
         var chosen: (slot: Int, ordinal: Int)?
 
         init(_ source: PendingSource<Machine>) throws {
             self.source = source
             actions = try source.machine.actionCandidates()
+            let linked = source.linkedIdle
+            network = linked?.sampling == true ? linked : nil
+        }
+
+        // Fairness and idle share the same record of inspected slots. Only
+        // fairness retains endpoints, and only idle needs the missing actions.
+        func finishSampling() {
+            network?.finishSampling(actions.indices.compactMap { slot in
+                observed[slot] == nil && !Machine._isInput(actions[slot]) ? actions[slot] : nil
+            })
         }
 
         /// One stream supplies the draw and any later demand for a previously
@@ -213,7 +224,7 @@ package enum Sampling {
                 if retain { raw.append(step.successor.snapshot) }
                 return try visitor(step, ordinal)
             }
-            if retain { observed[slot] = raw }
+            if retain || network != nil { observed[slot] = raw }
             return found
         }
 
@@ -297,7 +308,10 @@ package enum Sampling {
         // Another trace starts a new visit even at the same concrete state.
         initialMachines[initialIndex].source = PendingSource(source.machine, order: .sampled)
         var path = SamplePath<Machine>(start: source.machine.snapshot, readings: initialMachines[initialIndex].readings)
-        if claims.needsAnalysis { path.observe(source) }
+        let readiness = claims.needsAnalysis && claims.analysis.contains {
+            $0.finite.remaining?.predicates.contains(where: \.needsReadiness) == true
+        }
+        if claims.needsAnalysis { path.observe(source, readiness: readiness) }
         while SimulationControl.hasDepthRemaining(depth: control.depth, limit: control.configuration.maximumDepth) {
             try Task.checkCancellation()
             let (nextLevel, overflow) = control.depth.addingReportingOverflow(2)
@@ -323,6 +337,7 @@ package enum Sampling {
                     break
                 }
             }
+            if !retain { visit.finishSampling() }
             guard let selected else {
                 if retain { path.visits.append(visit) }
                 let stopped = checking.checkDeadlock ? try source.machine._isStopped(hasSuccessor: control.rawSuccessorSeen) : false
@@ -343,7 +358,7 @@ package enum Sampling {
             }
             source = picked.source
             path.append(visit.actions[selected.slot], source.machine.snapshot, readings: picked.readings)
-            if claims.needsAnalysis { path.observe(source) }
+            if claims.needsAnalysis { path.observe(source, readiness: readiness) }
             try control.step(.step)
         }
         if control.phase == .walking { try control.step(.reachMaximumDepth) }
@@ -361,14 +376,16 @@ package enum Sampling {
         var visits: [SampledVisit<Machine>] = []
 
         private var observations: [Int: [Machine.Property: TemporalReadings]] = [:]
-        private var leaves: [Int: LeafSource<Machine>] = [:]
+        private var sources: [Int: PendingSource<Machine>] = [:]
 
         /// A sampled row is partial. Keep the same visit as the first state
         /// observation, including its previously inspected but unselected arms.
-        mutating func observe(_ source: PendingSource<Machine>) {
-            guard let leaf = source.leaf else { return }
+        mutating func observe(_ source: PendingSource<Machine>, readiness: Bool) {
+            guard source.hasOwner, readiness || source.leaf != nil else { return }
             let state = moves.last?.target ?? 0
-            if leaves[state] == nil { leaves[state] = leaf }
+            guard sources[state] == nil else { return }
+            sources[state] = source
+            source.linkedIdle?.requestIdle()
         }
 
         init(start: Machine.Identity, readings: [Machine.Property: TemporalReadings]) {
@@ -427,8 +444,10 @@ package enum Sampling {
             var rows = ClaimRows<Machine>(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
                 snapshots: states, actions: actions, redirects: [], fairness: fairness,
                 firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered)
-            if !leaves.isEmpty {
-                rows.observation = { [leaves] source, _ in leaves[source].map { .owned($0) } }
+            if !sources.isEmpty {
+                rows.observation = { [sources] start, end in
+                    sources[end]?.query(from: start == end ? nil : sources[start]).binding
+                }
             }
             return (rows, receipts)
         }
@@ -520,6 +539,7 @@ package enum Sampling {
                 try visit.endpoints(slot, configurationSource: first, inspect)
                 if enabled.allSatisfy({ $0 }) { break }
             }
+            visit.finishSampling()
             if visit.chosen != nil { facts.selected.append(progress) }
             return enabled
         }

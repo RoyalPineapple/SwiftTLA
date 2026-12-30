@@ -32,9 +32,9 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         return (owner as? any ObservingIdle)?.completedIdle
     }
 
-    var linkedIdle: (any LinkedIdleSource)? {
+    var linkedIdle: (any LinkedIdleSource<Machine.Action>)? {
         guard case .owned(let owner) = binding else { return nil }
-        return owner as? any LinkedIdleSource
+        return owner as? any LinkedIdleSource<Machine.Action>
     }
 
     var query: _AuthoredCursor.Query { .init(binding: binding) }
@@ -173,7 +173,10 @@ struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
 }
 
 /// Request a result from the source expansion without demanding any turn.
-protocol LinkedIdleSource: CollectedEnabledness {
+protocol LinkedIdleSource<Action>: CollectedEnabledness {
+    associatedtype Action
+    var sampling: Bool { get }
+    func finishSampling(_ missing: [Action])
     func requestIdle()
     var observedIdle: Bool? { get }
 }
@@ -192,7 +195,8 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         multipleMatches.map { _AuthoredCursor(script: ChoiceScript(multipleMatches: $0)) }
     }
 
-    let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none, fronts: [Int: Receipt]()))
+    let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none, fronts: [Int: Receipt](),
+                         sample: Sample?.none))
 
     // A child's local snapshot can equal a sibling's. Share only at its physical
     // role and copy ID in this concrete source, including for nested systems.
@@ -262,7 +266,68 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         demand.withLock { $0.fronts.removeValue(forKey: index) }
     }
 
-    func requestIdle() { demand.withLock { $0.requested = true } }
+    // A shuffled action can inspect several sites, and a site can offer
+    // several actions. Only actual attempts answer the local question.
+    struct Sample: Sendable {
+        enum Answer: Sendable { case refused, blocked, enabled }
+        var sites: [Int: Answer] = [:]
+
+        mutating func observe(_ event: MachineOutcome<Machine>, at site: Int) {
+            switch event {
+            case .step: sites[site] = .enabled
+            case .capacityRejected: if sites[site] != .enabled { sites[site] = .blocked }
+            case .attempt: if sites[site] == nil { sites[site] = .refused }
+            }
+        }
+    }
+
+    var sampling: Bool { demand.withLock { $0.sample != nil && $0.prior == nil } }
+
+    // Only the delayed idle getter demands the remainder. The sample and
+    // fairness reads have already finished, so no new draw or admission occurs.
+    func finishSampling(_ missing: [Spec.Action]) {
+        demand.withLock { state in
+            guard state.sample != nil, state.prior == nil else { return }
+            state.idle = .incomplete([:]) { snapshot, query in
+                guard let machine = snapshot as? Machine, let source = machine.linkedSource(reading: query) else {
+                    throw ExplorationError.configurationMismatch
+                }
+                return try source.completeSample(missing, reading: query)
+            }
+        }
+    }
+
+    private func completeSample(_ missing: [Spec.Action], reading query: _AuthoredCursor.Query) throws -> LinkedReadiness {
+        let models = machine.models
+        let shape = machine.shape(for: models.members)
+        for action in missing {
+            try machine.visitBindings(.linked(models, shape), selected: action, room: { true }, inputs: false,
+                                      qualified: true, consuming: true, fronts: self) { _ in true }
+        }
+        let inspected = try demand.withLock { state throws -> [Int: Bool] in
+            guard let sample = state.sample else { throw ExplorationError.configurationMismatch }
+            state.sample = nil
+            return sample.sites.compactMapValues { $0 == .blocked ? nil : $0 == .enabled }
+        }
+        var readiness = Machine.RowReadiness(models)
+        try readiness.restore(inspected, from: machine, on: shape, models: models)
+        return try readiness.complete(models, on: shape, reading: query)
+    }
+
+    func requestIdle() {
+        guard order == .sampled else { return demand.withLock { $0.requested = true } }
+        // A nonempty queue alone settles the delayed idle predicate. Never
+        // dispatch a receiver just to prove that it has a pending message.
+        let empty = SystemScheduling.isIdle(length: machine.models.queues.map(\.count), enabled: [], membersIdle: true)
+        demand.withLock { state in
+            guard state.prior == nil else { return }
+            if empty {
+                state.sample = Sample()
+            } else {
+                state.idle = .linked(.init(isIdle: false))
+            }
+        }
+    }
     var retainingReadiness: Self {
         requestIdle()
         return self
