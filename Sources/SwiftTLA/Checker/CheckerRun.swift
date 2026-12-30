@@ -680,6 +680,13 @@ extension CheckedColumns: Sendable where State: Sendable, Move: Sendable {}
 /// A decisive result contains only the explored prefix; only `exhausted`
 /// establishes that all states and edges were visited within the limit.
 extension CheckerRun {
+    // Public callbacks can visit the same machine independently. They may read
+    // the current occurrence's receipt, but never consume the frontier's row.
+    private static func observing<Result>(_ body: () throws -> Result) rethrows -> Result {
+        guard _AuthoredEnabledness.current != nil else { return try body() }
+        return try _AuthoredEnabledness.$current.withValue(nil, operation: body)
+    }
+
     public static func run<Machine: StateMachine>(
         initialMachines: [Machine],
         maximumStates: Int,
@@ -692,7 +699,7 @@ extension CheckerRun {
         try CheckerRun.runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in machine.snapshot }, usesView: false,
-            emit: { event, _, _ in try emit(event) }).summary
+            emit: { event, _, _ in try observing { try emit(event) } }).summary
     }
 
     /// The identity is a typed state function. Equal identities share one exploration node;
@@ -708,11 +715,9 @@ extension CheckerRun {
         identity: (Machine) throws -> Identity,
         emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
-        try CheckerRun.runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in try identity(machine) },
-            usesView: true,
-            emit: { event, _, _ in try emit(event) }).summary
+        try run(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
+                identity: { machine, _ in try identity(machine) }, emit: emit)
     }
 
     /// The checking level is the BFS depth exposed by TLCGet("level"): initial
@@ -732,8 +737,10 @@ extension CheckerRun {
     ) throws -> MachineValidationSummary<Machine.Property> {
         try CheckerRun.runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness, identity: identity,
-            usesView: true, generatedView: generatedView, emit: { event, _, _ in try emit(event) }).summary
+            stopOnReachability: stopOnReachability, fairness: fairness,
+            identity: { machine, level in try observing { try identity(machine, level) } },
+            usesView: true, generatedView: generatedView,
+            emit: { event, _, _ in try observing { try emit(event) } }).summary
     }
 
 }

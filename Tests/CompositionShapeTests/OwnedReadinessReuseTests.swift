@@ -725,6 +725,34 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1])
     }
 
+    @Test func observerVisitsItsOwnRowWithoutConsumingThePendingPoll() throws {
+        let machine = try start()
+        let root = try machine._systemModelForStep()
+        var guest: [Int] = []
+        var edges: [RecordedChoice] = []
+        let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { event in
+            switch event {
+            case .state(_, _, true, _, _):
+                // The two enabledness reads have suspended the outer row at arm zero.
+                #expect(root.attempts == [1])
+                try machine.visitOutcomes(for: nil) { outcome in
+                    if case .step(let step) = outcome { guest.append(step.action) }
+                    return true
+                }
+                #expect(root.attempts == [1, 1, 1, 2])
+            case .edge(_, let action, _):
+                edges.append(try #require(recordedChoice(inside: action)))
+            default: break
+            }
+        }
+        #expect(guest == [1, 1])
+        #expect(edges == [binding(0), binding(1)])
+        #expect(root.attempts == [1, 1, 1, 2, 1, 2])
+        #expect(root.answers == [true, true])
+        #expect(result.completion == .exhausted && result.states == 1 && result.edges == 2)
+    }
+
     // Readiness.tla: resume, disabled, observed and late. An observer can
     // disconnect after the first notification without changing the trace.
     @Test(arguments: [false, true])
