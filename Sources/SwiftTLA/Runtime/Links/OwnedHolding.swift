@@ -37,6 +37,10 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
     public let turn: Int
     public let copy: Int?
     public let inner: [_OwnedTurn]
+    /// Only admission depends on the queued operation. The site and its
+    /// fairness identity are unchanged when the next request arrives.
+    @_documentation(visibility: internal)
+    public internal(set) var _receiving: Int?
     /// The member's own turn, for a member that lists its turns through the one model protocol (a holder of links):
     /// it takes the turn itself, so the turn reaches its linked members as messages.
     public let member: _MemberTurn?

@@ -23,7 +23,9 @@ extension OperationEffects {
         if nested, turns.values.allSatisfy({ $0.nested.isEmpty }) { return "return []" }
         var cases: [String] = []
         let entries = turns.keys.sorted {
-            $0.boxes == $1.boxes ? $0.number < $1.number : $0.boxes.lexicographicallyPrecedes($1.boxes)
+            if $0.boxes != $1.boxes { return $0.boxes.lexicographicallyPrecedes($1.boxes) }
+            if $0.number != $1.number { return $0.number < $1.number }
+            return ($0.input ?? -1) < ($1.input ?? -1)
         }
         for turn in entries where owned || turn.roles.isEmpty {
             guard let row = turns[turn], let count = row.demand(for: link) else { return nil }
@@ -40,6 +42,7 @@ extension OperationEffects {
                     tests.append("\(cursor).box == \(box)")
                 }
                 tests.append("\(cursor).inner.isEmpty")
+                if let input = turn.input { tests.append("\(cursor)._receiving == \(input)") }
                 cursor += ".turn"
             }
             tests.append("\(cursor) == \(turn.number)")

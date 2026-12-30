@@ -883,6 +883,7 @@ extension SwiftBackend {
                         receiver: \(member.typeName).self,
                         input: \(member.typeName)._deliveryInput,
                         action: \(member.typeName)._deliveryAction,
+                        operation: \(member.typeName)._deliveryOperation,
                         reply: \(member.typeName)._stepResponse)
                     """
                 }

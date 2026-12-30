@@ -13,6 +13,8 @@ public struct Expr: Hashable, Sendable, Codable {
     /// accounted for by that receipt stay in the execution body, marked as covered.
     package enum Reservation: Hashable, Sendable, Codable {
         case event(receiver: String, demand: MessageDemand)
+        /// A generated inbox tag dispatch selects an operation before its alternatives.
+        case receive
         case covered
     }
     package var reservation: Reservation?
@@ -277,7 +279,9 @@ extension Expr {
         case .quantified(let quantifier, let id, let over, let body):
             kind = .quantified(quantifier, move.local(id), over: m(over), body: m(body))
         }
-        return Expr(kind, type, span)
+        var moved = Expr(kind, type, span)
+        if reservation == .receive { moved.reservation = .receive }
+        return moved
     }
 
     /// Every local this expression binds itself, at any depth.

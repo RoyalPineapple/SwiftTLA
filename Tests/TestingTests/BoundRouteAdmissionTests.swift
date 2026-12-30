@@ -168,6 +168,33 @@ struct BoundRouteAdmissionTests {
         #expect(try both._systemModelForStep().count == 22)
     }
 
+    @Test("Only the operation at the head must fit in the receiver's outbox")
+    func roomByOperation() throws {
+        func check<S: SystemSpecification>(_ start: SystemMachine<S>, post: S.Action, receive: S.Action,
+                                           drain: S.Action, heard: KeyPath<S.Model, Int>) throws {
+            var machine = start
+            try machine.step(post)
+            try machine.step(receive)
+            #expect(try machine.isEnabled(receive))
+            let silent = try machine.takeObserved(receive)
+            #expect(silent.events.queued.isEmpty)
+            #expect(try machine._systemModelForStep()[keyPath: heard] == 0)
+            let full = machine.snapshot
+            #expect(try !machine.isEnabled(receive))
+            #expect(machine.snapshot == full)
+            try machine.step(drain)
+            #expect(try machine._systemModelForStep()[keyPath: heard] == 1)
+            try machine.step(receive)
+            try machine.step(drain)
+            #expect(try machine._systemModelForStep()[keyPath: heard] == 2)
+            #expect(try machine.isIdle)
+        }
+        try check(FilteredRoomBell.Interleaving.makeMachine(), post: .post, receive: .deliver_self__send_bell,
+                  drain: .deliver_bell_outputs, heard: \.heard)
+        try check(UnfilteredRoomBell.Interleaving.makeMachine(), post: .post, receive: .deliver_self__send_bell,
+                  drain: .deliver_bell_outputs, heard: \.heard)
+    }
+
     @Test("A filtered delivery preserves the preceding event and its caller's directed reply")
     func filteredReplies() throws {
         var machine = try FilteredBatch.Interleaving.makeMachine()

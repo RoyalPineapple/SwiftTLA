@@ -580,7 +580,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     private func receiverPlan(_ index: Int, from models: SystemModels, on wires: [SystemWire<Spec>]) throws -> ReceiverDemand? {
         let wire = wires[index]
-        let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
+        let site = try wire.admissionSite(index + 1, in: models.queues[index])
         let bounds = Spec._sends(site)
         // The driver reserves its own outbox. The owner checks only sends
         // through supplied doors and nested handlers in this same binding.
@@ -972,6 +972,15 @@ private extension SystemWire {
     func address(_ site: Int) -> _OwnedTurn {
         _OwnedTurn(number: site, box: -1, turn: declaration + 1, copy: copyNumber)
     }
+
+    func admissionSite(_ site: Int, in queue: any WireMailbox) throws -> _OwnedTurn {
+        var bound = address(site)
+        if carried != nil, queue.count > 0 {
+            guard let receiving else { throw SystemMachineError.memberMismatch }
+            bound._receiving = try receiving(queue)
+        }
+        return bound
+    }
 }
 
 /// A live copy selects the actual value at its physical site. The checked
@@ -1016,7 +1025,14 @@ extension SystemMachine {
         let parts = snapshot.members
         let shape = shape(for: parts)
         let wires = shape.wires
-        if site <= wires.count { return wires[site - 1].address(site) }
+        if site <= wires.count {
+            let wire = wires[site - 1]
+            guard wire.carried != nil else { return wire.address(site) }
+            guard let inbox = parts[wire.linkedMember].driver(for: wire.copyNumber)?.queues.inbox else {
+                throw SystemMachineError.memberMismatch
+            }
+            return try wire.admissionSite(site, in: inbox)
+        }
         var rest = site - wires.count
         if rest <= Spec._ownerTurnCount { return .init(number: site, box: 0, turn: rest) }
         rest -= Spec._ownerTurnCount

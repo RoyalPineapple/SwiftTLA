@@ -92,11 +92,13 @@ package struct OperationEffects: Sendable {
         package let roles: [String]
         package let boxes: [Int]
         package let number: Int
+        package let input: Int?
 
-        package init(roles: [String], boxes: [Int], number: Int) {
+        package init(roles: [String], boxes: [Int], number: Int, input: Int? = nil) {
             self.roles = roles
             self.boxes = boxes
             self.number = number
+            self.input = input
         }
     }
 
@@ -114,6 +116,7 @@ package struct OperationEffects: Sendable {
 
     package init?(_ model: Model, outputs: FieldID?, routes: [MessageDestination: String],
                   outboxes: [FieldID: String], nested: [MessageDestination: [Int]] = [:], withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
+                  deliveries: [Int: [[MessageDestination: Int]]] = [:],
                   roles members: [(String, OperationEffects?)] = [], own: Bool = true, pending: [Int: String] = [:]) {
         guard messages.count == model.actions.count else { return nil }
         // A linked sender with no incoming route still occupies a port in the
@@ -122,7 +125,7 @@ package struct OperationEffects: Sendable {
         destinations = ports
         self.outboxes = outboxes.values.sorted()
         let empty = Dictionary(uniqueKeysWithValues: ports.map { ($0, 0) })
-        let rows = messages.enumerated().map { index, most in
+        func resolvePorts(_ index: Int, _ most: [MessageDestination: Int]) -> Ports {
             var links = empty
             var held: [[Int]: Int] = [:]
             for (destination, count) in most {
@@ -137,6 +140,7 @@ package struct OperationEffects: Sendable {
             let published = outputs.map { most[.queue($0, path: []), default: 0] } ?? 0
             return Ports(outputs: published, links: links, nested: held)
         }
+        let rows = messages.enumerated().map { resolvePorts($0.offset, $0.element) }
         operations = Dictionary(zip(model.actions.map(\.name.unescapedSwift), rows), uniquingKeysWith: { $0.joining($1) })
 
         // A leaf lists a bare turn number. A holder's own process lives in
@@ -185,15 +189,20 @@ package struct OperationEffects: Sendable {
         if let networkSites {
             var resolved: [Turn: Ports] = [:]
             for (index, site) in networkSites {
-                guard rows.indices.contains(index), resolved[site] == nil else { return nil }
-                let row = rows[index]
-                var links = row.links
-                for (field, name) in outboxes {
-                    links[name] = messages[index][.queue(field, path: []), default: 0]
+                guard rows.indices.contains(index) else { return nil }
+                let variants = deliveries[index]
+                for (input, most) in (variants ?? [messages[index]]).enumerated() {
+                    let binding = Turn(roles: site.roles, boxes: site.boxes, number: site.number, input: variants == nil ? nil : input)
+                    guard resolved[binding] == nil else { return nil }
+                    let row = variants == nil ? rows[index] : resolvePorts(index, most)
+                    var links = row.links
+                    for (field, name) in outboxes {
+                        links[name] = most[.queue(field, path: []), default: 0]
+                    }
+                    // A carried turn checks its own subtree when it is dispatched.
+                    let nested = row.nested.filter { $0.key.first.map { $0 + 1 } != site.boxes.first }
+                    resolved[binding] = Ports(outputs: row.outputs, links: links, nested: nested)
                 }
-                // A carried turn checks its own subtree when it is dispatched.
-                let nested = row.nested.filter { $0.key.first.map { $0 + 1 } != site.boxes.first }
-                resolved[site] = Ports(outputs: row.outputs, links: links, nested: nested)
             }
             network = resolved
         } else {

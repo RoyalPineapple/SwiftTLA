@@ -407,6 +407,10 @@ struct LoweringTests {
                   file: "LinkedDeliveryDomainFixtures")
         try match(InterleavedDeliveries.Interleaving.self, name: "InterleavedDeliveries", states: 6, moves: 5,
                   file: "BoundRouteAdmissionFixtures", processes: false)
+        try match(FilteredRoomBell.Interleaving.self, name: "FilteredRoomBell", states: 8, moves: 8,
+                  file: "BoundRouteAdmissionFixtures", processes: false)
+        try match(UnfilteredRoomBell.Interleaving.self, name: "UnfilteredRoomBell", states: 8, moves: 8,
+                  file: "BoundRouteAdmissionFixtures", processes: false)
         try match(SelectOne.Interleaving.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
         try match(SelectBoth.Interleaving.self, name: "SelectBoth", states: 11, moves: 12, file: "PublicationRoomFixtures")
         try match(FilteredBatch.Interleaving.self, name: "FilteredBatch", states: 41, moves: 60, file: "PublicationRoomFixtures")

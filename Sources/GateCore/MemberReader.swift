@@ -1203,7 +1203,7 @@ extension StmtReader {
                 // Keep the child suffix at its original site. Its record of sent outputs crosses
                 // the join. Keep refusals in the original mutually exclusive arms: turning
                 // them into successive tests could put a sibling's guard after a write.
-                if holding.answers[held.name] == nil, held.queues == nil, held.copies == nil,
+                if test.reservation != .receive, holding.answers[held.name] == nil, held.queues == nil, held.copies == nil,
                    !(then + otherwise).contains(where: { $0.refuses || $0.bindsChoice }) {
                     let joined = try splitOutput(test.moved(move), then: then, else: otherwise, at: at,
                                                  under: nil, of: held, moving: move, &scope)

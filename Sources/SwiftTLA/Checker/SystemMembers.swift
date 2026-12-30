@@ -1827,6 +1827,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let install: Install
     private let label: Label
     private let deliver: Deliver
+    var receiving: (@Sendable (any WireMailbox) throws -> Int)?
 
     /// A receiver process may also publish without taking an input.
     /// Both paths use the same typed outbox, including directed results.
@@ -1999,11 +2000,18 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         receiver _: M.Type,
         input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
         action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
+        operation: @escaping @Sendable (M.StepInput) -> Int,
         reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?
     ) where Receiver.SystemModel == M {
         self.sender = sender
         self.port = copy == nil ? port : nil
         install = Driver<M>.install
+        receiving = { queue in
+            guard let inbox = queue as? Mailbox<Driver<M>.Request>, let head = inbox.pending.first else {
+                throw SystemMachineError.memberMismatch
+            }
+            return operation(head.input)
+        }
         post = { physical, message in
             let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             let bound = try input(sent)

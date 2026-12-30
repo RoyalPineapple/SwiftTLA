@@ -7,6 +7,7 @@ import enum SwiftTLAGateCore.Gate
 /// receiver use the same Swift dispatch, including isolation of refused writes.
 private struct ValueStep {
     var requests: [String] = []
+    private var operations: [(method: String, input: String)] = []
     private var replies: [String] = []
     private var bodies: [String] = []
 
@@ -19,6 +20,7 @@ private struct ValueStep {
         isolated: Bool, chooses: Bool, admission: String
     ) -> String {
         let values = labels.indices.map { "_v\($0)" }
+        operations.append((Name.unescaped(method), name))
         let pattern = ".\(name)" + Self.payload(values.map { "let " + $0 })
         let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
         let hasReply = result != nil
@@ -57,7 +59,19 @@ private struct ValueStep {
     }
 
     func dispatch(access: String = "") -> String {
-        """
+        // Match LinkedDelivery.Admission's canonical order even when the
+        // generated Action cases have a different declaration order.
+        let tags = operations.sorted { $0.method < $1.method }.enumerated().map { index, operation in
+            "case .\(operation.input): return \(index)"
+        }
+        return """
+        @_documentation(visibility: internal)
+        public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+            switch input {
+            \(tags.joined(separator: "\n"))
+            }
+        }
+
         public enum StepReply: Sendable {
             \(replies.joined(separator: "\n"))
         }
@@ -85,6 +99,8 @@ extension SwiftEmitter {
     static let noInputStep = """
         public enum StepInput: Sendable {}
         public enum StepReply: Sendable {}
+        @_documentation(visibility: internal)
+        public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {}
         public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                                   _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {}
         """

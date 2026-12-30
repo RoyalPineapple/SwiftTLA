@@ -1862,10 +1862,11 @@ struct ModelReader {
                         let answer = try queues.delivery.reply(to: caller, action: index, value: result, at: at)
                         carried.append(try LinkedDelivery.enqueue(answer, to: held, queue: outbox, at: at))
                     }
-                    if result.isEmpty {
+                    if index + 1 == held.member.authored {
                         result = carried
                     } else {
-                        let test = try built(at) { () throws(Expr.Malformed) in try Expr.isCase(message, index, at: at) }
+                        var test = try built(at) { () throws(Expr.Malformed) in try Expr.isCase(message, index, at: at) }
+                        test.reservation = .receive
                         result = [.branch(test, then: carried, else: result, at)]
                     }
                 }
@@ -1973,7 +1974,15 @@ struct ModelReader {
         let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets)
         // The carried actions already have physical field identities. Resolve copies
         // and synchronous sends once for admission, fairness and both projections.
-        let messages = actions.map { Stmt.mostMessages(in: $0.body, throughCopies: true, responses: responses) }
+        var admissions: [Int: LinkedDelivery.Admission] = [:]
+        var messages: [[MessageDestination: Int]] = []
+        do {
+            for (index, action) in actions.enumerated() {
+                let admission = try LinkedDelivery.Admission(action.body, responses: responses)
+                admissions[index] = admission
+                messages.append(admission?.most ?? Stmt.mostMessages(in: action.body, throughCopies: true, responses: responses))
+            }
+        } catch { refusals.append(error); return nil }
         // Bind the projected local before the authored guards, using the same physical
         // destinations and the same composed rows as admission and export.
         var publications: [PublicationCount] = []
@@ -2042,6 +2051,7 @@ struct ModelReader {
                     let changed = Stmt.assigned(in: action.body)
                     let most = messages[index]
                     var waits: [Stmt] = []
+                    var selected: [Stmt] = []
                     var checks: [Stmt] = []
                     for (field, path, room, _) in rooms {
                         let destination = MessageDestination.queue(field, path: path)
@@ -2049,6 +2059,21 @@ struct ModelReader {
                         let list = try queue(field, path)
                         if case .array = list.type {
                             if let adding = most[destination], adding > 0 {
+                                if let dispatch = admissions[index],
+                                   dispatch.operations.contains(where: { $0[destination, default: 0] != adding }) {
+                                    // The head is bound only on a nonempty queue. Consult it
+                                    // before removing anything, including a send to this inbox.
+                                    var permitted = Expr.bool(false, at: at)
+                                    for (tag, row) in dispatch.operations.enumerated().reversed() {
+                                        let count = row[destination, default: 0]
+                                        let guardForInput = count == 0 ? Expr.bool(true, at: at) : try fits(list, capacity: room - count)
+                                        permitted = try built(at) { () throws(Expr.Malformed) in
+                                            try .conditional(.isCase(dispatch.head, tag, at: at), guardForInput, permitted, at: at)
+                                        }
+                                    }
+                                    selected.append(.when(permitted, at))
+                                    continue
+                                }
                                 waits.append(.when(try fits(list, capacity: room - adding), at))
                                 if adding > room, path.isEmpty {
                                     let link = fields[field.index].name.swift
@@ -2061,8 +2086,12 @@ struct ModelReader {
                         }
                         checks.append(.when(try fits(list, capacity: room), at))
                     }
+                    var body = action.body
+                    if let dispatch = admissions[index], !selected.isEmpty {
+                        body.insert(contentsOf: selected, at: dispatch.afterHead)
+                    }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: waits + action.body + checks, span: action.span,
+                        body: waits + body + checks, span: action.span,
                         fairnessProjection: action.fairnessProjection, result: action.result, isServiceReply: action.isServiceReply)
                 }
                 // The members' queues are held by their own carried claims.
@@ -2256,7 +2285,8 @@ struct ModelReader {
             }
             let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes, outboxes: outboxes,
                 nested: inboxes.filter { $0.value.count > 1 },
-                withoutInbox: Set(withoutInbox), messages: messages, networkSites: networkSites, roles: ownedRoles,
+                withoutInbox: Set(withoutInbox), messages: messages, networkSites: networkSites,
+                deliveries: admissions.mapValues { dispatch in dispatch.inputOrder.map { dispatch.operations[$0] } }, roles: ownedRoles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
             member.publicationCounts = publications

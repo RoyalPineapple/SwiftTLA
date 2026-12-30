@@ -15,6 +15,60 @@ struct RoomBell {
 }
 
 @TLAModel
+struct FilteredRoomBell {
+    @Linked(capacity: 3, outboxCapacity: 1) var bell = RoomBell()
+    private(set) var posted = false
+    private(set) var heard = 0
+
+    @Action mutating func post() throws {
+        try #when(!posted)
+        try $bell.send(.warn)
+        try $bell.send(.ring)
+        try $bell.send(.warn)
+        posted = true
+    }
+
+    @Outputs(of: \Self.$bell)
+    private mutating func hear(_ notice: RoomBell.Output) {
+        switch notice {
+        case .quiet: break
+        case .loud: heard += 1
+        }
+    }
+}
+
+@TLAModel
+struct QuietReceiver {
+    @Outputs enum Output: Hashable, Sendable { case heard }
+    private(set) var readings = 0
+
+    @Action mutating func record() { readings += 1 }
+    @Action mutating func announce() { outputs.heard() }
+}
+
+@TLAModel
+struct UnfilteredRoomBell {
+    @Linked(capacity: 3, outboxCapacity: 1) var bell = QuietReceiver()
+    private(set) var posted = false
+    private(set) var heard = 0
+
+    @Action mutating func post() throws {
+        try #when(!posted)
+        try $bell.send(.announce)
+        try $bell.send(.record)
+        try $bell.send(.announce)
+        posted = true
+    }
+
+    @Outputs(of: \Self.$bell)
+    private mutating func hear(_ notice: QuietReceiver.Output) {
+        switch notice {
+        case .heard: heard += 1
+        }
+    }
+}
+
+@TLAModel
 struct RoomDoor {
     @Owned private(set) var bell = RoomBell()
     @Linked(capacity: 3) var first = RoomSink()
