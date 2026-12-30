@@ -1467,7 +1467,7 @@ extension SwiftBackend {
             cases.append("case \(index + first): return \(projected)")
             let value = "self.`\(system.storage(member.handle))`"
             let test = member.isCopies ? """
-                guard let _id = _turn.copy, let _child = \(value)[SwiftTLA.MemberID(number: _id)] else { return false }
+                guard let _child = _turn._copy(in: \(value)) else { return false }
                 return _child._turnIsCurrent(_turn._memberSite)
                 """ : "return \(value)._turnIsCurrent(_turn._memberSite)"
             current.append("case \(index + first): \(test)")

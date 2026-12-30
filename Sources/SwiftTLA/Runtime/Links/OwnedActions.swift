@@ -24,6 +24,12 @@ public func _ownedMemberAction<M: SystemMemberModel>(_: M.Type, _: _OwnedTurn) -
 
 extension _OwnedTurn {
     @_documentation(visibility: internal)
+    public func _copy<M>(in copies: [MemberID<M>: M]) -> M? {
+        guard let copy else { return nil }
+        return copies[MemberID(number: copy)]
+    }
+
+    @_documentation(visibility: internal)
     public func _copyAction<M, Action, Outer>(_ action: Action?, using lift: (MemberID<M>, Action) -> Outer) -> Outer? {
         guard let action else { return nil }
         guard let copy else { preconditionFailure("An owned copy must identify its member.") }
