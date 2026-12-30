@@ -248,6 +248,8 @@ to find the broken result and refused message in the mutated services.
   - Public dispatch: run `PublicActionExpectationTests` with pinned tools.
     Its overflow and fold tests also exercise native assertions without the
     tools. Only a pinned run covers their formal comparisons.
+  - `EnablednessPartitionTLCTests` checks both initial branches of conditional step
+    claims with pinned TLC. Finish becomes disabled and the owned pulse stays enabled.
   - Run `NativeEnablednessTests` and `ConjunctionFailureSelectionTests` with
     pinned TLC to exercise short-circuiting, guard failures and write history.
     `CheckedSummationSemanticsTests` checks missing keys, cancellation and
