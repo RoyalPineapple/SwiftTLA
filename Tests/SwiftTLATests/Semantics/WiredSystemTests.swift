@@ -141,16 +141,20 @@ struct WiredSystemTests {
 
             @main struct Client {
                 static func main() throws {
-                    guard let start = try Linked.initialMachines().first else { fatalError("no start") }
-                    let report = try start.checkReport(properties: Set(Linked.Property.allCases),
+                    typealias Subject = _CheckedSubject<Linked>
+                    guard let start = try Subject.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(Subject.Property.allCases),
                         checkDeadlock: true, maximumStates: 1_000)
+                    guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
+                    precondition(witness.violations == [.deadlock])
+                    precondition(witness.trace.map(\\.action) == [nil, .tapPair])
                     print("\\(report)")
                 }
             }
             """
         let result = try runExternalGeneratedConsumer(files: [("Members.swift", Self.membersFile), ("System.swift", system),
             ("Client.swift", client)])
-        #expect(result.status == 0, "\(result.output)")
+        try #require(result.status == 0, "\(result.output)")
         // The tap, the device's check and the phone's pairing are one step. The device never leaves `checking`, so a
         // second tap is refused at its top and nothing else can run: the client must find that, after 2 states.
         #expect(result.output.contains("2 distinct states"), "\(result.output)")

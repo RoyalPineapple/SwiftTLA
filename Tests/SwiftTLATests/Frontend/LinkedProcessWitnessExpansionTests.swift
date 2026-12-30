@@ -142,7 +142,10 @@ struct LinkedProcessWitnessExpansionTests {
         let input = try #require(first.program.behavior.actions.first)
         #expect(input.bindings.map(\.sourceName) == ["key"])
         let domain = try #require(input.bindings.first?.domain)
-        #expect(domain == .integerRange(.value(.integer(1)), .value(.integer(2))))
+        #expect(domain.operation == .integerRange)
+        #expect(domain.resultType == .set(.int))
+        #expect(domain.children.map(\.operation) == [.value(.integer(1)), .value(.integer(2))])
+        #expect(domain.children.allSatisfy { $0.resultType == .int && $0.children.isEmpty })
         guard case .authoredTurn(let reference) = input.body else {
             Issue.record("Missing holder input reference")
             return

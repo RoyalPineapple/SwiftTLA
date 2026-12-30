@@ -190,7 +190,7 @@ extension ExecutableFieldIdentityFixtures {
             }
 
             static func execute<Model: PublicDispatchMachine>(_ initial: Model, _ action: Model.Action) throws -> Model {
-                var visited: [Model] = []
+                var visited: [Model.Identity] = []
                 let found = try initial.visitSuccessors { label, next in
                     precondition(label == action)
                     visited.append(next.snapshot)

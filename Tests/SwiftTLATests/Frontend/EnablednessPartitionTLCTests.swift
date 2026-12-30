@@ -54,7 +54,7 @@ struct EnablednessPartitionTLCTests {
     func choiceRemainsConditional() throws {
         let model = try checkedModel(source: """
             @TLAModel struct MovingStart {
-                var value: Int = #anyOf(0...1)
+                private(set) var value: Int = #anyOf(0...1)
                 @Action mutating func flip() { value = 1 - value }
                 @Temporal var direction: TemporalProperty {
                     .conditional(value == 0,

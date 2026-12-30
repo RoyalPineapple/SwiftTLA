@@ -19,8 +19,8 @@ struct MessageTextTests {
 
     @Test("a request shows the action that was sent")
     func request() {
-        let request = TransitionEffectObservation(Action.take(ticket: ticket), named: "_send_desk",
-            fields: [.init("action", "take"), .init("value1", ticket)])
+        let request = TransitionEffectObservation.door(Action.take(ticket: ticket), to: .member(0, "desk"),
+            call: .init(name: "Take", arguments: [ticket.tlaValue]))
         #expect(request.swiftText() == "take(ticket: SharedTicket(owner: busy, count: 2))")
     }
 

@@ -279,7 +279,7 @@ def supplemental_receipts():
         yield f"Semantic probe · temporal-judge-{problem} · TLC=completed"
     for case in (
         "both-omitted", "cycle", "earliest", "empty", "idle", "input", "later-cycle", "parallel",
-        "parallel-first", "self", "separate-roots",
+        "parallel-first", "self", "separate-roots", "guard-with-escape", "cycle-with-escape",
     ):
         yield f"Semantic probe · inside-run-{case} · TLC=completed"
 

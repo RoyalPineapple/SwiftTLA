@@ -157,14 +157,23 @@ struct RandomChoiceTests {
             var machine = start
             try machine.step(.drive, using: &generator)
             picked.insert(machine.snapshot)
+
+            // Model.step returns the typed reply and leaves outputs for its caller. Commit
+            // that same turn as a live session does before comparing checked snapshots.
             var unseeded = start
-            try unseeded.step(.drive)
-            #expect(outcomes.contains(unseeded.snapshot))
+            switch try unseeded.step(.drive) {
+            case .drive:
+                #expect(unseeded._said == [.arrived(stop: unseeded.stop)])
+            }
+            let committed = try RandomStop._ownedProjection(unseeded, binding: .root)
+            #expect(committed._said.isEmpty)
+            #expect(outcomes.contains(committed.snapshot))
         }
         #expect(picked == outcomes)
         var strict = start
         #expect(throws: GeneratedMachineError.ambiguousAction) { try strict._step(.drive) }
         #expect(strict.snapshot == start.snapshot)
+        #expect(strict._said.isEmpty)
     }
 
     @Test("a seeded step repeats its pick")

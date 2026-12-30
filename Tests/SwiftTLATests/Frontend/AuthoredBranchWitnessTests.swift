@@ -116,8 +116,10 @@ struct AuthoredBranchWitnessTests {
 
                     var sent = start
                     if route == 2 {
-                        precondition(yields.count == 2 && successors.count == 2)
-                        precondition(selected[0] == selected[1] && selected[0].value == 1)
+                        precondition(yields.count == 2 && successors.count == 2 && selected.count == 2)
+                        // Both arms write the same fields, but the process position is part of the model's identity.
+                        precondition(selected.allSatisfy { $0.value == 1 && $0.route == route })
+                        precondition(Set(selected.map(\.position)) == [.advance, .alternate])
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
                             try sent._step(.advance)
