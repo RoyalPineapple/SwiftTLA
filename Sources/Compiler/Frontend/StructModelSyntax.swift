@@ -312,13 +312,23 @@ package struct StructModelSyntax {
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
     var definitionNodes: [Syntax] {
-        stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }
-            // In source order: helpers are numbered in the order these nodes first name them.
-            + initialValues.values.sorted { $0.position < $1.position }.map { Syntax($0) }
-            + actions.map { holdsMembers ? Syntax($0.function.signature) : Syntax($0.function) }
-            + (holdsMembers ? [] : procedures.map { Syntax($0) })
-            + properties.map { Syntax($0.declaration) }
-            + refinements.map { Syntax($0.variable) }
+        var nodes: [Syntax] = []
+        for field in stateFields { nodes.append(Syntax(field)) }
+        for constant in constants { nodes.append(Syntax(constant)) }
+        for value in derived { nodes.append(Syntax(value.body)) }
+        // Helpers are numbered in the order these nodes first name them.
+        for value in initialValues.values.sorted(by: { $0.position < $1.position }) {
+            nodes.append(Syntax(value))
+        }
+        for action in actions {
+            nodes.append(holdsMembers ? Syntax(action.function.signature) : Syntax(action.function))
+        }
+        if !holdsMembers {
+            for procedure in procedures { nodes.append(Syntax(procedure)) }
+        }
+        for property in properties { nodes.append(Syntax(property.declaration)) }
+        for refinement in refinements { nodes.append(Syntax(refinement.variable)) }
+        return nodes
     }
     package static let stateTypeName = "Self"
     package static let configurationTypeName = "Configuration"
