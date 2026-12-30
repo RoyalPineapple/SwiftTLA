@@ -1343,7 +1343,7 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2525,7 +2525,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("49c744ffc60c090e8c30c27bbdd3b9717bc4d306f08ede977fcf509550b39588", _build, [])
+        return ("263896d1822d1ca512d8139a64731f26626c0f90e19295c9476f81cab39d8d30", _build, [])
     }
 
     @_documentation(visibility: internal)

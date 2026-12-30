@@ -907,7 +907,7 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1658,7 +1658,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("c1511ff040c1bbeb283a9372539565aaf2d27f71b22693afc216c01ef0b3d630", _build, [])
+        return ("70dd89a6bf3edb9c8673762476e5fc4abd642a2e8bb75dc84cd5064431237272", _build, [])
     }
 
     @_documentation(visibility: internal)

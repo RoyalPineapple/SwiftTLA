@@ -1919,7 +1919,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -3281,7 +3281,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("3a479697dad90f8c0c9dbd2c62a156c5fcfb2e9476bc44a16e9ef141a8cca47c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c80fc9cf0324f152167728deef81e222fd3e859b7d757ce489f761fee7c1120e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

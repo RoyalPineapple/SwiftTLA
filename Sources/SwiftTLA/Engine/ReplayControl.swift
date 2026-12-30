@@ -1113,7 +1113,7 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2082,7 +2082,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("fc4d898d332e822dc766feb08b61fc8e0d438978e49644b30b0ba31ab1ec0bf3", _build, [])
+        return ("5c51c24ff91e6682328fda6a4d9bfc477af5c7cab4b539259377bdf8c29c11fa", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -330,7 +330,7 @@ package struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -830,7 +830,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("3f37b57e10fa4bd197bacf2289710cd09f092bc58dc67e27736b771591d8b90e", _build, [])
+        return ("f268a07ef792b7228963ca7f27a4d4da21b002eb316d8a1a5ee218655e36e087", _build, [])
     }
 
     @_documentation(visibility: internal)

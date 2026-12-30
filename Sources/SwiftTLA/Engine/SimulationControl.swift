@@ -1702,7 +1702,7 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -3049,7 +3049,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("10d32902b7726ce59162bc1e8863e0cb258f33a85e4be2a38c3a3b9689263295", _build, [])
+        return ("afd989893c4294e9bbce8fa1e5b27414f30063e607a024981fdc8e723c58167a", _build, [])
     }
 
     @_documentation(visibility: internal)

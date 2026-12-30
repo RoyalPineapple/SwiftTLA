@@ -1204,7 +1204,7 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2147,7 +2147,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("ea83c355af584a400cf6be6d1a23e71a442bed0f16444e35417260e924290f34", _build, [])
+        return ("a09005c725b976d91aa533c3f3b3a7bc095224aa91bb154af09d444d3197df6e", _build, [])
     }
 
     @_documentation(visibility: internal)

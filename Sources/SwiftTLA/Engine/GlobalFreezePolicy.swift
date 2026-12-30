@@ -521,7 +521,7 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1136,7 +1136,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("af50a0ca41b30019fd22366fcb475cd6d338b564436e54b2370ad69f26fc3ac2", _build, [])
+        return ("a77f8b1c9085a862971cd12ef2ea6b7692bb6c48542f5cf886997717cbf6f4d9", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1348,7 +1348,7 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2316,7 +2316,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("ff043e612d5d1c4c639a4282a545b7a50a5aa862af67c32f904bae4680cee853", _build, [])
+        return ("e6c5382f72f5f03d4bde90153d562ea8b6a4093f1df305016382404bea2ef33e", _build, [])
     }
 
     @_documentation(visibility: internal)

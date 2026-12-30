@@ -635,7 +635,7 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1325,7 +1325,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("00e383dc50edbcc840f1f0b60bed9c735fec4a9e0c0cf88b759ea2a0666c9596", _build, [])
+        return ("239a46a72f990c4c499d03d74698e17cf2d53affa0da199a85c37d6214914e02", _build, [])
     }
 
     @_documentation(visibility: internal)

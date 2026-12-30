@@ -817,7 +817,7 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1468,7 +1468,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f96735d66daeafc97fd14acd8e9b2420e1ff7b85286e0f320a51c3282b577468", _build, [])
+        return ("dc9289361a80d452a7dd379a8958b71318c1b96fc3c2d06591565531b4e7847b", _build, [])
     }
 
     @_documentation(visibility: internal)

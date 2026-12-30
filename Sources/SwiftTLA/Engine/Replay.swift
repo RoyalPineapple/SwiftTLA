@@ -610,7 +610,7 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1308,7 +1308,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("c70cc03821ea97c29effdce90daafdb39d3788f4ceb199a5ecee5b08b9b8f4af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7152f708f2da81fd0dc06b397c37eae931ac348603e1419ae0f410aeb6b29b1f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

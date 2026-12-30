@@ -676,7 +676,7 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1319,7 +1319,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7730a247c0d7d019e69fc37b3da3cc8de3fb652e0048ff6fb6ca754f40d60cf8", _build, [])
+        return ("def3c6ebabe10b50e96a98efc954da8eb251e47b85c1aca11ffd06e1466334ed", _build, [])
     }
 
     @_documentation(visibility: internal)

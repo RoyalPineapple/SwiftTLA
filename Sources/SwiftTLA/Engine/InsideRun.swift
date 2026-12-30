@@ -907,7 +907,7 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1677,7 +1677,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("b58f97fb540a48a5f9ee51619424db502a31e12e8c09aa76aa6dfbc3a3da0189", _build, [])
+        return ("f086e983cdabcc89333dd18f36f8d9363437c2e416130e00c5d5228a392380b2", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -529,7 +529,7 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1061,7 +1061,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("29c862324eb570b00a9fca39f31c8f90fb61fa4dc55a14809e5ad703b7efb9c1", _build, [])
+        return ("13889623a75fc766b9d2b80cc4eb81f395a91f364d20bd7f4616f1e3b8490b0c", _build, [])
     }
 
     @_documentation(visibility: internal)

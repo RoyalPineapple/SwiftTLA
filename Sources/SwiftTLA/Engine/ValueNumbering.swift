@@ -1440,7 +1440,7 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2577,7 +2577,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("920a84e3af30f267df55becb495386fd289b13e5ef3daa4de1d2e73665a69577", _build, [])
+        return ("cea901e764b831c0a667188ccc58c9def06b17fdfed5e2575d7ef65f56eee9e1", _build, [])
     }
 
     @_documentation(visibility: internal)

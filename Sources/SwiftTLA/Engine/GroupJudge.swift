@@ -534,7 +534,7 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1148,7 +1148,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("7c11f8c389483fcc960f2cfb60e53806c5b2087bbc8ce6345a16740d54330533", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9189b4cf42daf67b1a74b3573fa0942a662ce167a8510b417a9abdf54d84748a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1596,7 +1596,7 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -3152,7 +3152,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("26ce834462a6696dc69c5199589f267bd27bc0af2d5e30148ffa4b3cb2e5cf89", _build, [])
+        return ("900b2b5a2e93dfead71642a6636a98e6b39c14b39566ff32f958f6e02d52a03d", _build, [])
     }
 
     @_documentation(visibility: internal)

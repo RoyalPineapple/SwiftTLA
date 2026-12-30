@@ -1054,7 +1054,7 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1950,7 +1950,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("f492975f8bcd47d6cfee040f5a0658a1c1093dad7abb0fe3e3055fbb21a3cd32", _build, [])
+        return ("796eb21c7051282c923e617a3857225c0ff284dbbb1e3bcada0a819633b42a44", _build, [])
     }
 
     @_documentation(visibility: internal)

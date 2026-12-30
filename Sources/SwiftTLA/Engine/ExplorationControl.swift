@@ -1268,7 +1268,7 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2290,7 +2290,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("0f0f79a53b07e1b7833817b249c00c532ded6bb889483d6645d9fd783f8829ed", _build, [])
+        return ("e6f9c9b613fc150bd243bbca6d292212c6e12ef3176e281be4b45134ad00ebe8", _build, [])
     }
 
     @_documentation(visibility: internal)

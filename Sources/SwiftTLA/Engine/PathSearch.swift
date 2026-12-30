@@ -1564,7 +1564,7 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2985,7 +2985,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("8e8505dce8f4648cb4ada952c67eda168f50101b2a685eb72c4a0796628bf270", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("366a7f8185a1d5d81d2c8e656843e1dff5b623c3832ab34551cbcc491f18ddbf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

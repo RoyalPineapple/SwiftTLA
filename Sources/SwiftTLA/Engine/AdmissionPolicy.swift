@@ -1076,7 +1076,7 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1956,7 +1956,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("1aef54b05fd7307c08dd64cd95e54451c32b442d32f82160ee1ad80c0fe9051f", _build, [])
+        return ("693573374ef057bfd180a49b20cff7fb5f9c7a6d26684dbd880776aa913ea063", _build, [])
     }
 
     @_documentation(visibility: internal)

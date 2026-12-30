@@ -738,7 +738,7 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1460,7 +1460,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("8c2fedb5a912eb929f4356167d36156116f4cddab8455e1c3f10fc0324c15620", _build, [])
+        return ("749f207ae290bb0da311bf5f7ad80ce5e1c6a692342ac7c8cb194ff7846d60b8", _build, [])
     }
 
     @_documentation(visibility: internal)

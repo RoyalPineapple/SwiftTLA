@@ -723,7 +723,7 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1547,7 +1547,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("daf90d368625918a98bfaf85ca6b079885cdbdbf0ad4344732121b2081a231d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("694cc3b64b1f12b1c6f04d31b19603825d75cc3ebb0eea300c3a10cd01814d47", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

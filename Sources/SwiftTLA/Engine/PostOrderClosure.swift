@@ -1207,7 +1207,7 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2134,7 +2134,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("ea86e64f42332bff136fd286ef017b6e13b0fa10e58b5f73e726fa024b2a08d9", _build, [])
+        return ("9c86747004fdf0c7384d8da7a8c703bb9c761bd08a4b19e296592f5309fd5dd8", _build, [])
     }
 
     @_documentation(visibility: internal)

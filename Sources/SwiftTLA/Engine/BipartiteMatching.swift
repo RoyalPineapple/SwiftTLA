@@ -1192,7 +1192,7 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2136,7 +2136,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("dc47942929367d68d45f77dcc03f27c0523e157fc014b5a9a5b0485327db6549", _build, [])
+        return ("9420e7328e06dad28626a93b19a5f9e890fa7f402b8fe9c1d4c0d16f7950a718", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -935,7 +935,7 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1701,7 +1701,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("094b2b3dc0a167d4e2f7d03d0092e39caadc76b0772e35c9d12051992c556827", _build, [])
+        return ("440d71f7050bbb6f8deb6e7a3d216268bca66454e8862cf026682d324c280e7c", _build, [])
     }
 
     @_documentation(visibility: internal)

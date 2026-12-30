@@ -1117,7 +1117,7 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2073,7 +2073,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("664e1751e47cd99e3eac6f1f772381a9ab7912e01b0863bbf8ff35ed519c151f", _build, [])
+        return ("f808284e1392c1c1ff18b050a5ad55cff4ec1dba239a4718127fd114c81530b0", _build, [])
     }
 
     @_documentation(visibility: internal)

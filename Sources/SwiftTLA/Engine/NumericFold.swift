@@ -813,7 +813,7 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1594,7 +1594,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("105d8411492121f18652cab7c82e9a998248aa9c6ddb52da6f5794e5b1d76a73", _build, [])
+        return ("0b3dd00b10a366a08ef9cf4d3becffed5d3a5fc75fa5a63f7141b337b8452ed0", _build, [])
     }
 
     @_documentation(visibility: internal)

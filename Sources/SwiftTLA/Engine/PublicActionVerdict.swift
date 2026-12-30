@@ -638,7 +638,7 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1334,7 +1334,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("1af9afd479f981fb214d7a936c52c11fe7a618f5069dbd185fa6c7131016be32", _build, [])
+        return ("bcb658929c496f3deb2fdc86126c58f0f89d3ac1bb432181b868f21c7d81db7e", _build, [])
     }
 
     @_documentation(visibility: internal)

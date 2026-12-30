@@ -708,7 +708,7 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -1411,7 +1411,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("76afaaecd3eb2656d16f7f391b838e9d1f23b65a0572f4d34f88c40138e6034c", _build, [])
+        return ("4260ca107473312120fd9b40b2558b62be1df2221120b8473813ddb5145e96bb", _build, [])
     }
 
     @_documentation(visibility: internal)

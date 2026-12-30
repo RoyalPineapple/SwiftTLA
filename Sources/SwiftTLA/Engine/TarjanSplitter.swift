@@ -1251,7 +1251,7 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2261,7 +2261,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("01d6e150bd2a99ac6effe2fe2304f2b119c51e01d0f73d76a3a56ad78b91e781", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4fcd757d1d2b70e26f8f87888279b5adaa0c177a87412ec172c03df2ffeb101e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

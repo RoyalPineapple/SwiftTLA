@@ -1437,7 +1437,7 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
@@ -2592,7 +2592,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("3163d44bba537492f206d7c4a963f256bc181e04117d68c44caaefc0731b5970", _build, [])
+        return ("cbd498e6daf6bd48e68e3c1348206270f06d03060623fa9c917e35bb2cf8f088", _build, [])
     }
 
     @_documentation(visibility: internal)
