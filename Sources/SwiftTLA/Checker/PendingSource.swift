@@ -167,11 +167,12 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         return try pending.collect(body)
     }
 
-    /// NoUnacceptedMessage asks only about the receiver. Its successful
-    /// occurrence still owes settlement, publication and any later choices.
+    /// A receiver can accept a message even when delivery lacks room.
+    /// Keep the claim answer separate from the event owed to the row.
     struct Receipt: Sendable {
         let recording = _TakenOutputs.recording
         let plan: ReceiverDemand
+        let accepted: Bool
         let first: SystemBoxEvent?
         let choices: ChoiceScript?
     }
@@ -191,31 +192,33 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
                 return prior.fronts.first { $0.0 == index }?.1
             }
             guard let receipt = state.fronts[index], receipt.recording == _TakenOutputs.recording else { return nil }
-            return receipt.first == nil ? .refused : .accepted
+            return receipt.accepted ? .accepted : .refused
         }
     }
 
     func probe(_ index: Int, on wire: SystemWire<Spec>, from models: SystemModels,
-               receiving plan: ReceiverDemand) throws -> Machine.Front {
+               receiving plan: ReceiverDemand, accepts: () throws -> Bool) throws -> Machine.Front {
         let outer = ChoiceScript.current
-        var receipt = Receipt(plan: plan, first: nil, choices: nil)
+        var first: SystemBoxEvent?
+        var choices: ChoiceScript?
         do {
             try wire.visitReceiver(models, demand: plan) { event in
-                switch event {
-                case .attempt: return
-                case .capacityRejected: throw EndOfRow.stop
-                case .step:
-                    let choices = ChoiceScript.current
-                    receipt = Receipt(plan: plan, first: event, choices: choices === outer ? nil : choices)
-                    throw ReceiverDemand.Accepted.front
-                }
+                if case .attempt = event { return }
+                first = event
+                let current = ChoiceScript.current
+                choices = current === outer ? nil : current
+                throw EndOfRow.stop
             }
-        } catch EndOfRow.stop {
-            // A blocked delivery needs a separate, guard-only acceptance read.
-            return .noRoom
-        } catch ReceiverDemand.Accepted.front {}
-        demand.withLock { [receipt] in $0.fronts[index] = receipt }
-        return receipt.first == nil ? .refused : .accepted
+        } catch EndOfRow.stop {}
+        let accepted: Bool
+        if case .capacityRejected? = first {
+            accepted = try accepts()
+        } else {
+            accepted = first != nil
+        }
+        let receipt = Receipt(plan: plan, accepted: accepted, first: first, choices: choices)
+        demand.withLock { $0.fronts[index] = receipt }
+        return accepted ? .accepted : .refused
     }
 
     func takeFront(_ index: Int) -> Receipt? {

@@ -36,6 +36,33 @@ struct LinkedCopiesTests {
         let blocked = owner.snapshot
         #expect(try !owner.isEnabled(.deliver_self__send_hub))
         #expect(try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5).isEmpty)
+
+        // A fresh expansion reaches the addressed send. After the claim has
+        // probed that same binding the row still owes the rejection, but the
+        // sender must not run a second time and issue another refusal.
+        func expand(_ pending: PendingSource<LinkToHub.Interleaving>) throws -> String {
+            var attempts = 0
+            var rejected = 0
+            let (_, reason) = try RefusalReasons.collecting {
+                try pending.visit { event in
+                    switch event {
+                    case .attempt(.deliver_self__send_hub): attempts += 1
+                    case .capacityRejected(.deliver_self__send_hub): rejected += 1
+                    case .step(let step): #expect(step.action != .deliver_self__send_hub)
+                    default: break
+                    }
+                    return true
+                }
+            }
+            #expect(attempts == 1 && rejected == 1)
+            return reason
+        }
+        let full = "A copy's inbox has no room"
+        #expect(try expand(PendingSource(owner)).contains(full))
+        let pending = PendingSource(owner)
+        let failures = try pending.collect { try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5) }
+        #expect(failures.isEmpty)
+        #expect(try !expand(pending).contains(full))
         #expect(owner.snapshot == blocked)
         try owner.step(._inside_hub(.deliver_self__send_lights(id)))
         try owner.step(.deliver_self__send_hub)

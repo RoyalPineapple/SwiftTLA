@@ -50,7 +50,6 @@ extension Driver: PhysicalDriver {
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
-        var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
         let selected = try action(request.input)
         let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
@@ -87,7 +86,7 @@ extension Driver: PhysicalDriver {
             } catch let refusal as Refusal {
                 if let count = refusal.rejectedDemand {
                     guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                    capacityRejected = true
+                    try visit(.capacityRejected)
                 }
                 throw refusal
             }
@@ -153,6 +152,5 @@ extension Driver: PhysicalDriver {
                 taken: taken, inside: nil, outputs: labels, posts: posts)]
             try visit(.step(step, nested: nested))
         })
-        if capacityRejected { try visit(.capacityRejected) }
     }
 }

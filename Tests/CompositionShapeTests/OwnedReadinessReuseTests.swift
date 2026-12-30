@@ -373,6 +373,39 @@ struct OwnedReadinessReuseTests {
         #expect(calls.withLock { $0 } == [0, 1])
     }
 
+    @Test("A blocked front resumes at the next choice only if expansion continues", arguments: [false, true])
+    func queuedRejection(stopping: Bool) throws {
+        let calls = Locked<[Int]>([])
+        let owner = queuedOwner {
+            let arm = try _oneOf(0...1)
+            calls.withLock { $0.append(arm) }
+            if arm == 0 { throw Refusal.outboxFull(1) }
+        }
+        let source = PendingSource(owner)
+        // The delivery stops on arm zero. The separate acceptance check
+        // reaches arm one. Reading the same claim again owes neither call.
+        for _ in 0..<2 {
+            let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
+            #expect(failures.isEmpty)
+            #expect(calls.withLock { $0 } == [0, 0, 1])
+        }
+        var choices: [RecordedChoice] = []
+        try source.visit { event in
+            switch event {
+            case .attempt: return true
+            case .capacityRejected(let action):
+                #expect(action == 1 && choices.isEmpty)
+            case .step(let step):
+                #expect(step.action == 1 && choices.count == 1)
+                #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
+            }
+            choices.append(try #require(recordedChoice(inside: 1)))
+            return !stopping
+        }
+        #expect(choices == (stopping ? [binding(0)] : [binding(0), binding(1)]))
+        #expect(calls.withLock { $0 } == (stopping ? [0, 0, 1] : [0, 0, 1, 1]))
+    }
+
     @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
     func queuedHandler(_ mode: FrontCase) throws {
         let calls = Locked<[Int]>([])

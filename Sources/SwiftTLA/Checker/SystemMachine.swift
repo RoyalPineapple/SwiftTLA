@@ -613,6 +613,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             var attempt = cursor
             if let prior {
                 guard let first = prior.first else { return }
+                // A rejected choice also occupies its place in the row. A
+                // preflight rejection outside the cursor has no continuation.
                 try ChoiceScript.$current.withValue(prior.choices) { try accept(first) }
                 guard let choices = prior.choices, choices.advance() else { return }
                 attempt = _AuthoredCursor(script: choices)
@@ -846,23 +848,24 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try shape.wires.indices.contains { index in
             let queue = models.queues[index]
             guard queue.count > 0 else { return false }
+            let wire = shape.wires[index]
+            func accepts() throws -> Bool {
+                do {
+                    try wire.visitReceiver(models, demand: .acceptance) { _ in }
+                    return false
+                } catch ReceiverDemand.Accepted.front {
+                    return true
+                }
+            }
             var status = checked[index] ?? source?.observed(index)
             if let source, status == nil, let plan = try receiverPlan(index, from: models, on: shape.wires) {
-                status = try source.probe(index, on: shape.wires[index], from: models, receiving: plan)
+                status = try source.probe(index, on: wire, from: models, receiving: plan, accepts: accepts)
             }
             switch status {
             case .accepted: return false
             case .refused: return true
-            case .noRoom, nil: break
+            case .noRoom, nil: return try SystemScheduling.isUnaccepted(queued: queue.count, accepted: accepts())
             }
-            let accepted: Bool
-            do {
-                try shape.wires[index].visitReceiver(models, demand: .acceptance) { _ in }
-                accepted = false
-            } catch ReceiverDemand.Accepted.front {
-                accepted = true
-            }
-            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: accepted)
         }
     }
 }
