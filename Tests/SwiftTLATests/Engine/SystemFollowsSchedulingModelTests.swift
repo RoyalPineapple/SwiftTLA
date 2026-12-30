@@ -191,6 +191,10 @@ struct SystemFollowsSchedulingModelTests {
             try order.execution.begin(inDomain: true)
             let taken = try run.input(input, to: system)
             try order.execution.commitInput()
+            // The reference keeps one continuous order across the script.
+            // Supply that order explicitly instead of starting a fresh round robin.
+            let prior = order.execution.scheduler.order
+            if !prior.isEmpty { try order.execution.prepare(count: prior.count, previous: prior) }
             system = taken.machine
             var made = taken.requests
             let sentOn = before.indices.flatMap { wire in

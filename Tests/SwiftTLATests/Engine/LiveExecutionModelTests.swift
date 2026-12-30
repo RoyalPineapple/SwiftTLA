@@ -58,6 +58,29 @@ struct LiveExecutionModelTests {
         #expect(throws: Refusal.self) { try order.execution.begin(inDomain: true) }
     }
 
+    @Test("The first demand resets only round robin", arguments: [false, true])
+    func firstDemand(_ oldestFirst: Bool) throws {
+        var order = _TurnOrder()
+        try order.withRun(.session) { run in
+            try run.execution.prepare(count: 2, previous: [1, 2])
+            try run.execution.commit(position: 1)
+        }
+        #expect(order.execution.scheduler.order == [2, 1])
+
+        var picked: [Int] = []
+        let accepted = try order.withRun(.session) { run in
+            try run.drive(input: nil as Void?, offer: { _ in false }, turn: { active in
+                try active.execution.next(count: 2, oldestFirst: oldestFirst) { position, _ -> Int? in
+                    guard picked.isEmpty else { return nil }
+                    picked.append(position)
+                    return position
+                } != nil
+            }, publish: {})
+        }
+        #expect(accepted && picked == [oldestFirst ? 2 : 1])
+        #expect(order.execution.committed == 1)
+    }
+
     @Test func interruptedSessionRetainsSchedulerAge() throws {
         enum Fault: Error { case delivery }
         var order = _TurnOrder()
