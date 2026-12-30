@@ -522,7 +522,14 @@ extension SystemSpecification {
                 }
                 if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
             } else if door || request.address != nil {
-                throw SystemMachineError.memberMismatch
+                // A send through an addressed door required a live copy. Removing
+                // that copy later in the turn also removed its entire inbox.
+                guard sender == members.count, request.address == nil, let id = request.copyNumber,
+                      case .member(let box, _) = request.destination, members.indices.contains(box),
+                      members[box].isLinked, members[box].isCopies,
+                      !states[box].copies.contains(where: { $0.number == id }) else {
+                    throw SystemMachineError.memberMismatch
+                }
             }
         }
         // A single commit may alternate direct and forwarded sends to the
