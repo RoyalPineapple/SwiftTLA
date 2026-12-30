@@ -576,14 +576,14 @@ extension SwiftBackend {
         // Never and an empty Action enum are both uninhabited. A process-only
         // owner has turn cases, but none may enter through the input route.
         guard let compiled, !compiled.api.actions.isEmpty || !compiled.surface.actionCases.isEmpty else { return "" }
-        guard !compiled.inputActions.isEmpty else { return "throw SwiftTLA.SystemMachineError.memberMismatch" }
+        guard !compiled.inputActions.isEmpty else { return "throw SwiftTLA.SystemMachineError.unsupportedInput(Model.self, _action)" }
         let emitter = SwiftEmitter(model: compiled)
         let returns = compiled.inputActions.contains { emitter.returnsValue($0.method.name) }
         let step = "_model._performStep(_request, choices: _choices, assertions: _assertions)"
         let result = returns ? "return try Model._stepResponse(\(step), matching: nil, recording: true)"
             : "_ = try \(step)\nreturn nil"
         return """
-            guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }
+            guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.unsupportedInput(Model.self, _action) }
             \(result)
             """
     }
@@ -809,7 +809,9 @@ extension SwiftBackend {
             let source = many ? "copiesFrom" : "from"
             let member = system.targetBinding ? "$0" : "_model[_swiftTLAChild_\(handler.memberHandle): _choices, assertions: _assertions]"
             let install = many ? """
-                guard \(member)[_id] != nil else { throw SwiftTLA.SystemMachineError.memberMismatch }
+                guard \(member)[_id] != nil else {
+                    throw SwiftTLA.SystemMachineError.missingCopy(role: \(String(reflecting: handler.memberHandle)), id: _id.description)
+                }
                 \(member)[_id]!._swiftTLAOutputs._said = _batch
                 """ : "\(member)._swiftTLAOutputs._said = _batch"
             let write = system.targetBinding ? """
@@ -1337,7 +1339,9 @@ extension SwiftBackend {
                 cases.append("case \(delivery)(\(id))")
                 reads.append("""
                 case \(endpoint):
-                    guard let _copy, let id = \(id)(formalValue: _copy) else { throw SwiftTLA.SystemMachineError.memberMismatch }
+                    guard let _copy, let id = \(id)(formalValue: _copy) else {
+                        throw SwiftTLA.SystemMachineError.invalidCopyID(member: _member, expected: Swift.String(reflecting: \(id).self), value: _copy)
+                    }
                     self = .\(delivery)(id)
                 """)
             } else {
@@ -1355,7 +1359,7 @@ extension SwiftBackend {
                      _ _copy: SwiftTLA.TLAValue?) throws {
                     switch (_member, output) {
                     \(reads.joined(separator: "\n"))
-                    default: throw SwiftTLA.SystemMachineError.memberMismatch
+                    default: throw SwiftTLA.SystemMachineError.unknownWire(member: _member, output: output)
                     }
                 }
             }

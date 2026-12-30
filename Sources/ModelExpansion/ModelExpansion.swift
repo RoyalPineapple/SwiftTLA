@@ -643,7 +643,7 @@ extension ModelExpansion {
             body.append("""
                 if let _calls {
                     guard let _gateway = _calls.gateway(as: (any Services).self) else {
-                        throw SwiftTLA.SystemMachineError.memberMismatch
+                        throw _calls._gatewayMismatch(Self.self, expected: (any Services).self)
                     }
                     \(properties.map { "_model._swiftTLAConnected_\($0.name) = _gateway" }.joined(separator: "\n"))
                 } else {
