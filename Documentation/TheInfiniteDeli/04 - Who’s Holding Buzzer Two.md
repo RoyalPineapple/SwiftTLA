@@ -141,7 +141,9 @@ case .pickup(let number):
 
 Why the line at the window? Why not hand the bag over the moment the customer walks up? Because the deli can say no, and by then the customer has already walked up. A step that changes something and then says no would leave the change behind, so SwiftTLA won’t compile one. Every no comes first, before anything moves. The clerk checks, then hands over.
 
-Notice `@Fair(.strong)`. Plain `@Fair` is a promise about someone who is ready and stays ready: sooner or later they act. The clerk is never ready for long. Whenever a customer has something to do, such as leave, the customer goes first, and the clerk waits. With plain `@Fair` the checker found a lunch where someone stands at the window forever while a second customer walks in, hears “86,” and walks out, over and over. Each time, the clerk was ready, then not ready, then ready again. Strong fairness is the promise we actually mean: a clerk who keeps getting the chance serves the next buzzer.
+When my buzzer goes off, I can head to the window. Someone else can walk in before I get there. The checker tries both orders.
+
+`@Fair(.strong)` is our promise about the clerk. If the clerk keeps getting chances to hand over the next bag, sooner or later they do. Plain `@Fair` makes that promise only when the clerk stays ready.
 
 The deli is Chapter 3’s, with two changes. `pickup` has lost its `@Fair(.each)`, because the window clerk drives it now. And the sandwich comes out with its number, `.sandwich(number:item:)`, the number on the slip stapled to the bag. That is how the street knows whose lunch it is.
 
@@ -164,8 +166,8 @@ Checked
   Bounded: 2 customers at once
 ...
 Reached
-  Distinct states: 17162
-  Transitions: 43014
+  Distinct states: 19934
+  Transitions: 54162
   Depth: 43
 ```
 
@@ -186,7 +188,7 @@ We also asked whether anyone can walk out with nothing.
 They can. [Here is how](Reports/04/street.txt), in nineteen steps. Two people walk in and each order a Reuben. That takes both portions, and the kitchen phones the van. The first person eats and leaves. Then someone new walks in, under the same id, before the van arrives.
 
 ```text
-  16. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
+  16. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Any(id: Customer1, wants: reuben)]
 ```
 
 Three steps later the kitchen says “86,” and the new customer is `done` with nothing in `ate`.

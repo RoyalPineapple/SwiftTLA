@@ -7,9 +7,9 @@ import Testing
     print("BEGIN street\n\(report)\nEND street")
     #expect(report.outcome == .held)
     #expect(report.claims["customers.leftHungry"] == .reached)
-    // The exported Street graph reserves the van inbox before the kitchen takes an order,
-    // including orders that will not require another delivery.
-    #expect(report.distinctStates == 17_162)
-    #expect(report.transitions == 43_014)
+    // A second customer can walk in while the first is ready to collect.
+    // The kitchen still reserves room in the van inbox before taking any order.
+    #expect(report.distinctStates == 19_934)
+    #expect(report.transitions == 54_162)
     #expect(report.depth == 43)
 }
