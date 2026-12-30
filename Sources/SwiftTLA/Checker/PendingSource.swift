@@ -47,13 +47,19 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         return try _AuthoredEnabledness.$current.withValue(.move(before, after), operation: body)
     }
 
-    func visit(_ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
-        try collect { try machine.visitOutcomes(for: nil, resuming: nil, visitor) }
+    /// Only the producer for this entry can consume its saved attempts.
+    var cursor: _AuthoredCursor? {
+        guard case .owned(let owner) = binding else { return nil }
+        return _AuthoredCursor(collecting: owner)
+    }
+
+    func visit(for action: Machine.Action? = nil, _ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
+        try machine.visitOutcomes(for: action, resuming: cursor, visitor)
     }
 }
 
 // A bound member sees a selected action even when its owner consumes the whole row.
-enum PendingOrder: Sendable { case declared, sampled, member }
+@usableFromInline enum PendingOrder: Sendable { case declared, sampled, member }
 
 fileprivate protocol PendingMember: Sendable {
     associatedtype Machine: StateMachine
@@ -66,7 +72,7 @@ private protocol CollectingOwner<Action>: StateMachine {
     func enablednessBinding(order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?) -> _AuthoredEnabledness.Binding?
 }
 
-protocol CollectedEnabledness: Sendable {
+@usableFromInline protocol CollectedEnabledness: Sendable {
     var order: PendingOrder { get }
 }
 
@@ -76,22 +82,23 @@ enum _AuthoredEnabledness {
     enum Binding: Sendable {
         case owned(any CollectedEnabledness)
         case move(any CollectedEnabledness, any CollectedEnabledness)
+
+        var owner: any CollectedEnabledness {
+            switch self {
+            case .owned(let value), .move(_, let value): value
+            }
+        }
+
+        func matching<T: CollectedEnabledness>(_ type: T.Type, where matches: (T) -> Bool) -> T? {
+            if let value = owner as? T, matches(value) { return value }
+            if case .move(let prior, _) = self, let value = prior as? T, matches(value) { return value }
+            return nil
+        }
     }
 
     @TaskLocal static var current: Binding?
 
-    static var owner: (any CollectedEnabledness)? {
-        switch current {
-        case .owned(let value), .move(_, let value): value
-        case nil: nil
-        }
-    }
-
-    static func matching<T: CollectedEnabledness>(_ type: T.Type, where matches: (T) -> Bool) -> T? {
-        if let value = owner as? T, matches(value) { return value }
-        if case .move(let prior, _) = current, let value = prior as? T, matches(value) { return value }
-        return nil
-    }
+    static var owner: (any CollectedEnabledness)? { current?.owner }
 }
 
 /// The enclosing answer and the raw owned sites it inspected. A child
@@ -119,7 +126,7 @@ struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
     let machine: SystemMachine<Spec>
     let order: PendingOrder
     let observingIdle: Bool
-    let turns = OwnedReadinessReuse<Spec>()
+    var turns = OwnedReadinessReuse<Spec>()
     var enclosing: OwnedProcess<Spec.Action>?
 
     var completedIdle: RowIdle? { observingIdle ? .owned(turns.completed()) : nil }
@@ -147,10 +154,10 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     // role and copy ID in this concrete source, including for nested systems.
     fileprivate let members = Locked<[WireStorage.Role: any PendingMember]>([:])
 
-    func withMember<Child: SystemMemberMachine, Result>(
-        _ child: Child, box: Int, copy: Int?, _ body: () throws -> Result
-    ) throws -> Result {
-        guard PendingSource<Child>.readsBindings else { return try body() }
+    func member<Child: SystemMemberMachine>(
+        _ child: Child, box: Int, copy: Int?
+    ) throws -> PendingSource<Child>? {
+        guard PendingSource<Child>.readsBindings else { return nil }
         let role = WireStorage.Role(index: box, copy: copy)
         let pending = try members.withLock { children -> PendingSource<Child> in
             if let stored = children[role] {
@@ -162,9 +169,9 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
             return pending
         }
         guard pending.machine.snapshot == child.snapshot, pending.machine.hasSameConfiguration(as: child) else {
-            return try body()
+            return nil
         }
-        return try pending.collect(body)
+        return pending
     }
 
     /// A receiver can accept a message even when delivery lacks room.
@@ -321,12 +328,12 @@ extension SystemMachine: CollectingOwner {
     public static func _ownedEnabled(_ action: Action, on model: Spec.Model, query: _AuthoredCursor.Query = .observation) throws -> Bool {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
-        if let row = _AuthoredEnabledness.owner as? CompletedRow<Self> {
+        if let row = query.binding?.owner as? CompletedRow<Self> {
             guard let observed = row.endpoint(where: { Self(snapshot: $0).configuration == configuration && $0.owner.matches(model) })
             else { throw ExplorationError.configurationMismatch }
             return observed.enabled(action)
         }
-        if let source = _AuthoredEnabledness.matching(OwnedSource<Spec>.self, where: {
+        if let source = query.binding?.matching(OwnedSource<Spec>.self, where: {
             $0.machine.configuration == configuration && $0.machine.snapshot.owner.matches(model)
         }) {
             return try source.machine._ownedEnabled(action, query: query)
@@ -340,7 +347,7 @@ extension SystemMachine: CollectingOwner {
         guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
         do {
             return try _TakenOutputs.isolating {
-                try hasOwnedBinding(root, selected: action, reuse: collectedTurns, query: query)
+                try hasOwnedBinding(root, selected: action, reuse: turns(for: query.binding), query: query)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason
@@ -365,7 +372,11 @@ extension SystemMachine: CollectingOwner {
     }
 
     var collectedTurns: OwnedReadinessReuse<Spec>? {
-        _AuthoredEnabledness.matching(OwnedSource<Spec>.self) {
+        turns(for: _AuthoredEnabledness.current)
+    }
+
+    private func turns(for binding: _AuthoredEnabledness.Binding?) -> OwnedReadinessReuse<Spec>? {
+        binding?.matching(OwnedSource<Spec>.self) {
             $0.machine.snapshot == snapshot && $0.machine.hasSameConfiguration(as: self)
         }?.turns
     }

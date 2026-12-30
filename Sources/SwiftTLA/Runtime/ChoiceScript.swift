@@ -86,8 +86,14 @@ public final class ChoiceScript: Sendable {
     /// A strict run only retains the width of the choice it refused.
     @usableFromInline var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
 
+    // A nested isEnabled call may demand another binding on this source.
+    // Saved runs contain only the choice history, never this borrow.
+    let reading: (any CollectedEnabledness)?
+
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
-                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, refusals: RefusalReasons? = nil) {
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, refusals: RefusalReasons? = nil,
+                           reading: (any CollectedEnabledness)? = nil) {
+        self.reading = reading
         self.refusals = refusals
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite

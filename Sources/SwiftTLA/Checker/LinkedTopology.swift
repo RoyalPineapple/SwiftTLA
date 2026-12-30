@@ -161,7 +161,7 @@ protocol LinkedProvider: Sendable {
     static func verify<M: StateMachine>(initial: [M], property: M.Property?, turns: [RecordedTurn]) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
-    func visitReduction(allowing input: (any Sendable) throws -> FormalActionCall?,
+    func visitReduction(resuming cursor: _AuthoredCursor?, allowing input: (any Sendable) throws -> FormalActionCall?,
                         _ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws
     func ownerFields() throws -> [TLARecord.Field]
     var comparisonTypes: [any SystemMemberMachine.Type] { get }

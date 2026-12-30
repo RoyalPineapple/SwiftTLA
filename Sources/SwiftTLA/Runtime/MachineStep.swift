@@ -114,11 +114,12 @@ extension StateMachine {
 
     /// Every successful binding counts towards stopping, even when it is
     /// absent from the public successor list and the sampling draw.
-    func visitOccurrences(for selected: Action?, _ visit: (MachineStep<Self>) throws -> Bool) throws -> Bool {
+    func visitOccurrences(for selected: Action?, resuming cursor: _AuthoredCursor? = nil,
+                          _ visit: (MachineStep<Self>) throws -> Bool) throws -> Bool {
         var found = false
         var callbackFailed = false
         do {
-            try visitOutcomes(for: selected, resuming: nil) { outcome in
+            try visitOutcomes(for: selected, resuming: cursor) { outcome in
                 guard case .step(let step) = outcome else { return true }
                 found = true
                 do { return try visit(step) } catch {

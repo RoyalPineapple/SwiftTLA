@@ -1527,11 +1527,9 @@ extension ReachabilityGraph {
             if let known = successors[id] { return known }
             let entry = PendingSource(mapped[id])
             var row: Row = [:]
-            _ = try entry.collect {
-                try entry.machine.visitVisible(for: nil) { step in
-                    row[step.successor.snapshot, default: []].insert(step.action)
-                    return true
-                }
+            _ = try entry.machine.visitOccurrences(for: nil, resuming: entry.cursor) { step in
+                if step.visible { row[step.successor.snapshot, default: []].insert(step.action) }
+                return true
             }
             successors[id] = row
             return row

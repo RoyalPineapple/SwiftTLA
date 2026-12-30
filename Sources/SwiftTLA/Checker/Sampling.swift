@@ -209,12 +209,10 @@ package enum Sampling {
             guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
             var ordinal = 0
             var raw: [Machine.Identity] = []
-            let found = try source.collect {
-                try machine.visitOccurrences(for: actions[slot]) { step in
-                    ordinal += 1
-                    if retain { raw.append(step.successor.snapshot) }
-                    return try visitor(step, ordinal)
-                }
+            let found = try machine.visitOccurrences(for: actions[slot], resuming: source.cursor) { step in
+                ordinal += 1
+                if retain { raw.append(step.successor.snapshot) }
+                return try visitor(step, ordinal)
             }
             if retain { observed[slot] = raw }
             return found

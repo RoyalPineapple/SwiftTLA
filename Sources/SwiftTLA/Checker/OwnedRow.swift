@@ -117,7 +117,7 @@ extension SystemMachine {
         resuming cursor: _AuthoredCursor? = nil, source: InputSource = .roster, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
-        reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
+        reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false, observingIdle: Bool = false,
         exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], assertion: OwnedAssertion? = nil,
         query: _AuthoredCursor.Query = .observation, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
@@ -137,10 +137,11 @@ extension SystemMachine {
         }
         defer {
             if consuming && selected == nil && inside == nil && inputs && !inputsOnly && !candidatesOnly,
-               OwnedSource<Spec>.current?.observingIdle != true {
+               !observingIdle {
                 shared?.discard()
             }
         }
+        let reading = shared.map { OwnedSource(machine: self, order: .declared, observingIdle: observingIdle, turns: $0) }
         let reporting = _TakenOutputs.recording
         // Keep a consumer's failure outside the scope of authored evaluation.
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
@@ -159,7 +160,7 @@ extension SystemMachine {
             try replay?.beginRecordedAttempt()
             let script = replay ?? ChoiceScript(picker: enabled == nil ? cursor?.picker : nil,
                                                  single: enabled == nil && cursor?.requiresUniqueChoice == true,
-                                                 refusals: cursor?.refusals ?? query.refusals)
+                                                 refusals: cursor?.refusals ?? query.refusals, reading: reading)
             var ready = false
 
             func observe() throws {
@@ -441,7 +442,7 @@ extension SystemMachine {
                     for action in try insideCandidates(from: models, on: shape) { try yield(.attempt(action)) }
                     return
                 }
-                let source = consuming && replay == nil && services == nil ? linkedSource : nil
+                let source = consuming && replay == nil && services == nil ? fronts : nil
                 let demand = source?.take(for: selected)
                 if var prior = demand?.prior {
                     if try prior.consume(visit), demand?.requested == true {
@@ -457,7 +458,7 @@ extension SystemMachine {
                 }
                 func take(_ site: Int) throws {
                     try visitInside(site, from: models, on: shape, for: selected, room: room, resuming: cursor, services: services,
-                                    fronts: source ?? fronts, inspected: inspection, reception: reception) { event in
+                                    fronts: fronts, inspected: inspection, reception: reception) { event in
                         readiness?.observe(event)
                         return try visit(event)
                     }

@@ -520,7 +520,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     inspected(.init(index: box, copy: position.copy), position.turn, successful)
                 }
             }
-            try member.inside(models.members[box], box, rest, selected, cursor, services, memberRoom) { action, event in
+            try member.inside(models.members[box], box, rest, selected, cursor, services, fronts, memberRoom) { action, event in
                 switch event {
                 case .attempt: attempted = true
                 case .capacityRejected: blocked = true

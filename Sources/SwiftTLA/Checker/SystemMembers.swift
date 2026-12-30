@@ -1178,7 +1178,8 @@ extension MachineStep where M: SystemMemberMachine {
 /// One box of a system: lift a member turn into the holder's concrete site.
 public struct SystemMember<Spec: SystemSpecification>: Sendable {
     private static func visitTurn<Child: SystemMemberMachine>(
-        _ child: Child, site: (box: Int, copy: Int?, turn: Int), for selected: Child.Action?, resuming cursor: _AuthoredCursor?,
+        _ child: Child, site: (box: Int, copy: Int?, turn: Int, parent: LinkedSource<Spec>?),
+        for selected: Child.Action?, resuming cursor: _AuthoredCursor?,
         services: ServiceCalls?, room: () throws -> Bool, as lift: (Child.Action) -> Spec.Action,
         replacing: (Child, [TransitionEffectObservation]) -> SystemMemberStep,
         _ visit: (Spec.Action, SystemBoxEvent) throws -> Void
@@ -1196,23 +1197,14 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
                 return true
             }
-            guard cursor == nil, services == nil, PendingSource<Child>.readsBindings,
-                  let parent = _AuthoredEnabledness.owner as? LinkedSource<Spec>,
-                  selected == nil || parent.order != .declared,
-                  _TakenOutputs.observer == nil else {
-                return try source._visitSystemInside(site.turn, for: selected, resuming: cursor,
-                                                     services: services, room: room, deliver)
+            let resumed: _AuthoredCursor?
+            if cursor == nil, services == nil, let parent = site.parent, selected == nil || parent.order != .declared,
+               _TakenOutputs.observer == nil {
+                resumed = try parent.member(source, box: site.box, copy: site.copy)?.cursor
+            } else {
+                resumed = cursor
             }
-            // Only the child producer owns this binding. Room, routing, handlers
-            // and the visit of each successor still run in the enclosing source.
-            let outer = _AuthoredEnabledness.current
-            try parent.withMember(source, box: site.box, copy: site.copy) {
-                try source._visitSystemInside(site.turn, for: selected, resuming: nil, services: nil, room: {
-                    try _AuthoredEnabledness.$current.withValue(outer, operation: room)
-                }) { event in
-                    try _AuthoredEnabledness.$current.withValue(outer) { try deliver(event) }
-                }
-            }
+            try source._visitSystemInside(site.turn, for: selected, resuming: resumed, services: services, room: room, deliver)
         } catch let error as MachineActionEvaluationFailure<Child.Action> {
             throw MachineActionEvaluationFailure(action: lift(error.action), reason: error.reason)
         }
@@ -1272,7 +1264,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             return try parent.withMember(machine, box: box, copy: copy, action: action, check)
         }
         if let parent = _AuthoredEnabledness.owner as? LinkedSource<Spec> {
-            return try parent.withMember(machine, box: box, copy: copy, check)
+            if let member = try parent.member(machine, box: box, copy: copy) { return try member.collect(check) }
         }
         return try check()
     }
@@ -1308,7 +1300,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     private let readInsideStepCount: @Sendable () -> Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
     let inside: @Sendable (
-        SystemMemberState, Int, Int, Spec.Action?, _AuthoredCursor?, ServiceCalls?, () throws -> Bool, (Spec.Action, SystemBoxEvent) throws -> Void
+        SystemMemberState, Int, Int, Spec.Action?, _AuthoredCursor?, ServiceCalls?, LinkedSource<Spec>?,
+        () throws -> Bool, (Spec.Action, SystemBoxEvent) throws -> Void
     ) throws -> Void
 
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
@@ -1516,7 +1509,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
-        inside = { state, box, number, selected, cursor, services, room, visit in
+        inside = { state, box, number, selected, cursor, services, parent, room, visit in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return }
             let index = (number - 1) / count
@@ -1524,7 +1517,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let id = MemberID<Machine.SystemModel>(number: state.copies[index].number)
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn?.0 == id else { return }
-            try Self.visitTurn(machine, site: (box, id.number, (number - 1) % count + 1),
+            try Self.visitTurn(machine, site: (box, id.number, (number - 1) % count + 1, parent),
                                   for: turn?.1, resuming: cursor,
                                   services: services, room: room, as: { action(id, $0) },
                                   replacing: { state.replacing(index, with: $0, requests: $1) }, visit)
@@ -1699,11 +1692,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let machine = try state.machine(as: Machine.self)
             return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
         }
-        inside = { state, box, number, selected, cursor, services, room, visit in
+        inside = { state, box, number, selected, cursor, services, parent, room, visit in
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn != nil else { return }
             let machine = try state.machine(as: Machine.self)
-            try Self.visitTurn(machine, site: (box, nil, number), for: turn, resuming: cursor,
+            try Self.visitTurn(machine, site: (box, nil, number, parent), for: turn, resuming: cursor,
                                   services: services, room: room, as: action, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
             }, visit)

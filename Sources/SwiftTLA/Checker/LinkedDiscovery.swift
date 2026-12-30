@@ -476,12 +476,12 @@ func memberRow<M: SystemMemberMachine>(
             row.edges.append(try edge(label, next))
         }
         if let system {
-            try system.visitReduction(allowing: input, append)
+            try system.visitReduction(resuming: source.cursor, allowing: input, append)
         } else {
             guard M._systemInsideStepCount == 0 else { throw LinkedPlanError.unsupported }
             for action in try machine.actionCandidates() {
                 guard let call = try input(action) else { continue }
-                try machine.visitOutcomes(for: action) { event in
+                try source.visit(for: action) { event in
                     guard case .step(let step) = event else { return true }
                     let outcome = try step.memberResult()
                     try append(.init(role: "", copy: nil, move: .input(call), outputs: outcome.requests),
@@ -497,13 +497,14 @@ func memberRow<M: SystemMemberMachine>(
 extension SystemMachine {
     /// Filtering the actual roster keeps the original input ordinal and the
     /// claim's suspended choices. Inside turns consume the remaining demand.
-    func visitReduction(allowing input: (any Sendable) throws -> FormalActionCall?,
+    func visitReduction(resuming cursor: _AuthoredCursor?, allowing input: (any Sendable) throws -> FormalActionCall?,
                         _ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws {
         var offered: FormalActionCall?
+        let pending = try collection(for: cursor)
         try visitBindings(row, selected: nil, room: { true }, qualified: true, includeInput: { action in
             offered = try input(action)
             return offered != nil
-        }, reuse: collectedTurns, consuming: true) { event in
+        }, reuse: (pending as? OwnedSource<Spec>)?.turns, consuming: true, fronts: pending as? LinkedSource<Spec>) { event in
             guard case .step(let step) = event else { return true }
             let move: LinkedInteraction.Move
             if let number = step.inside {

@@ -237,12 +237,29 @@ extension SystemMachine {
 
     // MARK: Successors
 
+    func collection(for cursor: _AuthoredCursor?) throws -> (any CollectedEnabledness)? {
+        guard let source = cursor?.collection else { return nil }
+        let stored: Self
+        switch source {
+        case let owner as OwnedSource<Spec>: stored = owner.machine
+        case let network as LinkedSource<Spec>: stored = network.machine
+        default: throw ExplorationError.configurationMismatch
+        }
+        guard stored.snapshot == snapshot, stored.hasSameConfiguration(as: self) else {
+            throw ExplorationError.configurationMismatch
+        }
+        return source
+    }
+
     public func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
                               _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        let consuming = cursor == nil && (selected == nil || _AuthoredEnabledness.owner?.order == .sampled)
-        try visitBindings(row, selected: selected, room: { true }, resuming: cursor, source: cursor == nil ? .roster : .external,
-                          reuse: consuming ? collectedTurns : nil,
-                          consuming: consuming, visit)
+        let pending = try collection(for: cursor)
+        let actual = pending == nil ? cursor : nil
+        let consuming = actual == nil && (selected == nil || pending?.order == .sampled)
+        let owner = consuming ? pending as? OwnedSource<Spec> : nil
+        try visitBindings(row, selected: selected, room: { true }, resuming: actual, source: actual == nil ? .roster : .external,
+                          reuse: owner?.turns, consuming: consuming, observingIdle: owner?.observingIdle == true,
+                          fronts: consuming ? pending as? LinkedSource<Spec> : nil, visit)
     }
 
     func inputCandidates() throws -> [Action] { try candidates(inputsOnly: true) }
@@ -859,8 +876,11 @@ extension SystemMachine: SystemMemberMachine {
 
     func visitSite(_ number: Int, on row: Row, for selected: Action?, resuming cursor: _AuthoredCursor? = nil,
                    services: ServiceCalls?, room: () throws -> Bool = { true }, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false, resuming: cursor,
-                          qualified: true, reuse: cursor == nil && services == nil ? collectedTurns : nil, services: services, visit)
+        let pending = try collection(for: cursor)
+        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false,
+                          resuming: pending == nil ? cursor : nil, qualified: true,
+                          reuse: (pending as? OwnedSource<Spec>)?.turns, services: services,
+                          fronts: pending as? LinkedSource<Spec>, visit)
     }
 
     public func _systemModel() throws -> Spec.Model {

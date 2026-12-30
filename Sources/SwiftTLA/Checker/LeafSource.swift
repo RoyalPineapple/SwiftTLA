@@ -51,7 +51,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             if let run = previous.continuation { return .resume(run) }
             return .answer(false)
         }
-        let script = ChoiceScript(refusals: refusals)
+        let script = ChoiceScript(refusals: refusals, reading: self)
         switch next {
         case .answer(let result): return result
         case .start: break
@@ -81,8 +81,8 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
         }
     }
 
-    static func collecting(_ value: Machine) -> Self? {
-        _AuthoredEnabledness.matching(Self.self) {
+    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding? = _AuthoredEnabledness.current) -> Self? {
+        binding?.matching(Self.self) {
             $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
         }
     }
@@ -125,6 +125,7 @@ public struct _AuthoredCursor: Sendable {
     private enum Source: Sendable {
         case application(ChoicePicker?)
         case selecting(ChoicePicker?)
+        case collecting(any CollectedEnabledness)
         case probe(checked: Bool)
         case resuming(ChoiceScript)
         case inspecting(ChoiceScript, @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void)
@@ -139,6 +140,13 @@ public struct _AuthoredCursor: Sendable {
     }
 
     init(script: ChoiceScript) { self.init(.resuming(script), refusals: script.refusals) }
+
+    init(collecting evidence: any CollectedEnabledness) { self.init(.collecting(evidence), refusals: nil) }
+
+    var collection: (any CollectedEnabledness)? {
+        if case .collecting(let pending) = source { return pending }
+        return nil
+    }
 
     init(resuming selection: Self?, refusals: RefusalReasons) {
         self.init(selection?.source ?? .probe(checked: true), refusals: refusals)
@@ -163,7 +171,7 @@ public struct _AuthoredCursor: Sendable {
     @usableFromInline var picker: ChoicePicker? {
         switch source {
         case .application(let picker), .selecting(let picker): picker
-        case .resuming, .inspecting, .probe: nil
+        case .collecting, .resuming, .inspecting, .probe: nil
         }
     }
 
@@ -177,6 +185,11 @@ public struct _AuthoredCursor: Sendable {
     public enum Query: Sendable {
         case observation
         case authored(choices: ChoiceScript?, assertions: _AuthoredAssertions?)
+
+        var binding: _AuthoredEnabledness.Binding? {
+            guard case .authored(let choices?, _) = self else { return _AuthoredEnabledness.current }
+            return choices.reading.map(_AuthoredEnabledness.Binding.owned)
+        }
 
         public var refusals: RefusalReasons? {
             guard case .authored(let choices, _) = self else { return nil }
@@ -210,7 +223,7 @@ public struct _AuthoredCursor: Sendable {
     static func assertions(for cursor: Self?, sites: [AuthoredBranchLocation]?) -> _AuthoredAssertions? {
         switch cursor?.source {
         case .application, .probe(false): return nil
-        case .probe(true), .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
+        case .collecting, .probe(true), .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
         }
     }
 
@@ -222,7 +235,7 @@ public struct _AuthoredCursor: Sendable {
     @usableFromInline var script: ChoiceScript? {
         switch source {
         case .resuming(let script), .inspecting(let script, _): return script
-        case .application, .selecting, .probe: return nil
+        case .collecting, .application, .selecting, .probe: return nil
         }
     }
 
@@ -266,11 +279,11 @@ public struct _AuthoredCursor: Sendable {
         on machine: Machine, for action: Machine.Action, query: Query = .observation,
         _ produce: (Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
-        if let row = _AuthoredEnabledness.owner as? CompletedRow<Machine> {
+        if let row = query.binding?.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
             return observed.enabled(action)
         }
-        if let source = LeafSource.collecting(machine) {
+        if let source = LeafSource.collecting(machine, in: query.binding) {
             return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
         }
         do {
@@ -287,10 +300,10 @@ public struct _AuthoredCursor: Sendable {
         _ visit: (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void
     ) throws {
         try withoutActuallyEscaping(visit) { visit in
-            if let cursor { return try produce(cursor, visit) }
-            guard let source = LeafSource.collecting(machine), !selected || source.order != .declared else {
-                return try produce(nil, visit)
-            }
+            guard let pending = cursor?.collection else { return try produce(cursor, visit) }
+            guard let source = pending as? LeafSource<Machine>, source.machine.snapshot == machine.snapshot,
+                  source.machine.hasSameConfiguration(as: machine) else { throw ExplorationError.configurationMismatch }
+            if selected && source.order == .declared { return try produce(nil, visit) }
             let prior = source.bindings.withLock { bindings in
                 let prior = bindings[action]
                 bindings[action] = .init(enabled: prior?.enabled ?? false, consumed: true, failures: prior?.failures ?? [])
@@ -306,22 +319,22 @@ public struct _AuthoredCursor: Sendable {
             }
             // The enclosing network can ask about idle before checking its
             // members. Preserve rejected arms too, without retaining their states.
-            func remaining(_ script: ChoiceScript?) throws {
+            func remaining(_ script: ChoiceScript) throws {
                 if source.order == .member {
-                    let inspecting = Self(inspecting: script ?? ChoiceScript()) { first in
+                    let inspecting = Self(inspecting: script) { first in
                         source.bindings.withLock { $0[action]?.failures.append(first) }
                     }
                     try produce(inspecting, deliver)
                 } else {
-                    try produce(script.map(Self.init(script:)), deliver)
+                    try produce(Self(script: script), deliver)
                 }
             }
-            guard let prior else { return try remaining(nil) }
+            let script = ChoiceScript(reading: source)
+            guard let prior else { return try remaining(script) }
             guard !prior.consumed else {
                 if enabled { throw ExplorationError.configurationMismatch }
                 return
             }
-            let script = ChoiceScript()
             for (next, reply, run) in prior.successes {
                 script.run.withLock { $0 = run }
                 try visit(next, reply, script)

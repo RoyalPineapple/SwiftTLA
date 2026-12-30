@@ -655,7 +655,7 @@ struct OwnedReadinessReuseTests {
         try source.collect {
             try #require(try !owner.isIdle)
             for action in [32, 31, 12, 11] {
-                let found = try owner.visitOccurrences(for: action) { step in
+                let found = try owner.visitOccurrences(for: action, resuming: source.cursor) { step in
                     if action == 31 { secondCopy.append(try #require(step.recordedBinding().choice)) }
                     actions.append(step.action)
                     return true
