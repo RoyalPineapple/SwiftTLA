@@ -1,3 +1,4 @@
+import SwiftLexicalLookup
 import SwiftSyntax
 
 extension Gate {
@@ -23,7 +24,7 @@ extension Gate {
     /// The same lexical rule governs the claim classification and the native helper.
     package static func previousBase(_ base: ExprSyntax?) -> Bool {
         if let reference = base?.as(DeclReferenceExprSyntax.self) {
-            return reference.baseName.text == previous && !isShadowed(reference.baseName)
+            return reference.baseName.text == previous && !hasLocalBinding(reference.baseName)
         }
         return explicitPrevious(base)
     }
@@ -48,30 +49,13 @@ extension Gate {
         return true
     }
 
-    /// Whether `previous` at `token` names a value declared around it rather than the model one move ago.
-    private static func isShadowed(_ token: TokenSyntax) -> Bool {
-        var child = Syntax(token)
-        while let parent = child.parent {
-            if let closure = parent.as(ClosureExprSyntax.self), let parameters = closure.signature?.parameterClause {
-                if let shorthand = parameters.as(ClosureShorthandParameterListSyntax.self),
-                   shorthand.contains(where: { $0.name.text == previous }) { return true }
-                if let full = parameters.as(ClosureParameterClauseSyntax.self),
-                   full.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == previous }) { return true }
-            }
-            if let function = parent.as(FunctionDeclSyntax.self),
-               function.signature.parameterClause.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == previous }) {
-                return true
-            }
-            if let items = parent.as(CodeBlockItemListSyntax.self) {
-                for item in items where item.position < child.position {
-                    let names = item.tokens(viewMode: .sourceAccurate).filter {
-                        $0.text == previous && ($0.parent?.is(IdentifierPatternSyntax.self) == true
-                            || $0.parent?.is(OptionalBindingConditionSyntax.self) == true)
-                    }
-                    if !names.isEmpty, item.item.is(VariableDeclSyntax.self) || item.item.is(GuardStmtSyntax.self) { return true }
-                }
-            }
-            child = parent
+    /// SwiftSyntax orders bindings from the innermost scope out. Only bindings
+    /// inside the model can take precedence over a member on the receiver.
+    static func hasLocalBinding(_ token: TokenSyntax) -> Bool {
+        guard let identifier = token.identifier else { return false }
+        for match in token.lookup(identifier) {
+            if case .lookForMembers = match { return false }
+            if !match.names.isEmpty { return true }
         }
         return false
     }

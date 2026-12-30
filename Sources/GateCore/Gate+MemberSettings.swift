@@ -77,25 +77,13 @@ extension Gate {
 }
 
 private final class ReceiverReads: SyntaxRewriter {
-    private var fields: Set<String>
+    private let fields: Set<String>
     let configuration: String
 
     init(_ fields: Set<String>, _ configuration: String) {
         self.fields = fields
         self.configuration = configuration
         super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ClosureExprSyntax) -> ExprSyntax {
-        let outer = fields
-        defer { fields = outer }
-        switch node.signature?.parameterClause {
-        case .simpleInput(let parameters)?: fields.subtract(parameters.map { Name.unescaped($0.name.text) })
-        case .parameterClause(let clause)?:
-            fields.subtract(clause.parameters.map { Name.unescaped(($0.secondName ?? $0.firstName).text) })
-        default: break
-        }
-        return super.visit(node)
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {
@@ -106,7 +94,7 @@ private final class ReceiverReads: SyntaxRewriter {
         if node.baseName.tokenKind == .keyword(.self) {
             return ExprSyntax(node.with(\.baseName, .identifier(configuration)).with(\.trailingTrivia, node.trailingTrivia))
         }
-        guard fields.contains(field) else { return ExprSyntax(node) }
+        guard fields.contains(field), !Gate.hasLocalBinding(node.baseName) else { return ExprSyntax(node) }
         return ExprSyntax(MemberAccessExprSyntax(
             base: DeclReferenceExprSyntax(baseName: .identifier(configuration, leadingTrivia: node.leadingTrivia)),
             declName: DeclReferenceExprSyntax(baseName: .identifier("`\(field)`", trailingTrivia: node.trailingTrivia))))
