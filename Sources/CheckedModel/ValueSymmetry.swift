@@ -210,19 +210,11 @@ private struct SymmetryReader {
         return roots.allSatisfy { allowed($0) }
     }
 
-    /// The cases a claim names, or nil when it tells the cases apart some other way. The program's named cases stay
-    /// as they were: a claim adds only its own.
-    mutating func claim(_ conditions: [Expr]) -> Set<Int>? {
-        let program = named
-        let programChooses = chooses
-        defer {
-            named = program
-            chooses = programChooses
-        }
-        named = []
-        chooses = false
-        guard conditions.allSatisfy({ allowed($0) }), !chooses else { return nil }
-        return named
+    /// Each claim can be selected alone, so it must visit even helpers already read for another claim or the program.
+    func claim(_ conditions: [Expr]) -> Set<Int>? {
+        var reader = SymmetryReader(model: model, family: family)
+        guard conditions.allSatisfy({ reader.allowed($0) }), !reader.chooses else { return nil }
+        return reader.named
     }
 
     private mutating func statementAllowed(_ statement: Stmt) -> Bool {

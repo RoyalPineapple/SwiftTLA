@@ -95,6 +95,32 @@ struct ValueSymmetryTests {
         #expect(names(symmetry.claims[try #require(claim("bothReady", in: till))], symmetry) == ["blt", "grilledCheese"])
     }
 
+    @Test(arguments: [false, true])
+    func claimsInspectSharedHelpersIndependently(orderDependent: Bool) throws {
+        let selection = orderDependent ? "#choose(from: items) { _ in true }" : "MenuItem.blt"
+        let shelf = try #require(try models("""
+            @TLAModel
+            struct Shelf {
+                private(set) var items: Set<MenuItem> = []
+                @Action mutating func add(_ item: MenuItem) { items.insert(item) }
+                private var selected: MenuItem { \(selection) }
+                @Invariant var noReuben: Bool { items.isEmpty || selected != .reuben }
+                @Invariant var noHotDog: Bool { items.isEmpty || selected != .hotDog }
+            }
+            """)["Shelf"])
+        let symmetry = try #require(symmetry(shelf))
+        #expect(symmetry.fixed.isEmpty)
+        #expect(!symmetry.choosesAmong)
+        for (name, filling) in [("noReuben", "reuben"), ("noHotDog", "hotDog")] {
+            let key = try #require(claim(name, in: shelf))
+            if orderDependent {
+                #expect(symmetry.claims[key] == nil, "\(name)")
+            } else {
+                #expect(names(symmetry.claims[key], symmetry) == ["blt", filling], "\(name)")
+            }
+        }
+    }
+
     @Test func codeThatNamesAFillingKeepsItInPlace() throws {
         let source = Self.kitchen.replacingOccurrences(of: "tickets.append(Ticket(number: number, item: item))",
             with: "tickets.append(Ticket(number: number, item: item == .reuben ? .blt : item))")
