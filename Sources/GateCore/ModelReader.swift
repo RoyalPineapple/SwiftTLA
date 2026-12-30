@@ -568,7 +568,7 @@ struct ModelReader {
         func readsOnlyValues(_ expression: Expr, allowingFields: Bool = false) -> Bool {
             var pending = [expression], seen: Set<Int> = []
             while let next = pending.popLast() {
-                guard allowingFields || next.readFields.isEmpty, next.queriedActions.isEmpty else { return false }
+                guard allowingFields || next.readFields.isEmpty, !next.asksEnabledness else { return false }
                 for index in next.calledHelpers where seen.insert(index).inserted {
                     guard helpers.indices.contains(index), let helper = helpers[index] else { return false }
                     pending.append(helper.value)

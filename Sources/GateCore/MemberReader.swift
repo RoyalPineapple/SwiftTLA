@@ -1440,7 +1440,7 @@ extension StmtReader {
         var handlersTrap = handlers.contains(where: \.containsAssertion)
         for expression in handlers.flatMap(\.expressions) {
             reads(expression)
-            if !expression.queriedActions.isEmpty { whole = true }
+            if expression.asksEnabledness { whole = true }
             handlersTrap = handlersTrap || expression.canTrapItself
             for called in expression.calledHelpers {
                 guard helpers.indices.contains(called) else { throw refuse() }

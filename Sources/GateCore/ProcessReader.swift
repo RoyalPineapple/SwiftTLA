@@ -969,7 +969,7 @@ struct ProcessReader {
                 assertions: sites.assertions.sorted { $0.utf8.lowerBound < $1.utf8.lowerBound }, choiceArms: sites.arms,
                 asksEnabledness: body?.contains { statement in
                     statement.expressions.contains { value in
-                        !value.queriedActions.isEmpty || value.calledHelpers.contains {
+                        value.asksEnabledness || value.calledHelpers.contains {
                             !statements.helpers.indices.contains($0) || statements.helpers[$0].mayAskEnabledness
                         }
                     }

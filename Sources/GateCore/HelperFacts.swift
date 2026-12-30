@@ -1,5 +1,15 @@
 import SwiftTLACheckedModel
 
+extension Expr {
+    /// Both local actions and carried member offers read the source of the step.
+    var asksEnabledness: Bool {
+        switch kind {
+        case .enabled, .memberEnabled: true
+        default: children.contains { $0.asksEnabledness }
+        }
+    }
+}
+
 /// What a helper does that matters when calls move: the fields it reads and whether it can stop
 /// the program, through the helpers it calls too.
 struct HelperFacts {
@@ -24,7 +34,7 @@ struct HelperFacts {
                     continue
                 }
                 reads.formUnion(value.readFields)
-                asksEnabledness = asksEnabledness || !value.queriedActions.isEmpty
+                asksEnabledness = asksEnabledness || value.asksEnabledness
                 canTrap = canTrap || value.canTrapItself || value.calledHelpers.contains(next)
                 pending += value.calledHelpers
             }

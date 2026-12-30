@@ -103,4 +103,34 @@ struct OwnedEnabledSiteTests {
         #expect(!result.models.contains { $0.name.swift == "Control" })
         #expect(result.diagnostics.contains { $0.message == "Select a generated Action case of this model." })
     }
+
+    @Test func aMemberQueryMustPrecedeTheWriteThatEnablesIt() throws {
+        func check(_ body: String) -> Gate.Result {
+            Gate.check(source: """
+                @TLAModel struct Switch {
+                    private(set) var armed = false
+                    @Action mutating func arm() { armed = true }
+                    @Action mutating func fire() throws { try #when(armed); armed = false }
+                    public var canFire: Bool { isEnabled(.action(.fire)) }
+                }
+                @TLAModel struct Panel {
+                    @Owned private(set) var child = Switch()
+                    private(set) var seen = false
+                    var available: Bool { child.canFire }
+                    @Action mutating func move() { \(body) }
+                }
+                """, file: "Panel.swift")
+        }
+        let early = check("let ready = available; child.arm(); seen = ready")
+        try #require(early.diagnostics.isEmpty, "\(early.diagnostics)")
+        let panel = try #require(early.models.first { $0.name.swift == "Panel" })
+        #expect(panel.memberOffers.map(\.name.swift) == ["fire"])
+        #expect(panel.actions.map(\.name.swift) == ["move"])
+
+        for read in ["child.canFire", "available"] {
+            let late = check("child.arm(); seen = \(read)")
+            #expect(!late.models.contains { $0.name.swift == "Panel" })
+            #expect(late.diagnostics.contains { $0.severity == .error && $0.message.contains("half-made state") })
+        }
+    }
 }

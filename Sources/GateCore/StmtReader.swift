@@ -146,7 +146,7 @@ struct StmtReader {
         }
 
         func asks(_ value: Expr) -> Bool {
-            !value.queriedActions.isEmpty || value.calledHelpers.contains {
+            value.asksEnabledness || value.calledHelpers.contains {
                 helpers.indices.contains($0) && helpers[$0].asksEnabledness
             }
         }
