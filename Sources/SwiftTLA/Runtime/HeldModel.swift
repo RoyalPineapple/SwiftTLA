@@ -42,13 +42,10 @@ struct _ModelRun<Model: _LinkedModel> {
         var last: Machine?
         var refusal = RefusalReasons.unexplained
         let apply: ((inout Model) throws -> Bool)? = input.map { input in
-            { model in
-                let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: admitted) }
-                if !ran { refusal = reason }
-                return ran
-            }
+            { model in model._apply(input, admitted: admitted) }
         }
-        let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, picking: picker, services: services, apply: apply, take: {
+        let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, picking: picker, services: services,
+                                        apply: apply, refused: { refusal = $0 }, take: {
             try $0._take($1, includeStutters: false, services: services)
         }, publish: { model in
             let said = !model._said.isEmpty
@@ -83,6 +80,7 @@ struct _ModelRun<Model: _LinkedModel> {
 
     private static func advance(_ model: inout Model, fixed: [Model._Turn]?, order: inout _TurnOrder,
                                 picking picker: ChoicePicker?, services: ServiceCalls?, apply: ((inout Model) throws -> Bool)?,
+                                refused: ((String) -> Void)? = nil,
                                 take: (inout Model, Model._Turn) throws -> Bool,
                                 publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixed)
@@ -130,10 +128,17 @@ struct _ModelRun<Model: _LinkedModel> {
         }
         return try order.drive(input: apply != nil, oldestFirst: oldest) {
             guard let apply else { throw ExplorationError.configurationMismatch }
-            return try taking { model, trial in
-                guard let trial else { return try apply(&model) }
-                return try firstBinding(picking: trial) { try apply(&model) }
+            func offer() throws -> Bool {
+                try taking { model, trial in
+                    guard let trial else { return try apply(&model) }
+                    return try firstBinding(picking: trial) { try apply(&model) }
+                }
             }
+            guard let refused else { return try offer() }
+            // One explanation covers all alternatives, regardless of shuffled order.
+            let (accepted, reason) = try RefusalReasons.collecting(offer)
+            if !accepted { refused(reason) }
+            return accepted
         } turn: { active in
             if let addresses = roster.addresses { try active.reconcile(addresses) }
             let selected = try active.execution.next(count: roster.count, oldestFirst: oldest) { position, admitted -> Void? in
