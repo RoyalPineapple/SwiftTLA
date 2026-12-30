@@ -107,12 +107,14 @@ struct HoldsLastChoice {
 struct LinkedOwnerPoll {
     @Linked var lamp = OS_OwnLamp()
     private(set) var armed = false
-    private(set) var posts = false
+    private(set) var posted = false
+    private(set) var finished = false
 
     @Action mutating func arm(post: Bool) throws {
         try #when(!armed)
         armed = true
-        posts = post
+        if post { try $lamp.send(.toggle) }
+        posted = post
     }
 
     @Process private static func run() async throws {
@@ -120,7 +122,7 @@ struct LinkedOwnerPoll {
     }
 
     @Step private mutating func poll() throws {
-        try #when(armed)
-        if posts { try $lamp.send(.toggle) }
+        try #when(armed && !finished)
+        if posted { finished = true }
     }
 }

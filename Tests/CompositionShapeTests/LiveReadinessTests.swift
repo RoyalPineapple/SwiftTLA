@@ -340,6 +340,7 @@ struct LiveReadinessTests {
 
         var posting = start
         try posting.step(.arm(post: true))
+        #expect(posting.snapshot.queues.map(\.pending.count) == [1])
         #expect(try posting.isEnabled(poll))
         try posting.step(poll)
         #expect(posting.snapshot.queues.map(\.pending.count) == [1])
