@@ -106,7 +106,7 @@ package struct GeneratedSurface: Sendable {
         /// Parameter labels of the checked author initializer, and the order Swift consumes its choices.
         package var startParameters: [String] = []
         package var startChoices: [String] = []
-        /// The struct declares `static var initial: State`, the start of `makeMachine()`.
+        /// The struct declares `static var initial: State`, the preferred start for `init(configuredWith:)`.
         package var hasPreferredStart = false
         /// The struct has generic parameters, where Swift allows no static stored property.
         package var isGeneric = false

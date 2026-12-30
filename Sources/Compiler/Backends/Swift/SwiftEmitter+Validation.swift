@@ -239,7 +239,7 @@ extension SwiftEmitter {
                 try Self._formalCall(for: action)
             }
             public static func _interactionMachine(_ state: Self, configuration: \(configurationType)) throws -> Self {
-                try Self.makeMachine(state\(hasConfiguration ? ", configuration: configuration" : ""))
+                try Self(validating: state\(hasConfiguration ? ", configuredWith: configuration" : ""))
             }
             """)
         }

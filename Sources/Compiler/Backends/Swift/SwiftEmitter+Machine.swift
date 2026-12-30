@@ -1363,24 +1363,27 @@ extension SwiftEmitter {
             return result
             """)
         }
-        let makeDefault: String
+        // Keep the checked start distinct from the ordinary initializer called by _initialStates.
+        let configured = !parameters.isEmpty
+        let setting = configured ? "configuredWith configuration: Configuration" : "configuredWith _: SwiftTLA.EmptyModelConfiguration"
+        let selectedSettings = configured ? ", configuredWith: configuration" : ""
+        let defaultStart: String
         var randomStart = ""
         if model.surface.authoredStruct?.hasPreferredStart == true {
-            makeDefault = "return try Self.makeMachine(\(model.surface.typeName).initial\(appendedArguments))"
+            defaultStart = "try self.init(validating: \(model.surface.typeName).initial\(selectedSettings))"
         } else {
             // A model with several starts (`#anyOf`) starts from one at random, as a step takes a `#oneOf`.
-            let labelled = arguments.isEmpty ? "" : arguments + ", "
-            makeDefault = """
+            defaultStart = """
             var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(\(labelled)using: &generator)
+            try self.init(\(configured ? "configuredWith: configuration, " : "")using: &generator)
             """
             randomStart = """
             /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-            public static func makeMachine(\(parameters.isEmpty ? "" : parameters + ", ")using generator:
-                inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-                return try SwiftTLA._randomNativeOutcome(
+            public init(\(configured ? setting + ", " : "")using generator:
+                inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+                self = try SwiftTLA._randomNativeOutcome(
                     Self._initialStates(_selectedInitial: nil as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
-                missing: .noInitialState, using: &generator)
+                    missing: .noInitialState, using: &generator)
             }
             """
         }
@@ -1389,12 +1392,12 @@ extension SwiftEmitter {
         public static func initialMachines(\(parameters)) throws -> [Self] {
             try Self._initialStates(\(unselectedArguments))
         }
-        public static func makeMachine(\(parameters)) throws -> Self {
-            \(makeDefault)
+        public init(\(setting)) throws {
+            \(defaultStart)
         }
         \(randomStart)
-        public static func makeMachine(_ initial: Self\(appendedParameters)) throws -> Self {
-            return try SwiftTLA._singleNativeOutcome(
+        public init(validating initial: Self\(configured ? ", " + setting : "")) throws {
+            self = try SwiftTLA._singleNativeOutcome(
                 Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
         }
@@ -1422,7 +1425,7 @@ extension SwiftEmitter {
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
             let state = executionPublicState { "_decoded\($0.ordinal)" }
-            let select = "try Self.makeMachine(\(state)\(appendedArguments))"
+            let select = "try Self(validating: \(state)\(selectedSettings))"
             let restore = hasControls ? """
                 let _initial = \(select)
                 guard try _initial.formalProjection(of: _initial.snapshot) == _saved else { return nil }
@@ -1447,12 +1450,12 @@ extension SwiftEmitter {
             """)
         }
         if hasRandomSubset {
-            declarations += try selectedInitialDeclarations(arguments: arguments)
+            declarations += try selectedInitialDeclarations(selectedSettings: selectedSettings)
         }
         return declarations
     }
 
-    private func selectedInitialDeclarations(arguments: String) throws -> [DeclSyntax] {
+    private func selectedInitialDeclarations(selectedSettings: String) throws -> [DeclSyntax] {
         let decoded = try program.layout.variables.enumerated().compactMap { index, variable -> String? in
             guard stateMemberNames[variable.id] != nil else { return nil }
             let type = program.variableTypes[variable.id]!
@@ -1464,14 +1467,13 @@ extension SwiftEmitter {
             """
         }.joined(separator: "\n")
         let state = executionPublicState { "_decoded\($0.ordinal)" }
-        let appendedArguments = arguments.isEmpty ? "" : ", \(arguments)"
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
         public func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self? {
             guard formalJSON.count == \(program.layout.variables.count) else { return nil }
             do {
                 \(decoded)
-                return try Self.makeMachine(\(state)\(appendedArguments))
+                return try Self(validating: \(state)\(selectedSettings))
             } catch is TLAStateProjectionDiagnostic {
                 return nil
             } catch GeneratedMachineError.invalidInitialState {
