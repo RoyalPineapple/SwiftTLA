@@ -369,6 +369,8 @@ struct LoweringTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
+        try match(DomainRestrictedCaller.Interleaving.self, name: "DomainRestrictedCaller", states: 5, moves: 4,
+                  file: "LinkedDeliveryDomainFixtures")
         try match(InterleavedDeliveries.Interleaving.self, name: "InterleavedDeliveries", states: 6, moves: 5,
                   file: "BoundRouteAdmissionFixtures", processes: false)
         try match(SelectOne.Interleaving.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
