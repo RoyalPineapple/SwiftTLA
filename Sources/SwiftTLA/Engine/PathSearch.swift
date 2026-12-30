@@ -37,6 +37,25 @@ struct PathSearch {
             mutating func `reached`(`states` _arg0: StateSet) {
                 _said.append(Output.`reached`(states: _arg0))
             }
+            static var _case_path: SwiftTLA._OutputCase<Output> {
+        .init("path", index: 0)
+            }
+            static var _case_unreachable: SwiftTLA._OutputCase<Output> {
+                .init("unreachable", index: 1)
+            }
+            static var _case_reached: SwiftTLA._OutputCase<Output> {
+                .init("reached", index: 2)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`path`(trace: _):
+                    return 0
+                case .`unreachable`:
+                    return 1
+                case .`reached`(states: _):
+                    return 2
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -62,7 +81,7 @@ struct PathSearch {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "cdab7e606781f4bdb5db82b743e94a72c784a44299cdd66aba6ef57b16a4ac6e"
+            "2ea40d7f92a3adb85e21c66adfc5a5ed1cf510c78bc40a3cccbc96c214b11613"
         }
     }
 
@@ -559,30 +578,30 @@ struct PathSearch {
             // An exhausted unrestricted reach has no preselected destination.
             // Its owner may now select any reached state for reconstruction.
             if !(parent[destination - 1] >= 0) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/PathSearch.swift", line: 90, column: 15,
-            assertions: _swiftTLAAssertions)
+                SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                    file: "SwiftTLA/PathSearch.swift", line: 90, column: 15,
+                    assertions: _swiftTLAAssertions)
             }
             if !to[destination - 1] {
                 if !(collecting && phase == .idle && head == queue.count && found == 0 && from.count == 1) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/PathSearch.swift", line: 92, column: 19,
-            assertions: _swiftTLAAssertions)
+                    SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                        file: "SwiftTLA/PathSearch.swift", line: 92, column: 19,
+                        assertions: _swiftTLAAssertions)
                 }
                 if !(to == Array(repeating: false, count: graph.count)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/PathSearch.swift", line: 93, column: 19,
-            assertions: _swiftTLAAssertions)
+                    SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                        file: "SwiftTLA/PathSearch.swift", line: 93, column: 19,
+                        assertions: _swiftTLAAssertions)
                 }
                 if !(within == Array(repeating: true, count: graph.count)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/PathSearch.swift", line: 94, column: 19,
-            assertions: _swiftTLAAssertions)
+                    SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                        file: "SwiftTLA/PathSearch.swift", line: 94, column: 19,
+                        assertions: _swiftTLAAssertions)
                 }
                 if !(keeping == Array(repeating: true, count: graph.targets.count)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/PathSearch.swift", line: 95, column: 19,
-            assertions: _swiftTLAAssertions)
+                    SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                        file: "SwiftTLA/PathSearch.swift", line: 95, column: 19,
+                        assertions: _swiftTLAAssertions)
                 }
                 to = within
             }

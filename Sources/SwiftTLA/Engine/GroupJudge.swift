@@ -37,6 +37,25 @@ struct GroupJudge {
             mutating func `retry`(`group` _arg0: Set<Int>, `with` _arg1: Set<Int>) {
                 _said.append(Output.`retry`(group: _arg0, with: _arg1))
             }
+            static var _case_fair: SwiftTLA._OutputCase<Output> {
+        .init("fair", index: 0)
+            }
+            static var _case_unfair: SwiftTLA._OutputCase<Output> {
+                .init("unfair", index: 1)
+            }
+            static var _case_retry: SwiftTLA._OutputCase<Output> {
+                .init("retry", index: 2)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`fair`(group: _):
+                    return 0
+                case .`unfair`(group: _):
+                    return 1
+                case .`retry`(group: _, with: _):
+                    return 2
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -62,7 +81,7 @@ struct GroupJudge {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "478f67fa67254ec123ffc718bebfd7d5d3dcaf15d516a76a020fe61b82fc0fe0"
+            "0e81354cf89b7385617ac0cb35a930c2a1b75ed9e248bcced7d1051dfbfa711c"
         }
     }
     private(set) var graph: StateGraph {

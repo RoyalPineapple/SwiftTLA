@@ -35,6 +35,25 @@ struct TemporalJudge {
             mutating func `answer`(`result` _arg0: TemporalResult) {
                 _said.append(Output.`answer`(result: _arg0))
             }
+            static var _case_evaluate: SwiftTLA._OutputCase<Output> {
+        .init("evaluate", index: 0)
+            }
+            static var _case_trigger: SwiftTLA._OutputCase<Output> {
+                .init("trigger", index: 1)
+            }
+            static var _case_answer: SwiftTLA._OutputCase<Output> {
+                .init("answer", index: 2)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`evaluate`(index: _, on: _, safety: _):
+                    return 0
+                case .`trigger`(index: _, on: _):
+                    return 1
+                case .`answer`(result: _):
+                    return 2
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -60,7 +79,7 @@ struct TemporalJudge {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "f24989be7fc18da16457b07c93e43a9ca7cf1d9d9bc332220694aaeaf4ca03d5"
+            "5ae58e09fec5feea8978f752d4581e37472a8f3f916424c6077fcb7e362596b6"
         }
     }
 

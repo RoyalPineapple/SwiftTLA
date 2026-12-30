@@ -44,6 +44,40 @@ struct ClaimReview {
             mutating func `keepGoing`() {
                 _said.append(Output.`keepGoing`)
             }
+            static var _case_reachability: SwiftTLA._OutputCase<Output> {
+        .init("reachability", index: 0)
+            }
+            static var _case_invariants: SwiftTLA._OutputCase<Output> {
+                .init("invariants", index: 1)
+            }
+            static var _case_temporal: SwiftTLA._OutputCase<Output> {
+                .init("temporal", index: 2)
+            }
+            static var _case_violation: SwiftTLA._OutputCase<Output> {
+                .init("violation", index: 3)
+            }
+            static var _case_goal: SwiftTLA._OutputCase<Output> {
+                .init("goal", index: 4)
+            }
+            static var _case_keepGoing: SwiftTLA._OutputCase<Output> {
+                .init("keepGoing", index: 5)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`reachability`:
+                    return 0
+                case .`invariants`:
+                    return 1
+                case .`temporal`:
+                    return 2
+                case .`violation`:
+                    return 3
+                case .`goal`:
+                    return 4
+                case .`keepGoing`:
+                    return 5
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -78,7 +112,7 @@ struct ClaimReview {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "32fe54a9535725fc1939283c9b6337613bae0f5f862ec816cb9ce321b86c141d"
+            "fadf977a749e7527a78e3c791eb2369608284f4375e412aff4420637e2b60791"
         }
     }
 

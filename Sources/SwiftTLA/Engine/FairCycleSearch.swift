@@ -49,6 +49,15 @@ struct FairCycleSearch {
             mutating func `answer`(`found` _arg0: Bool, `cycle` _arg1: [Int], `cycleEdges` _arg2: [Int]) {
         _said.append(Output.`answer`(found: _arg0, cycle: _arg1, cycleEdges: _arg2))
             }
+            static var _case_answer: SwiftTLA._OutputCase<Output> {
+        .init("answer", index: 0)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`answer`(found: _, cycle: _, cycleEdges: _):
+                    return 0
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -68,7 +77,7 @@ struct FairCycleSearch {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "8dbe40444560ef2e7589eef0940bd9dbde9e729f79c385aac99dc933d41c73ad"
+            "52d114e6e39c7816dcb77bf68c969e67dac598e80e9be015afb42136641956af"
         }
     }
 

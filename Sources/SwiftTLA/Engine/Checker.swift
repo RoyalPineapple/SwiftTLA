@@ -171,6 +171,150 @@ struct Checker {
             mutating func `checkerBug`() {
                 _said.append(Output.`checkerBug`)
             }
+            static var _case_initialStates: SwiftTLA._OutputCase<Output> {
+        .init("initialStates", index: 0)
+            }
+            static var _case_expand: SwiftTLA._OutputCase<Output> {
+                .init("expand", index: 1)
+            }
+            static var _case_probeStop: SwiftTLA._OutputCase<Output> {
+                .init("probeStop", index: 2)
+            }
+            static var _case_finished: SwiftTLA._OutputCase<Output> {
+                .init("finished", index: 3)
+            }
+            static var _case_checkConstraint: SwiftTLA._OutputCase<Output> {
+                .init("checkConstraint", index: 4)
+            }
+            static var _case_lookUpIdentity: SwiftTLA._OutputCase<Output> {
+                .init("lookUpIdentity", index: 5)
+            }
+            static var _case_probeTemporal: SwiftTLA._OutputCase<Output> {
+                .init("probeTemporal", index: 6)
+            }
+            static var _case_reachability: SwiftTLA._OutputCase<Output> {
+                .init("reachability", index: 7)
+            }
+            static var _case_invariants: SwiftTLA._OutputCase<Output> {
+                .init("invariants", index: 8)
+            }
+            static var _case_temporal: SwiftTLA._OutputCase<Output> {
+                .init("temporal", index: 9)
+            }
+            static var _case_admitted: SwiftTLA._OutputCase<Output> {
+                .init("admitted", index: 10)
+            }
+            static var _case_retained: SwiftTLA._OutputCase<Output> {
+                .init("retained", index: 11)
+            }
+            static var _case_skipped: SwiftTLA._OutputCase<Output> {
+                .init("skipped", index: 12)
+            }
+            static var _case_topology: SwiftTLA._OutputCase<Output> {
+                .init("topology", index: 13)
+            }
+            static var _case_found: SwiftTLA._OutputCase<Output> {
+                .init("found", index: 14)
+            }
+            static var _case_findings: SwiftTLA._OutputCase<Output> {
+                .init("findings", index: 15)
+            }
+            static var _case_finding: SwiftTLA._OutputCase<Output> {
+                .init("finding", index: 16)
+            }
+            static var _case_stopped: SwiftTLA._OutputCase<Output> {
+                .init("stopped", index: 17)
+            }
+            static var _case_confirm: SwiftTLA._OutputCase<Output> {
+                .init("confirm", index: 18)
+            }
+            static var _case_fairness: SwiftTLA._OutputCase<Output> {
+                .init("fairness", index: 19)
+            }
+            static var _case_temporalClaim: SwiftTLA._OutputCase<Output> {
+                .init("temporalClaim", index: 20)
+            }
+            static var _case_evaluate: SwiftTLA._OutputCase<Output> {
+                .init("evaluate", index: 21)
+            }
+            static var _case_trigger: SwiftTLA._OutputCase<Output> {
+                .init("trigger", index: 22)
+            }
+            static var _case_analysis: SwiftTLA._OutputCase<Output> {
+                .init("analysis", index: 23)
+            }
+            static var _case_temporalVerdict: SwiftTLA._OutputCase<Output> {
+                .init("temporalVerdict", index: 24)
+            }
+            static var _case_verdict: SwiftTLA._OutputCase<Output> {
+                .init("verdict", index: 25)
+            }
+            static var _case_noInitialStates: SwiftTLA._OutputCase<Output> {
+                .init("noInitialStates", index: 26)
+            }
+            static var _case_checkerBug: SwiftTLA._OutputCase<Output> {
+                .init("checkerBug", index: 27)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`initialStates`:
+                    return 0
+                case .`expand`(state: _):
+                    return 1
+                case .`probeStop`(state: _):
+                    return 2
+                case .`finished`(outcome: _):
+                    return 3
+                case .`checkConstraint`:
+                    return 4
+                case .`lookUpIdentity`:
+                    return 5
+                case .`probeTemporal`:
+                    return 6
+                case .`reachability`:
+                    return 7
+                case .`invariants`:
+                    return 8
+                case .`temporal`:
+                    return 9
+                case .`admitted`(state: _):
+                    return 10
+                case .`retained`(state: _):
+                    return 11
+                case .`skipped`:
+                    return 12
+                case .`topology`:
+                    return 13
+                case .`found`(number: _):
+                    return 14
+                case .`findings`(findings: _):
+                    return 15
+                case .`finding`(number: _, trace: _):
+                    return 16
+                case .`stopped`(at: _, trace: _):
+                    return 17
+                case .`confirm`(from: _, to: _, edge: _):
+                    return 18
+                case .`fairness`(graph: _):
+                    return 19
+                case .`temporalClaim`(number: _):
+                    return 20
+                case .`evaluate`(index: _, on: _, safety: _):
+                    return 21
+                case .`trigger`(index: _, on: _):
+                    return 22
+                case .`analysis`(result: _):
+                    return 23
+                case .`temporalVerdict`(claim: _, status: _, trace: _):
+                    return 24
+                case .`verdict`(verdict: _, goals: _):
+                    return 25
+                case .`noInitialStates`:
+                    return 26
+                case .`checkerBug`:
+                    return 27
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -271,7 +415,7 @@ struct Checker {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "055240b155b2c291f29f3844616a264944dd28650eb237ecd74617237e6ee88c"
+            "5232cc9d4ac23b514079f37a2bdabd32fca4c33ea15f8e76e20ed95741405d70"
         }
     }
 

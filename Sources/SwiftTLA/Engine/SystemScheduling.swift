@@ -779,19 +779,19 @@ struct SystemScheduling {
             let route = Self.returnRoute(retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches)
             // The three independent requirements describe exactly which decisions are legal.
             if !((route == ReturnRoute.retire) == (retired && operationMatches && recipientMatches)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/SystemScheduling.swift", line: 358, column: 15,
-            assertions: _swiftTLAAssertions)
+                SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                    file: "SwiftTLA/SystemScheduling.swift", line: 358, column: 15,
+                    assertions: _swiftTLAAssertions)
             }
             if !((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/SystemScheduling.swift", line: 359, column: 15,
-            assertions: _swiftTLAAssertions)
+                SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                    file: "SwiftTLA/SystemScheduling.swift", line: 359, column: 15,
+                    assertions: _swiftTLAAssertions)
             }
             if !((route == ReturnRoute.invalid) == (!operationMatches || !recipientMatches)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/SystemScheduling.swift", line: 360, column: 15,
-            assertions: _swiftTLAAssertions)
+                SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                    file: "SwiftTLA/SystemScheduling.swift", line: 360, column: 15,
+                    assertions: _swiftTLAAssertions)
             }
             if route == ReturnRoute.invalid {
                 accepting.remove(wire)

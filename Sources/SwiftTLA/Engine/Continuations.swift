@@ -88,9 +88,9 @@ public struct Continuations<Value: Sendable> {
                 frame.downstream == downstream
             }
             if !(matches.count == 1) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/Continuations.swift", line: 42, column: 15,
-            assertions: _swiftTLAAssertions)
+                SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                    file: "SwiftTLA/Continuations.swift", line: 42, column: 15,
+                    assertions: _swiftTLAAssertions)
             }
             ready.append(Completion(request: matches[0].upstream, value: value))
             waiting = waiting.filter { frame in

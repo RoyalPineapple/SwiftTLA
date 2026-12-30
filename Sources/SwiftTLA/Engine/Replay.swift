@@ -34,6 +34,25 @@ struct Replay {
             mutating func `diverged`(`at` _arg0: Int) {
                 _said.append(Output.`diverged`(at: _arg0))
             }
+            static var _case_confirm: SwiftTLA._OutputCase<Output> {
+        .init("confirm", index: 0)
+            }
+            static var _case_confirmed: SwiftTLA._OutputCase<Output> {
+                .init("confirmed", index: 1)
+            }
+            static var _case_diverged: SwiftTLA._OutputCase<Output> {
+                .init("diverged", index: 2)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`confirm`(at: _):
+                    return 0
+                case .`confirmed`:
+                    return 1
+                case .`diverged`(at: _):
+                    return 2
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -59,7 +78,7 @@ struct Replay {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "eb21d1ca6b1311b13d3a3bbeef792320aae7fb7f9d84afad6a7037382767fe71"
+            "bbd6efc1c463ec4319de7700ec1917a4caa5fda52bdd9badacd26b28a8bc67fb"
         }
     }
 

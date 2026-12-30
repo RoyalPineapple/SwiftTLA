@@ -37,6 +37,30 @@ struct ClaimInspection {
             mutating func `complete`(`reached` _arg0: Bool, `failed` _arg1: Bool) {
                 _said.append(Output.`complete`(reached: _arg0, failed: _arg1))
             }
+            static var _case_reachability: SwiftTLA._OutputCase<Output> {
+        .init("reachability", index: 0)
+            }
+            static var _case_invariants: SwiftTLA._OutputCase<Output> {
+                .init("invariants", index: 1)
+            }
+            static var _case_temporal: SwiftTLA._OutputCase<Output> {
+                .init("temporal", index: 2)
+            }
+            static var _case_complete: SwiftTLA._OutputCase<Output> {
+                .init("complete", index: 3)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`reachability`:
+                    return 0
+                case .`invariants`:
+                    return 1
+                case .`temporal`:
+                    return 2
+                case .`complete`(reached: _, failed: _):
+                    return 3
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -65,7 +89,7 @@ struct ClaimInspection {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "1e25116921cad64ac572c968a37cd77a34f253be9b069dc5d1891d16d03eac57"
+            "6eeb89951338b9477e4510950ee336d66d22f2451a3bd48ecacd08aee14fec3d"
         }
     }
 

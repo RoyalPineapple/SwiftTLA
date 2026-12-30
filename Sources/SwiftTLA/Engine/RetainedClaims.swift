@@ -40,6 +40,30 @@ struct RetainedClaims {
             mutating func `finished`() {
                 _said.append(Output.`finished`)
             }
+            static var _case_transition: SwiftTLA._OutputCase<Output> {
+        .init("transition", index: 0)
+            }
+            static var _case_condition: SwiftTLA._OutputCase<Output> {
+                .init("condition", index: 1)
+            }
+            static var _case_behavior: SwiftTLA._OutputCase<Output> {
+                .init("behavior", index: 2)
+            }
+            static var _case_finished: SwiftTLA._OutputCase<Output> {
+                .init("finished", index: 3)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`transition`(source: _, slot: _):
+                    return 0
+                case .`condition`(number: _):
+                    return 1
+                case .`behavior`:
+                    return 2
+                case .`finished`:
+                    return 3
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -68,7 +92,7 @@ struct RetainedClaims {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "eb4aa15acca1afa81613ca8c4c0f30d38416300090bcf883de3d992a0bed539f"
+            "c287b0ac69b1bac328bcd240321760303763f855400f1056a28cdfebf26646cc"
         }
     }
 

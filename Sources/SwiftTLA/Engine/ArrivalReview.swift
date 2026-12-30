@@ -75,6 +75,65 @@ struct ArrivalReview {
             mutating func `goal`() {
                 _said.append(Output.`goal`)
             }
+            static var _case_checkConstraint: SwiftTLA._OutputCase<Output> {
+        .init("checkConstraint", index: 0)
+            }
+            static var _case_lookUpIdentity: SwiftTLA._OutputCase<Output> {
+                .init("lookUpIdentity", index: 1)
+            }
+            static var _case_probeTemporal: SwiftTLA._OutputCase<Output> {
+                .init("probeTemporal", index: 2)
+            }
+            static var _case_reachability: SwiftTLA._OutputCase<Output> {
+                .init("reachability", index: 3)
+            }
+            static var _case_invariants: SwiftTLA._OutputCase<Output> {
+                .init("invariants", index: 4)
+            }
+            static var _case_temporal: SwiftTLA._OutputCase<Output> {
+                .init("temporal", index: 5)
+            }
+            static var _case_skip: SwiftTLA._OutputCase<Output> {
+                .init("skip", index: 6)
+            }
+            static var _case_retain: SwiftTLA._OutputCase<Output> {
+                .init("retain", index: 7)
+            }
+            static var _case_admit: SwiftTLA._OutputCase<Output> {
+                .init("admit", index: 8)
+            }
+            static var _case_violation: SwiftTLA._OutputCase<Output> {
+                .init("violation", index: 9)
+            }
+            static var _case_goal: SwiftTLA._OutputCase<Output> {
+                .init("goal", index: 10)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`checkConstraint`:
+                    return 0
+                case .`lookUpIdentity`:
+                    return 1
+                case .`probeTemporal`:
+                    return 2
+                case .`reachability`:
+                    return 3
+                case .`invariants`:
+                    return 4
+                case .`temporal`:
+                    return 5
+                case .`skip`:
+                    return 6
+                case .`retain`(state: _):
+                    return 7
+                case .`admit`:
+                    return 8
+                case .`violation`:
+                    return 9
+                case .`goal`:
+                    return 10
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -124,7 +183,7 @@ struct ArrivalReview {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "9b0ff2b01483c9f254ade74b9888a3919caf53780e37eaba9ee776a886003fbd"
+            "7cd544a1e33886584892e8892d4b28a5931ae38d581fc76f36a486d38663861e"
         }
     }
 

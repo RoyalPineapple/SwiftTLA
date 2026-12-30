@@ -27,6 +27,15 @@ struct LassoSearch {
             mutating func `answer`(`trace` _arg0: Trace) {
         _said.append(Output.`answer`(trace: _arg0))
             }
+            static var _case_answer: SwiftTLA._OutputCase<Output> {
+        .init("answer", index: 0)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`answer`(trace: _):
+                    return 0
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -46,7 +55,7 @@ struct LassoSearch {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "9c51ae720dacadceea5791b823b4e55203138a2c8917d329d8a2a6eb393b6cd1"
+            "69399883f4fab1f75b05b29defc7c70e8f4a3c7f01c970da90588f285ac29769"
         }
     }
 
@@ -700,9 +709,9 @@ struct LassoSearch {
                 } else {
                     // Each selected root in the nearest fair layer admits a fair walk.
                     if !(nearest.isEmpty) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/LassoSearch.swift", line: 225, column: 23,
-            assertions: _swiftTLAAssertions)
+                        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                            file: "SwiftTLA/LassoSearch.swift", line: 225, column: 23,
+                            assertions: _swiftTLAAssertions)
                     }
                     phase = .root
                 }

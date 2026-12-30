@@ -117,6 +117,95 @@ struct Explore {
             mutating func `noInitialStates`() {
                 _said.append(Output.`noInitialStates`)
             }
+            static var _case_initialStates: SwiftTLA._OutputCase<Output> {
+        .init("initialStates", index: 0)
+            }
+            static var _case_expand: SwiftTLA._OutputCase<Output> {
+                .init("expand", index: 1)
+            }
+            static var _case_probeStop: SwiftTLA._OutputCase<Output> {
+                .init("probeStop", index: 2)
+            }
+            static var _case_finished: SwiftTLA._OutputCase<Output> {
+                .init("finished", index: 3)
+            }
+            static var _case_checkConstraint: SwiftTLA._OutputCase<Output> {
+                .init("checkConstraint", index: 4)
+            }
+            static var _case_lookUpIdentity: SwiftTLA._OutputCase<Output> {
+                .init("lookUpIdentity", index: 5)
+            }
+            static var _case_probeTemporal: SwiftTLA._OutputCase<Output> {
+                .init("probeTemporal", index: 6)
+            }
+            static var _case_reachability: SwiftTLA._OutputCase<Output> {
+                .init("reachability", index: 7)
+            }
+            static var _case_invariants: SwiftTLA._OutputCase<Output> {
+                .init("invariants", index: 8)
+            }
+            static var _case_temporal: SwiftTLA._OutputCase<Output> {
+                .init("temporal", index: 9)
+            }
+            static var _case_admitted: SwiftTLA._OutputCase<Output> {
+                .init("admitted", index: 10)
+            }
+            static var _case_retained: SwiftTLA._OutputCase<Output> {
+                .init("retained", index: 11)
+            }
+            static var _case_skipped: SwiftTLA._OutputCase<Output> {
+                .init("skipped", index: 12)
+            }
+            static var _case_found: SwiftTLA._OutputCase<Output> {
+                .init("found", index: 13)
+            }
+            static var _case_explored: SwiftTLA._OutputCase<Output> {
+                .init("explored", index: 14)
+            }
+            static var _case_stateLimit: SwiftTLA._OutputCase<Output> {
+                .init("stateLimit", index: 15)
+            }
+            static var _case_noInitialStates: SwiftTLA._OutputCase<Output> {
+                .init("noInitialStates", index: 16)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`initialStates`:
+                    return 0
+                case .`expand`(state: _):
+                    return 1
+                case .`probeStop`(state: _):
+                    return 2
+                case .`finished`(outcome: _):
+                    return 3
+                case .`checkConstraint`:
+                    return 4
+                case .`lookUpIdentity`:
+                    return 5
+                case .`probeTemporal`:
+                    return 6
+                case .`reachability`:
+                    return 7
+                case .`invariants`:
+                    return 8
+                case .`temporal`:
+                    return 9
+                case .`admitted`(state: _):
+                    return 10
+                case .`retained`(state: _):
+                    return 11
+                case .`skipped`:
+                    return 12
+                case .`found`(number: _):
+                    return 13
+                case .`explored`:
+                    return 14
+                case .`stateLimit`:
+                    return 15
+                case .`noInitialStates`:
+                    return 16
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -184,7 +273,7 @@ struct Explore {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "61d6ad133f0e3a74f60a334dbd844aadfc51e95fe75d8594059d74f57bd09568"
+            "104a8b8a8fe2edcb533345da785a0da3e9c06c126a0e813f653fed401859090f"
         }
     }
 

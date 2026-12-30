@@ -53,15 +53,17 @@ public struct Mailbox<Element: Sendable> {
 
     public mutating func append(_ element: Element, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
             if !(hasRoom(for: 1)) {
-        SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-            file: "SwiftTLA/Mailbox.swift", line: 34, column: 15,
-            assertions: _swiftTLAAssertions)
+                SwiftTLA._authoredAssertionFailed("", owner: Self.self,
+                    file: "SwiftTLA/Mailbox.swift", line: 34, column: 15,
+                    assertions: _swiftTLAAssertions)
             }
             pending.append(element)
         }
 
     public mutating func removeFirst(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
-            pending = Array(pending.dropFirst())
+            if !pending.isEmpty {
+                pending.removeFirst()
+            }
         }
 
     init(capacity: Int, pending: [Element]) {
@@ -163,7 +165,7 @@ public struct Mailbox<Element: Sendable> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Mailbox", "3ae5bd59612543ae")
+        ("Mailbox", "792800841c7e78ad")
     }
 }
 

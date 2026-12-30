@@ -31,6 +31,15 @@ struct FairLoopSearch {
             mutating func `found`(`groups` _arg0: [Set<Int>], `rejected` _arg1: [Set<Int>]) {
         _said.append(Output.`found`(groups: _arg0, rejected: _arg1))
             }
+            static var _case_found: SwiftTLA._OutputCase<Output> {
+        .init("found", index: 0)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`found`(groups: _, rejected: _):
+                    return 0
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -50,7 +59,7 @@ struct FairLoopSearch {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "dd7381226fe437985433c772a8e1de1d704d468c2df1aa352e7c70c75595a504"
+            "7854d99cb11ecd1d57f876dca2ceb7834ff330622f91c7c4b18440c012b67a3c"
         }
     }
 

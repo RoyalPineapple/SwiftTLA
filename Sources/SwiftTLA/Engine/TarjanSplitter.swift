@@ -27,6 +27,15 @@ struct TarjanSplitter {
             mutating func `split`(`into` _arg0: [Set<Int>]) {
         _said.append(Output.`split`(into: _arg0))
             }
+            static var _case_split: SwiftTLA._OutputCase<Output> {
+        .init("split", index: 0)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`split`(into: _):
+                    return 0
+                }
+            }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
             }
@@ -46,7 +55,7 @@ struct TarjanSplitter {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "c70024d8ec2102fd4f37d363cfa108a90e707f2c3ede2b171f1d73901e730ea0"
+            "6a2768d2f9634f61dc0555e96148e0e99d487d20d0e4351ddfc6510b596125b4"
         }
     }
     private(set) var graph: StateGraph {

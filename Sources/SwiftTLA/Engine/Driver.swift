@@ -31,11 +31,11 @@ public struct Driver<M: Model> {
     /// drops cases. The batch includes the addressed reply, if any.
     enum PublicationPlan: Hashable, Sendable {
         case all
-        case retained(dropping: Set<String>, count: Int)
+        case retained(dropping: Set<Int>, count: Int)
         case discard
 
         @_disfavoredOverload
-        static func `retained`(`dropping` _payload0: some SwiftTLA.TypedExpression<Set<String>>, `count` _payload1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
+        static func `retained`(`dropping` _payload0: some SwiftTLA.TypedExpression<Set<Int>>, `count` _payload1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
             SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("retained"))), .init(name: "dropping", value: _payload0.stateExpr), .init(name: "count", value: _payload1.stateExpr)])))
         }
     }
@@ -116,8 +116,8 @@ public struct Driver<M: Model> {
 
     /// A closed service admits no new work but continues servicing its
     /// accepted FIFO. The slot is free only after the final publication.
-    public mutating func close() {
-        return self.close(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    public mutating func close() throws(Refusal) {
+        return try self.close(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     public var reusable: Bool {
@@ -148,7 +148,8 @@ public struct Driver<M: Model> {
         inbox.pending.count <= inbox.capacity && outbox.pending.count <= outbox.capacity
     }
 
-    public mutating func close(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+    public mutating func close(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(Refusal) {
+            try SwiftTLA._when(!closed, "receiver closed")
             closed = true
         }
 
@@ -192,7 +193,7 @@ public struct Driver<M: Model> {
             case .all:
                 self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].append(.event(event), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
             case .retained(let dropped, _):
-                if !dropped.contains(M._swiftTLAOutputName(event)) {
+                if !dropped.contains(M._swiftTLAOutputCase(event)) {
                     self[_swiftTLAChild_outbox: _swiftTLAChoices, assertions: _swiftTLAAssertions].append(.event(event), _swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions)
                 }
             case .discard:
@@ -333,7 +334,7 @@ public struct Driver<M: Model> {
         if self._receiver._swiftTLAOutputs._said.count == 1 {
             let _output = self._receiver._swiftTLAOutputs._said.removeLast()
             _assertions?.consumed(_output, of: self._receiver._swiftTLAOutputs, from: "receiver",
-        handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
+        handler: "publish", location: .init(file: "Driver.swift", line: 82, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -346,7 +347,7 @@ public struct Driver<M: Model> {
         self._receiver._swiftTLAOutputs._said = []
         for _output in _said {
             _assertions?.consumed(_output, of: self._receiver._swiftTLAOutputs, from: "receiver",
-        handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
+        handler: "publish", location: .init(file: "Driver.swift", line: 82, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             } catch {
@@ -469,7 +470,7 @@ public struct Driver<M: Model> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Driver", "7731a90e5ff64b47")
+        ("Driver", "277e69c02625a5b9")
     }
 }
 
