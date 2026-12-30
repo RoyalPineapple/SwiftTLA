@@ -19,9 +19,11 @@ import SwiftTLAMacros
 /// The host supplies the interval and the cancellation result because the model has no access to the task scheduler or clock.
 ///
 /// The model configuration supplies a positive `stepLimit`. `phase` is `.idle`, `.running` or `.stopped`.
-/// `committed` counts steps that completed in the current run. `failed` records a failure, and `everStopped` records the permanent stop of the actor.
+/// `inputCommitted` records the optional input and `committed` counts only internal turns against the limit.
+/// `failed` records a failure, and `everStopped` records the permanent stop of the actor.
 ///
-/// `begin` starts a run for an idle admitted actor and clears its per-run counters. `commit` advances the counter within the limit.
+/// `begin` starts a run for an idle admitted actor. `commitInput` records an accepted input before its outputs leave.
+/// `commit` advances the internal turn count within the limit. A startup run has no input.
 /// `finish` returns a completed run to idle. `fail` also returns to idle when no step committed.
 /// After a committed failure, `fail` sets the terminal stopped phase.
 ///
@@ -64,6 +66,7 @@ package struct LiveExecution {
     let stepLimit: Int
     @Owned private(set) var scheduler = Scheduler()
     private(set) var phase: Phase = .idle
+    private(set) var inputCommitted: Bool = false
     private(set) var committed: Int = 0
     private(set) var failed: Bool = false
     private(set) var everStopped: Bool = false
@@ -80,8 +83,6 @@ package struct LiveExecution {
         !connected ? SessionAdmission.closed : (running ? SessionAdmission.reentrant : SessionAdmission.admit)
     }
 
-    static func stopsAfterFailure(committed: Int) -> Bool { committed > 0 }
-
     static func cancellationDue(steps: Int, interval: Int) -> Bool { steps % interval == 0 }
 
     static func stepAdmission(steps: Int, limit: Int, cancelled: Bool) -> StepAdmission {
@@ -91,8 +92,14 @@ package struct LiveExecution {
     @Action mutating func begin(@In([false, true]) inDomain: Bool) throws {
         try #when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit)
         phase = .running
+        inputCommitted = false
         committed = 0
         failed = false
+    }
+
+    @Action mutating func commitInput() throws {
+        try #when(phase == .running && !inputCommitted && committed == 0)
+        inputCommitted = true
     }
 
     /// Fixed rosters are prepared once. A changed roster supplies the old
@@ -118,8 +125,8 @@ package struct LiveExecution {
         try #when(phase == .running)
         failed = true
         // The history records an irreversible failure independently of the phase transition.
-        everStopped = everStopped || committed > 0
-        phase = Self.stopsAfterFailure(committed: committed) ? Phase.stopped : Phase.idle
+        everStopped = everStopped || inputCommitted || committed > 0
+        phase = (inputCommitted || committed > 0) ? Phase.stopped : Phase.idle
     }
 
     @Invariant var inputIsOfferedOnce: Bool {
@@ -135,10 +142,10 @@ package struct LiveExecution {
         return Set(order).count == order.count && order.allSatisfy { position in position > 0 && position <= order.count }
     }
     @Invariant var commitWithinBudget: Bool { committed >= 0 && committed <= stepLimit }
-    @Invariant var failureBeforeCommitIsRecoverable: Bool { !failed || committed > 0 || phase == .idle }
-    @Invariant var committedFailureStops: Bool { !failed || committed == 0 || phase == .stopped }
+    @Invariant var failureBeforeCommitIsRecoverable: Bool { !failed || inputCommitted || committed > 0 || phase == .idle }
+    @Invariant var committedFailureStops: Bool { !failed || (!inputCommitted && committed == 0) || phase == .stopped }
     @Invariant var stoppingIsPermanent: Bool {
-        everStopped == (phase == .stopped) && (!everStopped || (failed && committed > 0))
+        everStopped == (phase == .stopped) && (!everStopped || (failed && (inputCommitted || committed > 0)))
     }
     @Invariant var rejectsStoppedOrOutOfDomainInputs: Bool {
         [false, true].allSatisfy { stopped in
