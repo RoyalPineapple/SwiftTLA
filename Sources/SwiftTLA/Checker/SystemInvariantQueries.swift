@@ -402,12 +402,13 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
 
     /// The checked shape binds the getter without asking it for an initial truth value.
     public static func temporal(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
-                                shape: TemporalCondition<_TemporalScope>,
+                                readsEnabledness: Bool = false, shape: TemporalCondition<_TemporalScope>,
                                 move: (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)? = nil,
                                 _ formula: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty) -> Self {
         typealias State = SystemSnapshot<Spec>
         return Self(property: property, name: name, kind: .temporal { _ in
-            let condition = _TemporalPredicate<State>.bind(shape, observesIdle: observesSystem == .idle) { state, nextState, query in
+            let needsReadiness = readsEnabledness || observesSystem == .idle
+            let condition = _TemporalPredicate<State>.bind(shape, needsReadiness: needsReadiness) { state, nextState, query in
                 let model = try State.model(at: state, reading: query, observing: observesSystem)
                 guard let move, nextState != state else { return try formula(model, query) }
                 let next = try State.model(at: nextState, reading: query, observing: observesSystem)
@@ -420,14 +421,15 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     /// The fixed key domain is independent of the current values of the claim.
     public static func temporal<Key: Hashable & Sendable>(
         _ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
-        ids: @escaping @Sendable (Spec.Model) throws -> [Key],
+        readsEnabledness: Bool = false, ids: @escaping @Sendable (Spec.Model) throws -> [Key],
         eachId word: @escaping @Sendable (_TemporalPredicate<SystemSnapshot<Spec>>) -> TemporalCondition<_TemporalPredicate<SystemSnapshot<Spec>>>,
         _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TotalMap<Key, Bool>
     ) -> Self {
         typealias State = SystemSnapshot<Spec>
         return Self(property: property, name: name, kind: .temporal { start in
             let keys = try ids(start._systemModelForStep())
-            return _TemporalPredicate<State>.keyed(ids: keys, observesIdle: observesSystem == .idle, word: word) { state, query in
+            return _TemporalPredicate<State>.keyed(ids: keys, needsReadiness: readsEnabledness || observesSystem == .idle,
+                word: word) { state, query in
                 let model = try State.model(at: state, reading: query, observing: observesSystem)
                 return try holds(model, query)
             }

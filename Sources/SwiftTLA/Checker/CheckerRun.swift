@@ -1028,7 +1028,7 @@ extension CheckerRun {
         }
         let claims: [Machine.Property] = retaining ? declarationOrder : []
         let retainEnabledness = retaining && PendingSource<Machine>.readsBindings && bindings.values.contains { !$0.entirelyFinite }
-        let observeIdle = retainEnabledness && bindings.values.contains { $0.remaining?.predicates.contains(where: \.observesIdle) == true }
+        let retainReadiness = retainEnabledness && bindings.values.contains { $0.remaining?.predicates.contains(where: \.needsReadiness) == true }
         evidence?.claims = claims
         evidence?.conditions = bindings
         let ordered = declarationOrder.filter { bindings[$0]?.predicates.isEmpty == false }
@@ -1460,7 +1460,7 @@ extension CheckerRun {
                 let processingStartedAt = processingTime.start()
                 defer { processingTime.finish(processingStartedAt) }
                 guard sameConfiguration(successor) else { throw ExplorationError.configurationMismatch }
-                let arrival = PendingSource(successor, observingIdle: observeIdle, multipleMatches: multipleMatches)
+                let arrival = PendingSource(successor, observingIdle: retainReadiness, multipleMatches: multipleMatches)
                 let query = arrival.query(from: pending)
                 var permitted = true
                 if Machine.hasActionConstraint {
@@ -1496,7 +1496,7 @@ extension CheckerRun {
             }
             guard next == nil else { return }
             capture?.end(pending)
-            if observeIdle {
+            if retainReadiness {
                 guard let idle = pending.completedIdle else { throw ExplorationError.configurationMismatch }
                 evidence?.readiness.append(idle)
             }
@@ -1527,7 +1527,7 @@ extension CheckerRun {
                     breadcrumbs?.site("checking the initial states")
                     guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
                     try _FixedConfiguration.checkStart(machine, first: visit == 1)
-                    let pending = PendingSource(machine, observingIdle: observeIdle, multipleMatches: multipleMatches)
+                    let pending = PendingSource(machine, observingIdle: retainReadiness, multipleMatches: multipleMatches)
                     _ = try review(pending, reading: pending.query, level: 1)
                     defer { next = nil }
                     return next

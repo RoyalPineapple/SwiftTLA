@@ -18,7 +18,9 @@ public typealias _TemporalBinding<Snapshot: Sendable> = (
 @_documentation(visibility: internal)
 public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
     let scope: _TemporalScope
-    let observesIdle: Bool
+    // A holder can suppress a member turn for lack of room. Its absence
+    // in the parent row alone does not establish local enabledness.
+    let needsReadiness: Bool
     let column: Int
     fileprivate let binding: TemporalDeclaration?
     let read: @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> [Bool]
@@ -27,24 +29,24 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         self.init(scope: .predicate, column: 0, binding: nil) { [try predicate($0, $1, $2)] }
     }
 
-    private init(scope: _TemporalScope, column: Int, binding: TemporalDeclaration?, observesIdle: Bool = false,
+    private init(scope: _TemporalScope, column: Int, binding: TemporalDeclaration?, needsReadiness: Bool = false,
                  read: @escaping @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> [Bool]) {
         self.scope = scope
-        self.observesIdle = observesIdle
+        self.needsReadiness = needsReadiness
         self.column = column
         self.binding = binding
         self.read = read
     }
 
     public static func bind(
-        _ shape: TemporalCondition<_TemporalScope>, observesIdle: Bool = false,
+        _ shape: TemporalCondition<_TemporalScope>, needsReadiness: Bool = false,
         _ getter: @escaping @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> TemporalProperty
     ) -> TemporalCondition<Self> {
         let declaration = shape.predicates.count > 1 ? TemporalDeclaration() : nil
         var index = 0
         return shape.map { scope in
             defer { index += 1 }
-            return Self(scope: scope, column: index, binding: declaration, observesIdle: observesIdle) { start, end, query in
+            return Self(scope: scope, column: index, binding: declaration, needsReadiness: needsReadiness) { start, end, query in
                 try getter(start, end, query).predicates
             }
         }
@@ -53,7 +55,7 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
     /// One TotalMap getter supplies every column for this observation.
     /// Domain binding uses the checked keys and never evaluates its values.
     public static func keyed<IDs: Sequence>(
-        ids: IDs, observesIdle: Bool = false,
+        ids: IDs, needsReadiness: Bool = false,
         word: (Self) -> TemporalCondition<Self>,
         _ getter: @escaping @Sendable (Snapshot, _AuthoredCursor.Query) throws -> TotalMap<IDs.Element, Bool>
     ) -> _TemporalBinding<Snapshot> where IDs.Element: Hashable & Sendable {
@@ -65,7 +67,7 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
             return keys.map { values[$0] }
         }
         let members = keys.indices.map { index in
-            word(Self(scope: .state, column: index, binding: declaration, observesIdle: observesIdle, read: read))
+            word(Self(scope: .state, column: index, binding: declaration, needsReadiness: needsReadiness, read: read))
         }
         return (.all(members), keys.map { _reportValue($0) })
     }
@@ -100,7 +102,7 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
     func project<Root: Sendable>(
         _ values: @escaping @Sendable (Root, Root, _AuthoredCursor.Query) throws -> (Snapshot, Snapshot, _AuthoredCursor.Query)
     ) -> _TemporalPredicate<Root> {
-        _TemporalPredicate<Root>(scope: scope, column: column, binding: binding, observesIdle: observesIdle) { start, end, query in
+        _TemporalPredicate<Root>(scope: scope, column: column, binding: binding, needsReadiness: needsReadiness) { start, end, query in
             let (before, after, reading) = try values(start, end, query)
             return try read(before, after, reading)
         }

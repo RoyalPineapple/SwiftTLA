@@ -202,6 +202,17 @@ struct LiveReadinessTests {
         try checkPolls(source, attempts: [.poll, .poll], successes: [(.poll, 1, 0), (.poll, 1, 1), (.poll, 2, 0)])
     }
 
+    @Test func aTemporalTurnQueryUsesItsOwnMemberEvidence() throws {
+        var machine = try ReadinessQuestions.Interleaving.makeMachine()
+        let formula = try machine._temporalBindings(checking: [.canPoll])
+        let predicate = try #require(formula[.canPoll]?.condition.predicates.first)
+        #expect(predicate.needsReadiness)
+        #expect(try !predicate(machine, machine, reading: .observation))
+        try machine.step(.arm(failAt: 1))
+        // The second arm asserts. A successful enabledness read stops before it.
+        #expect(try predicate(machine, machine, reading: .observation))
+    }
+
     @Test func readingTemporalFieldsDoesNotRunAnUnrelatedTurn() throws {
         var machine = try ReadinessClaims.Interleaving.makeMachine()
         let start = machine.snapshot

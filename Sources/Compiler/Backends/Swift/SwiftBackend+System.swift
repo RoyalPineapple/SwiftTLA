@@ -1017,6 +1017,7 @@ extension SwiftBackend {
         let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: .\(claim.observesSystem.rawValue)"
+                + (system.reads.contains(claim.name) ? ", readsEnabledness: true" : "")
             switch claim.kind {
             case .assumption:
                 assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")

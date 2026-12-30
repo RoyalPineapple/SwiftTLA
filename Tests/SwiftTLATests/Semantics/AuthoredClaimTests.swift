@@ -96,12 +96,12 @@ struct AuthoredClaimTests {
 
     @Test("A projected member keeps the idle demand of its temporal declaration", arguments: [false, true])
     func memberIdleObservation(_ observesIdle: Bool) throws {
-        let condition = _TemporalPredicate<Int>.bind(.eventually(.state), observesIdle: observesIdle) { value, _, _ in
+        let condition = _TemporalPredicate<Int>.bind(.eventually(.state), needsReadiness: observesIdle) { value, _, _ in
             .eventually(value == 1)
         }
         let leaf = try #require(condition.predicates.first)
         let projected: _TemporalPredicate<[Int]> = leaf.project { ($0[1], $1[1]) }
-        #expect(projected.observesIdle == observesIdle)
+        #expect(projected.needsReadiness == observesIdle)
         #expect(try projected([0, 1], [0, 1], reading: .observation))
         #expect(try !projected([1, 0], [1, 0], reading: .observation))
     }

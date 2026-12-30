@@ -563,7 +563,7 @@ struct OwnedReadinessReuseTests {
         let quiet = CountedTree(tree: ReadinessTree(), excluded: false)
         let inactive = try Machine._ownedProjection(quiet, binding: .root)
         let parts = [SystemMemberState(single), SystemMemberState(copies: [
-            .init(number: 1, machine: inactive), .init(number: 3, machine: armed),
+            .init(number: 1, machine: inactive), .init(number: 3, machine: armed)
         ]), SystemMemberState(StartingBell())]
         let machine = Owner(members: parts, configuration: single.settings,
                             owner: NetworkOwner(SerialSites(parts)))
@@ -1081,14 +1081,18 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2] && quiet.attempts == [1, 2])
     }
 
-    @Test("A delayed member predicate finishes only its room-hidden poll and reuses it for enabledness")
-    func delayedBlockedTurn() throws {
+    @Test("A delayed member predicate finishes only its room-hidden poll and reuses it for enabledness",
+          arguments: [false, true])
+    func delayedBlockedTurn(enabledOnly: Bool) throws {
         typealias Owner = SystemSnapshot<LinkedPolling>
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
         let owner = Owner(members: parts, configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
-        let source = PendingSource(owner, observingIdle: true)
+        let property: Claim = enabledOnly ? .enabledOnly : .nestedReadiness
+        let claims = try owner._temporalBindings(checking: [property])
+        let leaf = try #require(claims[property]?.condition.predicates.first)
+        let source = PendingSource(owner, observingIdle: leaf.needsReadiness)
         let fronts = try #require(owner.linkedSource(reading: source.query))
         var offers = 0, rejected: [Int] = [], actions: [Int] = []
         try owner.visitBindings(owner.row, selected: nil, room: {
@@ -1107,12 +1111,10 @@ struct OwnedReadinessReuseTests {
         let readiness = try #require(source.completedIdle)
         let row = CompletedRow<Owner>(source: .init(snapshot: owner, actions: actions[...], omitted: [], readiness: readiness),
                                       destination: nil)
-        let claims = try owner._temporalBindings(checking: [.nestedReadiness])
-        let leaf = try #require(claims[.nestedReadiness]?.condition.predicates.first)
         let answer = try leaf(owner, owner, reading: .init(binding: .owned(row)))
         #expect(answer)
         #expect(root.answers == [true, true, false])
-        #expect(root.attempts == [2, 1, 1])
+        #expect(root.attempts == (enabledOnly ? [2, 1] : [2, 1, 1]))
         #expect(root.firstWitness == binding(0))
     }
 
@@ -1258,7 +1260,7 @@ private enum Polling: SystemSpecification {
     typealias Action = Int
     typealias Output = Never
     typealias SystemEffects = NoWiredEffects
-    enum Property: CaseIterable { case field, guarded, twice, disabled, observed, nestedReadiness, networkReadiness }
+    enum Property: CaseIterable { case field, guarded, twice, disabled, observed, nestedReadiness, networkReadiness, enabledOnly }
     static var claims: [SystemClaim<Self>] {
         [
             .invariant(.field, name: "field", observesSystem: .fields) { root, _ in root.tree.left.witness.armed },
@@ -1271,6 +1273,10 @@ private enum Polling: SystemSpecification {
             .invariant(.disabled, name: "disabled", observesSystem: .fields) { tree, query in
                 try !tree.enabled(2, reading: query) && !tree.enabled(2, reading: query)
             },
+            .temporal(.enabledOnly, name: "enabledOnly", observesSystem: .fields, readsEnabledness: true,
+                      shape: .eventually(.state)) { root, query in
+                .eventually(try root.enabled(1, reading: query) && root.enabled(1, reading: query) && !root.enabled(2, reading: query))
+            },
             .temporal(.nestedReadiness, name: "nestedReadiness", shape: .eventually(.state)) { root, query in
                 let busy = root.answer(!root.tree.isIdle && !root.tree.left.isIdle && root.tree.right.isIdle)
                 let ready = try busy && root.enabled(1, reading: query) && !root.enabled(2, reading: query)
@@ -1282,7 +1288,7 @@ private enum Polling: SystemSpecification {
                 root.answer(!root.tree.isIdle)
                     && root.answer(!root.tree.left.isIdle)
                     && !root.answer(!root.tree.right.isIdle)
-            },
+            }
         ]
     }
     @TaskLocal static var projections: Locked<Int>?
