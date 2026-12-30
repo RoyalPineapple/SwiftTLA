@@ -487,7 +487,18 @@ extension ParserSession {
                 if let written = parameter.domain,
                    let property = Gate.modelPropertyName(in: written, model: model.typeName),
                    model.memberGetters.contains(property.sourceIdentifierName),
-                   let input = action.input, input.fairness != .weakEach, input.fairness != .strongEach {
+                   let input = action.input {
+                    // A standalone expansion may not see the member's declaration. Never
+                    // let a layout-only domain stand in for the values of a fairness group.
+                    let grouped = model.properties.contains { property in
+                        guard !property.parameters.isEmpty, let rule = property.check.fairness,
+                              case .group = rule.target else { return false }
+                        return rule.actions.contains(input.name.unescapedSwift)
+                    }
+                    if grouped || input.fairness == .weakEach || input.fairness == .strongEach {
+                        throw SourceParseDiagnostic(message: Gate.fixedFairnessDomain(Name.unescaped(parameter.name)),
+                                                    source: parameter.syntax)
+                    }
                     // A holder binds an authored turn. Its @In function on the complete
                     // owner supplies both enumeration and membership. There are no
                     // independent values to enumerate from the owner's scalar layout.

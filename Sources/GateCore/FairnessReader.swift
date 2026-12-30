@@ -1,6 +1,12 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
 
+extension Gate {
+    package static func fixedFairnessDomain(_ parameter: String) -> String {
+        "Fairness for each participant requires a fixed domain for `\(parameter)`. Use constants or settings in `@In`."
+    }
+}
+
 extension ExprReader {
     func fairnessRule(
         _ body: CodeBlockItemListSyntax, check: Gate.CheckingDeclaration, parameter: Model.Parameter?,
