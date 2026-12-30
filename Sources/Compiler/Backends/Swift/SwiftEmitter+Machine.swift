@@ -534,17 +534,18 @@ extension SwiftEmitter {
         if !api.actions.isEmpty {
             // A standalone step has no gateway. Demand it only at the actual call,
             // after its process guard and evaluation of the request arguments.
-            let step = hasServiceReplies
-                ? "self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, "
-                    + "requesting: { throw SwiftTLA.ServiceWithoutGateway(call: $0) }))"
-                : "try _step(action)"
+            let standalone = hasServiceReplies ? ", requesting: { throw SwiftTLA.ServiceWithoutGateway(call: $0) }" : ""
+            let checking = hasServiceReplies ? ", requesting: { _ in nil }" : ""
+            func step(_ request: String, resuming cursor: String) -> String {
+                "self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action\(request), resuming: \(cursor)))"
+            }
             if !model.surface.emitsValueStep || !usesActionAsStepInput {
                 declarations.append(DeclSyntax(stringLiteral: """
                 /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
                 /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
                 @_disfavoredOverload
                 public mutating func step(_ action: Action) throws {
-                    try SwiftTLA._pickingChoices { \(step) }
+                    \(step(standalone, resuming: "SwiftTLA._AuthoredCursor.random()"))
                 }
                 """))
             }
@@ -552,15 +553,13 @@ extension SwiftEmitter {
             /// Selects a checked action or process turn using `generator` for its random choices.
             public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
                 throws {
-                try SwiftTLA._pickingChoices(using: &generator) { \(step) }
+                \(step(standalone, resuming: "SwiftTLA._AuthoredCursor.random(using: &generator)"))
             }
             """))
-            let checking = hasServiceReplies ? ", requesting: { _ in nil }" : ""
             declarations.append(DeclSyntax(stringLiteral: """
-            /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-            /// is part of, and throws `ambiguousAction` in a check.
+            /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
             public mutating func _step(_ action: Action) throws {
-                self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action\(checking)))
+                \(step(checking, resuming: "nil"))
             }
             """))
             declarations += try runToCompletionDeclarations()
@@ -2287,7 +2286,7 @@ extension SwiftEmitter {
         """ : "")
         \(sentByHolder)
         \(replyTransport)
-        private func _visitOutcomes(for action: Action\(request), resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
+        private func _visitOutcomes(for action: Action\(request), resuming _cursor: SwiftTLA._AuthoredCursor?,
                                     _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 \(visitorCases.joined(separator: "\n"))
@@ -2351,10 +2350,11 @@ extension SwiftEmitter {
             }
             return result
         }
-        private func _sendOutcome(for action: Action\(request)) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        private func _sendOutcome(for action: Action\(request),
+                                  resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
             \(sendAdmission)
             return try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action\(forward), visit)
+                try _visitOutcomes(for: action\(forward), resuming: _cursor, visit)
             }
         }
         """)

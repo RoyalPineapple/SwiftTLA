@@ -300,10 +300,6 @@ extension SwiftEmitter {
     /// error leaves `_model` as it was. Any other step goes through `send`, with the state stored around it.
     /// Every way out of the run stores `_model` back.
     private mutating func authoredRunDeclarations(_ plan: RunToCompletionPlan) throws -> [DeclSyntax] {
-        // A step that picks takes its values from the run's picker: the caller's, or a random one (`_pickingChoices`).
-        func picking(_ statement: String, _ step: InPlaceTurn) -> String {
-            step.picks ? "try SwiftTLA._pickingChoices { \(statement) }" : statement
-        }
         guard model.surface.authoredStruct != nil else { return [] }
         let load = "_model = self"
         let hidden = stateMemberNames[plan.counter] == nil
@@ -334,7 +330,7 @@ extension SwiftEmitter {
             }
             guard let place = step.turn else {
                 let call = "try SwiftTLA._authoredStep(_model.`\(step.method)`())"
-                let take = picking(step.picks ? "try SwiftTLA._pickInPlace({ \(call) })" : call, step)
+                let take = step.picks ? "try SwiftTLA._pickInPlace { \(call) }" : call
                 cases.append("""
                 \(pattern)
                     \(admit)
@@ -354,7 +350,7 @@ extension SwiftEmitter {
             \(pattern)
                 \(admit)
                 \(turn.entry)
-                try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \(picking(call, step)) }
+                try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \(call) }
                 \(turn.destination)
                 _at = _to
                 _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
