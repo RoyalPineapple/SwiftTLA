@@ -2115,7 +2115,12 @@ extension SwiftEmitter {
                 if apiBinding.isPublic {
                     pattern.append("\(apiBinding.argumentPrefix)let \(name)")
                     actionArguments.append("\(apiBinding.argumentPrefix)\(name)")
-                    recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedArgument(\(formalArguments.count))")
+                    if model.directOwner, case .parameter(let parameter) = type,
+                       CompiledValueType.memberIDModel(parameter: parameter) != nil {
+                        recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedMemberID(\(formalArguments.count), pools: pools)")
+                    } else {
+                        recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedArgument(\(formalArguments.count))")
+                    }
                     formalArguments.append(try formalValue(name, type: type))
                     // The author's struct holds the state: the domain is the author's expression evaluated on it, in the
                     // order the machine offers values, and a sent argument is a member when the values contain it.
@@ -2251,7 +2256,8 @@ extension SwiftEmitter {
         """)
         if model.directOwner {
             domains += try fragments.declarations("""
-            fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+            fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
+                                                         pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
                 switch call.name {
                 \(uniqueCalls.joined(separator: "\n"))
                 default: return nil

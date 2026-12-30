@@ -27,6 +27,14 @@ extension SystemMachine {
     /// copies `cooks` held by the member `kitchen`. Every dictionary member at any depth needs one. Copies of one model
     /// share one pool of ids, so their bounds must be equal.
     public static func initialMachines(configuration: Spec.Configuration, copies bounds: [String: Int]) throws -> [Self] {
+        let pools = try memberPools(bounds)
+        var checking: _FixedConfiguration? = .init()
+        let rows = try _memberStarts(configuration: configuration, binding: .init(supplied: [], pools: pools), checking: &checking)
+        if let error = checking?.unavailable { throw error }
+        return rows
+    }
+
+    private static func memberPools(_ bounds: [String: Int]) throws -> MemberIDPools {
         var pools = MemberIDPools()
         let roles = _systemCopyRoles
         for (path, count) in bounds.sorted(by: { $0.key < $1.key }) {
@@ -43,10 +51,7 @@ extension SystemMachine {
         if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
             throw SystemMachineError.copiesUnbounded(unbounded.role)
         }
-        var checking: _FixedConfiguration? = .init()
-        let rows = try _memberStarts(configuration: configuration, binding: .init(supplied: [], pools: pools), checking: &checking)
-        if let error = checking?.unavailable { throw error }
-        return rows
+        return pools
     }
 
     @_documentation(visibility: internal)
@@ -153,21 +158,27 @@ extension SystemMachine {
 
     // MARK: Recover a committed discovery prefix
 
-    // Copy pools and identities are not encoded in the formal parameters.
     // A bound generic owner's packed record has no inverse for its payload-only roles.
     public func _recordedConfiguration() throws -> TLAStateProjection? {
-        guard Self._systemCopyRoles.isEmpty, Spec._ownerRecord == nil else { return nil }
+        guard Spec._ownerRecord == nil,
+              Self._systemCopyRoles.allSatisfy({ snapshot.configuration.pools.sizes[$0.model] != nil }) else { return nil }
         return try configuration.formalParameters()
     }
 
     public static func _recordedInitial(_ saved: TLAStateProjection, configuration: Configuration) throws -> Self? {
-        try _recordedMember(saved, configuration: configuration, binding: .root)
+        try _recordedInitial(saved, configuration: configuration, copies: [:])
+    }
+
+    public static func _recordedInitial(_ saved: TLAStateProjection, configuration: Configuration,
+                                        copies bounds: [String: Int]) throws -> Self? {
+        let pools = try memberPools(bounds)
+        return try _recordedMember(saved, configuration: configuration, binding: .init(supplied: [], pools: pools))
     }
 
     public static func _recordedMember(
         _ saved: TLAStateProjection, configuration: Configuration, binding: SystemLinkReference.Start
     ) throws -> Self? {
-        guard Self._systemCopyRoles.isEmpty, Spec._ownerRecord == nil, requiredLinks == binding.supplied else { return nil }
+        guard Spec._ownerRecord == nil, requiredLinks == binding.supplied else { return nil }
         func fields(_ names: [String], of role: String) throws -> TLAStateProjection {
             try TLAStateProjection(validating: names.map { name in
                 let field = SystemFormalNames.variableName(role: role, field: name)
@@ -202,8 +213,9 @@ extension SystemMachine {
 
     /// No candidate enumeration: an unrelated input domain could be the operation that trapped.
     public func _recordedAction(_ call: FormalActionCall) throws -> Action? {
-        guard Self._systemCopyRoles.isEmpty, Spec._ownerRecord == nil else { return nil }
-        var result = try Spec._recordedOwnerAction(call)
+        guard Spec._ownerRecord == nil,
+              Self._systemCopyRoles.allSatisfy({ snapshot.configuration.pools.sizes[$0.model] != nil }) else { return nil }
+        var result = try Spec._recordedOwnerAction(call, pools: snapshot.configuration.pools)
         let parts = snapshot.members
         let members = Spec.members
         for (index, member) in members.enumerated() {
@@ -776,6 +788,10 @@ extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
     /// Every combination of the boxes' initial states, with every queue empty.
     public static func _recordedInitial(_ saved: TLAStateProjection) throws -> Self? {
         try _recordedInitial(saved, configuration: .init())
+    }
+
+    public static func _recordedInitial(_ saved: TLAStateProjection, copies bounds: [String: Int]) throws -> Self? {
+        try _recordedInitial(saved, configuration: .init(), copies: bounds)
     }
 
     public static func initialMachines() throws -> [Self] { try initialMachines(configuration: EmptyModelConfiguration()) }

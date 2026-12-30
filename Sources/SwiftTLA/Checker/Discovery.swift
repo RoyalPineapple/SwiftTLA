@@ -120,6 +120,8 @@ package struct DiscoveryReceipt: Codable, Sendable {
 
     private let bindings: [Binding]?
     private let parameters: [Binding]?
+    // Empty dictionaries carry no information about the check's finite ID pools.
+    package let copies: [String: Int]?
     private let digest: Data?
 
     package var start: TLAStateProjection? { get throws { try Self.projection(bindings) } }
@@ -136,7 +138,8 @@ package struct DiscoveryReceipt: Codable, Sendable {
     }
 
     private init(call: FormalActionCall?, choice: RecordedChoice?, occurrence: Int, bindings: [Binding]? = nil, parameters: [Binding]? = nil,
-                 digest: Data? = nil) {
+                 copies: [String: Int]? = nil, digest: Data? = nil) {
+        self.copies = copies
         self.digest = digest
         self.parameters = parameters
         self.bindings = bindings
@@ -153,7 +156,9 @@ package struct DiscoveryReceipt: Codable, Sendable {
                   let configuration = try? machine._recordedConfiguration() else { return nil }
             let parameters = configuration.entries.map { Binding(name: $0.token.description, value: $0.value) }
             let bindings = start.entries.map { Binding(name: $0.token.description, value: $0.value) }
-            return try? PropertyListEncoder().encode(Self(call: nil, choice: nil, occurrence: occurrence, bindings: bindings, parameters: parameters))
+            let bounds = machine.copyBounds
+            return try? PropertyListEncoder().encode(Self(call: nil, choice: nil, occurrence: occurrence, bindings: bindings,
+                                                          parameters: parameters, copies: bounds.isEmpty ? nil : bounds))
         }
         guard let call = try? machine.formalCall(for: action),
               let digest = try? DiscoveryDigest.of(machine.formalProjection(of: target), receipt) else { return nil }
@@ -178,7 +183,7 @@ package struct DiscoveryReceipt: Codable, Sendable {
                 guard decoded.call == nil, decoded.choice == nil, decoded.digest == nil,
                       try decoded.start != nil, try decoded.configuration != nil else { break }
             } else {
-                guard decoded.bindings == nil, decoded.parameters == nil, decoded.call != nil,
+                guard decoded.bindings == nil, decoded.parameters == nil, decoded.copies == nil, decoded.call != nil,
                       decoded.choice != nil, decoded.digest?.count == 32 else { break }
             }
             prefix.append(decoded)
@@ -188,6 +193,17 @@ package struct DiscoveryReceipt: Codable, Sendable {
 }
 
 extension FormalActionCall {
+    /// An owner may create an absent copy, but only with an ID from the recorded pool.
+    @_documentation(visibility: internal)
+    public func _recordedMemberID<Model>(_ index: Int, pools: MemberIDPools) throws -> MemberID<Model> {
+        let id: MemberID<Model> = try _recordedArgument(index)
+        guard id.tlaValue == arguments[index], id.number > 0,
+              let count = pools.sizes[ObjectIdentifier(Model.self)], id.number <= count else {
+            throw ExplorationError.configurationMismatch
+        }
+        return id
+    }
+
     /// Only the selected action is rebuilt. The typed visitor validates its domain.
     @_documentation(visibility: internal)
     public func _recordedArgument<Value>(_ index: Int) throws -> Value {

@@ -195,6 +195,68 @@ struct RecoveryPathTests {
         #expect(path.steps.last?.state["reader.second"] == "2")
     }
 
+    @Test("Recovery selects the sparse caller, its directed request and reply, and stops before the overflow")
+    func selectedCopyPrefix() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(RecoveryCopies.self, copies: [\.$clients: 2], maximumStates: 80)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("RecoveryCopies crashed in action overflow") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an overflow after the sparse client was served")
+            return
+        }
+        #expect(crash.during == "action overflow")
+        #expect(crash.signal == "SIGTRAP" || crash.signal == "SIGILL")
+        let path = try #require(report?.trace)
+        let turns = try path.steps.map { try #require($0.turn) }
+        let calls = try turns.dropFirst().map { try #require($0.call) }
+        let first = MemberID<TicketClient>(number: 1).tlaValue
+        let second = MemberID<TicketClient>(number: 2).tlaValue
+        #expect(calls.prefix(2).map(\.name) == ["reserve", "open"])
+        #expect(calls.prefix(2).map(\.arguments) == [[first], [second]])
+        try #require(calls.count > 2)
+        #expect(calls[2].arguments == [second])
+        let delivered = turns.flatMap(\.events.delivered)
+        #expect(delivered == turns.flatMap(\.events.queued))
+        let directed = delivered.compactMap(\.address)
+        #expect(directed.map(\.operation) == ["issue", "issue"])
+        #expect(directed.compactMap(\.copy) == [2, 2])
+        #expect(turns.last?.events.pending.isEmpty == true)
+        #expect(path.steps.last?.state["self.served"] == "true")
+        #expect(path.steps.last?.state["self.count"] == String(Int.max))
+    }
+
+    @Test("Copy recovery requires the pool, a legal creation ID and an actual current caller")
+    func copyEvidence() throws {
+        typealias Machine = TicketHall.Interleaving
+        let bounds = ["clients": 2]
+        let machine = try #require(try Machine.initialMachines(copies: bounds).first)
+        let saved = try machine.formalProjection(of: machine.snapshot)
+        #expect(throws: SystemMachineError.copiesUnbounded("clients")) {
+            try Machine._recordedInitial(saved, copies: [:])
+        }
+        let root = try #require(try Machine._recordedInitial(saved, copies: bounds))
+        #expect(root.snapshot == machine.snapshot)
+        #expect(root.copyBounds == bounds)
+        for number in [0, 3] {
+            let call = try machine.formalCall(for: .open(id: .init(number: number)))
+            #expect(throws: ExplorationError.configurationMismatch) { try root._recordedAction(call) }
+        }
+        var active = root
+        try active.step(.open(id: .init(number: 2)))
+        let turns = try (1...active.layout.count).flatMap { try active.insideStep($0) }
+        try #require(turns.count == 1)
+        let step = turns[0]
+        let call = try active.formalCall(for: step.action)
+        #expect(call.arguments.first == MemberID<TicketClient>(number: 2).tlaValue)
+        #expect(try active._recordedAction(call) == step.action)
+        #expect(try root._recordedAction(call) == nil)
+        let wrong = FormalActionCall(name: call.name, arguments: [MemberID<TicketClient>(number: 1).tlaValue])
+        #expect(try active._recordedAction(wrong) == nil)
+    }
+
     @Test("The selected step may query a sibling's enabledness without spending the receipt twice")
     func enablednessDuringRecovery() async throws {
         var report: SwiftTLATesting.CheckReport?
@@ -238,12 +300,12 @@ struct RecoveryPathTests {
     private static func replay(_ encoded: String) async -> ExitTest.Result? {
         #if compiler(>=6.3)
         return await #expect(processExitsWith: .failure, observing: [\.standardOutputContent]) { [path = encoded as String] in
-            _replayDiscovery(path, for: EnabledPrefix.self) { try $0._recordedInitial($1) }
+            _replayDiscovery(path, for: EnabledPrefix.self) { subject, saved, _ in try subject._recordedInitial(saved) }
         }
         #else
         return await _withReplayReceipt(encoded) {
             await #expect(processExitsWith: .failure, observing: [\.standardOutputContent]) {
-                _replayDiscovery(_readReplayReceipt(), for: EnabledPrefix.self) { try $0._recordedInitial($1) }
+                _replayDiscovery(_readReplayReceipt(), for: EnabledPrefix.self) { subject, saved, _ in try subject._recordedInitial(saved) }
             }
         }
         #endif

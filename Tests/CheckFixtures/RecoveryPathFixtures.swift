@@ -59,3 +59,35 @@ struct RecoveryAliases {
         count += 1
     }
 }
+
+/// Leave a hole in the pool. The only caller is at array index zero but has the other ID.
+@TLAModel
+struct RecoveryCopies {
+    @Linked var desk = TicketDesk()
+    @Linked var clients: [MemberID<TicketClient>: TicketClient] = [:]
+    private(set) var reserved: Set<MemberID<TicketClient>> = []
+    private(set) var served = false
+    private(set) var count = Int.max
+
+    @Action mutating func reserve(_ id: MemberID<TicketClient>) throws {
+        try #when(reserved.isEmpty)
+        reserved.insert(id)
+    }
+
+    @Action mutating func open(_ id: MemberID<TicketClient>) throws {
+        try #when(!reserved.isEmpty && !reserved.contains(id) && $clients[id] == nil)
+        $clients.insert(TicketClient(desk: \Self.$desk), forKey: id)
+    }
+
+    @Outputs(of: \Self.$clients)
+    private mutating func clientSaid(_ output: TicketClient.TicketClientOut, from id: MemberID<TicketClient>) {
+        switch output {
+        case .served: served = true
+        }
+    }
+
+    @Action mutating func overflow() throws {
+        try #when(served)
+        count += 1
+    }
+}

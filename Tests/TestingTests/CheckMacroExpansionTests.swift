@@ -59,7 +59,9 @@ struct CheckMacroExpansionTests {
         let expanded = try expand(#"#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])"#)
         let setup = #"{ try Street._checkerSubject.initialMachines(configuration: .init(menu: [.reuben]), copies: ["customers": 2]) }"#
         #expect(expanded.ranges(of: setup).count == 2)
-        #expect(expanded.contains("for: Street._checkerSubject) { _, _ in nil }"))
+        #expect(expanded.contains("for: Street._checkerSubject)") && expanded.contains("._recordedInitial("))
+        #expect(expanded.ranges(of: "configuration: .init(menu: [.reuben]), copies:").count == 3)
+        #expect(expanded.ranges(of: #"["customers": 2]"#).count == 2)
     }
 
     @Test("without maximumStates: the expansion passes defaultCheckStateLimit")

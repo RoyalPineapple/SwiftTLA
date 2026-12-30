@@ -654,8 +654,8 @@ extension SwiftBackend {
                 \(cases.count < actionCount ? "default: return nil" : "")
                 }
             }
-            public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-                try Model._recordedOwnerAction(call)
+            public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall, pools: SwiftTLA.MemberIDPools) throws -> Action? {
+                try Model._recordedOwnerAction(call, pools: pools)
             }
             public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
                 try Model._formalCall(for: action)

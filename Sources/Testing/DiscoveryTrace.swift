@@ -32,13 +32,14 @@ func recoveryTrace(location: CheckSite.Snapshot?, replaying: @Sendable (String) 
 /// operation, run a claim or select a branch by matching its destination.
 @_documentation(visibility: internal)
 public func _replayDiscovery<Machine: StateMachine>(
-    _ receipt: String, for subject: Machine.Type, _ select: (Machine.Type, TLAStateProjection) throws -> Machine?
+    _ receipt: String, for subject: Machine.Type, _ select: (Machine.Type, TLAStateProjection, [String: Int]) throws -> Machine?
 ) -> Never {
     do {
         guard let data = Data(base64Encoded: receipt) else { finishChild(.failed) }
         let path = try PropertyListDecoder().decode([DiscoveryReceipt].self, from: data)
         guard let first = path.first, first.occurrence > 0, first.call == nil, first.choice == nil,
-              let start = try first.start, let root = try select(subject, start),
+              let start = try first.start, let root = try select(subject, start, first.copies ?? [:]),
+              root.copyBounds == (first.copies ?? [:]),
               let settings = try first.configuration, try root._recordedConfiguration() == settings,
               try root.formalProjection(of: root.snapshot) == start else { finishChild(.failed) }
         var current = root

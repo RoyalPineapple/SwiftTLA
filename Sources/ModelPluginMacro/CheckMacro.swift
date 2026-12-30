@@ -25,6 +25,7 @@ public struct CheckMacro: ExpressionMacro {
         var inputs: [ExprSyntax] = []
         #if compiler(>=6.3)
         var dynamicLimit = false
+        var replayInputs: [ExprSyntax] = []
         #endif
         var copies: String?
         var claims: [String] = []
@@ -41,6 +42,9 @@ public struct CheckMacro: ExpressionMacro {
             case "configuration":
                 configuration = "configuration: " + argument.expression.trimmedDescription
                 inputs.append(argument.expression)
+                #if compiler(>=6.3)
+                replayInputs.append(argument.expression)
+                #endif
             case "claims": claims.append(try claimName(argument.expression, model: model))
             case "failing": failing.append(try claimName(argument.expression, model: model))
             case "fairness":
@@ -84,10 +88,9 @@ public struct CheckMacro: ExpressionMacro {
         let receipt = parameter("receipt")
         let projection = parameter("projection")
         let subject = parameter("subject")
-        let replayArguments = configuration.map { ", " + $0 } ?? ""
-        let selectRoot = copies == nil
-            ? "{ \(subject), \(projection) in try \(subject)._recordedInitial(\(projection)\(replayArguments)) }"
-            : "{ _, _ in nil }"
+        let pools = copies == nil ? "_" : parameter("pools")
+        let replayArguments = (configuration.map { ", " + $0 } ?? "") + (copies == nil ? "" : ", copies: \(pools)")
+        let selectRoot = "{ \(subject), \(projection), \(pools) in try \(subject)._recordedInitial(\(projection)\(replayArguments)) }"
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
@@ -99,7 +102,9 @@ public struct CheckMacro: ExpressionMacro {
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
         let admission = "owner: \(model).self, reduction: \(model)._swiftTLAReduction, sentByHolder: \(model)._swiftTLASentByHolder"
         #if compiler(>=6.3)
-        let replayParameters = signature(["\(receipt) = \(receipt) as String"] + (copies == nil ? captures : []))
+        // A copy bound expression belongs to startup only. Replay consumes the actual resolved counts.
+        let replayCaptures = copies == nil ? captures : try Self.captures(for: replayInputs, in: context)
+        let replayParameters = signature(["\(receipt) = \(receipt) as String"] + replayCaptures)
         let replay = """
         return await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {\(replayParameters)
             SwiftTLATesting._replayDiscovery(\(receipt), for: \(model)._checkerSubject) \(selectRoot)

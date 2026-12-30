@@ -296,7 +296,7 @@ public protocol SystemSpecification: Sendable {
     /// Operations and fields on the enclosing value have no member slot.
     static func _networkRoots(_ parts: SystemModels) throws -> [Model]
     static func _recordedRoot(_ parts: SystemModels, selecting saved: TLAStateProjection) throws -> Model?
-    static func _recordedOwnerAction(_ call: FormalActionCall) throws -> Action?
+    static func _recordedOwnerAction(_ call: FormalActionCall, pools: MemberIDPools) throws -> Action?
     static func _receive(_ response: any Sendable, address: LinkedReturnAddress, on model: inout Model) throws
     /// Enumerate outside inputs in declaration and domain order. An owner with none emits an empty visitor.
     static func _visitOwnerInputs(_ model: Model, pools: MemberIDPools, _ visit: (Action) throws -> Void) throws
@@ -376,7 +376,7 @@ extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _Ow
 extension SystemSpecification {
     public static func _networkRoots(_: SystemModels) throws -> [Model] { throw SystemMachineError.memberMismatch }
     public static func _recordedRoot(_: SystemModels, selecting _: TLAStateProjection) throws -> Model? { nil }
-    public static func _recordedOwnerAction(_: FormalActionCall) throws -> Action? { nil }
+    public static func _recordedOwnerAction(_: FormalActionCall, pools _: MemberIDPools) throws -> Action? { nil }
     public static func _receive(_: any Sendable, address _: LinkedReturnAddress, on _: inout Model) throws {
         throw SystemMachineError.memberMismatch
     }
@@ -1330,9 +1330,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         hasProcess = Machine.hasProcess
         inputNames = Machine._inputNames
         isCopies = true
-        // A flat start alone cannot recover the copy pools or a retired identity.
-        recordedStart = { _, _, _ in nil }
-        recordedAction = { _, _ in nil }
         hasFixedShape = false
         machineType = Machine.self
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
@@ -1349,14 +1346,31 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
-        initial = { _, binding, _ in
+        @Sendable func empty(_ binding: SystemLinkReference.Start) throws -> SystemMemberState {
             // Validate the type without creating a copy. Its stored defaults,
             // choices and possible faults belong to the action that inserts it.
             try Machine._requireOwnedCopyStart(role: role)
             guard binding.supplied == (Machine.self as? any LinkedProvider.Type)?.requiredLinks ?? [] else {
                 throw SystemMachineError.unresolvedLink(Machine._modelDeclarationName)
             }
-            return [SystemMemberState(copies: [])]
+            return SystemMemberState(copies: [])
+        }
+        initial = { _, binding, _ in [try empty(binding)] }
+        recordedStart = { _, binding, saved in
+            guard binding.pools.sizes[ObjectIdentifier(Machine.SystemModel.self)] != nil,
+                  saved.entries.allSatisfy({ $0.value == .function([:]) }) else { return nil }
+            return try empty(binding)
+        }
+        recordedAction = { state, call in
+            // The first argument is the declared ID, not an index into the current sparse roster.
+            let prefix = role + "_"
+            guard call.name.hasPrefix(prefix), let key = call.arguments.first,
+                  let id = MemberID<Machine.SystemModel>(formalValue: key), id.number > 0, id.tlaValue == key,
+                  let machine = state.copies.first(where: { $0.number == id.number })?.machine as? Machine else { return nil }
+            let local = FormalActionCall(name: String(call.name.dropFirst(prefix.count)), arguments: Array(call.arguments.dropFirst()))
+            guard let turn = try machine._recordedAction(local), !Machine._isInput(turn),
+                  try machine.formalCall(for: turn) == local else { return nil }
+            return action(id, turn)
         }
         violated = { state, checking, level in
             let selected = own(checking)
