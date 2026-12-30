@@ -1926,7 +1926,7 @@ extension SwiftEmitter {
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.id) else { return nil }
         let turn = place.map { authoredProcesses[$0.process].turns[$0.index] }
-        let arguments = turn != nil ? [] : zip(labels, action.bindings).map { label, binding in
+        let arguments: [String] = turn != nil ? [] : zip(labels, action.bindings).map { label, binding in
             let value = binder(binding.binder)
             return label.map { "\($0): \(value)" } ?? value
         }
@@ -1945,8 +1945,9 @@ extension SwiftEmitter {
                 kept[waiting.id] = "state." + variable(waiting.id)
             }
         }
-        // A turn runs only where its process stands at it, then follows the gate's checked continuation.
-        let invoke = "_attempt.`\(name)`(\(Self.attemptArguments(arguments)))"
+        // A process's generated termination guard has no authored method body.
+        let inputs = action.isTermination ? "" : Self.attemptArguments(arguments)
+        let invoke = "_attempt.`\(name)`(\(inputs))"
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep(\(invoke))"
         var pends = false
         let reply = returnsValue(name)
