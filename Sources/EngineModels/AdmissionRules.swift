@@ -6,6 +6,17 @@ package enum DrainWake: String, CaseIterable, Hashable, Sendable {
     case launch, keep, park
 }
 
+/// Equality observations for one physical ticket relative to the proposed wait.
+/// Resolve liveness in that ticket's own pool before comparing across endpoints.
+@TLAShared
+package struct WaitingCaller: Hashable, Sendable {
+    package let live: Bool
+    package let sameRoles: Bool
+    package let sameCopies: Bool
+    package let sameProcess: Bool
+    package let sameFamily: Bool
+}
+
 /// Decisions shared by the bounded engine models and the running app.
 @TLALibrary
 package enum AdmissionRules {
@@ -41,6 +52,17 @@ package enum AdmissionRules {
 
     package static func collides(retired: Bool, sameCaller: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {
         !retired && sameCaller && sameProcess && sameFamily
+    }
+
+    package static func sameInvocation(_ caller: WaitingCaller) -> Bool {
+        caller.live && caller.sameRoles && caller.sameCopies && caller.sameProcess && caller.sameFamily
+    }
+
+    /// The process remains suspended when a request becomes a saved answer.
+    /// Neither the suspension site nor the chosen service identifies a new process.
+    package static func hasOutstandingCall(requests: [WaitingCaller], ready: [WaitingCaller]) -> Bool {
+        requests.contains { caller in Self.sameInvocation(caller) }
+            || ready.contains { caller in Self.sameInvocation(caller) }
     }
 
     package static func retiresCaller(sameRole: Bool, sameCopy: Bool) -> Bool {
