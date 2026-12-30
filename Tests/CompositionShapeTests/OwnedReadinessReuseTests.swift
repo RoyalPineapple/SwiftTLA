@@ -359,7 +359,7 @@ struct OwnedReadinessReuseTests {
         try source.visit { event in
             guard case .step(let step) = event else { return true }
             let target = PendingSource(step.successor, observingIdle: true)
-            try target.collect(from: source) {
+            try target.collect(from: source) { () throws in
                 #expect(try step.successor.isIdle)
                 #expect(try !owner.isIdle)
                 #expect(source.linkedIdle?.observedIdle == nil)
