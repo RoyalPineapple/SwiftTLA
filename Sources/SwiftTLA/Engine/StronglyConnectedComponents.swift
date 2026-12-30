@@ -1007,15 +1007,14 @@ package struct StronglyConnectedComponents {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2117,7 +2116,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("43f047c8afe1de4d9101f2298b85d952583c2147302fbf474d5ad570d65d8734", _build, [])
+        return ("3e632f07abddfa4004f425397cec4f6e5001726f226e9a308acb5e6e4c49129a", _build, [])
     }
 
     @_documentation(visibility: internal)

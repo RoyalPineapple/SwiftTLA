@@ -604,15 +604,14 @@ package struct ExactExplorationVerdict {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1389,7 +1388,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d10bc84eecc914b3874fde9c0f2e56686a7d38561996d858a558f44c8edba919", _build, [])
+        return ("0f45e218632df39a283d38d6b8866149457c46d4b9e9950d1b22be0c2a8f5acf", _build, [])
     }
 
     @_documentation(visibility: internal)

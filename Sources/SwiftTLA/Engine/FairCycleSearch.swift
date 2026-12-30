@@ -1598,15 +1598,14 @@ struct FairCycleSearch {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -3325,7 +3324,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("2e64f3bd28d420771fd40f5abfabd12c123a0ee670cf9325a7a565e9ac75dba3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ce514a50991da96657f891ab40ee76bfafeba38c555989a7a998cd092eb0d155", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -892,15 +892,14 @@ package struct DependencyOrder {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2103,7 +2102,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("8b3e0a255ecc2beb57aeaafa73b799471a401811417def637b14a8854ce910f3", _build, [])
+        return ("e535113fa161abd58dd39f90eae1f7a375a5856389af907fd62b14da64b88a4e", _build, [])
     }
 
     @_documentation(visibility: internal)

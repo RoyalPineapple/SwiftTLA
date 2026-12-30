@@ -516,15 +516,14 @@ struct Replay {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1456,7 +1455,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("4adf135552c502146ef154bd0f4029a7eca5c39b6280905c5556e084ca656a4c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d138e46c762d0f5f1e2059598b76502ab14493ca31ab16b6bc092f76c1c211a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

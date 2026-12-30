@@ -1141,15 +1141,14 @@ package struct VisibleSymbols {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2386,7 +2385,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("3b35385d27f801f0a35978c6555d1b42a3cfd7389fd7f2892cc55587cb47f9f7", _build, [])
+        return ("14118fb57224e543436684e1d12e5d2b74e5c0762f2fd49b3ef30706eea041db", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1179,15 +1179,14 @@ package struct ProjectionReview {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2545,7 +2544,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("098a7d577758d0c60e1f27cb93bafa6edf9325f2c4fe4f6a1f84992fc7775a13", _build, [])
+        return ("5e5128c2270bc414f17478386700df2fd8a956ea530691c5e65dff3f88d92dfe", _build, [])
     }
 
     @_documentation(visibility: internal)

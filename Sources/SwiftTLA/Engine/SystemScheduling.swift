@@ -1410,15 +1410,14 @@ struct SystemScheduling {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -3225,7 +3224,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("6ba53407bb63dd30e09e52e73988bb9ad5f3560308fc97121db94c5e82cbe4ba", _build, [])
+        return ("a1440717ea65ff43c145995838894ceca08da07baedf86b9540ebdb6d8bf617c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -736,15 +736,14 @@ package struct FiniteDomainOperations {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1707,7 +1706,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("2d3417bbcd349a0e345bfedc173ba51692d0190e11cfd75198641ef12280e879", _build, [])
+        return ("f858c23d1e62440e4494ae53fd564f8899aaea33ea292d6d883f5e345dbd49ae", _build, [])
     }
 
     @_documentation(visibility: internal)

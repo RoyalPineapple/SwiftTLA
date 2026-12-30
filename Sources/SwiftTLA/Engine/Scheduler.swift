@@ -217,15 +217,14 @@ package struct Scheduler {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -857,7 +856,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("bdc7bf19cd2e2f7466ae28e4668e97651a5be7fd1bdc09e1681d71291ac04cbd", _build, [])
+        return ("b1a3dcd28e1b605d12ae3a6bafa83ebe221280ff44f34ca64cbabf6cd04b8412", _build, [])
     }
 
     @_documentation(visibility: internal)

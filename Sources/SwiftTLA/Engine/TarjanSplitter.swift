@@ -1008,15 +1008,14 @@ struct TarjanSplitter {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2341,7 +2340,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b2f75cacdd909cdac9db53bf853be8d358de3963fb9e4668841c70acd29daecc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("763335f68d386376a600b7e32b6f884da8582c91d819e3076ddbf754944da67f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

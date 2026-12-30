@@ -430,15 +430,14 @@ struct GroupJudge {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1204,7 +1203,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("c37f85c0c3ee927e3edc8de591f98151465b189e49646fad61d0de617ce06b2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8049e896f363974b0e2abc8fe05d318030434271bb00d011ae0d3139d04d2a06", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

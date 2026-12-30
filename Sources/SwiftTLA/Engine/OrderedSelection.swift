@@ -420,15 +420,14 @@ package struct OrderedSelection {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1087,7 +1086,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("8d6cf4c4f57a4372f5fe597620fad5292e177ae7dbd557a73901f80f1d98143b", _build, [])
+        return ("1b3558131c3428aa58b5b1e4fd9d14fba2d19e3028d46866b1f3be1199473dc5", _build, [])
     }
 
     @_documentation(visibility: internal)

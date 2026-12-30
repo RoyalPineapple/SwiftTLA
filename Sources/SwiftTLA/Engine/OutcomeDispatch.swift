@@ -579,15 +579,14 @@ package struct OutcomeDispatch {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1432,7 +1431,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("f0cda92bfc2dbd2e1a15ceb65e6384f208a89adadcb9d5b4ed96bee6b2c57d84", _build, [])
+        return ("d3db7cc208f1191bf8a428cbe7f194bc77ffff4afd19bd162af7c9afebebba41", _build, [])
     }
 
     @_documentation(visibility: internal)

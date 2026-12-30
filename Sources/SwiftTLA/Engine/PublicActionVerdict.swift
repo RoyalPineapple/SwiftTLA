@@ -522,15 +522,14 @@ package struct PublicActionVerdict {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1359,7 +1358,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("548ce0411232a318b5bd4410d60de695eba55064aeaef40c5887e39459e6f65a", _build, [])
+        return ("31c5b6826602b7715c40763c770ee49efdf11ae35056608d578d5d8b0c0075e7", _build, [])
     }
 
     @_documentation(visibility: internal)

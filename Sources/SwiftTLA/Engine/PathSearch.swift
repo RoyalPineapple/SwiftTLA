@@ -1255,15 +1255,14 @@ struct PathSearch {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -3139,7 +3138,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("afda016fc778194521b538171f01cb667e7dcfc60d509aa61a2cfee590bed488", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ba2dd9a337044dd174c7fac6fbec85924e8aff1b3635171e90f0d40acec8c386", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

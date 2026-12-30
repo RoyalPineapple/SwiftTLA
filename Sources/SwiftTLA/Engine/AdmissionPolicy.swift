@@ -1015,15 +1015,14 @@ package struct AdmissionPolicy {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1993,7 +1992,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("32fc92452599f5337cf68c1b789b73283cd1a625950b27a2c4e7107648b2cbf1", _build, [])
+        return ("31c3f59a78232a076ed2b62c18d76967d766d2e0eefd6b6ab440956e4d50f4f5", _build, [])
     }
 
     @_documentation(visibility: internal)

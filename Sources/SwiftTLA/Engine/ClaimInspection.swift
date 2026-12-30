@@ -585,15 +585,14 @@ struct ClaimInspection {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1608,7 +1607,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("9ac6d86137a2142640060b3508a07fc2cd53dd789b0f8408f93aa1a040958b40", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e1d30ac5d860ec2420a56698e164eabcf4312bf6ee5a5e27b774fe009084906a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

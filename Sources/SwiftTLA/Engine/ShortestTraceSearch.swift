@@ -1185,15 +1185,14 @@ package struct ShortestTraceSearch {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2608,7 +2607,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("522bf1ac8d593360826ce401b80e009d8f93f5eeba309de2d439a797a663757a", _build, [])
+        return ("fae3794f74ba16ae7ae43278a512c1d132a048c9ecfe911451c910ccd47937a4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1288,15 +1288,14 @@ struct SimulationControl {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -3110,7 +3109,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("d20bf4384949dd98ea01e3c8863cd3fab22f3fc5c26a58c43aea41b44d4b897d", _build, [])
+        return ("4077cae38e9cd670d272f7cb6fd8097b2dc78d3f6a4ca8c5d20bc88576b607e5", _build, [])
     }
 
     @_documentation(visibility: internal)

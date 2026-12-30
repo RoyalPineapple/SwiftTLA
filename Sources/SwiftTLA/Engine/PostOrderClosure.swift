@@ -1018,15 +1018,14 @@ package struct PostOrderClosure {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2176,7 +2175,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("eb8a7e83ea310fbeff950f878bec4b7a937a8aee6147cf3d3824cb4dcfb50bb3", _build, [])
+        return ("497dd211839f18cbfa09dfa3b3c78aa80a0c52a6f774fb3f83641912cf9ed9a2", _build, [])
     }
 
     @_documentation(visibility: internal)

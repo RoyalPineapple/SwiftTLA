@@ -697,15 +697,14 @@ package struct ChoiceEnumeration {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1513,7 +1512,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("3fe8589c9c469e4d1748cdf27ad061c1a051c556fbbe6540217be447477ea39b", _build, [])
+        return ("dedc017a3f4f6ec33ed57fc4666b08cf6d63d3b3d92aaf7aed76d57772f5f8a8", _build, [])
     }
 
     @_documentation(visibility: internal)

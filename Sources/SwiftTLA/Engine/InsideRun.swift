@@ -791,15 +791,14 @@ package struct InsideRun {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -1733,7 +1732,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("65d18cfc9a9264db2e0a979e9fe69a7e351f67d91d07e81c2b37cfde88477634", _build, [])
+        return ("4cbe6e696616e5d6b1da1b54b3e394452f2ebedb611a7626d17edc19c4d79145", _build, [])
     }
 
     @_documentation(visibility: internal)

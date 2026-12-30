@@ -843,15 +843,14 @@ package struct InitializationCertificate {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public init(configuredWith configuration: Configuration, using generator:
         inout some SwiftTLA._NativeRandomNumberGenerator) throws {
-        self = try SwiftTLA._randomNativeOutcome(
+        try self.init(_swiftTLAStarts:
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
+            using: &generator)
     }
 
     public init(validating initial: Self, configuredWith configuration: Configuration) throws {
-        self = try SwiftTLA._singleNativeOutcome(
-            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
-            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
     }
 
     @_documentation(visibility: internal)
@@ -2000,7 +1999,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("9b01801cfe6f0493fa72327602b13338e0fa7e3d0cebc4df99977d4968dba937", _build, [])
+        return ("e426bd9d248d8a7546db9564fa6448409177d809c3228f7f7325c8bdcbdde007", _build, [])
     }
 
     @_documentation(visibility: internal)
