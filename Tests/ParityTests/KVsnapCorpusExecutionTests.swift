@@ -97,13 +97,20 @@ struct KVsnapCorpusExecutionTests {
         #expect(machine.store[.k1] == .transaction(.t1))
         #expect(machine.missed[.t2] == [.k1])
         let beforeConflict = machine
+        #expect(machine.position == [.t1: .finished, .t2: .commit, .t3: .start])
         try machine.step(.commit(process: .t2))
-        #expect(machine == beforeConflict)
+        #expect(machine != beforeConflict)
+        #expect(machine.position == [.t1: .finished, .t2: .finished, .t3: .start])
+        #expect(machine.store == beforeConflict.store)
+        #expect(machine.tx == beforeConflict.tx)
+        #expect(machine.missed == beforeConflict.missed)
+        #expect(machine.snapshotStore == beforeConflict.snapshotStore)
+        #expect(machine.readKeys == beforeConflict.readKeys)
+        #expect(machine.writeKeys == beforeConflict.writeKeys)
+        #expect(machine.ops == beforeConflict.ops)
         let completed = try machine.formalProjection(of: machine.snapshot)
-        guard case .function(let positions) = completed.value(for: pc) else {
-            Issue.record("The complete snapshot must retain the transaction positions.")
-            return
-        }
-        #expect(positions[.constant("t2")] == .string("Done"))
+        #expect(completed.value(for: pc) == .function([
+            .constant("t1"): .string("Done"), .constant("t2"): .string("Done"), .constant("t3"): .string("START")
+        ]))
     }
 }

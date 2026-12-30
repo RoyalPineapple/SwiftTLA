@@ -58,7 +58,10 @@ struct DiningAndHighestProcessCorpusTests {
             let atEnd = machine
             try machine.step(.scanNextValue)
             try position("Done")
-            #expect(machine == atEnd)
+            #expect(machine != atEnd)
+            #expect(machine.values == atEnd.values)
+            #expect(machine.highest == atEnd.highest)
+            #expect(machine.nextIndex == atEnd.nextIndex)
             let enabled = try machine.enabledActions()
             #expect(enabled.count == 1)
             let terminal = try #require(enabled.first)

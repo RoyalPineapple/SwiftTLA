@@ -45,15 +45,21 @@ struct MultiPaxosSMRProcessCorpusTests {
         ])
 
         let committed = machine
-        for replica in [MultiPaxosSMRModel.Atom.s1, .s2, .s3] {
+        let replicas = [MultiPaxosSMRModel.Atom.s1, .s2, .s3]
+        var positions = Dictionary(uniqueKeysWithValues: replicas.map { ($0.tlaValue, TLAValue.string("rloop")) })
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .function(positions))
+        for replica in replicas {
+            let before = machine
             try machine.step(.rloop(process: replica))
-            #expect(machine == committed)
+            #expect(machine != before)
+            #expect(machine.messages == committed.messages)
+            #expect(machine.node == committed.node)
+            #expect(machine.pending == committed.pending)
+            #expect(machine.observed == committed.observed)
+            positions[replica.tlaValue] = .string("Done")
+            let completed = try machine.formalProjection(of: machine.snapshot)
+            #expect(completed.value(for: pc) == .function(positions))
         }
-        let completed = try machine.formalProjection(of: machine.snapshot)
-        let expected = Dictionary(uniqueKeysWithValues: [MultiPaxosSMRModel.Atom.s1, .s2, .s3].map { replica in
-            (replica.tlaValue, TLAValue.string("Done"))
-        })
-        #expect(completed.value(for: pc) == .function(expected))
         let enabled = try machine.enabledActions()
         #expect(enabled.count == 1)
         let terminal = try #require(enabled.first)
