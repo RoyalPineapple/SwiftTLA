@@ -1576,6 +1576,22 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2184,7 +2200,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("7f4c70fb86830a541618a647f6875b68cb4416705bab4bc7b2ecb6defd6f37ad", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("705a5a4bb0298499e0cbba04b88ffcf3dc972941c03a14193063555cd7434643", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

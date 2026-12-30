@@ -1105,6 +1105,11 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1454,7 +1459,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("a2fb6407c467209e486cf44c061ac23df05f327fc101c48619661b133317159f", _build, [])
+        return ("d09dad99d02d29966f06049ebf1960f023458f175a70a3d4398cbb73519e34ef", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1397,6 +1397,11 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1938,7 +1943,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("142e78325ead11e2a85d6ae436f9d7d3ae613c1f6b4d7cc30999cad640332c5a", _build, [])
+        return ("8f004a61011e4dfe403ff02504ed416ca3c512d387e4ad1c43253fa8967057b8", _build, [])
     }
 
     @_documentation(visibility: internal)

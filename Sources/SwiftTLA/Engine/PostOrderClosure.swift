@@ -1627,6 +1627,20 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 3)
     }
@@ -2061,7 +2075,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("930ef0ce5a8b1f534eeac7429ab6e97200e81d287729d9e445171aef84b3f53d", _build, [])
+        return ("6d446fc76a6e6526b8914b40494b08e670d4c899d79401fcb67c3b6442fd3bea", _build, [])
     }
 
     @_documentation(visibility: internal)

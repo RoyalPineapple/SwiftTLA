@@ -1233,6 +1233,16 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1616,7 +1626,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("a4ccfc10e5c2e41e067b94d7ba54dfce73e0cb96a92b6b4a1afbc602e817a2b9", _build, [])
+        return ("8b0160efcf6b6a2e510b7bf179d4a0ad85b36d1e3c7ab07450ab5054d85ce24a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1466,6 +1466,11 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -2072,7 +2077,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("31813e0148a95eef04759d7fb99b29aed6d40475362e8f976027ea7e437a0158", _build, [])
+        return ("4dad6f03d587746689eb5d16c5028181db475338727c91114703589271bd9134", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1212,7 +1212,7 @@ struct Explore {
                 return false
             }
             guard _model._swiftTLADomain_identity_1(contains: ___binder_4_1_35_0_4_0_1_1_s0_19) else {
-                SwiftTLA._noteRefusal("__binder_4_1_35_0_4_0_1_1_s0 is not one of its @In values")
+                SwiftTLA._noteRefusal("moved is not one of its @In values")
                 return false
             }
             return true
@@ -2087,6 +2087,18 @@ struct Explore {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_exploration`._turnIsCurrent(_turn._memberSite)
+        case 2:
+            return self.`_arrival`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
@@ -2481,7 +2493,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("027c4358efaf99237ef46be700df50601c08eb96957031065f25e7caccb3b875", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("39d62ef217b086e8c7c76773a979c19dbb6c75ada0ccd9a463a1d1fd94a4154b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

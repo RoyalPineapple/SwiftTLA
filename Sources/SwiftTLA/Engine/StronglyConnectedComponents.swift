@@ -1663,6 +1663,18 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 2)
     }
@@ -2077,7 +2089,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("6769161fe0cb2ccbe9719bee5d8d1b7b19509ac6d97d655029befb591a1b7ff8", _build, [])
+        return ("8e9bea840513f576f9edf15552632b3f97b6630dc7e2901a7ec8c8b52a1a4c71", _build, [])
     }
 
     @_documentation(visibility: internal)

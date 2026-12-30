@@ -548,6 +548,11 @@ package struct Scheduler {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -814,7 +819,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("c588102e3b48405a80a178481b9722ae93034a9359ba9a3c9239eb2cb9dc3fde", _build, [])
+        return ("fcc0b5e8efb31ebfa6b8286fc95723f338633ff9981e8005402510ea104a060d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1563,6 +1563,22 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2012,7 +2028,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("fbea7d150dd8bc8847b56a528ad9e16bf75b2f3d8cafdc4e9a3f494bac1298a5", _build, [])
+        return ("fa47160a0d7b0508d2b55d2ab57a59cd3876190e23c0b50df2114ae99383fa81", _build, [])
     }
 
     @_documentation(visibility: internal)

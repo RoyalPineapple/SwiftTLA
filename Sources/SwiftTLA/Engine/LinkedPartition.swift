@@ -938,6 +938,11 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1311,7 +1316,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("60771da4b2e93173146be096047bb01a2a8efd17c4a9e0d9f55784994cd64562", _build, [])
+        return ("4b44a119dbb3f95e90c3265de65668fe3d43cc0c4b338091bcdfb0fbd3923fb8", _build, [])
     }
 
     @_documentation(visibility: internal)

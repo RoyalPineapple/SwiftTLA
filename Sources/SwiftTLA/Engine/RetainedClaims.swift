@@ -602,6 +602,16 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
+    public func _currentOwnTurn(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == RetainedClaims._authoredPosition(_ControlLocation.location0)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1069,6 +1079,18 @@ struct RetainedClaims {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 0:
+            return self._currentOwnTurn(_turn)
+        case 1:
+            return self.`_review`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 0:
@@ -1249,7 +1271,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("2f15f82319658e8c75dd34fd43aaf8b71dca8aa60d9e16ac63a91d52aab2425c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("d84f23f61ddf67a9e38bf5687c236e85b79d6ffd2a51fe5fea78c2975600b94f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

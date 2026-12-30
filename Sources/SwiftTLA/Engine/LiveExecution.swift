@@ -1290,6 +1290,16 @@ package struct LiveExecution {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_scheduler`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
@@ -1469,7 +1479,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("37c49ed440cb47dfdd598497d9c27ba3591c4a8f5292a73538f8cf2a676b254f", _build, [Scheduler.self])
+        return ("0bc2f585970ca584af29d5699e56e07764b60436d59dd14a4a3af032d16c282f", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

@@ -1534,6 +1534,11 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -2157,7 +2162,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f1965bd08adf97e7aa6e63c069e398a98b64b69f53da8c522c94c3e0808e595a", _build, [])
+        return ("a3d978806e4b007e2ea79c5085b3f23c051826ecc3078b062326779e0d22a5c4", _build, [])
     }
 
     @_documentation(visibility: internal)

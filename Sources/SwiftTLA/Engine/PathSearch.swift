@@ -2102,6 +2102,22 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2907,7 +2923,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("e8e9c7a0fa65b864c37adf8ee637b870da9eb0deef11c076e3f5aede1aeb19b3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d7c3f179d21baf82d37d39d3a5c348246645b73267a6cc4a3fae4b1604483007", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

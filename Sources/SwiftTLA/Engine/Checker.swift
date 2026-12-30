@@ -1537,11 +1537,11 @@ struct Checker {
         case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_58, projected: let ___binder_4_1_56_0_4_0_1_1_s0_59):
             let _model = try _load()
             guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_56_0_4_0_1_0_s0_58) else {
-                SwiftTLA._noteRefusal("__binder_4_1_56_0_4_0_1_0_s0 is not one of its @In values")
+                SwiftTLA._noteRefusal("graph is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_56_0_4_0_1_1_s0_59) else {
-                SwiftTLA._noteRefusal("__binder_4_1_56_0_4_0_1_1_s0 is not one of its @In values")
+                SwiftTLA._noteRefusal("projected is not one of its @In values")
                 return false
             }
             return true
@@ -2874,6 +2874,22 @@ struct Checker {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_explore`._turnIsCurrent(_turn._memberSite)
+        case 2:
+            return self.`_paths`._turnIsCurrent(_turn._memberSite)
+        case 3:
+            return self.`_replay`._turnIsCurrent(_turn._memberSite)
+        case 4:
+            return self.`_judge`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
@@ -3481,7 +3497,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("68cfc3308823f08d5bcef354ff4847ae3b7ce15634f74505b0a066c1fc5026f7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("6972542c3ff8a47135c02699ba50ca19a2f7c9065c936289d6b9ddbf5903d5e1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

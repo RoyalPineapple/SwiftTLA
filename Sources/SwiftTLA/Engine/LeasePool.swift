@@ -925,6 +925,11 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1054,7 +1059,7 @@ public struct LeasePool {
         case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
             let _model = try _load()
             guard _model._swiftTLADomain_consume_0(contains: _endpoint_1_17) else {
-                SwiftTLA._noteRefusal("endpoint_1 is not one of its @In values")
+                SwiftTLA._noteRefusal("endpoint is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_consume_1(contains: _ticket_19) else {
@@ -1397,7 +1402,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("ec3e7766b5fc01df1dfc8ca2a070604b4e32491977dea103f19d58f714b64ecf", _build, [])
+        return ("1523c4def8d74e4a2c2b6dc17ed6ff9ecab653c885a0371e346dd63b963c92ca", _build, [])
     }
 
     @_documentation(visibility: internal)

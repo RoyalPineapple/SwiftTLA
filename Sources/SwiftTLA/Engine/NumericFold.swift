@@ -1193,6 +1193,18 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 2)
     }
@@ -1545,7 +1557,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("fcf42e22b52321a6ef3eeb65117b0960f4798d4b1ea94f3d6002c6fa64fd7745", _build, [])
+        return ("c9ddef0e058d01be74fa01da3fc51702fec60ae887dc047fb6b74e1abc3efc5b", _build, [])
     }
 
     @_documentation(visibility: internal)

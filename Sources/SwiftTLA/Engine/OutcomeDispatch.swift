@@ -1008,6 +1008,11 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1397,7 +1402,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("09c750280fe70f915b4fde9e257e546236c9fb3afc726d9b501c543b4feab3e8", _build, [])
+        return ("501e2a30c9d4705677052f784d64f31321cdd5a38049991de1e7d671f39e9b7c", _build, [])
     }
 
     @_documentation(visibility: internal)

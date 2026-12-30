@@ -797,6 +797,11 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1114,7 +1119,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("71be0a61f39bcfa62c6b61b9fcbf7a28bd01e8af2c609e297754f72ed311c5fa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("14cd7ac6ec4bbc09b4d4ef9dbcdee965167dc03939988220da83588ac8fa37e6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

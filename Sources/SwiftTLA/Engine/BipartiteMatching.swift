@@ -1619,6 +1619,22 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2066,7 +2082,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("119ba745d6c72e58af12abdddf11bdc417005c16609350079279aae7cf990673", _build, [])
+        return ("49e557f2ae7e90b50d1c61aa651ab113784ff9649d369dc8f0b2948a1d796cc6", _build, [])
     }
 
     @_documentation(visibility: internal)

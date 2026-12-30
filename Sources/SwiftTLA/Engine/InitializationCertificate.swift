@@ -1469,6 +1469,22 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -1898,7 +1914,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("351b2bffdeb5fb3e9306d78562c94a55881d027c496d825e00d1d830b22fe0ea", _build, [])
+        return ("16803d52f95b555cbfa6dfcbda9416631f0e90229802d1d4801b1a08cfbb6c63", _build, [])
     }
 
     @_documentation(visibility: internal)

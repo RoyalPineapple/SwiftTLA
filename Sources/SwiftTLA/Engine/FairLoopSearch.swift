@@ -656,6 +656,16 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _currentOwnTurn(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == FairLoopSearch._authoredPosition(_ControlLocation.location0)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1300,6 +1310,20 @@ struct FairLoopSearch {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 0:
+            return self._currentOwnTurn(_turn)
+        case 1:
+            return self.`_splitter`._turnIsCurrent(_turn._memberSite)
+        case 2:
+            return self.`_judge`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 0:
@@ -1561,7 +1585,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("c5fc035f472b008d20c284c271d746cd2d8886977f05b53fe639a2ee39f729ad", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("5906b4c31a9ca225df8a540e4de5a08c5c3bcad99534ba0af5c325490a655ef5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

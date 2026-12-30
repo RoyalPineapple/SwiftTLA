@@ -780,6 +780,11 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1045,7 +1050,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("aed3e00dfc7e9973c27157265d518461cae180aee4943bcf131746d152e23221", _build, [])
+        return ("9155d2e6185fc1fcd4a5a39a6e0e319699598b9935a30727f4c708bb0e2a6a21", _build, [])
     }
 
     @_documentation(visibility: internal)

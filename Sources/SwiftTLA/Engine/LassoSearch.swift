@@ -1124,6 +1124,16 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _currentOwnTurn(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == LassoSearch._authoredPosition(_ControlLocation.location0)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1944,6 +1954,20 @@ struct LassoSearch {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 0:
+            return self._currentOwnTurn(_turn)
+        case 1:
+            return self.`_cycles`._turnIsCurrent(_turn._memberSite)
+        case 2:
+            return self.`_paths`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 0:
@@ -2369,7 +2393,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("d20f69608b5dd4e2efc00ee9844baae435373820aad9f014c932a856399305b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("c9850e20dcd7a33b2247e3673d3888270e2d8232e9946b0b50d06e93fe5b6a11", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

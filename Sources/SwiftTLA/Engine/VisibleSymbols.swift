@@ -1756,6 +1756,22 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2243,7 +2259,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("289d85a061ac3acaaba16af75a77e1f0758157f3dc0c97df001ed9491e5f0069", _build, [])
+        return ("79d0e120427a5cdf9ec998cfba31d264f18f55c4d1229481d6c1f107de79fb8b", _build, [])
     }
 
     @_documentation(visibility: internal)

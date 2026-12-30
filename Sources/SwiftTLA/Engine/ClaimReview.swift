@@ -907,6 +907,16 @@ struct ClaimReview {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_inspection`._turnIsCurrent(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
@@ -1115,7 +1125,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("9b5fd3ac35192f13127aae8d038a16f1e0796f4c039424d44b74b9446a4ba53d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("8b91ad64732dfd1c4a62bd6b53c0f440f6e0e9f108fcac46602536217807c4e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

@@ -1975,6 +1975,24 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        case 5:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location4)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 5)
     }
@@ -2519,7 +2537,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("8dbe58cb09ad72e76dfdcd1fde84705b4d7fbcb6a68a11e6eca4c33cc08b7058", _build, [])
+        return ("458160aac94c885f94cbfb7a542eda7d30dcb11fabc6a446ed349004adaabce3", _build, [])
     }
 
     @_documentation(visibility: internal)

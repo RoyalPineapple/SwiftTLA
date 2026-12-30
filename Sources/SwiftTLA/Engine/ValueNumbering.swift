@@ -1943,6 +1943,26 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        case 5:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location4)
+        case 6:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location5)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 6)
     }
@@ -2507,7 +2527,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("0dc1bc8064074a44edab2632b0e6acd6cdfb1a7f9182dde4a8d300562345236b", _build, [])
+        return ("0ee9dc1d5accd7a21db969bfcc271e6dd253037dc28a35317301293d45380d59", _build, [])
     }
 
     @_documentation(visibility: internal)
