@@ -153,7 +153,7 @@ extension SwiftBackend {
                 do {
                     return try Interleaving._ownedEnabled(_selected, on: self)
                 } catch {
-                    Swift.preconditionFailure("isEnabled(_:) failed: \\(error)")
+                    preconditionFailure("isEnabled(_:) failed: \\(error)")
                 }
             }
 

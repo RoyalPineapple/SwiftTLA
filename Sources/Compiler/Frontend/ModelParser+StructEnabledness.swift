@@ -21,7 +21,7 @@ extension StructModelSyntax {
             switch step {
             case .action(let action):
                 do { return try \(answer) }
-                catch { Swift.preconditionFailure("isEnabled(_:) failed: \\(error)") }
+                catch { preconditionFailure("isEnabled(_:) failed: \\(error)") }
             }
         }
         """
