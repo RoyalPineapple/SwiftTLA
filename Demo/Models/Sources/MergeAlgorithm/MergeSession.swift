@@ -83,7 +83,7 @@ public final class MergeSession {
             }
             try current.step(action)
             let next = try current.enabledActions().first
-            steps.append(Step(id: steps.count + 1, action: action, state: current.state, next: next))
+            steps.append(Step(id: steps.count + 1, action: action, state: current, next: next))
             machine = current
             status = next == .Terminating ? .finished(steps: steps.count) : .stepping
         } catch {
