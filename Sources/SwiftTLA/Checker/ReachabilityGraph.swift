@@ -422,7 +422,7 @@ extension StateMachine {
 
     public func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self? { nil }
 
-    public static var hasActionConstraint: Bool { false }
+    public static var hasActionConstraint: Bool { !actionConstraintNames.isEmpty }
 
     public func satisfiesStateConstraint() throws -> Bool {
         try satisfiesStateConstraint(reading: .observation)

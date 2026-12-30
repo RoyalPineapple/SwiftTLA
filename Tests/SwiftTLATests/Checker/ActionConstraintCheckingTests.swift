@@ -9,7 +9,6 @@ private struct MissingConstraint: StateMachine {
     enum Property: Hashable, CaseIterable, Sendable {}
     let snapshot = 0
 
-    static var hasActionConstraint: Bool { true }
     static var actionConstraintNames: [String] { ["Bound"] }
     static var formalPropertyNames: [Property: String] { [:] }
     static var propertyDisplayNames: [Property: String] { [:] }
@@ -41,7 +40,9 @@ struct ActionConstraintCheckingTests {
     func missingActionConstraint() throws {
         let start = MissingConstraint()
         #expect(try start.successors(for: .stay).count == 1)
-        #expect(throws: ExplorationError.missingActionConstraintImplementation(model: "MissingConstraint", names: ["Bound"])) {
+        let missing = ExplorationError.missingActionConstraintImplementation(model: "MissingConstraint", names: ["Bound"])
+        #expect(throws: missing) { try start.satisfiesActionConstraint(to: start) }
+        #expect(throws: missing) {
             _ = try ReachabilityGraph(initialMachines: [start], maximumStates: 2,
                 checking: .init(properties: [], checkDeadlock: false))
         }
