@@ -83,8 +83,8 @@ extension SwiftBackend {
         let missed = exhaustive ? "" : "default: return false"
         let uncaught = exhaustive ? "" : "default: return nil"
         let dispatch = apply.isEmpty ? "return false" : """
-            guard _admitted || _acceptsArguments(_action, on: _model) else { return false }
-            return SwiftTLA._stepInPlace {
+            guard _admitted || _acceptsArguments(_action, on: _model, refusals: _choices?.refusals) else { return false }
+            return SwiftTLA._stepInPlace(choices: _choices) {
                 switch _action {
                 \(apply.joined(separator: "\n"))
                 \(missed)
@@ -101,7 +101,7 @@ extension SwiftBackend {
                 \(missed)
                 }
             }
-            public static func _acceptsArguments(_ _action: Action, on _model: Model) -> Swift.Bool {
+            public static func _acceptsArguments(_ _action: Action, on _model: Model, refusals _: SwiftTLA.RefusalReasons?) -> Swift.Bool {
                 switch _action {
                 \(admission.joined(separator: "\n"))
                 \(missed)

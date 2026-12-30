@@ -18,7 +18,7 @@ func forEachSuccessor<Model>(
     // continues its sender, and an enabledness probe has a fresh script.
     let replay = cursor?.replay
     try replay?.beginRecordedAttempt()
-    let script = cursor?.script ?? sender ?? ChoiceScript(picker: picker, single: cursor?.requiresUniqueChoice == true)
+    let script = cursor?.script ?? sender ?? ChoiceScript(picker: picker, single: cursor?.requiresUniqueChoice == true, refusals: cursor?.refusals)
     // A new script starts at the first run: no choices yet.
     var running = true
     while running {
@@ -27,7 +27,7 @@ func forEachSuccessor<Model>(
             try body(&copy, script)
         } catch let refusal as Refusal {
             if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
-            RefusalReasons.note(refusal.reason)
+            script.refusals?.record(refusal.reason)
             running = script.advance(after: prefix)
             continue
         }
@@ -74,7 +74,6 @@ public func _pickInPlace<Result>(choices: ChoiceScript?, when needed: Bool = tru
         do {
             return try step(script)
         } catch let refusal as Refusal {
-            RefusalReasons.note(refusal.reason)
             if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
             guard script.advance() else { throw first ?? refusal }
         }
@@ -83,8 +82,9 @@ public func _pickInPlace<Result>(choices: ChoiceScript?, when needed: Bool = tru
 
 /// Take the first accepted combination of this binding. An application
 /// supplies its trial picker. Observation always visits in declaration order.
-func firstBinding(picking picker: ChoicePicker? = nil, accepting attempt: (ChoiceScript) throws -> Bool) rethrows -> Bool {
-    let script = ChoiceScript(picker: picker)
+func firstBinding(picking picker: ChoicePicker? = nil, refusals: RefusalReasons? = nil,
+                  accepting attempt: (ChoiceScript) throws -> Bool) rethrows -> Bool {
+    let script = ChoiceScript(picker: picker, refusals: refusals)
     repeat {
         if try attempt(script) { return true }
     } while script.advance()

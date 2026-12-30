@@ -330,7 +330,7 @@ extension SystemMachine: ActorMachine {
     public typealias Gateway = Spec.Gateway
 
     public func _acceptsArguments(_ action: Action) throws -> Bool {
-        try Spec._acceptsArguments(action, on: snapshot._model(as: Spec.Model.self))
+        try Spec._acceptsArguments(action, on: snapshot._model(as: Spec.Model.self), refusals: nil)
     }
 
     public func enabledActions() throws -> [Action] {

@@ -98,11 +98,12 @@ extension SystemMachine {
 
     /// ENABLED asks for raw success before priority or movement filtering.
     func hasOwnedBinding<Root: _LinkedComposable>(
-        _ root: Root, selected action: Action, inside: Int? = nil, reuse: OwnedReadinessReuse<Spec>? = nil
+        _ root: Root, selected action: Action, inside: Int? = nil, reuse: OwnedReadinessReuse<Spec>? = nil,
+        query: _AuthoredCursor.Query = .observation
     ) throws -> Bool {
         var found = false
         try visitBindings(.value(root), selected: action, room: { true }, inside: inside, reuse: reuse,
-                       enabled: { _ in found = true }) { _ in true }
+                          query: query, enabled: { _ in found = true }) { _ in true }
         return found
     }
 
@@ -118,7 +119,7 @@ extension SystemMachine {
         includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], assertion: OwnedAssertion? = nil,
-        enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
+        query: _AuthoredCursor.Query = .observation, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
         reception: (Int, Front) -> Void = { _, _ in }, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
         _ receive: (MachineOutcome<Self>) throws -> Bool
@@ -157,7 +158,8 @@ extension SystemMachine {
             let bind = services?.gateway != nil ? Root._bindServices : nil
             try replay?.beginRecordedAttempt()
             let script = replay ?? ChoiceScript(picker: enabled == nil ? cursor?.picker : nil,
-                                                 single: enabled == nil && cursor?.requiresUniqueChoice == true)
+                                                 single: enabled == nil && cursor?.requiresUniqueChoice == true,
+                                                 refusals: cursor?.refusals ?? query.refusals)
             var ready = false
 
             func observe() throws {
@@ -262,7 +264,7 @@ extension SystemMachine {
                     let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
                     let took: Bool
                     do {
-                        let (accepted, failure) = try _firstFailedAssert(resuming: cursor) { assertions in
+                        let (accepted, failure) = try _firstFailedAssert(resuming: cursor ?? query.probe) { assertions in
                             try _TakenOutputs.capture(in: taken) {
                                 if let action, turn == nil, Self._hasReply(action) {
                                     guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
@@ -271,7 +273,7 @@ extension SystemMachine {
                                     do {
                                         reply = try Spec.perform(own, on: &model, choices: script, assertions: assertions)
                                     } catch let refusal as Refusal {
-                                        RefusalReasons.noteIfCollecting(refusal)
+                                        script.refusals?.record(refusal.reason)
                                         return false
                                     }
                                     guard let result = model as? Root, reply != nil else {
@@ -359,6 +361,7 @@ extension SystemMachine {
                 case .linked(let models, let shape):
                     guard let own = Spec._ownAction(action) else { throw SystemMachineError.memberMismatch }
                     guard try admits(demand: Spec._sends(action), on: shape.wires, from: models) else {
+                        cursor?.refusals?.record("A wire this step can send on is full")
                         return try yield(.capacityRejected(action))
                     }
                     try evaluating(action) {
@@ -379,7 +382,8 @@ extension SystemMachine {
             }
             if source != .roster {
                 guard let selected else { throw SystemMachineError.memberMismatch }
-                if source == .external, try !_acceptsArguments(selected) { return }
+                if source == .external,
+                   try !Spec._acceptsArguments(selected, on: snapshot._model(as: Spec.Model.self), refusals: cursor?.refusals) { return }
                 return try offer(selected)
             }
             try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), pools: snapshot.configuration.pools, offer)

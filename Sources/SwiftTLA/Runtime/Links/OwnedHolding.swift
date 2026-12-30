@@ -2,12 +2,12 @@
 /// step is not in place.
 @_documentation(visibility: internal)
 @inlinable
-public func _stepInPlace(_ step: () throws -> Bool?) -> Bool? {
+public func _stepInPlace(choices: ChoiceScript? = nil, _ step: () throws -> Bool?) -> Bool? {
     do {
         return try step()
     } catch let error {
         if _isRefusal(error) {
-            RefusalReasons.noteIfCollecting(error)
+            if let reasons = choices?.refusals, let refusal = error as? Refusal { reasons.record(refusal.reason) }
             return false
         }
         _failInPlaceStep(error)

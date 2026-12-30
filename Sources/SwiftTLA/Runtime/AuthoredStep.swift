@@ -203,7 +203,7 @@ public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { me
 /// assertion stops the program at the authored site.
 @_documentation(visibility: internal)
 public final class _AuthoredAssertions: Sendable {
-    private let failed = Locked<AssertionPlace?>(nil)
+    private let failed = Locked<Result<AssertionPlace, NativeMachineEvaluationError>?>(nil)
     /// The asserts the step's claims know, by where their calls are; nil when any assert of the step counts.
     let sites: [AuthoredBranchLocation]?
 
@@ -230,17 +230,18 @@ public final class _AuthoredAssertions: Sendable {
         }
     }
 
-    func record(_ place: AssertionPlace) {
+    func record(_ result: Result<AssertionPlace, NativeMachineEvaluationError>) {
         failed.withLock { first in
-            if first == nil { first = place }
+            if first == nil { first = result }
         }
     }
 
-    /// Drain the attempt even when it threw, before a sibling choice can run.
-    func take() -> AssertionPlace? {
-        failed.withLock { first in
+    /// A nested probe has already classified its assertion against the probed
+    /// operation's sites. Keep its failure intact, even if the caller refused.
+    func take() throws -> AssertionPlace? {
+        try failed.withLock { first in
             defer { first = nil }
-            return first
+            return try first?.get()
         }
     }
 
@@ -280,7 +281,8 @@ public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, 
     let text = message.isEmpty ? "" : ": " + message
     guard let log = assertions else { preconditionFailure("assert failed\(text)", file: file, line: line) }
     let known = log.knows(file: "\(file)", line: line, column: column)
-    log.record(.init(owner: owner.map(ObjectIdentifier.init), file: "\(file)", line: line, column: column, message: message, known: known))
+    log.record(.success(.init(owner: owner.map(ObjectIdentifier.init), file: "\(file)", line: line, column: column,
+                              message: message, known: known)))
     let place = "\(file):\(line):\(column)"
     if _AuthoredAssertions.written.withLock({ $0.insert(place).inserted }) {
         FileHandle.standardError.write(Data("SwiftTLA: assert failed at \(place)\(text); this way through the step has no successor.\n".utf8))
@@ -294,7 +296,7 @@ public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, 
 func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil, _ body: (_AuthoredAssertions) throws -> Void) throws {
     var thrown: (any Error)?
     do { try body(log) } catch { thrown = error }
-    if let first = log.take() {
+    if let first = try log.take() {
         guard first.known else { throw first.failure }
         try cursor?.rejected(first)
         throw Refusal(reason: "An assert on this path fails")
@@ -307,14 +309,13 @@ func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredC
 func _firstFailedAssert(resuming cursor: _AuthoredCursor?,
                         _ body: (_AuthoredAssertions?) throws -> Bool) throws -> (Bool, _AuthoredAssertions.AssertionPlace?) {
     guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(nil), nil) }
-    do {
-        let result = try body(log)
-        return (result, log.take())
-    } catch {
+    let result: Bool
+    do { result = try body(log) } catch {
         // The failed assertion preceded this error. Keep its original site.
-        if let first = log.take() { return (false, first) }
+        if let first = try log.take() { return (false, first) }
         throw error
     }
+    return (result, try log.take())
 }
 
 /// Where each member of a process family stands, from the machine's stored program counter.

@@ -10,7 +10,7 @@ private protocol ManualRoot: SystemSpecification where Configuration == EmptyMod
 private extension ManualRoot {
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
     static func _isInput(_: Action) -> Bool { false }
-    static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
+    static func _acceptsArguments(_: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { false }
     static func _sends(_: Action) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var _ownerFieldNames: [String] { [] }

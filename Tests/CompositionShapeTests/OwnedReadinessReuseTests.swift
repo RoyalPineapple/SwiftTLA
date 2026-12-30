@@ -1076,7 +1076,7 @@ private enum Polling: SystemSpecification {
         renders?.withLock { $0.append(action) }
         return action == 3 ? (.init(name: "tryInput", arguments: []), []) : nil
     }
-    static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool {
+    static func _acceptsArguments(_ action: Action, on model: Model, refusals: RefusalReasons?) throws -> Bool {
         model.admission?.withLock { $0.append(false) }
         return action == 3 && model.admission != nil
     }
@@ -1207,7 +1207,7 @@ private protocol PollingNetwork: SystemSpecification where Model == SerialSites,
 extension PollingNetwork {
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
     static func _isInput(_: Action) -> Bool { false }
-    static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
+    static func _acceptsArguments(_: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { false }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "LinkedPolling" }
     static var _hasLinkedMembers: Bool { true }

@@ -505,7 +505,7 @@ private enum TwinSites: AliasedSites {
     typealias Action = ReadinessWitness.Action
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
     static func _isInput(_: Action) -> Bool { false }
-    static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
+    static func _acceptsArguments(_: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { false }
     static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
                         assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
     typealias Model = SerialSites

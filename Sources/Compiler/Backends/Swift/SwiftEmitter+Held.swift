@@ -415,9 +415,9 @@ extension SwiftEmitter {
             apply = model.api.actions.isEmpty && uninhabited ? "" : "return false"
         } else {
             apply = """
-                guard _admitted || Self._admits(_input, on: self),
+                guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
                       let _request = \(type)._stepInput(_input) else { return false }
-                return SwiftTLA._stepInPlace {
+                return SwiftTLA._stepInPlace(choices: _choices) {
                     _ = try _performStep(_request, choices: _choices, assertions: _assertions)
                     return true
                 } == true

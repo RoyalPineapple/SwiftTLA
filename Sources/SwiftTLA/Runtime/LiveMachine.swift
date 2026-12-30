@@ -140,13 +140,12 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     func input(_ action: Machine.Action, to machine: Machine, admitted: Bool = false) throws -> Outcome where Machine: ScheduledSystem {
-        let (step, reason) = try RefusalReasons.collecting {
-            try Self.pick(using: picker) { trial, accept in
-                try machine.visitLive(action, inputOnly: true, resuming: .init(picking: trial),
-                                      services: services, admitted: admitted, accept)
-            }
+        let refusals = RefusalReasons()
+        let step = try Self.pick(using: picker) { trial, accept in
+            try machine.visitLive(action, inputOnly: true, resuming: .init(picking: trial, refusals: refusals),
+                                  services: services, admitted: admitted, accept)
         }
-        guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: reason) }
+        guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusals.reason) }
         return (step.successor, step.outputs)
     }
 

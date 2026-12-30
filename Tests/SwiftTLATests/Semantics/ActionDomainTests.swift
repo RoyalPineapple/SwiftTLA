@@ -5,6 +5,18 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 struct ActionDomainTests {
+    @Test("An independent observation cannot contribute to a refused step's explanation")
+    func independentProbe() throws {
+        let guest = try SelectedRecordAction.makeMachine()
+        let outside = guest.query
+        let refusals = RefusalReasons()
+        try forEachSuccessor(of: 0, resuming: .init(picking: nil, refusals: refusals), { _, _ in
+            #expect(try !guest.isEnabled(.write(packet: outside)))
+            throw Refusal(reason: "Outer refusal")
+        }, { _, _ in Issue.record("A refused step produced a successor") })
+        #expect(refusals.reason == "Outer refusal")
+    }
+
     @Test("Selected record enabledness agrees with dispatch by formal record identity")
     func selectsByFormalRecordIdentity() throws {
         var machine = try SelectedRecordAction.makeMachine()

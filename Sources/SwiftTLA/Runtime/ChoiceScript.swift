@@ -37,6 +37,7 @@ public final class ChoiceScript: Sendable {
         }
     }
 
+    public let refusals: RefusalReasons?
     @usableFromInline let run = Locked(Run())
     @usableFromInline let expectedSite: Int?
     @usableFromInline let expectedSizes: [Int]?
@@ -86,7 +87,8 @@ public final class ChoiceScript: Sendable {
     @usableFromInline var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
-                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil) {
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, refusals: RefusalReasons? = nil) {
+        self.refusals = refusals
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite
         self.expectedSizes = expectedSizes
@@ -363,44 +365,21 @@ final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
     init(_ values: [Element]) { self.values = values }
 }
 
-/// The reasons the refused runs gave while one application step was being worked out. A check installs none, so
-/// its runs only pay for reading the task local when a `#when` with a reason says no.
-@usableFromInline
-final class RefusalReasons: Sendable {
-    @TaskLocal private static var current: RefusalReasons?
+/// Only an input requesting a refusal explanation supplies this set. A nested
+/// enabledness probe contributes to the same explanation with its own choices.
+@_documentation(visibility: internal)
+public final class RefusalReasons: Sendable {
     private let given = Locked<Set<String>>([])
 
-    private init() {}
-
-    /// Keeps `reason` while reasons are being collected.
-    @usableFromInline
-    static func note(_ reason: StaticString) {
-        current?.given.withLock { _ = $0.insert("\(reason)") }
+    public func record(_ reason: StaticString) {
+        given.withLock { _ = $0.insert("\(reason)") }
     }
 
-    /// An inside turn can refuse on every scheduling pass. Only an input
-    /// collecting a diagnostic needs to open the error and read its reason.
-    @usableFromInline
-    static func noteIfCollecting(_ error: any Error) {
-        if current != nil, let refusal = error as? Refusal { note(refusal.reason) }
+    /// The order of attempts depends on the picker.
+    var reason: String {
+        let reasons = given.withLock { $0.sorted() }
+        return reasons.isEmpty ? Self.unexplained : reasons.joined(separator: "; ")
     }
 
-    /// Runs `body` and gives its result with every distinct reason a run inside it gave, sorted and joined by "; ".
-    /// The runs of a `#oneOf` come in a random order in an application's run, so the first reason would vary.
-    @usableFromInline
-    static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String) {
-        let reasons = RefusalReasons()
-        let result = try $current.withValue(reasons, operation: body)
-        let given = reasons.given.withLock { $0.sorted() }
-        return (result, given.isEmpty ? unexplained : given.joined(separator: "; "))
-    }
-
-    /// The reason when no run gave one.
     static let unexplained = "No step of this action can be taken in this state"
-}
-
-/// Notes why a generated machine found no step: a sent argument outside its `@In` values.
-@_documentation(visibility: internal)
-public func _noteRefusal(_ reason: StaticString) {
-    RefusalReasons.note(reason)
 }

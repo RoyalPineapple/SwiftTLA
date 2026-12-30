@@ -306,7 +306,7 @@ public protocol SystemSpecification: Sendable {
     /// Classify the typed action without evaluating its domain or rendering arguments.
     static func _isInput(_ action: Action) -> Bool
     /// Check just an explicit external binding. Internal calls bypass external argument domains.
-    static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool
+    static func _acceptsArguments(_ action: Action, on model: Model, refusals: RefusalReasons?) throws -> Bool
     static func _ownerFinished(_ model: Model) -> Bool
     static var _ownerInputs: [String: String] { get }
     static var _ownerTurnCount: Int { get }

@@ -191,7 +191,7 @@ private protocol ArmingSites: AliasedSites where OwnAction == ReadinessWitness.A
 
 extension ArmingSites {
     static func _isInput(_ action: Action) -> Bool { _ownAction(action) != nil }
-    static func _acceptsArguments(_ action: Action, on _: Model) throws -> Bool { _isInput(action) }
+    static func _acceptsArguments(_ action: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { _isInput(action) }
     static var _ownerInputs: [String: String] { ["arm": "arm"] }
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _ visit: (Action) throws -> Void) throws {
         try visit(.arm(failAt: 2))

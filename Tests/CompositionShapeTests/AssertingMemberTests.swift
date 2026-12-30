@@ -52,6 +52,18 @@ struct AssertingMemberTests {
         #expect(model.asserter.count == 2)
     }
 
+    @Test("A checked guard reports the probed action's assertion, even when the guard refuses")
+    func checkedProbeReportsTarget() throws {
+        let start = try ProbedAsserter.makeMachine()
+        let failure = try #require(throws: NativeMachineEvaluationError.self) { _ = try start.isEnabled(.target) }
+        guard case .assertionFailed(let place, _) = failure else {
+            Issue.record("The direct target must fail its assertion")
+            return
+        }
+        #expect(place.contains("AssertingMemberFixtures.swift:"))
+        #expect(throws: failure) { _ = try start.isEnabled(.inspect) }
+    }
+
     #if os(macOS) || os(Linux)
     @Test("The same queued receiver stops at its authored assertion with or without a picker")
     func deliveryStopsAtItsAssertion() async throws {
@@ -74,13 +86,6 @@ struct AssertingMemberTests {
 
     @Test("An enabledness probe inside an application action stops at the original assertion")
     func probeStopsAtItsAssertion() async throws {
-        let start = try ProbedAsserter.makeMachine()
-        do {
-            _ = try start.isEnabled(.target)
-            Issue.record("A checked query must report the target assertion")
-        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
-            #expect(place.contains("AssertingMemberFixtures.swift:"))
-        }
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try ProbedAsserter.makeMachine()
             _ = try machine.send(.inspect)

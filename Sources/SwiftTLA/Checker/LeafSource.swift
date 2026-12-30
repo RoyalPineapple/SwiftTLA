@@ -35,7 +35,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
 
     /// Only the requested action runs. A success answers enabledness, while a
     /// rejected choice can answer an assertion even when it yields no state.
-    func answer(_ question: Question, for action: Machine.Action,
+    func answer(_ question: Question, for action: Machine.Action, refusals: RefusalReasons? = nil,
                 _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void) throws -> Bool {
         let next: Next = try bindings.withLock { bindings in
             guard let previous = bindings[action] else {
@@ -51,7 +51,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             if let run = previous.continuation { return .resume(run) }
             return .answer(false)
         }
-        let script = ChoiceScript()
+        let script = ChoiceScript(refusals: refusals)
         switch next {
         case .answer(let result): return result
         case .start: break
@@ -125,22 +125,34 @@ public struct _AuthoredCursor: Sendable {
     private enum Source: Sendable {
         case application(ChoicePicker?)
         case selecting(ChoicePicker?)
-        case probe
+        case probe(checked: Bool)
         case resuming(ChoiceScript)
         case inspecting(ChoiceScript, @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void)
     }
 
     private let source: Source
-    private init(_ source: Source) { self.source = source }
-    init(script: ChoiceScript) { source = .resuming(script) }
+    public let refusals: RefusalReasons?
+
+    private init(_ source: Source, refusals: RefusalReasons?) {
+        self.source = source
+        self.refusals = refusals
+    }
+
+    init(script: ChoiceScript) { self.init(.resuming(script), refusals: script.refusals) }
+
+    init(resuming selection: Self?, refusals: RefusalReasons) {
+        self.init(selection?.source ?? .probe(checked: true), refusals: refusals)
+    }
 
     /// Only the run driver receives the committed picker. Observers run outside
     /// the attempted choice and cannot consume the next draw.
-    init(picking picker: ChoicePicker?) { source = .application(picker) }
+    init(picking picker: ChoicePicker?, refusals: RefusalReasons? = nil) {
+        self.init(.application(picker), refusals: refusals)
+    }
 
     /// Selecting a checked outcome retains assertion guards. Only a live send
     /// runs with application assertion semantics.
-    init(selecting picker: ChoicePicker?) { source = .selecting(picker) }
+    init(selecting picker: ChoicePicker?) { self.init(.selecting(picker), refusals: nil) }
 
     public static func random() -> Self { Self(selecting: _applicationPicker()) }
 
@@ -164,7 +176,32 @@ public struct _AuthoredCursor: Sendable {
 
     public enum Query: Sendable {
         case observation
-        case authored
+        case authored(choices: ChoiceScript?, assertions: _AuthoredAssertions?)
+
+        public var refusals: RefusalReasons? {
+            guard case .authored(let choices, _) = self else { return nil }
+            return choices?.refusals
+        }
+
+        /// The authored predicate is nonthrowing. Preserve a checked failure
+        /// until the enclosing attempt drains its first assertion.
+        public func answer(_ evaluate: () throws -> Bool) -> Bool {
+            do {
+                return try evaluate()
+            } catch {
+                guard case .authored(_, let assertions?) = self,
+                      let failure = error as? NativeMachineEvaluationError, case .assertionFailed = failure else {
+                    preconditionFailure("isEnabled(_:) failed: \(error)")
+                }
+                assertions.record(.failure(failure))
+                return false
+            }
+        }
+
+        var probe: _AuthoredCursor? {
+            guard case .authored(_, let assertions) = self else { return nil }
+            return _AuthoredCursor(.probe(checked: assertions != nil), refusals: refusals)
+        }
     }
 
     /// A nested question has its own diagnostic record if its caller is
@@ -172,9 +209,8 @@ public struct _AuthoredCursor: Sendable {
     @usableFromInline
     static func assertions(for cursor: Self?, sites: [AuthoredBranchLocation]?) -> _AuthoredAssertions? {
         switch cursor?.source {
-        case .application: return nil
-        case .probe: return nil
-        case .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
+        case .application, .probe(false): return nil
+        case .probe(true), .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
         }
     }
 
@@ -200,7 +236,7 @@ public struct _AuthoredCursor: Sendable {
 
     fileprivate init(inspecting script: ChoiceScript,
                      reject: @escaping @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void) {
-        source = .inspecting(script, reject)
+        self.init(.inspecting(script, reject), refusals: script.refusals)
     }
 
     /// A standalone invariant read shares observations for its own duration,
@@ -235,10 +271,10 @@ public struct _AuthoredCursor: Sendable {
             return observed.enabled(action)
         }
         if let source = LeafSource.collecting(machine) {
-            return try source.answer(.enabled, for: action, produce)
+            return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
         }
         do {
-            try produce(query == .authored ? Self(.probe) : nil) { _, _, _ in throw Found.first }
+            try produce(query.probe) { _, _, _ in throw Found.first }
             return false
         } catch Found.first {
             return true

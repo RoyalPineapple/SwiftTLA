@@ -223,9 +223,9 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     case none, one(Snapshot), many
 
     /// The one successor. `reason` says why the step was refused, for the error when there is none.
-    public func selected(reason: String) throws -> Snapshot {
+    public func selected(reason: @autoclosure () -> String) throws -> Snapshot {
         switch self {
-        case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
+        case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason())
         case .many: throw GeneratedMachineError.ambiguousAction
         case .one(let first): return first
         }

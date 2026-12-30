@@ -537,7 +537,7 @@ extension SwiftEmitter {
             let standalone = hasServiceReplies ? ", requesting: { throw SwiftTLA.ServiceWithoutGateway(call: $0) }" : ""
             let checking = hasServiceReplies ? ", requesting: { _ in nil }" : ""
             func step(_ request: String, resuming cursor: String) -> String {
-                "self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action\(request), resuming: \(cursor)))"
+                "self = try SwiftTLA._nativeSelectedSendOutcome(resuming: \(cursor)) { try _sendOutcome(for: action\(request), resuming: $0) }"
             }
             if !model.surface.emitsValueStep || !usesActionAsStepInput {
                 declarations.append(DeclSyntax(stringLiteral: """
@@ -1969,7 +1969,7 @@ extension SwiftEmitter {
                     let key = try processKey(binding, for: counter.id)
                     entry = """
                         guard \(turnPosition(slot, key: key, at: here)) else {
-                            SwiftTLA._noteRefusal("The process is not at this step")
+                            _cursor?.refusals?.record("The process is not at this step")
                             return
                         }
                         """
@@ -2128,7 +2128,7 @@ extension SwiftEmitter {
                         admitPattern.append("\(apiBinding.argumentPrefix)let \(name)")
                         checks.append("""
                         guard \(check) else {
-                            SwiftTLA._noteRefusal("\(authored.parameter) is not one of its @In values")
+                            _refusals?.record("\(authored.parameter) is not one of its @In values")
                             return false
                         }
                         """)
@@ -2229,9 +2229,11 @@ extension SwiftEmitter {
         }
         """ : ""
         let input = model.surface.isOwnPart ? model.inputActionType : "Action"
-        let admits = "\(admissionOwner)._admits(action, on: self)"
-        let selectedAdmission = admitCases.isEmpty ? "" : "guard selected == nil || \(admits) else { return }"
-        let sendAdmission = admitCases.isEmpty ? "" : "guard \(admits) else { return .none }"
+        func admits(_ reasons: String) -> String {
+            "\(admissionOwner)._admits(action, on: self, refusals: \(reasons))"
+        }
+        let selectedAdmission = admitCases.isEmpty ? "" : "guard selected == nil || \(admits("_cursor?.refusals")) else { return }"
+        let sendAdmission = admitCases.isEmpty ? "" : "guard \(admits("_cursor?.refusals")) else { return .none }"
         if !admitCases.isEmpty, hasUnmodeledCases || admitCases.count < model.api.actions.count {
             admitCases.append("default: return true")
         }
@@ -2244,7 +2246,8 @@ extension SwiftEmitter {
         /// The checker supplies a lazy projection. Live calls supply the actual value.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: \(input),
-                                    on _load: @autoclosure () throws -> \(model.typeName)) rethrows -> \(nativeBoolType) {
+                                    on _load: @autoclosure () throws -> \(model.typeName),
+                                    refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> \(nativeBoolType) {
             \(allowed)
         }
         fileprivate static func _visitActionCandidates(\(routedModel)\(poolParameter)_ visit: (\(input)) throws -> Void) throws {
@@ -2313,7 +2316,7 @@ extension SwiftEmitter {
             try _bindingEnabled(action, query: .observation)
         }
         func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType) {
-            \(admitCases.isEmpty ? "" : "guard \(admits) else { return false }")
+            \(admitCases.isEmpty ? "" : "guard \(admits("query.refusals")) else { return false }")
             return try _hasOutcome(for: action, query: query)
         }
         @_documentation(visibility: internal)

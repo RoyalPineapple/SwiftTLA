@@ -40,12 +40,12 @@ struct _ModelRun<Model: _LinkedModel> {
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        var refusal = RefusalReasons.unexplained
+        let refusals = input.map { _ in RefusalReasons() }
         let apply: ((inout Model, ChoiceScript) throws -> Bool)? = input.map { input in
             { model, choices in model._apply(input, admitted: admitted, choices: choices, assertions: nil) }
         }
         let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, picking: picker, services: services,
-                                        apply: apply, refused: { refusal = $0 }, take: {
+                                        apply: apply, refusals: refusals, take: {
             try $0._take($1, includeStutters: false, services: services, choices: $2, assertions: nil)
         }, publish: { model in
             let said = !model._said.isEmpty
@@ -64,7 +64,7 @@ struct _ModelRun<Model: _LinkedModel> {
         }, settle: { model, moved in
             machine = try last ?? store(model, moved)
         })
-        guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
+        guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusals?.reason ?? RefusalReasons.unexplained) }
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
@@ -80,7 +80,7 @@ struct _ModelRun<Model: _LinkedModel> {
 
     private static func advance(_ model: inout Model, fixed: [Model._Turn]?, order: inout _TurnOrder,
                                 picking picker: ChoicePicker?, services: ServiceCalls?, apply: ((inout Model, ChoiceScript) throws -> Bool)?,
-                                refused: ((String) -> Void)? = nil,
+                                refusals: RefusalReasons? = nil,
                                 take: (inout Model, Model._Turn, ChoiceScript) throws -> Bool,
                                 publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixed)
@@ -99,10 +99,13 @@ struct _ModelRun<Model: _LinkedModel> {
         lazy var strict = ChoiceScript(single: true)
         func taking(_ step: (inout Model, ChoicePicker?) throws -> Bool) throws -> Bool {
             if let attempts { return try attempts.take { try step(&model, $0) } }
+            return try checked(strict) { try step(&model, nil) }
+        }
+        func checked(_ script: ChoiceScript, _ step: () throws -> Bool) throws -> Bool {
             // The single-choice cursor refuses the first ambiguous pick. A generated
             // guard may translate that refusal to false, so inspect it before commit.
-            let ran = try step(&model, nil)
-            if strict.ambiguous { throw GeneratedMachineError.ambiguousAction }
+            let ran = try step()
+            if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
             return ran
         }
         // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
@@ -130,17 +133,13 @@ struct _ModelRun<Model: _LinkedModel> {
         }
         return try order.drive(input: apply != nil, oldestFirst: oldest) {
             guard let apply else { throw ExplorationError.configurationMismatch }
-            func offer() throws -> Bool {
-                try taking { model, trial in
-                    guard let trial else { return try apply(&model, strict) }
-                    return try firstBinding(picking: trial) { try apply(&model, $0) }
+            if let attempts {
+                return try attempts.take { trial in
+                    try firstBinding(picking: trial, refusals: refusals) { try apply(&model, $0) }
                 }
             }
-            guard let refused else { return try offer() }
-            // One explanation covers all alternatives, regardless of shuffled order.
-            let (accepted, reason) = try RefusalReasons.collecting(offer)
-            if !accepted { refused(reason) }
-            return accepted
+            let choices = refusals.map { ChoiceScript(single: true, refusals: $0) } ?? strict
+            return try checked(choices) { try apply(&model, choices) }
         } turn: { active in
             if let addresses = roster.addresses { try active.reconcile(addresses) }
             let selected = try active.execution.next(count: roster.count, oldestFirst: oldest) { position, admitted -> Void? in

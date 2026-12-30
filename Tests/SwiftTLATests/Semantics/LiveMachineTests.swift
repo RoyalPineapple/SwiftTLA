@@ -94,11 +94,13 @@ struct LiveMachineTests {
         #expect(before.queues[input].capacity == 2)
         // A linked delivery is independent of input admission. Ask for the
         // delivery itself to see why the ring still occupies the door.
-        let (ready, refusal) = try RefusalReasons.collecting {
-            try machine.isEnabled(.deliver_self__send_chime)
+        #expect(try !machine.isEnabled(.deliver_self__send_chime))
+        let refusals = RefusalReasons()
+        try machine.visitLive(.deliver_self__send_chime, inputOnly: false, resuming: .init(picking: nil, refusals: refusals)) { _ in
+            Issue.record("A muted chime accepted the ring")
+            return false
         }
-        #expect(!ready)
-        #expect(refusal == "!muted does not hold")
+        #expect(refusals.reason == "!muted does not hold")
         #expect(machine.snapshot == before)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A wire this step can send on is full")) {
             try machine.send(.press)

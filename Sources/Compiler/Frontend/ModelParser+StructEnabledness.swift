@@ -12,16 +12,17 @@ extension StructModelSyntax {
     static func enablednessDeclarations(targetBinding: Bool, holder: Bool) -> String {
         // A target-bound claim calls the selector from its original Swift file.
         let access = targetBinding ? "" : "private "
-        let answer = holder ? "Self._swiftTLAEnabled(action, on: self)" : "self._bindingEnabled(action, query: .authored)"
+        let answer = holder ? "Self._swiftTLAEnabled(action, on: self, query: query)" : "self._bindingEnabled(action, query: query)"
         return """
         \(access)enum _EnabledStep: Sendable {
             case action(Action)
         }
-        \(access)func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        \(access)func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                                _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
             switch step {
             case .action(let action):
-                do { return try \(answer) }
-                catch { preconditionFailure("isEnabled(_:) failed: \\(error)") }
+                return query.answer { try \(answer) }
             }
         }
         """

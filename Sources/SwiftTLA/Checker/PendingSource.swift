@@ -318,7 +318,7 @@ extension SystemMachine: CollectingOwner {
     /// An authored guard uses its actual entry value. A standalone call
     /// has no frontier entry and leaves no evidence behind.
     @_documentation(visibility: internal)
-    public static func _ownedEnabled(_ action: Action, on model: Spec.Model) throws -> Bool {
+    public static func _ownedEnabled(_ action: Action, on model: Spec.Model, query: _AuthoredCursor.Query = .observation) throws -> Bool {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
         if let row = _AuthoredEnabledness.owner as? CompletedRow<Self> {
@@ -329,18 +329,18 @@ extension SystemMachine: CollectingOwner {
         if let source = _AuthoredEnabledness.matching(OwnedSource<Spec>.self, where: {
             $0.machine.configuration == configuration && $0.machine.snapshot.owner.matches(model)
         }) {
-            return try source.machine._ownedEnabled(action)
+            return try source.machine._ownedEnabled(action, query: query)
         }
         let machine = Self(owned: root, configuration: SystemConfiguration(value: configuration))
-        return try machine._ownedEnabled(action)
+        return try machine._ownedEnabled(action, query: query)
     }
 
     @_documentation(visibility: internal)
-    public func _ownedEnabled(_ action: Action) throws -> Bool {
+    public func _ownedEnabled(_ action: Action, query: _AuthoredCursor.Query = .observation) throws -> Bool {
         guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
         do {
             return try _TakenOutputs.isolating {
-                try hasOwnedBinding(root, selected: action, reuse: collectedTurns)
+                try hasOwnedBinding(root, selected: action, reuse: collectedTurns, query: query)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason

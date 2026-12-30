@@ -37,32 +37,43 @@ struct LinkedCopiesTests {
         #expect(try !owner.isEnabled(.deliver_self__send_hub))
         #expect(try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5).isEmpty)
 
-        // A fresh expansion reaches the addressed send. After the claim has
-        // probed that same binding the row still owes the rejection, but the
-        // sender must not run a second time and issue another refusal.
-        func expand(_ pending: PendingSource<LinkToHub.Interleaving>) throws -> String {
+        let refusals = RefusalReasons()
+        try owner.visitLive(.deliver_self__send_hub, inputOnly: false, resuming: .init(picking: nil, refusals: refusals)) { _ in
+            Issue.record("The request reached a full copy")
+            return false
+        }
+        #expect(refusals.reason == "A copy's inbox has no room")
+
+        // A fresh expansion and a row consuming the claim's saved rejection
+        // both owe exactly one rejection at the original delivery.
+        func expand(_ pending: PendingSource<LinkToHub.Interleaving>) throws {
             var attempts = 0
             var rejected = 0
-            let (_, reason) = try RefusalReasons.collecting {
-                try pending.visit { event in
-                    switch event {
-                    case .attempt(.deliver_self__send_hub): attempts += 1
-                    case .capacityRejected(.deliver_self__send_hub): rejected += 1
-                    case .step(let step): #expect(step.action != .deliver_self__send_hub)
-                    default: break
-                    }
-                    return true
+            try pending.visit { event in
+                switch event {
+                case .attempt(.deliver_self__send_hub): attempts += 1
+                case .capacityRejected(.deliver_self__send_hub): rejected += 1
+                case .step(let step): #expect(step.action != .deliver_self__send_hub)
+                default: break
                 }
+                return true
             }
             #expect(attempts == 1 && rejected == 1)
-            return reason
         }
-        let full = "A copy's inbox has no room"
-        #expect(try expand(PendingSource(owner)).contains(full))
+        try expand(PendingSource(owner))
         let pending = PendingSource(owner)
         let failures = try pending.collect { try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5) }
         #expect(failures.isEmpty)
-        #expect(try !expand(pending).contains(full))
+        let wire = try #require(owner.wires.firstIndex { $0.delivery == .deliver_self__send_hub })
+        let source = try #require(pending.collect { owner.linkedSource })
+        let receipt = try #require(source.demand.withLock { $0.fronts[wire] })
+        #expect(receipt.accepted)
+        guard case .capacityRejected(.some)? = receipt.first else {
+            Issue.record("The claim did not retain the rejected attempt")
+            return
+        }
+        try expand(pending)
+        #expect(source.demand.withLock { $0.fronts[wire] == nil })
         #expect(owner.snapshot == blocked)
         try owner.step(._inside_hub(.deliver_self__send_lights(id)))
         try owner.step(.deliver_self__send_hub)

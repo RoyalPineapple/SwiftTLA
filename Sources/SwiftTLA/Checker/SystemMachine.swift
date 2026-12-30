@@ -564,7 +564,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard let box = destination.path.last, members.indices.contains(box),
                   let queue = members[box].driver?.queues.inbox else { throw SystemMachineError.memberMismatch }
             guard queue.hasRoom(for: destination.count) else {
-                RefusalReasons.note("A wire this step can send on is full")
                 return false
             }
         }
@@ -573,7 +572,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard let port = index == publishing ? wire.outputPort : wire.port else { continue }
             let count = demand[port]
             guard queues[index].hasRoom(for: count) else {
-                RefusalReasons.note("A wire this step can send on is full")
                 return false
             }
         }

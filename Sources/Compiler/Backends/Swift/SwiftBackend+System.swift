@@ -114,12 +114,13 @@ extension SwiftBackend {
         }
         return """
             \(StructModelSyntax.enablednessDeclarations(targetBinding: targetBinding, holder: true))
-            fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self,
+                                                     query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _selected: Interleaving.Action
                 switch _action {
                 \(cases.joined(separator: "\n"))
                 }
-                return try Interleaving._ownedEnabled(_selected, on: _model)
+                return try Interleaving._ownedEnabled(_selected, on: _model, query: query)
             }
 
             """
@@ -145,16 +146,14 @@ extension SwiftBackend {
             \(operation)
             \(access)enum _OwnedSelection: Swift.Sendable { case action(_OwnedOperation) }
 
-            \(access)func isEnabled(_ _probe: _OwnedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            \(access)func isEnabled(_ _probe: _OwnedSelection, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                                    _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _selected: Interleaving.Action
                 switch _probe {
                 case .action(let _operation): _selected = _operation.selected
                 }
-                do {
-                    return try Interleaving._ownedEnabled(_selected, on: self)
-                } catch {
-                    preconditionFailure("isEnabled(_:) failed: \\(error)")
-                }
+                let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
+                return query.answer { try Interleaving._ownedEnabled(_selected, on: self, query: query) }
             }
 
             """
@@ -618,7 +617,7 @@ extension SwiftBackend {
     private static let noOwnerInputs = """
         public static func _visitOwnerInputs(_: Model, pools _: SwiftTLA.MemberIDPools, _: (Action) throws -> Void) throws {}
         public static func _isInput(_: Action) -> Swift.Bool { false }
-        public static func _acceptsArguments(_: Action, on _: Model) -> Swift.Bool { false }
+        public static func _acceptsArguments(_: Action, on _: Model, refusals _: SwiftTLA.RefusalReasons?) -> Swift.Bool { false }
         """
 
     /// The root value already stores its state, control and outputs. Bind its typed
@@ -686,7 +685,7 @@ extension SwiftBackend {
         if external.isEmpty {
             accepts = "return false"
         } else {
-            let check = "return Model._admits(input, on: model)"
+            let check = "return Model._admits(input, on: model, refusals: _refusals)"
             let names = external.map { ".\($0.action.swiftIdentifier)" }.joined(separator: ", ")
             let all = external.count == compiled.api.actions.count && compiled.surface.actionCases.count <= external.count
             let match = all ? check : "switch input { case \(names): \(check); default: return false }"
@@ -705,7 +704,7 @@ extension SwiftBackend {
                 \(actionCount > 1 ? "guard case ._input = action else { return false }" : "")
                 return _ownAction(action) != nil
             }
-            public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+            public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
                 \(accepts)
             }
             """
@@ -1379,9 +1378,9 @@ extension SwiftBackend {
         guard system.own?.actions.isEmpty == false else { return (take, "return false") }
         let apply = """
             guard case ._input(let _own) = _input,
-                  _admitted || \(systemSpecificationName)._acceptsArguments(_input, on: self),
+                  _admitted || \(systemSpecificationName)._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
                   let _request = Self._stepInput(_own) else { return false }
-            return SwiftTLA._stepInPlace {
+            return SwiftTLA._stepInPlace(choices: _choices) {
                 _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
                 return true
             } == true

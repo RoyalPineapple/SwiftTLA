@@ -167,7 +167,7 @@ package enum AttemptMethods {
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             if let name = roles.localName(node.calledExpression) {
-                if name == "assert" { direct = true }
+                if name == "assert" || name == "isEnabled" { direct = true }
                 names.insert(name)
             }
             if roles.child(node) != nil { direct = true }
@@ -217,7 +217,7 @@ package enum AttemptMethods {
                 if name == "assert", let condition = call.arguments.first?.expression {
                     return assertion(node, condition: condition, message: call.arguments.dropFirst().first?.expression)
                 }
-                guard plan.lifted.contains(name) else { return rewritten }
+                guard name == "isEnabled" || plan.lifted.contains(name) else { return rewritten }
             } else if var access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base {
                 if base.trimmedDescription == "SwiftTLA",
                    ["_oneOf", "_serviceAnswer", "_serviceAttempt", "_serviceAttemptReturn", "_serviceReturn"]
