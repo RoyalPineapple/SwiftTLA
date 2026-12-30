@@ -99,6 +99,13 @@ struct ProbedAsserter {
 }
 
 @TLAModel
+struct LinkedFailingTurn {
+    @Linked var worker = AssertInWholeTurn()
+
+    @Action mutating func submit() throws { try $worker.send(.nudge) }
+}
+
+@TLAModel
 struct QueuedAsserter {
     @Linked var receiver = AssertInAction()
 

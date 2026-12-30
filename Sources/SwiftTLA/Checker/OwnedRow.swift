@@ -238,7 +238,7 @@ extension SystemMachine {
                             let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
                             let took: Bool
                             do {
-                                let (accepted, failure) = try _firstFailedAssert {
+                                let (accepted, failure) = try _firstFailedAssert(resuming: cursor) {
                                     try _TakenOutputs.capture(in: taken) {
                                         if let action, turn == nil, Self._hasReply(action) {
                                             guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {

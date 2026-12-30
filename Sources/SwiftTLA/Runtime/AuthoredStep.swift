@@ -281,10 +281,11 @@ func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) 
     if let thrown { throw thrown }
 }
 
-/// Runs `body`, an author's step taken in place while the checker composes models, under a record that knows no
-/// assert: the first false one, which fails the step at its line.
-func _firstFailedAssert<Result>(_ body: () throws -> Result) rethrows -> (Result, NativeMachineEvaluationError?) {
-    let log = _AuthoredAssertions(sites: [])
+/// An owned turn nested inside a linked member still belongs to the calling
+/// operation. Only checked turns record their first failed assertion.
+func _firstFailedAssert<Result>(resuming cursor: _AuthoredCursor?,
+                                _ body: () throws -> Result) rethrows -> (Result, NativeMachineEvaluationError?) {
+    guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(), nil) }
     do {
         let result = try _AuthoredAssertions.$current.withValue(log) { try body() }
         return (result, log.take().first?.failure)

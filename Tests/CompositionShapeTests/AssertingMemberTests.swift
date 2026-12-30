@@ -88,6 +88,36 @@ struct AssertingMemberTests {
         }, "\(stderr)")
     }
 
+    @Test("An owned turn behind a link reports on observation and traps on startup")
+    func linkedOwnedTurnKeepsItsCaller() async throws {
+        typealias Machine = LinkedFailingTurn.Interleaving
+        let machine = try Machine.makeMachine()
+        let before = machine.snapshot
+        let turn = Machine.Action._inside_worker(._inside_self(.advance))
+        do {
+            try machine.visitOutcomes(for: turn) { event in
+                if case .step = event { Issue.record("The failed worker published a transition") }
+                return true
+            }
+            Issue.record("The worker's first turn must fail after its child writes")
+        } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
+            #expect(failure.action == turn)
+            guard case .assertionFailed(let place, _) = failure.reason else { Issue.record("Wrong worker fault"); return }
+            #expect(place.contains("AssertingMemberFixtures.swift:"))
+        }
+        #expect(machine.snapshot == before)
+
+        let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var start = try LinkedFailingTurn.Interleaving.makeMachine()
+            try MachineRun.run(&start, input: nil) { _, _ in }
+        }
+        let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
+        #expect(!stderr.contains("assert failed at"), "\(stderr)")
+        #expect(stderr.split(separator: "\n").contains {
+            $0.contains("AssertingMemberFixtures.swift:") && $0.contains("assert failed")
+        }, "\(stderr)")
+    }
+
     /// The third turn writes 3 and then asserts `count < 3`: the program stops there, in place, in every build.
     @Test func falseAssertionStops() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
