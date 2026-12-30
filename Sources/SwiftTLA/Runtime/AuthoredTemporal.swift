@@ -50,6 +50,26 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         }
     }
 
+    /// One TotalMap getter supplies every column for this observation.
+    /// Domain binding uses the checked keys and never evaluates its values.
+    public static func keyed<IDs: Sequence>(
+        ids: IDs, observesIdle: Bool = false,
+        word: (Self) -> TemporalCondition<Self>,
+        _ getter: @escaping @Sendable (Snapshot, _AuthoredCursor.Query) throws -> TotalMap<IDs.Element, Bool>
+    ) -> _TemporalBinding<Snapshot> where IDs.Element: Hashable & Sendable {
+        let keys = _claimIds(Set(ids))
+        let declaration = keys.count > 1 ? TemporalDeclaration() : nil
+        let read: @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> [Bool] = { state, _, query in
+            let values = try getter(state, query)
+            guard values.count == keys.count else { throw ExplorationError.configurationMismatch }
+            return keys.map { values[$0] }
+        }
+        let members = keys.indices.map { index in
+            word(Self(scope: .state, column: index, binding: declaration, observesIdle: observesIdle, read: read))
+        }
+        return (.all(members), keys.map { _reportValue($0) })
+    }
+
     func project<Root: Sendable>(
         collecting owner: (@Sendable (Root, Root) -> _AuthoredEnabledness.Binding?)? = nil,
         _ values: @escaping @Sendable (Root, Root) throws -> (Snapshot, Snapshot)
