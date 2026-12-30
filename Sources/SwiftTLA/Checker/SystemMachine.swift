@@ -659,7 +659,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                             posts += step.published.map { wires[outbox].publication($0, in: members) }
                         }
                         result.receipt = TurnReceipt(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
-                                                     inside: site, outputs: routed.outputs, posts: posts, reply: step.reply)
+                                                     inside: site, outputs: routed.outputs, posts: posts, reply: step.reply,
+                                                     choice: recordedChoice(inside: site))
                     }
                     try yield(.step(result))
                 }

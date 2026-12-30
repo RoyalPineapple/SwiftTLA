@@ -1046,7 +1046,6 @@ extension CheckerRun {
         typealias Request = Checker.Output
         var next: Request?
         var visit = 0
-        var currentSite: Int?
         var actionVisits: [Machine.Action: Int] = [:]
         var retainedInRow = 0
         func errorWithScope(_ error: ExplorationError) throws -> any Error {
@@ -1202,19 +1201,21 @@ extension CheckerRun {
         // The visitor suspends between outcomes while the Checker reviews one arrival. An answer other
         // than admit, retain or skip hands control back to the source loop immediately.
         func review(_ candidate: Machine, from prior: PendingSource<Machine>? = nil, predecessor: Int? = nil,
-                    action: Machine.Action? = nil, level: Int, permitted: Bool = true, receipt: TurnReceipt? = nil) throws -> Bool {
+                    action: Machine.Action? = nil, level: Int, permitted: Bool = true,
+                    binding: (receipt: TurnReceipt?, choice: RecordedChoice?)? = nil) throws -> Bool {
             let pending = PendingSource(candidate, observingIdle: observeIdle)
             return try pending.collect(from: prior) {
                 try reviewPending(pending, from: prior?.machine, predecessor: predecessor, action: action, level: level,
-                                  permitted: permitted, receipt: receipt)
+                                  permitted: permitted, binding: binding)
             }
         }
 
         func reviewPending(_ pending: PendingSource<Machine>, from parent: Machine?, predecessor: Int?,
-                           action: Machine.Action?, level: Int, permitted: Bool, receipt: TurnReceipt?) throws -> Bool {
+                           action: Machine.Action?, level: Int, permitted: Bool,
+                           binding: (receipt: TurnReceipt?, choice: RecordedChoice?)?) throws -> Bool {
             let candidate = pending.machine
             let initial = predecessor == nil
-            evidence?.beginArrival(visit, host: engine.checkedVisit + 1, receipt: receipt)
+            evidence?.beginArrival(visit, host: engine.checkedVisit + 1, receipt: binding?.receipt)
             var observedSafety = false
             var capturedGoals: [Bool]?
             var capturedInvariants: [Bool]?
@@ -1240,13 +1241,12 @@ extension CheckerRun {
                     if retaining { engine.excludedSlots.insert(edgeCount) }
                 }
                 retainedInRow += 1
-                let choice = retaining ? receipt?.choice ?? recordedChoice(inside: currentSite) : nil
                 try evidence?.retain(action, snapshot: snapshot, redirected: redirected, local: retainedInRow,
                                      source: predecessor, target: target, ordinal: actionVisits[action] ?? 1,
-                                     choice: choice)
+                                     choice: binding?.choice)
                 if discovered {
                     try evidence?.discovered(target, recording: &discovery, from: predecessor,
-                                             on: parent ?? candidate, action: action, choice: choice)
+                                             on: parent ?? candidate, action: action, choice: binding?.choice)
                 }
                 edgeCount += 1
                 runs?.retained(edgeCount, redirect: redirected ? pending : nil)
@@ -1457,10 +1457,8 @@ extension CheckerRun {
                 let action = step.action
                 let successor = step.successor
                 visit += 1
-                if retaining {
-                    currentSite = step.inside
-                    actionVisits[action, default: 0] += 1
-                }
+                let binding = retaining ? step.recordedBinding() : nil
+                if retaining { actionVisits[action, default: 0] += 1 }
                 capture?.record(step)
                 let processingStartedAt = processingTime.start()
                 defer { processingTime.finish(processingStartedAt) }
@@ -1481,7 +1479,7 @@ extension CheckerRun {
                     breadcrumbs?.action(action, at: source)
                 }
                 let proceed = try review(successor, from: pending, predecessor: source, action: action,
-                                         level: successorLevel, permitted: permitted, receipt: retaining ? step.recordedReceipt() : nil)
+                                         level: successorLevel, permitted: permitted, binding: binding)
                 if retainEnabledness && proceed && position == edgeCount {
                     evidence?.omittedBindings[source, default: []].insert(action)
                 }

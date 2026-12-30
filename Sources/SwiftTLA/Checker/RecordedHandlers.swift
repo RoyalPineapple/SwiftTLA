@@ -34,7 +34,7 @@ package struct TurnReceipt: Equatable, Sendable {
         self.nested = nested
         self.inside = inside
         self.outputs = outputs
-        self.choice = choice ?? recordedChoice(inside: inside)
+        self.choice = choice
     }
 
     package static func recording<R>(_ body: () throws -> R) rethrows -> R {
@@ -45,11 +45,17 @@ package struct TurnReceipt: Equatable, Sendable {
 extension MachineStep {
     /// A leaf has no handler cascade. Preserve its selected bindings at the
     /// same callback as an enclosing holder, before the next odometer advance.
+    func recordedBinding() -> (receipt: TurnReceipt?, choice: RecordedChoice?) {
+        if let receipt { return (receipt, receipt.choice) }
+        let binding = recordedChoice(inside: inside)
+        guard _TakenOutputs.recording, let choice = binding,
+              !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, binding) }
+        return (TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice), choice)
+    }
+
     package func recordedReceipt() -> TurnReceipt? {
-        if let receipt { return receipt }
-        guard _TakenOutputs.recording, let choice = recordedChoice(inside: inside),
-              !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return nil }
-        return TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice)
+        guard _TakenOutputs.recording else { return receipt }
+        return recordedBinding().receipt
     }
 }
 

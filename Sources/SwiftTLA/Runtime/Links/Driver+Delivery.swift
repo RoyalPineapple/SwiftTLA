@@ -141,7 +141,7 @@ extension Driver: PhysicalDriver {
             step.published = labels
             step.acknowledged = answer?.leases
             let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
-                taken: taken, inside: nil, outputs: labels, posts: posts)]
+                taken: taken, inside: nil, outputs: labels, posts: posts, choice: recordedChoice())]
             try visit(.step(step, nested: nested))
         })
     }

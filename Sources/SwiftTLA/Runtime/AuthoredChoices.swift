@@ -127,14 +127,20 @@ package enum RecordedChoiceError: Error, Equatable {
 
 /// Capture this at the successful callback, before the next odometer advance.
 package func recordedChoice(inside: Int? = nil) -> RecordedChoice? {
-    guard let script = ChoiceScript.current, script.picker == nil, !script.single else { return nil }
-    let run = script.run.withLock { $0 }
-    var values: [TLAValue] = []
-    for (position, index) in run.taken.enumerated() {
-        guard run.orders.indices.contains(position), let value = run.orders[position]?.binding(at: index) else { return nil }
-        values.append(value)
+    ChoiceScript.current?.recorded(inside: inside)
+}
+
+extension ChoiceScript {
+    func recorded(inside: Int?) -> RecordedChoice? {
+        guard picker == nil, !single else { return nil }
+        let run = self.run.withLock { $0 }
+        var values: [TLAValue] = []
+        for (position, index) in run.taken.enumerated() {
+            guard run.orders.indices.contains(position), let value = run.orders[position]?.binding(at: index) else { return nil }
+            values.append(value)
+        }
+        return RecordedChoice(taken: run.taken, sizes: run.sizes, values: values, inside: inside)
     }
-    return RecordedChoice(taken: run.taken, sizes: run.sizes, values: values, inside: inside)
 }
 
 /// Run one typed checker visit, refusing invalid evidence before delivering a successor.

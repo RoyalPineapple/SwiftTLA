@@ -160,9 +160,9 @@ package struct DiscoveryReceipt: Codable, Sendable {
             return try? PropertyListEncoder().encode(Self(call: nil, choice: nil, occurrence: occurrence, bindings: bindings,
                                                           parameters: parameters, copies: bounds.isEmpty ? nil : bounds))
         }
-        guard let call = try? machine.formalCall(for: action),
+        guard let choice, let call = try? machine.formalCall(for: action),
               let digest = try? DiscoveryDigest.of(machine.formalProjection(of: target), receipt) else { return nil }
-        return try? PropertyListEncoder().encode(Self(call: call, choice: choice ?? recordedChoice(),
+        return try? PropertyListEncoder().encode(Self(call: call, choice: choice,
                                                       occurrence: occurrence, digest: digest))
     }
 

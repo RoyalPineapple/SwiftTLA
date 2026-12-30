@@ -401,6 +401,27 @@ extension SharedDiscoveryTests {
     private enum Interruption: Error { case requested }
 
 
+    @Test("Encoding a missing incoming choice cannot take a binding from an unrelated active step")
+    func unrelatedBinding() throws {
+        let start = try #require(DiscoveryCuts.initialMachines().first)
+        var bindings: [Int] = []
+        try _forEachAuthoredSuccessor(of: 0, { $0 = try _oneOf([7, 8]) }, { picked in
+            bindings.append(picked)
+            let current = try #require(recordedChoice())
+            #expect(current.values == [.int(picked)])
+            let receipt = TurnReceipt(taken: [], inside: nil, outputs: [])
+            #expect(receipt.choice == nil)
+            let missing = DiscoveryReceipt.encode(machine: start, action: .move, occurrence: 1, target: start.snapshot)
+            #expect(missing == nil)
+            let supplied = RecordedChoice(taken: [], sizes: [])
+            let data = try #require(DiscoveryReceipt.encode(machine: start, action: .move, occurrence: 1,
+                choice: supplied, target: start.snapshot))
+            let saved = try PropertyListDecoder().decode(DiscoveryReceipt.self, from: data)
+            #expect(saved.choice == supplied)
+        })
+        #expect(bindings == [7, 8])
+    }
+
     @Test("The same script must reproduce the archived target, output order and reply")
     func boundEffects() throws {
         let states = try DiscoveryCuts.initialMachines()
