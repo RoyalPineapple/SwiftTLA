@@ -142,7 +142,7 @@ extension StructModelSyntax {
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
             _ turns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
-            mapsPosition: Bool, several: Bool
+            mapsPosition: Bool, several: Bool, access: String
         ) -> String {
             let steps = turns.filter { $0.processTurn?.isImplicit == false && turnsByName[$0.function.name.text] != nil }
             var source = StructModelSyntax.asyncSignatures(for: function, procedures: procedures.filter { owns($0.name.text) },
@@ -155,8 +155,9 @@ extension StructModelSyntax {
                 "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
             }.joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
+            // Only a refinement initializer exposes Position in its signature.
             source += """
-            enum \(position.type): \(raw)Hashable, Sendable, CaseIterable {
+            \(mapsPosition ? access : "")enum \(position.type): \(raw)Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 

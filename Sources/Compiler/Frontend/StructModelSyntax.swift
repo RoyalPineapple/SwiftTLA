@@ -646,7 +646,8 @@ package struct StructModelSyntax {
         }
         for process in processes {
             source += process.declarations(actions.filter(\.isProcessTurn), procedures: procedures,
-                throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1)
+                throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1,
+                access: access)
         }
         for property in properties where property.role == .temporal {
             if let selector = property.temporalSelection { source += "\n" + selector.declaration + "\n" }
