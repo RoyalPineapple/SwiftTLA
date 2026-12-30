@@ -861,14 +861,14 @@ final class PreviousReads: SyntaxRewriter {
         super.init(viewMode: .sourceAccurate)
     }
 
-    static func method(_ name: String, body: CodeBlockItemListSyntax, reads: Gate.EnabledReads) -> String {
+    static func method(_ name: String, body: CodeBlockItemListSyntax, reads: Gate.EnabledReads, access: String = "fileprivate ") -> String {
         var parameter = "_swiftTLAPrevious"
         let used = Set(body.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) })
         while used.contains(parameter) { parameter += "_" }
         let block = CodeBlockSyntax(statements: PreviousReads(parameter).visit(body))
         let statements = reads.rewriting(block.statements, query: "_query", endpoint: parameter)
         return """
-            fileprivate func _swiftTLAPrevious_\(name)(_ \(parameter): Self, reading _query: SwiftTLA._AuthoredCursor.Query) -> Swift.Bool {
+            \(access)func _swiftTLAPrevious_\(name)(_ \(parameter): Self, reading _query: SwiftTLA._AuthoredCursor.Query) -> Swift.Bool {
                 \(statements.trimmedDescription)
             }
             """
@@ -901,10 +901,10 @@ package struct TemporalSyntax: Sendable {
         let successor: String
         let expression: String
 
-        package func declaration(_ name: String, parameters: [Gate.InputParameter]) -> String {
+        package func declaration(_ name: String, parameters: [Gate.InputParameter], access: String = "fileprivate ") -> String {
             let inputs = ["_ \(successor): Self"] + parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
             return """
-                fileprivate func \(name)(\(inputs.joined(separator: ", ")),
+                \(access)func \(name)(\(inputs.joined(separator: ", ")),
                                          reading _query: SwiftTLA._AuthoredCursor.Query) -> SwiftTLA.TemporalProperty {
                     \(expression)
                 }

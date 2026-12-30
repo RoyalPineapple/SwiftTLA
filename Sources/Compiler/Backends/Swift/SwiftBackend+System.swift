@@ -185,17 +185,28 @@ extension SwiftBackend {
         try nativeDeclarations(lexicalAccessors(system, sites: sites))
     }
 
-    private static func lexicalAccessors(_ system: WiredSystemSyntax.System, sites: [String: String]) -> String {
-        // Keep the domain in the getter's lexical scope, including private settings and imported key types.
-        let domains = system.claims.compactMap { claim -> String? in
-            guard case .perId(_, let key, let ids) = claim.kind else { return nil }
-            let values = ids?.trimmedDescription ?? "\(key.trimmedDescription).allCases"
-            let access = system.targetBinding ? "" : "private "
-            return """
-            \(access)func _swiftTLAClaimIds_\(claim.name)() -> [\(key.trimmedDescription)] {
-                Swift.Array(\(values))
+    private static func lexicalAccessors(_ system: WiredSystemSyntax.System, sites: [String: String]) throws -> String {
+        // Reads of both endpoints can call private helpers. Keep those bodies and fixed
+        // domains on the declaration, even when the binding lives in another file.
+        let access = system.targetBinding ? "" : "private "
+        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
+            switch claim.kind {
+            case .move:
+                guard let body = claim.declaration.bindings.first?.accessorBlock?.getterBody else {
+                    throw SourceParseDiagnostic(message: "A move invariant needs a getter.", source: claim.declaration)
+                }
+                return PreviousReads.method(claim.name, body: body, reads: system.reads, access: access)
+            case .temporal:
+                return claim.observation?.move?.declaration("_swiftTLAMove\(index)", parameters: [], access: access)
+            case .perId(_, let key, let ids):
+                let values = ids?.trimmedDescription ?? "\(key.trimmedDescription).allCases"
+                return """
+                \(access)func _swiftTLAClaimIds_\(claim.name)() -> [\(key.trimmedDescription)] {
+                    Swift.Array(\(values))
+                }
+                """
+            default: return nil
             }
-            """
         }
         func escaped(_ name: String) -> String { "`" + name + "`" }
         // The `_modify` accessor of an `@Owned` member's property calls this method right after a call into the member
@@ -250,7 +261,7 @@ extension SwiftBackend {
             }
             """
         }
-        return (domains + handlers).joined(separator: "\n")
+        return (claims + handlers).joined(separator: "\n")
     }
 
     private static func configurationSource(
@@ -1013,8 +1024,7 @@ extension SwiftBackend {
         }
         var assumptions: [String] = []
         var constraints: [String] = []
-        var temporalMoves: [String] = []
-        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
+        let claims = system.claims.enumerated().compactMap { index, claim -> String? in
             let readsEnabledness: Bool
             if case .marked(_, let source?) = claim.kind {
                 readsEnabledness = system.reads.contains(claim.name) || system.reads.contains(Name.unescaped(source))
@@ -1038,10 +1048,6 @@ extension SwiftBackend {
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ _model, _query in \(check) }"
             case .move:
-                guard let body = claim.declaration.bindings.first?.accessorBlock?.getterBody else {
-                    throw SourceParseDiagnostic(message: "A move invariant needs a getter.", source: claim.declaration)
-                }
-                temporalMoves.append(PreviousReads.method(claim.name, body: body, reads: system.reads))
                 return ".move(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ $1._swiftTLAPrevious_\(claim.name)($0, reading: $2) }"
@@ -1051,10 +1057,8 @@ extension SwiftBackend {
             case .temporal:
                 guard let observation = claim.observation else { return nil }
                 let binding: String
-                if let move = observation.move {
-                    let method = "_swiftTLAMove\(index)"
-                    temporalMoves.append(move.declaration(method, parameters: []))
-                    binding = ", move: { $0.\(method)($1, reading: $2) }"
+                if observation.move != nil {
+                    binding = ", move: { $0._swiftTLAMove\(index)($1, reading: $2) }"
                 } else {
                     binding = ""
                 }
@@ -1137,7 +1141,7 @@ extension SwiftBackend {
                 \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
             }
             """
-        let accessors = system.targetBinding ? "" : lexicalAccessors(system, sites: sites)
+        let accessors = try system.targetBinding ? "" : lexicalAccessors(system, sites: sites)
 
         let loading = """
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
@@ -1160,7 +1164,6 @@ extension SwiftBackend {
 
         \(queries.owner)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
-        \(temporalMoves.joined(separator: "\n"))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)
