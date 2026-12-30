@@ -74,7 +74,7 @@ struct LiveReadinessTests {
                 #expect(step.successor.snapshot == source.machine.snapshot)
                 #expect(step.outputs.isEmpty && step.reply == nil)
                 steps.append(step.action)
-                receipts.append(try #require(recordedChoice(inside: step.inside)))
+                receipts.append(try #require(step.recordedBinding().choice))
             }
             return true
         }
@@ -139,7 +139,7 @@ struct LiveReadinessTests {
             case .step(let step):
                 #expect(step.action == turn)
                 #expect(try step.successor._systemModelForStep().worker.accepted == 2)
-                receipts.append(try #require(recordedChoice(inside: step.inside)))
+                receipts.append(try #require(step.recordedBinding().choice))
             case .capacityRejected: Issue.record("The worker has no wires")
             }
             return true
@@ -324,7 +324,7 @@ struct LiveReadinessTests {
             if case .step(let step) = event {
                 #expect(step.action == poll && !step.visible)
                 #expect(step.successor.snapshot == silent.snapshot && step.outputs.isEmpty)
-                choices.append(try #require(recordedChoice(inside: step.inside)))
+                choices.append(try #require(step.recordedBinding().choice))
             }
             return true
         }
@@ -366,7 +366,7 @@ struct LiveReadinessTests {
         try start.visitOutcomes(for: nil, resuming: nil) { event in
             if case .step(let step) = event {
                 steps.append(step)
-                tapes.append(try #require(recordedChoice(inside: step.inside)))
+                tapes.append(try #require(step.recordedBinding().choice))
             }
             return true
         }
@@ -377,7 +377,7 @@ struct LiveReadinessTests {
         #expect(steps.allSatisfy { $0.successor.snapshot == start.snapshot })
         var child: [[Int]] = []
         try member.visitOutcomes(for: first.action, resuming: nil) { event in
-            if case .step = event { child.append(try #require(recordedChoice()).taken) }
+            if case .step(let step) = event { child.append(try #require(step.recordedBinding().choice).taken) }
             return true
         }
         #expect(child == [[0], [1]])
@@ -448,7 +448,7 @@ struct LiveReadinessTests {
 struct SerialSites: _HeldFields, Sendable {
     let members: [SystemMemberState]
     let observedIdle: Bool?
-    var receive: (@Sendable () throws -> Void)?
+    var receive: (@Sendable (ChoiceScript?) throws -> Void)?
     init(_ members: [SystemMemberState], observedIdle: Bool? = nil) {
         self.members = members
         self.observedIdle = observedIdle
@@ -506,7 +506,8 @@ private enum TwinSites: AliasedSites {
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
     static func _isInput(_: Action) -> Bool { false }
     static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
-    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
+    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
     typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
 }

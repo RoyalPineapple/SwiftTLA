@@ -51,7 +51,7 @@ struct DependencyOrderTests {
             guard case .step(let move) = event else { return true }
             guard move.inside != nil else { return true }
             let n = offset + receipts.count + 1
-            let script = try #require(recordedChoice(inside: move.inside))
+            let script = try #require(move.recordedBinding().choice)
             receipts.append(.init(slot: n, visit: n, ordinal: n, script: script))
             return receipts.count < 2
         }
@@ -202,7 +202,8 @@ extension ArmingSites {
     static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall {
         try ReadinessWitness._systemFormalCall(for: action)
     }
-    static func perform(_ action: OwnAction, on model: inout Model) throws -> TransitionEffectObservation? {
+    static func perform(_ action: OwnAction, on model: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
         guard case .arm(let failAt) = action else { throw SystemMachineError.memberMismatch }
         var members = model.members
         var first = try members[0].machine(as: ReadinessWitness.self)

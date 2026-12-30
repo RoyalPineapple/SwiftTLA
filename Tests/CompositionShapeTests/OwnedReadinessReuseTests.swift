@@ -15,6 +15,19 @@ struct OwnedReadinessReuseTests {
         .init(taken: [index], sizes: [2], values: [.int(index)], inside: 1)
     }
 
+    private func checkGuestPolls() throws {
+        var guest = try ReadinessWitness.makeMachine()
+        try guest.step(.arm(failAt: 2))
+        var arms: [[Int]] = []
+        try guest.visitOutcomes(for: .poll) { event in
+            if case .step(let step) = event {
+                arms.append(try #require(step.recordedBinding().choice).taken)
+            }
+            return true
+        }
+        #expect(arms == [[0], [1]])
+    }
+
     @Test func enumeratingAnInputSuppliesItsAdmission() throws {
         let log = Locked<[Bool]>([])
         var root = try start()._systemModelForStep()
@@ -56,7 +69,7 @@ struct OwnedReadinessReuseTests {
             switch event {
             case .attempt(let action): actions.append(action)
             case .step(let step):
-                let receipt = try #require(recordedChoice(inside: step.inside))
+                let receipt = try #require(step.recordedBinding().choice)
                 receipts.append(receipt)
             case .capacityRejected: Issue.record("No wires in this owner")
             }
@@ -73,7 +86,7 @@ struct OwnedReadinessReuseTests {
             try machine.visitBindings(.value(root), selected: 1, room: { true }, inside: 1, inputs: false,
                                       resuming: cursor, reuse: reuse) { event in
                 if case .step(let step) = event {
-                    let receipt = try #require(recordedChoice(inside: step.inside))
+                    let receipt = try #require(step.recordedBinding().choice)
                     replayed.append(receipt)
                 }
                 return true
@@ -266,7 +279,7 @@ struct OwnedReadinessReuseTests {
         let row = try memberRow(state, node: node, as: Owner.self, names: &names) { label, next in
             #expect(next == state)
             #expect(label.move == .inside(1, call))
-            #expect(ChoiceScript.current == nil)
+            try checkGuestPolls()
             return .init(label: label, target: 0)
         }
         #expect(!row.observation.idle && row.edges.count == 2)
@@ -332,7 +345,7 @@ struct OwnedReadinessReuseTests {
 
     enum FrontCase: CaseIterable, Sendable { case both, stopped, lateFault, refused }
 
-    private func queuedOwner(receive: @escaping @Sendable () throws -> Void) -> SystemMachine<QueuedPolling> {
+    private func queuedOwner(receive: @escaping @Sendable (ChoiceScript?) throws -> Void) -> SystemMachine<QueuedPolling> {
         let bell = StartingBell()
         var output = Mailbox<Driver<StartingBell>.Publication>(capacity: 1)
         output.append(.event(.rang))
@@ -347,8 +360,8 @@ struct OwnedReadinessReuseTests {
     @Test("A linked move reads both endpoints while draining the source exactly once", arguments: [false, true])
     func pairedLinkedIdle(stopping: Bool) throws {
         let calls = Locked<[Int]>([])
-        let owner = queuedOwner {
-            let arm = try _oneOf(0...1)
+        let owner = queuedOwner { script in
+            let arm = try _oneOf(0...1, choices: script)
             calls.withLock { $0.append(arm) }
         }
         let source = PendingSource(owner, observingIdle: true)
@@ -375,42 +388,47 @@ struct OwnedReadinessReuseTests {
 
     @Test("A blocked front resumes at the next choice only if expansion continues", arguments: [false, true])
     func queuedRejection(stopping: Bool) throws {
-        let calls = Locked<[Int]>([])
-        let owner = queuedOwner {
-            let arm = try _oneOf(0...1)
-            calls.withLock { $0.append(arm) }
+        let calls = Locked<[RecordedChoice]>([])
+        let owner = queuedOwner { script in
+            let arm = try _oneOf(0...1, choices: script)
+            let choice = try #require(script?.recorded(inside: 1))
+            calls.withLock { $0.append(choice) }
             if arm == 0 { throw Refusal.outboxFull(1) }
         }
         let source = PendingSource(owner)
         // The delivery stops on arm zero. The separate acceptance check
         // reaches arm one. Reading the same claim again owes neither call.
+        let probed = [binding(0), binding(0), binding(1)]
         for _ in 0..<2 {
             let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
             #expect(failures.isEmpty)
-            #expect(calls.withLock { $0 } == [0, 0, 1])
+            #expect(calls.withLock { $0 } == probed)
         }
+        var rejected: [Int] = []
         var choices: [RecordedChoice] = []
         try source.visit { event in
             switch event {
             case .attempt: return true
             case .capacityRejected(let action):
-                #expect(action == 1 && choices.isEmpty)
+                #expect(choices.isEmpty && calls.withLock { $0 } == probed)
+                rejected.append(action)
             case .step(let step):
-                #expect(step.action == 1 && choices.count == 1)
+                #expect(step.action == 1 && rejected == [1])
                 #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
+                choices.append(try #require(step.recordedBinding().choice))
             }
-            choices.append(try #require(recordedChoice(inside: 1)))
             return !stopping
         }
-        #expect(choices == (stopping ? [binding(0)] : [binding(0), binding(1)]))
-        #expect(calls.withLock { $0 } == (stopping ? [0, 0, 1] : [0, 0, 1, 1]))
+        #expect(rejected == [1])
+        #expect(choices == (stopping ? [] : [binding(1)]))
+        #expect(calls.withLock { $0 } == (stopping ? probed : probed + [binding(1)]))
     }
 
     @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
     func queuedHandler(_ mode: FrontCase) throws {
         let calls = Locked<[Int]>([])
-        let owner = queuedOwner {
-            let arm = try _oneOf(0...2)
+        let owner = queuedOwner { script in
+            let arm = try _oneOf(0...2, choices: script)
             calls.withLock { $0.append(arm) }
             guard arm > 0 && mode != .refused else { throw Refusal(reason: "arm refused") }
             if arm == 2 && mode != .both { throw NativeMachineEvaluationError.divisionByZero }
@@ -440,7 +458,7 @@ struct OwnedReadinessReuseTests {
                     #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
                     #expect(step.receipt?.taken.map(\.method) == ["receive"])
                     steps.append(step)
-                    receipts.append(try #require(recordedChoice(inside: step.inside)))
+                    receipts.append(try #require(step.recordedBinding().choice))
                     return mode != .stopped
                 }
                 #expect(mode != .lateFault)
@@ -533,7 +551,7 @@ struct OwnedReadinessReuseTests {
             try source.visit { event in
                 if case .step(let step) = event {
                     #expect(step.action == 1 && step.successor.snapshot == owner.snapshot)
-                    #expect(ChoiceScript.current == nil)
+                    try checkGuestPolls()
                     let script = try #require(step.recordedBinding().choice)
                     #expect(step.receipt?.nested[0]?.choice == (record ? binding(yields.count) : nil))
                     yields.append(script)
@@ -729,17 +747,19 @@ struct OwnedReadinessReuseTests {
     @Test func observerVisitsItsOwnRowWithoutConsumingThePendingPoll() throws {
         let machine = try start()
         let root = try machine._systemModelForStep()
-        var guest: [Int] = []
+        var guest: [RecordedChoice] = []
         var edges: [Int] = []
         let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
             checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { event in
-            #expect(ChoiceScript.current == nil)
             switch event {
             case .state(_, _, true, _, _):
                 // The two enabledness reads have suspended the outer row at arm zero.
                 #expect(root.attempts == [1])
                 try machine.visitOutcomes(for: nil) { outcome in
-                    if case .step(let step) = outcome { guest.append(step.action) }
+                    if case .step(let step) = outcome {
+                        #expect(step.action == 1)
+                        guest.append(try #require(step.recordedBinding().choice))
+                    }
                     return true
                 }
                 #expect(root.attempts == [1, 1, 1, 2])
@@ -749,7 +769,7 @@ struct OwnedReadinessReuseTests {
             default: break
             }
         }
-        #expect(guest == [1, 1])
+        #expect(guest == [binding(0), binding(1)])
         #expect(edges == [1, 1])
         #expect(root.attempts == [1, 1, 1, 2, 1, 2])
         #expect(root.answers == [true, true])
@@ -1119,7 +1139,8 @@ private enum Polling: SystemSpecification {
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
     static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
-    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
+    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { [] }
 }
 
@@ -1204,7 +1225,8 @@ extension PollingNetwork {
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
     static func load(_ models: SystemModels) throws -> Model { Model(models.members) }
-    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
+    static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
     static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
 }
 
@@ -1226,9 +1248,9 @@ private enum QueuedPolling: PollingNetwork {
     }
     static var wires: [SystemWire<Self>] {
         [SystemWire(from: 0, receiver: StartingBell.self, reply: StartingBell._stepResponse,
-                    method: "receive", location: nil, handler: { root, _ in
+                    method: "receive", location: nil, handler: { root, _, choices, _ in
                         guard let receive = root.receive else { throw SystemMachineError.memberMismatch }
-                        try receive()
+                        try receive(choices)
                     }, capacity: 1, delivery: 1, outputPort: 1)]
     }
 }

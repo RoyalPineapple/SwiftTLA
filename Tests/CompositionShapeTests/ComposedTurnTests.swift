@@ -74,7 +74,7 @@ struct ComposedTurnTests {
         try start.visitOutcomes(for: nil, resuming: nil) { outcome in
             guard case .step(let step) = outcome else { return true }
             steps.append(step)
-            tapes.append(try #require(recordedChoice(inside: step.inside)))
+            tapes.append(try #require(step.recordedBinding().choice))
             return true
         }
         let first = try #require(steps.first)
@@ -90,7 +90,7 @@ struct ComposedTurnTests {
             try start.replayOccurrence(step.action, choice: script, recording: false) { replay in
                 delivered += 1
                 #expect(replay.successor.snapshot == step.successor.snapshot)
-                #expect(recordedChoice(inside: replay.inside) == script)
+                #expect(replay.recordedBinding().choice == script)
                 return true
             }
             #expect(delivered == 1)
