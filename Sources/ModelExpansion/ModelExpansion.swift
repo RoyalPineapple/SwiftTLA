@@ -400,7 +400,7 @@ extension ModelExpansion {
                 access.append("""
                     @_spi(SwiftTLABinding) public static func \(raw: visit)<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
                         _ token: SwiftTLA.TLAStateProjection.Token, into visitor: inout Visitor
-                    ) throws\(raw: clause) {
+                    ) throws(Visitor.Failure)\(raw: clause) {
                         try visitor.field(token, { $0.\(field.identifier) }) { try $1.projected($0.tlaValue) }
                     }
                     """)

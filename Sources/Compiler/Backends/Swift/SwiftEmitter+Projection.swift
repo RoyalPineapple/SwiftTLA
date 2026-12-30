@@ -40,20 +40,27 @@ extension SwiftEmitter {
             let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
             let variable = program.layout.variables[field.id.ordinal]
             let effects = variable.declaration.name == TransitionEffectCall.root
-            let write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
+            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
             if member {
                 let read: String
+                var prepare = ""
                 if effects, !model.directOwner {
                     arrivals = ", arrivals: " + (try stateValue(field.id, prefix: "snapshot."))
                     guard let pending = heldControl(variable, on: "model") else {
                         throw unsupported("a member without storage for its pending outputs")
                     }
-                    calls.append("let arriving = visitor.arrivals")
+                    prepare = "let arriving = visitor.arrivals\n"
                     read = "arriving ?? " + pending
+                } else if needsStateProjection(field.id), let property = stateMemberNames[field.id] {
+                    // Identity reads the stored value. Only a sink needs the checked
+                    // conversion to the formal writer's representation.
+                    read = "model.\(property)"
+                    let projected = try nativeStateValue(field.id, from: "stored")
+                    write = "{ stored, sink in try \(write)(\(projected), &sink) }"
                 } else {
                     read = try stateValue(field.id, prefix: "model.")
                 }
-                calls.append("try visitor.field(\(token), { model in \(read) }, \(write))")
+                calls.append("\(prepare)try visitor.field(\(token), { model in \(read) }, \(write))")
             } else {
                 let value = try stateValue(field.id, prefix: "snapshot.")
                 calls.append("try sink.field(\(token), \(value), \(write))")
