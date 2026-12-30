@@ -186,6 +186,9 @@ extension ModelExpansion {
         }
         // A holder's demand functions and checker binding use the same declaration identity.
         let receipt = declaration.as(StructDeclSyntax.self).flatMap { operationDemand(of: $0, in: context) }
+        let requests: [DeclSyntax] = system == nil ? [] : [
+            "@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?"
+        ]
         // A template is a declaration, not a checked machine. Only a client
         // binding can contribute the plan for a concrete receiver.
         if let model = declaration.as(StructDeclSyntax.self), let header = checked?.header,
@@ -199,7 +202,7 @@ extension ModelExpansion {
             }
             steps += holderInputs(in: model, header: header)
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
-            return storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
+            return requests + storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
                 target: links.target != nil, binding: receipt)
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
@@ -271,7 +274,7 @@ extension ModelExpansion {
                 let clear = fields.compactMap { field in buffers[field.name].map { "self.\(field.identifier.text) = \($0)" } }
                 access.append("mutating func _swiftTLAReleaseBuffers() { \(raw: clear.joined(separator: "\n")) }")
             }
-            return access + checkingMembers(of: model, header: header, checked: nil,
+            return requests + access + checkingMembers(of: model, header: header, checked: nil,
                 target: links.target != nil, binding: receipt)
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system, links: links,
@@ -283,7 +286,7 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + checkingMembers(of: model, header: header, checked: checked?.model,
+        return requests + members + checkingMembers(of: model, header: header, checked: checked?.model,
                                      target: links.target != nil, binding: receipt)
     }
 

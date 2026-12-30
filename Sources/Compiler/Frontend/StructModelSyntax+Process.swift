@@ -112,7 +112,7 @@ extension StructModelSyntax {
                     try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed)._checkerSubject, \(action.trimmed),
                         service: \(literal: call.role), process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
                     """
-                let record: ExprSyntax = "SwiftTLA._recordAuthoredEffect(\(request))"
+                let record: ExprSyntax = "SwiftTLA._recordAuthoredEffect(\(request), in: &_swiftTLARequests)"
                 var statements = Array(body.statements)
                 let requestItem = CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline)
                 if !turn.captures.isEmpty, statements.last?.item.is(ReturnStmtSyntax.self) == true {

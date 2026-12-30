@@ -209,7 +209,7 @@ extension SwiftBackend {
                 do {
                     try SwiftTLA._authoredStep(\(escaped(handler.method))(_output))
                 } catch {
-                    SwiftTLA._failOwnedOutputs(error)
+                    SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                 }
                 """
             return """
@@ -1242,7 +1242,7 @@ extension SwiftBackend {
                         do {
                             try SwiftTLA._authoredStep(`\(handler.method)`(_output, from: _id))
                         } catch {
-                            SwiftTLA._failOwnedOutputs(error)
+                            SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
                         }
                     }
                 }

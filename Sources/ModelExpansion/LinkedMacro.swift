@@ -59,13 +59,27 @@ extension LinkedExpansion {
                 private(set) var $\(raw: name): SwiftTLA.LinkedCopies<\(model)> {
                     get { _\(raw: name) }
                     set { _\(raw: name) = newValue }
+                    _modify {
+                        _\(raw: name)._exchangeRequests(&_swiftTLARequests)
+                        defer { _\(raw: name)._exchangeRequests(&_swiftTLARequests) }
+                        yield &_\(raw: name)
+                    }
                 }
                 """
             ]
         }
         // A peer expansion cannot see an enclosing init. The host resolves whether
         // an uninitialized declaration is constructed there or supplied by its parent.
-        let door: DeclSyntax = "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
+        let door: DeclSyntax = """
+            private(set) var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> {
+                get { _\(raw: name) }
+                _modify {
+                    _\(raw: name)._exchangeRequests(&_swiftTLARequests)
+                    defer { _\(raw: name)._exchangeRequests(&_swiftTLARequests) }
+                    yield &_\(raw: name)
+                }
+            }
+            """
         guard binding.initializer != nil else { return [door] }
         return ["private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>", door]
     }
@@ -159,6 +173,22 @@ extension OwnedExpansion {
         let (name, _, binding) = try ownedProperty(declaration)
         let copy = Gate.copyModel(in: binding)
         let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
+        let begin: String, collect: String
+        if copy == nil {
+            begin = "_\(name)._swiftTLARequests = _swiftTLARequests?.child"
+            collect = "_swiftTLARequests?.take(&_\(name)._swiftTLARequests, from: \(String(reflecting: name)))"
+        } else {
+            begin = """
+                for _index in _\(name).indices {
+                    _\(name).values[_index]._swiftTLARequests = _swiftTLARequests?.child
+                }
+                """
+            collect = """
+                for _index in _\(name).indices {
+                    _swiftTLARequests?.take(&_\(name).values[_index]._swiftTLARequests, from: \(String(reflecting: name)))
+                }
+                """
+        }
         var accessors: [AccessorDeclSyntax] = [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             storageGetter(declaration, field: "_" + name),
@@ -167,8 +197,12 @@ extension OwnedExpansion {
             """
             _modify {
                 do {
+                    if _swiftTLARequests != nil { \(raw: begin) }
                     SwiftTLA._enterOwned(\(literal: name))
-                    defer { SwiftTLA._leaveOwned() }
+                    defer {
+                        SwiftTLA._leaveOwned()
+                        if _swiftTLARequests != nil { \(raw: collect) }
+                    }
                     yield &_\(raw: name)
                 }
                 _swiftTLATakeOutputs_\(raw: name)()
