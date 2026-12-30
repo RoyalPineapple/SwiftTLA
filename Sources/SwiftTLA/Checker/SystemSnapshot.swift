@@ -144,20 +144,24 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     }
 
     @_documentation(visibility: internal)
+    public static func _installedValue(_ value: consuming Spec.Model,
+                                       transport field: WritableKeyPath<Spec.Model, WireStorage?>) throws -> Self {
+        guard let installed = value[keyPath: field] else {
+            // A plain Swift initializer supplies a complete value. Install its
+            // endpoints without selecting a different starting value.
+            return try _ownedProjection(value, binding: .root)
+        }
+        value[keyPath: field] = nil
+        return Self(owner: NetworkOwner(value), transport: installed)
+    }
+
+    @_documentation(visibility: internal)
     public static func _withValue<Result>(
         _ value: inout Spec.Model,
         transport field: WritableKeyPath<Spec.Model, WireStorage?>,
         _ run: (inout Self) throws -> Result
     ) throws -> Result {
-        var subject: Self
-        if let installed = value[keyPath: field] {
-            value[keyPath: field] = nil
-            subject = Self(owner: NetworkOwner(value), transport: installed)
-        } else {
-            // A plain Swift initializer supplies a complete value. Install its
-            // endpoints once without selecting a different starting value.
-            subject = try _ownedProjection(value, binding: .root)
-        }
+        var subject = try _installedValue(value, transport: field)
         defer { value = subject._applicationValue(field) }
         return try run(&subject)
     }

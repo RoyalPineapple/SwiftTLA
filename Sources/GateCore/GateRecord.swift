@@ -285,6 +285,13 @@ extension Gate.Record {
         public init(\(seeded)using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
             self = try \(subject)(\(arguments)using: &generator)._applicationValue(\\Self._swiftTLATransport)
         }
+        public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
+            try \(subject)._installedValue(self, transport: \\Self._swiftTLATransport).isEnabled(input)
+        }
+        public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
+                            isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<\(subject)> {
+            try \(subject)._installedValue(self, transport: \\Self._swiftTLATransport).connect(receive, isolation: isolation)
+        }
         @discardableResult
         public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
             try \(subject)._withValue(&self, transport: \\Self._swiftTLATransport) { try $0.send(input) }
