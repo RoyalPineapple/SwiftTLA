@@ -262,7 +262,6 @@ package struct ValueNumbering {
     ///
     /// The Swift name cannot be `number`, the class field's name; `@TLAName` keeps the formal action
     /// `number`, and the exporter then names the field `number2`. `ValueNumberingModelTests` pins both names.
-    
     private mutating func numberNode() -> Bool {
         return self.numberNode(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
@@ -727,16 +726,16 @@ package struct ValueNumbering {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 232, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 246, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 259, column: 5, endLine: 276, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 279, column: 5, endLine: 284, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 288, column: 5, endLine: 296, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .costsAreCapped: .init(file: "ValueNumbering.swift", line: 299, column: 5, endLine: 303, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 307, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 327, column: 5, endLine: 333, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 338, column: 5, endLine: 346, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            .finishedVisitsExactlyTheRootClosure: .init(file: "ValueNumbering.swift", line: 363, column: 5, endLine: 365, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
+        [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 233, column: 5, endLine: 243, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 247, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 260, column: 5, endLine: 277, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 280, column: 5, endLine: 285, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 289, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .costsAreCapped: .init(file: "ValueNumbering.swift", line: 300, column: 5, endLine: 304, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 308, column: 5, endLine: 324, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 328, column: 5, endLine: 334, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 339, column: 5, endLine: 347, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            .finishedVisitsExactlyTheRootClosure: .init(file: "ValueNumbering.swift", line: 364, column: 5, endLine: 366, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -1076,8 +1075,8 @@ package struct ValueNumbering {
         ["descend": .init(file: "ValueNumbering.swift", line: 156, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
             "leave": .init(file: "ValueNumbering.swift", line: 175, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
             "nextRoot": .init(file: "ValueNumbering.swift", line: 123, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            "numberNode": .init(file: "ValueNumbering.swift", line: 190, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-            "price": .init(file: "ValueNumbering.swift", line: 214, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            "numberNode": .init(file: "ValueNumbering.swift", line: 190, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+            "price": .init(file: "ValueNumbering.swift", line: 215, column: 5, endLine: 224, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
             "startWalk": .init(file: "ValueNumbering.swift", line: 133, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
     }
 
