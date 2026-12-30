@@ -345,7 +345,8 @@ public macro _TLAAttempt() = #externalMacro(module: "SwiftTLAModelPlugin", type:
 
 @_documentation(visibility: internal)
 @attached(body)
-public macro _TLAStartMembers(_ defaults: [String: String], selecting: [String]) = #externalMacro(module: "SwiftTLAModelPlugin", type: "StartMembersMacro")
+public macro _TLAStartMembers(_ defaults: [String: String], selecting: [String]) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "StartMembersMacro")
 
 @_documentation(visibility: internal)
 @attached(accessor, names: named(get), named(set), named(_modify))
