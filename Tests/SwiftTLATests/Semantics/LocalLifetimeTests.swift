@@ -351,6 +351,37 @@ struct LocalLifetimeTests {
         #expect(server.calls.pending.isEmpty)
         #expect(driver.inbox.pending.isEmpty && driver.outbox.pending.isEmpty)
     }
+    @Test("A pending service poll cannot issue twice or spend an uncommitted false reply")
+    func pollUntilCommitted() throws {
+        let owner = caller(5)
+        var endpoint = ReplyEndpoint<Int, Bool>(
+            calls: LeasePool(endpoint: 2, tickets: [7], callers: [owner]), replies: Continuations(capacity: 1))
+        guard case .ask(let request) = try endpoint.poll(3) else {
+            Issue.record("The first poll must publish the request")
+            return
+        }
+        #expect(request.address.ticket == 7 && request.caller == owner)
+        guard case .waiting = try endpoint.poll(3) else {
+            Issue.record("Polling a pending question must wait")
+            return
+        }
+        #expect(endpoint.requests == [7: 3])
+        try endpoint.complete(request, value: false)
+        endpoint.close()
+        for _ in 0..<2 {
+            guard case .answered(let reply) = try endpoint.poll(3) else {
+                Issue.record("A refused turn must leave the reply available")
+                return
+            }
+            #expect(reply.request == request && !reply.value)
+            #expect(!endpoint.calls.reusable)
+        }
+        let receipt = try endpoint.consume(request)
+        #expect(receipt.disposition == .resume && !receipt.value)
+        #expect(endpoint.accounted && endpoint.calls.reusable)
+        #expect(throws: Refusal(reason: "receiver closed")) { try endpoint.poll(3) }
+    }
+
 }
 
 private extension LeasePool {
