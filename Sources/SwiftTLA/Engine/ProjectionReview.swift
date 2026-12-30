@@ -569,14 +569,13 @@ package struct ProjectionReview {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -1367,7 +1366,7 @@ package struct ProjectionReview {
     }
 
     func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: query.refusals) else {
             return false
         }
         return try _hasOutcome(for: action, query: query)
@@ -1401,7 +1400,7 @@ package struct ProjectionReview {
                 }
                 var callbackFailed = false
                 do {
-                    guard selected == nil || Self._admits(action, on: self) else {
+                    guard selected == nil || Self._admits(action, on: self, refusals: _cursor?.refusals) else {
                         return
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
@@ -1444,7 +1443,7 @@ package struct ProjectionReview {
 
     private func _sendOutcome(for action: Action,
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: _cursor?.refusals) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
@@ -1457,12 +1456,16 @@ package struct ProjectionReview {
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     public typealias Output = Never
@@ -1863,11 +1866,11 @@ package struct ProjectionReview {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = ProjectionReview._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -2040,23 +2043,24 @@ package struct ProjectionReview {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> ProjectionReview) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> ProjectionReview,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .answerTransition(allowed: let _allowed_23):
             guard Self._domain_answerTransition_0.contains(_allowed_23) else {
-                SwiftTLA._noteRefusal("allowed is not one of its @In values")
+                _refusals?.record("allowed is not one of its @In values")
                 return false
             }
             return true
         case .answerFairness(holds: let _holds_31):
             guard Self._domain_answerFairness_0.contains(_holds_31) else {
-                SwiftTLA._noteRefusal("holds is not one of its @In values")
+                _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
         case .answerFairBehavior(exists: let _exists_40):
             guard Self._domain_answerFairBehavior_0.contains(_exists_40) else {
-                SwiftTLA._noteRefusal("exists is not one of its @In values")
+                _refusals?.record("exists is not one of its @In values")
                 return false
             }
             return true
@@ -2564,7 +2568,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("414f09bcc465671aaa2bcebd136c33d52d044f85ec68cdac96eaf0afa1f1d938", _build, [])
+        return ("b3a8ce6f78c201254ae6318402405689bea28b9c1e040e739489d880226a7b6a", _build, [])
     }
 
     @_documentation(visibility: internal)

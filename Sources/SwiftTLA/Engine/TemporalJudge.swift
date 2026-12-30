@@ -1392,15 +1392,16 @@ struct TemporalJudge {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> TemporalJudge) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> TemporalJudge,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .judge(input: _, formula: _, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
             guard TemporalJudge._domain_judge_2.contains(_safetyPrefixes_2) else {
-                SwiftTLA._noteRefusal("safetyPrefixes is not one of its @In values")
+                _refusals?.record("safetyPrefixes is not one of its @In values")
                 return false
             }
             guard TemporalJudge._domain_judge_3.contains(_fairnessAvailable_3) else {
-                SwiftTLA._noteRefusal("fairnessAvailable is not one of its @In values")
+                _refusals?.record("fairnessAvailable is not one of its @In values")
                 return false
             }
             return true
@@ -2481,7 +2482,7 @@ struct TemporalJudge {
         }
             return _ownAction(action) != nil
         }
-        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+        public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             return false
         }
         public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3021,11 +3022,11 @@ struct TemporalJudge {
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
           let _request = Self._stepInput(_own) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -3333,7 +3334,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("cd375955d147f66a35f7e26c078012ca98f74909a1ad89e08449c3c875af9ad3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("d1c98f105ebc190fca88e03331fc36068707fa1f58da721980c86db78184d5d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

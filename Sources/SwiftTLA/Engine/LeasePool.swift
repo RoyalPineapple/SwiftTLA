@@ -299,14 +299,13 @@ public struct LeasePool {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -755,7 +754,7 @@ public struct LeasePool {
     }
 
     func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: query.refusals) else {
             return false
         }
         return try _hasOutcome(for: action, query: query)
@@ -789,7 +788,7 @@ public struct LeasePool {
                 }
                 var callbackFailed = false
                 do {
-                    guard selected == nil || Self._admits(action, on: self) else {
+                    guard selected == nil || Self._admits(action, on: self, refusals: _cursor?.refusals) else {
                         return
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
@@ -832,7 +831,7 @@ public struct LeasePool {
 
     private func _sendOutcome(for action: Action,
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: _cursor?.refusals) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
@@ -845,12 +844,16 @@ public struct LeasePool {
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     public typealias Output = Never
@@ -1029,11 +1032,11 @@ public struct LeasePool {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = LeasePool._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -1122,38 +1125,39 @@ public struct LeasePool {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> LeasePool) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> LeasePool,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .reserve(ticket: let _ticket_4, for: let _caller_6):
             let _model = try _load()
             guard _model._swiftTLADomain_reserve_0(contains: _ticket_4) else {
-                SwiftTLA._noteRefusal("ticket is not one of its @In values")
+                _refusals?.record("ticket is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_reserve_1(contains: _caller_6) else {
-                SwiftTLA._noteRefusal("caller is not one of its @In values")
+                _refusals?.record("caller is not one of its @In values")
                 return false
             }
             return true
         case .retire(caller: let _caller_11):
             let _model = try _load()
             guard _model._swiftTLADomain_retire_0(contains: _caller_11) else {
-                SwiftTLA._noteRefusal("caller is not one of its @In values")
+                _refusals?.record("caller is not one of its @In values")
                 return false
             }
             return true
         case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
             let _model = try _load()
             guard _model._swiftTLADomain_consume_0(contains: _endpoint_1_17) else {
-                SwiftTLA._noteRefusal("endpoint is not one of its @In values")
+                _refusals?.record("endpoint is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_consume_1(contains: _ticket_19) else {
-                SwiftTLA._noteRefusal("ticket is not one of its @In values")
+                _refusals?.record("ticket is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_consume_2(contains: _caller_21) else {
-                SwiftTLA._noteRefusal("caller is not one of its @In values")
+                _refusals?.record("caller is not one of its @In values")
                 return false
             }
             return true
@@ -1492,7 +1496,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("b56df8a6eba2aad1645b6b1724956215def1edac7bcd8985574459de40916f79", _build, [])
+        return ("d4d21da002b9610118d076cab0b0bc4193704a749f595c454ad418efc2a96a9d", _build, [])
     }
 
     @_documentation(visibility: internal)

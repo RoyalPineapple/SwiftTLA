@@ -545,7 +545,8 @@ struct FairLoopSearch {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> FairLoopSearch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> FairLoopSearch,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -872,19 +873,19 @@ struct FairLoopSearch {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try Self._swiftTLAEnabled(action, on: self)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try Self._swiftTLAEnabled(action, on: self, query: query)
             }
         }
     }
 
-    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self,
+                                             query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         let _selected: Interleaving.Action
         switch _action {
         case .search:
@@ -892,7 +893,7 @@ struct FairLoopSearch {
         case .judgeNext:
             _selected = .`_inside_self`(_action)
         }
-        return try Interleaving._ownedEnabled(_selected, on: _model)
+        return try Interleaving._ownedEnabled(_selected, on: _model, query: query)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -1126,7 +1127,7 @@ struct FairLoopSearch {
         }
             return _ownAction(action) != nil
         }
-        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+        public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             return false
         }
         public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1572,11 +1573,11 @@ struct FairLoopSearch {
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
           let _request = Self._stepInput(_own) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -1706,7 +1707,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("15ccb63362c79a61b2f2959db03e460486eda88242794becb74aaddefa79dc0f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("ff6dd100e835e8cf88e9f5cacadb87857723d3c20e98b0ec0a4c89c965b7744c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

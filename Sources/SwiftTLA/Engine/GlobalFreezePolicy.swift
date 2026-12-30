@@ -147,14 +147,13 @@ package struct GlobalFreezePolicy {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -605,12 +604,16 @@ package struct GlobalFreezePolicy {
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     public typealias Output = Never
@@ -851,11 +854,11 @@ package struct GlobalFreezePolicy {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = GlobalFreezePolicy._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -895,7 +898,8 @@ package struct GlobalFreezePolicy {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> GlobalFreezePolicy) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> GlobalFreezePolicy,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1149,7 +1153,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("af52998376ab4c573522722bbbed8f7307262306d954ec68eb5185148913123f", _build, [])
+        return ("a2401e27753959e494e217f19d56ac4d2f7cbf92537989116036f490b106602b", _build, [])
     }
 
     @_documentation(visibility: internal)

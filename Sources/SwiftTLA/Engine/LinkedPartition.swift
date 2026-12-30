@@ -206,14 +206,13 @@ package struct LinkedPartition {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -736,12 +735,16 @@ package struct LinkedPartition {
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -991,11 +994,11 @@ package struct LinkedPartition {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = LinkedPartition._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -1117,7 +1120,8 @@ package struct LinkedPartition {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> LinkedPartition) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> LinkedPartition,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -1355,7 +1359,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("b52a53127ada9d0d5a8fbe2d1dc1eb7cb5ff86052322f12c2141b3516be7e056", _build, [])
+        return ("40213590e48ca63f7c5e170f57125dcef3edff494f272f543b0c4e7a9d7156d9", _build, [])
     }
 
     @_documentation(visibility: internal)

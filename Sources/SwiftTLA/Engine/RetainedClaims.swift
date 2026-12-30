@@ -418,23 +418,24 @@ struct RetainedClaims {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> RetainedClaims) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> RetainedClaims,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .answerTransition(allowed: let _allowed_8):
             guard RetainedClaims._domain_answerTransition_0.contains(_allowed_8) else {
-                SwiftTLA._noteRefusal("allowed is not one of its @In values")
+                _refusals?.record("allowed is not one of its @In values")
                 return false
             }
             return true
         case .answerCondition(holds: let _holds_9):
             guard RetainedClaims._domain_answerCondition_0.contains(_holds_9) else {
-                SwiftTLA._noteRefusal("holds is not one of its @In values")
+                _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
         case .answerBehavior(exists: let _exists_10):
             guard RetainedClaims._domain_answerBehavior_0.contains(_exists_10) else {
-                SwiftTLA._noteRefusal("exists is not one of its @In values")
+                _refusals?.record("exists is not one of its @In values")
                 return false
             }
             return true
@@ -692,19 +693,19 @@ struct RetainedClaims {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try Self._swiftTLAEnabled(action, on: self)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try Self._swiftTLAEnabled(action, on: self, query: query)
             }
         }
     }
 
-    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+    fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self,
+                                             query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         let _selected: Interleaving.Action
         switch _action {
         case .answerTransition:
@@ -716,7 +717,7 @@ struct RetainedClaims {
         case .advance:
             _selected = .`_inside_self`(_action)
         }
-        return try Interleaving._ownedEnabled(_selected, on: _model)
+        return try Interleaving._ownedEnabled(_selected, on: _model, query: query)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -866,12 +867,12 @@ struct RetainedClaims {
         }
             return _ownAction(action) != nil
         }
-        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+        public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             switch action {
         case ._input(let input):
             switch input {
             case .answerTransition, .answerCondition, .answerBehavior:
-                return Model._admits(input, on: model);
+                return Model._admits(input, on: model, refusals: _refusals);
             default:
                 return false
             }
@@ -1273,11 +1274,11 @@ struct RetainedClaims {
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
           let _request = Self._stepInput(_own) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -1356,7 +1357,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("c4f62bbd28613404917f84c4ad35225c823937e4ee09c09ed4ccf24514011a10", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("c1895102bfdfea8ff89555efb309deaa2f1ce7e88140e4390016cd7802b4e73a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

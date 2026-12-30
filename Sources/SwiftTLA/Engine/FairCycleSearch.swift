@@ -722,14 +722,13 @@ struct FairCycleSearch {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -1647,7 +1646,7 @@ struct FairCycleSearch {
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location0) else {
-        SwiftTLA._noteRefusal("The process is not at this step")
+        _cursor?.refusals?.record("The process is not at this step")
         return
         }
 
@@ -1669,7 +1668,7 @@ struct FairCycleSearch {
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location1) else {
-        SwiftTLA._noteRefusal("The process is not at this step")
+        _cursor?.refusals?.record("The process is not at this step")
         return
         }
         var _turn: (Bool)?
@@ -1695,7 +1694,7 @@ struct FairCycleSearch {
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location2) else {
-        SwiftTLA._noteRefusal("The process is not at this step")
+        _cursor?.refusals?.record("The process is not at this step")
         return
         }
         var _turn: (Bool)?
@@ -1721,7 +1720,7 @@ struct FairCycleSearch {
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location3) else {
-        SwiftTLA._noteRefusal("The process is not at this step")
+        _cursor?.refusals?.record("The process is not at this step")
         return
         }
         var _turn: (Bool)?
@@ -1747,7 +1746,7 @@ struct FairCycleSearch {
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location4) else {
-        SwiftTLA._noteRefusal("The process is not at this step")
+        _cursor?.refusals?.record("The process is not at this step")
         return
         }
         var _turn: (Bool)?
@@ -1773,7 +1772,7 @@ struct FairCycleSearch {
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location5) else {
-        SwiftTLA._noteRefusal("The process is not at this step")
+        _cursor?.refusals?.record("The process is not at this step")
         return
         }
 
@@ -2045,18 +2044,24 @@ struct FairCycleSearch {
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
     public mutating func step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random()))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random()) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2623,11 +2628,11 @@ struct FairCycleSearch {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = FairCycleSearch._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -2770,7 +2775,8 @@ struct FairCycleSearch {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> FairCycleSearch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> FairCycleSearch,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -3333,7 +3339,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("0ca8f7a9a622f57eaf965b586b6911b96f0cd8e31593b601f1d1c6b9551fe17e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3c2c69e3035a10603c8d7754fea60090c2a1555d77e1da31f793b2e5f2a231a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

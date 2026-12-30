@@ -40,14 +40,13 @@ package struct Scheduler {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -335,7 +334,7 @@ package struct Scheduler {
     }
 
     func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: query.refusals) else {
             return false
         }
         return try _hasOutcome(for: action, query: query)
@@ -369,7 +368,7 @@ package struct Scheduler {
                 }
                 var callbackFailed = false
                 do {
-                    guard selected == nil || Self._admits(action, on: self) else {
+                    guard selected == nil || Self._admits(action, on: self, refusals: _cursor?.refusals) else {
                         return
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
@@ -412,7 +411,7 @@ package struct Scheduler {
 
     private func _sendOutcome(for action: Action,
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: _cursor?.refusals) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
@@ -425,12 +424,16 @@ package struct Scheduler {
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     public typealias Output = Never
@@ -593,11 +596,11 @@ package struct Scheduler {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = Scheduler._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -627,23 +630,24 @@ package struct Scheduler {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> Scheduler) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> Scheduler,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .reconcile(present: let _present_1, in: let _previous_3):
             let _model = try _load()
             guard _model._swiftTLADomain_reconcile_0(contains: _present_1) else {
-                SwiftTLA._noteRefusal("present is not one of its @In values")
+                _refusals?.record("present is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_reconcile_1(contains: _previous_3) else {
-                SwiftTLA._noteRefusal("previous is not one of its @In values")
+                _refusals?.record("previous is not one of its @In values")
                 return false
             }
             return true
         case .record(turn: let _turn_6):
             let _model = try _load()
             guard _model._swiftTLADomain_record_0(contains: _turn_6) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
+                _refusals?.record("turn is not one of its @In values")
                 return false
             }
             return true
@@ -850,7 +854,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("fa363aa7df7699ad29f8e67d74a43d392ec84e0eeb945198ca4c0b578cc915c0", _build, [])
+        return ("d85d1d1983be65820b08e9f1c99ce5d95ea19cc95ddba09a1dad219a3c3f25b2", _build, [])
     }
 
     @_documentation(visibility: internal)

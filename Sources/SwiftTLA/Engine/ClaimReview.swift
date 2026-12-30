@@ -376,45 +376,46 @@ struct ClaimReview {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> ClaimReview) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> ClaimReview,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
             let _model = try _load()
             guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
-                SwiftTLA._noteRefusal("excluded is not one of its @In values")
+                _refusals?.record("excluded is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
-                SwiftTLA._noteRefusal("redirected is not one of its @In values")
+                _refusals?.record("redirected is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_begin_2(contains: _violations_5) else {
-                SwiftTLA._noteRefusal("violations is not one of its @In values")
+                _refusals?.record("violations is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_begin_3(contains: _goals_7) else {
-                SwiftTLA._noteRefusal("goals is not one of its @In values")
+                _refusals?.record("goals is not one of its @In values")
                 return false
             }
             return true
         case .observedGoal(found: let _found_9):
             let _model = try _load()
             guard _model._swiftTLADomain_observedGoal_0(contains: _found_9) else {
-                SwiftTLA._noteRefusal("found is not one of its @In values")
+                _refusals?.record("found is not one of its @In values")
                 return false
             }
             return true
         case .safety(violation: let _violation_11):
             let _model = try _load()
             guard _model._swiftTLADomain_safety_0(contains: _violation_11) else {
-                SwiftTLA._noteRefusal("violation is not one of its @In values")
+                _refusals?.record("violation is not one of its @In values")
                 return false
             }
             return true
         case .probed(violation: let _violation_13):
             let _model = try _load()
             guard _model._swiftTLADomain_probed_0(contains: _violation_13) else {
-                SwiftTLA._noteRefusal("violation is not one of its @In values")
+                _refusals?.record("violation is not one of its @In values")
                 return false
             }
             return true
@@ -735,10 +736,10 @@ struct ClaimReview {
         }
             return _ownAction(action) != nil
         }
-        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+        public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             switch action {
         case ._input(let input):
-            return Model._admits(input, on: model)
+            return Model._admits(input, on: model, refusals: _refusals)
         default:
             return false
         }
@@ -1085,11 +1086,11 @@ struct ClaimReview {
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
           let _request = Self._stepInput(_own) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -1206,7 +1207,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("92003a9473f009142e8e52e7e1a98fdca11b934680edf2a33d1ba6ca2b6195ef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("d71af7d39ba010f385090cd39d85761f25eb87486008709929ad6b274fe0536b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

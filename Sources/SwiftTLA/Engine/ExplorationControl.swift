@@ -384,14 +384,13 @@ struct ExplorationControl {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            do {
-                return try self._bindingEnabled(action, query: .authored)
-            }
-            catch {
-                preconditionFailure("isEnabled(_:) failed: \(error)")
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
             }
         }
     }
@@ -1349,7 +1348,7 @@ struct ExplorationControl {
     }
 
     func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: query.refusals) else {
             return false
         }
         return try _hasOutcome(for: action, query: query)
@@ -1383,7 +1382,7 @@ struct ExplorationControl {
                 }
                 var callbackFailed = false
                 do {
-                    guard selected == nil || Self._admits(action, on: self) else {
+                    guard selected == nil || Self._admits(action, on: self, refusals: _cursor?.refusals) else {
                         return
                     }
                     try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
@@ -1426,7 +1425,7 @@ struct ExplorationControl {
 
     private func _sendOutcome(for action: Action,
                               resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        guard Self._admits(action, on: self) else {
+        guard Self._admits(action, on: self, refusals: _cursor?.refusals) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
@@ -1439,12 +1438,16 @@ struct ExplorationControl {
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
     }
 
     public typealias Output = Never
@@ -1784,11 +1787,11 @@ struct ExplorationControl {
     public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard _admitted || Self._admits(_input, on: self),
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
           let _request = ExplorationControl._stepInput(_input) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -1896,12 +1899,13 @@ struct ExplorationControl {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> ExplorationControl) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> ExplorationControl,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_24):
             let _model = try _load()
             guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_24) else {
-                SwiftTLA._noteRefusal("lookForShorterStop is not one of its @In values")
+                _refusals?.record("lookForShorterStop is not one of its @In values")
                 return false
             }
             return true
@@ -2386,7 +2390,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("af0814bbd3dcaa419a7a348f6777432051e6e9cc384d4896c3086b140bd7ee95", _build, [])
+        return ("004250ccfddac190bb6af1807812b28eac2a5cce9fe19e7ff31c543904d2888d", _build, [])
     }
 
     @_documentation(visibility: internal)

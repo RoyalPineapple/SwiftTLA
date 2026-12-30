@@ -1563,165 +1563,166 @@ struct Checker {
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
-                                on _load: @autoclosure () throws -> Checker) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                on _load: @autoclosure () throws -> Checker,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .scopes(finite: let _finite_11, moves: let _moves_13):
             let _model = try _load()
             guard _model._swiftTLADomain_scopes_0(contains: _finite_11) else {
-                SwiftTLA._noteRefusal("finite is not one of its @In values")
+                _refusals?.record("finite is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_scopes_1(contains: _moves_13) else {
-                SwiftTLA._noteRefusal("moves is not one of its @In values")
+                _refusals?.record("moves is not one of its @In values")
                 return false
             }
             return true
         case .arrive(changed: let _changed_15, containsGoal: let _containsGoal_17, permitted: let _permitted_19):
             let _model = try _load()
             guard _model._swiftTLADomain_arrive_0(contains: _changed_15) else {
-                SwiftTLA._noteRefusal("changed is not one of its @In values")
+                _refusals?.record("changed is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_17) else {
-                SwiftTLA._noteRefusal("containsGoal is not one of its @In values")
+                _refusals?.record("containsGoal is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_arrive_2(contains: _permitted_19) else {
-                SwiftTLA._noteRefusal("permitted is not one of its @In values")
+                _refusals?.record("permitted is not one of its @In values")
                 return false
             }
             return true
         case .constraint(holds: let _holds_21):
             let _model = try _load()
             guard _model._swiftTLADomain_constraint_0(contains: _holds_21) else {
-                SwiftTLA._noteRefusal("holds is not one of its @In values")
+                _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
         case .identity(seen: let _seen_22, moved: let _moved_24):
             let _model = try _load()
             guard _model._swiftTLADomain_identity_0(contains: _seen_22) else {
-                SwiftTLA._noteRefusal("seen is not one of its @In values")
+                _refusals?.record("seen is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_identity_1(contains: _moved_24) else {
-                SwiftTLA._noteRefusal("moved is not one of its @In values")
+                _refusals?.record("moved is not one of its @In values")
                 return false
             }
             return true
         case .observedBoundary(failed: let _failed_26, leading: let _leading_28):
             let _model = try _load()
             guard _model._swiftTLADomain_observedBoundary_0(contains: _failed_26) else {
-                SwiftTLA._noteRefusal("failed is not one of its @In values")
+                _refusals?.record("failed is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_observedBoundary_1(contains: _leading_28) else {
-                SwiftTLA._noteRefusal("leading is not one of its @In values")
+                _refusals?.record("leading is not one of its @In values")
                 return false
             }
             return true
         case .observedGoals(found: let _found_30):
             let _model = try _load()
             guard _model._swiftTLADomain_observedGoals_0(contains: _found_30) else {
-                SwiftTLA._noteRefusal("found is not one of its @In values")
+                _refusals?.record("found is not one of its @In values")
                 return false
             }
             return true
         case .safety(broken: let _broken_32):
             let _model = try _load()
             guard _model._swiftTLADomain_safety_0(contains: _broken_32) else {
-                SwiftTLA._noteRefusal("broken is not one of its @In values")
+                _refusals?.record("broken is not one of its @In values")
                 return false
             }
             return true
         case .checkedStop(stopped: let _stopped_34):
             let _model = try _load()
             guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_34) else {
-                SwiftTLA._noteRefusal("stopped is not one of its @In values")
+                _refusals?.record("stopped is not one of its @In values")
                 return false
             }
             return true
         case .expanded(stoppedWithMoves: let _stoppedWithMoves_36, stoppedWithout: let _stoppedWithout_38):
             let _model = try _load()
             guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_36) else {
-                SwiftTLA._noteRefusal("stoppedWithMoves is not one of its @In values")
+                _refusals?.record("stoppedWithMoves is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_38) else {
-                SwiftTLA._noteRefusal("stoppedWithout is not one of its @In values")
+                _refusals?.record("stoppedWithout is not one of its @In values")
                 return false
             }
             return true
         case .stepped(taken: let _taken_40):
             let _model = try _load()
             guard _model._swiftTLADomain_stepped_0(contains: _taken_40) else {
-                SwiftTLA._noteRefusal("taken is not one of its @In values")
+                _refusals?.record("taken is not one of its @In values")
                 return false
             }
             return true
         case .analyze(input: let _input_42, formula: let _formula_43, safetyPrefixes: let _safetyPrefixes_45, fairnessAvailable: let _fairnessAvailable_47):
             let _model = try _load()
             guard _model._swiftTLADomain_analyze_0(contains: _input_42) else {
-                SwiftTLA._noteRefusal("input is not one of its @In values")
+                _refusals?.record("input is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_analyze_1(contains: _formula_43) else {
-                SwiftTLA._noteRefusal("formula is not one of its @In values")
+                _refusals?.record("formula is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_analyze_2(contains: _safetyPrefixes_45) else {
-                SwiftTLA._noteRefusal("safetyPrefixes is not one of its @In values")
+                _refusals?.record("safetyPrefixes is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_analyze_3(contains: _fairnessAvailable_47) else {
-                SwiftTLA._noteRefusal("fairnessAvailable is not one of its @In values")
+                _refusals?.record("fairnessAvailable is not one of its @In values")
                 return false
             }
             return true
         case .observedLeaf(node: let _node_49):
             let _model = try _load()
             guard _model._swiftTLADomain_observedLeaf_0(contains: _node_49) else {
-                SwiftTLA._noteRefusal("node is not one of its @In values")
+                _refusals?.record("node is not one of its @In values")
                 return false
             }
             return true
         case .observedPrefix(prefix: let _prefix_51):
             let _model = try _load()
             guard _model._swiftTLADomain_observedPrefix_0(contains: _prefix_51) else {
-                SwiftTLA._noteRefusal("prefix is not one of its @In values")
+                _refusals?.record("prefix is not one of its @In values")
                 return false
             }
             return true
         case .checkedPrefix(trace: let _trace_53, boundary: let _boundary_54):
             let _model = try _load()
             guard _model._swiftTLADomain_checkedPrefix_0(contains: _trace_53) else {
-                SwiftTLA._noteRefusal("trace is not one of its @In values")
+                _refusals?.record("trace is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_checkedPrefix_1(contains: _boundary_54) else {
-                SwiftTLA._noteRefusal("boundary is not one of its @In values")
+                _refusals?.record("boundary is not one of its @In values")
                 return false
             }
             return true
         case .judged(status: let _status_56, trace: let _trace_58):
             let _model = try _load()
             guard _model._swiftTLADomain_judged_0(contains: _status_56) else {
-                SwiftTLA._noteRefusal("status is not one of its @In values")
+                _refusals?.record("status is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_judged_1(contains: _trace_58) else {
-                SwiftTLA._noteRefusal("trace is not one of its @In values")
+                _refusals?.record("trace is not one of its @In values")
                 return false
             }
             return true
         case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_60, projected: let ___binder_4_1_56_0_4_0_1_1_s0_61):
             let _model = try _load()
             guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_56_0_4_0_1_0_s0_60) else {
-                SwiftTLA._noteRefusal("graph is not one of its @In values")
+                _refusals?.record("graph is not one of its @In values")
                 return false
             }
             guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_56_0_4_0_1_1_s0_61) else {
-                SwiftTLA._noteRefusal("projected is not one of its @In values")
+                _refusals?.record("projected is not one of its @In values")
                 return false
             }
             return true
@@ -2747,10 +2748,10 @@ struct Checker {
         }
             return _ownAction(action) != nil
         }
-        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+        public static func _acceptsArguments(_ action: Action, on model: Model, refusals _refusals: SwiftTLA.RefusalReasons?) -> Swift.Bool {
             switch action {
         case ._input(let input):
-            return Model._admits(input, on: model)
+            return Model._admits(input, on: model, refusals: _refusals)
         default:
             return false
         }
@@ -3386,11 +3387,11 @@ struct Checker {
                                 choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
         -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard case ._input(let _own) = _input,
-          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self, refusals: _choices?.refusals),
           let _request = Self._stepInput(_own) else {
             return false
         }
-        return SwiftTLA._stepInPlace {
+        return SwiftTLA._stepInPlace(choices: _choices) {
             _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
@@ -3809,7 +3810,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("7df257bc01ae2e873f1908c03327caa7d426bff67672b8883701c2fcd7fccd2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("c6ce1d67f9da222b916efd23d97b443b5104a948794fab32ba6606b2c16753bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)
