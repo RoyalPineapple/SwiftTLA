@@ -20,12 +20,12 @@ import SwiftTLAMacros
 ///
 /// The model configuration supplies a positive `stepLimit`. `phase` is `.idle`, `.running` or `.stopped`.
 /// `inputCommitted` records the optional input and `committed` counts only internal turns against the limit.
-/// `failed` records a failure, and `everStopped` records the permanent stop of the actor.
+/// `failure` identifies an interrupted actor or session, and `everStopped` records the permanent stop of the actor.
 ///
 /// `begin` starts a run for an idle admitted actor. `commitInput` records an accepted input before its outputs leave.
 /// `commit` advances the internal turn count within the limit. A startup run has no input.
 /// `finish` returns a completed run to idle. `fail` also returns to idle when no step committed.
-/// After a committed failure, `fail` sets the terminal stopped phase.
+/// A failed actor stops permanently after a commit. A session can send again from its last committed state.
 ///
 /// `MachineActor.swift` and `LiveMachine.swift` use the generated admission and stop helpers. `RunToCompletion.swift` uses the step-budget and cancellation decisions.
 /// These callers apply authored transitions and effects. The model itself observes whether a step can run and whether it succeeded.
@@ -52,6 +52,10 @@ package struct LiveExecution {
         case idle, running, stopped
     }
 
+    enum Failure: String, CaseIterable, Sendable {
+        case none, actor, session
+    }
+
     /// One offered input is taken or refused before any internal turn.
     enum Demand: String, CaseIterable, Sendable {
         case offer, settle, finished, refused
@@ -68,7 +72,7 @@ package struct LiveExecution {
     private(set) var phase: Phase = .idle
     private(set) var inputCommitted: Bool = false
     private(set) var committed: Int = 0
-    private(set) var failed: Bool = false
+    private(set) var failure: Failure = .none
     private(set) var everStopped: Bool = false
 
     init(stepLimit: Int) { self.stepLimit = stepLimit }
@@ -94,7 +98,7 @@ package struct LiveExecution {
         phase = .running
         inputCommitted = false
         committed = 0
-        failed = false
+        failure = .none
     }
 
     @Action mutating func commitInput() throws {
@@ -121,12 +125,12 @@ package struct LiveExecution {
         phase = .idle
     }
 
-    @Action mutating func fail() throws {
+    @Action mutating func fail(@In([false, true]) session: Bool) throws {
         try #when(phase == .running)
-        failed = true
+        failure = session ? Failure.session : Failure.actor
         // The history records an irreversible failure independently of the phase transition.
-        everStopped = everStopped || inputCommitted || committed > 0
-        phase = (inputCommitted || committed > 0) ? Phase.stopped : Phase.idle
+        everStopped = everStopped || (!session && (inputCommitted || committed > 0))
+        phase = !session && (inputCommitted || committed > 0) ? Phase.stopped : Phase.idle
     }
 
     @Invariant var inputIsOfferedOnce: Bool {
@@ -142,10 +146,11 @@ package struct LiveExecution {
         return Set(order).count == order.count && order.allSatisfy { position in position > 0 && position <= order.count }
     }
     @Invariant var commitWithinBudget: Bool { committed >= 0 && committed <= stepLimit }
-    @Invariant var failureBeforeCommitIsRecoverable: Bool { !failed || inputCommitted || committed > 0 || phase == .idle }
-    @Invariant var committedFailureStops: Bool { !failed || (!inputCommitted && committed == 0) || phase == .stopped }
+    @Invariant var failureBeforeCommitIsRecoverable: Bool { failure == .none || inputCommitted || committed > 0 || phase == .idle }
+    @Invariant var committedFailureStops: Bool { failure != .actor || (!inputCommitted && committed == 0) || phase == .stopped }
+    @Invariant var sessionCanResume: Bool { failure != .session || phase == .idle }
     @Invariant var stoppingIsPermanent: Bool {
-        everStopped == (phase == .stopped) && (!everStopped || (failed && (inputCommitted || committed > 0)))
+        everStopped == (phase == .stopped) && (!everStopped || (failure == .actor && (inputCommitted || committed > 0)))
     }
     @Invariant var rejectsStoppedOrOutOfDomainInputs: Bool {
         [false, true].allSatisfy { stopped in
