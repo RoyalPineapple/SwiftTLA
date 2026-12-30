@@ -216,9 +216,9 @@ public struct Driver<M: Model> {
                 if _swiftTLARequests != nil {
                     _receiver._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("receiver")
+                _assertions?.enterOwned("receiver")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: Self._swiftTLAMember_receiver)
                     }
@@ -239,9 +239,9 @@ public struct Driver<M: Model> {
                 if _swiftTLARequests != nil {
                     _inbox._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("inbox")
+                _assertions?.enterOwned("inbox")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: Self._swiftTLAMember_inbox)
                     }
@@ -262,9 +262,9 @@ public struct Driver<M: Model> {
                 if _swiftTLARequests != nil {
                     _outbox._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("outbox")
+                _assertions?.enterOwned("outbox")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: Self._swiftTLAMember_outbox)
                     }
@@ -332,7 +332,7 @@ public struct Driver<M: Model> {
         }
         if _receiver._swiftTLAOutputs._said.count == 1 {
             let _output = _receiver._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
+            _assertions?.consumed(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
         handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -345,7 +345,7 @@ public struct Driver<M: Model> {
         var _said = _receiver._swiftTLAOutputs._said
         _receiver._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
+            _assertions?.consumed(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
         handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))

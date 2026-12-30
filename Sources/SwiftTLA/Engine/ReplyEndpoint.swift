@@ -159,9 +159,9 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
                 if _swiftTLARequests != nil {
                     _calls._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("calls")
+                _assertions?.enterOwned("calls")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_calls._swiftTLARequests, from: Self._swiftTLAMember_calls)
                     }
@@ -182,9 +182,9 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
                 if _swiftTLARequests != nil {
                     _replies._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("replies")
+                _assertions?.enterOwned("replies")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_replies._swiftTLARequests, from: Self._swiftTLAMember_replies)
                     }

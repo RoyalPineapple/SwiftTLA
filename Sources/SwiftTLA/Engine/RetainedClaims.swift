@@ -238,9 +238,9 @@ struct RetainedClaims {
                 if _swiftTLARequests != nil {
                     _review._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("review")
+                _assertions?.enterOwned("review")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
                     }

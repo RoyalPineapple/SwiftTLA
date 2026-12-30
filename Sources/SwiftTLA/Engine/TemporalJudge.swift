@@ -1088,9 +1088,9 @@ struct TemporalJudge {
                 if _swiftTLARequests != nil {
                     _paths._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("paths")
+                _assertions?.enterOwned("paths")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
@@ -1111,9 +1111,9 @@ struct TemporalJudge {
                 if _swiftTLARequests != nil {
                     _loops._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("loops")
+                _assertions?.enterOwned("loops")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_loops._swiftTLARequests, from: Self._swiftTLAMember_loops)
                     }
@@ -1134,9 +1134,9 @@ struct TemporalJudge {
                 if _swiftTLARequests != nil {
                     _lassos._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("lassos")
+                _assertions?.enterOwned("lassos")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_lassos._swiftTLARequests, from: Self._swiftTLAMember_lassos)
                     }
@@ -2118,7 +2118,7 @@ struct TemporalJudge {
         }
         if _paths._swiftTLAOutputs._said.count == 1 {
             let _output = _paths._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
+            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
         handler: "walked", location: .init(file: "TemporalJudge.swift", line: 495, column: 5, endLine: 537, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`walked`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2131,7 +2131,7 @@ struct TemporalJudge {
         var _said = _paths._swiftTLAOutputs._said
         _paths._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
+            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
         handler: "walked", location: .init(file: "TemporalJudge.swift", line: 495, column: 5, endLine: 537, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`walked`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2157,7 +2157,7 @@ struct TemporalJudge {
         }
         if _loops._swiftTLAOutputs._said.count == 1 {
             let _output = _loops._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _loops._swiftTLAOutputs, from: "loops",
+            _assertions?.consumed(_output, of: _loops._swiftTLAOutputs, from: "loops",
         handler: "grouped", location: .init(file: "TemporalJudge.swift", line: 304, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`grouped`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2170,7 +2170,7 @@ struct TemporalJudge {
         var _said = _loops._swiftTLAOutputs._said
         _loops._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _loops._swiftTLAOutputs, from: "loops",
+            _assertions?.consumed(_output, of: _loops._swiftTLAOutputs, from: "loops",
         handler: "grouped", location: .init(file: "TemporalJudge.swift", line: 304, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`grouped`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2196,7 +2196,7 @@ struct TemporalJudge {
         }
         if _lassos._swiftTLAOutputs._said.count == 1 {
             let _output = _lassos._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _lassos._swiftTLAOutputs, from: "lassos",
+            _assertions?.consumed(_output, of: _lassos._swiftTLAOutputs, from: "lassos",
         handler: "selected", location: .init(file: "TemporalJudge.swift", line: 477, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`selected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2209,7 +2209,7 @@ struct TemporalJudge {
         var _said = _lassos._swiftTLAOutputs._said
         _lassos._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _lassos._swiftTLAOutputs, from: "lassos",
+            _assertions?.consumed(_output, of: _lassos._swiftTLAOutputs, from: "lassos",
         handler: "selected", location: .init(file: "TemporalJudge.swift", line: 477, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`selected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -3334,7 +3334,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("d1c98f105ebc190fca88e03331fc36068707fa1f58da721980c86db78184d5d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("4c86990a8df61f35630610e278c0db60adee08d9c6b65b6421e153c817120d46", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

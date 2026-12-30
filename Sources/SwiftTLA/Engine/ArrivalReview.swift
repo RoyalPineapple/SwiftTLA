@@ -582,9 +582,9 @@ struct ArrivalReview {
                 if _swiftTLARequests != nil {
                     _review._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("review")
+                _assertions?.enterOwned("review")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
                     }
@@ -1182,7 +1182,7 @@ struct ArrivalReview {
         }
         if _review._swiftTLAOutputs._said.count == 1 {
             let _output = _review._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _review._swiftTLAOutputs, from: "review",
+            _assertions?.consumed(_output, of: _review._swiftTLAOutputs, from: "review",
         handler: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1195,7 +1195,7 @@ struct ArrivalReview {
         var _said = _review._swiftTLAOutputs._said
         _review._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _review._swiftTLAOutputs, from: "review",
+            _assertions?.consumed(_output, of: _review._swiftTLAOutputs, from: "review",
         handler: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1887,7 +1887,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("3ca778ccb0a291c5a8432247e0aee7fe231e0c6ee56f6a1e4ee2fa7235886649", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("e45ecd06cde9dd8c0a5195f365475f97bdf6ba14025fbf92ad2046b120b3c230", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -554,9 +554,9 @@ package struct LiveExecution {
                 if _swiftTLARequests != nil {
                     _scheduler._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("scheduler")
+                _assertions?.enterOwned("scheduler")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: Self._swiftTLAMember_scheduler)
                     }

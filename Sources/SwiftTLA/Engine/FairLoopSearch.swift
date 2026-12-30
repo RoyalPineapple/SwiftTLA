@@ -355,9 +355,9 @@ struct FairLoopSearch {
                 if _swiftTLARequests != nil {
                     _splitter._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("splitter")
+                _assertions?.enterOwned("splitter")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_splitter._swiftTLARequests, from: Self._swiftTLAMember_splitter)
                     }
@@ -378,9 +378,9 @@ struct FairLoopSearch {
                 if _swiftTLARequests != nil {
                     _judge._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("judge")
+                _assertions?.enterOwned("judge")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
                     }
@@ -916,7 +916,7 @@ struct FairLoopSearch {
         }
         if _splitter._swiftTLAOutputs._said.count == 1 {
             let _output = _splitter._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
+            _assertions?.consumed(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
         handler: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -929,7 +929,7 @@ struct FairLoopSearch {
         var _said = _splitter._swiftTLAOutputs._said
         _splitter._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
+            _assertions?.consumed(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
         handler: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -955,7 +955,7 @@ struct FairLoopSearch {
         }
         if _judge._swiftTLAOutputs._said.count == 1 {
             let _output = _judge._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, from: "judge",
+            _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
         handler: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -968,7 +968,7 @@ struct FairLoopSearch {
         var _said = _judge._swiftTLAOutputs._said
         _judge._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, from: "judge",
+            _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
         handler: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1707,7 +1707,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("ff6dd100e835e8cf88e9f5cacadb87857723d3c20e98b0ec0a4c89c965b7744c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4015301bae14c814acc33ced1a37778bb115e512d37db10967976f740d3b4216", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

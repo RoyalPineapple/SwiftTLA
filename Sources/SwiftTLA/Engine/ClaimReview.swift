@@ -218,9 +218,9 @@ struct ClaimReview {
                 if _swiftTLARequests != nil {
                     _inspection._swiftTLARequests = _swiftTLARequests?.child
                 }
-                SwiftTLA._enterOwned("inspection")
+                _assertions?.enterOwned("inspection")
                 defer {
-                    SwiftTLA._leaveOwned()
+                    _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
                         _swiftTLARequests?.take(&_inspection._swiftTLARequests, from: Self._swiftTLAMember_inspection)
                     }
@@ -608,7 +608,7 @@ struct ClaimReview {
         }
         if _inspection._swiftTLAOutputs._said.count == 1 {
             let _output = _inspection._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
+            _assertions?.consumed(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
         handler: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -621,7 +621,7 @@ struct ClaimReview {
         var _said = _inspection._swiftTLAOutputs._said
         _inspection._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
+            _assertions?.consumed(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
         handler: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1207,7 +1207,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("d71af7d39ba010f385090cd39d85761f25eb87486008709929ad6b274fe0536b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("bf889b907eb69b7b352fecfd68f9adb70be0573d35f48459bfbb6553932c849b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)
