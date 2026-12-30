@@ -225,7 +225,7 @@ struct RecoveryPathTests {
         #expect(directed.compactMap(\.copy) == [2, 2])
         #expect(turns.last?.events.pending.isEmpty == true)
         #expect(path.steps.last?.state["self.served"] == "true")
-        #expect(path.steps.last?.state["self.count"] == String(Int.max))
+        #expect(path.steps.last?.state["self.count"] == "100000")
     }
 
     @Test("Copy recovery requires the pool, a legal creation ID and an actual current caller")

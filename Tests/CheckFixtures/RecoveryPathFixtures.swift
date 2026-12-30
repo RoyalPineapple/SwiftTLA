@@ -52,11 +52,12 @@ struct RecoveryAliases {
     @Linked var pair = ChosenStartPair()
     @Owned private(set) var reader = StartPairReader(primary: \Self.$pair, secondary: \Self.$pair)
     private(set) var target: Int = #anyOf([3, 2])
-    private(set) var count = Int.max
+    private(set) var count = 100_000
 
     @Action mutating func overflow() throws {
         try #when(target == 2 && reader.finished && reader.first == target && reader.second == target)
-        count += 1
+        let square = count * count
+        count = square * square
     }
 }
 
@@ -67,7 +68,7 @@ struct RecoveryCopies {
     @Linked var clients: [MemberID<TicketClient>: TicketClient] = [:]
     private(set) var reserved: Set<MemberID<TicketClient>> = []
     private(set) var served = false
-    private(set) var count = Int.max
+    private(set) var count = 100_000
 
     @Action mutating func reserve(_ id: MemberID<TicketClient>) throws {
         try #when(reserved.isEmpty)
@@ -88,6 +89,7 @@ struct RecoveryCopies {
 
     @Action mutating func overflow() throws {
         try #when(served)
-        count += 1
+        let square = count * count
+        count = square * square
     }
 }
