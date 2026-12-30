@@ -40,6 +40,12 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         return try _AuthoredEnabledness.$current.withValue(binding, operation: body)
     }
 
+    /// Retain the suspended source only for this synchronous arrival review.
+    func collect<T>(from source: Self?, _ body: () throws -> T) rethrows -> T {
+        guard case .owned(let before) = source?.binding, case .owned(let after) = binding else { return try collect(body) }
+        return try _AuthoredEnabledness.$current.withValue(.move(before, after), operation: body)
+    }
+
     func visit(_ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
         try collect { try machine.visitOutcomes(for: nil, visitor) }
     }
@@ -53,6 +59,30 @@ private protocol CollectingOwner {
 
 protocol CollectedEnabledness: Sendable {
     var order: PendingOrder { get }
+}
+
+/// The receiver runs its typed operation. A checker can also lend it observations
+/// from the current row or from the suspended row that produced an arrival.
+enum _AuthoredEnabledness {
+    enum Binding: Sendable {
+        case owned(any CollectedEnabledness)
+        case move(any CollectedEnabledness, any CollectedEnabledness)
+    }
+
+    @TaskLocal static var current: Binding?
+
+    static var owner: (any CollectedEnabledness)? {
+        switch current {
+        case .owned(let value), .move(_, let value): value
+        case nil: nil
+        }
+    }
+
+    static func matching<T: CollectedEnabledness>(_ type: T.Type, where matches: (T) -> Bool) -> T? {
+        if let value = owner as? T, matches(value) { return value }
+        if case .move(let prior, _) = current, let value = prior as? T, matches(value) { return value }
+        return nil
+    }
 }
 
 /// The enclosing answer and the raw owned sites it inspected. A child
@@ -241,8 +271,9 @@ extension SystemMachine: CollectingOwner {
             else { throw ExplorationError.configurationMismatch }
             return observed.enabled(action)
         }
-        if let source = OwnedSource<Spec>.current, source.machine.configuration == configuration,
-           source.machine.snapshot.owner.matches(model) {
+        if let source = _AuthoredEnabledness.matching(OwnedSource<Spec>.self, where: {
+            $0.machine.configuration == configuration && $0.machine.snapshot.owner.matches(model)
+        }) {
             return try source.machine._ownedEnabled(action)
         }
         let machine = Self(owned: root, configuration: SystemConfiguration(value: configuration))
@@ -269,9 +300,9 @@ extension SystemMachine: CollectingOwner {
     }
 
     var collectedTurns: OwnedReadinessReuse<Spec>? {
-        guard let source = OwnedSource<Spec>.current, source.machine.snapshot == snapshot,
-              source.machine.hasSameConfiguration(as: self) else { return nil }
-        return source.turns
+        _AuthoredEnabledness.matching(OwnedSource<Spec>.self) {
+            $0.machine.snapshot == snapshot && $0.machine.hasSameConfiguration(as: self)
+        }?.turns
     }
 
     /// Direct claim reads have the lifetime of that read. A checker already

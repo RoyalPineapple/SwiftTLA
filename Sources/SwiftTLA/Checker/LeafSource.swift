@@ -20,10 +20,10 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._readsEnabledness == true }
 
     static func collecting(_ value: Machine) -> Self? {
-        guard let source = _AuthoredEnabledness.owner as? Self,
-              ChoicePicker.picking == nil, !_AuthoredAssertions.live,
-              source.machine.snapshot == value.snapshot, source.machine.hasSameConfiguration(as: value) else { return nil }
-        return source
+        guard ChoicePicker.picking == nil, !_AuthoredAssertions.live else { return nil }
+        return _AuthoredEnabledness.matching(Self.self) {
+            $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
+        }
     }
 }
 

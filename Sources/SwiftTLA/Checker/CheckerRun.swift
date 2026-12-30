@@ -1196,11 +1196,11 @@ extension CheckerRun {
 
         // The visitor suspends between outcomes while the Checker reviews one arrival. An answer other
         // than admit, retain or skip hands control back to the source loop immediately.
-        func review(_ candidate: Machine, from parent: Machine? = nil, predecessor: Int? = nil,
+        func review(_ candidate: Machine, from prior: PendingSource<Machine>? = nil, predecessor: Int? = nil,
                     action: Machine.Action? = nil, level: Int, permitted: Bool = true, receipt: TurnReceipt? = nil) throws -> Bool {
             let pending = PendingSource(candidate, observingIdle: observeIdle)
-            return try pending.collect {
-                try reviewPending(pending, from: parent, predecessor: predecessor, action: action, level: level,
+            return try pending.collect(from: prior) {
+                try reviewPending(pending, from: prior?.machine, predecessor: predecessor, action: action, level: level,
                                   permitted: permitted, receipt: receipt)
             }
         }
@@ -1475,7 +1475,7 @@ extension CheckerRun {
                 defer {
                     breadcrumbs?.action(action, at: source)
                 }
-                let proceed = try review(successor, from: machine, predecessor: source, action: action,
+                let proceed = try review(successor, from: pending, predecessor: source, action: action,
                                          level: successorLevel, permitted: permitted, receipt: retaining ? step.recordedReceipt() : nil)
                 if retainEnabledness && proceed && position == edgeCount {
                     evidence?.omittedBindings[source, default: []].insert(action)

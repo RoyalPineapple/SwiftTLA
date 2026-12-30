@@ -258,8 +258,6 @@ struct OneStepBodyTests {
         let machine = try await MachineFunctions(file: expanded)
         let turn = try #require(machine.functions["_heldTake"])
         let apply = try #require(machine.functions["_apply"])
-        #expect(MachineFunctions.count(turn, "_withAuthoredEnablednessInPlace", on: "SwiftTLA") == 1)
-        #expect(MachineFunctions.count(turn, "isEnabled", on: "_start") == 1)
         #expect(MachineFunctions.count(turn, "`move`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`open`", on: "_model") == 0)
         #expect(MachineFunctions.count(apply, "_stepInput", on: "WaitsForOpening") == 1)

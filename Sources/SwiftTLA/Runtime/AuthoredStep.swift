@@ -324,68 +324,6 @@ public func _assertionHolds<Model>(
     return holds
 }
 
-/// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
-enum _AuthoredEnabledness {
-    enum Binding: Sendable {
-        case owned(any CollectedEnabledness)
-        // The compiler verifies that this question precedes the first write.
-        case inPlace(@Sendable (Any, Any) throws -> Bool, owner: (any CollectedEnabledness)?)
-    }
-
-    @TaskLocal static var current: Binding?
-
-    static var owner: (any CollectedEnabledness)? {
-        switch current {
-        case .owned(let owner): owner
-        case .inPlace(_, let owner): owner
-        case nil: nil
-        }
-    }
-}
-
-/// Runs `body`, one step of the author's method on the author's struct in place, with `answer` as the answer to
-/// `isEnabled(.action(...))`: `answer` gets the action and the struct, as it stands when the step asks.
-@_documentation(visibility: internal)
-public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
-    _ answer: @escaping @Sendable (Action, Model) throws -> Bool, _ body: () throws -> Result
-) rethrows -> Result {
-    try _AuthoredEnabledness.$current.withValue(.inPlace({ action, model in
-        guard let action = action as? Action, let model = model as? Model else {
-            preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
-        }
-        return try answer(action, model)
-    }, owner: _AuthoredEnabledness.owner), operation: body)
-}
-
-/// Runs `body`, one step of the author's method, with `answer` as the answer to `isEnabled(.action(...))`.
-/// The machine's answer reads the state the step started in, as `ENABLED` in a TLA+ action does.
-@_documentation(visibility: internal)
-public func _withAuthoredEnabledness<Action, Result>(
-    _ answer: @escaping @Sendable (Action) throws -> Bool, _ body: () throws -> Result
-) rethrows -> Result {
-    try _AuthoredEnabledness.$current.withValue(.inPlace({ action, _ in
-        guard let action = action as? Action else {
-            preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
-        }
-        return try answer(action)
-    }, owner: _AuthoredEnabledness.owner), operation: body)
-}
-
-/// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
-/// A failure stops the program, as it does in a step: an answer of false would hide it.
-@_documentation(visibility: internal)
-public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
-    do {
-        switch _AuthoredEnabledness.current {
-        case .inPlace(let answer, _): return try answer(action, model)
-        case .owned, nil: break
-        }
-    } catch {
-        preconditionFailure("isEnabled(_:) failed: \(error)")
-    }
-    preconditionFailure("isEnabled(_:) has an answer while the generated machine runs a step of this model.")
-}
-
 /// Where each member of a process family stands, from the machine's stored program counter.
 /// The machine stores the counter as a function from member to location; `position` names one location.
 @_documentation(visibility: internal)
