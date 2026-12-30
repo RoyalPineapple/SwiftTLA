@@ -10,25 +10,32 @@ struct BusyDomainTests {
         var machine = try root._systemStored(pending)
         let input = _CheckedSubject<ShrinkingDomain>.Action.choose(item: item)
         var schedule = _TurnOrder()
-        var seen: [Int] = []
+        var seen: [ShrinkingDomain] = []
         func send() throws {
             try MachineRun.run(&machine, input: input, schedule: &schedule, admitted: true, everyStep: true) { _, step in
-                let model = try step._systemModelForStep()
-                #expect(model.available == [1])
-                seen.append(model.selected)
+                seen.append(try step._systemModelForStep())
             }
         }
-        if item == 2 {
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")) { try send() }
-        } else {
-            try send()
-        }
+
+        // A pending owned turn does not preempt the input. The handler removes 2 only after selection.
+        try send()
+        try #require(seen.count == 2)
+        #expect(seen[0].search.pending && seen[0].available == [1, 2])
+        #expect(!seen[1].search.pending && seen[1].available == [1])
+        #expect(seen.map(\.selected) == [item, item])
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 1)
         let final = try machine._systemModelForStep()
         #expect(!final.search.pending)
         #expect(final.available == [1])
-        #expect(final.selected == (item == 2 ? 0 : 1))
-        #expect(seen == (item == 2 ? [0] : [0, 1]))
-        #expect(schedule.execution.committed + (schedule.execution.inputCommitted ? 1 : 0) == seen.count)
+        #expect(final.selected == item)
+
+        if item == 2 {
+            let settled = machine.snapshot
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")) { try send() }
+            #expect(machine.snapshot == settled)
+            #expect(!schedule.execution.hasCommitted)
+            #expect(seen.count == 2)
+        }
     }
 
     @Test func actorDrainsPendingTurnBeforeLabellingTheNextInput() async throws {

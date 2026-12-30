@@ -35,12 +35,22 @@ struct DroppedOutputTests {
         #expect(visibleSteps == 0)
     }
 
-    @Test func anEscapingOutputOrAHandlerWriteHoldsInput() throws {
+    @Test func anEscapingOutputOrAHandlerWriteCompetesWithInput() throws {
         for forward in [true, false] {
             var listener = LoopListener()
             listener.start(forward: forward, record: !forward)
             let machine = try _CheckedSubject<LoopListener>(configuredWith: .init())._systemStored(listener)
-            #expect(try !machine.isEnabled(.accept))
+            #expect(try machine.isEnabled(.accept))
+            let row = try machine.steps().filter { $0.action == .accept || $0.inside == 1 }
+            try #require(row.count == 2)
+            #expect(row[0].action == .accept && row[0].outputs.isEmpty)
+            let accepted = try row[0].successor._systemModelForStep()
+            #expect(accepted.accepted && !accepted.heard)
+            #expect(row[1].inside == 1)
+            let delivered = try row[1].successor._systemModelForStep()
+            #expect(!delivered.accepted && delivered.heard == !forward)
+            #expect(row[1].outputs.map(\.baseName) == (forward ? ["heard"] : []))
+
             let turn = try #require(listener._turnList.first)
             let moved = try listener._take(turn, includeStutters: false)
             #expect(moved)

@@ -16,7 +16,9 @@ struct OwnedCallerHallTests {
         #expect(graph.edgeCount == 398)
         if let mismatch = actual.mismatch(with: oracle) { Issue.record("\(mismatch)") }
 
-        var requests = 0, answers = 0, retired = 0, reopened = 0
+        var requests: [Int: Int] = [:], answers: [Int: Int] = [:]
+        var retired = 0, reopened = 0
+        var waitingAgain: [Int: Int] = [:]
         try graph.forEachEdge { from, action, to in
             let messages = from.queues.flatMap(\.pending)
             let before = from.members.flatMap(\.copies)
@@ -27,7 +29,11 @@ struct OwnedCallerHallTests {
                     let lease = try #require(message.lease)
                     #expect(from.leases.disposition(lease) == .resume)
                     #expect(to.leases.disposition(lease) == .retire)
-                    if message.baseName == "_return_issue" { answers += 1 } else { requests += 1 }
+                    if message.baseName == "_return_issue" {
+                        answers[copy.number, default: 0] += 1
+                    } else {
+                        requests[copy.number, default: 0] += 1
+                    }
                 }
             }
             guard let reply = messages.first(where: { $0.baseName == "_return_issue" && $0.address?.retired == true }) else { return }
@@ -45,10 +51,20 @@ struct OwnedCallerHallTests {
             #expect(delivery.snapshot.leases.disposition(lease) == .invalid)
             #expect(delivery.snapshot.members == from.members)
             retired += 1
-            if before.contains(where: { $0.number == reply.address?.copy }) { reopened += 1 }
+            let id = try #require(reply.address?.copy)
+            if before.contains(where: { $0.number == id }) { reopened += 1 }
+            // The replacement can already be awaiting its own reply when the old one drains.
+            if let request = messages.first(where: { $0.address?.copy == id && $0.address?.retired == false }) {
+                let current = try #require(request.lease)
+                #expect(from.leases.disposition(current) == .resume)
+                #expect(delivery.snapshot.leases.disposition(current) == .resume)
+                waitingAgain[id, default: 0] += 1
+            }
             #expect(to.members == from.members)
         }
-        #expect(requests == 30 && answers == 10)
+        #expect(requests == [1: 13, 2: 13])
+        #expect(answers == [1: 7, 2: 7])
+        #expect(waitingAgain == [1: 4, 2: 4])
         #expect(retired == 52 && reopened == 30)
     }
 }

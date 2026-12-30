@@ -242,19 +242,35 @@ struct LiveReadinessTests {
         #expect(machine.snapshot == armed)
     }
 
-    @Test func directLeafEnablednessStopsAtTheFirstSuccess() throws {
+    @Test func directLeafEnablednessRequiresASurvivingChoice() throws {
         var member = try ReadinessWitness(configuredWith: .init())
         let start = member.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "failAt is not one of its @In values")) {
             try member.send(.arm(failAt: 4))
         }
         #expect(member.snapshot == start)
-        try member.step(.arm(failAt: 1))
-        #expect(try member.isEnabled(.poll))
-        #expect(try member.enabledActions().contains(.poll))
-        expectAssertion { _ = try member.successors() }
-        try member.step(.arm(failAt: 0))
-        expectAssertion { _ = try member.isEnabled(.poll) }
+        // A leaf assertion has its own generated claim. It rejects its
+        // physical arm without removing a successful sibling.
+        for failAt in [1, 0, 3] {
+            try member.step(.arm(failAt: failAt))
+            let before = member.snapshot
+            let expected = failAt == 3 ? [] : [[1 - failAt]]
+            #expect(try member.isEnabled(.poll) == !expected.isEmpty)
+            #expect(try member.enabledActions().contains(.poll) == !expected.isEmpty)
+            var choices: [[Int]] = []
+            try member.visitOutcomes(for: .poll, resuming: nil) { event in
+                if case .step(let step) = event {
+                    #expect(step.successor.snapshot == before)
+                    choices.append(try #require(step.recordedBinding().choice).taken)
+                }
+                return true
+            }
+            #expect(choices == expected)
+            #expect(try member.successors().filter { $0.action == .poll }.count == expected.count)
+            let failed = try member.violatedInvariants(checking: [.__pcal_assert_0], atLevel: 1)
+            #expect(failed == (failAt == 3 ? [] : [.__pcal_assert_0]))
+            #expect(member.snapshot == before)
+        }
     }
 
     @Test func aSilentWitnessEndsTheLiveProbeButCheckingFindsTheLaterFault() throws {
