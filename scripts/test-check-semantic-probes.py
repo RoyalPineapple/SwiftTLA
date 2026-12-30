@@ -177,12 +177,14 @@ class PartitionEvidenceTests(unittest.TestCase):
                 probes["reconcile"](self.native, self.tlc)
             path.write_text(log)
 
-    def test_liveness_runs_in_temporal_job_only(self):
-        for path in (self.native, self.tlc):
-            self.reconcile()
-            path.write_text(path.read_text() + "\n" + self.live[0])
-            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "repeated"):
-                probes["reconcile"](self.native, self.tlc)
+    def test_native_sweeps_run_in_temporal_job_only(self):
+        self.reconcile()
+        for row in (self.live[0], self.native.read_text().splitlines()[0]):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "repeated"):
+                probes["check_ordinary"]([row])
+        self.tlc.write_text(self.tlc.read_text() + "\n" + self.live[0])
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            probes["reconcile"](self.native, self.tlc)
 
     def test_liveness_partition_and_exact_keys(self):
         head = self.live[0]

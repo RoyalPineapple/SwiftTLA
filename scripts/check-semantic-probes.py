@@ -343,16 +343,23 @@ def liveness_rows(lines):
     return observations
 
 
+def check_ordinary(lines):
+    if any(line.startswith(("Liveness rows ", "Checker batch ")) for line in lines):
+        raise ValueError("Ordinary job repeated the temporal suite")
+
+
+def formal_batches(formal):
+    lines = formal.read_text().splitlines()
+    if any(line.startswith("Liveness rows ") for line in lines):
+        raise ValueError("TLC supplement repeated native liveness cases")
+    return checker_batches(lines, "tlc")
+
+
 def reconcile(native, formal=None):
     lines = native.read_text().splitlines()
-    if any(line.startswith("Liveness rows ") for line in lines):
-        raise ValueError("Ordinary job repeated the temporal suite")
     states = checker_batches(lines, "native")
     if formal is not None:
-        formal_lines = formal.read_text().splitlines()
-        if any(line.startswith("Liveness rows ") for line in formal_lines):
-            raise ValueError("TLC supplement repeated native liveness cases")
-        observed = checker_batches(formal_lines, "tlc")
+        observed = formal_batches(formal)
         for key in states:
             if observed[key] != states[key]:
                 raise ValueError(f"{key} had {states[key]} native states and {observed[key]} TLC states")
@@ -517,6 +524,8 @@ if __name__ == "__main__":
     mode.add_argument("--log", type=Path)
     mode.add_argument("--liveness", type=Path)
     mode.add_argument("--native", type=Path)
+    mode.add_argument("--formal", type=Path)
+    parser.add_argument("--temporal-log", type=Path, help="ordinary-temporal log for the paired TLC comparison")
     mode.add_argument("--supplement", type=Path, metavar="ORDINARY")
     parser.add_argument("--observed", type=Path, metavar="EVENTS")
     args = parser.parse_args()
@@ -528,8 +537,12 @@ if __name__ == "__main__":
         print(exact_filter(SERIAL_TLC))
     elif args.liveness:
         liveness_rows(args.liveness.read_text().splitlines())
+        reconcile(args.liveness)
+    elif args.formal:
+        batches = formal_batches(args.formal)
+        print(f"Checker · 34 batches, 4,128 inputs, {sum(batches.values())} states (TLC)")
     elif args.native:
-        reconcile(args.native)
+        check_ordinary(args.native.read_text().splitlines())
         directory = args.native.parent
         serial = directory / "ConcurrentNativeCheckTests.jsonl"
         ran, skipped = observed(serial)
@@ -542,7 +555,9 @@ if __name__ == "__main__":
             selection = supplement(args.supplement, args.observed)
             if args.observed:
                 check_supplemental_receipts((args.observed / "swift-test.log").read_text())
-                reconcile(args.supplement / "swift-test.log", args.observed / "swift-test.log")
+                if not args.temporal_log:
+                    parser.error("--supplement with --observed requires --temporal-log")
+                reconcile(args.temporal_log, args.observed / "swift-test.log")
             if selection:
                 print(selection)
         except (OSError, KeyError, ValueError, IndexError) as error:

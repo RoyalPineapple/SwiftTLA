@@ -485,13 +485,15 @@ jobs:
               serial=(cannotLaunchAfterStop writeWhileSuspended WorkerCancellationTests abandonedLock)
               serial_product=(--test-product SwiftTLATestingTests) ;;
             # Run both bounded graph sweeps once, optimized with assertions enabled.
-            ordinary-temporal) configuration=release; selection=(--filter 'LivenessRootSkipTests|LivenessSelfCheckTests') ;;
+            ordinary-temporal) configuration=release; selection=(--filter 'LivenessRootSkipTests|LivenessSelfCheckTests|CheckerTerminationTests') ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
               # Record the current full selection once before cutting over to the disjoint selectors.
               selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
+              # The ordinary suite owns these two exhaustive native graph checks. Neither invokes TLC.
+              selection+=(--skip 'ShortestTraceSearchModelTests/(checksEverySmallGraph|checksSampledFourStateGraphs)\(')
               serial_tlc=$(python3 scripts/check-semantic-probes.py --serial-tlc)
               test -n "$serial_tlc"
               serial=(LinkedRunTests ConcurrentNativeCheckTests "$serial_tlc")
@@ -564,7 +566,7 @@ jobs:
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
               --event-stream-output-path .build/test-diagnostics/${{ matrix.suite }}.jsonl --event-stream-version 0 \
               2>&1 | tee .build/test-diagnostics/swift-test.log \
-                | awk '!/^Liveness rows [0-9]+ / { print; fflush() }'
+                | awk '!/^(Liveness rows [0-9]+|Checker batch native) / { print; fflush() }'
           fi
           if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
             python3 scripts/check-semantic-probes.py --liveness .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
@@ -601,6 +603,7 @@ jobs:
           fi
           # The TLC-backed leg must start a gated suite of each target, not skip it: one gated on the suite and one on the test.
           if [[ '${{ matrix.suite }}' == tlc-backed ]]; then
+            python3 scripts/check-semantic-probes.py --formal .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
             for gated in 'Suite "?CheckedOutputTLCTests"?' 'Test "TLC checks the exported strongly connected components model'; do
               grep -Eq "$gated.* started" .build/test-diagnostics/swift-test.log
               if grep -Eq "$gated.* skipped" .build/test-diagnostics/swift-test.log; then exit 1; fi

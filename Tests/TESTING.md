@@ -5,7 +5,7 @@ locks the resources each command writes, isolates build artifacts, and stops uns
 memory pressure. Hosted CI remains the admission authority; local runs are
 diagnostic.
 
-`LinkedCompositionTests` runs `LivenessRootSkipTests` and `LivenessSelfCheckTests`
+`LinkedCompositionTests` runs `LivenessRootSkipTests`, `LivenessSelfCheckTests` and `CheckerTerminationTests`
 on the `ordinary-temporal` runner in an optimized build with assertions enabled.
 Swift Testing schedules 16 disjoint ranges of 32 edge masks. The TLC supplement does
 not repeat them. This keeps all 122,880 three-state judgments and
@@ -204,7 +204,8 @@ to find the broken result and refused message in the mutated services.
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
   ci.yml with `tlc_backed_tests` builds only SwiftTLATests and SwiftTLAGateTests
   and retains the full tool-enabled selection during coverage qualification,
-  except for the ordinary-only liveness partitions. Record Swift Testing
+  except for the native liveness, Checker and shortest-trace sweeps.
+  Ordinary CI runs the two shortest-trace sweeps once. Record Swift Testing
   function and case events for comparison with the ordinary run on the
   same tree. Ordinary CI runs the 137 required probe observations separately
   from its native methods. Both runs isolate LinkedRunTests and
@@ -212,9 +213,11 @@ to find the broken result and refused message in the mutated services.
   batches together in one serial invocation. It cannot replace a full CI result.
   - `LivenessSelfCheckTests` splits 512 masks across 16 ranges. Each mask
     keeps all eight goals. The temporal job checks all 4,096 row identities.
-  - `CheckerSelfCheckTests` checks all 4,128 inputs natively. Compare the 34 ordered
-    input vectors and state counts from both runs with the existing
-    `reconcile` check in `scripts/check-semantic-probes.py`. Both progress claims and all invariants must pass.
+  - `CheckerTerminationTests.smallGraphs` checks all 4,128 inputs in the temporal job.
+    `CheckerSelfCheckTests.comparesSmallGraphs` checks the same inputs with TLC.
+    Compare all 34 ordered input vectors and state counts using `reconcile` in
+    `scripts/check-semantic-probes.py` with the temporal and TLC logs, in that order.
+    All four progress claims and all invariants must pass.
     `CheckerTerminationTLCTests` also removes fairness and withholds a replay
     confirmation in separate runs.
   - `LinkedBoundaryTests` checks the reduced nested relay in TLC.

@@ -90,7 +90,7 @@ let package = Package(
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
-        // Attribute a child-process trap to the operation under test.
+        // Shared test inputs and child-process trap attribution.
         .target(name: "ModelRunSupport", path: "Tests/ModelRunSupport", swiftSettings: settings),
         .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/CheckFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
@@ -100,7 +100,7 @@ let package = Package(
             path: "Tests/CompositionShapeTests", exclude: ["shapes.json"], swiftSettings: settings,
             plugins: [.plugin(name: "SwiftTLAGate")]),
         // Keep exhaustive graph comparisons together, independent of the larger compiler fixture suites.
-        .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA", "SwiftTLAEngineModels"],
+        .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA", "SwiftTLAEngineModels", "ModelRunSupport"],
             path: "Tests/LinkedCompositionTests",
             swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [

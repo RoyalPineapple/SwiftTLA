@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
-@testable import SwiftTLAEngineModels
+import ModelRunSupport
 import Testing
 import UpstreamParity
 import SwiftTLAExport
@@ -10,7 +10,6 @@ import SwiftTLAGateCore
 /// Select a fixed instance at initialization. The selector never changes, so each component
 /// of the disjoint union has exactly its own transitions. This avoids starting 4,128 JVMs.
 struct CheckerTerminationBatch {
-    typealias Configuration = CheckerSelfCheck.Configuration
     let module: String
     let variables: String
     let invariants: [String]
@@ -54,7 +53,7 @@ struct CheckerTerminationBatch {
         try #require(hasBugCheck)
     }
 
-    func compare(_ inputs: [Configuration], id: String) throws -> Int {
+    func compare(_ inputs: [CheckerBatch.Input], id: String) throws -> Int {
         func select(_ operation: String) -> String {
             "CASE " + inputs.indices.map { "sample = \($0) -> C\($0)!\(operation)" }.joined(separator: " [] ")
         }
