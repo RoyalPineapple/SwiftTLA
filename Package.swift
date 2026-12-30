@@ -22,7 +22,8 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", .upToNextMinor(from: "0.2.5")),
-        .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0"),
+        // 603 recognizes the compiler's zero-length shutdown message for executable macros.
+        .package(url: "https://github.com/swiftlang/swift-syntax", from: "603.0.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.3")
     ],
     targets: [

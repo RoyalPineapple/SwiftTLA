@@ -153,6 +153,19 @@ struct MacroTableAgreementTests {
         })
     }
 
+    @Test("An empty message shuts down the macro plugin, malformed JSON still fails")
+    func pluginShutdown() throws {
+        for name in [Self.declarationPlugin, Self.modelPlugin] {
+            let shutdown = try runMacroPlugin(name, message: Data())
+            #expect(shutdown.status == 0, "\(name): \(shutdown.output)")
+            #expect(shutdown.output.isEmpty, "\(name): \(shutdown.output)")
+
+            let malformed = try runMacroPlugin(name, message: Data("{".utf8))
+            #expect(malformed.status == 1, "\(name): \(malformed.output)")
+            #expect(malformed.output.contains("DecodingError"), "\(name): \(malformed.output)")
+        }
+    }
+
     @Test("every macro is in its plugin and the generator table, with the same type, roles and conformances")
     func listsAgree() throws {
         let declarations = try Self.declarations()

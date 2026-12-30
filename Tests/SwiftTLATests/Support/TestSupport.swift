@@ -89,6 +89,26 @@ func runExternalConsumer(_ product: String, arguments: [String] = []) throws -> 
 private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
+private var externalConsumerProducts: URL {
+    #if os(macOS)
+    Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
+    #else
+    URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+    #endif
+}
+
+private func macroPlugin(named name: String) throws -> URL {
+    let products = externalConsumerProducts
+    guard let executable = [name, name + "-tool"].map({ products.appendingPathComponent($0) })
+        .first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+    return executable
+}
+
+func runMacroPlugin(_ name: String, message: Data) throws -> (status: Int32, output: String) {
+    let header = withUnsafeBytes(of: UInt64(message.count).littleEndian) { Data($0) }
+    return try runExternalConsumerProcess([macroPlugin(named: name).path], input: header + message)
+}
+
 func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false) throws -> (status: Int32, output: String) {
     try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal)
 }
@@ -161,11 +181,7 @@ private func generatedBindings(for inputs: [URL], module: String, in directory: 
 
 /// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the target's operation bindings.
 private func runGate(on inputs: [URL], module: String, bindings: URL, in directory: URL) throws -> (status: Int32, output: String) {
-    #if os(macOS)
-    let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
-    #else
-    let products = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
-    #endif
+    let products = externalConsumerProducts
     let exporter = products.appendingPathComponent("swifttla-export")
     guard FileManager.default.isExecutableFile(atPath: exporter.path) else { throw CocoaError(.fileNoSuchFile) }
     let exported = directory.appendingPathComponent("Exported")
@@ -198,11 +214,7 @@ private func compileAgainstTestProducts(
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
         let fm = FileManager.default
-        #if os(macOS)
-        let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
-        #else
-        let products = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
-        #endif
+        let products = externalConsumerProducts
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         let linksSwiftTLA = benchmark?.linksSwiftTLA != false
@@ -221,8 +233,7 @@ private func compileAgainstTestProducts(
             try externalConsumerObjects($0, products: products, usesSwift: true)
         }
         let pluginArguments = try plugins.flatMap { name in
-            guard let executable = [name, name + "-tool"].map({ products.appendingPathComponent($0) })
-                .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+            let executable = try macroPlugin(named: name)
             return ["-load-plugin-executable", executable.path + "#" + name]
         }
         let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
@@ -390,14 +401,20 @@ private var externalConsumerScratch: URL? {
 private let externalConsumerPackage = packageRoot()
     .appendingPathComponent("Tests/Fixtures/ExternalConsumerContracts")
 
-private func runExternalConsumerProcess(_ command: [String]) throws -> (status: Int32, output: String) {
+private func runExternalConsumerProcess(_ command: [String], input: Data? = nil) throws -> (status: Int32, output: String) {
     let output = Pipe()
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = command
+    let pipe = input.map { _ in Pipe() }
+    if let pipe { process.standardInput = pipe }
     process.standardOutput = output
     process.standardError = output
     try process.run()
+    if let input, let pipe {
+        try pipe.fileHandleForWriting.write(contentsOf: input)
+        try pipe.fileHandleForWriting.close()
+    }
     let outputData = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
     return (process.terminationStatus, String(data: outputData, encoding: .utf8) ?? "")
