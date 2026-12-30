@@ -78,7 +78,11 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
 
     @_documentation(visibility: internal)
     public func _check<M: StateMachine>(make: (State) throws -> M, send: (inout M, Action) throws -> Void,
-                                        state: (M) -> State, same: (State, State) -> Bool = (==)) -> PublicActionResult where State: Equatable {
+                                        state: (M) -> State, same: (State, State) -> Bool = (==)) -> PublicActionResult
+    where State: Equatable & GeneratedModelFields {
+        func describe(_ value: State) -> String {
+            "\(State.self)(\(value._nativeReportFields))"
+        }
         func kind(_ error: any Error) -> PublicActionVerdict.Kind {
             switch error as? GeneratedMachineError {
             case .noMatchingSuccessor: return .noSuccessor
@@ -101,7 +105,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
         do { machine = try make(start) } catch {
             return .init(name: reference.name,
                 verdict: verdict(expected: .unsupported, observed: .invalidStart, matches: false, unchanged: true),
-                detail: "Could not initialize \(start): \(error)")
+                detail: "Could not initialize \(describe(start)): \(error)")
         }
         let before = machine.snapshot
         let expectedKind: PublicActionVerdict.Kind
@@ -109,7 +113,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
         switch expected {
         case .state(let value):
             expectedKind = .state
-            expectedText = String(describing: value)
+            expectedText = describe(value)
         case .rejection(let error):
             expectedKind = kind(error)
             expectedText = String(describing: error)
@@ -119,13 +123,13 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
         }
         func result(_ observed: String, kind: PublicActionVerdict.Kind, matches: Bool, unchanged: Bool) -> PublicActionResult {
             .init(name: reference.name, verdict: verdict(expected: expectedKind, observed: kind, matches: matches, unchanged: unchanged),
-                  detail: "One native send .\(action) from \(start); expected \(expectedText), observed \(observed)")
+                  detail: "One native send .\(action) from \(describe(start)); expected \(expectedText), observed \(observed)")
         }
         do {
             try send(&machine, action)
             let after = state(machine)
             let matches: Bool = if case .state(let wanted) = expected { same(after, wanted) } else { false }
-            let description = expectedKind == .state ? String(describing: after) : "success with \(after)"
+            let description = expectedKind == .state ? describe(after) : "success with \(describe(after))"
             return result(description, kind: .state, matches: matches, unchanged: false)
         } catch {
             let matches: Bool

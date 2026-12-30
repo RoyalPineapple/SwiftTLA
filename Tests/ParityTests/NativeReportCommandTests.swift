@@ -233,10 +233,9 @@ struct NativeReportCommandTests {
             #expect(result.contains("Search identity · full snapshot\n"))
             #expect(result.contains("Start: hour: 23, minute: 59, second: 59\n"))
             let rollover = try #require(result.split(separator: "\n").first { $0.hasPrefix("midnightRollover  failed") })
-            #expect(rollover.contains("expected"))
-            #expect(rollover.contains("hour: 0, minute: 0, second: 0"))
-            #expect(rollover.contains("observed"))
-            #expect(rollover.contains("hour: 23, minute: 0, second: 0"))
+            #expect(rollover.contains("from ReportCommandClock(hour: 23, minute: 59, second: 59)"))
+            #expect(rollover.contains("expected ReportCommandClock(hour: 0, minute: 0, second: 0)"))
+            #expect(rollover.contains("observed ReportCommandClock(hour: 23, minute: 0, second: 0)"))
             #expect(result.hasSuffix("Selected requirements · FAILED"))
             #expect(!result.contains("COUNTEREXAMPLE"))
         }

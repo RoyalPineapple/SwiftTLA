@@ -346,7 +346,7 @@ extension GeneratedModelMachine {
 
 /// A generated machine whose model declares public-action expectations (`Expect`).
 @_documentation(visibility: internal)
-public protocol _PublicActionChecking: PublicDispatchMachine, Equatable {
+public protocol _PublicActionChecking: PublicDispatchMachine, Equatable, GeneratedModelFields {
     /// A public action observes declared values, independently of frames and queued effects.
     static func _sameFields(_ lhs: Self, _ rhs: Self) -> Bool
     /// The model's public state as TLA+ values, for the expectation's formal contract.
