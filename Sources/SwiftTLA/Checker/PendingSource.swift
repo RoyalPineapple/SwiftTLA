@@ -509,15 +509,8 @@ extension SystemSnapshot: CollectingOwner {
         }
         let configuration = Spec._refinementConfiguration(of: model)
         if let row = query.binding?.owner as? CompletedRow<Self> {
-            var configured = false
-            guard let observed = row.endpoint(where: {
-                guard $0.configuration == configuration else { return false }
-                configured = true
-                return $0.owner.matches(model)
-            }) else {
-                if !configured { throw ExplorationError.configurationMismatch }
-                throw ReadinessError.missingRowEndpoint
-            }
+            guard let observed = row.endpoint(where: { $0.configuration == configuration && $0.owner.matches(model) })
+            else { throw ReadinessError.missingRowEndpoint }
             // The enclosing network can mask a local turn for lack of room.
             // Use this member’s inspected sites, including any sites its idle
             // observation just completed, rather than the enclosing verdict.

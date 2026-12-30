@@ -81,13 +81,9 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
         }
     }
 
-    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding?,
-                           configurationMismatch: () -> Void = {}) -> Self? {
+    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding?) -> Self? {
         binding?.matching(Self.self) {
-            guard $0.machine.snapshot == value.snapshot else { return false }
-            if $0.machine.hasSameConfiguration(as: value) { return true }
-            configurationMismatch()
-            return false
+            $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
         }
     }
 }
@@ -371,11 +367,7 @@ public struct _AuthoredCursor: Sendable {
         at site: AuthoredBranchLocation?, on machine: Machine, for action: Machine.Action, query: Query,
         _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
-        var wrongConfiguration = false
-        guard let source = LeafSource.collecting(machine, in: query.binding, configurationMismatch: { wrongConfiguration = true }) else {
-            if wrongConfiguration { throw ExplorationError.configurationMismatch }
-            throw ReadinessError.missingAssertionSource
-        }
+        guard let source = LeafSource.collecting(machine, in: query.binding) else { throw ReadinessError.missingAssertionSource }
         if let enclosing = source.enclosing {
             return try !enclosing.failed(action, OwnedAssertion(owner: ObjectIdentifier(Machine.self), site: site))
         }
