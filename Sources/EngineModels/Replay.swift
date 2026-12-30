@@ -11,10 +11,12 @@ struct Replay {
         case diverged(at: Int)
     }
 
-    private(set) var trace: Trace = .init(path: [], loop: [], edges: [])
+    private(set) var trace: Trace
     private(set) var count = 0
     private(set) var step = 0
     private(set) var replaying = false
+
+    init() { trace = Trace(path: [], loop: [], edges: []) }
 
     /// A finite recording after the authenticated start consists solely of
     /// physical occurrences. No graph, IDs or synthetic slots are needed.
