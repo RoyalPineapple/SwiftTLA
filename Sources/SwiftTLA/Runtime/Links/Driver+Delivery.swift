@@ -94,7 +94,7 @@ extension Driver: PhysicalDriver {
         }, said: { _ in [] }, requests: { after, effects in
             try demand.accepted()
             let outgoing = try effects.map { effect -> _AuthoredRequest in
-                guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
+                guard effect.owner.first == Self._swiftTLAMember_receiver else { throw SystemMachineError.memberMismatch }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
             }
             // The driver has written this exact suffix. A directed result follows

@@ -36,11 +36,11 @@ public func _authoredStep<Answer>(_ step: Answer) throws {}
 /// One send, bound to its enclosing member roles when it occurs. A dictionary
 /// caller's real id is separate from the destination in the outgoing message.
 struct _AuthoredRequest: Sendable {
-    let owner: ArraySlice<String>
+    let owner: ArraySlice<Int>
     let callerCopy: Int?
     let output: TransitionEffectObservation
 
-    init(owner: ArraySlice<String> = [], callerCopy: Int? = nil, output: TransitionEffectObservation) {
+    init(owner: ArraySlice<Int> = [], callerCopy: Int? = nil, output: TransitionEffectObservation) {
         self.owner = owner
         self.callerCopy = callerCopy
         self.output = output
@@ -58,7 +58,7 @@ public struct _MemberRequests: Sendable {
     public var count: Int { items.count }
 
     /// The member's requests precede the parent's synchronous handling of its outputs.
-    public mutating func take(_ child: inout _MemberRequests?, from role: String) {
+    public mutating func take(_ child: inout _MemberRequests?, from role: Int) {
         guard let batch = child else { return }
         child = nil
         if failure == nil { failure = batch.failure }

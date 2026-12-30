@@ -140,18 +140,19 @@ extension LinkedCopiesTests {
     @Test("A reassigned dictionary keeps the sending owner separate from the destination copy")
     func reassignedSender() throws {
         let id = MemberID<HubLight>(number: 1)
-        let copies = LinkedCopies([id: HubLight()], role: "lights")
-        var mapped = copies._assigned(to: "lamps")
+        let copies = LinkedCopies([id: HubLight()], role: .member(1, "lights"))
+        var mapped = copies._assigned(to: .member(2, "lamps"))
         #expect(mapped[id]?.role == "lamps")
         var parent = _MemberRequests(accepting: false)
         var child: _MemberRequests? = parent.child
         mapped._exchangeRequests(&child)
         try mapped[id]?.send(.toggle)
         mapped._exchangeRequests(&child)
-        parent.take(&child, from: "hub")
+        parent.take(&child, from: 3)
         #expect(child == nil)
         let requests = parent.items
-        #expect(requests.map { Array($0.owner) } == [["hub"]])
+        #expect(requests.map { Array($0.owner) } == [[3]])
+        #expect(requests.map(\.output.destination) == [.member(2, "lamps")])
         #expect(requests.map(\.output.baseName) == ["_send_lamps"])
         #expect(requests.map(\.output.copyNumber) == [1])
         #expect(requests.allSatisfy { $0.callerCopy == nil })
