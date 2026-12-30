@@ -43,7 +43,8 @@ import PackagePlugin
         return [.buildCommand(
             displayName: "Checking the models of \(target.name) and writing their TLA+",
             executable: try context.tool(named: "swifttla-export").url,
-            arguments: ["--replace-target", "--output", output.path, "--emit-swift", bindings.path, "--module", module.moduleName] + arguments + sources.map(\.path),
+            arguments: ["--replace-target", "--output", output.path, "--emit-swift", bindings.path, "--module", module.moduleName]
+                + arguments + sources.map(\.path),
             inputFiles: sources + libraries,
             outputFiles: [bindings])]
     }

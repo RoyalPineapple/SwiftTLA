@@ -14,8 +14,9 @@ public enum PortChecker {
                     exit(0)
                 } catch { writeDiagnostic("comparison-inputs: \(error)\n"); exit(2) }
             case "reference":
-                do { try runReference(arguments: Array(arguments.dropFirst())); exit(0) }
-                catch { writeDiagnostic("reference: \(error)\n"); exit(2) }
+                do { try runReference(arguments: Array(arguments.dropFirst())); exit(0) } catch {
+                    writeDiagnostic("reference: \(error)\n"); exit(2)
+                }
             case "native": runNative(arguments: Array(arguments.dropFirst()))
             case "oracle": runOracle(arguments: Array(arguments.dropFirst()))
             case "compare": runCompare(arguments: Array(arguments.dropFirst()))
@@ -25,7 +26,8 @@ public enum PortChecker {
                 writeDiagnostic("""
                 Usage: tlc-validate <command>
                   comparison-inputs
-                  reference capture|compare --case <id> --module <root.tla> --config <model.cfg> --output <new-directory> [--native <directory>] [Importer=path/to/Import.tla ...]
+                  reference capture|compare --case <id> --module <root.tla> --config <model.cfg> --output <new-directory>
+                    [--native <directory>] [Importer=path/to/Import.tla ...]
                   native list | run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
                   native report --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64] [--all-starts]
                     [--require-exact [--require-property <formal-name> ...]]
