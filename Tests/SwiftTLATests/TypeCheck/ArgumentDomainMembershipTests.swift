@@ -193,7 +193,7 @@ extension ArgumentDomainMembershipTests {
     }
 
     @Test func aNewSourceUsesItsOwnInputRange() throws {
-        var machine = try MovingInputRange.makeMachine()
+        var machine = try MovingInputRange.makeMachine(configuration: .init(lower: 1))
         let before: [MovingInputRange.Action] = [.take(value: 1), .take(value: 2), .take(value: 3), .take(value: 4), .reset]
         #expect(try machine.enabledActions() == before)
         try machine.send(.take(value: 3))
@@ -207,10 +207,16 @@ extension ArgumentDomainMembershipTests {
         #expect(offered == after)
         #expect(try machine.successors(for: .take(value: 2)).isEmpty)
         #expect(try !machine.isEnabled(.take(value: 2)))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value is not one of its @In values")) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value >= first does not hold")) {
             try machine.send(.take(value: 2))
         }
         #expect(machine.first == 3)
+        var narrowed = try MovingInputRange.makeMachine(configuration: .init(lower: 3))
+        #expect(try narrowed.enabledActions() == after)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value is not one of its @In values")) {
+            try narrowed.send(.take(value: 2))
+        }
+        #expect(narrowed.first == 1)
         try machine.send(.reset)
         #expect(try machine.enabledActions() == before)
     }

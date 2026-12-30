@@ -171,10 +171,14 @@ struct UnorderedArgumentDomains {
 
 @TLAModel
 struct MovingInputRange {
+    let lower: Int
     private(set) var first = 1
 
-    var remaining: ClosedRange<Int> { first...4 }
+    var domain: ClosedRange<Int> { lower...4 }
 
-    @Action mutating func take(@In(\Self.remaining) value: Int) { first = value }
+    @Action mutating func take(@In(\Self.domain) value: Int) throws {
+        try #when(value >= first)
+        first = value
+    }
     @Action mutating func reset() { first = 1 }
 }
