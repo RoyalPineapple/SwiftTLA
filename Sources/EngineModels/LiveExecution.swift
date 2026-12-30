@@ -25,7 +25,8 @@ import SwiftTLAMacros
 /// `begin` starts a run for an idle admitted actor. `commitInput` records an accepted input before its outputs leave.
 /// `commit` advances the internal turn count within the limit. A startup run has no input.
 /// `finish` returns a completed run to idle. `fail` also returns to idle when no step committed.
-/// A failed actor stops permanently after a commit. A session can send again from its last committed state.
+/// A failed actor stops permanently after a commit. A deferred drain failure or an invalid service reply stops
+/// the actor even before a commit. A session can send again from its last committed state.
 ///
 /// `MachineActor.swift` and `LiveMachine.swift` use the generated admission and stop helpers. `RunToCompletion.swift` uses the step-budget and cancellation decisions.
 /// These callers apply authored transitions and effects. The model itself observes whether a step can run and whether it succeeded.
@@ -52,8 +53,8 @@ package struct LiveExecution {
         case idle, running, stopped
     }
 
-    enum Failure: String, CaseIterable, Sendable {
-        case none, actor, session
+    package enum Failure: String, CaseIterable, Sendable {
+        case none, actor, session, drain, invalidReply
     }
 
     /// One offered input is taken or refused before any internal turn.
@@ -127,12 +128,13 @@ package struct LiveExecution {
 
     var hasCommitted: Bool { inputCommitted || committed > 0 }
 
-    @Action mutating func fail(@In([false, true]) session: Bool) throws {
-        try #when(phase == .running)
-        failure = session ? Failure.session : Failure.actor
+    @Action mutating func fail(@In([Failure.actor, Failure.session, Failure.drain, Failure.invalidReply]) cause: Failure) throws {
+        try #when(phase == .running && cause != .none)
+        failure = cause
         // The history records an irreversible failure independently of the phase transition.
-        everStopped = everStopped || (!session && (inputCommitted || committed > 0))
-        phase = !session && hasCommitted ? Phase.stopped : Phase.idle
+        everStopped = everStopped || cause == .drain || cause == .invalidReply || (cause == .actor && (inputCommitted || committed > 0))
+        let terminal = cause == .drain || cause == .invalidReply || (cause == .actor && hasCommitted)
+        phase = terminal ? Phase.stopped : Phase.idle
     }
 
     @Invariant var inputIsOfferedOnce: Bool {
@@ -148,11 +150,15 @@ package struct LiveExecution {
         return Set(order).count == order.count && order.allSatisfy { position in position > 0 && position <= order.count }
     }
     @Invariant var commitWithinBudget: Bool { committed >= 0 && committed <= stepLimit }
-    @Invariant var failureBeforeCommitIsRecoverable: Bool { failure == .none || inputCommitted || committed > 0 || phase == .idle }
+    @Invariant var failureBeforeCommitIsRecoverable: Bool { failure != .actor || inputCommitted || committed > 0 || phase == .idle }
     @Invariant var committedFailureStops: Bool { failure != .actor || (!inputCommitted && committed == 0) || phase == .stopped }
+    @Invariant var asynchronousFailureStops: Bool {
+        (failure != .drain && failure != .invalidReply) || phase == .stopped
+    }
     @Invariant var sessionCanResume: Bool { failure != .session || phase == .idle }
     @Invariant var stoppingIsPermanent: Bool {
-        everStopped == (phase == .stopped) && (!everStopped || (failure == .actor && (inputCommitted || committed > 0)))
+        everStopped == (phase == .stopped)
+            && (!everStopped || failure == .drain || failure == .invalidReply || (failure == .actor && (inputCommitted || committed > 0)))
     }
     @Invariant var rejectsStoppedOrOutOfDomainInputs: Bool {
         [false, true].allSatisfy { stopped in
