@@ -27,7 +27,7 @@ struct LinkedScopedGraphTests {
               route: .init(role: "inventory", producers: [], receives: true, handler: nil,
                            dropped: [], capacity: 2, operations: operations),
               copies: false, bounds: [:], selection: selection, children: [], reason: nil,
-              observations: { _, _ in .init(refused: [], failed: [], reached: [], idle: true) })
+              observations: { _, _, _ in .init(refused: [], failed: [], reached: [], idle: true) })
     }
 
     // Two initial variants execute an autonomous restock turn before a reserve.

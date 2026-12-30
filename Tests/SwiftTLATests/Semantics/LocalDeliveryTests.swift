@@ -67,13 +67,13 @@ struct LocalDeliveryTests {
             offers: [], tickets: [], closed: false, publicationPlan: .retained(dropping: ["notice"], count: 2))
         try driver.post(.take, ticket: 7)
         try driver.post(.take, ticket: 9)
-        try driver._swiftTLAStep_deliver()
+        try driver._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
         guard case .event(.issued(1)) = try driver.drain() else {
             Issue.record("Only the retained case can precede the reply")
             return
         }
         do {
-            try driver._swiftTLAStep_deliver()
+            try driver._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
             Issue.record("A single free slot cannot admit the second request")
         } catch {
             #expect(error.rejectedDemand == 2)
@@ -84,7 +84,7 @@ struct LocalDeliveryTests {
             Issue.record("The first reply must remain at the head")
             return
         }
-        try driver._swiftTLAStep_deliver()
+        try driver._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
         guard case .event(.issued(2)) = try driver.drain(),
               case .reply(ticket: 9, value: .take(2)) = try driver.drain() else {
             Issue.record("The second request must publish once to its own ticket")
@@ -119,7 +119,7 @@ struct LocalDeliveryTests {
             try driver.post(.take(amount: 2), ticket: 7)
             let before = driver.structuralIdentity
             do {
-                try driver._swiftTLAStep_deliver()
+                try driver._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
                 Issue.record("An overdrawn request cannot be serviced")
             } catch {
                 if capacity == 2 {
@@ -171,14 +171,14 @@ struct LocalDeliveryTests {
         _ = try delivered.drain()
         let before = delivered.structuralIdentity
         do {
-            try delivered._swiftTLAStep_deliver()
+            try delivered._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
             Issue.record("One missing slot must block the whole batch")
         } catch {
             #expect(error.rejectedDemand == 2)
         }
         #expect(delivered.structuralIdentity == before)
         _ = try delivered.drain()
-        try delivered._swiftTLAStep_deliver()
+        try delivered._swiftTLAStep_deliver(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
         #expect(delivered.receiver.stock == 2)
         try #require(delivered.inbox.pending.count == 1)
         guard case .take(2) = delivered.inbox.pending[0].input,
