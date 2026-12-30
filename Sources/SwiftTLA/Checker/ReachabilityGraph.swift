@@ -872,8 +872,8 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
         case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
             let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
-            if temporalProbeWitnesses[property] == nil {
-                if let leaf = rejectedLeaf(property) { firstBoundary[property] = (currentVisit, leaf) }
+            if let leaf = rejectedLeaf(property), leaf < (firstBoundary[property]?.leaf ?? Int.max) {
+                firstBoundary[property] = (currentVisit, leaf)
                 temporalProbeWitnesses[property] = (snapshot, arrival)
             }
             if decisive && currentArrival == nil { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
@@ -1337,14 +1337,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         for property in capture.facts.claims {
             guard pending != nil, let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             let witness = capture.facts.temporalProbeWitnesses[property]
-            var prior: (report: ClaimRows<Machine>.Report, prefix: Trace)?
+            var prior: (report: ClaimRows<Machine>.Report, prefix: Trace, receipts: [Int: TurnReceipt])?
             if let witness {
                 let route = try capture.facts.trace(to: .arrival(witness.snapshot, witness.arrival, []))
-                if !route.receipts.isEmpty { temporalReceipts[property] = route.receipts }
                 let report = ClaimRows<Machine>.Report(status: .violated, reason: .violatingSafetyPrefix,
                     safetyPrefix: .init(states: route.steps.map(\.state), actions: route.steps.dropFirst().map(\.action),
                         isOutsideRetainedGraph: true))
-                prior = (report, route.prefix)
+                prior = (report, route.prefix, route.receipts)
             }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
             let answer = try rows.evaluateClaim(condition, using: &pending!, prior: prior?.report,
@@ -1372,6 +1371,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                       let receipt = capture.facts.boundaryVisit(for: property) else {
                     throw ExplorationError.configurationMismatch
                 }
+                if !prior.receipts.isEmpty { temporalReceipts[property] = prior.receipts }
                 trace = prior.prefix
                 reply = .checkedPrefix(trace: trace, boundary: receipt)
             } else if status == .violated && trace.loop.isEmpty {

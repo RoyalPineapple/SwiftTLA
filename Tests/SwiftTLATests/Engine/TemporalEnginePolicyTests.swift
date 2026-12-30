@@ -50,7 +50,7 @@ struct TemporalEnginePolicyTests {
                         case (true, false): .unavailable
                         case (true, true): .preserveBoundary
                         }
-                        #expect(Evidence.request(traversal: traversal, hasBoundary: boundary) == request)
+                        #expect(Evidence.request(traversal: traversal, hasBoundary: boundary, leading: true) == request)
                         for positive in [false, true] {
                             for length in [0, 3, 5] {
                                 let expected: SwiftTLA.TemporalDecision
@@ -58,7 +58,8 @@ struct TemporalEnginePolicyTests {
                                 else if positive && view { expected = .viewOmitted }
                                 else if positive && fingerprint { expected = .fingerprintOmitted }
                                 else { expected = .retainResult }
-                                #expect(Evidence.decision(hasBoundary: boundary, boundaryLength: 3, hasRetainedSafety: length != 0,
+                                #expect(Evidence.decision(hasBoundary: boundary, boundaryLength: 3, leafDifference: 0,
+                                    earlierFairFailure: false, hasRetainedSafety: length != 0,
                                     retainedLength: length, satisfiedOrVacuous: positive, view: view, fingerprint: fingerprint) == expected)
                             }
                         }
@@ -121,7 +122,8 @@ struct TemporalEnginePolicyTests {
             offsets: [0, 1, 1], targets: [2], labels: [1], strong: [false], takes: [true], enabled: [true, false],
             target: 2, expected: 1, expectedLoop: [], expectedEdges: []))
         let evidence = CheckRequest<FormalEvidence>("temporalEvidence", configuration: .init(traversal: false,
-            viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, hasRetainedSafety: true,
+            viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, leafDifference: 0,
+                                    earlierFairFailure: false, hasRetainedSafety: true,
             retainedLength: 2, satisfiedOrVacuous: false, requiresIdentity: true, identityAvailable: true),
             checking: Set(FormalEvidence.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(evidence, declaration: "SelfChecks/TemporalObservationsSelfCheck", id: "temporal-evidence",

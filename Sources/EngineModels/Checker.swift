@@ -73,7 +73,7 @@ struct Checker {
     private(set) var acceptsFinite: [Bool] = []
     /// A stopping check can reserve the last safety answer for unconditional finite failures.
     private(set) var decisiveMoves: [Bool] = []
-    /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
+    /// A positive visit records the first concrete failure of the earliest broken leaf.
     private(set) var boundaries: [BoundaryReceipt] = []
     private(set) var earlierFairFailure = false
     private(set) var visits = 0
@@ -121,7 +121,7 @@ struct Checker {
         })
         decisiveMoves = moves.members
         acceptsFinite = finite.members
-        boundaries = (0..<temporalClaims).map { _ in BoundaryReceipt(visit: 0, source: 0, leading: false) }
+        boundaries = (0..<temporalClaims).map { _ in BoundaryReceipt(visit: 0, source: 0, leaf: 0, leading: false) }
     }
 
     @Action mutating func start() throws {
@@ -150,13 +150,14 @@ struct Checker {
     /// The probe reads the root's safety predicates at the actual endpoint, before projection.
     /// Bind this report to its claim and to the one pending arrival, including excluded starts.
     @Action mutating func observedBoundary(
-        @In([GoalSet(members: [false]), GoalSet(members: [true])]) failed: GoalSet,
+        @In(Set<[Int]>([[0], [1]])) failed: [Int],
         @In([GoalSet(members: [false]), GoalSet(members: [true])]) leading: GoalSet
     ) throws {
         try #when(!acceptsFinite.isEmpty && visits > 0
-                  && failed.members.count == temporalClaims && leading.members.count == temporalClaims
+                  && failed.count == temporalClaims && leading.members.count == temporalClaims
                   && (0..<temporalClaims).allSatisfy { claim in
-                      (!failed.members[claim] || acceptsFinite[claim]) && (!leading.members[claim] || failed.members[claim])
+                      failed[claim] >= 0 && (failed[claim] == 0 || acceptsFinite[claim])
+                          && (!leading.members[claim] || failed[claim] > 0)
                   })
         let source = explore.arrival.initial ? 0 : explore.exploration.head
         // Excluded starts still need the independent root confirmation.
@@ -165,8 +166,8 @@ struct Checker {
         }
         try explore.probed(violation: broken)
         boundaries = (0..<temporalClaims).map { claim in
-            failed.members[claim] && boundaries[claim].visit == 0
-                ? BoundaryReceipt(visit: visits, source: source, leading: leading.members[claim])
+            failed[claim] > 0 && (boundaries[claim].visit == 0 || failed[claim] < boundaries[claim].leaf)
+                ? BoundaryReceipt(visit: visits, source: source, leaf: failed[claim], leading: leading.members[claim])
                 : boundaries[claim]
         }
     }
@@ -483,7 +484,7 @@ struct Checker {
     @Invariant var receiptBoundToAnArrival: Bool {
         acceptsFinite.isEmpty || (acceptsFinite.count == temporalClaims && boundaries.count == temporalClaims
             && (0..<temporalClaims).allSatisfy { claim in
-                boundaries[claim].visit == 0 || (acceptsFinite[claim] && boundaries[claim].visit <= visits
+                boundaries[claim].visit == 0 || (acceptsFinite[claim] && boundaries[claim].leaf > 0 && boundaries[claim].visit <= visits
                     && boundaries[claim].source >= 0 && boundaries[claim].source <= explore.exploration.discovered)
             })
     }

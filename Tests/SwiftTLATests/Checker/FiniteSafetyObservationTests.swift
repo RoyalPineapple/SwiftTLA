@@ -464,6 +464,22 @@ struct FiniteSafetyObservationTests {
         #expect(prefix.states == [0, 2])
     }
 
+    @Test("A later arrival can disprove an earlier leaf than an excluded start")
+    func earlierBoundaryLeaf() throws {
+        let condition = Claim.all([
+            .always { before, after in before != 0 || after != 2 },
+            .eventually { _, _ in throw ProbeFault.unselected },
+            .always { _, after in after != 2 }
+        ])
+        let roots = [2, 0].map { SafetyOccurrence(snapshot: $0, claim: condition) }
+        let graph = try Graph(initialMachines: roots, maximumStates: 2,
+                              checking: .init(properties: [.finite], checkDeadlock: false))
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(prefix.states == [0, 2])
+        #expect(prefix.actions == [.stay])
+    }
+
     @Test("An admitted or excluded finite leaf cannot replace an earlier fair violation", arguments: [0, 2])
     func fairSiblingWins(failingState: Int) throws {
         let root = SafetyOccurrence(snapshot: 0, claim: .all([

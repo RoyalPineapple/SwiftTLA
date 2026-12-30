@@ -129,5 +129,6 @@ package struct TemporalResult: Hashable, Sendable {
 package struct BoundaryReceipt: Hashable, Sendable {
     package let visit: Int
     package let source: Int
+    package let leaf: Int
     package let leading: Bool
 }

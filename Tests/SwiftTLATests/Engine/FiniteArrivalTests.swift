@@ -30,11 +30,12 @@ struct FiniteArrivalTests {
         refused(.safety(broken: .init(members: [true])))
         let pass = Checker.StepInput.safety(broken: .init(members: [false, false]))
         #expect(try run.send(pass) == [.temporal])
-        refused(.observedBoundary(failed: .init(members: [true]), leading: .init(members: [true])))
-        refused(.observedBoundary(failed: .init(members: [false, true]), leading: .init(members: [false, true])))
-        refused(.observedBoundary(failed: goals, leading: .init(members: [true, false])))
-        refused(.observedBoundary(failed: goals, leading: .init(members: [false])))
-        #expect(try run.send(.observedBoundary(failed: goals, leading: goals)) == [.skipped])
+        refused(.observedBoundary(failed: [-1, 0], leading: goals))
+        refused(.observedBoundary(failed: [1], leading: .init(members: [true])))
+        refused(.observedBoundary(failed: [0, 1], leading: .init(members: [false, true])))
+        refused(.observedBoundary(failed: [0, 0], leading: .init(members: [true, false])))
+        refused(.observedBoundary(failed: [0, 0], leading: .init(members: [false])))
+        #expect(try run.send(.observedBoundary(failed: [0, 0], leading: goals)) == [.skipped])
         for reply in [arrival, .constraint(holds: true), .observedGoals(found: goals), pass] {
             _ = try run.send(reply)
         }
@@ -190,7 +191,7 @@ struct FiniteArrivalTests {
         _ = try run.send(.observedGoals(found: .init(members: [false])))
         let probing = try run.send(.safety(broken: .init(members: [false])))
         #expect(probing.last == .temporal)
-        _ = try run.send(.observedBoundary(failed: .init(members: [failed]), leading: .init(members: [failed && leading])))
+        _ = try run.send(.observedBoundary(failed: [failed ? 1 : 0], leading: .init(members: [failed && leading])))
         for input in [Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true),
                       .constraint(holds: true), .observedGoals(found: .init(members: [false])),
                       .safety(broken: .init(members: [false])), .identity(seen: 0, moved: false),
@@ -286,9 +287,9 @@ struct FiniteArrivalTests {
             _ = try run.send(.observedGoals(found: .init(members: [false])))
             _ = try run.send(.safety(broken: .init(members: [false])))
             #expect(throws: ComposedRefusal.self) {
-                _ = try run.send(.observedBoundary(failed: .init(members: [true, false]), leading: .init(members: [true, false])))
+                _ = try run.send(.observedBoundary(failed: [1, 0], leading: .init(members: [true, false])))
             }
-            _ = try run.send(.observedBoundary(failed: .init(members: [false, failed]), leading: .init(members: [false, failed])))
+            _ = try run.send(.observedBoundary(failed: [0, failed ? 1 : 0], leading: .init(members: [false, failed])))
         }
         let question = try run.send(.initialsDone)
         #expect(question == [.temporalClaim(number: .init(number: 2))])
@@ -333,7 +334,7 @@ struct FiniteArrivalTests {
             let answer = try run.send(.identity(seen: 1, moved: edge == projected))
             if edge == projected {
                 try #require(answer == [.probeTemporal])
-                let retained = try run.send(.observedBoundary(failed: .init(members: [false]), leading: .init(members: [false])))
+                let retained = try run.send(.observedBoundary(failed: [0], leading: .init(members: [false])))
                 try #require(retained == [.retained(state: .init(number: 1))])
             } else {
                 try #require(answer == [.retained(state: .init(number: 1))])
@@ -373,7 +374,7 @@ struct FiniteArrivalTests {
         #expect(run.checkedVisit == 1)
         #expect(throws: ComposedRefusal.self) { _ = try run.send(arrival) }
         #expect(run.checkedVisit == 1)
-        _ = try run.send(.observedBoundary(failed: .init(members: [true]), leading: .init(members: [true])))
+        _ = try run.send(.observedBoundary(failed: [1], leading: .init(members: [true])))
         _ = try run.send(.initialsDone)
         let prefix = Trace(path: [], loop: [], edges: [])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: prefix, boundary: 2)) }
@@ -400,7 +401,7 @@ struct FiniteArrivalTests {
                 _ = try run.send(.identity(seen: 0, moved: false))
             } else {
                 try #require(review == [.temporal])
-                _ = try run.send(.observedBoundary(failed: .init(members: [true, false]), leading: .init(members: [true, false])))
+                _ = try run.send(.observedBoundary(failed: [1, 0], leading: .init(members: [true, false])))
             }
         }
         _ = try run.send(.initialsDone)

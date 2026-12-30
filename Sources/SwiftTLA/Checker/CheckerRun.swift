@@ -511,7 +511,7 @@ public struct CheckerRun {
                          frozen: () -> Void = {}, account: () throws -> Void = {},
                          constraint: () throws -> Bool,
                          identity: () throws -> (index: Int?, moved: Bool),
-                         safetyProbe: () throws -> (failed: [Bool], leading: [Bool]) = { ([], []) },
+                         safetyProbe: () throws -> (failed: [Int], leading: [Bool]) = { ([], []) },
                          goals: () throws -> [Bool] = { [] },
                          invariants: () throws -> [Bool] = { [] }) throws -> Checker.Output {
         var request = try ask(.arrive(changed: .init(members: changed), containsGoal: .init(members: containsGoal),
@@ -531,7 +531,7 @@ public struct CheckerRun {
             case .probeTemporal, .temporal:
                 let probe = try safetyProbe()
                 request = try ask(probe.failed.isEmpty ? .probed :
-                    .observedBoundary(failed: .init(members: probe.failed), leading: .init(members: probe.leading)))
+                    .observedBoundary(failed: probe.failed, leading: .init(members: probe.leading)))
             case .reachability:
                 request = try ask(.observedGoals(found: .init(members: goals())))
             case .invariants:
@@ -1170,11 +1170,13 @@ extension CheckerRun {
                 if leading {
                     evidence?.observePrefix(property, snapshot: target.snapshot, predecessor: predecessor, action: action)
                 }
-                guard broken || (boundary && reported.insert(property).inserted) else { continue }
+                guard broken || boundary else { continue }
+                let publish = broken || reported.insert(property).inserted
+                guard publish || failure.leaf < (evidence?.boundaryLeaf(for: property) ?? 0) else { continue }
                 let finding = MachineValidationEvent<Machine>.temporalSafetyProbeFailure(
                     property: property, snapshot: target.snapshot, predecessor: predecessor, action: action)
                 evidence?.record(finding, decisive: broken)
-                try reportFailure(finding)
+                if publish { try reportFailure(finding) }
                 if broken { return true }
             }
             return false
@@ -1293,7 +1295,7 @@ extension CheckerRun {
                     guard let leaf, let binding = bindings[claim] else { return false }
                     return leaf < binding.leadingCount
                 }
-                return (failures.map { $0 != nil }, leading)
+                return (failures.map { $0.map { $0 + 1 } ?? 0 }, leading)
             }, goals: {
                 let matches = try checkReachability(candidate, atLevel: level, predecessor: predecessor,
                                                     action: action, identity: value, reading: query)
