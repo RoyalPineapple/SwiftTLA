@@ -662,10 +662,8 @@ package struct StronglyConnectedComponents {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_12: _ControlLocation {
@@ -2084,7 +2082,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("7bedee82d9fd76bc6d882fc98035869b1e1b8b38de15ad90f45f13d9b55c93cf", _build, [])
+        return ("c46a188a49838f74f534839d27e4130562df7e787c3d4e0b3b8fc1c664e782af", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -425,10 +425,8 @@ public struct LeasePool {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1491,7 +1489,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("67982a9bd8bb20dc3444708bd6812abae75922b00db6b24a3bfd73410e17128a", _build, [])
+        return ("69584e99b4c3c8527fe8641c21917e79cc5d599d73805f767e7cc15c40bf4312", _build, [])
     }
 
     @_documentation(visibility: internal)

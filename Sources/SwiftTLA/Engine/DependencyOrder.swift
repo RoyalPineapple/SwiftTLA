@@ -574,10 +574,8 @@ package struct DependencyOrder {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_9: _ControlLocation {
@@ -2071,7 +2069,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("1b08506135676f74324f39681cd35afd7cbb4e06bb8293dc5d3487ff7043d745", _build, [])
+        return ("57c2fd2a6b5d75017b928820e1efba8f9169b694d206e2a67da65c564427fd24", _build, [])
     }
 
     @_documentation(visibility: internal)

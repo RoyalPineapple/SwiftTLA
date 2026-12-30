@@ -767,10 +767,8 @@ package struct CheckVerdict {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2164,7 +2162,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9c1e3a632b517fe4fd28cf0bb609feeb060d1a6240ed7f7fda44a1ce24164ea9", _build, [])
+        return ("b2a2c1f332e50553f04cb897d8144c480877c07b38764a9ebce3dfdb08bd9891", _build, [])
     }
 
     @_documentation(visibility: internal)

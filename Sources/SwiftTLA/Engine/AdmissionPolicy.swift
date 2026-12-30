@@ -715,10 +715,8 @@ package struct AdmissionPolicy {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1934,7 +1932,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("cc23fd5130556d78b8acf6dfe17d97c95924c0d11025eaa49142a7e6e46f4f27", _build, [])
+        return ("197e1dd440a9c7261f03c9a3d689299c63f5c12a3451e42bc39165ff0318387b", _build, [])
     }
 
     @_documentation(visibility: internal)

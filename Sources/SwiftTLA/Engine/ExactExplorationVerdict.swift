@@ -381,10 +381,8 @@ package struct ExactExplorationVerdict {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1340,7 +1338,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("0232cd59a24215760faf42d74fb24d9abb6d6a023a0476a841bf7c0d8ce09fa3", _build, [])
+        return ("9ad684558405931bf53a6fbb796acc3aef7131cde55d83dbcee4ab69b9abaf55", _build, [])
     }
 
     @_documentation(visibility: internal)

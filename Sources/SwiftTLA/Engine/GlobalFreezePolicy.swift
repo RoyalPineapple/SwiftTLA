@@ -274,10 +274,8 @@ package struct GlobalFreezePolicy {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1129,7 +1127,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("f05b835e39538f86ecd24a25b566f6f1485c807b695fe11cb81b6268c499b27a", _build, [])
+        return ("31ed3185a6cdf7ffd72ac2f2db822d1f60cb5087ab8502ac1b10246786f4a644", _build, [])
     }
 
     @_documentation(visibility: internal)

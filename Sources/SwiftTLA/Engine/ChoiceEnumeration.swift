@@ -468,10 +468,8 @@ package struct ChoiceEnumeration {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1481,7 +1479,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("af7d714fed1575d43f0ed64064f45bf41dc79214bd1a93915364593375f5b9ff", _build, [])
+        return ("5063c9891adaa01b9f1bdf911899ebab52fbe607b18eeefdf37f6878cda4b197", _build, [])
     }
 
     @_documentation(visibility: internal)

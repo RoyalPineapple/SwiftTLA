@@ -1059,10 +1059,8 @@ struct FairCycleSearch {
         try Self.makeMachine(state)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation] {
@@ -3264,7 +3262,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("830109ef4caf893af62256c39d59594f2a7145d62db466910aedc7a17541c518", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b5e40e81e1f1fd875c5f350a57861618874a5ad32c502fb51fccbb2b350f0812", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

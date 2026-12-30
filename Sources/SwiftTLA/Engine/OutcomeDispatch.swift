@@ -418,10 +418,8 @@ package struct OutcomeDispatch {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1417,7 +1415,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("46da428f887340932e818a13c2fba6ef29976a17ec85bf591ca17f9608eb1cbe", _build, [])
+        return ("fa6a99bd9033c66eca53af06e4001e54840851ca6bde75f8b92e324001cc0003", _build, [])
     }
 
     @_documentation(visibility: internal)

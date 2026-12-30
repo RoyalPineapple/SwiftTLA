@@ -351,10 +351,8 @@ struct ClaimInspection {
         try Self.makeMachine(state)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation] {
@@ -1564,7 +1562,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("7326c752a184bbba6aa4a07947af8a9759905730e8ccd87f74990f6f5946c7f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("51de07a552b57307871f9f0b64b46062bed19dc3db42a9c19e9f51f009ceac86", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

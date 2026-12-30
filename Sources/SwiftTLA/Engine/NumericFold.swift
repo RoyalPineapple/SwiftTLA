@@ -404,10 +404,8 @@ package struct NumericFold {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_5: _ControlLocation {
@@ -1594,7 +1592,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("0d69a2e64c66db535a503973ae5b375a5da7cb4c5821a4106d6f8f37e9b367c8", _build, [])
+        return ("c8aa9ed474c627bbb30965c89fe4e2dda33000ca2afe7c029da973f07cbbf938", _build, [])
     }
 
     @_documentation(visibility: internal)

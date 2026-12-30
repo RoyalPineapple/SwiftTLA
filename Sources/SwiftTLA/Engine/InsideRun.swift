@@ -473,10 +473,8 @@ package struct InsideRun {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_9: _ControlLocation {
@@ -1695,7 +1693,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("09908290f4df82b8f3a9bcf56be910254006d9a9b958e736ba5ca4e837ac1558", _build, [])
+        return ("1787bebd0c8929fbb08d979e783197b1f242df12ed1dbd6fc3620e43243be705", _build, [])
     }
 
     @_documentation(visibility: internal)

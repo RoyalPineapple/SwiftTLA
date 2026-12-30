@@ -793,10 +793,8 @@ package struct ShortestTraceSearch {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_13: _ControlLocation {
@@ -2561,7 +2559,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("be8e4cc748cf6c8c5c5c3a376fea8359058396ce236a7b85847baa4e7453e1f9", _build, [])
+        return ("9dee368917d98a0c9554f3d61967891810007b3b74a125a4b9e2b7628d674592", _build, [])
     }
 
     @_documentation(visibility: internal)

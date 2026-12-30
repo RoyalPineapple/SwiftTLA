@@ -342,10 +342,8 @@ package struct LinkedPartition {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1350,7 +1348,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("e437d2d0ebb31edd37824dfae7c5960a6a0af148d646e7114960176f1090dda0", _build, [])
+        return ("7b3916b348be0754ca78ee9126a040748733034da02d5213da41f43e9d79b59f", _build, [])
     }
 
     @_documentation(visibility: internal)

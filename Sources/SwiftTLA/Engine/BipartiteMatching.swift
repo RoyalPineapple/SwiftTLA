@@ -603,10 +603,8 @@ struct BipartiteMatching {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_12: _ControlLocation {
@@ -2141,7 +2139,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("5084fd5fbd71161346ca55324550422309fa7919f50931f38c99c6863211ff2c", _build, [])
+        return ("9a3382d09f1cb21f302eb22528b6e54b6860f3c6153b6d26274cca8ab8e55ed3", _build, [])
     }
 
     @_documentation(visibility: internal)

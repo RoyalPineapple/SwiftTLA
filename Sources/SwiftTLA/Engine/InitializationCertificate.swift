@@ -548,10 +548,8 @@ package struct InitializationCertificate {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_6: _ControlLocation {
@@ -1967,7 +1965,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("6e703db5ecc1139fbd01732f33dc82a75906c64ff59b1735f61e19f92f854ab1", _build, [])
+        return ("50cb7ccbae09f17565bed725145c608efb7f1c3934362586d973244a459bf2e1", _build, [])
     }
 
     @_documentation(visibility: internal)

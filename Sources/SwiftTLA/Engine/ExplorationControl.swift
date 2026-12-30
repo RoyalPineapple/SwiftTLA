@@ -637,10 +637,8 @@ struct ExplorationControl {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2331,7 +2329,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("19fbc6de9a4b2618d5888a0edd34a8f38af4cff427513b4d4dbf060be8cfc753", _build, [])
+        return ("d6f266314209c34a2859565268d5b95fcb6dfa5744d731e224445b2f64e96687", _build, [])
     }
 
     @_documentation(visibility: internal)

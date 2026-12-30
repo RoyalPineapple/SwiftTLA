@@ -778,10 +778,8 @@ package struct ValueNumbering {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_12: _ControlLocation {
@@ -2579,7 +2577,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("3d4407846b089f15a5c50cc904909ce18f367dedc50bfa5a8c5fce5769f06e82", _build, [])
+        return ("f8e2a236e9f110282165b143f7beec470a042bba05ee8ecdad3938bbb2c5debb", _build, [])
     }
 
     @_documentation(visibility: internal)

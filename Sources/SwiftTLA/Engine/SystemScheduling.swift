@@ -1034,10 +1034,8 @@ struct SystemScheduling {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3161,7 +3159,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("32179f9dba97a2ada749e94d55a211de5459e775d1b5f97cdf93157b5cb8ab41", _build, [])
+        return ("9da864c0ce9ba6510ddd57ccd1f72bcd4689f5d59b0bb9ccc0a6fe1bad28b27c", _build, [])
     }
 
     @_documentation(visibility: internal)

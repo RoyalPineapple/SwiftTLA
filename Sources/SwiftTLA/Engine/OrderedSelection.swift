@@ -275,10 +275,8 @@ package struct OrderedSelection {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1077,7 +1075,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("bb07e1abf20d407292b6f38aa5bcd635c2a4e87fedd834023a56f1a71052edfd", _build, [])
+        return ("b16919cfdf9be15ad67c68aba5da6756d159e5ebb7c7269095cfe80ace117318", _build, [])
     }
 
     @_documentation(visibility: internal)

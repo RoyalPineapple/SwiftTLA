@@ -280,10 +280,8 @@ struct Replay {
         try Self.makeMachine(state)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation] {
@@ -1332,7 +1330,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("c9ef02efced0cad86c256e10a985e7610d34cb1e53475c3de1f14a21290fff89", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4742ac12d61bf5f75d3f402a010c90c17b2b37924bd07f6e60e6250bce2bd179", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

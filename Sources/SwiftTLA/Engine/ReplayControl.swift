@@ -632,10 +632,8 @@ package struct ReplayControl {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2075,7 +2073,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("82b3282fc07fad207c402f4aa859f1bbf7acba389b7098a088528cccae012e61", _build, [])
+        return ("ffa05b191b1b245988576d2e208028df20f614e6fc9cecf2b558389be254f966", _build, [])
     }
 
     @_documentation(visibility: internal)

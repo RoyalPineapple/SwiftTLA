@@ -548,10 +548,8 @@ package struct FiniteDomainOperations {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1674,7 +1672,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("66cd20f54af680739e78468932143ebd394271a31924442ab3653529096d9d75", _build, [])
+        return ("fc3ae56be3092e06eb55138bde6755dc7f96b1eec088818d9c87b5af4d06a1f3", _build, [])
     }
 
     @_documentation(visibility: internal)

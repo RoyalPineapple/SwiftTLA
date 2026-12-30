@@ -636,10 +636,8 @@ package struct PostOrderClosure {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_13: _ControlLocation {
@@ -2126,7 +2124,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("3b5579b6a068e82be23ea1d9cb397f37cbbd3be54cdd25c74305550349e755ce", _build, [])
+        return ("f445c9006ed0e1561ce8d0ebfab93a6575b994899520791eb65acb1d4541feef", _build, [])
     }
 
     @_documentation(visibility: internal)

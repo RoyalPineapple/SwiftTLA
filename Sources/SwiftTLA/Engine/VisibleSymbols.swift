@@ -729,10 +729,8 @@ package struct VisibleSymbols {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value_pc_13: _ControlLocation {
@@ -2326,7 +2324,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("3eeff1b6b5310de73f33d19da1809f399182f957271b4d81a7f83cab219d0c40", _build, [])
+        return ("b8ce57bd79db583b7ccecef467af437d3b263735a854cc40141e20aae285e59b", _build, [])
     }
 
     @_documentation(visibility: internal)

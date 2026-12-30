@@ -584,10 +584,8 @@ struct TarjanSplitter {
         try Self.makeMachine(state)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] {
@@ -2301,7 +2299,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("3cbcc07c3ab135ca9e7e781866ac7167d67d701ca576c373d704e6c9dfcb5e3a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("541ccb300983441e1d3db569abb42dbdee2f159397b8d441056c0dde527ec8b3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

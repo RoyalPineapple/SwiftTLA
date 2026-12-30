@@ -853,10 +853,8 @@ package struct ProjectionReview {
         try Self.makeMachine(state, configuration: configuration)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2479,7 +2477,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("064d0d6e20b86df51f81c64861fa21a14f06b9b236075978fea2d42bef928a2e", _build, [])
+        return ("baca2e5d04f7d0e8f4b793404242f9395330adfb8f8f07979ee78a7547c1e4fc", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -756,10 +756,8 @@ struct PathSearch {
         try Self.makeMachine(state)
     }
 
-    public func _checkArrivalEvaluation() throws {
-        try visitOutcomes(for: nil) { _ in
-            true
-        }
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     var _value__swiftTLA_effects_18: [SwiftTLA.TransitionEffectObservation] {
@@ -3080,7 +3078,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c8688b604b5938c99d66ce1a862f98c1afc490581537bda1df15a9cef71ad34a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("053e46662049c99efa75c2a0e17471477f87ec2e21d91d02227a36c56b78bb0f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
