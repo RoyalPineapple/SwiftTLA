@@ -388,7 +388,8 @@ struct SystemScheduling {
     // MARK: The running system's step
 
     /// The inside step a running system takes: the one `nextToRun` chooses, carried out as `delivery` decides.
-    @Fair @Action mutating func pick() throws {
+    @Fair
+    @Action mutating func pick() throws {
         let enabled = enabledNow
         let chosen = nextStep
         try #when(chosen != 0)

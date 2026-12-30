@@ -187,7 +187,8 @@ package struct ValueNumbering {
     ///
     /// The Swift name cannot be `number`, the class field's name; `@TLAName` keeps the formal action
     /// `number`, and the exporter then names the field `number2`. `ValueNumberingModelTests` pins both names.
-    @TLAName("number") @Step private mutating func numberNode() -> Bool {
+    @TLAName("number")
+    @Step private mutating func numberNode() -> Bool {
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
                 .allSatisfy({ child in value[targets[child] - 1] > 0 }) {
