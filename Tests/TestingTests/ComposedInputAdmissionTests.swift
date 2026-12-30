@@ -19,7 +19,7 @@ struct ComposedInputAdmissionTests {
             #expect(throws: error) { try Machine._systemFormalCall(for: action) }
 
             try machine.step(action)
-            #expect(machine.snapshot == checked.machine.snapshot)
+            #expect(machine.snapshot == checked.successor.snapshot)
             #expect(try machine._systemModel().visit.visits == index + 1)
         }
         var presses = 0
@@ -70,7 +70,7 @@ struct ComposedInputAdmissionTests {
         #expect(throws: error) { try machine.send(delivery) }
         #expect(machine.snapshot == pending)
         try machine.step(delivery)
-        #expect(machine.snapshot == checked.machine.snapshot)
+        #expect(machine.snapshot == checked.successor.snapshot)
         #expect(machine.snapshot.queues.map(\.pending.count) == [0])
     }
 }

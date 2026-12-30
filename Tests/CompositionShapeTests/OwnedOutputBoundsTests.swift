@@ -77,9 +77,9 @@ struct OwnedOutputBoundsTests {
         // The ping already in the service door needs no more space.
         #expect(T_O1_POS._sends(finish) == LinkSlots([1, 0]))
         let completed = try #require(try machine.steps().first { $0.action == ._inside_m(._inside_self(.finish)) })
-        #expect(try completed.machine._systemModelForStep().heard)
+        #expect(try completed.successor._systemModelForStep().heard)
         #expect(completed.outputs.map(\.baseName) == ["heard"])
-        #expect(completed.machine.snapshot.queues == queues)
+        #expect(completed.successor.snapshot.queues == queues)
     }
 
     @Test func aSuppliedLinkAloneStillHasAnOwnerTurn() throws {

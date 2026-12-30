@@ -35,11 +35,11 @@ struct ForwardedRetirementTests {
                             matching matches: (Machine) throws -> Bool) throws {
         let alternatives = try (1...machine.layout.count).flatMap {
             try machine.insideStep($0)
-        }.filter { try matches($0.machine) }
+        }.filter { try matches($0.successor) }
         let step = try #require(alternatives.first)
         #expect(alternatives.count == 1)
         try take(step.action, on: &machine, recording: &turns)
-        #expect(machine.snapshot == step.machine.snapshot)
+        #expect(machine.snapshot == step.successor.snapshot)
     }
 
     private func checkRetiredRoute(_ machine: Machine, reply: TransitionEffectObservation) throws {

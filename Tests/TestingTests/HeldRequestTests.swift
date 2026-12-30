@@ -60,7 +60,7 @@ struct HeldRequestTests {
         let requests = try root.steps()
         try #require(requests.count == 1)
         let send = requests[0]
-        let waiting = send.machine
+        let waiting = send.successor
         let pending = try waiting._systemModelForStep().client
         #expect(_ownedIdentity(pending) != _ownedIdentity(ready))
         #expect(!pending.accepted && !pending.finished)
@@ -79,7 +79,7 @@ struct HeldRequestTests {
         try #require(replies.count == 2)
         var answers: [Bool] = []
         for response in replies {
-            let messages = response.machine.snapshot.queues.flatMap(\.pending)
+            let messages = response.successor.snapshot.queues.flatMap(\.pending)
             try #require(messages.count == 1)
             let reply = messages[0]
             #expect(reply.lease == lease)
@@ -94,9 +94,9 @@ struct HeldRequestTests {
                 #expect(_ownedIdentity(waitingClient) == _ownedIdentity(pending))
             }
             try WideBudgetClient._SwiftTLASystem._receive(value, address: address, on: &waitingClient)
-            let delivered = try response.machine.steps()
+            let delivered = try response.successor.steps()
             try #require(delivered.count == 1)
-            let resumed = delivered[0].machine
+            let resumed = delivered[0].successor
             #expect(resumed.snapshot.queues.flatMap(\.pending).isEmpty)
             #expect(resumed.snapshot.leases.disposition(lease) == .invalid)
             var client = try resumed._systemModelForStep().client
@@ -111,7 +111,7 @@ struct HeldRequestTests {
             if !client.finished {
                 let continuation = try resumed.steps()
                 try #require(continuation.count == 1)
-                client = try continuation[0].machine._systemModelForStep().client
+                client = try continuation[0].successor._systemModelForStep().client
             }
             #expect(client.finished)
             #expect(client.accepted == answer)

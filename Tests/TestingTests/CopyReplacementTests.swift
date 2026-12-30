@@ -21,7 +21,7 @@ struct CopyReplacementTests {
     private func run(_ machine: inout Machine, limit: Int = 8, until done: (Machine) throws -> Bool) throws {
         for _ in 0..<limit where try !done(machine) {
             let next = try (1...machine.layout.count).flatMap { try machine.insideStep($0) }
-            machine = try #require(next.first).machine
+            machine = try #require(next.first).successor
         }
         try #require(try done(machine))
     }
@@ -52,8 +52,8 @@ struct CopyReplacementTests {
             let hall = try machine._systemModel().hall
             early = early || (hall.reopenedEarly && hall.servedAgain)
             late = late || (hall.reopenedLate && hall.servedAgain)
-            for step in try machine.steps() where seen.insert(step.machine.snapshot).inserted {
-                frontier.append(step.machine)
+            for step in try machine.steps() where seen.insert(step.successor.snapshot).inserted {
+                frontier.append(step.successor)
             }
         }
         #expect(early)

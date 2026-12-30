@@ -32,11 +32,11 @@ struct RetiredCallerTests {
                             matching matches: (Machine) throws -> Bool) throws {
         let alternatives = try (1...machine.layout.count).flatMap {
             try machine.insideStep($0)
-        }.filter { try matches($0.machine) }
+        }.filter { try matches($0.successor) }
         let step = try #require(alternatives.first)
         #expect(alternatives.count == 1)
         try take(step.action, on: &machine, recording: &turns)
-        #expect(machine.snapshot == step.machine.snapshot)
+        #expect(machine.snapshot == step.successor.snapshot)
     }
 
     // Serve the original call on either side of removal. Its accepted service effect must survive,
@@ -224,7 +224,7 @@ extension RetiredCallerTests {
         let other = conditions.filter { $0.name.hasPrefix(otherPrefix) }
         try #require(!fair.isEmpty && !other.isEmpty)
         let candidates = try machine.steps().filter {
-            self.messages($0.machine, replies: false).contains { $0.address?.copy == id.number && $0.address?.retired == false }
+            self.messages($0.successor, replies: false).contains { $0.address?.copy == id.number && $0.address?.retired == false }
         }
         let send = try #require(candidates.first)
         #expect(candidates.count == 1)

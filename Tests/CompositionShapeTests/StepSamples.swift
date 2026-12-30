@@ -25,11 +25,12 @@ extension SystemMemberMachine {
 }
 
 extension SystemSnapshot {
-    func steps() throws -> [Step] {
-        var result: [Step] = []
+    func steps() throws -> [MachineStep<Self>] {
+        var result: [MachineStep<Self>] = []
         try visitOutcomes(for: nil) { event in
-            if case .step(let step) = event, step.visible {
-                result.append(.init(action: step.action, machine: step.successor, outputs: step.outputs, inside: step.inside))
+            if case .step(var step) = event, step.visible {
+                step.detach()
+                result.append(step)
             }
             return true
         }

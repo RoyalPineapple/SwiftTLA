@@ -153,7 +153,7 @@ struct OwnedFamilySiteTests {
         let actions = [input, record(false), record(true), finish]
         #expect(row.map(\.inside) == [nil, 1, 1, 2])
         #expect(row.map(\.action) == actions)
-        let states = try row.map { read(try $0.machine._liveState) }
+        let states = try row.map { read(try $0.successor._liveState) }
         #expect(states == [State([], false, true), State([false], false), State([true], false), State([], true)])
         let successors = try start.successors()
         #expect(successors.map(\.action) == actions)
@@ -165,7 +165,7 @@ struct OwnedFamilySiteTests {
                 try #require(count < expected.count)
                 let match = expected[count]
                 #expect(step.action == match.action)
-                #expect(step.successor.snapshot == match.machine.snapshot)
+                #expect(step.successor.snapshot == match.successor.snapshot)
                 count += 1
                 return true
             }
@@ -182,7 +182,7 @@ struct OwnedFamilySiteTests {
         // When an input was offered, just that first commit survives the same ambiguity.
         #expect(throws: GeneratedMachineError.ambiguousAction) { try blocked.sendTakingOnlyOutcome(input) }
         let accepted = try #require(row.first)
-        #expect(blocked.snapshot == accepted.machine.snapshot)
+        #expect(blocked.snapshot == accepted.successor.snapshot)
 
         for first in [false, true] {
             var remaining = start

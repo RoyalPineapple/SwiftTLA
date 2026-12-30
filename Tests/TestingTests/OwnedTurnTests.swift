@@ -147,15 +147,15 @@ struct OwnedTurnTests {
             #expect(marks[0].name == "middle.leaf.finish")
             #expect(marks[0].matches(step.action) == (row.operation == "middle.leaf.finish"))
             #expect(edges[0].action == step.action)
-            #expect(edges[0].target == step.machine.snapshot)
+            #expect(edges[0].target == step.successor.snapshot)
             let name = try source.formalCall(for: step.action).name
             let delivered = try step.outputs.map { try $0.value(as: Outer.Output.self) }
-            let target = try step.machine._liveState
+            let target = try step.successor._liveState
             assertWaiting(target.middle.leaf)
             try checkDispatch(state, name: name, target: target)
             let actual = Row(operation: name.replacingOccurrences(of: "_", with: "."),
                              events: delivered, destination: fields(target))
-            print("OwnedTurn machine \(source) \(name) \(step.outputs) \(step.machine.snapshot)")
+            print("OwnedTurn machine \(source) \(name) \(step.outputs) \(step.successor.snapshot)")
             #expect(actual == row)
         }
         #expect(seen == Set(expected.keys))

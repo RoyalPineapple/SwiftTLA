@@ -84,11 +84,11 @@ struct RequestPolicyTests {
     @Test func reservedReturnHasItsOwnSlot() throws {
         let start = try WaitingWithRoom.Interleaving.makeMachine()
         let sent = try #require(try start.steps().first { $0.action != .makeRoom })
-        let requests = sent.machine.snapshot.queues.flatMap(\.pending)
+        let requests = sent.successor.snapshot.queues.flatMap(\.pending)
         try #require(requests.count == 1)
         let address = try #require(requests[0].address)
         #expect(address.service == "svc" && address.operation == "ask")
-        var active = sent.machine
+        var active = sent.successor
         try active.step(.makeRoom)
         let request = try #require(active.wires.first { $0.carried != nil })
         try active.step(request.delivery)
@@ -99,12 +99,12 @@ struct RequestPolicyTests {
 
         let answer = try #require(active.wires.first { $0.carried == nil })
         let moves = try active.steps()
-        #expect(try moves.contains { try $0.machine._systemModelForStep().settled })
-        let resumed = try #require(moves.first { $0.action == answer.delivery }).machine
+        #expect(try moves.contains { try $0.successor._systemModelForStep().settled })
+        let resumed = try #require(moves.first { $0.action == answer.delivery }).successor
         let caller = try resumed._systemModelForStep()
         #expect(!caller.settled && caller.search.pending)
         #expect(try resumed.successors(for: answer.delivery).isEmpty)
-        let next = try resumed.steps().map { try $0.machine._systemModelForStep() }
+        let next = try resumed.steps().map { try $0.successor._systemModelForStep() }
         #expect(next.contains { $0.returned && !$0.settled })
     }
 }

@@ -12,21 +12,21 @@ struct DirectedCallsTests {
         for send in starts {
             // Keep the installed service and physical request fixed. Only
             // the owned caller's suspended process distinguishes these keys.
-            let suspended = send.machine.snapshot
+            let suspended = send.successor.snapshot
             var reset = suspended
             try reset.install(start.snapshot.members)
             #expect(reset.queues == suspended.queues)
             #expect(reset.owner != suspended.owner)
             #expect(Set([reset, suspended]).count == 2)
-            let restored = try send.machine._systemStored(send.machine._systemModelForStep())
+            let restored = try send.successor._systemStored(send.successor._systemModelForStep())
             #expect(Set([suspended, restored.snapshot]).count == 1)
 
-            let choices = try send.machine.steps()
-            let served = try #require(choices.first { !$0.machine.snapshot.queues[1].pending.isEmpty })
-            #expect(served.machine.snapshot.queues.map(\.pending.count) == [0, 1])
-            let model = try served.machine._systemModel()
+            let choices = try send.successor.steps()
+            let served = try #require(choices.first { !$0.successor.snapshot.queues[1].pending.isEmpty })
+            #expect(served.successor.snapshot.queues.map(\.pending.count) == [0, 1])
+            let model = try served.successor._systemModel()
             #expect(!model.checkout.answered && !model.warehouse.answered)
-            let failures = try served.machine.violatedInvariants(checking: [.noDoubleAllocation, .successRequiresAnswer], atLevel: 2)
+            let failures = try served.successor.violatedInvariants(checking: [.noDoubleAllocation, .successRequiresAnswer], atLevel: 2)
             #expect(failures.isEmpty)
         }
     }
@@ -89,7 +89,7 @@ struct DirectedCallsTests {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
-        return step.machine
+        return step.successor
     }
 
     @Test("The result uses the value at the return point and requires a waiting caller")

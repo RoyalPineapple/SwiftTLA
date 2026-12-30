@@ -34,11 +34,11 @@ struct NestedChangedBehaviorTests {
         let root = try start(debugLimit: 2, reply: 2)
         let beginnings = try root.steps()
         try #require(beginnings.count == 1)
-        let sent = try beginnings[0].machine.steps()
+        let sent = try beginnings[0].successor.steps()
         try #require(sent.count == 2)
         var choices: Set<Int> = []
         for step in sent {
-            let model = try step.machine._systemModelForStep()
+            let model = try step.successor._systemModelForStep()
             guard case .bound(let relay, _) = model.$relay.binding,
                   case .bound(let chime, _) = relay.receiver.$chime.binding else {
                 Issue.record("The nested receiver lost its installed driver")
@@ -49,16 +49,16 @@ struct NestedChangedBehaviorTests {
             try #require(chime.inbox.pending.count == 1)
             let request = chime.inbox.pending[0]
             #expect(try ConfiguredBoundaryChime._deliveryAction(request.input) == .ring)
-            let restored = try step.machine._systemStored(model)
-            #expect(restored.snapshot == step.machine.snapshot)
+            let restored = try step.successor._systemStored(model)
+            #expect(restored.snapshot == step.successor.snapshot)
             let chimes = try restored.steps()
             try #require(chimes.count == 3)
             for chime in chimes {
-                let forwarded = try chime.machine.steps()
+                let forwarded = try chime.successor.steps()
                 try #require(forwarded.count == 1)
-                let received = try forwarded[0].machine.steps()
+                let received = try forwarded[0].successor.steps()
                 try #require(received.count == 1)
-                let finished = received[0].machine
+                let finished = received[0].successor
                 #expect(try finished._systemModelForStep().answer == 2)
                 #expect(try finished.steps().isEmpty)
             }
@@ -128,12 +128,12 @@ struct NestedChangedBehaviorTests {
         let privateChange = try request.linkedSearch(initial: [expanded], maximumStates: limit, storage: storage)
         // A genuine child state in the larger domain must never pass the old table.
         let first = try #require(expanded.steps().first)
-        let sent = try #require(first.machine.steps().first)
-        let replies = try sent.machine.steps()
+        let sent = try #require(first.successor.steps().first)
+        let replies = try sent.successor.steps()
         try #require(replies.count == 3)
         var outside = 0
         for reply in replies {
-            let state = reply.machine.snapshot
+            let state = reply.successor.snapshot
             _ = try privateChange.key(state)
             do { _ = try cold.key(state) } catch LinkedPlanError.outsideDomain { outside += 1 }
         }

@@ -42,10 +42,10 @@ struct ChildOnlyTurnTests {
 
         let row = try machine.steps()
         #expect(row.map(\.action) == [.accept, ._inside_worker(._inside_self(.tick))])
-        let input = try #require(row.first?.machine)
+        let input = try #require(row.first?.successor)
         let accepted = try input._liveState
         #expect(accepted.accepted && !accepted.worker.lamp.on)
-        let next = try #require(row.last?.machine)
+        let next = try #require(row.last?.successor)
         let after = try next._liveState
         #expect(after.worker.lamp.on)
         #expect(!after.accepted)

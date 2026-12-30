@@ -219,7 +219,7 @@ struct BoundRouteAdmissionTests {
         }
         #expect(first != second)
         for _ in 0..<4 { try machine.step(.deliver_desk_outputs) }
-        let completed = try #require(try machine.steps().first?.machine.steps().first?.machine)
+        let completed = try #require(try machine.steps().first?.successor.steps().first?.successor)
         let owner = try completed._systemModelForStep()
         #expect(owner.issued == [1, 2])
         #expect(owner.left.number == 1 && owner.right.number == 2)
