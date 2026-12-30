@@ -462,7 +462,7 @@ struct SerialSites: _HeldFields, Sendable {
         self.observedIdle = observedIdle
     }
 
-    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws {
+    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws(Visitor.Failure) {
         func record<M: SystemMemberMachine>(_ machine: M) throws -> TLAValue {
             let fields = try machine.formalProjection(of: machine.snapshot).entries
             return .record(TLARecord(fields.map { .init($0.token.description, $0.value) }))

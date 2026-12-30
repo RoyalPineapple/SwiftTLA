@@ -4,7 +4,7 @@
 @_documentation(visibility: internal)
 public protocol _HeldFields: Sendable, _MemberSender {
     /// Declare each read once. Only equality needs two values, and it stops reading at the first mismatch.
-    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws
+    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws(Visitor.Failure)
 }
 
 /// What `_heldFields` visits: a field the export writes, at its formal name, and a setting, which the export leaves out.
@@ -12,67 +12,75 @@ public protocol _HeldFields: Sendable, _MemberSender {
 public protocol _HeldFieldVisitor<Root> {
     associatedtype Root
     associatedtype Sink: _NativeProjectionSink
+    /// Only exporting a field can fail. The structural reads themselves are total.
+    associatedtype Failure: Error
+    var finished: Bool { get }
     /// An execution snapshot records what arrived on its edge. A held value
     /// instead owns the emissions still waiting to be collected.
     var arrivals: [TransitionEffectObservation]? { get }
     mutating func field<Value: Hashable>(
-        _ token: TLAStateProjection.Token, _ read: (Root) throws -> Value,
-        _ write: (Value, inout Sink) throws -> Void) throws
-    mutating func setting<Value: Hashable>(_ read: (Root) throws -> Value) throws
+        _ token: TLAStateProjection.Token, _ read: (Root) -> Value,
+        _ write: (Value, inout Sink) throws -> Void) throws(Failure)
+    mutating func setting<Value: Hashable>(_ read: (Root) -> Value)
 }
 
 extension _HeldFieldVisitor {
+    public var finished: Bool { false }
     public var arrivals: [TransitionEffectObservation]? { nil }
 }
 
 /// Whether two states hold the same value in every stored field, whatever the author's own `==` says.
 @usableFromInline
 struct _HeldEquality<Root>: _HeldFieldVisitor {
+    @usableFromInline typealias Failure = Never
     @usableFromInline let left: Root
     @usableFromInline let right: Root
     @usableFromInline var equal = true
+    @inlinable var finished: Bool { !equal }
     @inlinable init(_ left: Root, _ right: Root) { self.left = left; self.right = right }
     @inlinable mutating func field<Value: Hashable>(
-        _ token: TLAStateProjection.Token, _ read: (Root) throws -> Value,
+        _ token: TLAStateProjection.Token, _ read: (Root) -> Value,
         _ write: (Value, inout _NativeProjectionCollector) throws -> Void
-    ) throws {
-        if equal { equal = try read(left) == read(right) }
+    ) {
+        setting(read)
     }
-    @inlinable mutating func setting<Value: Hashable>(_ read: (Root) throws -> Value) throws {
-        if equal { equal = try read(left) == read(right) }
+    @inlinable mutating func setting<Value: Hashable>(_ read: (Root) -> Value) {
+        if equal { equal = read(left) == read(right) }
     }
 }
 
 /// Every stored field, hashed.
 @usableFromInline
 struct _HeldHashing<Root>: _HeldFieldVisitor {
+    @usableFromInline typealias Failure = Never
     @usableFromInline let model: Root
     @usableFromInline var hasher: Hasher
     @inlinable init(_ model: Root, _ hasher: Hasher) { self.model = model; self.hasher = hasher }
     @inlinable mutating func field<Value: Hashable>(
-        _ token: TLAStateProjection.Token, _ read: (Root) throws -> Value,
+        _ token: TLAStateProjection.Token, _ read: (Root) -> Value,
         _ write: (Value, inout _NativeProjectionCollector) throws -> Void
-    ) throws {
-        hasher.combine(try read(model))
+    ) {
+        setting(read)
     }
-    @inlinable mutating func setting<Value: Hashable>(_ read: (Root) throws -> Value) throws {
-        hasher.combine(try read(model))
+    @inlinable mutating func setting<Value: Hashable>(_ read: (Root) -> Value) {
+        hasher.combine(read(model))
     }
 }
 
 /// The export of a state: each field the export writes, into a projection sink.
 @usableFromInline
 struct _HeldExport<Root, Sink: _NativeProjectionSink>: _HeldFieldVisitor {
+    @usableFromInline typealias Failure = any Error
     @usableFromInline let model: Root
     @usableFromInline var sink: Sink
     @usableFromInline let arrivals: [TransitionEffectObservation]?
     @inlinable mutating func field<Value: Hashable>(
-        _ token: TLAStateProjection.Token, _ read: (Root) throws -> Value,
+        _ token: TLAStateProjection.Token, _ read: (Root) -> Value,
         _ write: (Value, inout Sink) throws -> Void
     ) throws {
         try sink.field(token, read(model), write)
     }
-    @inlinable mutating func setting<Value: Hashable>(_ read: (Root) throws -> Value) {}
+    @inlinable mutating func setting<Value: Hashable>(_ read: (Root) -> Value) {}
 }
 
 /// State identity compares every stored field of the authored model.
@@ -84,12 +92,13 @@ public struct _HeldKey<Fields: _HeldFields>: Hashable, Sendable {
 
     @inlinable public static func == (left: Self, right: Self) -> Bool {
         var equality = _HeldEquality(left.model, right.model)
-        return (try? Fields._heldFields(into: &equality)) != nil && equality.equal
+        Fields._heldFields(into: &equality)
+        return equality.equal
     }
 
     @inlinable public func hash(into hasher: inout Hasher) {
         var hashing = _HeldHashing(model, hasher)
-        try? Fields._heldFields(into: &hashing)
+        Fields._heldFields(into: &hashing)
         hasher = hashing.hasher
     }
 }

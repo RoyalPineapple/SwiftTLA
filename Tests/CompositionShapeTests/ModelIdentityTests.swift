@@ -7,6 +7,44 @@ struct ModelIdentityTests {
         Set(values.map(\.structuralIdentity)).count
     }
 
+    /// Count visits, including any field reached after the first mismatch.
+    private struct LimitComparison: _HeldFieldVisitor {
+        typealias Root = StartingLimit
+        typealias Failure = Never
+        typealias Sink = _NativeProjectionCollector
+        var comparison: _HeldEquality<StartingLimit>
+        var visits = 0
+        var finished: Bool { comparison.finished }
+
+        mutating func field<Value: Hashable>(
+            _ token: TLAStateProjection.Token, _ read: (Root) -> Value,
+            _ write: (Value, inout Sink) throws -> Void
+        ) {
+            visits += 1
+            comparison.field(token, read, write)
+        }
+
+        mutating func setting<Value: Hashable>(_ read: (Root) -> Value) {
+            visits += 1
+            comparison.setting(read)
+        }
+    }
+
+    @Test func stopsAtFirstDifferentField() {
+        let start = StartingLimit(end: 2, value: 0)
+        func compare(_ other: StartingLimit) -> LimitComparison {
+            var walk = LimitComparison(comparison: .init(start, other))
+            StartingLimit._heldFields(into: &walk)
+            return walk
+        }
+        let early = compare(StartingLimit(end: 2, value: 1))
+        #expect(early.finished && early.visits == 1)
+        let late = compare(StartingLimit(end: 3, value: 0))
+        #expect(late.finished && late.visits == 2)
+        let same = compare(StartingLimit(end: 2, value: 0))
+        #expect(!same.finished && same.visits == 2)
+    }
+
     @Test func equalFieldsWithDifferentSettings() {
         let short = StartingLimit(end: 2, value: 0)
         let long = StartingLimit(end: 3, value: 0)

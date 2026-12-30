@@ -1419,10 +1419,12 @@ struct OwnedReadinessReuseTests {
 /// The checked run has no further inputs. The log stays outside state identity.
 private struct CountedTree: _LinkedComposable {
     static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { nil }
-    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws {
-        try visitor.setting { _ownedIdentity($0.tree) }
-        try visitor.setting { $0.excluded }
-        try visitor.setting { $0.requiresEnabledPoll }
+    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws(Visitor.Failure) {
+        visitor.setting { _ownedIdentity($0.tree) }
+        if visitor.finished { return }
+        visitor.setting { $0.excluded }
+        if visitor.finished { return }
+        visitor.setting { $0.requiresEnabledPoll }
     }
 
     var tree: ReadinessTree
