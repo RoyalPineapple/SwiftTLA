@@ -175,7 +175,12 @@ struct SettleCheckTests {
         #expect(try room.inputCandidates() == [.add(id: ids[0]), .add(id: ids[1])])
         #expect(try !room.isEnabled(.add(id: ids[2])))
         let verdict = try TickerRoom.Interleaving._checkSettling(from: starts, maximumStates: 5_000)
-        if case .runsForever = verdict { Issue.record("The ticker copies were judged to run for ever") }
+        // A tick can repeat arbitrarily often, but the always-enabled stopper
+        // excludes every infinite ticking suffix under per-turn weak fairness.
+        guard case .noBound = verdict else {
+            Issue.record("An unfair ticking cycle has no finite bound")
+            return
+        }
 
         var app = try TickerRoom.Interleaving.makeMachine()
         #expect(try app.isEnabled(.add(id: ids[2])))
@@ -259,6 +264,32 @@ struct SettleCheckTests {
         guard case .settles = try CappedHost.Interleaving._checkSettling(from: [try CappedHost.Interleaving.makeMachine()],
                                                                    maximumStates: 40_000)
         else { Issue.record("CappedHost did not settle"); return }
+    }
+
+    @Test("An enabled linked receiver lets the actor accept another input while the first message waits")
+    func exemptDelivery() throws {
+        typealias Machine = RoomyLinkedDoorbell.Interleaving
+        let first = try MachineRun<Machine>().input(.press, to: Machine.makeMachine()).machine
+        #expect(first.snapshot.queues.map(\.pending.count) == [0, 1])
+        var evidence = RunEvidence<Machine>()
+        let root = try #require(try evidence.permitted(first))
+        let actor = try CheckerRun.actor(from: [root], maximumStates: 10, evidence: &evidence)
+        let moves = evidence.sources[root].turns
+        let receiver = try #require(moves.first { evidence.turns[$0].inside != nil })
+        let site = try #require(evidence.turns[receiver].inside)
+        #expect(first.layout.exempt.contains(site))
+        #expect(evidence.sources[root].activity == .quiet)
+        let input = try #require(moves.first { evidence.turns[$0].inside == nil })
+        let destination = try #require(evidence.move(at: input)?.target)
+        #expect(evidence.machine(at: destination).snapshot.queues.map(\.pending.count) == [0, 2])
+        let scoped = try #require(actor.selection)
+        #expect(scoped.slots.contains(receiver))
+        #expect(scoped.slots.contains(input))
+        guard case .settles(let longest) = try actor.verdict() else {
+            Issue.record("The two rings failed to drain")
+            return
+        }
+        #expect(longest == 4)
     }
 
     @Test("A busy input is absent from the actor prefix and its constrained inside escape remains undecided")

@@ -181,12 +181,11 @@ struct RetiredCallerTests {
         var changed = recorded.events
         let staleMessage = try #require(changed.delivered.firstIndex { $0.address?.retired == true })
         changed.delivered[staleMessage].address?.retired = false
-        turns[staleTurn] = RecordedTurn(events: changed, call: recorded.call, state: recorded.state,
-                                        configuration: recorded.configuration)
+        turns[staleTurn] = recorded.replacingEvents(changed)
         let corrupt = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
                                        turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
         var wrong = corrupt.start
-        #expect(throws: CounterexampleReplayError.self) { try corrupt.run(&wrong) }
+        try expectTurnMismatch(at: staleTurn) { try corrupt.run(&wrong) }
     }
 
     @Test("The bounded check can remove and reinsert the same ID")

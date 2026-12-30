@@ -183,7 +183,7 @@ struct RecoveryPathTests {
 
     // The writer is deliberately given an impossible final edge. Only the replay child can
     // reach that overflow. A corrupt payload must stop even earlier, before its dispatch.
-    private static func interruptedChild() throws {
+    private static func interruptedChild(lastOccurrence: Int = 1) throws {
         guard let child = ChildSite<EnabledPrefix>(), let directory = child.beginSearch(retaining: true),
               let first = try EnabledPrefix.initialMachines().first else { throw ExplorationError.configurationMismatch }
         var state = first
@@ -196,7 +196,7 @@ struct RecoveryPathTests {
                           receipt: DiscoveryReceipt.encode(machine: first, action: .advance, occurrence: 2,
                                                            choice: script, target: state.snapshot))
         try writer.append(id: 2, source: 1, slot: 3, occurrence: 1,
-                          receipt: DiscoveryReceipt.encode(machine: state, action: .overflow, occurrence: 1,
+                          receipt: DiscoveryReceipt.encode(machine: state, action: .overflow, occurrence: lastOccurrence,
                                                            choice: script, target: first.snapshot))
         child.site("rendering the original report")
         child.source(2)
@@ -217,16 +217,25 @@ struct RecoveryPathTests {
         #endif
     }
 
-    @Test("A damaged receipt or a second signal preserves only the confirmed prefix and original crash", arguments: [false, true])
-    func interruptedReplay(corrupt: Bool) async throws {
+    enum ReplayFault: CaseIterable, Sendable { case corruptByte, wrongOccurrence, secondSignal }
+
+    @Test("A damaged receipt or a second signal preserves only the confirmed prefix and original crash", arguments: ReplayFault.allCases)
+    func interruptedReplay(corrupt: ReplayFault) async throws {
         var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             report = try await _checkModel(named: "EnabledPrefix", failing: [], maximumStates: 3, location: #_sourceLocation,
                 owner: EnabledPrefix.self, reduction: EnabledPrefix._swiftTLAReduction, sentByHolder: nil, checking: {
+                    if corrupt == .wrongOccurrence {
+                        // The stored bytes and checksum are valid, but the row names occurrence 1.
+                        // Dispatching this misplaced receipt would trap in overflow.
+                        return await #expect(processExitsWith: .signal(SIGABRT), observing: [\.standardErrorContent]) {
+                            try RecoveryPathTests.interruptedChild(lastOccurrence: 2)
+                        }
+                    }
                     let result = await #expect(processExitsWith: .signal(SIGABRT), observing: [\.standardErrorContent]) {
                         try RecoveryPathTests.interruptedChild()
                     }
-                    if corrupt, let result {
+                    if corrupt == .corruptByte, let result {
                         do {
                             let site = try #require(CheckSite(from: ChildOutput(result.standardErrorContent).text))
                             let directory = try #require(site.read()?.storage)
@@ -248,8 +257,8 @@ struct RecoveryPathTests {
                 }, replaying: { encoded in
                     let result = await RecoveryPathTests.replay(encoded)
                     switch result?.exitStatus {
-                    case .exitCode(CheckChildExit.reported.rawValue) where corrupt: break
-                    case .signal(let signal) where !corrupt && (signal == SIGTRAP || signal == SIGILL): break
+                    case .exitCode(CheckChildExit.reported.rawValue) where corrupt != .secondSignal: break
+                    case .signal(let signal) where corrupt == .secondSignal && (signal == SIGTRAP || signal == SIGILL): break
                     default: Issue.record("Unexpected replay exit: \(String(describing: result?.exitStatus))")
                     }
                     return result

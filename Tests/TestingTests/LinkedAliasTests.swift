@@ -64,8 +64,10 @@ struct LinkedAliasTests {
         var events = original.events
         let hop = try #require(events.delivered[0].address?.hops.first)
         events.delivered[0].address?.hops[0] = .init(role: hop.role, requirement: "primary", copy: hop.copy)
-        tampered[index] = RecordedTurn(events: events, call: original.call, state: original.state, configuration: original.configuration)
-        #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: tampered) }
+        tampered[index] = original.replacingEvents(events)
+        try expectTurnMismatch(at: index) {
+            try type(of: machine).verify(initial: [machine], property: property, turns: tampered)
+        }
     }
 
     @Test("Forwarding preserves each alias hop and returns to the original caller")
@@ -96,8 +98,10 @@ struct LinkedAliasTests {
             var events = original.events
             let hop = try #require(events.delivered[0].address?.hops[hopIndex])
             events.delivered[0].address?.hops[hopIndex] = .init(role: hop.role, requirement: "primary", copy: hop.copy)
-            tampered[index] = RecordedTurn(events: events, call: original.call, state: original.state, configuration: original.configuration)
-            #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: tampered) }
+            tampered[index] = original.replacingEvents(events)
+            try expectTurnMismatch(at: index) {
+                try type(of: machine).verify(initial: [machine], property: property, turns: tampered)
+            }
         }
     }
 }

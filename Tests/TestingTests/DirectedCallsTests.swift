@@ -157,8 +157,10 @@ extension DirectedCallsTests {
             var changed = original.events
             let hop = try #require(changed.delivered[0].address?.hops.first)
             changed.delivered[0].address?.hops[0] = .init(role: loser, requirement: hop.requirement, copy: hop.copy)
-            turns[index] = RecordedTurn(events: changed, call: original.call, state: original.state, configuration: original.configuration)
-            #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: turns) }
+            turns[index] = original.replacingEvents(changed)
+            try expectTurnMismatch(at: index) {
+                try type(of: machine).verify(initial: [machine], property: property, turns: turns)
+            }
         }
     }
 }

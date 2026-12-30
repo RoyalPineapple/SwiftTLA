@@ -134,7 +134,7 @@ struct LocalDeliveryTests {
         #expect(Refusal(reason: "outbox full").rejectedDemand == nil)
     }
 
-    @Test(arguments: [0, 1, 2, 3])
+    @Test(arguments: [0, 1, 2, 3, 4])
     func reservationIncludesEveryEventAndTheReply(_ room: Int) throws {
         var machine = try start(stock: 4, room: room)
         try machine.step(.post(input: .take(amount: 1), ticket: 9))
@@ -143,16 +143,16 @@ struct LocalDeliveryTests {
         #expect(posted.inbox.pending.map(\.ticket) == [9])
         #expect(posted.outbox.pending.isEmpty)
         let turns = try machine.successors().filter { $0.action == ._inside_self(.deliver) }
-        try #require(turns.count == (room == 3 ? 1 : 0))
+        try #require(turns.count == (room >= 3 ? 1 : 0))
         var direct = posted
         let delivery = try #require(direct._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
         let accepted = direct._take(delivery)
-        #expect(accepted == (room == 3))
-        guard room == 3 else {
+        #expect(accepted == (room >= 3))
+        guard room >= 3 else {
             #expect(direct.structuralIdentity == posted.structuralIdentity)
             return
         }
-        let delivered = try turns[0].machine._systemModelForStep()
+        var delivered = try turns[0].machine._systemModelForStep()
         #expect(delivered.structuralIdentity == direct.structuralIdentity)
         #expect(delivered.receiver.stock == 3)
         #expect(delivered.inbox.pending.isEmpty)
@@ -163,6 +163,38 @@ struct LocalDeliveryTests {
             Issue.record("Expected both notices in order, then the reply addressed to ticket 9")
             return
         }
+
+        // The second batch fits exactly behind ticket 9, but not behind both 9 and its last notice.
+        let addressed = room == 4
+        try delivered.post(.take(amount: 1), ticket: addressed ? 7 : nil)
+        try delivered.post(.take(amount: 2), ticket: nil)
+        _ = try delivered.drain()
+        let before = delivered.structuralIdentity
+        do {
+            try delivered._swiftTLAStep_deliver()
+            Issue.record("One missing slot must block the whole batch")
+        } catch {
+            #expect(error.rejectedDemand == 2)
+        }
+        #expect(delivered.structuralIdentity == before)
+        _ = try delivered.drain()
+        try delivered._swiftTLAStep_deliver()
+        #expect(delivered.receiver.stock == 2)
+        try #require(delivered.inbox.pending.count == 1)
+        guard case .take(2) = delivered.inbox.pending[0].input,
+              case .reply(ticket: 9, value: .take(3)) = try delivered.drain(),
+              case .event(.notice(1)) = try delivered.drain(),
+              case .event(.notice(2)) = try delivered.drain() else {
+            Issue.record("The existing reply must precede both notices while the follower waits")
+            return
+        }
+        if addressed {
+            guard case .reply(ticket: 7, value: .take(2)) = try delivered.drain() else {
+                Issue.record("The new reply must follow both notices")
+                return
+            }
+        }
+        #expect(delivered.outbox.pending.isEmpty)
     }
 
     @Test func drainThenRetryKeepsDuplicateEventsAndFIFOTickets() throws {

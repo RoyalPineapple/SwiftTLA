@@ -346,6 +346,16 @@ struct LocalLifetimeTests {
         #expect(endpoint.replies.ready.map(\.value) == [23])
         let live = try endpoint.consume(current)
         #expect(live.disposition == .resume && live.value == 23)
+
+        // Recycle the exact address. Only the caller lifetime distinguishes the old reply.
+        let reused = try endpoint.reserve(1, for: next, route: 31)
+        #expect(reused.address == original.address && reused.caller != original.caller)
+        #expect(throws: Refusal(reason: "not an outstanding call")) { try endpoint.complete(original, value: 17) }
+        #expect(endpoint.requests == [1: 31] && endpoint.replies.ready.isEmpty)
+        try endpoint.complete(reused, value: 31)
+        #expect(throws: Refusal(reason: "no completed call")) { try endpoint.consume(original) }
+        let answer = try endpoint.consume(reused)
+        #expect(answer.disposition == .resume && answer.value == 31)
         #expect(endpoint.calls.pending.isEmpty && endpoint.replies.ready.isEmpty)
     }
 

@@ -349,6 +349,15 @@ struct OwnedReadinessReuseTests {
         let owner = SystemMachine<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
                                                  owner: NetworkOwner(model))
         let source = PendingSource(owner)
+        func render(_ from: SystemSnapshot, _ to: SystemSnapshot, receipt: TurnReceipt?, choice: RecordedChoice) throws {
+            let turn = try #require(try owner._recordedTurn(1, from: from, to: to, receipt: receipt))
+            #expect(turn.choice == choice)
+            let handlers = turn.events.moves.filter { $0.kind == .handler }
+            #expect(handlers.map(\.action) == ["receive"])
+            #expect(turn.events.delivered.map(\.effect) == ["rang"])
+            #expect(turn.events.delivered.first?.sender == "bell")
+            #expect(handlers.first?.output == turn.events.delivered.first)
+        }
         try TurnReceipt.recording {
             for _ in 0..<2 {
                 let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
@@ -356,12 +365,14 @@ struct OwnedReadinessReuseTests {
                 #expect(calls.withLock { $0 } == (mode == .refused ? [0, 1, 2] : [0, 1]))
             }
             var receipts: [RecordedChoice] = []
+            var steps: [MachineStep<SystemMachine<QueuedPolling>>] = []
             do {
                 try source.visit { event in
                     guard case .step(let step) = event else { return true }
                     #expect(step.action == 1 && step.inside == 1)
                     #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
                     #expect(step.receipt?.taken.map(\.method) == ["receive"])
+                    steps.append(step)
                     receipts.append(try #require(recordedChoice(inside: step.inside)))
                     return mode != .stopped
                 }
@@ -373,12 +384,47 @@ struct OwnedReadinessReuseTests {
             #expect(receipts == accepted.map { RecordedChoice(taken: [$0], sizes: [3], values: [.int($0)], inside: 1) })
             #expect(calls.withLock { $0 } == (mode == .stopped ? [0, 1] : [0, 1, 2]))
             if mode == .both {
+                try #require(steps.count == 2)
+                #expect(steps[0].successor.snapshot == steps[1].successor.snapshot)
+                for index in [1, 0, 1] {
+                    let step = steps[index]
+                    try render(owner.snapshot, step.successor.snapshot, receipt: step.receipt, choice: receipts[index])
+                }
+                #expect(calls.withLock { $0 } == [0, 1, 2])
                 for receipt in receipts.reversed() {
                     try withRecordedChoice(receipt) {
                         try owner.visitOutcomes(for: 1) { _ in true }
                     }
                 }
                 #expect(calls.withLock { $0 } == [0, 1, 2, 2, 1])
+            }
+        }
+
+        guard mode == .both else { return }
+        func check() throws -> CheckReport<SystemMachine<QueuedPolling>> {
+            try owner.checkReport(properties: [.observed], checkDeadlock: false, maximumStates: 2)
+        }
+        for record in [false, true] {
+            calls.withLock { $0.removeAll() }
+            let report = try record ? TurnReceipt.recording(check) : check()
+            guard case .counterexample(let witness) = report.outcome else {
+                Issue.record("The excluded handler must still refute the queued-message invariant")
+                return
+            }
+            #expect(witness.violations == [.invariant(.observed)])
+            #expect(witness.admission == .excludedByActionConstraint)
+            try #require(witness.trace.count == 2)
+            #expect(witness.trace[0].state == owner.snapshot)
+            #expect(witness.trace[1].action == 1)
+            #expect(witness.trace[1].state.physicalQueues.map(\.count) == [0])
+            #expect(calls.withLock { $0 } == [0, 1])
+            if record {
+                let receipt = try #require(witness.turnReceipts[1])
+                let choice = RecordedChoice(taken: [1], sizes: [3], values: [.int(1)], inside: 1)
+                try render(witness.trace[0].state, witness.trace[1].state, receipt: receipt, choice: choice)
+                #expect(calls.withLock { $0 } == [0, 1])
+            } else {
+                #expect(witness.turnReceipts.isEmpty)
             }
         }
     }
@@ -1024,6 +1070,14 @@ extension PollingNetwork {
 
 /// The counted handler is the actual front of an authored driver's outbox.
 private enum QueuedPolling: PollingNetwork {
+    static var _actionConstraints: [SystemActionConstraint<SerialSites>] {
+        [("excludeReceipt", .fields, { _, _ in false })]
+    }
+    static var claims: [SystemClaim<Self>] {
+        [.invariant(.observed, name: "stillQueued", observesSystem: .pending) {
+            $0.members[0].driver(for: nil)?.queues.outbox?.count == 1
+        }]
+    }
     static var unacceptedMessage: Property? { .field }
     private static func lift<T>(_: T) -> Property { .field }
     static var members: [SystemMember<Self>] {
