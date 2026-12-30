@@ -137,6 +137,21 @@ struct PublicDispatchAgreementTests {
         }
     }
 
+    @Test("A freeze selection must contain distinct declared fields")
+    func invalidFreezeSelection() {
+        typealias Model = DispatchWithFrozenSearch
+        let empty: [KeyPath<Model, [String: Int]>] = []
+        #expect(throws: ExplorationError.emptyFreezeSelection) {
+            _ = try FreezeOnFirstHit<Model>(empty, whenContaining: 1)
+        }
+        #expect(throws: ExplorationError.duplicateFreezeField("bins")) {
+            _ = try FreezeOnFirstHit<Model>([\.bins, \.bins], whenContaining: 1)
+        }
+        #expect(throws: ExplorationError.undeclaredFreezeField(index: 1)) {
+            _ = try FreezeOnFirstHit<Model>([\.bins, \.snapshot.bins], whenContaining: 1)
+        }
+    }
+
     @Test("A global-freeze exclusion leaves the same action available to live send")
     func globalFreezeDoesNotAuthorizeOrDisablePublicDispatch() throws {
         typealias Model = DispatchWithFrozenSearch

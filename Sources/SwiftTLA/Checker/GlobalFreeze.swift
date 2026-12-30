@@ -15,13 +15,13 @@ public struct FreezeOnFirstHit<State>: Sendable {
     }
 
     private init(selecting fields: [PartialKeyPath<State>], whenContaining goal: Int) throws where State: GeneratedModelFields {
+        guard !fields.isEmpty else { throw ExplorationError.emptyFreezeSelection }
         let identities = State.fieldIdentities
-        let selected = try fields.map { field in
-            guard let identity = identities[field] else { throw ExplorationError.configurationMismatch }
+        var seen = Set<GeneratedModelFieldIdentity>()
+        let selected = try fields.enumerated().map { index, field in
+            guard let identity = identities[field] else { throw ExplorationError.undeclaredFreezeField(index: index) }
+            guard seen.insert(identity).inserted else { throw ExplorationError.duplicateFreezeField(identity.sourceName) }
             return identity
-        }
-        guard !selected.isEmpty, Set(selected).count == selected.count else {
-            throw ExplorationError.configurationMismatch
         }
         policy = GlobalFreeze(fields: selected, goal: goal)
     }

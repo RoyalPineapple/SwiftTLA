@@ -4,8 +4,49 @@ import ModelRunSupport
 import Testing
 @_spi(Checking) @testable import SwiftTLA
 
+private struct MissingConstraint: StateMachine {
+    enum Action: Hashable, Sendable { case stay }
+    enum Property: Hashable, CaseIterable, Sendable {}
+    let snapshot = 0
+
+    static var hasActionConstraint: Bool { true }
+    static var actionConstraintNames: [String] { ["Bound"] }
+    static var formalPropertyNames: [Property: String] { [:] }
+    static var propertyDisplayNames: [Property: String] { [:] }
+    static var checksDeadlock: Bool { false }
+    static var invariantProperties: [Property] { [] }
+    static var reachabilityProperties: [Property] { [] }
+    static var refinementProperties: [Property] { [] }
+
+    func hasSameConfiguration(as other: Self) -> Bool { true }
+    func assumptionsHold() throws -> Bool { true }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { true }
+    func fairnessConditions() throws -> [MachineFairnessCondition<Int, Action>] { [] }
+    func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func actionCandidates() throws -> [Action] { [.stay] }
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        if try visit(.attempt(.stay)) { _ = try visit(.step(.init(action: .stay, successor: self))) }
+    }
+    func formalProjection(of snapshot: Int) throws -> TLAStateProjection { try .init(validating: []) }
+    func formalCall(for action: Action) throws -> FormalActionCall { .init(name: "Stay") }
+}
+
 @Suite("Action-constrained checking")
 struct ActionConstraintCheckingTests {
+    @Test("An unimplemented constraint fails admission with the model and declared constraint names")
+    func missingActionConstraint() throws {
+        let start = MissingConstraint()
+        #expect(try start.successors(for: .stay).count == 1)
+        #expect(throws: ExplorationError.missingActionConstraintImplementation(model: "MissingConstraint", names: ["Bound"])) {
+            _ = try ReachabilityGraph(initialMachines: [start], maximumStates: 2,
+                checking: .init(properties: [], checkDeadlock: false))
+        }
+    }
+
     @Test("The generated machine keeps executable successors while both native checkers exclude transitions")
     func filtersExplorationWithoutChangingExecution() throws {
         var application = try ActionConstrainedCounter(configuredWith: .init())

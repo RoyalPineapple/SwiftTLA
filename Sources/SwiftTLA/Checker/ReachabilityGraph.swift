@@ -434,7 +434,10 @@ extension StateMachine {
     }
 
     public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
-        guard !Self.hasActionConstraint, Self.actionConstraintNames.isEmpty else { throw ExplorationError.configurationMismatch }
+        let names = Self.actionConstraintNames
+        guard !Self.hasActionConstraint, names.isEmpty else {
+            throw ExplorationError.missingActionConstraintImplementation(model: Self._modelDeclarationName, names: names)
+        }
         return true
     }
 
@@ -459,6 +462,12 @@ public enum ExplorationError: Error, Equatable, Sendable {
     case levelOverflow
     case noInitialStates
     case assumptionViolated
+    case emptyFreezeSelection
+    /// The key path at this zero-based position does not identify a declared model field.
+    case undeclaredFreezeField(index: Int)
+    case duplicateFreezeField(String)
+    /// A handwritten machine declared an action constraint without implementing its predicate.
+    case missingActionConstraintImplementation(model: String, names: [String])
     case configurationMismatch
     case traceTargetNotReachable
     /// Zero identifies the starting snapshot. Subsequent indices identify action destinations.
