@@ -9,10 +9,10 @@ struct BusyDomainTests {
         let root = try ShrinkingDomain.Interleaving.makeMachine()
         var machine = try root._systemStored(pending)
         let input = ShrinkingDomain.Interleaving.Action.choose(item: item)
-        var committed = 0
+        var schedule = _TurnOrder()
         var seen: [Int] = []
         func send() throws {
-            try MachineRun.run(&machine, input: input, committed: &committed, admitted: true, everyStep: true) { _, step in
+            try MachineRun.run(&machine, input: input, schedule: &schedule, admitted: true, everyStep: true) { _, step in
                 let model = try step._systemModelForStep()
                 #expect(model.available == [1])
                 seen.append(model.selected)
@@ -28,7 +28,7 @@ struct BusyDomainTests {
         #expect(final.available == [1])
         #expect(final.selected == (item == 2 ? 0 : 1))
         #expect(seen == (item == 2 ? [0] : [0, 1]))
-        #expect(committed == seen.count)
+        #expect(schedule.execution.committed + (schedule.execution.inputCommitted ? 1 : 0) == seen.count)
     }
 
     @Test func actorDrainsPendingTurnBeforeLabellingTheNextInput() async throws {

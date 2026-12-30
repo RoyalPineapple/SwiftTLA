@@ -35,9 +35,8 @@ struct ChildOnlyTurnTests {
         var schedule = _TurnOrder()
         schedule.execution = LiveExecution(stepLimit: 1)
         var settled = machine
-        var committed = 0
-        try MachineRun.run(&settled, input: nil, committed: &committed, schedule: &schedule) { _, _ in }
-        #expect(committed == 1)
+        try MachineRun.run(&settled, input: nil, schedule: &schedule) { _, _ in }
+        #expect(!schedule.execution.inputCommitted && schedule.execution.committed == 1)
         #expect(!start.worker.lamp.on)
         #expect(try machine.isEnabled(.accept))
 
@@ -61,13 +60,13 @@ struct ChildOnlyTurnTests {
 
     @Test func childWriteGetsItsOwnCommitAfterTheInput() throws {
         var machine = try ChildOnlyRoom.Interleaving.makeMachine()
-        var committed = 0
+        var schedule = _TurnOrder()
         var trace: [[Bool]] = []
-        try MachineRun.run(&machine, input: .accept, committed: &committed, everyStep: true) { _, step in
+        try MachineRun.run(&machine, input: .accept, schedule: &schedule, everyStep: true) { _, step in
             let model = try step._liveState
             trace.append([model.worker.lamp.on, model.accepted])
         }
-        #expect(committed == 2)
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 1)
         #expect(trace == [[false, true], [true, true]])
     }
 

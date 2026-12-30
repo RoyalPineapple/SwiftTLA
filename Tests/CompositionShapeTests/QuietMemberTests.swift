@@ -71,16 +71,15 @@ struct QuietMemberTests {
     @Test func theShelfSettlesWithoutStoringIntermediateMachines() throws {
         let start = try StartupStore.Interleaving.makeMachine()
         var machine = start
-        var committed = 0
         var stores = 0
         var schedule = _TurnOrder()
         try _runOnModel(
-            &machine, input: .unlock, committed: &committed, schedule: &schedule, services: nil, loaded: StartupStore(),
+            &machine, input: .unlock, schedule: &schedule, services: nil, loaded: StartupStore(),
             store: { model in
                 stores += 1
                 return try start._systemStored(model)
             }, deliver: { _, _ in })
-        #expect(committed == 3)
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 2)
         #expect(stores == 1)
         let settled = try machine._systemModelForStep()
         #expect(settled.open && settled.shelf.stock == 1)

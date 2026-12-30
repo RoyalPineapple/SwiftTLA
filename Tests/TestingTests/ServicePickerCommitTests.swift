@@ -41,17 +41,18 @@ struct ServicePickerCommitTests {
         let initial = machine.snapshot
         var seed = Seed()
         let picker = ChoicePicker(using: &seed)
-        var committed = 0
         var published = 0
         func settle() throws {
-            try MachineRun.run(&machine, input: nil, committed: &committed, services: calls,
+            var schedule = _TurnOrder()
+            try MachineRun.run(&machine, input: nil, schedule: &schedule, services: calls,
                                picking: picker, everyStep: true) { _, value in
                 #expect(value.snapshot == initial)
                 published += 1
             }
+            #expect(schedule.execution.committed == (published == 0 ? 0 : 1))
         }
         try settle()
-        #expect(committed == 0 && published == 0)
+        #expect(published == 0)
         var questions = calls.takeQuestions()
         for count in 1...2 {
             try #require(questions.count == 1)
@@ -60,7 +61,7 @@ struct ServicePickerCommitTests {
             #expect(gateway.visits.withLock { $0 } == count)
             try #require(calls.give(reply, for: question))
             try settle()
-            #expect(committed == count && published == count)
+            #expect(published == count)
             #expect(machine.snapshot == initial)
             questions = calls.takeQuestions()
             try #require(questions.count == 1)
@@ -108,10 +109,9 @@ struct ServicePickerCommitTests {
         let question = try #require(calls.takeQuestions().first)
         try #require(calls.give(7, for: question))
         var run = _ModelRun(model: ReplyTurn())
-        var committed = 0
         var publications = 0
         do {
-            _ = try run.drive(committed: &committed, services: calls,
+            _ = try run.drive(services: calls,
                               take: { _, _ in
                                   let answer = try calls.answer(site: "first") { _ in 7 }
                                   #expect(answer == 7)
@@ -119,13 +119,14 @@ struct ServicePickerCommitTests {
                               }, publish: { _ in publications += 1 }, settle: { _, _ in })
             Issue.record("The failed turn returned")
         } catch Failure.afterRead {}
-        #expect(committed == 0 && publications == 0)
+        #expect(run.schedule.execution.committed == 0 && publications == 0)
+        #expect(run.schedule.execution.phase == .idle && run.schedule.execution.failure == .actor)
 
         // The next binding uses the same position, without reading the first reply.
-        let accepted = try run.drive(committed: &committed, services: calls,
+        let accepted = try run.drive(services: calls,
                                      take: { _, _ in publications == 0 },
                                      publish: { _ in publications += 1 }, settle: { _, _ in })
-        #expect(accepted && committed == 1 && publications == 1)
+        #expect(accepted && run.schedule.execution.committed == 1 && publications == 1)
         let retained = try calls.answer(site: "first") { _ in 7 }
         #expect(retained == 7)
         #expect(calls.takeQuestions().isEmpty)
@@ -144,14 +145,14 @@ struct ServicePickerCommitTests {
         let reference = ChoicePicker(using: &seed)
         if answered { _ = reference.index(below: 2) }
         var run = _ModelRun(model: ReplyTurn())
-        var committed = 0
         var publications = 0
         let accepted = try _picking(with: live) {
-            try run.drive(committed: &committed, services: calls,
+            try run.drive(services: calls,
                           take: { $0._take($1, includeStutters: false, services: calls) },
                           publish: { _ in publications += 1 }, settle: { _, _ in })
         }
         #expect(accepted)
+        let committed = run.schedule.execution.committed
         #expect(committed == (answered ? 1 : 0))
         #expect(publications == committed)
         #expect(run.model.reads.withLock { $0 } == committed)

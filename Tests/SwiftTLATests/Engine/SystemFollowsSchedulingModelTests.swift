@@ -178,11 +178,14 @@ struct SystemFollowsSchedulingModelTests {
         var model = try Model.makeMachine(configuration: Self.configuration(Spec.self))
         // One run across the script, so that the scheduler's order carries from input to input as the model's does.
         // An application's `send` starts each run from the first order.
-        var run = MachineRun<SystemMachine<Spec>>()
+        var order = _TurnOrder()
+        let run = MachineRun<SystemMachine<Spec>>()
         var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
         for input in script {
             let before = system.snapshot.queues.map(\.pending.count)
+            try order.execution.begin(inDomain: true)
             let taken = try run.input(input, to: system)
+            try order.execution.commitInput()
             system = taken.machine
             var made = taken.requests
             let sentOn = before.indices.flatMap { wire in
@@ -193,7 +196,7 @@ struct SystemFollowsSchedulingModelTests {
             var picked: [Int] = []
             while true {
                 try Self.tell(&model, about: system)
-                guard let next = try run.take(system) else {
+                guard let next = try run.take(system, schedule: &order) else {
                     #expect(try !model.isEnabled(.pick))
                     break
                 }
@@ -201,11 +204,12 @@ struct SystemFollowsSchedulingModelTests {
                 made += next.taken.requests
                 try model.step(.pick)
                 #expect(model.ran == next.number)
-                #expect(model.order == run.order)
+                #expect(model.order == order.execution.scheduler.order)
                 #expect(model.length == system.snapshot.queues.map(\.pending.count))
                 picked.append(next.number)
                 try #require(picked.count < 100, "the system does not become quiet")
             }
+            try order.execution.finish()
             outputs.append(made)
             picks.append(picked)
         }

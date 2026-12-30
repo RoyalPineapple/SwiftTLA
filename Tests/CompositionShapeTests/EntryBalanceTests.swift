@@ -15,20 +15,20 @@ struct EntryBalanceTests {
     func quietInputFinishesInOneRun(_ amount: Int) throws {
         var machine = try EntryBalance.makeMachine()
         let input = EntryBalance.Action.debit(amount: amount)
-        var committed = 0
+        var schedule = _TurnOrder()
         var balances: [Int] = []
         func run() throws {
-            try MachineRun.run(&machine, input: input, committed: &committed, everyStep: true) { _, after in
+            try MachineRun.run(&machine, input: input, schedule: &schedule, everyStep: true) { _, after in
                 balances.append(after.balance)
             }
         }
         if external[amount] == 5 {
             #expect(throws: refusal(amount)) { try run() }
-            #expect(committed == 0)
+            #expect(!schedule.execution.hasCommitted)
             #expect(balances.isEmpty)
         } else {
             try run()
-            #expect(committed == 1)
+            #expect(schedule.execution.inputCommitted && schedule.execution.committed == 0)
             #expect(balances == [external[amount]])
         }
         #expect(machine.balance == external[amount])

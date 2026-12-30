@@ -18,17 +18,17 @@ struct ImplicitTurnTests {
             #expect((edge.target == source) == source.answered)
         }
         var live = start
-        var committed = 0
-        try MachineRun.run(&live, input: nil, committed: &committed, everyStep: true) { _, step in
+        var schedule = _TurnOrder()
+        try MachineRun.run(&live, input: nil, schedule: &schedule, everyStep: true) { _, step in
             #expect(step.reserved && step.answered)
         }
-        #expect(committed == 1)
+        #expect(schedule.execution.committed == 1)
         #expect(live.reserved && live.answered)
-        var resumed = 0
-        try MachineRun.run(&live, input: nil, committed: &resumed, everyStep: true) { _, _ in
+        var resumed = _TurnOrder()
+        try MachineRun.run(&live, input: nil, schedule: &resumed, everyStep: true) { _, _ in
             Issue.record("Resuming a completed reservation committed another step")
         }
-        #expect(resumed == 0)
+        #expect(resumed.execution.committed == 0)
     }
 
     @Test func aNamedStepKeepsBothBoundariesAndTheExactSavedValue() throws {
@@ -111,16 +111,16 @@ extension ImplicitTurnTests {
         }
         var implicitLive = inferred
         var namedLive = named
-        var implicitCount = 0
-        var namedCount = 0
+        var implicitOrder = _TurnOrder()
+        var namedOrder = _TurnOrder()
         var published: [[Int]] = []
-        try MachineRun.run(&implicitLive, input: nil, committed: &implicitCount, everyStep: true) { _, step in
+        try MachineRun.run(&implicitLive, input: nil, schedule: &implicitOrder, everyStep: true) { _, step in
             published.append([step.count, step.observed])
         }
-        try MachineRun.run(&namedLive, input: nil, committed: &namedCount, everyStep: true) { _, step in
+        try MachineRun.run(&namedLive, input: nil, schedule: &namedOrder, everyStep: true) { _, step in
             published.append([step.count, step.observed])
         }
-        #expect(implicitCount == 1 && namedCount == 1)
+        #expect(implicitOrder.execution.committed == 1 && namedOrder.execution.committed == 1)
         #expect(published == [[8, 4], [8, 4]])
         #expect(implicitLive.count == 8 && implicitLive.observed == 4)
         #expect(namedLive.count == 8 && namedLive.observed == 4)

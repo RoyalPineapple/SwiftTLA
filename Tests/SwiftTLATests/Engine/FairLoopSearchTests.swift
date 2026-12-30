@@ -205,10 +205,10 @@ struct FairLoopSearchTests {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 7)
             var authored = try Machine.makeMachine(configuration: problem.configuration)
             var checked = authored
-            var committed = 0
+            var schedule = _TurnOrder()
             var matched = 0
             // Check each live commit against an actual physical successor of the preceding checked value.
-            try MachineRun.run(&authored, input: .begin, committed: &committed, everyStep: true) { outputs, after in
+            try MachineRun.run(&authored, input: .begin, schedule: &schedule, everyStep: true) { outputs, after in
                 var next: Machine?
                 _ = try checked.visitVisible(for: matched == 0 ? .begin : nil) { step in
                     guard (matched == 0 ? step.action == .begin : !Machine._isInput(step.action)),
@@ -220,7 +220,7 @@ struct FairLoopSearchTests {
                 checked = try #require(next, "commit \(matched + 1) of \(problem)")
                 matched += 1
             }
-            #expect(committed > 1 && matched == committed, "\(problem)")
+            #expect(schedule.execution.inputCommitted && schedule.execution.committed > 0 && matched == schedule.execution.committed + 1, "\(problem)")
             #expect(authored.snapshot == checked.snapshot, "\(problem)")
             #expect(try authored._liveState.answered)
             let more = try checked.visitVisible(for: nil) { _ in false }

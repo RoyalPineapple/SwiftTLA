@@ -69,13 +69,13 @@ struct MixedOwnedChoiceTests {
     func aStrictDeliveryRejectsTheChoiceBeforeSelectingAMove(_ moving: Bool) throws {
         var machine = try QueuedOffer.Interleaving.makeMachine()
         let inbox = try #require(machine.wires.first { $0.carried != nil })
-        var committed = 0
+        var schedule = _TurnOrder()
         #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try MachineRun.run(&machine, input: .begin(moving: moving), committed: &committed) { _, _ in }
+            try MachineRun.run(&machine, input: .begin(moving: moving), schedule: &schedule) { _, _ in }
         }
         let child: MixedOffer = try machine.snapshot.models.model(inbox.linkedMember, as: MixedOffer.self)
         #expect(child.phase == 1 && child.mayFinish == moving)
-        #expect(committed == 2)
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 1)
     }
 
     @Test(arguments: [false, true])
@@ -88,11 +88,11 @@ struct MixedOwnedChoiceTests {
             let live = ChoicePicker(using: &random)
             let reference = ChoicePicker(using: &random)
             var machine = start
-            var committed = 0
-            try MachineRun.run(&machine, input: .begin(moving: moving), committed: &committed, picking: live) { _, _ in }
+            var schedule = _TurnOrder()
+            try MachineRun.run(&machine, input: .begin(moving: moving), schedule: &schedule, picking: live) { _, _ in }
             let child: MixedOffer = try machine.snapshot.models.model(inbox.linkedMember, as: MixedOffer.self)
             #expect(child.phase == (moving ? 2 : 1))
-            #expect(committed == (moving ? 3 : 2))
+            #expect(schedule.execution.inputCommitted && schedule.execution.committed == (moving ? 2 : 1))
             if moving { _ = reference.shuffled(2) }
             #expect(live.index(below: 1_000_000) == reference.index(below: 1_000_000))
         }

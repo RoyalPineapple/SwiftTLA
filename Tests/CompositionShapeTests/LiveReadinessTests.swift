@@ -139,16 +139,16 @@ struct LiveReadinessTests {
         #expect(!after.isIdle && !after.left.isIdle && after.right.isIdle)
 
         var machine = try ReadinessTree.Interleaving.makeMachine()
-        var committed = 0
+        var schedule = _TurnOrder()
         var rows: [[Bool]] = []
         try _pickingChoices {
-            try MachineRun.run(&machine, input: .arm(failAt: 2), committed: &committed,
+            try MachineRun.run(&machine, input: .arm(failAt: 2), schedule: &schedule,
                                picking: ChoicePicker.current, everyStep: true) { _, step in
                 let model = try step._liveState
                 rows.append([model.isIdle, model.left.isIdle, model.right.isIdle])
             }
         }
-        #expect(committed == 1)
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 0)
         #expect(rows == [[false, false, true]])
     }
 

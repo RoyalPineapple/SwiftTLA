@@ -131,12 +131,12 @@ extension FairCycleSearchSelfCheck.Configuration {
 @discardableResult
 func askForCycle(_ configuration: FairCycleSearchSelfCheck.Configuration,
                  on machine: inout FairCycleSearch) throws -> FairCycleSearch.Output {
-    var committed = 0
+    var schedule = _TurnOrder(guarded: false)
     var replies: [FairCycleSearch.Output] = []
-    try MachineRun.run(&machine, input: configuration.question, committed: &committed, guarded: false) { outputs, _ in
+    try MachineRun.run(&machine, input: configuration.question, schedule: &schedule) { outputs, _ in
         replies.append(contentsOf: outputs)
     }
-    try #require(committed <= configuration.stepBound)
+    try #require(schedule.execution.inputCommitted && schedule.execution.committed + 1 <= configuration.stepBound)
     try #require(!machine.searching)
     try #require(replies.count == 1)
     return replies[0]

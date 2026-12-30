@@ -114,12 +114,12 @@ struct LiveMachineTests {
         #expect(machine.snapshot == start)
 
         let bound = SystemScheduling.maximumInsideSteps()
-        var committed = 0
+        var schedule = _TurnOrder()
         // The same run used by a live machine, with no external input at startup.
         #expect(throws: MachineRunError.stillRunning(steps: bound)) {
-            try MachineRun<Spinner>.run(&machine, input: nil, committed: &committed) { _, _ in }
+            try MachineRun<Spinner>.run(&machine, input: nil, schedule: &schedule) { _, _ in }
         }
-        #expect(committed == bound)
+        #expect(schedule.execution.committed == bound)
         #expect(machine.turn == bound % 3)
     }
 }

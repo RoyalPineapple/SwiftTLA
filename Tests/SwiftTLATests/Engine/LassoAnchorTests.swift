@@ -13,10 +13,9 @@ struct LassoAnchorTests {
                                   actionRanks: [7, 1, 2, 2, 3, 4, 5])
         let region = LassoRegion(first: enabled, via: via, second: enabled, visit: [], allowed: allMoves, stutter: enabled)
         var machine = try LassoSearch.Interleaving.makeMachine()
-        var steps = 0
         var replies: [LassoSearch.Output] = []
         let question = LassoSearch.Interleaving.Action.find(input: input, groups: [[3], [1, 2]], region: region)
-        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         let state = try machine._systemModelForStep()

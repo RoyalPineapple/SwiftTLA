@@ -7,7 +7,7 @@ struct LiveExecutionModelTests {
         func check(input: Bool = true, _ replies: [Bool],
                    _ expected: [LiveExecution.Demand], accepted: Bool) throws {
             var requests: [LiveExecution.Demand] = []
-            var committed = 0
+            var order = _TurnOrder()
             var publications: [Int] = []
             func answer(_ demand: LiveExecution.Demand) throws -> Bool {
                 let index = requests.count
@@ -15,12 +15,18 @@ struct LiveExecutionModelTests {
                 try #require(index < replies.count)
                 return replies[index]
             }
-            let result = try LiveExecution.drive(input: input, committed: &committed, offer: { try answer(.offer) }, turn: { try answer(.settle) }) {
+            let result = try order.drive(input: input, oldestFirst: false, offer: { try answer(.offer) }) { active in
+                try active.execution.next(count: 1) { _, _ -> Int? in
+                    try answer(.settle) ? 1 : nil
+                } != nil
+            } publish: {
                 publications.append(requests.count - 1)
             }
             let moved = replies.indices.filter { replies[$0] }
             #expect(publications == moved)
-            #expect(committed == moved.count)
+            #expect(order.execution.phase == .idle && order.execution.failure == .none)
+            #expect(order.execution.inputCommitted == (input && accepted))
+            #expect(order.execution.committed == moved.count - (input && accepted ? 1 : 0))
             #expect(requests == expected)
             #expect(result == accepted)
         }
@@ -30,21 +36,44 @@ struct LiveExecutionModelTests {
         try check([true, true, true, false], [.offer, .settle, .settle, .settle], accepted: true)
     }
 
-    @Test func failedPublicationKeepsTheCommitAndStopsBeforeAnotherTurn() {
+    @Test(arguments: [false, true])
+    func failedPublicationKeepsTheCommitAndStopsBeforeAnotherTurn(_ input: Bool) {
         enum Fault: Error { case delivery }
-        var committed = 0
+        var order = _TurnOrder()
         var attempted = 0
         #expect(throws: Fault.delivery) {
-            try LiveExecution.drive(input: false, committed: &committed, offer: {
-                Issue.record("Startup cannot offer an input")
-                return false
-            }, turn: {
+            try order.drive(input: input, oldestFirst: false, offer: { true }, turn: { active in
                 attempted += 1
-                return true
+                return try active.execution.next(count: 1) { _, _ in 1 } != nil
             }, publish: { throw Fault.delivery })
         }
-        #expect(attempted == 1)
-        #expect(committed == 1)
+        #expect(attempted == (input ? 0 : 1))
+        #expect(order.execution.inputCommitted == input)
+        #expect(order.execution.committed == (input ? 0 : 1))
+        #expect(order.execution.phase == .stopped && order.execution.failure == .actor)
+        #expect(throws: Refusal.self) { try order.execution.begin(inDomain: true) }
+    }
+
+    @Test func interruptedSessionRetainsSchedulerAge() throws {
+        enum Fault: Error { case delivery }
+        var order = _TurnOrder(session: true)
+        #expect(throws: Fault.delivery) {
+            try order.drive(input: false, oldestFirst: true, offer: { false }, turn: { active in
+                try active.execution.next(count: 2, oldestFirst: true) { _, _ in 1 } != nil
+            }, publish: { throw Fault.delivery })
+        }
+        #expect(order.execution.phase == .idle && order.execution.failure == .session)
+        #expect(order.execution.scheduler.order == [2, 1])
+        var tried: [Int] = []
+        let accepted = try order.drive(input: true, oldestFirst: true, offer: { true }, turn: { active in
+            try active.execution.next(count: 2, oldestFirst: true) { position, _ -> Int? in
+                tried.append(position)
+                return nil
+            } != nil
+        }, publish: {})
+        #expect(accepted && tried == [2, 1])
+        #expect(order.execution.inputCommitted && order.execution.committed == 0)
+        #expect(order.execution.phase == .idle && order.execution.failure == .none)
     }
 
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
@@ -60,16 +89,18 @@ struct LiveExecutionModelTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
         let states = try graph.states.map { try $0._model(as: LiveExecution.self) }
-        #expect(states.contains { $0.failed && $0.committed == 0 && $0.phase == .idle })
-        #expect(states.contains { $0.failed && $0.committed == 1 && $0.phase == .stopped })
-        #expect(states.contains { $0.committed == 3 && $0.phase == .idle })
+        #expect(states.contains { $0.failure == .actor && !$0.inputCommitted && $0.committed == 0 && $0.phase == .idle })
+        #expect(states.contains { $0.failure == .actor && $0.inputCommitted && $0.committed == 0 && $0.phase == .stopped })
+        #expect(states.contains { $0.failure == .session && $0.inputCommitted && $0.committed == 0 && $0.phase == .idle })
+        #expect(states.contains { $0.failure == .actor && !$0.inputCommitted && $0.committed == 1 && $0.phase == .stopped })
+        #expect(states.contains { $0.inputCommitted && $0.committed == 3 && $0.phase == .idle })
         let running = states.filter { $0.phase == .running && $0.committed == 1 }
         #expect(Set(running.map { $0.scheduler.order }) == [[1, 2], [2, 1]])
 
         let index = try #require(states.firstIndex { $0.phase == .stopped })
         let stopped = states[index]
         let forged = LiveExecution(stepLimit: stopped.stepLimit, scheduler: stopped.scheduler,
-                                   phase: .idle, committed: 0, failed: false, everStopped: stopped.everStopped)
+                                   phase: .idle, inputCommitted: false, committed: 0, failure: .none, everStopped: stopped.everStopped)
         let corrupted = try Machine(snapshot: graph.states[index])._systemStored(forged)
         #expect(try corrupted.violatedInvariants(checking: [.stoppingIsPermanent], atLevel: 1) == [.stoppingIsPermanent])
     }
@@ -78,6 +109,8 @@ struct LiveExecutionModelTests {
     func commitmentRotatesTheOwnedOrder() throws {
         var run = LiveExecution(stepLimit: 1)
         try run.begin(inDomain: true)
+        try run.commitInput()
+        #expect(throws: Refusal.self) { try run.commitInput() }
         try run.prepare(count: 2, previous: [2, 1])
         #expect(run.scheduler.order == [2, 1])
         #expect(throws: Refusal.self) { try run.commit(position: 3) }
@@ -86,6 +119,12 @@ struct LiveExecutionModelTests {
         #expect(run.committed == 1 && run.scheduler.order == [1, 2])
         #expect(throws: Refusal.self) { try run.commit(position: 1) }
         #expect(run.committed == 1 && run.scheduler.order == [1, 2])
+        try run.finish()
+        try run.begin(inDomain: true)
+        #expect(!run.inputCommitted && run.committed == 0)
+        try run.commit(position: 1)
+        #expect(throws: Refusal.self) { try run.commitInput() }
+        #expect(!run.inputCommitted && run.committed == 1)
     }
 
     @Test("closed and stopped inputs take precedence, cancellation precedes the step limit")

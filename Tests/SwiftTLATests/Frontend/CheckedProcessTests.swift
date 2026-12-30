@@ -26,12 +26,12 @@ import Testing
         #expect(second.action == .second)
         #expect(second.member.value == 2)
         var live = start
-        var committed = 0
+        var schedule = _TurnOrder()
         var steps: [CheckedStepOrder] = []
-        try MachineRun.run(&live, input: nil, committed: &committed, everyStep: true) { _, step in
+        try MachineRun.run(&live, input: nil, schedule: &schedule, everyStep: true) { _, step in
             steps.append(step)
         }
-        #expect(committed == 2)
+        #expect(schedule.execution.committed == 2)
         #expect(steps.map(\.snapshot) == [first.member.snapshot, second.member.snapshot])
         #expect(live.snapshot == second.member.snapshot)
     }
@@ -165,9 +165,9 @@ import Testing
         try machine.step(.record(process: 2))
         #expect(machine.totals == [2: 11])
 
-        var committed = 0
-        try MachineRun.run(&machine, input: nil, committed: &committed, everyStep: true) { _, _ in }
-        #expect(committed == 2)
+        var schedule = _TurnOrder()
+        try MachineRun.run(&machine, input: nil, schedule: &schedule, everyStep: true) { _, _ in }
+        #expect(schedule.execution.committed == 2)
         #expect(machine.totals == [1: 11, 2: 11])
     }
 

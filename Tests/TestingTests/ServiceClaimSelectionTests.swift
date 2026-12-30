@@ -39,6 +39,13 @@ struct ServiceClaimSelectionTests {
     func selectedOnly() throws {
         var execution = LiveExecution(stepLimit: 1)
         var visits: [Int] = []
+        #expect(throws: ExplorationError.configurationMismatch) {
+            _ = try execution.next(count: 3) { _, _ in
+                Issue.record("A turn was requested outside a run")
+                return 0
+            }
+        }
+        try execution.begin(inDomain: true)
         let first = try execution.next(count: 3) { position, allowed -> Int? in
             #expect(allowed)
             visits.append(position)

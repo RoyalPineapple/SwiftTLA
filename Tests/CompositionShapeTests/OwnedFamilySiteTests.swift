@@ -20,9 +20,9 @@ struct OwnedFamilySiteTests {
         let id = MemberID<DynamicFamilyWorker>(number: 1)
         var desk = start
         let childPicker = ChoicePicker(using: &source)
-        var committed = 0
-        try MachineRun.run(&desk, input: .hire(id: id), committed: &committed, picking: childPicker) { _, _ in }
-        #expect(committed == 2)
+        var schedule = _TurnOrder()
+        try MachineRun.run(&desk, input: .hire(id: id), schedule: &schedule, picking: childPicker) { _, _ in }
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 1)
         #expect(try desk._liveState.$workers[id]?.member.order == [first])
         #expect(childPicker.index(below: 1_000_000) == next)
 
@@ -39,9 +39,9 @@ struct OwnedFamilySiteTests {
 
         var owner = try LinkedFamilyOwner.Interleaving.makeMachine()
         let ownerPicker = ChoicePicker(using: &source)
-        committed = 0
-        try MachineRun.run(&owner, input: nil, committed: &committed, picking: ownerPicker) { _, _ in }
-        #expect(committed == 1)
+        schedule = _TurnOrder()
+        try MachineRun.run(&owner, input: nil, schedule: &schedule, picking: ownerPicker) { _, _ in }
+        #expect(!schedule.execution.inputCommitted && schedule.execution.committed == 1)
         #expect(try owner._liveState.order == [first])
         #expect(ownerPicker.index(below: 1_000_000) == next)
     }
@@ -174,11 +174,11 @@ struct OwnedFamilySiteTests {
 
         // A strict run cannot skip the family pick to take its sibling.
         var blocked = start
-        var committed = 0
+        var schedule = _TurnOrder()
         #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try MachineRun.run(&blocked, input: nil, committed: &committed) { _, _ in }
+            try MachineRun.run(&blocked, input: nil, schedule: &schedule) { _, _ in }
         }
-        #expect(committed == 0 && blocked.snapshot == start.snapshot)
+        #expect(!schedule.execution.hasCommitted && blocked.snapshot == start.snapshot)
         // When an input was offered, just that first commit survives the same ambiguity.
         #expect(throws: GeneratedMachineError.ambiguousAction) { try blocked.sendTakingOnlyOutcome(input) }
         let accepted = try #require(row.first)
@@ -207,12 +207,12 @@ struct OwnedFamilySiteTests {
             observed.insert(first)
             var machine = start
             let picker = ChoicePicker(using: &source)
-            var committed = 0
+            var schedule = _TurnOrder()
             var trace: [State] = []
-            try MachineRun.run(&machine, input: input, committed: &committed, picking: picker, everyStep: true) { _, step in
+            try MachineRun.run(&machine, input: input, schedule: &schedule, picking: picker, everyStep: true) { _, step in
                 trace.append(read(try step._liveState))
             }
-            #expect(committed == 4)
+            #expect(schedule.execution.inputCommitted && schedule.execution.committed == 3)
             #expect(trace == [State([], false, true), State([first], false, true),
                               State([first], true, true), State([first, !first], true, true)])
             var app = start
@@ -255,9 +255,9 @@ struct OwnedFamilySiteTests {
             #expect(count == (site == 1 ? 0 : 1))
         }
         var machine = start
-        var committed = 0
-        try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
-        #expect(committed == 1)
+        var schedule = _TurnOrder()
+        try MachineRun.run(&machine, input: nil, schedule: &schedule) { _, _ in }
+        #expect(!schedule.execution.inputCommitted && schedule.execution.committed == 1)
         #expect(try completed(machine._liveState))
         #expect(try machine.successors().isEmpty)
     }

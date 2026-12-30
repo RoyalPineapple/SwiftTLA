@@ -25,9 +25,8 @@ struct LivenessRootSkipTests {
         var offered = 0
         try machine.visitLive(request([1]), inputOnly: true) { _ in offered += 1; return true }
         #expect(offered == 1)
-        var steps = 0
         var replies: [LassoSearch.Output] = []
-        try MachineRun.run(&machine, input: request([1]), committed: &steps, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: request([1]), guarded: false) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         #expect(replies == [.answer(trace: Trace(path: [1], loop: [1], edges: [0]))])
@@ -80,9 +79,8 @@ struct LivenessRootSkipTests {
         let groups: [Set<Int>] = shortLoop ? [[5], [2, 4], [3]] : [[5], [2, 4]]
         let question = LassoSearch.Interleaving.Action.find(input: input, groups: groups, region: region)
         var machine = try LassoSearch.Interleaving.makeMachine()
-        var steps = 0
         var replies: [LassoSearch.Output] = []
-        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         let answer = try machine._systemModelForStep()
@@ -95,10 +93,9 @@ struct LivenessRootSkipTests {
 
     private func search(_ input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) throws -> LassoSearch {
         var machine = try LassoSearch.Interleaving.makeMachine()
-        var steps = 0
         var replies: [LassoSearch.Output] = []
         let question = LassoSearch.Interleaving.Action.find(input: input, groups: groups, region: region)
-        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
         let answer = try machine._systemModelForStep()
@@ -148,24 +145,25 @@ struct LivenessRootSkipTests {
         func judge(_ kind: TemporalKind, _ fairness: Fairness) throws -> TemporalJudge {
             let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: Array(1...count), actionRanks: ranks)
             var machine = try TemporalJudge.Interleaving.makeMachine()
-            var steps = 0
+            var schedule = _TurnOrder(guarded: false)
             let clause = TemporalClause(kind: kind, children: 0)
             let query = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                            safetyPrefixes: true, fairnessAvailable: true)
             var replies: [TemporalJudge.Output] = []
-            try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: query, schedule: &schedule) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
+            let first = schedule.execution.committed + 1
             try #require(replies == [.evaluate(index: 1, on: StateSet(members: Array(repeating: true, count: count)), safety: true)])
             replies.removeAll()
             let node = TemporalNode(kind: kind, children: 0, states: empty, moves: [], trigger: [])
             let reply = TemporalJudge.Interleaving.Action.evaluated(node: node)
-            try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: reply, schedule: &schedule) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let answer = try machine._systemModelForStep()
             #expect(replies == [.answer(result: answer.result)])
-            #expect(steps < 50 * count)
+            #expect(first + schedule.execution.committed + 1 < 50 * count)
             return answer
         }
         let order = try judge(.alwaysEventually, free)
@@ -203,7 +201,8 @@ struct LivenessRootSkipTests {
         var steps = 0
         var rows = 0
         var replies: [LassoSearch.Output] = []
-        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false, everyStep: true) { outputs, after in
+        try MachineRun.run(&machine, input: question, guarded: false, everyStep: true) { outputs, after in
+            steps += 1
             let model = try after._systemModelForStep()
             if model.phase == .row { rows += 1 }
             replies.append(contentsOf: outputs)
@@ -367,11 +366,10 @@ struct LivenessRootSkipTests {
         let original = StateGraph(count: 4, offsets: [0, 3, 4, 5, 5], targets: [2, 2, 3, 4, 4], initial: [1])
         let reordered = StateGraph(count: 4, offsets: original.offsets, targets: [3, 2, 2, 4, 4], initial: [1])
         var machine = try PathSearch.makeMachine()
-        var steps = 0
         let start = StateSet(members: [true, false, false, false])
         let full = PathSearch.Action.reach(graph: original, from: start, within: StateSet(members: all))
         var reached: [PathSearch.Output] = []
-        try MachineRun.run(&machine, input: full, committed: &steps, guarded: false) { outputs, _ in
+        try MachineRun.run(&machine, input: full, guarded: false) { outputs, _ in
             reached.append(contentsOf: outputs)
         }
         #expect(reached == [.reached(states: StateSet(members: all))])
@@ -380,7 +378,7 @@ struct LivenessRootSkipTests {
             let query = PathSearch.Action.find(graph: graph, from: start, to: goal,
                                                        within: StateSet(members: within), keeping: (1...5).map { slots.contains($0) })
             var replies: [PathSearch.Output] = []
-            try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: query, guarded: false) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             return replies
@@ -415,9 +413,8 @@ struct LivenessRootSkipTests {
             let question = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                               safetyPrefixes: true, fairnessAvailable: true)
             var machine = try TemporalJudge.Interleaving.makeMachine()
-            var steps = 0
             var replies: [TemporalJudge.Output] = []
-            try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: question, guarded: false) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let scope = StateSet(members: Array(repeating: true, count: graph.count))
@@ -425,7 +422,7 @@ struct LivenessRootSkipTests {
             replies.removeAll()
             let node = TemporalNode(kind: .always, children: 0, states: states, moves: moves, trigger: [])
             let reply = TemporalJudge.Interleaving.Action.evaluated(node: node)
-            try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: reply, guarded: false) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             let answer = try machine._systemModelForStep()
@@ -480,7 +477,8 @@ struct LivenessRootSkipTests {
         var prior = 0
         func send(_ action: TemporalJudge.Interleaving.Action) throws {
             let before = steps
-            try MachineRun.run(&machine, input: action, committed: &steps, guarded: false, everyStep: true) { outputs, after in
+            try MachineRun.run(&machine, input: action, guarded: false, everyStep: true) { outputs, after in
+                steps += 1
                 let model = try after._systemModelForStep()
                 let head = model.paths.head
                 if head > prior { rows += head - prior }
@@ -512,12 +510,11 @@ struct LivenessRootSkipTests {
                                   stateRanks: [1, 2, 3], actionRanks: [9, 1, 1, 2])
         var machine = try TemporalJudge.Interleaving.makeMachine()
         func judge(_ kind: TemporalKind, available: Bool = true) throws -> TemporalJudge {
-            var steps = 0
             let clause = TemporalClause(kind: kind, children: 0)
             let query = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                            safetyPrefixes: false, fairnessAvailable: available)
             var replies: [TemporalJudge.Output] = []
-            try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
+            try MachineRun.run(&machine, input: query, guarded: false) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
             if available {
@@ -527,7 +524,7 @@ struct LivenessRootSkipTests {
                 #expect(replies == [.evaluate(index: 1, on: StateSet(members: [true, true, true]), safety: false)])
                 replies.removeAll()
                 let reply = TemporalJudge.Interleaving.Action.evaluated(node: node)
-                try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
+                try MachineRun.run(&machine, input: reply, guarded: false) { outputs, _ in
                     replies.append(contentsOf: outputs)
                 }
             }

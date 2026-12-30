@@ -416,10 +416,9 @@ struct FiniteSafetyObservationTests {
         let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
             stateRanks: [1, 2], actionRanks: [3, 1, 1, 2])
         var run = _ModelRun(model: TemporalJudge(), schedule: _TurnOrder(guarded: false))
-        var committed = 0
         var replies: [TemporalJudge.Output] = []
         func settle() throws {
-            let accepted = try run.drive(committed: &committed, take: _checkingMove,
+            let accepted = try run.drive(take: _checkingMove,
                 publish: { model in
                     replies += model._said
                     model._said.removeAll()

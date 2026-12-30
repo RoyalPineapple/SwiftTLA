@@ -73,8 +73,7 @@ struct ServiceCallTests {
         var before = try ServiceLock.makeMachine()
         var waiting = before
         let calls = ServiceCalls()
-        var committed = 0
-        try MachineRun.run(&waiting, input: .unlock, committed: &committed, services: calls) { _, _ in }
+        try MachineRun.run(&waiting, input: .unlock, services: calls) { _, _ in }
         let site = try #require(calls.takeQuestions().first?.site)
         let enabled = try waiting.enabledActions()
         try #require(enabled.count == 1)
@@ -105,13 +104,13 @@ struct ServiceCallTests {
     func awaitingModelRunsOnItsStruct() throws {
         let services = ServiceCalls()
         var machine = try ServiceLock.makeMachine()
-        var committed = 0
+        var schedule = _TurnOrder()
         func run(_ input: ServiceLock.Action?) throws {
-            try MachineRun.run(&machine, input: input, committed: &committed, services: services) { _, _ in }
+            try MachineRun.run(&machine, input: input, schedule: &schedule, services: services) { _, _ in }
         }
         try run(.unlock)
         let questions = services.takeQuestions()
-        #expect(questions.count == 1 && committed == 2, "\(committed)")
+        #expect(questions.count == 1 && schedule.execution.inputCommitted && schedule.execution.committed == 1)
         let site = try #require(questions.first?.site)
         #expect(try !machine._systemModel().locked)
         let question = try #require(questions.first)
@@ -212,9 +211,9 @@ struct ServiceCallTests {
         let services = ServiceCalls(gateway: gateway)
         var machine = try LibraryNetwork.Interleaving.makeMachine()
         let box = try #require(LibraryNetwork._SwiftTLASystem.members.firstIndex { $0.role == "annex" })
-        var commits = 0
+        var schedule = _TurnOrder()
         var seen: [Int] = []
-        try MachineRun.run(&machine, input: .go, committed: &commits, services: services, everyStep: true) { _, value in
+        try MachineRun.run(&machine, input: .go, schedule: &schedule, services: services, everyStep: true) { _, value in
             let local = try value._systemModelForStep().local
             let member = try value.snapshot.members[box].machine(as: LibraryAnnex.Interleaving.self)
             let annex = try member._systemModelForStep()
@@ -224,7 +223,7 @@ struct ServiceCallTests {
             #expect(annex.reader.found == (open && annex.reader.visits > 0) && !annex.reader.missed)
             seen.append(annex.reader.visits)
         }
-        #expect(commits == 3 && seen == [0, 1, 2])
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 2 && seen == [0, 1, 2])
         let first = open ? ["note 1", "open", "shelf"] : ["note 1", "open"]
         #expect(gateway.calls == first + first + (open ? ["note 2", "open", "shelf"] : ["note 2", "open"]))
     }
@@ -233,11 +232,11 @@ struct ServiceCallTests {
     func wrongGateway() throws {
         var machine = try LibraryNetwork.Interleaving.makeMachine()
         let original = machine.snapshot
-        var commits = 0
+        var schedule = _TurnOrder()
         #expect(throws: SystemMachineError.memberMismatch) {
-            try MachineRun.run(&machine, input: .go, committed: &commits, services: ServiceCalls(gateway: InstantTimer())) { _, _ in }
+            try MachineRun.run(&machine, input: .go, schedule: &schedule, services: ServiceCalls(gateway: InstantTimer())) { _, _ in }
         }
-        #expect(machine.snapshot == original && commits == 0)
+        #expect(machine.snapshot == original && !schedule.execution.hasCommitted)
     }
 
     @Test("A holder keeps the value its owned member's action returns, in the same step, in a check and in an app")

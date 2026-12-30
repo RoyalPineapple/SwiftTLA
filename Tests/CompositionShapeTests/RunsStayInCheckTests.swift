@@ -173,7 +173,9 @@ enum RunsStayInCheck {
         verdict: inout RunVerdict
     ) throws {
         var generator = SeededRandom(seed: random.next())
-        var run = MachineRun<Machine>(picking: ChoicePicker(using: &generator))
+        var order = _TurnOrder()
+        try order.execution.begin(inDomain: true)
+        let run = MachineRun<Machine>(picking: ChoicePicker(using: &generator))
         var (previous, machine) = (start, start)
         func commit(_ input: Machine.Action?, _ after: Machine) {
             log.append(CommittedStep(input: input, before: machine.snapshot, after: after.snapshot))
@@ -181,7 +183,7 @@ enum RunsStayInCheck {
         }
         for _ in 0..<inputsPerRun {
             var stale = previous
-            if let taken = try run.take(stale) {
+            if let taken = try run.take(stale, schedule: &order) {
                 stale = taken.taken.machine
                 commit(nil, stale)
                 continue

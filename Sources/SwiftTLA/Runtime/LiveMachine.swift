@@ -55,7 +55,6 @@ public struct _TurnOrder: Sendable {
         let translated = execution.scheduler.order.map { position in
             previous[position - 1].flatMap { current[$0] } ?? 0
         }
-        if execution.phase == .idle { try execution.begin(inDomain: true) }
         try execution.prepare(count: sites.count, previous: translated)
         previous = sites
     }
@@ -294,7 +293,7 @@ extension LiveExecution {
     /// spends its budget only once, whether it ran on a value or a wire.
     mutating func next<Result>(count: Int, oldestFirst: Bool = false,
                                attempt: (Int, Bool) throws -> Result?) throws -> (number: Int, taken: Result)? {
-        if phase == .idle { try begin(inDomain: true) }
+        guard phase == .running else { throw ExplorationError.configurationMismatch }
         if scheduler.order.count != count { try prepare(count: count, previous: []) }
         guard count > 0 else { return nil }
         let admitted = Self.stepAdmission(steps: committed, limit: stepLimit, cancelled: false) == .admit

@@ -7,12 +7,12 @@ struct ProcessInputBoundaryTests {
         let start = try Machine.makeMachine()
         #expect(try Machine._systemFormalCall(for: .post) == FormalActionCall(name: "post", arguments: []))
         var live = start
-        var committed = 0
+        var schedule = _TurnOrder()
         var steps: [Machine] = []
-        try MachineRun.run(&live, input: .post, committed: &committed, everyStep: true) { _, step in
+        try MachineRun.run(&live, input: .post, schedule: &schedule, everyStep: true) { _, step in
             steps.append(step)
         }
-        try #require(committed == 2 && steps.count == 2)
+        try #require(schedule.execution.inputCommitted && schedule.execution.committed == 1 && steps.count == 2)
         var posted = steps[0]
         let completed = steps[1]
         #expect(live.snapshot == completed.snapshot)

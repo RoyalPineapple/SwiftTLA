@@ -27,11 +27,11 @@ struct StrictOwnedPickTests {
         #expect(row.filter { $0.member.snapshot == before }.count == 1)
         #expect(row.filter { $0.member.snapshot != before }.count == 1)
         #expect(try machine.isEnabled(.accept))
-        var committed = 0
+        var schedule = _TurnOrder()
         #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
+            try MachineRun.run(&machine, input: nil, schedule: &schedule) { _, _ in }
         }
-        #expect(committed == 0 && machine.snapshot == before)
+        #expect(schedule.execution.committed == 0 && machine.snapshot == before)
         let accepted = try #require(try machine.successors().first { $0.action == .accept })
         #expect(throws: GeneratedMachineError.ambiguousAction) {
             try machine.sendTakingOnlyOutcome(.accept)

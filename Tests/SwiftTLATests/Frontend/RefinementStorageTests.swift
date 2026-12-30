@@ -17,12 +17,12 @@ import Testing
         try source.step(.read)
         #expect(source.position == .write)
         let saved = source
-        var committed = 0
+        var schedule = _TurnOrder()
         var published: [Int] = []
-        try MachineRun.run(&source, input: nil, committed: &committed, everyStep: true) { _, step in
+        try MachineRun.run(&source, input: nil, schedule: &schedule, everyStep: true) { _, step in
             published.append(step.value)
         }
-        #expect(committed == 1)
+        #expect(schedule.execution.committed == 1)
         #expect(published == [3])
         #expect(source.position == .finished)
         #expect(saved.position == .write)

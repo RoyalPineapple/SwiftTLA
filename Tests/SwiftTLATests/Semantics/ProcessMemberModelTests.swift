@@ -90,13 +90,16 @@ struct ProcessMemberModelTests {
 
     @Test("A running office takes the input, then the two turns, round robin, until it is quiet")
     func runDrainsTheTurns() throws {
-        var run = MachineRun<Office.Interleaving>()
+        var order = _TurnOrder()
+        try order.execution.begin(inDomain: true)
+        let run = MachineRun<Office.Interleaving>()
         var office = try Office.Interleaving.makeMachine()
         let input = try run.input(.post, to: office)
+        try order.execution.commitInput()
         office = input.machine
         var outputs = input.requests
         var picks: [Int] = []
-        while let next = try run.take(office) {
+        while let next = try run.take(office, schedule: &order) {
             office = next.taken.machine
             outputs += next.taken.requests
             picks.append(next.number)
