@@ -79,6 +79,35 @@ struct AuthoredChoiceRuntimeTests {
         #expect(outputs == published)
     }
 
+    @Test("The first false site outranks a later throw and the next choice starts clean")
+    func firstAssertionPerChoice() throws {
+        let leaf = try EnabledChoiceLeaf.makeMachine()
+        let known = AuthoredBranchLocation(file: "Attempt.swift", line: 1, column: 1, endLine: 1, endColumn: 5)
+        func selected() { leaf.assert(false, "selected", file: "Attempt.swift", line: 1, column: 1) }
+        func other() { EnabledChoiceLeaf.assert(false, "other", file: "Attempt.swift", line: 2, column: 1) }
+        var attempts: [Int] = []
+        var delivered: [Int] = []
+        let failure = NativeMachineEvaluationError.assertionFailed(place: "Attempt.swift:2:1", message: "other")
+        #expect(throws: failure) {
+            try _forEachAuthoredSuccessor(of: 0, sites: [known], { value in
+                value = try _oneOf([1, 2, 3, 4])
+                attempts.append(value)
+                if value == 1 {
+                    selected()
+                    other()
+                    throw NativeMachineEvaluationError.divisionByZero
+                }
+                if value == 3 {
+                    other()
+                    selected()
+                    throw NativeMachineEvaluationError.divisionByZero
+                }
+            }, { delivered.append($0) })
+        }
+        #expect(attempts == [1, 2, 3])
+        #expect(delivered == [2])
+    }
+
     @Test("A nested assertion survives a subsequent refusal without committing the step")
     func nestedAssertionPrecedesRefusal() throws {
         var attempts: [Int] = []

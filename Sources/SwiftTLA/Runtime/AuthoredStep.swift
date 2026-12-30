@@ -192,13 +192,12 @@ public func _dropOwnedOutputs<Member>(_ member: inout Member) {}
 @inlinable
 public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs._said.removeAll() }
 
-/// The false `assert`s of one run of an author's step that the checker runs: where each was, by the line and column
-/// of the call's opening parenthesis, in the order they failed. Every step the checker runs has one; outside a check
-/// there is none, and a false `assert` stops the program.
+/// The first failed assertion in one checked attempt. Outside checking a false
+/// assertion stops the program at the authored site.
 @usableFromInline
 final class _AuthoredAssertions: Sendable {
     @TaskLocal static var current: _AuthoredAssertions?
-    private let failed = Locked<[AssertionPlace]>([])
+    private let failed = Locked<AssertionPlace?>(nil)
     /// The asserts the step's claims know, by where their calls are; nil when any assert of the step counts.
     let sites: [AuthoredBranchLocation]?
 
@@ -225,13 +224,17 @@ final class _AuthoredAssertions: Sendable {
         }
     }
 
-    func record(_ place: AssertionPlace) { failed.withLock { $0.append(place) } }
+    func record(_ place: AssertionPlace) {
+        failed.withLock { first in
+            if first == nil { first = place }
+        }
+    }
 
-    func take() -> [AssertionPlace] {
-        failed.withLock { places in
-            let taken = places
-            places = []
-            return taken
+    /// Drain the attempt even when it threw, before a sibling choice can run.
+    func take() -> AssertionPlace? {
+        failed.withLock { first in
+            defer { first = nil }
+            return first
         }
     }
 
@@ -283,10 +286,9 @@ public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, 
 /// there. One a claim knows is the claim's to report. Any other fails the step at its line.
 @usableFromInline
 func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil, _ body: () throws -> Void) throws {
-    _ = log.take()
     var thrown: (any Error)?
     do { try _AuthoredAssertions.$current.withValue(log) { try body() } } catch { thrown = error }
-    if let first = log.take().first {
+    if let first = log.take() {
         guard first.known else { throw first.failure }
         try cursor?.rejected(first)
         throw Refusal(reason: "An assert on this path fails")
@@ -301,10 +303,10 @@ func _firstFailedAssert(resuming cursor: _AuthoredCursor?,
     guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(), nil) }
     do {
         let result = try _AuthoredAssertions.$current.withValue(log) { try body() }
-        return (result, log.take().first)
+        return (result, log.take())
     } catch {
         // The failed assertion preceded this error. Keep its original site.
-        if let first = log.take().first { return (false, first) }
+        if let first = log.take() { return (false, first) }
         throw error
     }
 }
