@@ -65,8 +65,6 @@ struct WireStorage: Sendable {
 private typealias WireLabels = (capacity: Int, pending: LazyMapSequence<Range<Int>, TransitionEffectObservation>)
 
 extension SystemSpecification {
-    fileprivate static var settlesMembers: Bool { !handlers.isEmpty }
-
     static func queues(_ parts: [SystemMemberState]) -> [any WireMailbox] {
         var projected: [any WireMailbox] = []
         for wire in wires {
@@ -178,12 +176,10 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
 
     var physicalQueues: [any WireMailbox] { Spec.queues(members) }
 
-    /// The enclosing roster reached each concrete site. Remaining local
-    /// evidence consists of nested queues. A synchronous handler can hide
-    /// its child's success, so that scope still needs its own observation.
-    var afterObservedTurns: Bool? {
+    /// The enclosing roster reached every site, including synchronous
+    /// output handling. Only the nested queues can still prevent idleness.
+    var afterObservedTurns: Bool {
         guard Spec._hasLinkedMembers else { return true }
-        guard !Spec.settlesMembers else { return nil }
         let parts = members
         if !SystemScheduling.isIdle(length: Spec.queues(parts).map(\.count), enabled: [], membersIdle: true) {
             return false
@@ -191,8 +187,7 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
         for state in parts {
             for member in state.machines {
                 guard let child = member as? any ScheduledSystem else { continue }
-                let idle = child.afterObservedTurns
-                if idle != true { return idle }
+                if !child.afterObservedTurns { return false }
             }
         }
         return true
@@ -754,9 +749,6 @@ extension SystemSnapshot {
             for (box, width) in shape.layout.memberCounts.enumerated() {
                 for local in 0..<width {
                     guard let ready = sites[offset + local + 1] else { continue }
-                    // A refusing handler can hide its child's successful turn.
-                    // The settled site is known, but its local answer is not.
-                    if !ready, shape.routes.handlers[box] != nil { continue }
                     let site = try snapshot.memberSite(box: box, offset: local + 1, in: models.members)
                     inspect(.init(index: box, copy: site.copy), site.turn, ready)
                 }
@@ -775,8 +767,7 @@ extension SystemSnapshot {
             if !state.turnsDecideIdleness {
                 for member in state.machines {
                     guard let nested = member as? any ScheduledSystem else { return nil }
-                    let idle = nested.afterObservedTurns
-                    if idle != true { return idle }
+                    if !nested.afterObservedTurns { return false }
                 }
             }
             return !ready.contains(box)
@@ -976,7 +967,7 @@ protocol ScheduledSystem: LiveMachine, Hashable where Identity == Self {
     var queues: [Mailbox<TransitionEffectObservation>] { get }
     var leases: LinkedLeases { get }
     var settings: SystemConfiguration { get }
-    var afterObservedTurns: Bool? { get }
+    var afterObservedTurns: Bool { get }
     func networkIdle(inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> Bool
     func observe(_ root: any _LinkedComposable, inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> _OwnedReadiness
     mutating func install(_ parts: [SystemMemberState]) throws
