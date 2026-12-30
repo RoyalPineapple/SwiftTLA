@@ -10,7 +10,7 @@ public struct StepPlan: Sendable {
 
 /// A model receives one typed action and returns the reply for that action.
 ///
-/// A generic caller uses `M.Input`, `M.Reply` and `M.Output`. An action that returns
+/// A generic caller uses `M.StepInput`, `M.StepReply` and `M.Output`. An action that returns
 /// nothing has a reply case without a payload. A business denial is a reply.
 /// A guard that declines the action throws `Refusal`.
 ///

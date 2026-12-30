@@ -1163,7 +1163,7 @@ extension SwiftBackend {
             "authoredInvariantLocations", "[Property: SwiftTLA.AuthoredBranchLocation]", "[\(list(locations))]")
         let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? noOwnerInputs
         return observed.declarations + configurationType + accessors + "\n" + """
-        \(Gate.Record.applicationSurface(configured: configured))
+        \(Gate.Record.holderBinding)
 
         \(queries.owner)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
@@ -1173,7 +1173,8 @@ extension SwiftBackend {
             public typealias Model = \(typeName)
             public static var _hasLinkedMembers: \(nativeBoolType) { Model._hasLinkedMembers }
             public static var _transport: Swift.WritableKeyPath<Model, SwiftTLA._InstalledTransport?>? {
-                _hasLinkedMembers ? \\Model._swiftTLATransport : nil
+                guard _hasLinkedMembers else { return nil }
+                return \\Model._swiftTLATransport
             }
             \(sendBoundsSource)
             public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {

@@ -141,8 +141,7 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
 
     /// The app keeps the installed wire metadata alongside its actual root. The
     /// checker already owns it separately, so roots in its graph never carry it.
-    @_documentation(visibility: internal)
-    public func _applicationValue() -> Spec.Model {
+    fileprivate var applicationValue: Spec.Model {
         guard let value = owner.value as? Spec.Model else {
             preconditionFailure("An installed system must retain its declared root")
         }
@@ -156,8 +155,7 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
         return value
     }
 
-    @_documentation(visibility: internal)
-    public static func _installedValue(_ root: Spec.Model) throws -> Self {
+    fileprivate static func installedValue(_ root: Spec.Model) throws -> Self {
         var value = root
         guard let field = Spec._transport, let installed = value[keyPath: field] else {
             // A plain Swift initializer supplies a complete value. Install its
@@ -166,16 +164,6 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
         }
         value[keyPath: field] = nil
         return Self(owner: NetworkOwner(value), transport: installed.wires)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _withValue<Result>(
-        _ value: inout Spec.Model,
-        _ run: (inout Self) throws -> Result
-    ) throws -> Result {
-        var subject = try _installedValue(value)
-        defer { value = subject._applicationValue() }
-        return try run(&subject)
     }
 
     /// A declared network can have no wires in a particular state, e.g.
@@ -956,6 +944,54 @@ extension SystemSnapshot {
             case .noRoom, nil: return try SystemScheduling.isUnaccepted(queued: queue.count, accepted: accepts())
             }
         }
+    }
+}
+
+/// A composed model keeps its own value. The checked specification supplies
+/// its legal starts, actions and output type to the same application runner.
+extension SystemMemberModel {
+    public init<S: SystemSpecification>(configuredWith settings: S.Configuration) throws
+        where _SwiftTLACheckerSubject == SystemSnapshot<S> {
+        self = try SystemSnapshot<S>(configuredWith: settings).applicationValue
+    }
+
+    public init<S: SystemSpecification>(configuredWith settings: S.Configuration,
+                                        using generator: inout some RandomNumberGenerator) throws
+        where _SwiftTLACheckerSubject == SystemSnapshot<S> {
+        self = try SystemSnapshot<S>(configuredWith: settings, using: &generator).applicationValue
+    }
+
+    public init<S: SystemSpecification>(using generator: inout some RandomNumberGenerator) throws
+        where _SwiftTLACheckerSubject == SystemSnapshot<S>, S.Configuration == EmptyModelConfiguration {
+        try self.init(configuredWith: EmptyModelConfiguration(), using: &generator)
+    }
+
+    public func isEnabled<S: SystemSpecification>(_ input: S.Action) throws -> Bool
+        where _SwiftTLACheckerSubject == SystemSnapshot<S> {
+        try SystemSnapshot<S>.installedValue(self).isEnabled(input)
+    }
+
+    public func connect<S: SystemSpecification>(
+        _ receive: @escaping (S.Output, Self) -> Void,
+        isolation: isolated any Actor = #isolation
+    ) throws -> MachineSession<SystemSnapshot<S>>
+        where _SwiftTLACheckerSubject == SystemSnapshot<S> {
+        try SystemSnapshot<S>.installedValue(self).connect(receive, isolation: isolation)
+    }
+
+    @discardableResult
+    public mutating func send<S: SystemSpecification>(_ input: S.Action) throws -> [S.Output]
+        where _SwiftTLACheckerSubject == SystemSnapshot<S> {
+        var generator = SystemRandomNumberGenerator()
+        return try send(input, using: &generator)
+    }
+
+    @discardableResult
+    public mutating func send<S: SystemSpecification>(_ input: S.Action, using generator: inout some RandomNumberGenerator) throws -> [S.Output]
+        where _SwiftTLACheckerSubject == SystemSnapshot<S> {
+        var subject = try SystemSnapshot<S>.installedValue(self)
+        defer { self = subject.applicationValue }
+        return try subject.send(input, using: &generator)
     }
 }
 
