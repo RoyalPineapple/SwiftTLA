@@ -209,8 +209,17 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         _ machine: Child, from previous: Child, box: Int, start: SystemSnapshot<Spec>, end: SystemSnapshot<Spec>,
         action: @escaping @Sendable (Child.Action) -> Spec.Action, reading query: _AuthoredCursor.Query
     ) throws -> _AuthoredCursor.Query {
-        guard let row = query.binding?.owner as? CompletedRow<SystemSnapshot<Spec>> else {
-            return try memberQuery(machine, from: previous, box: box, copy: nil, action: action, reading: query)
+        guard let binding = query.binding else { return query }
+        let sameChild = previous.snapshot == machine.snapshot && previous.hasSameConfiguration(as: machine)
+        guard let row = binding.owner as? CompletedRow<SystemSnapshot<Spec>> else {
+            // A state reading made during admission receives a move query,
+            // but both its values are the arrival. Never install that child
+            // under the suspended source’s role.
+            if binding.owner is LinkedSource<Spec> || binding.owner is OwnedSource<Spec> {
+                try end.validateCollection(binding.owner)
+                if !sameChild, case .move(let prior, _) = binding { try start.validateCollection(prior) }
+            }
+            return try memberQuery(machine, from: sameChild ? nil : previous, box: box, copy: nil, action: action, reading: query)
         }
         func project(_ parent: SystemSnapshot<Spec>, _ child: Child) throws -> CompletedRow<Child>.Endpoint {
             guard let endpoint = row.endpoint(where: { $0 == parent && $0.hasSameConfiguration(as: parent) }) else {
@@ -219,12 +228,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             return try .init(child, readiness: parent.memberReadiness(endpoint.readiness, at: box), parent: endpoint, lift: action)
         }
         let source = try project(start, previous)
-        let destination: CompletedRow<Child>.Endpoint?
-        if previous.snapshot == machine.snapshot, previous.hasSameConfiguration(as: machine) {
-            destination = nil
-        } else {
-            destination = try project(end, machine)
-        }
+        let destination = try sameChild ? nil : project(end, machine)
         return .init(binding: .owned(CompletedRow<Child>(source: source, destination: destination)))
     }
 

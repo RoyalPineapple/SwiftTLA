@@ -578,6 +578,11 @@ extension SystemSnapshot {
 
     func collection(for cursor: _AuthoredCursor?) throws -> (any CollectedEnabledness)? {
         guard let source = cursor?.collection else { return nil }
+        try validateCollection(source)
+        return source
+    }
+
+    func validateCollection(_ source: any CollectedEnabledness) throws {
         let stored: Self
         switch source {
         case let owner as OwnedSource<Spec>: stored = owner.machine
@@ -587,7 +592,6 @@ extension SystemSnapshot {
         guard stored == self, stored.hasSameConfiguration(as: self) else {
             throw ExplorationError.configurationMismatch
         }
-        return source
     }
 
     public func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,

@@ -1045,6 +1045,42 @@ struct OwnedReadinessReuseTests {
         #expect(nested.attempts == [1, 1, 2, 1, 1, 2])
     }
 
+    @Test("A lifted state query leaves the previous child cursor untouched and consumes its own choices once")
+    func pendingMemberPredicate() throws {
+        typealias Owner = SystemSnapshot<LinkedPolling>
+        func holder(_ child: Machine) -> Owner {
+            let parts = [SystemMemberState(child)]
+            return Owner(members: parts, configuration: child.settings, owner: NetworkOwner(SerialSites(parts)))
+        }
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let quiet = CountedTree(tree: ReadinessTree(), excluded: false)
+        let before = try holder(Machine._ownedProjection(quiet, binding: .root))
+        let after = holder(child)
+        let prior = PendingSource(before), current = PendingSource(after)
+        let claims = try after._temporalBindings(checking: [.nestedReadiness])
+        let leaf = try #require(claims[.nestedReadiness]?.condition.predicates.first)
+        #expect(throws: ExplorationError.configurationMismatch) {
+            try leaf(after, after, reading: prior.query)
+        }
+        #expect(root.attempts.isEmpty && quiet.attempts.isEmpty)
+        let busy = try leaf(after, after, reading: current.query(from: prior))
+        #expect(busy && root.attempts == [1, 1, 2] && quiet.attempts.isEmpty)
+        let idle = try leaf(before, before, reading: prior.query)
+        #expect(!idle && quiet.attempts == [1, 2])
+        var choices: [RecordedChoice] = []
+        try current.visit { event in
+            if case .step(let step) = event { choices.append(try #require(step.recordedBinding().choice)) }
+            return true
+        }
+        try prior.visit { event in
+            if case .step = event { Issue.record("The disarmed site cannot produce a move") }
+            return true
+        }
+        #expect(choices == [binding(0), binding(1)])
+        #expect(root.attempts == [1, 1, 2] && quiet.attempts == [1, 2])
+    }
+
     @Test("A delayed member predicate finishes only its room-hidden poll and reuses it for enabledness")
     func delayedBlockedTurn() throws {
         typealias Owner = SystemSnapshot<LinkedPolling>
