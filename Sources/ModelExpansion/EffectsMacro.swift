@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
 
 private struct InvalidRequirement: Error, CustomStringConvertible {
     let description: String
@@ -23,6 +24,16 @@ extension EffectsExpansion {
         }
         guard enumeration.genericParameterClause == nil else {
             throw InvalidRequirement("an effects enum cannot have generic parameters")
+        }
+        do { try Gate.checkOutputNames(in: enumeration) } catch {
+            // The enclosing model diagnoses the offending case at its declaration.
+            if !context.lexicalContext.contains(where: {
+                guard let owner = $0.as(StructDeclSyntax.self) else { return false }
+                return Gate.modelAttribute(in: owner) != nil
+            }) {
+                throw InvalidRequirement(error.message)
+            }
+            return []
         }
         let name = enumeration.name.sourceIdentifierName
         let modifiers = enumeration.modifiers
@@ -56,12 +67,9 @@ extension EffectsExpansion {
             modifiers.contains { $0.name.text == "package" } ? "package " :
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var modelMethods: [String] = []
-        var signatures: Set<String> = []
         var observations: [String] = []
         for (methodName, parameters) in operations {
             let labels = parameters.map(\.label)
-            let signature = "\(methodName)(" + labels.map { ($0 ?? "_") + ":" }.joined() + ")"
-            guard signatures.insert(signature).inserted else { throw InvalidRequirement("duplicate effect \(signature)") }
             let inputs = parameters.enumerated().map { "\($0.element.label.map { "`\($0)`" } ?? "_") _arg\($0.offset): \($0.element.type)" }
             let values = labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "_arg\($0.offset)" }
             let fields = labels.enumerated().map { ".init(\(String(reflecting: $0.element ?? "value\($0.offset)")), _arg\($0.offset))" }
@@ -77,16 +85,12 @@ extension EffectsExpansion {
                     fields: [\(fields.joined(separator: ", "))])
             """)
         }
-        // A wire names an effect by its base name. Two effects with one base name share the member, and the reader
-        // reports the wire that names it as ambiguous.
-        var wireNames: [String] = []
-        for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
         let generated = DeclSyntax(stringLiteral: """
         nonisolated \(access)struct \(name)Requests {
             \(access)init() {}
             /// A holder without an @Outputs handler has to conform without naming a case.
             \(access)protocol _EveryEffect {
-                \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
+                \(operations.map { "associatedtype `\($0.name)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
             }
             \(access)typealias Declaration = \(name)
             /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this

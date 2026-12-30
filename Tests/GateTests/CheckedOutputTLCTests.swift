@@ -321,11 +321,11 @@ extension CheckedOutputTLCTests {
 }
 
 extension CheckedOutputTLCTests {
-    @Test func overloadedCasesAndArrivalClaims() throws {
+    @Test func distinctCasesAndArrivalClaims() throws {
         let source = """
         @TLAModel
         struct Replies {
-            @Outputs enum Output: Sendable { case send(items: [Int]), send(note: String) }
+            @Outputs enum Output: Sendable { case send(items: [Int]), reply(note: String) }
 
             private(set) var stage = 0
             @Action mutating func begin() throws {
@@ -335,7 +335,7 @@ extension CheckedOutputTLCTests {
             }
             @Action mutating func finish() throws {
                 try #when(stage == 1)
-                outputs.send(note: "ok")
+                outputs.reply(note: "ok")
                 stage = 2
             }
             @Invariant var exact: Bool { stage != 1 || lastOutputs == [.send(items: [3, 5])] }
@@ -346,7 +346,7 @@ extension CheckedOutputTLCTests {
         let model = try #require(result.models.first)
         let start = "requestedEffects=<<>>,stage=0"
         let first = "requestedEffects=<<[send|->[items|-><<3,5>>]]>>,stage=1"
-        let last = #"requestedEffects=<<[send|->[note|->"ok"]]>>,stage=2"#
+        let last = #"requestedEffects=<<[reply|->[note|->"ok"]]>>,stage=2"#
         #expect(try graph(model, count: 3) == Set([start, "\(start) -begin-> \(first)", "\(first) -finish-> \(last)"]))
     }
 }

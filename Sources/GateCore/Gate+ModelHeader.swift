@@ -106,6 +106,22 @@ extension Gate {
         }
     }
 
+    /// Swift selects the last case for a switch pattern even if its labels name an earlier overload.
+    /// The output observer must be able to recover the exact event from the enum value.
+    package static func checkOutputNames(in enumeration: EnumDeclSyntax) throws(HeaderError) {
+        var names: Set<String> = []
+        for member in enumeration.memberBlock.members {
+            guard let group = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+            for element in group.elements {
+                let name = Name.unescaped(element.name.text)
+                guard names.insert(name).inserted else {
+                    throw HeaderError(message: "Give each @Outputs case a distinct name. Swift cannot match overloaded "
+                        + "cases named `\(name)` by argument label.", source: element.name)
+                }
+            }
+        }
+    }
+
     /// The one `@Outputs` enum declared directly inside `model`, if any.
     package static func outputDeclaration(
         in model: StructDeclSyntax
@@ -124,6 +140,7 @@ extension Gate {
             found = enumeration
         }
         guard let found else { return nil }
+        try checkOutputNames(in: found)
         for member in model.memberBlock.members {
             let named = member.decl.asProtocol(NamedDeclSyntax.self)?.name.identifier?.name
             let bindings = member.decl.as(VariableDeclSyntax.self)?.bindings
