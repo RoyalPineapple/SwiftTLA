@@ -194,7 +194,12 @@ extension SystemMemberMachine {
     }
 
     public func isIdle(reading _: _AuthoredCursor.Query) throws -> Bool {
+        try localIdle(inspected: [:])
+    }
+
+    func localIdle(inspected: [Int: Bool]) throws -> Bool {
         let enabled = try (1..<Self._systemInsideStepCount + 1).filter { number in
+            if let known = inspected[number] { return known }
             var found = false
             try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
                 if case .step = event { found = true }
@@ -437,7 +442,7 @@ public struct SystemModels: Sendable {
         guard let readiness = observed?.readiness else { return try machine._systemModelForStep() }
         if let snapshot = machine as? any ScheduledSystem, var root = snapshot.owned {
             let sites = readiness.children[role] ?? [:]
-            root._observeOwned(try snapshot.observe(root, inspected: sites))
+            root._observeOwned(try snapshot.observe(root, inspected: sites, reading: .observation))
             guard let model = root as? Machine.SystemModel else { throw SystemMachineError.memberMismatch }
             return model
         }

@@ -143,8 +143,8 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
         return model
     }
 
-    func observe(_ root: any _LinkedComposable, inspected: [Int: Bool]) throws -> _OwnedReadiness {
-        try observeOwned(root, exhaustive: true, inspectedSites: inspected)
+    func observe(_ root: any _LinkedComposable, inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> _OwnedReadiness {
+        try observeOwned(root, exhaustive: true, reuse: turns(for: query.binding), inspectedSites: inspected)
     }
 
     var installed: SystemModels {
@@ -718,12 +718,17 @@ extension SystemSnapshot {
         init(_ models: SystemModels) { seen = Array(repeating: 0, count: models.members.count) }
 
         private(set) var children: [WireStorage.Role: [Int: Bool]] = [:]
+        // A linked or leaf turn can answer local idleness without contributing
+        // a child projection to the enclosing model.
+        private var localSites: [WireStorage.Role: [Int: Bool]] = [:]
 
         mutating func inspect(_ role: WireStorage.Role, _ site: Int, _ successful: Bool) {
             let box = role.index
             let member = Spec.members[box]
             if !member.isLinked && member.provider != nil {
                 children[role, default: [:]][site] = successful
+            } else {
+                localSites[role, default: [:]][site] = successful
             }
             seen[box] += 1
             if successful { ready.insert(box) }
@@ -763,18 +768,23 @@ extension SystemSnapshot {
             var results = children
             let idle = try resolve(models, on: shape, lengths: models.queues.map(\.count)) { box, state in
                 let member = Spec.members[box]
-                guard !member.isLinked, member.provider != nil, state.turnsDecideIdleness else {
+                guard state.turnsDecideIdleness else {
                     return try member.idle(state, box, query)
                 }
                 // A surrounding room guard can skip a site. Only the missing
                 // sites still owe a local answer, independent of routing.
-                func local(_ machine: any SystemMemberMachine, copy: Int?) throws -> Bool {
-                    guard let child = machine as? any ScheduledSystem, let root = child.owned else {
-                        throw SystemMachineError.memberMismatch
-                    }
+                let width = member.isCopies ? member.insideStepCount : shape.layout.memberCounts[box]
+                func local<Child: SystemMemberMachine>(_ machine: Child, copy: Int?) throws -> Bool {
                     let role = WireStorage.Role(index: box, copy: copy)
-                    let answer = try child.observe(root, inspected: results[role] ?? [:])
-                    let width = member.isCopies ? member.insideStepCount : shape.layout.memberCounts[box]
+                    let known = results[role] ?? localSites[role] ?? [:]
+                    if known.count == width { return !known.values.contains(true) }
+                    guard let child = machine as? any ScheduledSystem, let root = child.owned else {
+                        return try machine.localIdle(inspected: known)
+                    }
+                    let parent = query.binding?.owner as? LinkedSource<Spec>
+                    let pending = try parent?.member(machine, box: box, copy: copy)
+                    let answer = try child.observe(root, inspected: known, reading: pending?.query ?? query)
+                    guard !member.isLinked, member.provider != nil else { return answer.isIdle }
                     let enabled = Set(answer.turns.map(\.number))
                     for site in 1..<(width + 1) { results[role, default: [:]][site] = enabled.contains(site) }
                     return answer.isIdle
@@ -922,7 +932,7 @@ protocol ScheduledSystem: LiveMachine, Hashable where Identity == Self {
     var leases: LinkedLeases { get }
     var settings: SystemConfiguration { get }
     var afterObservedTurns: Bool? { get }
-    func observe(_ root: any _LinkedComposable, inspected: [Int: Bool]) throws -> _OwnedReadiness
+    func observe(_ root: any _LinkedComposable, inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> _OwnedReadiness
     mutating func install(_ parts: [SystemMemberState]) throws
     func visitLive(_ action: Action, inputOnly: Bool, resuming cursor: _AuthoredCursor?,
                    services: ServiceCalls?, admitted: Bool,

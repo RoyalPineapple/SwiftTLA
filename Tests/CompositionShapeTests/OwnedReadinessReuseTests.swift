@@ -624,6 +624,42 @@ struct OwnedReadinessReuseTests {
         #expect(right.attempts == [1, 1, 2, 1, 1, 2])
     }
 
+    @Test("A room denial leaves only the blocked copy's missing local poll to inspect", arguments: [false, true])
+    func partiallyBlockedCopies(firstArmed: Bool) throws {
+        typealias Owner = SystemSnapshot<CopiedPolling>
+        let quiet = CountedTree(tree: ReadinessTree(), excluded: false)
+        let first = try firstArmed ? start() : Machine._ownedProjection(quiet, binding: .root)
+        let last = try start()
+        let left = try first._systemModelForStep(), right = try last._systemModelForStep()
+        let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
+        let owner = Owner(members: parts, configuration: first.settings,
+                          owner: NetworkOwner(SerialSites(parts)))
+        let models = owner.models
+        let shape = owner.shape(for: models.members)
+        var readiness = Owner.RowReadiness(models)
+        var offers = 0, rejected: [Int] = [], actions: [Int] = []
+        try owner.visitBindings(.linked(models, shape), selected: nil, room: {
+            offers += 1
+            return offers != 3
+        }, inputs: false, resuming: .readiness, qualified: true, inspected: { readiness.inspect($0, $1, $2) }) { event in
+            readiness.observe(event)
+            switch event {
+            case .attempt: break
+            case .capacityRejected(let action): rejected.append(action)
+            case .step(let step): actions.append(step.action)
+            }
+            return true
+        }
+        #expect(offers == 4 && rejected == [31])
+        #expect(actions == (firstArmed ? [11, 11] : []))
+        let known = firstArmed ? [1, 1, 2] : [1, 2]
+        #expect(left.attempts == known)
+        #expect(right.attempts == [2])
+        #expect(try !readiness.complete(models, on: shape).isIdle)
+        #expect(left.attempts == known)
+        #expect(right.attempts == (firstArmed ? [2] : [2, 1, 1]))
+    }
+
     @Test("An enabledness filter and a lifted invariant borrow the same poll from each sparse copy")
     func copiedClaimReads() throws {
         func worker() throws -> Machine {
