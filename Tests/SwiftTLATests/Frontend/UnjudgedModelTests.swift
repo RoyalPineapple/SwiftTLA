@@ -15,6 +15,9 @@ struct UnjudgedModelTests {
         for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder", "Overnight"] {
             #expect(result.output.contains(owner), "\(result.output)")
         }
+        let missing = "'resolving' is unavailable: This model needs whole-target validation. Add the SwiftTLAGate plugin to its target."
+        #expect(result.output.contains("error: " + missing), "\(result.output)")
+        // The self-contained leaf can still run without the plugin, but cannot supply a checking proof.
         #expect(result.output.contains("value of optional type"), "\(result.output)")
         #expect(result.output.contains("_ModelReduction"), "\(result.output)")
     }

@@ -308,6 +308,11 @@ public struct _ModelReduction<Owner>: Sendable {
     /// The target supplies a more specific overload for the exact source
     /// signature. An unbound model never gets a default reduction.
     public static func resolving(_ signature: Any) -> Self? { nil }
+
+    /// An owner the macro could not check alone requires a concrete reduction.
+    /// Only the plugin's matching typed overload can supply it.
+    @available(*, unavailable, message: "This model needs whole-target validation. Add the SwiftTLAGate plugin to its target.")
+    public static func resolving(_ signature: Any) -> Self { fatalError("Missing SwiftTLAGate binding") }
 }
 
 /// The public types chosen by an executable model declaration.
