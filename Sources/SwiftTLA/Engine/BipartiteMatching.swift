@@ -600,7 +600,7 @@ struct BipartiteMatching {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -961,21 +961,21 @@ struct BipartiteMatching {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1027,7 +1027,7 @@ struct BipartiteMatching {
         guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), partner: _decoded0, owner: _decoded1, seen: _decoded2, from: _decoded3, via: _decoded4, cursor: _decoded5, root: _decoded6, current: _decoded7, candidate: _decoded8, walker: _decoded9, gift: _decoded10, failed: _decoded11, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), partner: _decoded0, owner: _decoded1, seen: _decoded2, from: _decoded3, via: _decoded4, cursor: _decoded5, root: _decoded6, current: _decoded7, candidate: _decoded8, walker: _decoded9, gift: _decoded10, failed: _decoded11, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1531,25 +1531,25 @@ struct BipartiteMatching {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.matchingIsAPartialInjectionOfCandidates, named: "matchingIsAPartialInjectionOfCandidates", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .matchingIsAPartialInjectionOfCandidates)
         }
-        if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.leftVerticesBeforeTheRootAreMatched, named: "leftVerticesBeforeTheRootAreMatched", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .leftVerticesBeforeTheRootAreMatched)
         }
-        if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.searchFollowsAlternatingPaths, named: "searchFollowsAlternatingPaths", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .searchFollowsAlternatingPaths)
         }
-        if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.augmentationWalksBackToTheRoot, named: "augmentationWalksBackToTheRoot", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .augmentationWalksBackToTheRoot)
         }
-        if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), !self.`failureIsAHallViolation` {
+        if Self._checksInvariant(.failureIsAHallViolation, named: "failureIsAHallViolation", in: checking), !self.`failureIsAHallViolation` {
             SwiftTLA._appendNativeOutcome(&result, .failureIsAHallViolation)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), !self.`finishedRunMatchesEveryLeftVertex` {
+        if Self._checksInvariant(.finishedRunMatchesEveryLeftVertex, named: "finishedRunMatchesEveryLeftVertex", in: checking), !self.`finishedRunMatchesEveryLeftVertex` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunMatchesEveryLeftVertex)
         }
         return result
@@ -2191,7 +2191,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("b1d6588814b3131779ce7a9660105bc54689823245b735817834d2fcf4f2a7f7", _build, [])
+        return ("3ac2ee64530f144b8c21ec440819d309834c625a57372d3df1a990e56f6e9c96", _build, [])
     }
 
     @_documentation(visibility: internal)

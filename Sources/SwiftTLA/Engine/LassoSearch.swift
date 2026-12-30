@@ -790,6 +790,8 @@ struct LassoSearch {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _cycles: FairCycleSearch
         let _paths: PathSearch
@@ -877,7 +879,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             throw SwiftTLA.SystemMachineError.memberMismatch
         }
@@ -888,7 +890,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
         switch input {
         case .find(let _v0, let _v1, let _v2):
             return ._input(.find(input: _v0, groups: _v1, region: _v2))
@@ -1139,7 +1141,7 @@ struct LassoSearch {
     }
 
     fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
-                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
+                                                 pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
         switch call.name {
         case "find" where call.arguments.count == 3:
             return ._input(.find(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2)))
@@ -1579,7 +1581,7 @@ struct LassoSearch {
 
     fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self,
                                              query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _selected: Interleaving.Action
+        let _selected: _SwiftTLASystem.Action
         switch _action {
         case .find:
             _selected = ._input(_action)
@@ -1588,7 +1590,7 @@ struct LassoSearch {
         case .advance:
             _selected = .`_inside_self`(_action)
         }
-        return try Interleaving._ownedEnabled(_selected, on: _model, query: query)
+        return try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._ownedEnabled(_selected, on: _model, query: query)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -1678,12 +1680,33 @@ struct LassoSearch {
         }
     }
 
-    /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-    /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
+    public static var _checkerSubject: SwiftTLA.SystemSnapshot<_SwiftTLASystem>.Type {
+        SwiftTLA.SystemSnapshot<_SwiftTLASystem>.self
+    }
 
-    public static var _checkerSubject: Interleaving.Type {
-        Interleaving.self
+    public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    public init(using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input)
+        }
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action,
+                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input, using: &generator)
+        }
     }
 
     public struct OwnedState {
@@ -1782,9 +1805,9 @@ struct LassoSearch {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: LassoSearch.Interleaving.Property
+        fileprivate let _property: SwiftTLA._CheckedSubject<LassoSearch>.Property
         fileprivate let _read: @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: LassoSearch.Interleaving.Property, read: @escaping @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SwiftTLA._CheckedSubject<LassoSearch>.Property, read: @escaping @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2084,6 +2107,9 @@ struct LassoSearch {
 
 
 
+        public static let authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] = [
+            .`witnessCloses`: .init(file: "LassoSearch.swift", line: 267, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")
+        ]
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`witnessCloses`, name: "witnessCloses", swiftName: "witnessCloses", observesSystem: .fields) { _model, _query in
                 Self._readInvariant0(_model)
@@ -2158,7 +2184,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Interleaving.Action
+    public typealias _Input = _SwiftTLASystem.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2188,7 +2214,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 0:
             switch _turn.turn {
@@ -2198,9 +2224,9 @@ struct LassoSearch {
                 return nil
             }
         case 1:
-            return SwiftTLA._ownedMemberAction(FairCycleSearch.self, _turn).map(Interleaving.Action.`_inside_cycles`)
+            return SwiftTLA._ownedMemberAction(FairCycleSearch.self, _turn).map(_SwiftTLASystem.Action.`_inside_cycles`)
         case 2:
-            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(Interleaving.Action.`_inside_paths`)
+            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(_SwiftTLASystem.Action.`_inside_paths`)
         default:
             return nil
         }
@@ -2629,7 +2655,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("47a32315f2034805262f24f8cd2314f39e30347a3e7128af1f06d45f75830870", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("fc67b899f3987694d003c41b9d59440a7d0130f4b0aad952537ed992abc474bc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

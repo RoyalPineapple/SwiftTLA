@@ -1027,7 +1027,7 @@ struct SimulationControl {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1280,21 +1280,21 @@ struct SimulationControl {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1337,7 +1337,7 @@ struct SimulationControl {
         guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), phase: _decoded0, outcome: _decoded1, result: _decoded2, eligible: _decoded3, tracesDone: _decoded4, depth: _decoded5, inspection: _decoded6, rawSuccessorSeen: _decoded7, observedRawSinceLastStep: _decoded8, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, outcome: _decoded1, result: _decoded2, eligible: _decoded3, tracesDone: _decoded4, depth: _decoded5, inspection: _decoded6, rawSuccessorSeen: _decoded7, observedRawSinceLastStep: _decoded8, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -2055,73 +2055,73 @@ struct SimulationControl {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .bounded), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.bounded, named: "bounded", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .bounded)
         }
-        if SwiftTLA._nativeSetContains(checking, .doneHasOutcome), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.doneHasOutcome, named: "doneHasOutcome", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .doneHasOutcome)
         }
-        if SwiftTLA._nativeSetContains(checking, .returnedHasResult), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.returnedHasResult, named: "returnedHasResult", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .returnedHasResult)
         }
-        if SwiftTLA._nativeSetContains(checking, .inconclusiveReturnCompletedEveryTrace), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.inconclusiveReturnCompletedEveryTrace, named: "inconclusiveReturnCompletedEveryTrace", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .inconclusiveReturnCompletedEveryTrace)
         }
-        if SwiftTLA._nativeSetContains(checking, .returnWithoutWalkIsInitialViolation), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.returnWithoutWalkIsInitialViolation, named: "returnWithoutWalkIsInitialViolation", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .returnWithoutWalkIsInitialViolation)
         }
-        if SwiftTLA._nativeSetContains(checking, .walkHasBudget), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.walkHasBudget, named: "walkHasBudget", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .walkHasBudget)
         }
-        if SwiftTLA._nativeSetContains(checking, .walkingHasNoResult), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.walkingHasNoResult, named: "walkingHasNoResult", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .walkingHasNoResult)
         }
-        if SwiftTLA._nativeSetContains(checking, .maximumDepthResultIsAtTheLimit), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.maximumDepthResultIsAtTheLimit, named: "maximumDepthResultIsAtTheLimit", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .maximumDepthResultIsAtTheLimit)
         }
-        if SwiftTLA._nativeSetContains(checking, .noInitialStatesMeansNoneEligible), !Self._readInvariant8(self) {
+        if Self._checksInvariant(.noInitialStatesMeansNoneEligible, named: "noInitialStatesMeansNoneEligible", in: checking), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .noInitialStatesMeansNoneEligible)
         }
-        if SwiftTLA._nativeSetContains(checking, .nextWalkFollowsOnlyAnInconclusiveOne), !Self._readInvariant9(self) {
+        if Self._checksInvariant(.nextWalkFollowsOnlyAnInconclusiveOne, named: "nextWalkFollowsOnlyAnInconclusiveOne", in: checking), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .nextWalkFollowsOnlyAnInconclusiveOne)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishingHasStopReason), !Self._readInvariant10(self) {
+        if Self._checksInvariant(.finishingHasStopReason, named: "finishingHasStopReason", in: checking), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .finishingHasStopReason)
         }
-        if SwiftTLA._nativeSetContains(checking, .stopBeforeTheLimitIsBelowTheLimit), !Self._readInvariant11(self) {
+        if Self._checksInvariant(.stopBeforeTheLimitIsBelowTheLimit, named: "stopBeforeTheLimitIsBelowTheLimit", in: checking), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .stopBeforeTheLimitIsBelowTheLimit)
         }
-        if SwiftTLA._nativeSetContains(checking, .reportFollowsAWalkOrAnInitialViolation), !Self._readInvariant12(self) {
+        if Self._checksInvariant(.reportFollowsAWalkOrAnInitialViolation, named: "reportFollowsAWalkOrAnInitialViolation", in: checking), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .reportFollowsAWalkOrAnInitialViolation)
         }
-        if SwiftTLA._nativeSetContains(checking, .rawObservationPersistsUntilStep), !Self._readInvariant13(self) {
+        if Self._checksInvariant(.rawObservationPersistsUntilStep, named: "rawObservationPersistsUntilStep", in: checking), !Self._readInvariant13(self) {
             SwiftTLA._appendNativeOutcome(&result, .rawObservationPersistsUntilStep)
         }
-        if SwiftTLA._nativeSetContains(checking, .admissionPrecedesAllWalks), !Self._readInvariant14(self) {
+        if Self._checksInvariant(.admissionPrecedesAllWalks, named: "admissionPrecedesAllWalks", in: checking), !Self._readInvariant14(self) {
             SwiftTLA._appendNativeOutcome(&result, .admissionPrecedesAllWalks)
         }
-        if SwiftTLA._nativeSetContains(checking, .decidingInspectionHasPriority), !Self._readInvariant15(self) {
+        if Self._checksInvariant(.decidingInspectionHasPriority, named: "decidingInspectionHasPriority", in: checking), !Self._readInvariant15(self) {
             SwiftTLA._appendNativeOutcome(&result, .decidingInspectionHasPriority)
         }
-        if SwiftTLA._nativeSetContains(checking, .stopAndEnablednessUseObservedEvidence), !Self._readInvariant16(self) {
+        if Self._checksInvariant(.stopAndEnablednessUseObservedEvidence, named: "stopAndEnablednessUseObservedEvidence", in: checking), !Self._readInvariant16(self) {
             SwiftTLA._appendNativeOutcome(&result, .stopAndEnablednessUseObservedEvidence)
         }
-        if SwiftTLA._nativeSetContains(checking, .selectedActionHasRawSuccessor), !Self._readInvariant17(self) {
+        if Self._checksInvariant(.selectedActionHasRawSuccessor, named: "selectedActionHasRawSuccessor", in: checking), !Self._readInvariant17(self) {
             SwiftTLA._appendNativeOutcome(&result, .selectedActionHasRawSuccessor)
         }
-        if SwiftTLA._nativeSetContains(checking, .successorFindingCameFromInspection), !Self._readInvariant18(self) {
+        if Self._checksInvariant(.successorFindingCameFromInspection, named: "successorFindingCameFromInspection", in: checking), !Self._readInvariant18(self) {
             SwiftTLA._appendNativeOutcome(&result, .successorFindingCameFromInspection)
         }
-        if SwiftTLA._nativeSetContains(checking, .deadlockHasNoRawSuccessor), !Self._readInvariant19(self) {
+        if Self._checksInvariant(.deadlockHasNoRawSuccessor, named: "deadlockHasNoRawSuccessor", in: checking), !Self._readInvariant19(self) {
             SwiftTLA._appendNativeOutcome(&result, .deadlockHasNoRawSuccessor)
         }
-        if SwiftTLA._nativeSetContains(checking, .sampledRanksNameOfferedValues), !Self._readInvariant20(self) {
+        if Self._checksInvariant(.sampledRanksNameOfferedValues, named: "sampledRanksNameOfferedValues", in: checking), !Self._readInvariant20(self) {
             SwiftTLA._appendNativeOutcome(&result, .sampledRanksNameOfferedValues)
         }
-        if SwiftTLA._nativeSetContains(checking, .reportContinuationIsInconclusive), !Self._readInvariant21(self) {
+        if Self._checksInvariant(.reportContinuationIsInconclusive, named: "reportContinuationIsInconclusive", in: checking), !Self._readInvariant21(self) {
             SwiftTLA._appendNativeOutcome(&result, .reportContinuationIsInconclusive)
         }
-        if SwiftTLA._nativeSetContains(checking, .temporalCheckRequiresEvidence), !Self._readInvariant22(self) {
+        if Self._checksInvariant(.temporalCheckRequiresEvidence, named: "temporalCheckRequiresEvidence", in: checking), !Self._readInvariant22(self) {
             SwiftTLA._appendNativeOutcome(&result, .temporalCheckRequiresEvidence)
         }
         return result
@@ -3117,7 +3117,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("75d0e6f5ae062eb5a6eb4ed52d9a37e1544a950d86c335a2ddbaeec37c223b23", _build, [])
+        return ("6885cfbd7f355473ae1ccc4169105660fa6a9a444616c5887338c165e768e5c0", _build, [])
     }
 
     @_documentation(visibility: internal)

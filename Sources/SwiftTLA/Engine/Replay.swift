@@ -321,7 +321,7 @@ struct Replay {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-        try Self.makeMachine(state)
+        try Self(validating: state)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -511,21 +511,21 @@ struct Replay {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
     }
 
-    public static func makeMachine() throws -> Self {
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(using: &generator)
+        try self.init(using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -553,7 +553,7 @@ struct Replay {
         guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), trace: _decoded0, count: _decoded1, step: _decoded2, replaying: _decoded3))
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), trace: _decoded0, count: _decoded1, step: _decoded2, replaying: _decoded3))
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -856,7 +856,7 @@ struct Replay {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .asksOnlyMoves), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.asksOnlyMoves, named: "asksOnlyMoves", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .asksOnlyMoves)
         }
         return result
@@ -1472,7 +1472,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("23ee0e8f423f8eab1b0266fe184aca5e40a318ba18b7fb95fc35018c3f6f891a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7487744dafe17c109eb59add894afd0c8cc893277a204011d773eacc81511c31", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

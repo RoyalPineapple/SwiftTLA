@@ -378,7 +378,7 @@ package struct ExactExplorationVerdict {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -596,21 +596,21 @@ package struct ExactExplorationVerdict {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -635,7 +635,7 @@ package struct ExactExplorationVerdict {
         guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), limit: _decoded0, applies: _decoded1, finished: _decoded2, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), limit: _decoded0, applies: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -874,7 +874,7 @@ package struct ExactExplorationVerdict {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .limitsDescribeEvidence), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.limitsDescribeEvidence, named: "limitsDescribeEvidence", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .limitsDescribeEvidence)
         }
         return result
@@ -1396,7 +1396,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("5d237455ff7f0245fd1aedaeb63074a516de257fbdafd58f220c7ba962f72418", _build, [])
+        return ("5e4e6088d24f7693960fba1a14ca71edbb8e7f60ea2bb6916b1d3b9ef24605e7", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -727,7 +727,7 @@ package struct VisibleSymbols {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1133,21 +1133,21 @@ package struct VisibleSymbols {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1202,7 +1202,7 @@ package struct VisibleSymbols {
         guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), start: _decoded0, members: _decoded1, pairAtoms: _decoded2, pairSymbols: _decoded3, module: _decoded4, local: _decoded5, edge: _decoded6, member: _decoded7, fromEdge: _decoded8, value: _decoded9, high: _decoded10, low: _decoded11, clash: _decoded12, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), start: _decoded0, members: _decoded1, pairAtoms: _decoded2, pairSymbols: _decoded3, module: _decoded4, local: _decoded5, edge: _decoded6, member: _decoded7, fromEdge: _decoded8, value: _decoded9, high: _decoded10, low: _decoded11, clash: _decoded12, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1700,22 +1700,22 @@ package struct VisibleSymbols {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .internTableHoldsEachPairOnce), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.internTableHoldsEachPairOnce, named: "internTableHoldsEachPairOnce", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .internTableHoldsEachPairOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .eachModuleShowsEachSymbolOnce), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.eachModuleShowsEachSymbolOnce, named: "eachModuleShowsEachSymbolOnce", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .eachModuleShowsEachSymbolOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols), !self.`foldedModuleShowsExactly` {
+        if Self._checksInvariant(.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, named: "foldedModuleShowsExactly", in: checking), !self.`foldedModuleShowsExactly` {
             SwiftTLA._appendNativeOutcome(&result, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols)
         }
-        if SwiftTLA._nativeSetContains(checking, .clashIsFirstDuplicate), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.clashIsFirstDuplicate, named: "clashIsFirstDuplicate", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .clashIsFirstDuplicate)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunHasTheSymbolsOrTheFirstClash), !self.`finishedRunHasTheSymbolsOrTheFirstClash` {
+        if Self._checksInvariant(.finishedRunHasTheSymbolsOrTheFirstClash, named: "finishedRunHasTheSymbolsOrTheFirstClash", in: checking), !self.`finishedRunHasTheSymbolsOrTheFirstClash` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunHasTheSymbolsOrTheFirstClash)
         }
         return result
@@ -2395,7 +2395,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("eed3e80304a48f74f65d3de596170194a01ed6a9dae0ba3f69c85d4a03661833", _build, [])
+        return ("2088eb831561180c5643a9a502a14fc2b7f80dc5eb894cd6f3a820a82510f7bd", _build, [])
     }
 
     @_documentation(visibility: internal)

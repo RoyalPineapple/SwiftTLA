@@ -656,6 +656,8 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _review: ClaimReview
     }
@@ -770,7 +772,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             throw SwiftTLA.SystemMachineError.memberMismatch
         }
@@ -781,7 +783,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
         switch input {
         case .beginInitial:
             return ._input(.beginInitial)
@@ -1023,7 +1025,7 @@ struct ArrivalReview {
     }
 
     fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
-                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
+                                                 pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
         switch call.name {
         case "beginInitial" where call.arguments.count == 0:
             return ._input(.beginInitial)
@@ -1321,12 +1323,33 @@ struct ArrivalReview {
         }
     }
 
-    /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-    /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
+    public static var _checkerSubject: SwiftTLA.SystemSnapshot<_SwiftTLASystem>.Type {
+        SwiftTLA.SystemSnapshot<_SwiftTLASystem>.self
+    }
 
-    public static var _checkerSubject: Interleaving.Type {
-        Interleaving.self
+    public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration, using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings, using: &generator)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input)
+        }
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action,
+                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input, using: &generator)
+        }
     }
 
     public struct OwnedState {
@@ -1350,9 +1373,9 @@ struct ArrivalReview {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ArrivalReview.Interleaving.Property
+        fileprivate let _property: SwiftTLA._CheckedSubject<ArrivalReview>.Property
         fileprivate let _read: @Sendable (ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ArrivalReview.Interleaving.Property, read: @escaping @Sendable (ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SwiftTLA._CheckedSubject<ArrivalReview>.Property, read: @escaping @Sendable (ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1612,6 +1635,12 @@ struct ArrivalReview {
 
 
 
+        public static let authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] = [
+            .`admitsOnlyNewIncludedStates`: .init(file: "ArrivalReview.swift", line: 207, column: 5, endLine: 207, endColumn: 101, fileID: "SwiftTLA/ArrivalReview.swift"),
+            .`retainsOnlyKnownStates`: .init(file: "ArrivalReview.swift", line: 210, column: 5, endLine: 210, endColumn: 96, fileID: "SwiftTLA/ArrivalReview.swift"),
+            .`reviewsOnlyInClaims`: .init(file: "ArrivalReview.swift", line: 213, column: 5, endLine: 213, endColumn: 106, fileID: "SwiftTLA/ArrivalReview.swift"),
+            .`probesOnlyRedirects`: .init(file: "ArrivalReview.swift", line: 216, column: 5, endLine: 216, endColumn: 108, fileID: "SwiftTLA/ArrivalReview.swift")
+        ]
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`admitsOnlyNewIncludedStates`, name: "admitsOnlyNewIncludedStates", swiftName: "admitsOnlyNewIncludedStates", observesSystem: .fields) { _model, _query in
                 Self._readInvariant0(_model)
@@ -1687,7 +1716,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Interleaving.Action
+    public typealias _Input = _SwiftTLASystem.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1713,10 +1742,10 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 1:
-            return SwiftTLA._ownedMemberAction(ClaimReview.self, _turn).map(Interleaving.Action.`_inside_review`)
+            return SwiftTLA._ownedMemberAction(ClaimReview.self, _turn).map(_SwiftTLASystem.Action.`_inside_review`)
         default:
             return nil
         }
@@ -1998,7 +2027,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("a784a36446bc518a4de518e021f3146f96ff9ec4d55eb82ccdc7070733ac8728", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("e8c04cca9c575f3d3ce1db64188d25e7e45ac288356cab3b511393e1cfae7ca4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

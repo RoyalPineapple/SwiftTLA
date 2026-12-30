@@ -1345,6 +1345,8 @@ struct Checker {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _explore: Explore
         let _paths: PathSearch
@@ -1576,7 +1578,7 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             throw SwiftTLA.SystemMachineError.memberMismatch
         }
@@ -1587,7 +1589,7 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
         switch input {
         case .scopes(let _v0, let _v1):
             return ._input(.scopes(finite: _v0, moves: _v1))
@@ -2150,7 +2152,7 @@ struct Checker {
     }
 
     fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
-                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
+                                                 pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
         switch call.name {
         case "scopes" where call.arguments.count == 2:
             return ._input(.scopes(finite: try call._recordedArgument(0), moves: try call._recordedArgument(1)))
@@ -2841,12 +2843,33 @@ struct Checker {
         }
     }
 
-    /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-    /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
+    public static var _checkerSubject: SwiftTLA.SystemSnapshot<_SwiftTLASystem>.Type {
+        SwiftTLA.SystemSnapshot<_SwiftTLASystem>.self
+    }
 
-    public static var _checkerSubject: Interleaving.Type {
-        Interleaving.self
+    public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration, using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings, using: &generator)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input)
+        }
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action,
+                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input, using: &generator)
+        }
     }
 
     public struct OwnedState {
@@ -2888,9 +2911,9 @@ struct Checker {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Checker.Interleaving.Property
+        fileprivate let _property: SwiftTLA._CheckedSubject<Checker>.Property
         fileprivate let _read: @Sendable (Checker) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Checker.Interleaving.Property, read: @escaping @Sendable (Checker) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SwiftTLA._CheckedSubject<Checker>.Property, read: @escaping @Sendable (Checker) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -3320,6 +3343,11 @@ struct Checker {
 
 
 
+        public static let authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] = [
+            .`confirmationMatchesGraph`: .init(file: "Checker.swift", line: 484, column: 5, endLine: 490, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            .`receiptBoundToAnArrival`: .init(file: "Checker.swift", line: 492, column: 5, endLine: 498, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+            .`temporalOrder`: .init(file: "Checker.swift", line: 500, column: 5, endLine: 506, endColumn: 6, fileID: "SwiftTLA/Checker.swift")
+        ]
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`confirmationMatchesGraph`, name: "confirmationMatchesGraph", swiftName: "confirmationMatchesGraph", observesSystem: .fields) { _model, _query in
                 Self._readInvariant1(_model)
@@ -3411,7 +3439,7 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Interleaving.Action
+    public typealias _Input = _SwiftTLASystem.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3443,16 +3471,16 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 1:
-            return SwiftTLA._ownedMemberAction(Explore.self, _turn).map(Interleaving.Action.`_inside_explore`)
+            return SwiftTLA._ownedMemberAction(Explore.self, _turn).map(_SwiftTLASystem.Action.`_inside_explore`)
         case 2:
-            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(Interleaving.Action.`_inside_paths`)
+            return SwiftTLA._ownedMemberAction(PathSearch.self, _turn).map(_SwiftTLASystem.Action.`_inside_paths`)
         case 3:
-            return SwiftTLA._ownedMemberAction(Replay.self, _turn).map(Interleaving.Action.`_inside_replay`)
+            return SwiftTLA._ownedMemberAction(Replay.self, _turn).map(_SwiftTLASystem.Action.`_inside_replay`)
         case 4:
-            return SwiftTLA._ownedMemberAction(TemporalJudge.self, _turn).map(Interleaving.Action.`_inside_judge`)
+            return SwiftTLA._ownedMemberAction(TemporalJudge.self, _turn).map(_SwiftTLASystem.Action.`_inside_judge`)
         default:
             return nil
         }
@@ -4112,7 +4140,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("2a3e835f4e04e2f76154df6141ebc708da4716d7068c6bd3516d57ca2ba175c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("488f5d265f98470fd3ade8d836ab1749474cf80d4ee25fdb0b93d527423fcd83", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

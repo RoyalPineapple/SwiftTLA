@@ -1065,7 +1065,7 @@ struct FairCycleSearch {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-        try Self.makeMachine(state)
+        try Self(validating: state)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1590,21 +1590,21 @@ struct FairCycleSearch {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
     }
 
-    public static func makeMachine() throws -> Self {
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(using: &generator)
+        try self.init(using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1686,7 +1686,7 @@ struct FairCycleSearch {
         guard let _decoded21 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), searching: _decoded0, graph: _decoded1, ranks: _decoded2, fairness: _decoded3, required: _decoded4, root: _decoded5, node: _decoded6, visited: _decoded7, status: _decoded8, level: _decoded9, parent: _decoded10, parentEdge: _decoded11, numbered: _decoded12, head: _decoded13, current: _decoded14, edge: _decoded15, bestParent: _decoded16, bestEdge: _decoded17, found: _decoded18, walker: _decoded19, cycle: _decoded20, cycleEdges: _decoded21))
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), searching: _decoded0, graph: _decoded1, ranks: _decoded2, fairness: _decoded3, required: _decoded4, root: _decoded5, node: _decoded6, visited: _decoded7, status: _decoded8, level: _decoded9, parent: _decoded10, parentEdge: _decoded11, numbered: _decoded12, head: _decoded13, current: _decoded14, edge: _decoded15, bestParent: _decoded16, bestEdge: _decoded17, found: _decoded18, walker: _decoded19, cycle: _decoded20, cycleEdges: _decoded21))
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -2254,49 +2254,49 @@ struct FairCycleSearch {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .configurationsAreNumberedOnce), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.configurationsAreNumberedOnce, named: "configurationsAreNumberedOnce", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .configurationsAreNumberedOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .startsWithTheRootConfiguration), !self.`startsWithTheRootConfiguration` {
+        if Self._checksInvariant(.startsWithTheRootConfiguration, named: "startsWithTheRootConfiguration", in: checking), !self.`startsWithTheRootConfiguration` {
             SwiftTLA._appendNativeOutcome(&result, .startsWithTheRootConfiguration)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueCursorsAreValid), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.queueCursorsAreValid, named: "queueCursorsAreValid", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueCursorsAreValid)
         }
-        if SwiftTLA._nativeSetContains(checking, .configurationsFollowTheirEdge), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.configurationsFollowTheirEdge, named: "configurationsFollowTheirEdge", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .configurationsFollowTheirEdge)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueIsInLevelOrder), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.queueIsInLevelOrder, named: "queueIsInLevelOrder", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueIsInLevelOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .keptCompletionIsFair), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.keptCompletionIsFair, named: "keptCompletionIsFair", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .keptCompletionIsFair)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedCycleIsAFairClosedWalk), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.finishedCycleIsAFairClosedWalk, named: "finishedCycleIsAFairClosedWalk", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .finishedCycleIsAFairClosedWalk)
         }
-        if SwiftTLA._nativeSetContains(checking, .expandedEdgesAreAccountedFor), !self.`expandedEdgesAreAccountedFor` {
+        if Self._checksInvariant(.expandedEdgesAreAccountedFor, named: "expandedEdgesAreAccountedFor", in: checking), !self.`expandedEdgesAreAccountedFor` {
             SwiftTLA._appendNativeOutcome(&result, .expandedEdgesAreAccountedFor)
         }
-        if SwiftTLA._nativeSetContains(checking, .keptCompletionIsShortest), !Self._readInvariant8(self) {
+        if Self._checksInvariant(.keptCompletionIsShortest, named: "keptCompletionIsShortest", in: checking), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .keptCompletionIsShortest)
         }
-        if SwiftTLA._nativeSetContains(checking, .notFoundMeansNoFairCycle), !Self._readInvariant9(self) {
+        if Self._checksInvariant(.notFoundMeansNoFairCycle, named: "notFoundMeansNoFairCycle", in: checking), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .notFoundMeansNoFairCycle)
         }
-        if SwiftTLA._nativeSetContains(checking, .foundExpandedTheWinningLevel), !self.`foundExpandedTheWinningLevel` {
+        if Self._checksInvariant(.foundExpandedTheWinningLevel, named: "foundExpandedTheWinningLevel", in: checking), !self.`foundExpandedTheWinningLevel` {
             SwiftTLA._appendNativeOutcome(&result, .foundExpandedTheWinningLevel)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedCycleIsTheKeptCompletion), !Self._readInvariant11(self) {
+        if Self._checksInvariant(.finishedCycleIsTheKeptCompletion, named: "finishedCycleIsTheKeptCompletion", in: checking), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .finishedCycleIsTheKeptCompletion)
         }
-        if SwiftTLA._nativeSetContains(checking, .configurationsDescribeTheirWalks), !Self._readInvariant12(self) {
+        if Self._checksInvariant(.configurationsDescribeTheirWalks, named: "configurationsDescribeTheirWalks", in: checking), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .configurationsDescribeTheirWalks)
         }
-        if SwiftTLA._nativeSetContains(checking, .completionsMatchFairnessDefinition), !Self._readInvariant13(self) {
+        if Self._checksInvariant(.completionsMatchFairnessDefinition, named: "completionsMatchFairnessDefinition", in: checking), !Self._readInvariant13(self) {
             SwiftTLA._appendNativeOutcome(&result, .completionsMatchFairnessDefinition)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedCycleIsFairByDefinition), !Self._readInvariant14(self) {
+        if Self._checksInvariant(.finishedCycleIsFairByDefinition, named: "finishedCycleIsFairByDefinition", in: checking), !Self._readInvariant14(self) {
             SwiftTLA._appendNativeOutcome(&result, .finishedCycleIsFairByDefinition)
         }
         return result
@@ -3348,7 +3348,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("3201b83a89e2f79aca137c3e83e45ca46832a69b78a210e9b9cef6c2eb7f242e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4c4ed8cc5a1e715925c2f971bac572e7fd5705de3dedfe0565c96747f3e31bf0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

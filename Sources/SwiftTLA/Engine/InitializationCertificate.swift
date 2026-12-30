@@ -546,7 +546,7 @@ package struct InitializationCertificate {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -835,21 +835,21 @@ package struct InitializationCertificate {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -883,7 +883,7 @@ package struct InitializationCertificate {
         guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), initializedBy: _decoded0, admitted: _decoded1, cursor: _decoded2, reason: _decoded3, offendingEntry: _decoded4, offender: _decoded5, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), initializedBy: _decoded0, admitted: _decoded1, cursor: _decoded2, reason: _decoded3, offendingEntry: _decoded4, offender: _decoded5, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1378,19 +1378,19 @@ package struct InitializationCertificate {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .initializedByRecordsTheAdmittedEntries), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.initializedByRecordsTheAdmittedEntries, named: "initializedByRecordsTheAdmittedEntries", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .initializedByRecordsTheAdmittedEntries)
         }
-        if SwiftTLA._nativeSetContains(checking, .eachAdmittedEntryReadsOnlyEarlierEntries), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.eachAdmittedEntryReadsOnlyEarlierEntries, named: "eachAdmittedEntryReadsOnlyEarlierEntries", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .eachAdmittedEntryReadsOnlyEarlierEntries)
         }
-        if SwiftTLA._nativeSetContains(checking, .certifiedEntriesComeAfterEveryEarlierReadyVariable), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.certifiedEntriesComeAfterEveryEarlierReadyVariable, named: "certifiedEntriesFollowEarlierReadyOnes", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .certifiedEntriesComeAfterEveryEarlierReadyVariable)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunCertifiesOrNamesTheFirstOffender), !self.`finishedRunCertifiesOrNamesOffender` {
+        if Self._checksInvariant(.finishedRunCertifiesOrNamesTheFirstOffender, named: "finishedRunCertifiesOrNamesOffender", in: checking), !self.`finishedRunCertifiesOrNamesOffender` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunCertifiesOrNamesTheFirstOffender)
         }
         return result
@@ -2009,7 +2009,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("141284866f010a56070622abc4b2e4a264135d0d072829ddcc3af4eebac1516d", _build, [])
+        return ("d50efdf3051ed8ba1c910161d84dfca59ccf5b2cb97a06bf5df69cd0d790eb2f", _build, [])
     }
 
     @_documentation(visibility: internal)

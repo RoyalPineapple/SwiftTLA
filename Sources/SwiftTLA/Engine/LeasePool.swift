@@ -478,7 +478,7 @@ public struct LeasePool {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -632,21 +632,21 @@ public struct LeasePool {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -671,7 +671,7 @@ public struct LeasePool {
         guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), closed: _decoded0, pending: _decoded1, retired: _decoded2, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), closed: _decoded0, pending: _decoded1, retired: _decoded2, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -970,7 +970,7 @@ public struct LeasePool {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .accounted), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.accounted, named: "accounted", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .accounted)
         }
         return result
@@ -1574,7 +1574,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("86cd6020fecb3bf7a5b32b7a09dd0bb52717a32e60c28967106ada64b2b42b7e", _build, [])
+        return ("383196e16c70159f14c9501d142e95a02931444ef049c0db1909a95820a8df8b", _build, [])
     }
 
     @_documentation(visibility: internal)

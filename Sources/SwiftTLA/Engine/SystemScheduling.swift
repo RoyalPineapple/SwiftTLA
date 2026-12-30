@@ -1031,7 +1031,7 @@ struct SystemScheduling {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1402,21 +1402,21 @@ struct SystemScheduling {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1480,7 +1480,7 @@ struct SystemScheduling {
         guard let _decoded15 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), length: _decoded0, sent: _decoded1, removed: _decoded2, queueIDs: _decoded3, lastRemoved: _decoded4, accepting: _decoded5, replies: _decoded6, ready: _decoded7, order: _decoded8, ran: _decoded9, outcome: _decoded10, ranAccepted: _decoded11, ranSent: _decoded12, ranAdmitted: _decoded13, progress: _decoded14, overtaken: _decoded15, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), length: _decoded0, sent: _decoded1, removed: _decoded2, queueIDs: _decoded3, lastRemoved: _decoded4, accepting: _decoded5, replies: _decoded6, ready: _decoded7, order: _decoded8, ran: _decoded9, outcome: _decoded10, ranAccepted: _decoded11, ranSent: _decoded12, ranAdmitted: _decoded13, progress: _decoded14, overtaken: _decoded15, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -2124,43 +2124,43 @@ struct SystemScheduling {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .orderIsPermutation), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.orderIsPermutation, named: "orderIsPermutation", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .orderIsPermutation)
         }
-        if SwiftTLA._nativeSetContains(checking, .onlyAnEnabledStepIsPicked), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.onlyAnEnabledStepIsPicked, named: "onlyAnEnabledStepIsPicked", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .onlyAnEnabledStepIsPicked)
         }
-        if SwiftTLA._nativeSetContains(checking, .quietExactlyWhenNothingIsEnabled), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.quietExactlyWhenNothingIsEnabled, named: "quietExactlyWhenNothingIsEnabled", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .quietExactlyWhenNothingIsEnabled)
         }
-        if SwiftTLA._nativeSetContains(checking, .lastToRunEndsTheOrder), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.lastToRunEndsTheOrder, named: "lastToRunEndsTheOrder", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .lastToRunEndsTheOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .boundedOvertaking), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.boundedOvertaking, named: "boundedOvertaking", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .boundedOvertaking)
         }
-        if SwiftTLA._nativeSetContains(checking, .overtakingUsesEarlierPositions), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.overtakingUsesEarlierPositions, named: "overtakingUsesEarlierPositions", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .overtakingUsesEarlierPositions)
         }
-        if SwiftTLA._nativeSetContains(checking, .oldestFirstChoosesEarliest), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.oldestFirstChoosesEarliest, named: "oldestFirstChoosesEarliest", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .oldestFirstChoosesEarliest)
         }
-        if SwiftTLA._nativeSetContains(checking, .stoppingIsTheRule), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.stoppingIsTheRule, named: "stoppingIsTheRule", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .stoppingIsTheRule)
         }
-        if SwiftTLA._nativeSetContains(checking, .idleSystemIsQuiet), !Self._readInvariant8(self) {
+        if Self._checksInvariant(.idleSystemIsQuiet, named: "idleSystemIsQuiet", in: checking), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .idleSystemIsQuiet)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), !Self._readInvariant9(self) {
+        if Self._checksInvariant(.queueWithinCapacity, named: "queueWithinCapacity", in: checking), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueWithinCapacity)
         }
-        if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), !Self._readInvariant10(self) {
+        if Self._checksInvariant(.firstInFirstOut, named: "firstInFirstOut", in: checking), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .firstInFirstOut)
         }
-        if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptance), !Self._readInvariant11(self) {
+        if Self._checksInvariant(.removedOnlyByAcceptance, named: "removedOnlyByAcceptance", in: checking), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .removedOnlyByAcceptance)
         }
-        if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), !Self._readInvariant12(self) {
+        if Self._checksInvariant(.insideSendsAreAdmitted, named: "insideSendsAreAdmitted", in: checking), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .insideSendsAreAdmitted)
         }
         if SwiftTLA._nativeSetContains(checking, .__step_assert_routeReturn_0), try !Self._assertion13(in: self, configuration: configuration) {
@@ -3232,7 +3232,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("8ed4ce0e94b760dcc9dc14142b38ea4725425ca5d7f78c4b8a52126aedc4aac2", _build, [])
+        return ("f0f742f53247dccfb58b38df0b55fd7c45174a9c46eb5fd5e76940c420d8ae44", _build, [])
     }
 
     @_documentation(visibility: internal)

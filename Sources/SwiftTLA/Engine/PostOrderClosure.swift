@@ -639,7 +639,7 @@ package struct PostOrderClosure {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1010,21 +1010,21 @@ package struct PostOrderClosure {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1079,7 +1079,7 @@ package struct PostOrderClosure {
         guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), discovered: _decoded0, onStack: _decoded1, cursor: _decoded2, foundBy: _decoded3, stack: _decoded4, depth: _decoded5, preorder: _decoded6, order: _decoded7, edges: _decoded8, rootsRead: _decoded9, candidate: _decoded10, copied: _decoded11, cycle: _decoded12, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), discovered: _decoded0, onStack: _decoded1, cursor: _decoded2, foundBy: _decoded3, stack: _decoded4, depth: _decoded5, preorder: _decoded6, order: _decoded7, edges: _decoded8, rootsRead: _decoded9, candidate: _decoded10, copied: _decoded11, cycle: _decoded12, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1540,28 +1540,28 @@ package struct PostOrderClosure {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .stackIsAPathFromTheRoot), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.stackIsAPathFromTheRoot, named: "stackIsAPathFromTheRoot", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .stackIsAPathFromTheRoot)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyEnteredNodeIsARootOrFoundByAnEdge), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.everyEnteredNodeIsARootOrFoundByAnEdge, named: "everyEnteredNodeIsARootOrFoundByAnEdge", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyEnteredNodeIsARootOrFoundByAnEdge)
         }
-        if SwiftTLA._nativeSetContains(checking, .edgesHoldEachReadEdgeOnce), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.edgesHoldEachReadEdgeOnce, named: "edgesHoldEachReadEdgeOnce", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .edgesHoldEachReadEdgeOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, named: "finishedEdgesLeadToEarlierNodes", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunHasAnOrderOrACycle), !self.`finishedRunHasAnOrderOrACycle` {
+        if Self._checksInvariant(.finishedRunHasAnOrderOrACycle, named: "finishedRunHasAnOrderOrACycle", in: checking), !self.`finishedRunHasAnOrderOrACycle` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunHasAnOrderOrACycle)
         }
-        if SwiftTLA._nativeSetContains(checking, .edgesFromEachNodeAreReadInOrder), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.edgesFromEachNodeAreReadInOrder, named: "edgesFromEachNodeAreReadInOrder", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .edgesFromEachNodeAreReadInOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .cycleIsClosingEdgeAndStackSuffix), !self.`cycleIsClosingEdgeAndStackSuffix` {
+        if Self._checksInvariant(.cycleIsClosingEdgeAndStackSuffix, named: "cycleIsClosingEdgeAndStackSuffix", in: checking), !self.`cycleIsClosingEdgeAndStackSuffix` {
             SwiftTLA._appendNativeOutcome(&result, .cycleIsClosingEdgeAndStackSuffix)
         }
         return result
@@ -2185,7 +2185,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("b6845c3462f6c9998511b9fd10c802707490b4aedc0c49b771f83085d2a1844c", _build, [])
+        return ("3e29290a883fdcfa9245e03366c1390596428f2cad9a2dc08a3a9c2d627e79e6", _build, [])
     }
 
     @_documentation(visibility: internal)

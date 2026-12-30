@@ -335,7 +335,7 @@ package struct PublicActionVerdict {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-        try Self.makeMachine(state)
+        try Self(validating: state)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -514,21 +514,21 @@ package struct PublicActionVerdict {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
     }
 
-    public static func makeMachine() throws -> Self {
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(using: &generator)
+        try self.init(using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -562,7 +562,7 @@ package struct PublicActionVerdict {
         guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Verdict.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), expectedKind: _decoded0, observedKind: _decoded1, payloadMatches: _decoded2, snapshotUnchanged: _decoded3, evaluated: _decoded4, verdict: _decoded5))
+        return try Self(validating: Self(_swiftTLAFields: (), expectedKind: _decoded0, observedKind: _decoded1, payloadMatches: _decoded2, snapshotUnchanged: _decoded3, evaluated: _decoded4, verdict: _decoded5))
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -809,13 +809,13 @@ package struct PublicActionVerdict {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .evaluatedInteractionHasAVerdict), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.evaluatedInteractionHasAVerdict, named: "evaluatedInteractionHasAVerdict", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .evaluatedInteractionHasAVerdict)
         }
-        if SwiftTLA._nativeSetContains(checking, .invalidStartIsSeparate), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.invalidStartIsSeparate, named: "invalidStartIsSeparate", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .invalidStartIsSeparate)
         }
-        if SwiftTLA._nativeSetContains(checking, .passedRequiresCorrectResultAndRollback), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.passedRequiresCorrectResultAndRollback, named: "passedRequiresCorrectResultAndRollback", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .passedRequiresCorrectResultAndRollback)
         }
         return result
@@ -1366,7 +1366,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ef7a66d72df4b7d59c509dec74614528d1a448be45cc5c66325e4b708c280a4e", _build, [])
+        return ("8ce94c9496619fa927f180182e5349d2b8ba226da0aa6232f4e4bb9d60e041bd", _build, [])
     }
 
     @_documentation(visibility: internal)

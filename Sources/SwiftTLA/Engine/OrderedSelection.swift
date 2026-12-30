@@ -272,7 +272,7 @@ package struct OrderedSelection {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -412,21 +412,21 @@ package struct OrderedSelection {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -451,7 +451,7 @@ package struct OrderedSelection {
         guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), position: _decoded0, selected: _decoded1, finished: _decoded2, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), position: _decoded0, selected: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -688,10 +688,10 @@ package struct OrderedSelection {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .earlierMembersDidNotMatch), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.earlierMembersDidNotMatch, named: "earlierMembersDidNotMatch", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .earlierMembersDidNotMatch)
         }
-        if SwiftTLA._nativeSetContains(checking, .selectedIsFirstMatch), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.selectedIsFirstMatch, named: "selectedIsFirstMatch", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .selectedIsFirstMatch)
         }
         return result
@@ -1094,7 +1094,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("2179692f1fac27db2f2872fce416ac972d1ef07081b46920d880d1bcd605459f", _build, [])
+        return ("6ddc4a40277ee1ca1ad56b45aba22b677a54e66336c877bf565c7ec67cd9bff0", _build, [])
     }
 
     @_documentation(visibility: internal)

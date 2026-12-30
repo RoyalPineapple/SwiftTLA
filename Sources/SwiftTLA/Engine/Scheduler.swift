@@ -109,7 +109,7 @@ package struct Scheduler {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-        try Self.makeMachine(state)
+        try Self(validating: state)
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -209,21 +209,21 @@ package struct Scheduler {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
     }
 
-    public static func makeMachine() throws -> Self {
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(using: &generator)
+        try self.init(using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -242,7 +242,7 @@ package struct Scheduler {
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), order: _decoded0))
+        return try Self(validating: Self(_swiftTLAFields: (), order: _decoded0))
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -864,7 +864,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f85dbbf67a322db12a084968d9fd2a1f9fe64630bafbc81affadb79b3cd0f1ef", _build, [])
+        return ("d4f4a78a856e6f5e063e2a4ebe0bfe01fe4ceb1d97c4dc7702cddb062d16f5af", _build, [])
     }
 
     @_documentation(visibility: internal)

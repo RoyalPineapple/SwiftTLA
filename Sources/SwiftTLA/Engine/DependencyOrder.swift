@@ -574,7 +574,7 @@ package struct DependencyOrder {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -884,21 +884,21 @@ package struct DependencyOrder {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -941,7 +941,7 @@ package struct DependencyOrder {
         guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), rank: _decoded0, onPath: _decoded1, order: _decoded2, lowest: _decoded3, candidate: _decoded4, edge: _decoded5, path: _decoded6, cursor: _decoded7, cycle: _decoded8, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), rank: _decoded0, onPath: _decoded1, order: _decoded2, lowest: _decoded3, candidate: _decoded4, edge: _decoded5, path: _decoded6, cursor: _decoded7, cycle: _decoded8, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1448,28 +1448,28 @@ package struct DependencyOrder {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .orderHoldsEachPlacedDeclarationOnce), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.orderHoldsEachPlacedDeclarationOnce, named: "orderHoldsEachPlacedDeclarationOnce", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .orderHoldsEachPlacedDeclarationOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyDependencyComesFirst), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.everyDependencyComesFirst, named: "everyDependencyComesFirst", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyDependencyComesFirst)
         }
-        if SwiftTLA._nativeSetContains(checking, .eachPlacedDeclarationIsTheFirstReadyOne), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.eachPlacedDeclarationIsTheFirstReadyOne, named: "eachPlacedDeclarationIsTheFirstReadyOne", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .eachPlacedDeclarationIsTheFirstReadyOne)
         }
-        if SwiftTLA._nativeSetContains(checking, .lowestIsTheFirstUnplacedDeclaration), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.lowestIsTheFirstUnplacedDeclaration, named: "lowestIsTheFirstUnplacedDeclaration", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .lowestIsTheFirstUnplacedDeclaration)
         }
-        if SwiftTLA._nativeSetContains(checking, .pathFollowsTheFirstUnplacedDependency), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.pathFollowsTheFirstUnplacedDependency, named: "pathFollowsTheFirstUnplacedDependency", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .pathFollowsTheFirstUnplacedDependency)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunHasAnOrderOrACycle), !self.`finishedRunHasAnOrderOrACycle` {
+        if Self._checksInvariant(.finishedRunHasAnOrderOrACycle, named: "finishedRunHasAnOrderOrACycle", in: checking), !self.`finishedRunHasAnOrderOrACycle` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunHasAnOrderOrACycle)
         }
-        if SwiftTLA._nativeSetContains(checking, .cycleIsFirstRepeatedPathSuffix), !self.`cycleIsFirstRepeatedPathSuffix` {
+        if Self._checksInvariant(.cycleIsFirstRepeatedPathSuffix, named: "cycleIsFirstRepeatedPathSuffix", in: checking), !self.`cycleIsFirstRepeatedPathSuffix` {
             SwiftTLA._appendNativeOutcome(&result, .cycleIsFirstRepeatedPathSuffix)
         }
         return result
@@ -2112,7 +2112,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("bb0d1e24a8b5fef3de45296d8a6df053a31de668db850154c00b9e127c0f5769", _build, [])
+        return ("0a28fca86bdb1af345e1f8b665ac199a2a2a19af8efdd49c435905d623c5835f", _build, [])
     }
 
     @_documentation(visibility: internal)

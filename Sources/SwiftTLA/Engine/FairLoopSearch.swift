@@ -402,6 +402,8 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _splitter: TarjanSplitter
         let _judge: GroupJudge
@@ -478,7 +480,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             throw SwiftTLA.SystemMachineError.memberMismatch
         }
@@ -489,7 +491,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
         switch input {
         case .search(let _v0, let _v1, let _v2, let _v3):
             return ._input(.search(graph: _v0, fairness: _v1, within: _v2, meeting: _v3))
@@ -613,7 +615,7 @@ struct FairLoopSearch {
     }
 
     fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
-                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
+                                                 pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
         switch call.name {
         case "search" where call.arguments.count == 4:
             return ._input(.search(graph: try call._recordedArgument(0), fairness: try call._recordedArgument(1), within: try call._recordedArgument(2), meeting: try call._recordedArgument(3)))
@@ -933,14 +935,14 @@ struct FairLoopSearch {
 
     fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self,
                                              query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _selected: Interleaving.Action
+        let _selected: _SwiftTLASystem.Action
         switch _action {
         case .search:
             _selected = ._input(_action)
         case .judgeNext:
             _selected = .`_inside_self`(_action)
         }
-        return try Interleaving._ownedEnabled(_selected, on: _model, query: query)
+        return try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._ownedEnabled(_selected, on: _model, query: query)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -1030,12 +1032,33 @@ struct FairLoopSearch {
         }
     }
 
-    /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-    /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
+    public static var _checkerSubject: SwiftTLA.SystemSnapshot<_SwiftTLASystem>.Type {
+        SwiftTLA.SystemSnapshot<_SwiftTLASystem>.self
+    }
 
-    public static var _checkerSubject: Interleaving.Type {
-        Interleaving.self
+    public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    public init(using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input)
+        }
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action,
+                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input, using: &generator)
+        }
     }
 
     public struct OwnedState {
@@ -1080,9 +1103,9 @@ struct FairLoopSearch {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: FairLoopSearch.Interleaving.Property
+        fileprivate let _property: SwiftTLA._CheckedSubject<FairLoopSearch>.Property
         fileprivate let _read: @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: FairLoopSearch.Interleaving.Property, read: @escaping @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SwiftTLA._CheckedSubject<FairLoopSearch>.Property, read: @escaping @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1370,6 +1393,10 @@ struct FairLoopSearch {
 
 
 
+        public static let authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] = [
+            .`fairGroupsAreFair`: .init(file: "FairLoopSearch.swift", line: 120, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
+            .`retriesShrink`: .init(file: "FairLoopSearch.swift", line: 127, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift")
+        ]
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`fairGroupsAreFair`, name: "fairGroupsAreFair", swiftName: "fairGroupsAreFair", observesSystem: .fields) { _model, _query in
                 Self._readInvariant0(_model)
@@ -1447,7 +1474,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Interleaving.Action
+    public typealias _Input = _SwiftTLASystem.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1477,7 +1504,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 0:
             switch _turn.turn {
@@ -1487,9 +1514,9 @@ struct FairLoopSearch {
                 return nil
             }
         case 1:
-            return SwiftTLA._ownedMemberAction(TarjanSplitter.self, _turn).map(Interleaving.Action.`_inside_splitter`)
+            return SwiftTLA._ownedMemberAction(TarjanSplitter.self, _turn).map(_SwiftTLASystem.Action.`_inside_splitter`)
         case 2:
-            return SwiftTLA._ownedMemberAction(GroupJudge.self, _turn).map(Interleaving.Action.`_inside_judge`)
+            return SwiftTLA._ownedMemberAction(GroupJudge.self, _turn).map(_SwiftTLASystem.Action.`_inside_judge`)
         default:
             return nil
         }
@@ -1754,7 +1781,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("6490ccbcc462b2901f63c64b1a50b1eaf64c4cbf39213d33acf87a0e7c2a1b46", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("7306f137cb6a9c6265bc88f70a5e9eb6adf6c1e02bb54574d7c1b08ba2e3b5d1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

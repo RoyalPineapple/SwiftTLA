@@ -533,7 +533,7 @@ package struct CandidateIndex {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -735,21 +735,21 @@ package struct CandidateIndex {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -783,7 +783,7 @@ package struct CandidateIndex {
         guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), phase: _decoded0, consumed: _decoded1, kept: _decoded2, slots: _decoded3, position: _decoded4, rebuilding: _decoded5, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, consumed: _decoded1, kept: _decoded2, slots: _decoded3, position: _decoded4, rebuilding: _decoded5, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -1155,25 +1155,25 @@ package struct CandidateIndex {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .representativesAreUnique), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.representativesAreUnique, named: "representativesAreUnique", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .representativesAreUnique)
         }
-        if SwiftTLA._nativeSetContains(checking, .representativesBelongToConsideredPrefix), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.representativesBelongToConsideredPrefix, named: "representativesBelongToConsideredPrefix", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .representativesBelongToConsideredPrefix)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyConsideredValueIsKept), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.everyConsideredValueIsKept, named: "everyConsideredValueIsKept", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyConsideredValueIsKept)
         }
-        if SwiftTLA._nativeSetContains(checking, .completedIndexHasEveryValue), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.completedIndexHasEveryValue, named: "completedIndexHasEveryValue", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .completedIndexHasEveryValue)
         }
-        if SwiftTLA._nativeSetContains(checking, .occupiedSlotsAreUnique), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.occupiedSlotsAreUnique, named: "occupiedSlotsAreUnique", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .occupiedSlotsAreUnique)
         }
-        if SwiftTLA._nativeSetContains(checking, .completedTableHasRoomAndAllEntries), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.completedTableHasRoomAndAllEntries, named: "completedTableHasRoomAndAllEntries", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .completedTableHasRoomAndAllEntries)
         }
-        if SwiftTLA._nativeSetContains(checking, .keptCandidatesHaveReachableSlots), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.keptCandidatesHaveReachableSlots, named: "keptCandidatesHaveReachableSlots", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .keptCandidatesHaveReachableSlots)
         }
         return result
@@ -1760,7 +1760,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("f795fcaf031bd55ee7dfe87c2b60dc0a13c1329bc4be9d95f81779fb9227cbd5", _build, [])
+        return ("1a4e491508d16176a885529657efeff53b2b975b69b499bf2ac8eb81b09315f7", _build, [])
     }
 
     @_documentation(visibility: internal)

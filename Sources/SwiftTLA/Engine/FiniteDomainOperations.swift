@@ -545,7 +545,7 @@ package struct FiniteDomainOperations {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -728,21 +728,21 @@ package struct FiniteDomainOperations {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -770,7 +770,7 @@ package struct FiniteDomainOperations {
         guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), phase: _decoded0, rank: _decoded1, points: _decoded2, picked: _decoded3, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, rank: _decoded1, points: _decoded2, picked: _decoded3, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -1121,22 +1121,22 @@ package struct FiniteDomainOperations {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .enumerationHasNoDuplicates), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.enumerationHasNoDuplicates, named: "enumerationHasNoDuplicates", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .enumerationHasNoDuplicates)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyPointInDomain), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.everyPointInDomain, named: "everyPointInDomain", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyPointInDomain)
         }
-        if SwiftTLA._nativeSetContains(checking, .ranksAndPointsAgree), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.ranksAndPointsAgree, named: "ranksAndPointsAgree", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .ranksAndPointsAgree)
         }
-        if SwiftTLA._nativeSetContains(checking, .completedEnumerationHasEveryPoint), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.completedEnumerationHasEveryPoint, named: "completedEnumerationHasEveryPoint", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .completedEnumerationHasEveryPoint)
         }
-        if SwiftTLA._nativeSetContains(checking, .sampleContainsDistinctRanks), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.sampleContainsDistinctRanks, named: "sampleContainsDistinctRanks", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .sampleContainsDistinctRanks)
         }
-        if SwiftTLA._nativeSetContains(checking, .sampleHasRequestedCardinality), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.sampleHasRequestedCardinality, named: "sampleHasRequestedCardinality", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .sampleHasRequestedCardinality)
         }
         return result
@@ -1714,7 +1714,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("3264ef8f749198d4ca926e3aa94bc7928e4c0b37105042cb0a9e0bbc1383afb8", _build, [])
+        return ("c90b0c55759e0ef1647b9e7e9153a0d6f53923ce8bac54ba13b5962cdb2c67b2", _build, [])
     }
 
     @_documentation(visibility: internal)

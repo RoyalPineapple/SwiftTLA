@@ -776,7 +776,7 @@ package struct ValueNumbering {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1153,21 +1153,21 @@ package struct ValueNumbering {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1219,7 +1219,7 @@ package struct ValueNumbering {
         guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), visited: _decoded0, value: _decoded1, frames: _decoded2, cursors: _decoded3, admitted: _decoded4, classes: _decoded5, counts: _decoded6, costs: _decoded7, order: _decoded8, node: _decoded9, number: _decoded10, edge: _decoded11, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), visited: _decoded0, value: _decoded1, frames: _decoded2, cursors: _decoded3, admitted: _decoded4, classes: _decoded5, counts: _decoded6, costs: _decoded7, order: _decoded8, node: _decoded9, number: _decoded10, edge: _decoded11, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1829,34 +1829,34 @@ package struct ValueNumbering {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .walkIsAPathOfOpenNodes), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.walkIsAPathOfOpenNodes, named: "walkIsAPathOfOpenNodes", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .walkIsAPathOfOpenNodes)
         }
-        if SwiftTLA._nativeSetContains(checking, .classesAreTheKeysOfNumberedNodes), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.classesAreTheKeysOfNumberedNodes, named: "classesAreTheKeysOfNumberedNodes", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .classesAreTheKeysOfNumberedNodes)
         }
-        if SwiftTLA._nativeSetContains(checking, .classesHaveDistinctKeys), !self.`classesHaveDistinctKeys` {
+        if Self._checksInvariant(.classesHaveDistinctKeys, named: "classesHaveDistinctKeys", in: checking), !self.`classesHaveDistinctKeys` {
             SwiftTLA._appendNativeOutcome(&result, .classesHaveDistinctKeys)
         }
-        if SwiftTLA._nativeSetContains(checking, .childrenAreNumberedFirst), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.childrenAreNumberedFirst, named: "childrenAreNumberedFirst", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .childrenAreNumberedFirst)
         }
-        if SwiftTLA._nativeSetContains(checking, .costsAreCapped), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.costsAreCapped, named: "costsAreCapped", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .costsAreCapped)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunNumbersEveryEligibleNode), !self.`finishedRunNumbersEveryEligibleNode` {
+        if Self._checksInvariant(.finishedRunNumbersEveryEligibleNode, named: "finishedRunNumbersEveryEligibleNode", in: checking), !self.`finishedRunNumbersEveryEligibleNode` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunNumbersEveryEligibleNode)
         }
-        if SwiftTLA._nativeSetContains(checking, .costsAreTheCostsOfTheKeys), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.costsAreTheCostsOfTheKeys, named: "costsAreTheCostsOfTheKeys", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .costsAreTheCostsOfTheKeys)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunCountsEveryUse), !self.`finishedRunCountsEveryUse` {
+        if Self._checksInvariant(.finishedRunCountsEveryUse, named: "finishedRunCountsEveryUse", in: checking), !self.`finishedRunCountsEveryUse` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunCountsEveryUse)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedVisitsExactlyTheRootClosure), !self.`finishedVisitsExactlyTheRootClosure` {
+        if Self._checksInvariant(.finishedVisitsExactlyTheRootClosure, named: "finishedVisitsExactlyTheRootClosure", in: checking), !self.`finishedVisitsExactlyTheRootClosure` {
             SwiftTLA._appendNativeOutcome(&result, .finishedVisitsExactlyTheRootClosure)
         }
         return result
@@ -2633,7 +2633,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("66437165f5d624607f623646bc61b9e7d3313aff5fd5eb0addacd4d49b9fbe61", _build, [])
+        return ("5df242b7c51b6c3b553445a7197187bb11ae29fe4311a1e704b830136da6ae13", _build, [])
     }
 
     @_documentation(visibility: internal)

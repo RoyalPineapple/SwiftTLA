@@ -590,7 +590,7 @@ struct TarjanSplitter {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-        try Self.makeMachine(state)
+        try Self(validating: state)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1000,21 +1000,21 @@ struct TarjanSplitter {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
     }
 
-    public static func makeMachine() throws -> Self {
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(using: &generator)
+        try self.init(using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1075,7 +1075,7 @@ struct TarjanSplitter {
         guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: [Set<SwiftTLA.TLAValue.IntegerLiteralType>].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), graph: _decoded0, asked: _decoded1, nodes: _decoded2, index: _decoded3, lowlink: _decoded4, next: _decoded5, slot: _decoded6, reached: _decoded7, base: _decoded8, order: _decoded9, tried: _decoded10, stack: _decoded11, height: _decoded12, path: _decoded13, groups: _decoded14))
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), graph: _decoded0, asked: _decoded1, nodes: _decoded2, index: _decoded3, lowlink: _decoded4, next: _decoded5, slot: _decoded6, reached: _decoded7, base: _decoded8, order: _decoded9, tried: _decoded10, stack: _decoded11, height: _decoded12, path: _decoded13, groups: _decoded14))
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1535,16 +1535,16 @@ struct TarjanSplitter {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .stackHoldsOpenStates), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.stackHoldsOpenStates, named: "stackHoldsOpenStates", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .stackHoldsOpenStates)
         }
-        if SwiftTLA._nativeSetContains(checking, .groupsAreComponents), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.groupsAreComponents, named: "groupsAreComponents", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .groupsAreComponents)
         }
-        if SwiftTLA._nativeSetContains(checking, .pathIsInDiscoveryOrder), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.pathIsInDiscoveryOrder, named: "pathIsInDiscoveryOrder", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .pathIsInDiscoveryOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .answerCoversTheRequest), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.answerCoversTheRequest, named: "answerCoversTheRequest", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .answerCoversTheRequest)
         }
         return result
@@ -2364,7 +2364,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("ff68c2aa97a1709e4b48e8bde4b8334bd7ec13e7274fd37ad0fece731e9a6f1f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9b633cb7986024577351c22c571a3b341d0ff8dfccff7539378d37604afca191", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

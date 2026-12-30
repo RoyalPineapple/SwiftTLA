@@ -467,7 +467,7 @@ package struct ChoiceEnumeration {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -689,21 +689,21 @@ package struct ChoiceEnumeration {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -743,7 +743,7 @@ package struct ChoiceEnumeration {
         guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Phase.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), script: _decoded0, taken: _decoded1, sizes: _decoded2, orderCount: _decoded3, orderNodes: _decoded4, node: _decoded5, ended: _decoded6, phase: _decoded7, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), script: _decoded0, taken: _decoded1, sizes: _decoded2, orderCount: _decoded3, orderNodes: _decoded4, node: _decoded5, ended: _decoded6, phase: _decoded7, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -1011,16 +1011,16 @@ package struct ChoiceEnumeration {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .scriptNamesOfferedValues), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.scriptNamesOfferedValues, named: "scriptNamesOfferedValues", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .scriptNamesOfferedValues)
         }
-        if SwiftTLA._nativeSetContains(checking, .cachedOrdersFollowTheScript), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.cachedOrdersFollowTheScript, named: "cachedOrdersFollowTheScript", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .cachedOrdersFollowTheScript)
         }
-        if SwiftTLA._nativeSetContains(checking, .noCombinationRunsTwice), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.noCombinationRunsTwice, named: "noCombinationRunsTwice", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .noCombinationRunsTwice)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyCombinationRuns), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.everyCombinationRuns, named: "everyCombinationRuns", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyCombinationRuns)
         }
         return result
@@ -1520,7 +1520,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("addd66695d9cd2cfcd89d3295713dca49ae8adf45530130a11f11664c2ba57e0", _build, [])
+        return ("29c6cfebd545ad9e933f405c1e7acca22f72c8014d6daf673cba0c4e4254de7c", _build, [])
     }
 
     @_documentation(visibility: internal)

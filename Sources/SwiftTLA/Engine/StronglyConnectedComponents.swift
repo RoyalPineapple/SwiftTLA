@@ -654,7 +654,7 @@ package struct StronglyConnectedComponents {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -999,21 +999,21 @@ package struct StronglyConnectedComponents {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1065,7 +1065,7 @@ package struct StronglyConnectedComponents {
         guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), index: _decoded0, lowlink: _decoded1, component: _decoded2, parent: _decoded3, cursor: _decoded4, stack: _decoded5, top: _decoded6, discovered: _decoded7, components: _decoded8, root: _decoded9, current: _decoded10, candidate: _decoded11, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), index: _decoded0, lowlink: _decoded1, component: _decoded2, parent: _decoded3, cursor: _decoded4, stack: _decoded5, top: _decoded6, discovered: _decoded7, components: _decoded8, root: _decoded9, current: _decoded10, candidate: _decoded11, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1497,43 +1497,43 @@ package struct StronglyConnectedComponents {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .indicesNumberTheDiscoveredStates), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.indicesNumberTheDiscoveredStates, named: "indicesNumberTheDiscoveredStates", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .indicesNumberTheDiscoveredStates)
         }
-        if SwiftTLA._nativeSetContains(checking, .statesBeforeTheRootAreDiscovered), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.statesBeforeTheRootAreDiscovered, named: "statesBeforeTheRootAreDiscovered", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .statesBeforeTheRootAreDiscovered)
         }
-        if SwiftTLA._nativeSetContains(checking, .stackHoldsExactlyTheOpenStates), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.stackHoldsExactlyTheOpenStates, named: "stackHoldsExactlyTheOpenStates", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .stackHoldsExactlyTheOpenStates)
         }
-        if SwiftTLA._nativeSetContains(checking, .lowlinkNamesAStateOfTheSameComponent), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.lowlinkNamesAStateOfTheSameComponent, named: "lowlinkNamesAStateOfTheSameComponent", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .lowlinkNamesAStateOfTheSameComponent)
         }
-        if SwiftTLA._nativeSetContains(checking, .searchPathFollowsReadEdges), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.searchPathFollowsReadEdges, named: "searchPathFollowsReadEdges", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .searchPathFollowsReadEdges)
         }
-        if SwiftTLA._nativeSetContains(checking, .readEdgesBoundTheLowlink), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.readEdgesBoundTheLowlink, named: "readEdgesBoundTheLowlink", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .readEdgesBoundTheLowlink)
         }
-        if SwiftTLA._nativeSetContains(checking, .componentsFinishInDepthFirstOrder), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.componentsFinishInDepthFirstOrder, named: "componentsFinishInDepthFirstOrder", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .componentsFinishInDepthFirstOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .discoveryFollowsRootAndEdgeOrder), !Self._readInvariant8(self) {
+        if Self._checksInvariant(.discoveryFollowsRootAndEdgeOrder, named: "discoveryFollowsRootAndEdgeOrder", in: checking), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .discoveryFollowsRootAndEdgeOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .componentNumbersAreDense), !Self._readInvariant9(self) {
+        if Self._checksInvariant(.componentNumbersAreDense, named: "componentNumbersAreDense", in: checking), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .componentNumbersAreDense)
         }
-        if SwiftTLA._nativeSetContains(checking, .edgesLeaveAFinishedComponentOnlyForEarlierOnes), !Self._readInvariant10(self) {
+        if Self._checksInvariant(.edgesLeaveAFinishedComponentOnlyForEarlierOnes, named: "finishedEdgesLeadToEarlierComponents", in: checking), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .edgesLeaveAFinishedComponentOnlyForEarlierOnes)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedComponentsAreStronglyConnected), !Self._readInvariant11(self) {
+        if Self._checksInvariant(.finishedComponentsAreStronglyConnected, named: "finishedComponentsAreStronglyConnected", in: checking), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .finishedComponentsAreStronglyConnected)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedRunPutsEveryStateInAComponent), !self.`finishedRunPutsEveryStateInAComponent` {
+        if Self._checksInvariant(.finishedRunPutsEveryStateInAComponent, named: "finishedRunPutsEveryStateInAComponent", in: checking), !self.`finishedRunPutsEveryStateInAComponent` {
             SwiftTLA._appendNativeOutcome(&result, .finishedRunPutsEveryStateInAComponent)
         }
         return result
@@ -2126,7 +2126,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("2ca24bda3e127c7858daf363b360b9d7ad759dd64d2a604acfc5a507433c4154", _build, [])
+        return ("eb9ddd6129abfe9e560832cfe652e5b2eb3b11bb9820a6f528041745e5fb79cf", _build, [])
     }
 
     @_documentation(visibility: internal)

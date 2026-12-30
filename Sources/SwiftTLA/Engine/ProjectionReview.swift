@@ -850,7 +850,7 @@ package struct ProjectionReview {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1171,21 +1171,21 @@ package struct ProjectionReview {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1237,7 +1237,7 @@ package struct ProjectionReview {
         guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), phase: _decoded0, verdict: _decoded1, initial: _decoded2, source: _decoded3, edge: _decoded4, condition: _decoded5, approvedEdges: _decoded6, approvedConditions: _decoded7, approvedProbes: _decoded8, rejectedEdge: _decoded9, rejectedCondition: _decoded10, behaviorAnswer: _decoded11, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, verdict: _decoded1, initial: _decoded2, source: _decoded3, edge: _decoded4, condition: _decoded5, approvedEdges: _decoded6, approvedConditions: _decoded7, approvedProbes: _decoded8, rejectedEdge: _decoded9, rejectedCondition: _decoded10, behaviorAnswer: _decoded11, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -1636,58 +1636,58 @@ package struct ProjectionReview {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .concreteRefinementEvidenceIsDecisive), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.concreteRefinementEvidenceIsDecisive, named: "concreteRefinementEvidenceIsDecisive", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .concreteRefinementEvidenceIsDecisive)
         }
-        if SwiftTLA._nativeSetContains(checking, .cursorsInRange), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.cursorsInRange, named: "cursorsInRange", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .previousInitialsAreAllowed), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.previousInitialsAreAllowed, named: "previousInitialsAreAllowed", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .previousInitialsAreAllowed)
         }
-        if SwiftTLA._nativeSetContains(checking, .initialsPrecedeTransitionChecks), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.initialsPrecedeTransitionChecks, named: "initialsPrecedeTransitionChecks", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .initialsPrecedeTransitionChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyPreviousEdgeWasApproved), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.everyPreviousEdgeWasApproved, named: "everyPreviousEdgeWasApproved", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyPreviousEdgeWasApproved)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyNonstutterWasProbed), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.everyNonstutterWasProbed, named: "everyNonstutterWasProbed", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyNonstutterWasProbed)
         }
-        if SwiftTLA._nativeSetContains(checking, .failedObservationsAreDecisive), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.failedObservationsAreDecisive, named: "failedObservationsAreDecisive", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .failedObservationsAreDecisive)
         }
-        if SwiftTLA._nativeSetContains(checking, .onlyNonstutteringEdgesRequireProbe), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.onlyNonstutteringEdgesRequireProbe, named: "onlyNonstutteringEdgesRequireProbe", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .onlyNonstutteringEdgesRequireProbe)
         }
-        if SwiftTLA._nativeSetContains(checking, .everyPreviousConditionWasApproved), !Self._readInvariant8(self) {
+        if Self._checksInvariant(.everyPreviousConditionWasApproved, named: "everyPreviousConditionWasApproved", in: checking), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .everyPreviousConditionWasApproved)
         }
-        if SwiftTLA._nativeSetContains(checking, .fairnessFollowsTransitionChecks), !Self._readInvariant9(self) {
+        if Self._checksInvariant(.fairnessFollowsTransitionChecks, named: "fairnessFollowsTransitionChecks", in: checking), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .fairnessFollowsTransitionChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), !Self._readInvariant10(self) {
+        if Self._checksInvariant(.doneHasVerdict, named: "doneHasVerdict", in: checking), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .doneHasVerdict)
         }
-        if SwiftTLA._nativeSetContains(checking, .initialFailureIsFirstRejected), !Self._readInvariant11(self) {
+        if Self._checksInvariant(.initialFailureIsFirstRejected, named: "initialFailureIsFirstRejected", in: checking), !Self._readInvariant11(self) {
             SwiftTLA._appendNativeOutcome(&result, .initialFailureIsFirstRejected)
         }
-        if SwiftTLA._nativeSetContains(checking, .redirectsNamePhysicalSlots), !Self._readInvariant12(self) {
+        if Self._checksInvariant(.redirectsNamePhysicalSlots, named: "redirectsNamePhysicalSlots", in: checking), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .redirectsNamePhysicalSlots)
         }
-        if SwiftTLA._nativeSetContains(checking, .satisfiedExhaustsEveryCheck), !Self._readInvariant13(self) {
+        if Self._checksInvariant(.satisfiedExhaustsEveryCheck, named: "satisfiedExhaustsEveryCheck", in: checking), !Self._readInvariant13(self) {
             SwiftTLA._appendNativeOutcome(&result, .satisfiedExhaustsEveryCheck)
         }
-        if SwiftTLA._nativeSetContains(checking, .scopeLimitKeepsFirstOmission), !Self._readInvariant14(self) {
+        if Self._checksInvariant(.scopeLimitKeepsFirstOmission, named: "scopeLimitKeepsFirstOmission", in: checking), !Self._readInvariant14(self) {
             SwiftTLA._appendNativeOutcome(&result, .scopeLimitKeepsFirstOmission)
         }
-        if SwiftTLA._nativeSetContains(checking, .scopeVerdictFollowsChecks), !Self._readInvariant15(self) {
+        if Self._checksInvariant(.scopeVerdictFollowsChecks, named: "scopeVerdictFollowsChecks", in: checking), !Self._readInvariant15(self) {
             SwiftTLA._appendNativeOutcome(&result, .scopeVerdictFollowsChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .fairnessUnavailableHasPrecedence), !Self._readInvariant16(self) {
+        if Self._checksInvariant(.fairnessUnavailableHasPrecedence, named: "fairnessUnavailableHasPrecedence", in: checking), !Self._readInvariant16(self) {
             SwiftTLA._appendNativeOutcome(&result, .fairnessUnavailableHasPrecedence)
         }
-        if SwiftTLA._nativeSetContains(checking, .fairBehaviorRequiresAllConditions), !Self._readInvariant17(self) {
+        if Self._checksInvariant(.fairBehaviorRequiresAllConditions, named: "fairBehaviorRequiresAllConditions", in: checking), !Self._readInvariant17(self) {
             SwiftTLA._appendNativeOutcome(&result, .fairBehaviorRequiresAllConditions)
         }
         return result
@@ -2552,7 +2552,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("95c471c33ed916f97fd8a2c0a8abb4c25923502682731839c235cf461cbb73e8", _build, [])
+        return ("a2852cd8b24fc8c5ce61b60f0b97eb8f98809b5b13b102c249c6c3e37c6537dd", _build, [])
     }
 
     @_documentation(visibility: internal)

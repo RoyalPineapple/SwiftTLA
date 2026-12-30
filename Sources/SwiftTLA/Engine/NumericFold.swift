@@ -401,7 +401,7 @@ package struct NumericFold {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -641,21 +641,21 @@ package struct NumericFold {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -686,7 +686,7 @@ package struct NumericFold {
         guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), negative: _decoded0, nonnegative: _decoded1, total: _decoded2, accumulated: _decoded3, overflow: _decoded4, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), negative: _decoded0, nonnegative: _decoded1, total: _decoded2, accumulated: _decoded3, overflow: _decoded4, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1078,22 +1078,22 @@ package struct NumericFold {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cancelledOperandsKeepTheirSign), !self.`cancelledOperandsKeepTheirSign` {
+        if Self._checksInvariant(.cancelledOperandsKeepTheirSign, named: "cancelledOperandsKeepTheirSign", in: checking), !self.`cancelledOperandsKeepTheirSign` {
             SwiftTLA._appendNativeOutcome(&result, .cancelledOperandsKeepTheirSign)
         }
-        if SwiftTLA._nativeSetContains(checking, .accumulationStaysRepresentable), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.accumulationStaysRepresentable, named: "accumulationStaysRepresentable", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .accumulationStaysRepresentable)
         }
-        if SwiftTLA._nativeSetContains(checking, .successAccumulatesEveryRemainingValue), !self.`successAccumulatesEveryRemainingValue` {
+        if Self._checksInvariant(.successAccumulatesEveryRemainingValue, named: "successAccumulatesEveryRemainingValue", in: checking), !self.`successAccumulatesEveryRemainingValue` {
             SwiftTLA._appendNativeOutcome(&result, .successAccumulatesEveryRemainingValue)
         }
-        if SwiftTLA._nativeSetContains(checking, .cancellationConservesExactSum), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.cancellationConservesExactSum, named: "cancellationConservesExactSum", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .cancellationConservesExactSum)
         }
-        if SwiftTLA._nativeSetContains(checking, .accumulationMatchesExactPrefix), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.accumulationMatchesExactPrefix, named: "accumulationMatchesExactPrefix", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .accumulationMatchesExactPrefix)
         }
-        if SwiftTLA._nativeSetContains(checking, .resultMatchesMathematicalSum), !self.`resultMatchesMathematicalSum` {
+        if Self._checksInvariant(.resultMatchesMathematicalSum, named: "resultMatchesMathematicalSum", in: checking), !self.`resultMatchesMathematicalSum` {
             SwiftTLA._appendNativeOutcome(&result, .resultMatchesMathematicalSum)
         }
         return result
@@ -1620,7 +1620,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("4a4e34f54d3d22e857d8d2f708aa6e8c8015075255767bbd27ee67ae249b1c2a", _build, [])
+        return ("b52f7ce8d760ca8d96c1cc713f78ec48deaa6de00b61a39195c0d5af21e1af5e", _build, [])
     }
 
     @_documentation(visibility: internal)

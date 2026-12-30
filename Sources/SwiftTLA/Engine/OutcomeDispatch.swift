@@ -415,7 +415,7 @@ package struct OutcomeDispatch {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -571,21 +571,21 @@ package struct OutcomeDispatch {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -613,7 +613,7 @@ package struct OutcomeDispatch {
         guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Phase.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), observations: _decoded0, successes: _decoded1, outcome: _decoded2, phase: _decoded3, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), observations: _decoded0, successes: _decoded1, outcome: _decoded2, phase: _decoded3, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -891,19 +891,19 @@ package struct OutcomeDispatch {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .saturatedCountIsCorrect), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.saturatedCountIsCorrect, named: "saturatedCountIsCorrect", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .saturatedCountIsCorrect)
         }
-        if SwiftTLA._nativeSetContains(checking, .firstFaultEndsTheScan), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.firstFaultEndsTheScan, named: "firstFaultEndsTheScan", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .firstFaultEndsTheScan)
         }
-        if SwiftTLA._nativeSetContains(checking, .onlyCompleteSuccessesAreClassified), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.onlyCompleteSuccessesAreClassified, named: "onlyCompleteSuccessesAreClassified", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .onlyCompleteSuccessesAreClassified)
         }
-        if SwiftTLA._nativeSetContains(checking, .onlyOneSuccessIsSelected), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.onlyOneSuccessIsSelected, named: "onlyOneSuccessIsSelected", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .onlyOneSuccessIsSelected)
         }
-        if SwiftTLA._nativeSetContains(checking, .emptyOrAmbiguousAreDistinguished), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.emptyOrAmbiguousAreDistinguished, named: "emptyOrAmbiguousAreDistinguished", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .emptyOrAmbiguousAreDistinguished)
         }
         return result
@@ -1439,7 +1439,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e17d142fd3eed5bf7eac5e90396128354e476a89cbf6629283cd0f4916a0e045", _build, [])
+        return ("9b1e4c6b69fd537d47890272f2aedc07fa57757fc058bd1d14fb310a33e2287f", _build, [])
     }
 
     @_documentation(visibility: internal)

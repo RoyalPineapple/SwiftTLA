@@ -712,7 +712,7 @@ package struct AdmissionPolicy {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1007,21 +1007,21 @@ package struct AdmissionPolicy {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1064,7 +1064,7 @@ package struct AdmissionPolicy {
         guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), viewFirst: _decoded0, checkInitial: _decoded1, beforeIdentity: _decoded2, afterIdentity: _decoded3, claims: _decoded4, finding: _decoded5, sampled: _decoded6, fingerprint: _decoded7, finished: _decoded8, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), viewFirst: _decoded0, checkInitial: _decoded1, beforeIdentity: _decoded2, afterIdentity: _decoded3, claims: _decoded4, finding: _decoded5, sampled: _decoded6, fingerprint: _decoded7, finished: _decoded8, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -1302,28 +1302,28 @@ package struct AdmissionPolicy {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .initialOrderAndChecksAreComplete), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.initialOrderAndChecksAreComplete, named: "initialOrderAndChecksAreComplete", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .initialOrderAndChecksAreComplete)
         }
-        if SwiftTLA._nativeSetContains(checking, .actionBoundaryPrecedesOtherChecks), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.actionBoundaryPrecedesOtherChecks, named: "actionBoundaryPrecedesOtherChecks", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .actionBoundaryPrecedesOtherChecks)
         }
-        if SwiftTLA._nativeSetContains(checking, .knownViewCollisionOnlyProbes), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.knownViewCollisionOnlyProbes, named: "knownViewCollisionOnlyProbes", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .knownViewCollisionOnlyProbes)
         }
-        if SwiftTLA._nativeSetContains(checking, .claimsKeepTheirOrderAndBoundaryProbe), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.claimsKeepTheirOrderAndBoundaryProbe, named: "claimsKeepTheirOrderAndBoundaryProbe", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .claimsKeepTheirOrderAndBoundaryProbe)
         }
-        if SwiftTLA._nativeSetContains(checking, .violationPrecedesReachability), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.violationPrecedesReachability, named: "violationPrecedesReachability", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .violationPrecedesReachability)
         }
-        if SwiftTLA._nativeSetContains(checking, .rawSampleFailurePrecedesAdmission), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.rawSampleFailurePrecedesAdmission, named: "rawSampleFailurePrecedesAdmission", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .rawSampleFailurePrecedesAdmission)
         }
-        if SwiftTLA._nativeSetContains(checking, .fingerprintRequiresCompatibleIdentity), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.fingerprintRequiresCompatibleIdentity, named: "fingerprintRequiresCompatibleIdentity", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .fingerprintRequiresCompatibleIdentity)
         }
-        if SwiftTLA._nativeSetContains(checking, .probesAndAdmissionsAreIndependent), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.probesAndAdmissionsAreIndependent, named: "probesAndAdmissionsAreIndependent", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .probesAndAdmissionsAreIndependent)
         }
         return result
@@ -2000,7 +2000,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("375cf37a090fe704eed7c6f6db5c7dc7fe1e48622ab89b42fbbd8ba010ec2417", _build, [])
+        return ("6206e121e2efe2c681281132a92340c1eeef065663e7e1e202e974d169fca8a4", _build, [])
     }
 
     @_documentation(visibility: internal)

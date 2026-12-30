@@ -197,6 +197,8 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     init(calls: LeasePool, replies: Continuations<Answer>) {
         self._swiftTLAState_requests = Self._swiftTLAStart_requests
         self._calls = calls

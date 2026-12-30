@@ -267,6 +267,8 @@ struct ClaimReview {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     private struct _SwiftTLAInitialMembers: Swift.Sendable {
         let _inspection: ClaimInspection
     }
@@ -353,7 +355,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryInput(_ action: Interleaving.Action) throws -> StepInput {
+    public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
             throw SwiftTLA.SystemMachineError.memberMismatch
         }
@@ -364,7 +366,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
+    public static func _deliveryAction(_ input: StepInput) throws -> _SwiftTLASystem.Action {
         switch input {
         case .begin(let _v0, let _v1, let _v2, let _v3):
             return ._input(.begin(excluded: _v0, redirected: _v1, violations: _v2, goals: _v3))
@@ -513,7 +515,7 @@ struct ClaimReview {
     }
 
     fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
-                                                 pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
+                                                 pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
         switch call.name {
         case "begin" where call.arguments.count == 4:
             return ._input(.begin(excluded: try call._recordedArgument(0), redirected: try call._recordedArgument(1), violations: try call._recordedArgument(2), goals: try call._recordedArgument(3)))
@@ -693,12 +695,33 @@ struct ClaimReview {
         }
     }
 
-    /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-    /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
+    public static var _checkerSubject: SwiftTLA.SystemSnapshot<_SwiftTLASystem>.Type {
+        SwiftTLA.SystemSnapshot<_SwiftTLASystem>.self
+    }
 
-    public static var _checkerSubject: Interleaving.Type {
-        Interleaving.self
+    public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
+
+    public init(configuredWith settings: _SwiftTLASystem.Configuration) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    public init(using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input)
+        }
+    }
+
+    @discardableResult
+    public mutating func send(_ input: _SwiftTLASystem.Action,
+                              using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
+            try $0.send(input, using: &generator)
+        }
     }
 
     public struct OwnedState {
@@ -722,9 +745,9 @@ struct ClaimReview {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ClaimReview.Interleaving.Property
+        fileprivate let _property: SwiftTLA._CheckedSubject<ClaimReview>.Property
         fileprivate let _read: @Sendable (ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ClaimReview.Interleaving.Property, read: @escaping @Sendable (ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SwiftTLA._CheckedSubject<ClaimReview>.Property, read: @escaping @Sendable (ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -945,6 +968,9 @@ struct ClaimReview {
 
 
 
+        public static let authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] = [
+            .`beginsWithoutAnswers`: .init(file: "ClaimReview.swift", line: 53, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift")
+        ]
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`beginsWithoutAnswers`, name: "beginsWithoutAnswers", swiftName: "beginsWithoutAnswers", observesSystem: .fields) { _model, _query in
                 Self._readInvariant0(_model)
@@ -1011,7 +1037,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Interleaving.Action
+    public typealias _Input = _SwiftTLASystem.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1037,10 +1063,10 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 1:
-            return SwiftTLA._ownedMemberAction(ClaimInspection.self, _turn).map(Interleaving.Action.`_inside_inspection`)
+            return SwiftTLA._ownedMemberAction(ClaimInspection.self, _turn).map(_SwiftTLASystem.Action.`_inside_inspection`)
         default:
             return nil
         }
@@ -1264,7 +1290,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e39d19ca1133b7dcdee36b83cf9d0e6a46fbb0d46f80b40b2199c444ae740418", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("9698d4a3627ce1f94c7afa389b357fe926a021bfb6dc942bf7a2c544bd7ed122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

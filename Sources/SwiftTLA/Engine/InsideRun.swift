@@ -470,7 +470,7 @@ package struct InsideRun {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -783,21 +783,21 @@ package struct InsideRun {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -840,7 +840,7 @@ package struct InsideRun {
         guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), decision: _decoded0, steps: _decoded1, origin: _decoded2, root: _decoded3, current: _decoded4, cursor: _decoded5, parent: _decoded6, finished: _decoded7, length: _decoded8, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), decision: _decoded0, steps: _decoded1, origin: _decoded2, root: _decoded3, current: _decoded4, cursor: _decoded5, parent: _decoded6, finished: _decoded7, length: _decoded8, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1184,13 +1184,13 @@ package struct InsideRun {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .finishedLengthsAreExact), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.finishedLengthsAreExact, named: "finishedLengthsAreExact", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .finishedLengthsAreExact)
         }
-        if SwiftTLA._nativeSetContains(checking, .cycleClosesOnAnActiveState), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.cycleClosesOnAnActiveState, named: "cycleClosesOnAnActiveState", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .cycleClosesOnAnActiveState)
         }
-        if SwiftTLA._nativeSetContains(checking, .verdictUsesTheFirstMaximum), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.verdictUsesTheFirstMaximum, named: "verdictUsesTheFirstMaximum", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .verdictUsesTheFirstMaximum)
         }
         return result
@@ -1742,7 +1742,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("d3e30066bfa96098fd59e6e24db4bb8198976c1f0f146f4d221a73e86302593e", _build, [])
+        return ("2dd311ae98c07a157b26a321403856059c54bf72a8d9f65a4ec51430b1ecccd6", _build, [])
     }
 
     @_documentation(visibility: internal)

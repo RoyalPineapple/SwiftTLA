@@ -772,7 +772,7 @@ struct PathSearch {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-        try Self.makeMachine(state)
+        try Self(validating: state)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1247,21 +1247,21 @@ struct PathSearch {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
     }
 
-    public static func makeMachine() throws -> Self {
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(using: &generator)
+        try self.init(using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1331,7 +1331,7 @@ struct PathSearch {
         guard let _decoded17 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), phase: _decoded0, graph: _decoded1, from: _decoded2, collecting: _decoded3, to: _decoded4, within: _decoded5, keeping: _decoded6, parent: _decoded7, via: _decoded8, queue: _decoded9, ends: _decoded10, started: _decoded11, head: _decoded12, current: _decoded13, edge: _decoded14, found: _decoded15, walker: _decoded16, path: _decoded17))
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, graph: _decoded1, from: _decoded2, collecting: _decoded3, to: _decoded4, within: _decoded5, keeping: _decoded6, parent: _decoded7, via: _decoded8, queue: _decoded9, ends: _decoded10, started: _decoded11, head: _decoded12, current: _decoded13, edge: _decoded14, found: _decoded15, walker: _decoded16, path: _decoded17))
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -2126,7 +2126,7 @@ struct PathSearch {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .pathFollowsMoves), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.pathFollowsMoves, named: "pathFollowsMoves", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .pathFollowsMoves)
         }
         if SwiftTLA._nativeSetContains(checking, .__step_assert_prefix_0), try !Self._assertion1(in: self) {
@@ -3170,7 +3170,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("7513e4206bc602876a49072f1ff52c82aeb34bfb431432bb15ba166bc1d9e001", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d61c10e2aa1a8a4275ef69aa76b1a3908e32cd984057a60ac97d4b66c9767450", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

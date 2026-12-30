@@ -271,7 +271,7 @@ package struct GlobalFreezePolicy {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -428,21 +428,21 @@ package struct GlobalFreezePolicy {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -467,7 +467,7 @@ package struct GlobalFreezePolicy {
         guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        return try Self.makeMachine(Self(_swiftTLAFields: (), admitted: _decoded0, result: _decoded1, finished: _decoded2, configuration: configuration), configuration: configuration)
+        return try Self(validating: Self(_swiftTLAFields: (), admitted: _decoded0, result: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -693,19 +693,19 @@ package struct GlobalFreezePolicy {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .admissibleExactlyWhenFrozenFieldsMatch), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.admissibleExactlyWhenFrozenFieldsMatch, named: "admissibleExactlyWhenFrozenFieldsMatch", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .admissibleExactlyWhenFrozenFieldsMatch)
         }
-        if SwiftTLA._nativeSetContains(checking, .eachFieldRetainsOneHitLevel), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.eachFieldRetainsOneHitLevel, named: "eachFieldRetainsOneHitLevel", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .eachFieldRetainsOneHitLevel)
         }
-        if SwiftTLA._nativeSetContains(checking, .rejectedMoveRecordsNoHits), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.rejectedMoveRecordsNoHits, named: "rejectedMoveRecordsNoHits", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .rejectedMoveRecordsNoHits)
         }
-        if SwiftTLA._nativeSetContains(checking, .existingHitsNeverChange), !Self._readInvariant3(self) {
+        if Self._checksInvariant(.existingHitsNeverChange, named: "existingHitsNeverChange", in: checking), !Self._readInvariant3(self) {
             SwiftTLA._appendNativeOutcome(&result, .existingHitsNeverChange)
         }
-        if SwiftTLA._nativeSetContains(checking, .admittedMoveRecordsExactlyNewHits), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.admittedMoveRecordsExactlyNewHits, named: "admittedMoveRecordsExactlyNewHits", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .admittedMoveRecordsExactlyNewHits)
         }
         return result
@@ -1153,7 +1153,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("f7bcb1f58505f2c3a5146480be33ce936b81ce7243b3678e5c1d6a6e833d9719", _build, [])
+        return ("bfd402d4c2309c096c2477336d6bc9629794e102d56b23147cae6e633b48f72a", _build, [])
     }
 
     @_documentation(visibility: internal)

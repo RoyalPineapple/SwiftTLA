@@ -790,7 +790,7 @@ package struct ShortestTraceSearch {
     }
 
     public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
-        try Self.makeMachine(state, configuration: configuration)
+        try Self(validating: state, configuredWith: configuration)
     }
 
     public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1177,21 +1177,21 @@ package struct ShortestTraceSearch {
         try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
     }
 
-    public static func makeMachine(configuration: Configuration) throws -> Self {
+    public init(configuredWith configuration: Configuration) throws {
         var generator = SwiftTLA._NativeSystemGenerator()
-        return try Self.makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Configuration, using generator:
-        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-        return try SwiftTLA._randomNativeOutcome(
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        self = try SwiftTLA._randomNativeOutcome(
             Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
-        missing: .noInitialState, using: &generator)
+            missing: .noInitialState, using: &generator)
     }
 
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
-        return try SwiftTLA._singleNativeOutcome(
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        self = try SwiftTLA._singleNativeOutcome(
             Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
             missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
     }
@@ -1246,7 +1246,7 @@ package struct ShortestTraceSearch {
         guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
             return nil
         }
-        let _initial = try Self.makeMachine(Self(_swiftTLAFields: (), level: _decoded0, parent: _decoded1, parentEdge: _decoded2, queue: _decoded3, admitted: _decoded4, head: _decoded5, current: _decoded6, edge: _decoded7, candidate: _decoded8, found: _decoded9, walker: _decoded10, trace: _decoded11, traceEdges: _decoded12, configuration: configuration), configuration: configuration)
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), level: _decoded0, parent: _decoded1, parentEdge: _decoded2, queue: _decoded3, admitted: _decoded4, head: _decoded5, current: _decoded6, edge: _decoded7, candidate: _decoded8, found: _decoded9, walker: _decoded10, trace: _decoded11, traceEdges: _decoded12, configuration: configuration), configuredWith: configuration)
         guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
             return nil
         }
@@ -1828,49 +1828,49 @@ package struct ShortestTraceSearch {
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), !Self._readInvariant0(self) {
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
             SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueHoldsEachVisitedStateOnce), !Self._readInvariant1(self) {
+        if Self._checksInvariant(.queueHoldsEachVisitedStateOnce, named: "queueHoldsEachVisitedStateOnce", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueHoldsEachVisitedStateOnce)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueIsInLevelOrder), !Self._readInvariant2(self) {
+        if Self._checksInvariant(.queueIsInLevelOrder, named: "queueIsInLevelOrder", in: checking), !Self._readInvariant2(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueIsInLevelOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .initialRootsKeepFirstOccurrence), !self.`initialRootsKeepFirstOccurrence` {
+        if Self._checksInvariant(.initialRootsKeepFirstOccurrence, named: "initialRootsKeepFirstOccurrence", in: checking), !self.`initialRootsKeepFirstOccurrence` {
             SwiftTLA._appendNativeOutcome(&result, .initialRootsKeepFirstOccurrence)
         }
-        if SwiftTLA._nativeSetContains(checking, .parentsUseTheFirstOrderedEdge), !Self._readInvariant4(self) {
+        if Self._checksInvariant(.parentsUseTheFirstOrderedEdge, named: "parentsUseTheFirstOrderedEdge", in: checking), !Self._readInvariant4(self) {
             SwiftTLA._appendNativeOutcome(&result, .parentsUseTheFirstOrderedEdge)
         }
-        if SwiftTLA._nativeSetContains(checking, .queueKeepsFirstDiscoveryOrder), !Self._readInvariant5(self) {
+        if Self._checksInvariant(.queueKeepsFirstDiscoveryOrder, named: "queueKeepsFirstDiscoveryOrder", in: checking), !Self._readInvariant5(self) {
             SwiftTLA._appendNativeOutcome(&result, .queueKeepsFirstDiscoveryOrder)
         }
-        if SwiftTLA._nativeSetContains(checking, .foundGoalHasExpandedEarlierLevels), !Self._readInvariant6(self) {
+        if Self._checksInvariant(.foundGoalHasExpandedEarlierLevels, named: "foundGoalHasExpandedEarlierLevels", in: checking), !Self._readInvariant6(self) {
             SwiftTLA._appendNativeOutcome(&result, .foundGoalHasExpandedEarlierLevels)
         }
-        if SwiftTLA._nativeSetContains(checking, .levelIsOneMoreThanTheLevelOfTheStateFoundFrom), !Self._readInvariant7(self) {
+        if Self._checksInvariant(.levelIsOneMoreThanTheLevelOfTheStateFoundFrom, named: "levelIsOneMoreThanParentsLevel", in: checking), !Self._readInvariant7(self) {
             SwiftTLA._appendNativeOutcome(&result, .levelIsOneMoreThanTheLevelOfTheStateFoundFrom)
         }
-        if SwiftTLA._nativeSetContains(checking, .expandedStatesHaveEverySuccessorVisited), !Self._readInvariant8(self) {
+        if Self._checksInvariant(.expandedStatesHaveEverySuccessorVisited, named: "expandedStatesHaveEverySuccessorVisited", in: checking), !Self._readInvariant8(self) {
             SwiftTLA._appendNativeOutcome(&result, .expandedStatesHaveEverySuccessorVisited)
         }
-        if SwiftTLA._nativeSetContains(checking, .readEdgesOfTheCurrentStateLeadToVisitedStates), !Self._readInvariant9(self) {
+        if Self._checksInvariant(.readEdgesOfTheCurrentStateLeadToVisitedStates, named: "scannedEdgesLeadToVisitedStates", in: checking), !Self._readInvariant9(self) {
             SwiftTLA._appendNativeOutcome(&result, .readEdgesOfTheCurrentStateLeadToVisitedStates)
         }
-        if SwiftTLA._nativeSetContains(checking, .foundMeansTheGoalIsVisited), !Self._readInvariant10(self) {
+        if Self._checksInvariant(.foundMeansTheGoalIsVisited, named: "foundMeansTheGoalIsVisited", in: checking), !Self._readInvariant10(self) {
             SwiftTLA._appendNativeOutcome(&result, .foundMeansTheGoalIsVisited)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedSearchWithoutTheGoalVisitedEveryReachableState), !self.`finishedSearchVisitedReachableStates` {
+        if Self._checksInvariant(.finishedSearchWithoutTheGoalVisitedEveryReachableState, named: "finishedSearchVisitedReachableStates", in: checking), !self.`finishedSearchVisitedReachableStates` {
             SwiftTLA._appendNativeOutcome(&result, .finishedSearchWithoutTheGoalVisitedEveryReachableState)
         }
-        if SwiftTLA._nativeSetContains(checking, .traceFollowsTheStatesFoundFrom), !Self._readInvariant12(self) {
+        if Self._checksInvariant(.traceFollowsTheStatesFoundFrom, named: "traceFollowsTheStatesFoundFrom", in: checking), !Self._readInvariant12(self) {
             SwiftTLA._appendNativeOutcome(&result, .traceFollowsTheStatesFoundFrom)
         }
-        if SwiftTLA._nativeSetContains(checking, .traceIsWrittenFromTheGoalBack), !Self._readInvariant13(self) {
+        if Self._checksInvariant(.traceIsWrittenFromTheGoalBack, named: "traceIsWrittenFromTheGoalBack", in: checking), !Self._readInvariant13(self) {
             SwiftTLA._appendNativeOutcome(&result, .traceIsWrittenFromTheGoalBack)
         }
-        if SwiftTLA._nativeSetContains(checking, .finishedTraceReachesAnInitialState), !self.`finishedTraceReachesAnInitialState` {
+        if Self._checksInvariant(.finishedTraceReachesAnInitialState, named: "finishedTraceReachesAnInitialState", in: checking), !self.`finishedTraceReachesAnInitialState` {
             SwiftTLA._appendNativeOutcome(&result, .finishedTraceReachesAnInitialState)
         }
         return result
@@ -2617,7 +2617,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("63f4c9fa7d6bef668d70867ac0c1cfa4cc456ab6b5a40848779e407b19137bd8", _build, [])
+        return ("12bfab0115adc27d796ad9619c2513791ba5f76fcabf9e2e357a7aecfa3a11ed", _build, [])
     }
 
     @_documentation(visibility: internal)

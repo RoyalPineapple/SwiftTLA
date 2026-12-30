@@ -278,6 +278,8 @@ public struct Driver<M: Model> {
 
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
+    var _swiftTLATransport: SwiftTLA.WireStorage?
+
     public init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?]) {
         self._swiftTLAState_closed = Self._swiftTLAStart_closed
         self._swiftTLAState_publicationPlan = Self._swiftTLAStart_publicationPlan
