@@ -136,7 +136,8 @@ struct FailingOwnerInputDomain {
     var numbers: ClosedRange<Int> { 1...(1 - counter.value) }
 
     @Action mutating func select(@In(\Self.numbers) number: Int) throws {
-        try #when(number == 1)
+        // The body accepts 2. Only the external domain rules it out.
+        try #when(number > 0)
         try counter.advance()
     }
 }
