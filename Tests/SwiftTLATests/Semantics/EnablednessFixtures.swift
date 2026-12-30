@@ -104,5 +104,11 @@ struct EnabledChoiceLeaf {
 
     @Invariant var ready: Bool { isEnabled(.action(.choose)) }
     @Constraint var stayAtRoot: Bool { value == 0 }
+    @Temporal var fairFirst: TemporalProperty {
+        .all([.eventually(value == 1), .always(value == 0)])
+    }
+    @Temporal var finiteFirst: TemporalProperty {
+        .all([.always(value == 0), .eventually(value == 1)])
+    }
     @Temporal var available: TemporalProperty { .eventually(isEnabled(.action(.choose))) }
 }

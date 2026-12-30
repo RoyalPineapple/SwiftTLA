@@ -420,6 +420,21 @@ extension NativeEnablednessTests {
         #expect(valid)
     }
 
+    @Test("A stuttering fair witness cannot borrow the excluded choice of a later finite sibling")
+    func stutterHasNoExcludedChoice() throws {
+        let request = CheckRequest<EnabledChoiceLeaf>("outsideChoice", checking: [.fairFirst, .finiteFirst], deadlock: nil)
+        let graph = try request.explore(maximumStates: 3)
+        #expect(graph.states.map(\.value) == [0])
+        let fair = try #require(graph.temporalResults[.fairFirst])
+        #expect(fair.reason == .violatingFairLasso)
+        #expect(fair.witness != nil)
+        #expect(graph.temporalReceipts[.fairFirst]?.isEmpty != false)
+        let finite = try #require(graph.temporalResults[.finiteFirst]?.safetyPrefix)
+        #expect(finite.isOutsideRetainedGraph)
+        #expect(finite.states.map(\.value) == [0, 1])
+        #expect(graph.temporalReceipts[.finiteFirst]?[1]?.choice?.taken == [1])
+    }
+
     @Test("An enabled action can have every destination excluded from the retained row")
     func excludedLeafActions() throws {
         let request = CheckRequest<EnabledChoiceLeaf>("excluded", checking: [.ready, .available], deadlock: nil)
