@@ -852,16 +852,12 @@ package struct OutcomeDispatch {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1431,7 +1427,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("d3db7cc208f1191bf8a428cbe7f194bc77ffff4afd19bd162af7c9afebebba41", _build, [])
+        return ("615ebc3f8609f0a0b621a1ab6aeb24aac627ebc37eba09f1a6a0c99d11f57bca", _build, [])
     }
 
     @_documentation(visibility: internal)

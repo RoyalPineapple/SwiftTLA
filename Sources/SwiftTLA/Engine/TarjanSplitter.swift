@@ -1500,16 +1500,12 @@ struct TarjanSplitter {
         self._value_pc_16 != _ControlLocation.location4
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2340,7 +2336,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("763335f68d386376a600b7e32b6f884da8582c91d819e3076ddbf754944da67f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e24e5598717dbe34d2165af6d7ee5629b02dd96804b8556ef6fd1c1bb9a25b9a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

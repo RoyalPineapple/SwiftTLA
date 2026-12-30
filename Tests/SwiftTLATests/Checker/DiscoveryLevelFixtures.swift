@@ -18,6 +18,7 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
     func hasSameConfiguration(as other: Self) -> Bool { machine.hasSameConfiguration(as: other.machine) }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { try machine.formalProjection(of: snapshot) }
     func formalCall(for action: Action) throws -> FormalActionCall { try machine.formalCall(for: action) }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { [.depth: "Depth"] }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { false }

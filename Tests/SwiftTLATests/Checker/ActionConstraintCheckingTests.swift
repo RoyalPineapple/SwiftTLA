@@ -9,6 +9,7 @@ private struct MissingConstraint: StateMachine {
     enum Property: Hashable, CaseIterable, Sendable {}
     let snapshot = 0
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var actionConstraintNames: [String] { ["Bound"] }
     static var formalPropertyNames: [Property: String] { [:] }
     static var propertyDisplayNames: [Property: String] { [:] }

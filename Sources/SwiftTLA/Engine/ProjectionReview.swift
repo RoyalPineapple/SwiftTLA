@@ -1545,16 +1545,12 @@ package struct ProjectionReview {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2544,7 +2540,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("5e5128c2270bc414f17478386700df2fd8a956ea530691c5e65dff3f88d92dfe", _build, [])
+        return ("467d1709019d44269ef97651a3fed38c4e9d4d853505715b50adb052bc65146f", _build, [])
     }
 
     @_documentation(visibility: internal)

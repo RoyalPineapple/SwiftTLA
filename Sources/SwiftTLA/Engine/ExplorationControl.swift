@@ -1497,16 +1497,12 @@ struct ExplorationControl {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2388,7 +2384,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("f94e4b59298b545dfd438450be7373debe2ec3b0074cede20e3cc1fd483e016c", _build, [])
+        return ("1377cb5017e8c1344241bbe7bb6d9012f3b0acb7f7948ae64fdb25fd595773cc", _build, [])
     }
 
     @_documentation(visibility: internal)

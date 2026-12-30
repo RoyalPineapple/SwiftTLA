@@ -42,6 +42,7 @@ private struct InterruptedCountdown: ActorMachine {
     func isEnabled(_ action: Action) throws -> Bool { try countdown.isEnabled(action) }
     func enabledActions() throws -> [Action] { try countdown.enabledActions() }
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { [:] }
     static var propertyDisplayNames: [Property: String] { [:] }
     static var checksDeadlock: Bool { false }

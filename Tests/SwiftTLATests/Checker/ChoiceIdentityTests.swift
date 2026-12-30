@@ -161,6 +161,7 @@ private struct ParallelArms: StateMachine {
         } catch is Stop {}
     }
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { [:] }
     static var propertyDisplayNames: [Property: String] { [:] }
     static var checksDeadlock: Bool { true }

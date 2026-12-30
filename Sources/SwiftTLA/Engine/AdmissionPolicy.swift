@@ -1251,16 +1251,12 @@ package struct AdmissionPolicy {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1992,7 +1988,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("31c3f59a78232a076ed2b62c18d76967d766d2e0eefd6b6ab440956e4d50f4f5", _build, [])
+        return ("7d4b7970ee1cf3b6e5fc9eae27a7e838404a1f6097505e195b792fb7f77c28d0", _build, [])
     }
 
     @_documentation(visibility: internal)

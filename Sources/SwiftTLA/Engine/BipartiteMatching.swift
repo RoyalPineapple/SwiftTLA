@@ -1492,16 +1492,12 @@ struct BipartiteMatching {
         self._value_pc_12 != _ControlLocation.location4
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2181,7 +2177,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("1ac7447e68be5e8deca8ee9b70cc964e1adeacf01a0fc241c83cda95e3b7290b", _build, [])
+        return ("cf2f9d88ab6be0e2faaf0d11493e6dc015de92c6e677279082bc44c949604440", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2187,16 +2187,12 @@ struct FairCycleSearch {
         self._value_pc_23 != _ControlLocation.location6
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3324,7 +3320,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("ce514a50991da96657f891ab40ee76bfafeba38c555989a7a998cd092eb0d155", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6e8ae1f69e3cff44c1100c1ac605e3946d2f5fd45e62e53102bf1d196f90e55b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

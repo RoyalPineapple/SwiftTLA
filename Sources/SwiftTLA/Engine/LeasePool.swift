@@ -947,16 +947,12 @@ public struct LeasePool {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: LeasePool) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1573,7 +1569,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("db3e2a9c17420e2f15a495e7c353090954782d36168da73eb8b6101f2548a3e5", _build, [])
+        return ("51fff05317a7c485b027e3fb07dd1adf458e194c5f9c5bf2146b061e32e5f64f", _build, [])
     }
 
     @_documentation(visibility: internal)

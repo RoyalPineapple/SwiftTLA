@@ -1153,16 +1153,12 @@ package struct InsideRun {
         self._value_pc_9 != _ControlLocation.location1
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: InsideRun) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1732,7 +1728,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("4cbe6e696616e5d6b1da1b54b3e394452f2ebedb611a7626d17edc19c4d79145", _build, [])
+        return ("034292966505e6f6f5ce03279c7b70309857ccc1c59291b6031bbbf53c5167a8", _build, [])
     }
 
     @_documentation(visibility: internal)

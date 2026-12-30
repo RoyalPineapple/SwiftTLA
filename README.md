@@ -178,6 +178,8 @@ The plugin checks the whole target and writes TLA+ files during the build. `#che
 
 **Update callers.** Keep the authored value itself instead of a generated `Model.Machine`, `State` or `Snapshot`. Use the [model initializers](#run-the-generated-swift) and call `step` or `send` on that value. Code that wrapped a composed snapshot in `SystemMachine(snapshot:)` can use the snapshot directly. For shared library helpers, use `@TLALibrary` in place of the old `TLALinkage.source` entry point. In tests, `#check` accepts test parameters and selects the union of `claims:` and `failing:`. Omit both to select all claims.
 
+**If you implement `StateMachine` by hand**, replace the separate `hasActionConstraint` flag and method with the required static `_actionConstraint` predicate. Return `nil` for an unconstrained machine. The checker derives the flag from this declaration and diagnoses a named constraint with no predicate. The compiler handles this for `@TLAModel` declarations.
+
 **Review delivery and lifetime assumptions.** The runtime uses `Driver` and `Mailbox` for ordered delivery, `LeasePool` to distinguish a retired recipient from its replacement, and `Continuations` to route responses to outstanding calls. `LiveExecution` decides when a live run accepts input, settles or stops. Keep declaring models with `@TLAModel`. The compiler supplies the `LiveMachine` conformance for application execution.
 
 ## Philosophy

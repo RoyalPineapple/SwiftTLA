@@ -1834,16 +1834,12 @@ struct SystemScheduling {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3224,7 +3220,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("a1440717ea65ff43c145995838894ceca08da07baedf86b9540ebdb6d8bf617c", _build, [])
+        return ("fce19599c07b685013fe708bcc6d8c43c5234bd34b496d47fc03c8a2ded88dd7", _build, [])
     }
 
     @_documentation(visibility: internal)

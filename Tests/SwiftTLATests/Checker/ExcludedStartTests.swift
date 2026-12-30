@@ -7,6 +7,7 @@ private struct CandidateStart: StateMachine {
     enum Property: String, CaseIterable, Sendable { case fairOnly, nested, off, positive, safe }
     let snapshot: Int
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
     }

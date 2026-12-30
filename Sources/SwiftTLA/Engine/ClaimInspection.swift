@@ -902,16 +902,12 @@ struct ClaimInspection {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1607,7 +1603,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("e1d30ac5d860ec2420a56698e164eabcf4312bf6ee5a5e27b774fe009084906a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("98eee8ee201cc2ade0814ff0f6b944adfe49ae97ab6cf011125f9d3376d655ef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1078,16 +1078,12 @@ package struct FiniteDomainOperations {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1706,7 +1702,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("f858c23d1e62440e4494ae53fd564f8899aaea33ea292d6d883f5e345dbd49ae", _build, [])
+        return ("426909e4635080a76c00d95d6571c1fc7fe78d8b739461e5c286a5765b47dbae", _build, [])
     }
 
     @_documentation(visibility: internal)

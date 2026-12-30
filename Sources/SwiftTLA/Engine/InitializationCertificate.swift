@@ -1343,16 +1343,12 @@ package struct InitializationCertificate {
         self._value_pc_6 != _ControlLocation.location4
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1999,7 +1995,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("e426bd9d248d8a7546db9564fa6448409177d809c3228f7f7325c8bdcbdde007", _build, [])
+        return ("b10bb89afe4bfbd54479bb1507458d4a1de7f0275bfe4b0440e7c172744921e5", _build, [])
     }
 
     @_documentation(visibility: internal)

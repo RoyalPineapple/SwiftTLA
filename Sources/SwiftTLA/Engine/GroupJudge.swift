@@ -693,16 +693,12 @@ struct GroupJudge {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     public static var invariantProperties: [Property] {
@@ -1203,7 +1199,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("8049e896f363974b0e2abc8fe05d318030434271bb00d011ae0d3139d04d2a06", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("adcd2dab9ec10623310c2b31b063ba1675e0feac84dc0f3048980b246d888233", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

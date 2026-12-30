@@ -1880,16 +1880,12 @@ struct PathSearch {
         self._value_pc_19 != _ControlLocation.location4
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3138,7 +3134,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ba2dd9a337044dd174c7fac6fbec85924e8aff1b3635171e90f0d40acec8c386", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ec5ad748e3efd3f6ad10bbc45e0a92aea104254bbc21d1ea132fe8c0c741a6e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

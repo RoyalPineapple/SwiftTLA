@@ -124,6 +124,7 @@ private struct ReplyProbe: ServiceMachine {
     var failOnAnswer = false
     var snapshot = 0
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
     }

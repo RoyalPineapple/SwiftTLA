@@ -1047,16 +1047,12 @@ package struct NumericFold {
         self._value_pc_5 != _ControlLocation.location2
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant1(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1610,7 +1606,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("4f6e6846629139797a4db186653790dbf41cc7d730dfbac0343aa373fa5fb3d2", _build, [])
+        return ("5269951595e91bc1b746b9575675e42ec33d8b79c8359eff0bbff9f24dbd0f7f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1108,16 +1108,12 @@ package struct CandidateIndex {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1752,7 +1748,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("34c4116b4e01abb3ad58ec3e6eea381c3d44ea78333e96b5a74ac53a653f9505", _build, [])
+        return ("7e3a1501e9999a6e8c2967021c0d20ffd81db5690b69b2a6c96a8738699e7069", _build, [])
     }
 
     @_documentation(visibility: internal)

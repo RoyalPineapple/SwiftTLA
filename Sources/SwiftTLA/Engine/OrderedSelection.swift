@@ -661,16 +661,12 @@ package struct OrderedSelection {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1086,7 +1082,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("1b3558131c3428aa58b5b1e4fd9d14fba2d19e3028d46866b1f3be1199473dc5", _build, [])
+        return ("b9154cd503571963dd85803105bb49c705dd5597509a8beef3fc408ed5f99242", _build, [])
     }
 
     @_documentation(visibility: internal)

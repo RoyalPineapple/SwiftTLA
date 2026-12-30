@@ -1405,16 +1405,12 @@ package struct DependencyOrder {
         self._value_pc_9 != _ControlLocation.location4
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2102,7 +2098,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("e535113fa161abd58dd39f90eae1f7a375a5856389af907fd62b14da64b88a4e", _build, [])
+        return ("7cb6e28d6a2084f8bcfa92e79390a7fce89c732ba75f2f03bb5aa1bb195cac78", _build, [])
     }
 
     @_documentation(visibility: internal)

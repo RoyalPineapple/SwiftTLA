@@ -1665,16 +1665,12 @@ package struct VisibleSymbols {
         self._value_pc_13 != _ControlLocation.location4
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2385,7 +2381,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("14118fb57224e543436684e1d12e5d2b74e5c0762f2fd49b3ef30706eea041db", _build, [])
+        return ("0383edb4189189495bb9155f02757d06e65fddc4fe07068014e61bb9d1d513f0", _build, [])
     }
 
     @_documentation(visibility: internal)

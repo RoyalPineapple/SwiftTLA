@@ -1497,16 +1497,12 @@ package struct PostOrderClosure {
         self._value_pc_13 != _ControlLocation.location3
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2175,7 +2171,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("497dd211839f18cbfa09dfa3b3c78aa80a0c52a6f774fb3f83641912cf9ed9a2", _build, [])
+        return ("b3484ef7b219ea44fc6f3b0c2acc43cc3bd1b6a7c7381607fd3774349fae0936", _build, [])
     }
 
     @_documentation(visibility: internal)

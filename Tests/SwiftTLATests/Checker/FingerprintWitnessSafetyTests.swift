@@ -96,6 +96,7 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
 
     let generated: Generated
     var snapshot: Snapshot { .init(complete: generated.snapshot) }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { Generated.formalPropertyNames }
     static var propertyDisplayNames: [Property: String] { Generated.propertyDisplayNames }
     static var checksDeadlock: Bool { Generated.checksDeadlock }

@@ -9,6 +9,7 @@ private struct FairVisit: StateMachine {
     var produced: Locked<[Int]>?
     var promisesOutside = false
     private static let attempts = [(4, 2), (9, 3), (2, 1), (2, 1), (1, 1)]
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
     }

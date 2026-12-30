@@ -830,16 +830,12 @@ struct Replay {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1455,7 +1451,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("d138e46c762d0f5f1e2059598b76502ab14493ca31ab16b6bc092f76c1c211a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("13b8d544098f3ffd8c1fc7e7fb21fa0290af96430260557272e04736ff014b2b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

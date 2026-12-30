@@ -829,16 +829,12 @@ package struct LinkedPartition {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1373,7 +1369,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("cdc5f03292d62e728dedf1eb8d7a26247c9eefb6b044d8ce857ee75164d9734a", _build, [])
+        return ("8a40cce1600a14a0bafc63a99ad7108d837ded12774511711b4ed6a9a10df277", _build, [])
     }
 
     @_documentation(visibility: internal)

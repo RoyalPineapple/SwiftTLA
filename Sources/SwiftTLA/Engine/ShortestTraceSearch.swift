@@ -1761,16 +1761,12 @@ package struct ShortestTraceSearch {
         self._value_pc_13 != _ControlLocation.location5
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2607,7 +2603,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("fae3794f74ba16ae7ae43278a512c1d132a048c9ecfe911451c910ccd47937a4", _build, [])
+        return ("d7bc6199a0750956aa6616b8508ef9c6008463155cbe1a8fdcfe57b2c5b60aa6", _build, [])
     }
 
     @_documentation(visibility: internal)

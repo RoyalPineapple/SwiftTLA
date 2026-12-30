@@ -458,16 +458,12 @@ package struct Scheduler {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     public static var invariantProperties: [Property] {
@@ -856,7 +852,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("b1a3dcd28e1b605d12ae3a6bafa83ebe221280ff44f34ca64cbabf6cd04b8412", _build, [])
+        return ("4af11ab55dd315a57298e3cf3e32a4472440b6a7a9e5fc6d7cf3382b1476c840", _build, [])
     }
 
     @_documentation(visibility: internal)

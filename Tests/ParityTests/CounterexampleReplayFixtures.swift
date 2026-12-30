@@ -41,9 +41,10 @@ struct CounterexampleReplayProbe: StateMachine {
         if snapshot == .outside { throw Failure.outsideFrontier }
         return true
     }
-    static var hasActionConstraint: Bool { true }
-    func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
-        mode != .constrained || (successor.snapshot != .side && successor.snapshot != .outside)
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? {
+        { source, successor, _ in
+            source.mode != .constrained || (successor.snapshot != .side && successor.snapshot != .outside)
+        }
     }
     func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }

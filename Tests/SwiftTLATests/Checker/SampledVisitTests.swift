@@ -17,6 +17,7 @@ private struct SampledOrder: StateMachine {
     let formulas = Locked<Int>(0)
     let levels = Locked<[Int]>([])
     static var readsCheckingLevel: Bool { true }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {
         [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast", .level: "Level", .finite: "Finite"]
     }

@@ -976,16 +976,12 @@ package struct ChoiceEnumeration {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1512,7 +1508,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("dedc017a3f4f6ec33ed57fc4666b08cf6d63d3b3d92aaf7aed76d57772f5f8a8", _build, [])
+        return ("fbc5ad04e2ca7825011a9e73a5dab7cfc89e5e0dc03491c992b365d27942ab59", _build, [])
     }
 
     @_documentation(visibility: internal)

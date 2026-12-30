@@ -26,7 +26,6 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
     let stateReads = Locked<[Int]>([])
     let decisions = Locked<[Bool]>([])
 
-    static var hasActionConstraint: Bool { Rule.constrained }
     static var formalPropertyNames: [Property: String] {
         [.allowed: "Allowed", .reachedTerminal: "ReachedTerminal", .due: "Due"]
     }
@@ -50,11 +49,14 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
         stateReads.withLock { $0.append(snapshot) }
         return true
     }
-    func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
-        guard parallel else { return true }
-        let accepts = successor.admitted
-        decisions.withLock { $0.append(accepts) }
-        return accepts
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? {
+        guard Rule.constrained else { return nil }
+        return { source, successor, _ in
+            guard source.parallel else { return true }
+            let accepts = successor.admitted
+            source.decisions.withLock { $0.append(accepts) }
+            return accepts
+        }
     }
     func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         guard checking.contains(.allowed) && snapshot == 1 else { return [] }
@@ -383,7 +385,7 @@ struct OrderedValidationVisitorTests {
         }
     }
 
-    @Test("Equal endpoints and equal labels retain three admissions in callback order")
+    @Test("An unnamed constraint admits only the middle of three equal steps in exploration and sampling")
     func parallelPermissions() throws {
         var root = start()
         root.parallel = true
@@ -399,5 +401,18 @@ struct OrderedValidationVisitorTests {
         #expect(root.stateReads.withLock { $0 } == [0])
         #expect(root.decisions.withLock { $0 } == [false, true, false])
         #expect(root.expansions.withLock { $0 } == [0, 1])
+
+        var sample = start()
+        sample.parallel = true
+        var generator = FirstCandidateGenerator()
+        let walk = try MachineSimulator.run(initialMachines: [sample], maximumDepth: 1,
+            checking: .init(properties: [], checkDeadlock: false), using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = walk else {
+            Issue.record("Only the second binding should be eligible for the draw")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1])
+        #expect(trace.last?.ordinal == 2)
+        #expect(sample.decisions.withLock { $0 } == [false, true, false])
     }
 }

@@ -2438,13 +2438,14 @@ extension SwiftEmitter {
         guard matches(program.behavior.constraints, constraints), matches(program.behavior.actionConstraints, transitions) else {
             throw unsupported("the checked constraints do not match the model's declarations")
         }
-        declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(!transitions.isEmpty) }")
         for (clauses, property) in [(constraints, "stateConstraintNames"), (transitions, "actionConstraintNames")] where !clauses.isEmpty {
             let list = clauses.map { String(reflecting: $0.formalName) }.joined(separator: ", ")
             declarations += try fragments.declarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
         }
         let reading = "reading query: SwiftTLA._AuthoredCursor.Query = .observation"
-        let bind = "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: self, reading: query)\n"
+        func bind(_ source: String) -> String {
+            "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: \(source), reading: query)\n"
+        }
         if !constraints.isEmpty, let reads = model.surface.authoredStruct?.reads {
             let read = constraints.map {
                 reads.expression($0.swiftName, on: "self", query: "query")
@@ -2453,7 +2454,7 @@ extension SwiftEmitter {
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             public func satisfiesStateConstraint(\(reading)) throws -> \(nativeBoolType) {
-                \(needsQuery ? bind : "")return \(read)
+                \(needsQuery ? bind("self") : "")return \(read)
             }
             """)
         } else {
@@ -2461,21 +2462,25 @@ extension SwiftEmitter {
             public func satisfiesStateConstraint(\(reading)) throws -> \(nativeBoolType) { true }
             """)
         }
+        let predicate: String
         if !transitions.isEmpty, let reads = model.surface.authoredStruct?.reads {
             let read = transitions.map {
-                reads.expression($0.swiftName, on: "self", query: "query", arguments: "next: successor")
+                reads.expression($0.swiftName, on: "source", query: "query", arguments: "next: successor")
             }.joined(separator: " && ")
             let needsQuery = transitions.contains { reads.contains($0.swiftName) }
-            declarations += try fragments.declarations("""
-            public func satisfiesActionConstraint(to successor: Self, \(reading)) throws -> \(nativeBoolType) {
-                \(needsQuery ? bind : "")return \(read)
+            predicate = """
+            { source, successor, query in
+                \(needsQuery ? bind("source") : "")return \(read)
             }
-            """)
+            """
         } else {
-            declarations += try fragments.declarations("""
-            public func satisfiesActionConstraint(to successor: Self, \(reading)) throws -> \(nativeBoolType) { true }
-            """)
+            predicate = "nil"
         }
+        declarations += try fragments.declarations("""
+        public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType))? {
+            return \(predicate)
+        }
+        """)
         var bindsInvariants = false
         for invariant in program.behavior.invariants {
             let ordinal = invariant.id.ordinal
@@ -2522,7 +2527,7 @@ extension SwiftEmitter {
         }
         func review(_ checks: [String], sharing: Bool) -> String {
             guard !checks.isEmpty else { return "return []" }
-            return (sharing ? bind : "") + "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result"
+            return (sharing ? bind("self") : "") + "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result"
         }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }

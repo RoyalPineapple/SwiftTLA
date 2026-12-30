@@ -19,6 +19,7 @@ struct CollidingReachabilityMachine: StateMachine {
         try base.formalProjection(of: snapshot.base)
     }
     func formalCall(for action: Action) throws -> FormalActionCall { try base.formalCall(for: action) }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { ReachabilityExportModel.formalPropertyNames }
     static var propertyDisplayNames: [Property: String] { ReachabilityExportModel.propertyDisplayNames }
     static var checksDeadlock: Bool { ReachabilityExportModel.checksDeadlock }

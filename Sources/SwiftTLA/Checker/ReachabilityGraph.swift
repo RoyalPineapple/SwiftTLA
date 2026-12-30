@@ -57,7 +57,9 @@ public protocol StateMachine: Sendable {
     /// Whether any process in the current state has yet to finish, including processes in nested members.
     @_documentation(visibility: internal)
     var _hasUnfinishedProcess: Bool { get throws }
-    static var hasActionConstraint: Bool { get }
+    /// The source, successor and the observations bound to this occurrence.
+    /// Supply nil only when there is no transition constraint.
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { get }
     static var hasStateConstraintForReport: Bool? { get }
     /// The names of the model's `@Constraint` properties, in source order. Empty when the machine names none.
     static var stateConstraintNames: [String] { get }
@@ -65,7 +67,6 @@ public protocol StateMachine: Sendable {
     static var actionConstraintNames: [String] { get }
     func assumptionsHold() throws -> Bool
     func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool
-    func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool
     /// A nil change predicate selects `_moves`.
     func fairnessConditions() throws -> [MachineFairnessCondition<Identity, Action>]
     /// Whether a step from `before` to `after` is a move for fairness: it changes the state other than the requests
@@ -422,14 +423,20 @@ extension StateMachine {
 
     public func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self? { nil }
 
-    public static var hasActionConstraint: Bool { !actionConstraintNames.isEmpty }
+    // A named but missing predicate must reach the admission diagnostic.
+    public static var hasActionConstraint: Bool { _actionConstraint != nil || !actionConstraintNames.isEmpty }
 
     public func satisfiesStateConstraint() throws -> Bool {
         try satisfiesStateConstraint(reading: .observation)
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> Bool {
-        try satisfiesActionConstraint(to: successor, reading: .observation)
+    public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query = .observation) throws -> Bool {
+        if let allows = Self._actionConstraint { return try allows(self, successor, query) }
+        let names = Self.actionConstraintNames
+        guard names.isEmpty else {
+            throw ExplorationError.missingActionConstraintImplementation(model: Self._modelDeclarationName, names: names)
+        }
+        return true
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
@@ -438,14 +445,6 @@ extension StateMachine {
 
     public func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
         try matchedReachabilityProperties(checking: checking, reading: .observation)
-    }
-
-    public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
-        let names = Self.actionConstraintNames
-        guard !Self.hasActionConstraint, names.isEmpty else {
-            throw ExplorationError.missingActionConstraintImplementation(model: Self._modelDeclarationName, names: names)
-        }
-        return true
     }
 
 }

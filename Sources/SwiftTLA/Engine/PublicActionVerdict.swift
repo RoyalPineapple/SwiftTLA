@@ -778,16 +778,12 @@ package struct PublicActionVerdict {
         true
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1358,7 +1354,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("31c5b6826602b7715c40763c770ee49efdf11ae35056608d578d5d8b0c0075e7", _build, [])
+        return ("b2a977199b8a0024b6beb94868659b1f07c80bffc31fec25003f6f65c88769f1", _build, [])
     }
 
     @_documentation(visibility: internal)

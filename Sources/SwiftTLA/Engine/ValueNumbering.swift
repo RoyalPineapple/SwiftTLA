@@ -1786,16 +1786,12 @@ package struct ValueNumbering {
         self._value_pc_12 != _ControlLocation.location6
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2623,7 +2619,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("0462623642c255a2654bbcab804a69450968e37d7dd1aabca8e8ebd2c846d349", _build, [])
+        return ("3e1e9c73dbd32b71f63a8920e3df8da9e18bcd737c38ede9ce5349ca29099c12", _build, [])
     }
 
     @_documentation(visibility: internal)

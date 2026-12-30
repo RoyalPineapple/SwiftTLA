@@ -12,6 +12,7 @@ struct ExplorationDriverProbe: StateMachine {
     var constraintFailureAtMiddle: Int? = nil
     var expansion: (@Sendable (Snapshot) -> Void)? = nil
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { [.allowed: "Allowed", .reachedTerminal: "ReachedTerminal"] }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { true }

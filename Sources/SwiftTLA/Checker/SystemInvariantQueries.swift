@@ -366,15 +366,16 @@ extension SystemSnapshot {
         return true
     }
 
-    public static var hasActionConstraint: Bool {
-        !Spec._actionConstraints.isEmpty || Spec.members.contains { $0.allowsStep != nil }
+    public static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? {
+        guard !Spec._actionConstraints.isEmpty || Spec.members.contains(where: { $0.allowsStep != nil }) else { return nil }
+        return { source, successor, query in try source.allowsTransition(to: successor, reading: query) }
     }
 
     public static var actionConstraintNames: [String] {
         Spec.members.flatMap(\.actionConstraintNames) + Spec._actionConstraints.map(\.name)
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
+    private func allowsTransition(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
         // A step in a sibling still has to satisfy an unchanged member's transition predicate.
         var endpoints: ([SystemMemberState], [SystemMemberState])?
         for (index, member) in Spec.members.enumerated() {

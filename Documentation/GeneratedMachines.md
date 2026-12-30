@@ -146,7 +146,7 @@ observes a different badge. Use `Model(validating: state, configuredWith: settin
 
 ### Migrating a handwritten `StateMachine`
 
-Implement `visitOutcomes(for:_:)` in action order. With `nil`, visit every action.
+Implement `visitOutcomes(for:resuming:_:)` in action order. With `nil`, visit every action.
 With a selected action, visit its bindings only. Report `.attempt(action)` before
 execution and `.step(...)` for each successful binding. Report a queue rejection
 as `.capacityRejected(action)`. A visitor returning `false` ends delivery
@@ -157,8 +157,13 @@ after a successful occurrence. An interrupted expansion cannot establish
 deadlock or exhaustion.
 
 The `CheckingContext` argument and checking registers have been removed.
-Move any history that changes a transition into the model snapshot. Evaluate
-`satisfiesActionConstraint(to:)` using the source and successor alone.
+Move any history that changes a transition into the model snapshot. Supply
+`static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)?`.
+Return a predicate over the source, successor and the observations for that
+occurrence, or return `nil` for an unconstrained machine. An unnamed predicate
+still filters transitions. Declaring `actionConstraintNames` without a predicate
+causes admission to throw `missingActionConstraintImplementation`.
+
 If an invariant uses `atLevel`, declare `static var readsCheckingLevel: Bool { true }`
 so the report identifies its traversal scope. Initial states have level 1.
 Read `report.coverage.context.traversal?.dependsOnLevel` to check this qualification

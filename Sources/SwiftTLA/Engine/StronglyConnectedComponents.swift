@@ -1430,16 +1430,12 @@ package struct StronglyConnectedComponents {
         self._value_pc_12 != _ControlLocation.location2
     }
 
-    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
-    public func satisfiesActionConstraint(to successor: Self, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
     }
 
     fileprivate static func _readInvariant0(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2116,7 +2112,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("3e632f07abddfa4004f425397cec4f6e5001726f226e9a308acb5e6e4c49129a", _build, [])
+        return ("46bdb37d224eb63a9afbfbe980dbf467f8f50fa6ecd980ae56ca6112efac90b3", _build, [])
     }
 
     @_documentation(visibility: internal)
