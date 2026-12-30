@@ -37,7 +37,7 @@ struct LinkedDeliveryDomainTests {
         func advance(_ machine: Machine) throws -> Machine {
             let steps = try machine.steps()
             try #require(steps.count == 1)
-            return try #require(steps.first).machine
+            return try #require(steps.first).successor
         }
 
         let sent = try advance(Machine.makeMachine())

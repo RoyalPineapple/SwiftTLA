@@ -69,7 +69,7 @@ struct RenamedLinkedOperationTests {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
-        return step.machine
+        return step.successor
     }
 
     @Test func theCompiledClientReceivesTheRenamedOperationThroughItsBoundRole() throws {

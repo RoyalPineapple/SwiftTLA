@@ -133,6 +133,9 @@ struct SystemFollowsSchedulingModelTests {
         for system in graph.transitions.keys {
             let count = SystemSnapshot<Spec>._systemInsideStepCount
             let taken = try (1..<count + 1).map { try system.insideStep($0) }
+            for index in taken.indices {
+                #expect(taken[index].allSatisfy { $0.inside == index + 1 })
+            }
             let answers = try Self.answers(system)
             let wires = Spec.wires.count
             let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })

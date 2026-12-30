@@ -53,7 +53,7 @@ struct FramedLinkedProcedureTests {
             let steps = try machine.steps()
             try #require(steps.count == 1)
             let step = try #require(steps.first)
-            machine = step.machine
+            machine = step.successor
         }
 
         try advance() // begin

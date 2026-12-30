@@ -46,7 +46,7 @@ struct RecordedInitialStateTests {
                     for _ in 0..<7 {
                         let steps = try cursor.steps()
                         try #require(steps.count == 1)
-                        cursor = steps[0].machine
+                        cursor = steps[0].successor
                     }
                     let done = reader(try cursor._systemModelForStep())
                     #expect(done.finished)

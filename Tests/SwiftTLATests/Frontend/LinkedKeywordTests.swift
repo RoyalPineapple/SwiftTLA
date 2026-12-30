@@ -25,7 +25,7 @@ struct LinkedKeywordTests {
     private func advance(_ machine: LinkedKeywordCaller.Interleaving) throws -> LinkedKeywordCaller.Interleaving {
         let steps = try machine.steps()
         try #require(steps.count == 1)
-        return try #require(steps.first).machine
+        return try #require(steps.first).successor
     }
 
     @Test func escapedServiceMethodReturnsThroughTheDirectCaller() throws {
@@ -67,8 +67,8 @@ struct LinkedKeywordTests {
         typealias Machine = GuardedReplyCaller.Interleaving
         var machine = try Machine.makeMachine()
         var states = 1
-        while states < 20, let next = try machine.steps().first(where: { $0.machine.snapshot != machine.snapshot }) {
-            machine = next.machine
+        while states < 20, let next = try machine.steps().first(where: { $0.successor.snapshot != machine.snapshot }) {
+            machine = next.successor
             states += 1
         }
         #expect(states == 8)
