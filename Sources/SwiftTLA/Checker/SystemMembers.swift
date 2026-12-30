@@ -1788,19 +1788,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             guard var driver = models.members[wire.linkedMember].driver(for: wire.copyNumber) as? Driver<M> else {
                 throw SystemMachineError.memberMismatch
             }
-            let publication: Driver<M>.Publication
-            switch demand {
-            case .acceptance:
-                guard let first = driver.outbox.pending.first else { throw SystemMachineError.memberMismatch }
-                publication = first
-            case .delivery, .retained, .unpublished:
-                // Only the candidate drains. Every handler still reserves
-                // against the pre-state and refusal leaves the FIFO intact.
-                publication = try driver.drain()
-            }
+            guard let publication = driver.outbox.pending.first else { throw SystemMachineError.memberMismatch }
             switch publication {
             case .event(let output):
                 guard let receive else { throw SystemMachineError.memberMismatch }
+                // The handler owns this turn's choices. Drain only the candidate.
+                switch demand {
+                case .acceptance: break
+                case .delivery, .retained, .unpublished: _ = try driver.drain()
+                }
                 try receive(models, output, demand, cursor, services) { event in
                     guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(event) }
                     step.driver = driver
@@ -1809,8 +1805,12 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             case .reply(let ticket, let value):
                 var step = try wire.answer(models, ticket: ticket, value: value)
                 try demand.accepted()
-                step.driver = driver
-                try visit(.step(step))
+                // A reply has no handler. Its drain is the one physical attempt,
+                // with an explicit empty choice script just like any other turn.
+                try forEachSuccessor(of: driver, resuming: cursor, { _ = try $0.drain() }) { drained in
+                    step.driver = drained
+                    try visit(.step(step))
+                }
             }
         }
         return (post, label, deliver)

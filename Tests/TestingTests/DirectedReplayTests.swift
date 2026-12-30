@@ -33,6 +33,16 @@ struct DirectedReplayTests {
             })
             try type(of: machine).verify(initial: [machine], property: property, turns: turns)
 
+            for index in turns.indices where turns[index].events.delivered.contains(where: { $0.sender == "inventory" }) {
+                let script = try #require(turns[index].choice)
+                #expect(script.taken.isEmpty && script.inside == turns[index].inside)
+                var missing = turns
+                missing[index].choice = nil
+                try expectTurnMismatch(at: index) {
+                    try type(of: machine).verify(initial: [machine], property: property, turns: missing)
+                }
+            }
+
             let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "inventory" }
             try #require(replies.count == 2)
             let expected = winner == "checkoutWins" ? ["checkout", "warehouse"] : ["warehouse", "checkout"]

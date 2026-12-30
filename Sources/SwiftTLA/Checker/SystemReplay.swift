@@ -58,19 +58,16 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     /// outputs of that attempt, including indistinguishable destination states.
     private func take(_ machine: inout Machine, _ action: Spec.Action, _ index: Int) throws -> RecordedTurn {
         let expected = turns[index]
-        // An owned visit records a script even when it makes no choices.
-        // Losing it must never turn exact replay into sibling enumeration.
-        guard machine.snapshot.owned == nil || expected.choice != nil else {
+        // Every physical turn records its script, including deterministic replies.
+        // A missing binding must never start enumerating the sender's siblings.
+        guard let choice = expected.choice, choice.inside == expected.inside else {
             throw CounterexampleReplayError.turnMismatch(step: index)
         }
         var chosen: MachineStep<Machine>?
         var actual: RecordedTurn?
-        if let choice = expected.choice, choice.inside != expected.inside {
-            throw CounterexampleReplayError.turnMismatch(step: index)
-        }
         do {
-            try machine.replayOccurrence(action, choice: expected.choice, recording: true) { step in
-                guard let receipt = step.receipt, receipt.choice == expected.choice,
+            try machine.replayOccurrence(action, choice: choice, recording: true) { step in
+                guard let receipt = step.receipt, receipt.choice == choice,
                       let turn = try machine._recordedTurn(action, from: machine.snapshot,
                                                            to: step.successor.snapshot, receipt: receipt),
                       turn.matchesOccurrence(expected) else { throw CounterexampleReplayError.turnMismatch(step: index) }
