@@ -196,11 +196,11 @@ private extension RecordedTurn.Events {
             return
         }
         guard let action else { return }
-        if moves.isEmpty, let (index, input) = S._insideAction(action), let member = source.states[index].base {
+        if moves.isEmpty, let (index, input) = S._insideAction(action) {
             // The original owner already retained the entire synchronous cascade.
             // Descend only to label its selected leaf.
-            try appendMember(member, role: S.members[index].role, before: source.states[index], action: input,
-                             delivered: nil, receipt: nil)
+            try appendMember(S.members[index], from: source.states[index], to: nil, selected: action,
+                             input: input, wire: nil, delivered: nil, receipt: nil)
         }
         if let receipt { moves += try receipt.taken.map { try $0.move() } }
     }
@@ -219,12 +219,12 @@ private extension RecordedTurn.Events {
         let wire = delivery.map { source.wires[$0] }
         let head = delivery.flatMap { source.queues[$0].pending.first }
         for (index, member) in members.enumerated() {
-            // A dictionary's physical copy identity travels with the wire and the projected fields.
-            guard let machine = destination.states[index].base else { continue }
             let input = selected?.0 == index ? selected?.1 : nil
             let sent = wire?.carried != nil && wire?.linkedMember == index
-            try appendMember(machine, role: member.role, before: source.states.isEmpty ? nil : source.states[index],
-                             action: input, delivered: sent ? head : nil, receipt: receipt?.nested[index])
+            try appendMember(member, from: source.states.isEmpty ? nil : source.states[index],
+                             to: destination.states.isEmpty ? nil : destination.states[index],
+                             selected: input == nil ? nil : action, input: input,
+                             wire: sent ? wire : nil, delivered: sent ? head : nil, receipt: receipt?.nested[index])
         }
         if let receipt { moves += try receipt.taken.map { try $0.move() } }
         if let wire, let head { delivered.append(try wire.message(head, in: members)) }
@@ -234,24 +234,52 @@ private extension RecordedTurn.Events {
         }
     }
 
-    mutating func appendMember<M: SystemMemberMachine>(
-        _ machine: M, role: String, before: SystemMemberState?, action: (any Hashable & Sendable)?,
+    mutating func appendMember<S: SystemSpecification>(
+        _ member: SystemMember<S>, from before: SystemMemberState?, to after: SystemMemberState?,
+        selected: S.Action?, input: (any Hashable & Sendable)?, wire: SystemWire<S>?,
         delivered message: TransitionEffectObservation?, receipt: TurnReceipt?
     ) throws {
-        let previous = try before?.machine(as: M.self)
+        if let actionCopy = member.actionCopy {
+            // A request names the recipient on the incoming wire. A process
+            // turn names its sender in the bound action, even after removal.
+            let copy: (number: Int, path: String)
+            if let wire, let number = wire.copyNumber {
+                copy = (number, wire.path(in: S.members))
+            } else if let selected, let target = actionCopy(selected) {
+                copy = target
+            } else {
+                guard wire == nil, selected == nil, receipt == nil else { throw SystemMachineError.memberMismatch }
+                return
+            }
+            guard let source = before?.copies.first(where: { $0.number == copy.number }) else {
+                throw SystemMachineError.memberMismatch
+            }
+            let destination = after?.copies.first { $0.number == copy.number }
+            try appendTurn(member.machineType, role: copy.path, before: source.machine, after: destination?.machine,
+                           action: input, delivered: message, receipt: receipt)
+        } else {
+            try appendTurn(member.machineType, role: member.role, before: before?.base, after: after?.base,
+                           action: input, delivered: message, receipt: receipt)
+        }
+    }
+
+    mutating func appendTurn<M: SystemMemberMachine>(
+        _: M.Type, role: String, before: (any SystemMemberMachine)?, after: (any SystemMemberMachine)?,
+        action: (any Hashable & Sendable)?, delivered message: TransitionEffectObservation?, receipt: TurnReceipt?
+    ) throws {
         let input = try message.map { try LinkedDoorSend.action($0, as: M.Action.self) } ?? (action as? M.Action)
-        if let owner = machine as? any LinkedProvider {
+        if let owner = M.self as? any LinkedProvider.Type {
             // The outer projection includes the member fields. Open the actual
             // child once to read its own declaration and the recorded events.
-            func nested<P: LinkedProvider>(_ child: P) throws -> Self {
-                guard let after = child as? SystemSnapshot<P.Declaration> else { throw SystemMachineError.memberMismatch }
+            func nested<P: LinkedProvider>(_: P.Type) throws -> Self {
+                typealias Child = SystemSnapshot<P.Declaration>
+                guard before == nil || before is Child, after == nil || after is Child else { throw SystemMachineError.memberMismatch }
                 let selected = try input.map { input in
                     guard let selected = input as? P.Declaration.Action else { throw SystemMachineError.memberMismatch }
                     return selected
                 }
-                let source = SystemSnapshot<P.Declaration>.reportParts(previous as? SystemSnapshot<P.Declaration>)
-                return try Self(P.Declaration.self, selected, from: source,
-                                to: SystemSnapshot<P.Declaration>.reportParts(after), receipt: receipt)
+                return try Self(P.Declaration.self, selected, from: Child.reportParts(before as? Child),
+                                to: Child.reportParts(after as? Child), receipt: receipt)
             }
             let events = try nested(owner)
             for (index, move) in events.moves.enumerated() {

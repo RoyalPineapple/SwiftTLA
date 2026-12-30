@@ -298,8 +298,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member's own inside steps that deliver its `@Linked` members' outputs to its `@Outputs` methods.
     var answerSteps: Set<Int> { readAnswerSteps() }
     private let readAnswerSteps: @Sendable () -> Set<Int>
-    /// Whether the member is a dictionary of copies of one model, keyed by `MemberID`.
-    let isCopies: Bool
+    /// The authored copy ID is part of the selected action, independent of its position in the roster.
+    let actionCopy: (@Sendable (Spec.Action) -> (number: Int, path: String)?)?
+    var isCopies: Bool { actionCopy != nil }
     /// Whether the member's share of the system's steps and wires is the same in every state: no copies here or in
     /// any member it holds.
     let hasFixedShape: Bool
@@ -323,7 +324,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         inputNames = Machine._inputNames
-        isCopies = true
         hasFixedShape = false
         machineType = Machine.self
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
@@ -344,6 +344,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         /// A copy's name in a report: the member's role and the copy's id, `devices[Device1]`.
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
+        }
+        actionCopy = { selected in
+            guard let (id, _) = memberAction(selected) else { return nil }
+            return (id.number, path(id.number))
         }
         @Sendable func empty(_ binding: SystemLinkReference.Start) throws -> SystemMemberState {
             // Validate the type without creating a copy. Its stored defaults,
@@ -571,7 +575,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         inputNames = Machine._inputNames
         readInsideStepCount = { Machine._systemInsideStepCount }
         isLinked = linked
-        isCopies = false
+        actionCopy = nil
         hasFixedShape = (Machine.self as? any ScheduledSystem.Type)?.hasFixedShape ?? true
         machineType = Machine.self
         // Named by their path from this box: `kitchen.cooks` for the copies `cooks` of the member `kitchen`.

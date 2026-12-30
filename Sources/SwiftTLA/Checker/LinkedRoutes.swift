@@ -140,7 +140,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     private static func publications<M: Model>(
         of _: M.Type, dropping dropped: Set<String> = [],
         reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
-        receive: (@Sendable (SystemModels, M.Output, ReceiverDemand, _AuthoredCursor?, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
+        receive: (@Sendable (Self, SystemModels, M.Output, ReceiverDemand, _AuthoredCursor?, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
     ) -> (Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
         let post: Post = { physical, message in
@@ -174,7 +174,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 case .acceptance: break
                 case .delivery, .retained, .unpublished: _ = try driver.drain()
                 }
-                try receive(models, output, demand, cursor, services) { event in
+                try receive(wire, models, output, demand, cursor, services) { event in
                     guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(event) }
                     step.driver = driver
                     try visit(.step(step, branch: branch, taken: taken, nested: nested))
@@ -395,9 +395,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
-        (post, label, deliver) = Self.publications(of: receiver, dropping: dropped, reply: reply) { models, output, demand, cursor, services, visit in
+        (post, label, deliver) = Self.publications(
+            of: receiver, dropping: dropped, reply: reply
+        ) { wire, models, output, demand, cursor, services, visit in
             try Spec.visitOwn(models, receiving: demand, resuming: cursor, services: services, {
-                $2?.consumed(M._Outputs._observation(output), from: Spec.members[sender].role,
+                $2?.consumed(M._Outputs._observation(output), from: wire.path(in: Spec.members),
                              handler: method, location: location)
                 try handler(&$0, output, $1, $2)
             }, visit)

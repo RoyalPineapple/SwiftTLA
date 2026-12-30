@@ -2,6 +2,68 @@
 import Testing
 
 struct ComposedTurnTests {
+    @Test("Delivery to a sparse linked copy keeps its synchronous handler in the trace")
+    func linkedCopyHandler() throws {
+        typealias Machine = T_LC_PON.Interleaving
+        let id = MemberID<M_PON>.pool(2)[1]
+        var source = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
+        try source.step(.add(id: id))
+        let wire = try #require(source.wires.first { $0.carried != nil && $0.copyNumber == id.number })
+        var steps: [MachineStep<Machine>] = []
+        try source.visitOutcomes(for: wire.delivery) { event in
+            if case .step(let step) = event { steps.append(step) }
+            return true
+        }
+        try #require(steps.count == 1)
+        let step = steps[0]
+        let receipt = try #require(step.receipt)
+        let turn = try #require(try source._recordedTurn(step.action, from: source.snapshot,
+                                                        to: step.successor.snapshot, receipt: receipt))
+        let path = "ms[\(id)]"
+        #expect(turn.events.delivered.map(\.receiver) == [path])
+        #expect(turn.events.moves.map(\.kind) == [.delivery, .handler])
+        #expect(turn.events.moves.map(\.action) == ["ring", "innerSaid"])
+        #expect(turn.events.moves.map(\.path) == [path, path])
+        let output = try #require(turn.events.moves.last?.output)
+        #expect(output.sender == path + ".inner")
+        #expect(output.receiver == path)
+        #expect(output.effect == "rang")
+    }
+
+    @Test("The internal turn and return from a sparse linked copy keep the same sender")
+    func linkedCopyTurnAndReturn() throws {
+        typealias Machine = T_LC_PON.Interleaving
+        let id = MemberID<M_PON>.pool(2)[1]
+        let path = "ms[\(id)]"
+        var source = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
+        try source.step(.add(id: id))
+        let request = try #require(source.wires.first { $0.carried != nil && $0.copyNumber == id.number })
+        try source.step(request.delivery)
+
+        func inside(_ machine: Machine) throws -> (Machine, RecordedTurn) {
+            var steps: [MachineStep<Machine>] = []
+            try machine.visitOutcomes(for: nil) { event in
+                if case .step(let step) = event, step.inside != nil { steps.append(step) }
+                return true
+            }
+            try #require(steps.count == 1)
+            let step = steps[0]
+            let receipt = try #require(step.receipt)
+            let turn = try #require(try machine._recordedTurn(step.action, from: machine.snapshot,
+                                                             to: step.successor.snapshot, receipt: receipt))
+            return (step.successor, turn)
+        }
+        let (finished, sent) = try inside(source)
+        #expect(sent.events.moves.map(\.action) == ["finish"])
+        #expect(sent.events.moves.map(\.path) == [path])
+        #expect(sent.events.queued.map(\.sender) == [path])
+        let (_, returned) = try inside(finished)
+        #expect(returned.events.moves.map(\.action) == ["memberSaid"])
+        #expect(returned.events.moves.map(\.path) == ["self"])
+        #expect(returned.events.delivered == sent.events.queued)
+        #expect(returned.events.moves.first?.output == returned.events.delivered.first)
+    }
+
     @Test func inputProbeKeepsTheHandlersOfTheSuspendedTurn() throws {
         typealias Machine = ProductInspector.Interleaving
         let start = try Machine.makeMachine()
