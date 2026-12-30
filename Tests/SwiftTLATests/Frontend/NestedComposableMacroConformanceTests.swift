@@ -88,17 +88,17 @@ struct NestedComposableMacroConformanceTests {
             import SwiftTLAMacros
             @TLAModel
             struct Holder {
-                \\(declaration)
+                \(declaration)
                 private(set) var value: Payload = Payload(count: 0)
                 @Action mutating func step() { value = Payload(count: value.count + 1) }
             }
             """)])
         }
         let allowed = try check("struct Payload { var count: Int }")
-        try #require(allowed.status == 0, "\\(allowed.output)")
+        try #require(allowed.status == 0, "\(allowed.output)")
         let rejected = try check("final class Payload { var count: Int; init(count: Int) { self.count = count } }")
         #expect(rejected.status != 0)
-        #expect(rejected.output.contains("`value` stores a reference type"), "\\(rejected.output)")
+        #expect(rejected.output.contains("`value` stores a reference type"), "\(rejected.output)")
     }
 
     @Test("@TLAName on a model rejects a dynamic module name")
