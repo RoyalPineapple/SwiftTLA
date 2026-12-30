@@ -1653,7 +1653,8 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -1665,7 +1666,7 @@ struct BipartiteMatching {
         self.from = []
         self.via = []
         self.cursor = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2136,7 +2137,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("2ed09962c898321f5f51a4959f7661aa05de14d82c61ad20bc83d95ab30e666a", _build, [])
+        return ("70e01ecad1ac193c928fecae830576e4b2f53f032fcfbbf4f7caccb34872c082", _build, [])
     }
 
     @_documentation(visibility: internal)

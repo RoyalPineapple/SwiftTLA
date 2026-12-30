@@ -916,13 +916,14 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                  schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1319,7 +1320,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ddc39d3dccb5bdc12fee7e7d5652f9f80015d3840232ee57a9518a715b41da77", _build, [])
+        return ("4e286a0599e723952bd1507eb85080de856072842cd5fa6ae9891d0d80e2b079", _build, [])
     }
 
     @_documentation(visibility: internal)

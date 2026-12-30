@@ -945,13 +945,14 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                  schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0, binding: .root)
             },
@@ -1308,7 +1309,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("df036b62016fec0be477bdd62bfd561f2332f99d893b614e59d7f733b6464a57", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a192bc6f6359802b2cfa869bc7b1d5eda4c7ff092a99695a97a3a74917c43107", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

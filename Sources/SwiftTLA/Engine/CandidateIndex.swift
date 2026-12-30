@@ -1253,7 +1253,8 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -1261,7 +1262,7 @@ package struct CandidateIndex {
         let _loaded = self
         self.kept = []
         self.slots = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1701,7 +1702,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("804f6c46e8a892af92e4f92cc34d02ff26c87dccf944658d6e11fbcf1bfcecae", _build, [])
+        return ("f798dc74133f09522e34f3cd92dc4fa0a207a133c8ca70242651fc23ff3bcf84", _build, [])
     }
 
     @_documentation(visibility: internal)

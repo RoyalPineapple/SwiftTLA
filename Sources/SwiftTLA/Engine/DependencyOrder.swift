@@ -1589,7 +1589,8 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -1600,7 +1601,7 @@ package struct DependencyOrder {
         self.order = []
         self.path = []
         self.cycle = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2073,7 +2074,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("b533b50dce8a34495fb94418e9a797c0d9c64ff2658f4c15c0c214532c69590b", _build, [])
+        return ("19da6e8e01baa5f59d1e73a34a5ae5931c051deb964451e4bb4854246f2223ad", _build, [])
     }
 
     @_documentation(visibility: internal)

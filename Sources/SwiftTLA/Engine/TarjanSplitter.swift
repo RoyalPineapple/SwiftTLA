@@ -1604,7 +1604,8 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -1619,7 +1620,7 @@ struct TarjanSplitter {
         self.stack = []
         self.path = []
         self.groups = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0, binding: .root)
             },
@@ -2261,7 +2262,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("261f2b2509ff86ea76e73e54874c242ad8f542094b5ea134066c25f1f4eb959c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("cbeee620a55539251f102f62076eb8420b90fe469058ebbcaf2ae1caed5c1b49", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

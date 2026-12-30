@@ -1457,13 +1457,14 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                  schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2082,7 +2083,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("2879e3a866419cc3d44bf0b5ebf00df9d20f517b57662cca02bcdfd58aefba51", _build, [])
+        return ("956c61c3184598b0f45300b791ccf2c78cda2602f08d48f2a2786a6c6f0f90ed", _build, [])
     }
 
     @_documentation(visibility: internal)

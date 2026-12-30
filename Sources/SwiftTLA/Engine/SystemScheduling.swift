@@ -2254,7 +2254,8 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -2270,7 +2271,7 @@ struct SystemScheduling {
         self.order = []
         self.progress = []
         self.overtaken = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -3152,7 +3153,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("3aeaa143e25391ba905c9e9ca8e5bba39669d0483ebd7eb7cc4f0b063739892f", _build, [])
+        return ("a8bbb5ea18ae40d43a3307aedc0e7146e37d2d9adc039cab7972b046b990cc89", _build, [])
     }
 
     @_documentation(visibility: internal)

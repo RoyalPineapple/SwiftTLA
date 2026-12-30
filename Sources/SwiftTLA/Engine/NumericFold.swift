@@ -1214,7 +1214,8 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -1222,7 +1223,7 @@ package struct NumericFold {
         let _loaded = self
         self.negative = []
         self.nonnegative = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1594,7 +1595,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("9dd8c91e3da6b2a6bf809dcfc67479889335b05cb78a499e000a22767a113af9", _build, [])
+        return ("bdf3320802ad136c5e4fd52f2d74e2d2c73d31c70471653bbc9d2434206d825b", _build, [])
     }
 
     @_documentation(visibility: internal)

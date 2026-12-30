@@ -1002,14 +1002,15 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.observations = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1411,7 +1412,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("d68fae5e0941f9a638da2d05237796f457db529dbab3b9c79874b02fdf92a028", _build, [])
+        return ("f4b240d41380233da25232fd4bfb5817c86d73e02756df861683a335f0926920", _build, [])
     }
 
     @_documentation(visibility: internal)

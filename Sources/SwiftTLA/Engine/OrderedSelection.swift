@@ -777,13 +777,14 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                  schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1061,7 +1062,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("7a9a3685ddd3b0d507328d10363cd94a0e862be207c43b6c0a6f74ad54fc3977", _build, [])
+        return ("9cc453dff45e32277b357147f4d2dddc1652d8878bd99f22c920b6059a727e3d", _build, [])
     }
 
     @_documentation(visibility: internal)

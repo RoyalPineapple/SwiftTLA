@@ -2131,7 +2131,8 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
@@ -2146,7 +2147,7 @@ struct PathSearch {
         self.queue = []
         self.ends = []
         self.path = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
                                      schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0, binding: .root)
             },
@@ -2985,7 +2986,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("f5d02ecb61aaceda7c8c94d2b8c614db40554b88532209aae6dfc656dd70e7a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c344236b0f984f3ceffc90ecd49048a0da83f45494a90b025d78441b616e89f7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
