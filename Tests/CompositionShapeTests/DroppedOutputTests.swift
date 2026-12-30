@@ -28,7 +28,7 @@ struct DroppedOutputTests {
         #expect(!visible.contains { $0.action == row[0].action })
         #expect(visible.contains { $0.action == .accept })
         var visibleSteps = 0
-        try machine.visitSite(1, for: nil, services: nil) { event in
+        try machine.visitSite(1, on: machine.row, for: nil, services: nil) { event in
             if case .step(let step) = event, step.visible { visibleSteps += 1 }
             return true
         }

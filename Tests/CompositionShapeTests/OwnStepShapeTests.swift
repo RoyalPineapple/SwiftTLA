@@ -111,7 +111,7 @@ struct OwnStepShapeTests {
         let moved = checked[0].machine
         #expect(try moved._systemModel().lamp.on)
         var live = 0
-        try root.visitSite(1, for: nil, services: nil) { event in
+        try root.visitSite(1, on: root.row, for: nil, services: nil) { event in
             guard case .step(let step) = event, step.visible else { return true }
             live += 1
             #expect(moved.snapshot == step.successor.snapshot)
@@ -123,7 +123,7 @@ struct OwnStepShapeTests {
         #expect(try !moved.isIdle)
         #expect(try moved.successors().isEmpty)
         var stutters = 0
-        try moved.visitSite(1, for: nil, services: nil) { event in
+        try moved.visitSite(1, on: moved.row, for: nil, services: nil) { event in
             if case .step(let step) = event, step.visible { stutters += 1 }
             return true
         }
@@ -142,7 +142,7 @@ struct OwnStepShapeTests {
         }
         var count = 0
         var values: Set<Int> = []
-        try start.visitSite(1, for: nil, services: nil) { event in
+        try start.visitSite(1, on: start.row, for: nil, services: nil) { event in
             guard case .step(let step) = event, step.visible else { return true }
             count += 1
             #expect(moves.contains { $0.machine.snapshot == step.successor.snapshot })

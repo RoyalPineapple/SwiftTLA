@@ -58,10 +58,21 @@ extension SystemMachine {
         case linked(SystemModels, Shape)
     }
 
-    var row: Row {
+    var row: Row { row(identifying: false) }
+
+    private func row(identifying: Bool) -> Row {
         if let root = snapshot.owned { return .value(root) }
         let models = snapshot.models
-        return .linked(models, shape(for: models.members))
+        return .linked(models, shape(for: models.members, identifying: identifying))
+    }
+
+    /// All sites tried before the next commit share one source and the same live copy identities.
+    func schedulingRow(identifying: Bool) -> (Row, SystemStepLayout) {
+        let source = row(identifying: identifying)
+        switch source {
+        case .value(let root): return (source, .owned(root, identifying: identifying))
+        case .linked(_, let shape): return (source, shape.layout)
+        }
     }
 
     func candidates(inputsOnly: Bool) throws -> [Action] {

@@ -253,10 +253,10 @@ private enum FailingNetwork: ArmingSites {
 }
 
 extension DependencyOrderTests {
-    private func network() throws -> SystemMachine<AlternatingNetwork> {
+    private func network(armed: Bool = true) throws -> SystemMachine<AlternatingNetwork> {
         let members = try (1...4).map { _ in
             var member = try ReadinessWitness.makeMachine()
-            try member.step(.arm(failAt: 2))
+            if armed { try member.step(.arm(failAt: 2)) }
             return SystemMemberState(member)
         }
         return .init(members: members,
@@ -275,6 +275,22 @@ extension DependencyOrderTests {
             }
         }
         #expect(row == [nil, 1, 1, 2, 2, 3, 3, 4, 4])
+        #expect(count.withLock { $0 } == 1)
+    }
+
+    @Test("A quiet live sweep binds the source once for all four refused sites")
+    func bindsTheScheduleOnce() throws {
+        let source = try network(armed: false)
+        let count = Locked(0)
+        var order = _TurnOrder()
+        try order.execution.begin(inDomain: true)
+        let run = MachineRun<SystemMachine<AlternatingNetwork>>()
+        let taken = try AlternatingNetwork.$projections.withValue(count) {
+            try run.take(source, schedule: &order)
+        }
+        #expect(taken == nil)
+        #expect(order.execution.scheduler.order == [1, 2, 3, 4])
+        #expect(order.execution.committed == 0)
         #expect(count.withLock { $0 } == 1)
     }
 

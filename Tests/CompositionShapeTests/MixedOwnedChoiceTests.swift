@@ -18,7 +18,7 @@ struct MixedOwnedChoiceTests {
         #expect(try machine.isEnabled(.cancel))
         let visible = try machine.successors()
         var visibleSteps = 0
-        try machine.visitSite(1, for: nil, services: nil) { event in
+        try machine.visitSite(1, on: machine.row, for: nil, services: nil) { event in
             guard case .step(let step) = event, step.visible else { return true }
             visibleSteps += 1
             #expect(step.successor.snapshot == moving[0].member.snapshot)

@@ -854,13 +854,13 @@ extension SystemMachine: SystemMemberMachine {
     public func _visitSystemInside(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
                                    services: ServiceCalls?, room: () throws -> Bool,
                                    _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false, resuming: cursor,
-                          qualified: true, reuse: cursor == nil && services == nil ? collectedTurns : nil, services: services, visit)
+        try visitSite(number, on: row, for: selected, resuming: cursor, services: services, room: room, visit)
     }
 
-    func visitSite(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor? = nil,
-                   services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try _visitSystemInside(number, for: selected, resuming: cursor, services: services, room: { true }, visit)
+    func visitSite(_ number: Int, on row: Row, for selected: Action?, resuming cursor: _AuthoredCursor? = nil,
+                   services: ServiceCalls?, room: () throws -> Bool = { true }, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false, resuming: cursor,
+                          qualified: true, reuse: cursor == nil && services == nil ? collectedTurns : nil, services: services, visit)
     }
 
     public func _systemModel() throws -> Spec.Model {

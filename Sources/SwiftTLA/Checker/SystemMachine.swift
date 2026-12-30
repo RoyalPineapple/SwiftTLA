@@ -295,7 +295,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var wires: [SystemWire<Spec>] { routes.wires }
     }
 
-    func shape(for members: @autoclosure () -> [SystemMemberState]) -> Shape {
+    func shape(for members: @autoclosure () -> [SystemMemberState], identifying: Bool = false) -> Shape {
+        if identifying { return Self.shape(of: members(), identifying: true) }
         let key = ObjectIdentifier(Self.self)
         switch fixedSystemShapes.withLock({ $0[key] }) {
         case let kept as Shape:
@@ -310,9 +311,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    private static func shape(of members: [SystemMemberState]) -> Shape {
+    private static func shape(of members: [SystemMemberState], identifying: Bool = false) -> Shape {
         let routes = SystemRoutes<Spec>(members)
-        return Shape(routes: routes, layout: Self.layout(members, routes.wires))
+        return Shape(routes: routes, layout: Self.layout(members, routes.wires, identifying: identifying))
     }
 
     init(snapshot: SystemSnapshot) {
@@ -936,8 +937,10 @@ protocol ScheduledSystem: LiveMachine {
     func visitLive(_ action: Action, inputOnly: Bool, resuming cursor: _AuthoredCursor?,
                    services: ServiceCalls?, admitted: Bool,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws
-    func visitSite(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
-                   services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
+    associatedtype Row
+    func schedulingRow(identifying: Bool) -> (Row, SystemStepLayout)
+    func visitSite(_ number: Int, on row: Row, for selected: Action?, resuming cursor: _AuthoredCursor?,
+                   services: ServiceCalls?, room: () throws -> Bool, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
     func schedulingLayout(identifying: Bool) -> SystemStepLayout

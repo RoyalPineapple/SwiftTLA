@@ -155,13 +155,14 @@ struct MachineRun<Machine: LiveMachine> {
         let previous = schedule.execution.committed
         let oldest = Machine._requiresOldestFirst
         let changing = oldest && !Machine.hasFixedShape
-        let roster = machine.schedulingLayout(identifying: changing)
+        let (row, roster) = machine.schedulingRow(identifying: changing)
         if changing { try schedule.reconcile(roster.addresses) }
         return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.contains(number) }) { return nil }
             do {
                 let move = try Self.pick(using: picker) { trial, accept in
-                    try machine.visitSite(number, for: nil, resuming: .init(picking: trial), services: services) { event in
+                    try machine.visitSite(number, on: row, for: nil, resuming: .init(picking: trial),
+                                          services: services, room: { true }) { event in
                         guard case .step(let move) = event, move.visible else { return true }
                         guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
                                                       said: !move.outputs.isEmpty) else { return true }

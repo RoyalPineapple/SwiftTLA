@@ -163,7 +163,7 @@ struct FairLoopSearchTests {
                 var next: Search?
                 try source._turns { turn in
                     var copy: MachineStep<Search>?
-                    try machine.visitSite(turn.number, for: nil, services: nil) { event in
+                    try machine.visitSite(turn.number, on: machine.row, for: nil, services: nil) { event in
                         guard case .step(let step) = event, step.visible else { return true }
                         try #require(copy == nil)
                         copy = step

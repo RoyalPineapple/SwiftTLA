@@ -160,7 +160,7 @@ struct OwnedFamilySiteTests {
         for site in [1, 2] {
             let expected = row.filter { $0.inside == site }
             var count = 0
-            try start.visitSite(site, for: nil, services: nil) { event in
+            try start.visitSite(site, on: start.row, for: nil, services: nil) { event in
                 guard case .step(let step) = event, step.visible else { return true }
                 try #require(count < expected.count)
                 let match = expected[count]
@@ -246,7 +246,7 @@ struct OwnedFamilySiteTests {
         #expect(row.map(\.action) == [finish])
         for site in [1, 2] {
             var count = 0
-            try start.visitSite(site, for: nil, services: nil) { event in
+            try start.visitSite(site, on: start.row, for: nil, services: nil) { event in
                 guard case .step(let step) = event, step.visible else { return true }
                 #expect(step.action == finish)
                 count += 1
