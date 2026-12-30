@@ -9,16 +9,7 @@ struct ComposedTurnTests {
         var source = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
         try source.step(.add(id: id))
         let wire = try #require(source.wires.first { $0.carried != nil && $0.copyNumber == id.number })
-        var steps: [MachineStep<Machine>] = []
-        try source.visitOutcomes(for: wire.delivery) { event in
-            if case .step(let step) = event { steps.append(step) }
-            return true
-        }
-        try #require(steps.count == 1)
-        let step = steps[0]
-        let receipt = try #require(step.receipt)
-        let turn = try #require(try source._recordedTurn(step.action, from: source.snapshot,
-                                                        to: step.successor.snapshot, receipt: receipt))
+        let turn = try record(&source, action: wire.delivery)
         let path = "ms[\(id)]"
         #expect(turn.events.delivered.map(\.receiver) == [path])
         #expect(turn.events.moves.map(\.kind) == [.delivery, .handler])
@@ -40,24 +31,11 @@ struct ComposedTurnTests {
         let request = try #require(source.wires.first { $0.carried != nil && $0.copyNumber == id.number })
         try source.step(request.delivery)
 
-        func inside(_ machine: Machine) throws -> (Machine, RecordedTurn) {
-            var steps: [MachineStep<Machine>] = []
-            try machine.visitOutcomes(for: nil) { event in
-                if case .step(let step) = event, step.inside != nil { steps.append(step) }
-                return true
-            }
-            #expect(steps.count == 1)
-            let step = try #require(steps.first)
-            let receipt = try #require(step.receipt)
-            let turn = try #require(try machine._recordedTurn(step.action, from: machine.snapshot,
-                                                             to: step.successor.snapshot, receipt: receipt))
-            return (step.successor, turn)
-        }
-        let (finished, sent) = try inside(source)
+        let sent = try record(&source)
         #expect(sent.events.moves.map(\.action) == ["finish"])
         #expect(sent.events.moves.map(\.path) == [path])
         #expect(sent.events.queued.map(\.sender) == [path])
-        let (_, returned) = try inside(finished)
+        let returned = try record(&source)
         #expect(returned.events.moves.map(\.action) == ["memberSaid"])
         #expect(returned.events.moves.map(\.path) == ["self"])
         #expect(returned.events.delivered == sent.events.queued)
@@ -71,38 +49,39 @@ struct ComposedTurnTests {
         var machine = try #require(Machine.initialMachines(copies: ["ms": 2]).first)
         try machine.step(.add(id: ids[0]))
 
-        func record(_ action: Machine.Action) throws -> RecordedTurn.Events {
-            var steps: [MachineStep<Machine>] = []
-            try machine.visitOutcomes(for: action) { event in
-                if case .step(let step) = event { steps.append(step) }
-                return true
-            }
-            #expect(steps.count == 1)
-            let step = try #require(steps.first)
-            let receipt = try #require(step.receipt)
-            let turn = try #require(try machine._recordedTurn(action, from: machine.snapshot,
-                                                              to: step.successor.snapshot, receipt: receipt))
-            machine = step.successor
-            return turn.events
-        }
         let paths = ids.map { "ms[\($0)]" }
         let first = try #require(machine.wires.first { $0.carried != nil && $0.copyNumber == ids[0].number })
-        let sent = try record(first.delivery)
+        let sent = try record(&machine, action: first.delivery).events
         #expect(sent.queued.map(\.receiver) == [paths[0] + ".inner"])
         #expect(sent.pending == sent.queued)
 
-        let added = try record(.add(id: ids[1]))
+        let added = try record(&machine, action: .add(id: ids[1])).events
         #expect(added.moves.map(\.path) == ["self"])
         #expect(added.delivered.isEmpty)
         #expect(added.queued.map(\.receiver) == [paths[1]])
         #expect(added.pending == sent.queued + added.queued)
 
         let second = try #require(machine.wires.first { $0.carried != nil && $0.copyNumber == ids[1].number })
-        let next = try record(second.delivery)
+        let next = try record(&machine, action: second.delivery).events
         #expect(next.moves.map(\.path) == [paths[1]])
         #expect(next.delivered == added.queued)
         #expect(next.queued.map(\.receiver) == [paths[1] + ".inner"])
         #expect(next.pending == sent.queued + next.queued)
+    }
+
+    private func record<M: StateMachine>(_ machine: inout M, action: M.Action? = nil) throws -> RecordedTurn {
+        var steps: [MachineStep<M>] = []
+        try machine.visitOutcomes(for: action) { event in
+            if case .step(let step) = event, action != nil || step.inside != nil { steps.append(step) }
+            return true
+        }
+        try #require(steps.count == 1)
+        let step = steps[0]
+        let receipt = try #require(step.receipt)
+        let turn = try #require(try machine._recordedTurn(step.action, from: machine.snapshot,
+                                                        to: step.successor.snapshot, receipt: receipt))
+        machine = step.successor
+        return turn
     }
 
     @Test func inputProbeKeepsTheHandlersOfTheSuspendedTurn() throws {
