@@ -403,6 +403,24 @@ struct FiniteSafetyObservationTests {
         }
     }
 
+    @Test("A later failing move cannot replace the first excluded start", arguments: [[2, 0], [0, 2]])
+    func excludedStartBeforeStop(_ order: [Int]) throws {
+        let starts = order.map { SafetyOccurrence(snapshot: $0, claim: .always { _, after in after == 0 }) }
+        let report = try CheckReport(initial: starts, checking: .init(properties: [.finite], checkDeadlock: false),
+            maximumStates: 2, behavior: .specification, fairness: nil,
+            search: (.fullSnapshot, nil, Graph.search(starts, maximumStates: 2)))
+        guard case .counterexample(let violation) = report.outcome else {
+            Issue.record("Expected a second failure on the first step from zero")
+            return
+        }
+        #expect(violation.trace.map(\.state) == [2])
+        #expect(violation.trace.first?.action == nil)
+        #expect(violation.admission == .excludedByStateConstraint)
+        #expect(violation.turnReceipts.isEmpty)
+        #expect(report.partialSafety[.finite]?.map(\.state) == [2])
+        #expect(report.propertyResults[.finite]?.temporalReason == .violatingSafetyPrefix)
+    }
+
     @Test("Only a finite failure before the first unresolved fair clause can decide at the state limit")
     func mixedConjunctionBeforeLimit() throws {
         let fails = Claim.always { before, after in before != 0 || after != 1 }

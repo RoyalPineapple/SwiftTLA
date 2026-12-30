@@ -680,12 +680,13 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if let first = path.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
-        func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
+        func appendPriorFinding(_ property: Machine.Property, describesStop: Bool = false) throws -> Bool {
             if let path = partialFindings.goals[property] {
                 try appendReachedGoal(property, path: path, boundary: nil)
             } else if let path = partialFindings.temporalSafety[property], let first = path.first {
                 appendResult(property, observed: .violated, verdict: "VIOLATED · concrete safety prefix",
                     temporalReason: .violatingSafetyPrefix)
+                if describesStop { return true }
                 lines.append(try "\(traceStart) \(describeTraceState(first.state))")
                 for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
             } else {
@@ -700,8 +701,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             lines.append("Counterexample arrival · " + witness.admission.reportDescription)
             effectiveFairness = nil
             for property in selected {
-                if try appendPriorFinding(property) { continue }
                 let violated = witness.violations.contains(.invariant(property))
+                if try appendPriorFinding(property, describesStop: violated) { continue }
                 appendResult(property, observed: violated ? .violated : nil,
                     verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
                 if let location = witness.invariantLocation(for: property) {

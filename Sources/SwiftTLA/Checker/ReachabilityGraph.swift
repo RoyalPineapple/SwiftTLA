@@ -646,6 +646,9 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         // An exhaustive check ranks retained witnesses by the claim's order.
         // Partial results instead need the earliest concrete occurrence.
         if !engine.searchedAll {
+            // With no admitted roots the checker has already confirmed these
+            // concrete starts. There is no unresolved fair suffix to rank.
+            for claim in confirmedStarts { firstPrefix[claim] = temporalProbeWitnesses[claim] }
             temporalProbeWitnesses = firstPrefix
         }
         firstPrefix.removeAll()
@@ -1203,10 +1206,26 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             throw reason
         case .decisiveViolation:
             if !stopOnViolation && summary.initialStates == 0 { throw ExplorationError.noInitialStates }
-            guard let finding = capture.facts.lastViolation else { throw ExplorationError.configurationMismatch }
+            guard var finding = capture.facts.lastViolation else { throw ExplorationError.configurationMismatch }
+            var admission = summary.decisiveArrivalExclusion
             let violations: [SafetyViolation<Machine.Property>]
             switch finding {
-            case .arrival(_, _, let failures): violations = failures
+            case .arrival(_, let stop, let failures):
+                violations = failures
+                // An excluded start cannot end exploration on its own. If a
+                // later occurrence stops the same claim, keep its first witness.
+                if failures.count == 1, case .invariant(let claim) = failures[0],
+                   let first = capture.facts.temporalProbeWitnesses[claim],
+                   first.arrival.source == nil,
+                   stop.source != nil || first.arrival.occurrence < stop.occurrence {
+                    let index = first.arrival.occurrence - 1
+                    guard first.arrival.action == nil, initialMachines.indices.contains(index),
+                          initialMachines[index].snapshot == first.snapshot else {
+                        throw ExplorationError.configurationMismatch
+                    }
+                    finding = .arrival(first.snapshot, first.arrival, failures)
+                    admission = .excludedByStateConstraint
+                }
             case .deadlock: violations = [.deadlock]
             }
             let path = try capture.facts.trace(to: finding, observing: summary.branchEvidence)
@@ -1214,7 +1233,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                                                         configurationSource: initialMachine)
             if case .deadlock = finding {
                 witness.admission = .admitted
-            } else if let admission = summary.decisiveArrivalExclusion {
+            } else if let admission {
                 witness.admission = admission
             }
             witness.locations = Machine.authoredBranchLocations
