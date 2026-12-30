@@ -59,7 +59,7 @@ struct SystemFollowsSchedulingModelTests {
             if rest <= member.insideStepCount {
                 var steps: [SystemBoxStep] = []
                 // Supply the raw operation. The independent model below applies the real queue bounds.
-                try member.inside(system.snapshot.members[box], box, rest, nil, nil, nil, { true }) { _, event in
+                try member.inside(system.snapshot.members[box], box, rest, nil, nil, nil, nil, { true }) { _, event in
                     if case .step(let step, _, _, _) = event { steps.append(step) }
                 }
                 return steps
@@ -91,7 +91,7 @@ struct SystemFollowsSchedulingModelTests {
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
             var leases = system.snapshot.leases
             var members = cleared
-            _ = try Spec.route(taken.first?.requests ?? [], into: &members, routes: routes, leases: &leases)
+            _ = try Spec.route(taken.first?.requests ?? [], into: &members, routes: routes, leases: &leases, includePosts: false)
             var sent = Spec.queues(members).map(\.count)
             if let step = taken.first, let target {
                 let outbox = try #require(step.driver?.queues.outbox)
@@ -149,7 +149,9 @@ struct SystemFollowsSchedulingModelTests {
                 Model.isUnaccepted(queued: lengths[$0 - 1], accepted: accepting.contains($0))
             }, "\(state)")
             // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.
-            let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(system.members[$0]) }
+            let membersIdle = try Spec.members.indices.allSatisfy {
+                try Spec.members[$0].idle(system.members[$0], $0, .observation)
+            }
             #expect(try system.isIdle == Model.isIdle(length: system.queues.map(\.pending.count), enabled: enabled,
                                                       membersIdle: membersIdle), "\(state)")
         }

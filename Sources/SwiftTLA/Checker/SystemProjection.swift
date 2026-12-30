@@ -232,7 +232,7 @@ enum SystemProjection {
 
 extension StateMachine {
     package func exportedProjection(of snapshot: Identity) throws -> TLAStateProjection {
-        if let system = snapshot as? any ScheduledSystem {
+        if Self.self is any ScheduledSystem.Type, let system = snapshot as? any ScheduledSystem {
             return try system.projection(layout: .exported)
         }
         return try formalProjection(of: snapshot)
@@ -243,7 +243,7 @@ extension SystemMemberMachine {
     /// Keep a system's queues and nested records. Only the embedded own part
     /// uses the record spelling of a counter. Top-level projections keep the native layout.
     func exportedRecord() throws -> TLAValue {
-        if let system = snapshot as? any ScheduledSystem {
+        if let system = self as? any ScheduledSystem {
             return _LinkedFormal.record(try system.projection(layout: .embedded))
         }
         let position = Self._embeddedPosition
