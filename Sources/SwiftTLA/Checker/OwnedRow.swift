@@ -162,7 +162,8 @@ extension SystemMachine {
             try replay?.beginRecordedAttempt()
             let script = replay ?? ChoiceScript(picker: enabled == nil ? cursor?.picker : nil,
                                                  single: enabled == nil && cursor?.requiresUniqueChoice == true,
-                                                 refusals: cursor?.refusals ?? query.refusals, reading: reading,
+                                                 refusals: cursor?.refusals ?? query.refusals,
+                                                 reading: reading.map(_AuthoredEnabledness.Binding.owned),
                                                  multipleMatches: reuse?.multipleMatches ?? query.multipleMatches)
             var ready = false
 

@@ -37,15 +37,11 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         return owner as? any LinkedIdleSource
     }
 
-    func collect<T>(_ body: () throws -> T) rethrows -> T {
-        guard let binding else { return try body() }
-        return try _AuthoredEnabledness.$current.withValue(binding, operation: body)
-    }
+    var query: _AuthoredCursor.Query { .init(binding: binding) }
 
-    /// Retain the suspended source only for this synchronous arrival review.
-    func collect<T>(from source: Self?, _ body: () throws -> T) rethrows -> T {
-        guard case .owned(let before) = source?.binding, case .owned(let after) = binding else { return try collect(body) }
-        return try _AuthoredEnabledness.$current.withValue(.move(before, after), operation: body)
+    func query(from prior: Self?) -> _AuthoredCursor.Query {
+        guard case .owned(let before) = prior?.binding, case .owned(let after) = binding else { return query }
+        return .init(binding: .move(before, after))
     }
 
     /// Only the producer for this entry can consume its saved attempts.
@@ -80,8 +76,8 @@ private protocol CollectingOwner<Action>: StateMachine {
 
 /// The receiver runs its typed operation. A checker can also lend it observations
 /// from the current row or from the suspended row that produced an arrival.
-enum _AuthoredEnabledness {
-    enum Binding: Sendable {
+@usableFromInline enum _AuthoredEnabledness {
+    @usableFromInline enum Binding: Sendable {
         case owned(any CollectedEnabledness)
         case move(any CollectedEnabledness, any CollectedEnabledness)
 
@@ -98,9 +94,6 @@ enum _AuthoredEnabledness {
         }
     }
 
-    @TaskLocal static var current: Binding?
-
-    static var owner: (any CollectedEnabledness)? { current?.owner }
 }
 
 /// The enclosing answer and the raw owned sites it inspected. A child
@@ -133,9 +126,6 @@ struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
 
     var completedIdle: RowIdle? { observingIdle ? .owned(turns.completed()) : nil }
 
-    static var current: Self? {
-        _AuthoredEnabledness.owner as? Self
-    }
 }
 
 /// Request a result from the source expansion without demanding any turn.
@@ -354,8 +344,8 @@ extension SystemMachine: CollectingOwner {
         }
     }
 
-    var linkedSource: LinkedSource<Spec>? {
-        guard let source = _AuthoredEnabledness.owner as? LinkedSource<Spec>, matchesLinked(source) else { return nil }
+    func linkedSource(reading query: _AuthoredCursor.Query) -> LinkedSource<Spec>? {
+        guard let source = query.binding?.owner as? LinkedSource<Spec>, matchesLinked(source) else { return nil }
         return source
     }
 
@@ -364,26 +354,15 @@ extension SystemMachine: CollectingOwner {
     }
 
     /// The prior endpoint can lend its observations, never a producer.
-    var previousLinkedObservation: LinkedSource<Spec>.Observation? {
-        guard case .move(let prior, _) = _AuthoredEnabledness.current,
+    func previousLinkedObservation(reading query: _AuthoredCursor.Query) -> LinkedSource<Spec>.Observation? {
+        guard case .move(let prior, _) = query.binding,
               let source = prior as? LinkedSource<Spec>, matchesLinked(source) else { return nil }
         return source.observation
     }
 
-    var collectedTurns: OwnedReadinessReuse<Spec>? {
-        turns(for: _AuthoredEnabledness.current)
-    }
-
-    private func turns(for binding: _AuthoredEnabledness.Binding?) -> OwnedReadinessReuse<Spec>? {
+    func turns(for binding: _AuthoredEnabledness.Binding?) -> OwnedReadinessReuse<Spec>? {
         binding?.matching(OwnedSource<Spec>.self) {
             $0.machine.snapshot == snapshot && $0.machine.hasSameConfiguration(as: self)
         }?.turns
-    }
-
-    /// Direct claim reads have the lifetime of that read. A checker already
-    /// bound to the receiver keeps its demands through admission.
-    func withClaimSource<T>(_ body: () throws -> T) rethrows -> T {
-        if snapshot.owned == nil || collectedTurns != nil { return try body() }
-        return try PendingSource(self).collect(body)
     }
 }

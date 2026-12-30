@@ -52,7 +52,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             if let run = previous.continuation { return .resume(run) }
             return .answer(false)
         }
-        let script = ChoiceScript(refusals: refusals, reading: self, multipleMatches: multipleMatches)
+        let script = ChoiceScript(refusals: refusals, reading: .owned(self), multipleMatches: multipleMatches)
         switch next {
         case .answer(let result): return result
         case .start: break
@@ -82,7 +82,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
         }
     }
 
-    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding? = _AuthoredEnabledness.current) -> Self? {
+    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding?) -> Self? {
         binding?.matching(Self.self) {
             $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
         }
@@ -183,19 +183,29 @@ public struct _AuthoredCursor: Sendable {
         }
     }
 
-    public enum Query: Sendable {
-        case observation
-        case authored(choices: ChoiceScript?, assertions: _AuthoredAssertions?)
+    public struct Query: Sendable {
+        let binding: _AuthoredEnabledness.Binding?
+        private let assertions: _AuthoredAssertions?
+        public let refusals: RefusalReasons?
+        private let authored: Bool
 
-        var binding: _AuthoredEnabledness.Binding? {
-            guard case .authored(let choices?, _) = self else { return _AuthoredEnabledness.current }
-            return choices.reading.map(_AuthoredEnabledness.Binding.owned)
+        init(binding: _AuthoredEnabledness.Binding?, assertions: _AuthoredAssertions? = nil,
+             refusals: RefusalReasons? = nil, authored: Bool = false, multipleMatches: Locked<Bool>? = nil) {
+            self.multipleMatches = multipleMatches
+            self.binding = binding
+            self.assertions = assertions
+            self.refusals = refusals
+            self.authored = authored
         }
 
-        public var refusals: RefusalReasons? {
-            guard case .authored(let choices, _) = self else { return nil }
-            return choices?.refusals
+        public static let observation = Self(binding: nil)
+
+        public static func authored(choices: ChoiceScript?, assertions: _AuthoredAssertions?) -> Self {
+            Self(binding: choices?.observation, assertions: assertions, refusals: choices?.refusals, authored: true,
+                 multipleMatches: choices?.multipleMatches)
         }
+
+        public var _choices: ChoiceScript? { binding.map { ChoiceScript(reading: $0, multipleMatches: multipleMatches) } }
 
         /// The authored predicate is nonthrowing. Preserve a checked failure
         /// until the enclosing attempt drains its first assertion.
@@ -203,7 +213,7 @@ public struct _AuthoredCursor: Sendable {
             do {
                 return try evaluate()
             } catch {
-                guard case .authored(_, let assertions?) = self,
+                guard let assertions,
                       let failure = error as? NativeMachineEvaluationError, case .assertionFailed = failure else {
                     preconditionFailure("isEnabled(_:) failed: \(error)")
                 }
@@ -212,17 +222,14 @@ public struct _AuthoredCursor: Sendable {
             }
         }
 
-        var multipleMatches: Locked<Bool>? {
-            guard case .authored(let choices, _) = self else { return nil }
-            return choices?.multipleMatches
-        }
+        let multipleMatches: Locked<Bool>?
 
         var probe: _AuthoredCursor? {
-            guard case .authored(_, let assertions) = self else { return nil }
+            guard authored else { return nil }
             if let multipleMatches {
                 return _AuthoredCursor(script: ChoiceScript(refusals: refusals, multipleMatches: multipleMatches))
             }
-            return _AuthoredCursor(.probe(checked: assertions != nil), refusals: refusals)
+            return _AuthoredCursor(.probe(checked: assertions != nil || binding != nil), refusals: refusals)
         }
     }
 
@@ -278,19 +285,16 @@ public struct _AuthoredCursor: Sendable {
 
     /// A standalone invariant read shares observations for its own duration,
     /// without keeping successors. Admission already has a pending source.
-    public static func checkingTurns<Machine: StateMachine, Result>(
-        on machine: Machine, _ body: () throws -> Result
-    ) rethrows -> Result {
-        if LeafSource.collecting(machine) != nil { return try body() }
-        let source = LeafSource(machine: machine, order: .declared, retaining: false)
-        return try _AuthoredEnabledness.$current.withValue(.owned(source), operation: body)
+    public static func checkingTurns<Machine: StateMachine>(on machine: Machine, reading query: Query) -> Query {
+        if query.binding != nil { return query }
+        return Query(binding: .owned(LeafSource(machine: machine, order: .declared, retaining: false)))
     }
 
     public static func holds<Machine: StateMachine>(
-        at site: AuthoredBranchLocation?, on machine: Machine, for action: Machine.Action,
+        at site: AuthoredBranchLocation?, on machine: Machine, for action: Machine.Action, query: Query,
         _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
-        guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
+        guard let source = LeafSource.collecting(machine, in: query.binding) else { throw ExplorationError.configurationMismatch }
         if let enclosing = source.enclosing {
             return try !enclosing.failed(action, OwnedAssertion(owner: ObjectIdentifier(Machine.self), site: site))
         }
@@ -353,7 +357,7 @@ public struct _AuthoredCursor: Sendable {
                     try produce(Self(script: script), deliver)
                 }
             }
-            let script = ChoiceScript(reading: source, multipleMatches: source.multipleMatches)
+            let script = ChoiceScript(reading: .owned(source), multipleMatches: source.multipleMatches)
             guard let prior else { return try remaining(script) }
             guard !prior.consumed else {
                 if enabled { throw ExplorationError.configurationMismatch }

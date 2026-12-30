@@ -265,7 +265,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         case nil: break
         }
         let source = PendingSource(machine(at: id))
-        let answer = try source.collect { try source.machine.satisfiesStateConstraint() }
+        let answer = try source.machine.satisfiesStateConstraint(reading: source.query)
         sources[id].admission = .init(source, holds: answer)
         return answer
     }
