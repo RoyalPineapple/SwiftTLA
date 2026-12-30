@@ -2,11 +2,14 @@
 /// request through each containing value so the normal row owns the attempt,
 /// including its choices, synchronous handlers and eventual publication.
 struct OwnedProcess<Action: Hashable & Sendable>: Sendable {
-    let ask: @Sendable (Action, ProcessQuestion) throws -> Bool
+    let failed: @Sendable (Action, OwnedAssertion) throws -> Bool
 }
 
-struct ProcessQuestion: Sendable {
-    var assertion: OwnedAssertion?
+struct OwnedAssertion: Sendable, Equatable {
+    enum Finding: Error { case failed }
+
+    let owner: ObjectIdentifier
+    let site: AuthoredBranchLocation?
     var path: [WireStorage.Role] = []
 
     func selects(_ turn: _OwnedTurn) -> Bool {
@@ -17,13 +20,6 @@ struct ProcessQuestion: Sendable {
         }
         return true
     }
-}
-
-struct OwnedAssertion: Sendable {
-    enum Finding: Error { case failed }
-
-    let owner: ObjectIdentifier
-    let site: AuthoredBranchLocation?
 
     func matches(_ first: _AuthoredAssertions.AssertionPlace) -> Bool {
         first.owner == owner && (site?.locates(file: first.file, line: first.line, column: first.column) ?? true)
@@ -36,23 +32,19 @@ extension OwnedSource {
         _ body: () throws -> Result
     ) rethrows -> Result {
         guard PendingSource<Member>.readsBindings else { return try body() }
-        let process = OwnedProcess<Member.Action> { operation, question in
-            var request = question
+        let process = OwnedProcess<Member.Action> { operation, assertion in
+            var request = assertion
             // The owned turn roster reserves box zero for the holder's own
             // operations. The stored member array never contains that box.
             let index = Spec.OwnAction.self == Never.self ? box : box + 1
             request.path.append(.init(index: index, copy: copy))
             let lifted = action(operation)
-            if let enclosing { return try enclosing.ask(lifted, request) }
+            if let enclosing { return try enclosing.failed(lifted, request) }
             return try _AuthoredEnabledness.$current.withValue(.owned(self)) {
                 do {
-                    var enabled = false
                     try machine.visitBindings(machine.row, selected: lifted, room: { true }, inputs: false,
-                                              reuse: turns, exhaustive: request.assertion != nil, question: request,
-                                              enabled: { _ in enabled = true }) { _ in true }
-                    return request.assertion == nil && enabled
-                } catch let failure as MachineActionEvaluationFailure<Spec.Action> {
-                    throw failure.reason
+                                              reuse: turns, exhaustive: true, assertion: request, enabled: { _ in }) { _ in true }
+                    return false
                 } catch OwnedAssertion.Finding.failed {
                     return true
                 }

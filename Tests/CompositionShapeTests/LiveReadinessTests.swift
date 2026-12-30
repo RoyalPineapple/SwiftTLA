@@ -91,7 +91,7 @@ struct LiveReadinessTests {
         let source = PendingSource(machine)
         let failure = Machine.Property.worker(.__pcal_assert_0)
         let turn = Machine.Action._inside_worker(.poll)
-        try source.collect {
+        try source.collect { () throws -> Void in
             let order: [Machine.Property] = assertionFirst ? [failure, .twice] : [.twice, failure]
             for property in order {
                 let failed = try machine.violatedInvariants(checking: [property], atLevel: 1)
@@ -108,12 +108,12 @@ struct LiveReadinessTests {
         var machine = try Machine.makeMachine()
         try machine.step(.arm)
         let source = PendingSource(machine)
-        let failure = Machine.Property.inner(.worker(.__pcal_assert_0))
-        let turn = Machine.Action._inside_inner(._inside_worker(.poll))
-        try source.collect {
-            #expect(try machine.violatedInvariants(checking: [.inner(.twice)], atLevel: 1).isEmpty)
+        let failure = Machine.Property.inner(.witness(.__pcal_assert_0))
+        let turn = Machine.Action._inside_inner(._inside_witness(.poll))
+        try source.collect { () throws -> Void in
+            #expect(try machine.violatedInvariants(checking: [.twice], atLevel: 1).isEmpty)
             #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1) == [failure])
-            #expect(try machine.violatedInvariants(checking: [.inner(.twice), failure], atLevel: 1) == [failure])
+            #expect(try machine.violatedInvariants(checking: [.twice, failure], atLevel: 1) == [failure])
         }
         try checkPolls(source, attempts: [turn, turn], successes: [(turn, 1, 0)])
     }
@@ -125,7 +125,7 @@ struct LiveReadinessTests {
         let source = PendingSource(machine)
         let failure = Machine.Property.worker(.__pcal_assert_0)
         let turn = Machine.Action._inside_worker(.poll)
-        try source.collect {
+        try source.collect { () throws -> Void in
             #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1) == [failure])
         }
         var attempts: [Machine.Action] = []
@@ -180,7 +180,7 @@ struct LiveReadinessTests {
         let source = PendingSource(machine)
         let left = Machine.Property.left(.witness(.__pcal_assert_0))
         let right = Machine.Property.right(.witness(.__pcal_assert_0))
-        try source.collect {
+        try source.collect { () throws -> Void in
             // Demand the sites out of roster order. Left fails second, right first.
             for property in [right, left] {
                 #expect(try machine.violatedInvariants(checking: [property], atLevel: 1) == [property])
@@ -202,7 +202,7 @@ struct LiveReadinessTests {
             configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
         let source = PendingSource(machine)
         let failure = ReadinessWitness.Property.__pcal_assert_0
-        try source.collect {
+        try source.collect { () throws -> Void in
             #expect(try machine.violatedInvariants(checking: [failure], atLevel: 1) == [failure])
         }
         // Linked leaves announce a binding once, then yield its successful choices.

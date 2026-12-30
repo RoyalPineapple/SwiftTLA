@@ -74,9 +74,13 @@ struct ReadinessQuestions {
 
 @TLAModel
 struct NestedReadinessQuestions {
-    @Owned private(set) var inner = ReadinessQuestions()
+    @Owned private(set) var inner = ReadinessBranch()
 
     @Action mutating func arm() { inner.arm(failAt: 1) }
+
+    @Invariant var twice: Bool {
+        !inner.witness.armed || (isEnabled(.action(.poll)) && isEnabled(.action(.poll)))
+    }
 }
 
 @TLAModel

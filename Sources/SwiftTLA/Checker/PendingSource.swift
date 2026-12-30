@@ -329,9 +329,6 @@ extension SystemMachine: CollectingOwner {
         if let source = _AuthoredEnabledness.matching(OwnedSource<Spec>.self, where: {
             $0.machine.configuration == configuration && $0.machine.snapshot.owner.matches(model)
         }) {
-            if let enclosing = source.enclosing, !Self._isInput(action) {
-                return try enclosing.ask(action, .init())
-            }
             return try source.machine._ownedEnabled(action)
         }
         let machine = Self(owned: root, configuration: SystemConfiguration(value: configuration))

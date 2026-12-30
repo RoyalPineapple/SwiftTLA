@@ -106,7 +106,7 @@ extension SystemMachine {
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
-        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], question: ProcessQuestion? = nil,
+        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], assertion: OwnedAssertion? = nil,
         enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
         reception: (Int, Front) -> Void = { _, _ in }, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
@@ -181,8 +181,12 @@ extension SystemMachine {
                         if enabled != nil, let answer = try shared.sites.withLock({ entries -> Bool? in
                             switch entries[key] {
                             case .consumed(let result): return result
-                            case .pending(let prior):
-                                if let assertion = question?.assertion, prior.failures.contains(where: assertion.matches) {
+                            case .pending(var prior):
+                                if let assertion, prior.failures.contains(where: assertion.matches) {
+                                    if !prior.reported.contains(assertion) {
+                                        prior.reported.append(assertion)
+                                        entries[key] = .pending(prior)
+                                    }
                                     throw OwnedAssertion.Finding.failed
                                 }
                                 if prior.exhausted || (!exhaustive && !prior.successes.isEmpty) {
@@ -270,10 +274,10 @@ extension SystemMachine {
                                     }
                                 }
                                 if let failure {
-                                    // A reported assertion rejects each matching arm,
-                                    // even after the consumer resumes a suspended row.
+                                    // Remaining arms failing a reported assertion are
+                                    // refusals. An unrelated fault still stops the row.
                                     if prefix.reported.contains(where: { $0.matches(failure) }) { continue }
-                                    guard let assertion = question?.assertion, failure.owner == assertion.owner, let shared, let key else {
+                                    guard let assertion, failure.owner == assertion.owner, let shared, let key else {
                                         throw failure.failure
                                     }
                                     prefix.failures.append(failure)
@@ -391,7 +395,7 @@ extension SystemMachine {
                 guard let action = Root._ownedAction(turn) as? Action else {
                     throw SystemMachineError.memberMismatch
                 }
-                guard inside == nil || inside == site.number, question?.selects(site) != false else { return }
+                guard inside == nil || inside == site.number, assertion?.selects(site) != false else { return }
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 if let replay, !qualified && replay.expectedSite != site.number { return }
