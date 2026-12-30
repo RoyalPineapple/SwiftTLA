@@ -1156,6 +1156,12 @@ extension SwiftEmitter {
         for field in names where choices.contains(field.id) {
             arguments.append("_swiftTLAChoice_\(field.argumentLabel): .some(\(binding(field.id)))")
         }
+        // A computed prerequisite already ran while constructing its dependent offer.
+        // Leave every other default and assignment to the authored initializer.
+        for field in names where bound.contains(field.id) && !choices.contains(field.id) {
+            let value = authoredStateValue(field.id, from: variable(field.id))
+            arguments.append("_swiftTLAValue_\(field.argumentLabel): .some(\(value))")
+        }
         arguments += settings
         let make = "\(model.surface.typeName)(\(arguments.joined(separator: ", ")))"
         if let roles {
