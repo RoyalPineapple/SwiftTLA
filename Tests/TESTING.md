@@ -109,10 +109,12 @@ On branches with the manual upstream suite, automatic CI runs the ordinary
 SwiftTLATests package suite, the engine fixed-point check and camera parity.
 Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 
-- `upstream-examples` runs the parity and published port tests in Debug. It
+- `upstream-examples` runs the published port tests with pinned TLC and the smaller parity tests in Debug. It
   includes the fair Graph 7 Live counterexample replay and the local counting
   checks.
-- `upstream` runs UpstreamParityTests in Release. This suite and the next leave
+- `upstream` runs UpstreamParityTests and the seven expensive graph suites in Release
+  with Debug assertions. One selector assigns these suites here and skips them in
+  the Debug job. This suite and the next leave
   `SwiftTLATests` out of the build, which optimized needs more memory than the runner has.
 - `scenarios` runs every registered scenario in Release. EWD840 Animation
   follows its simulation selection and must replay the AnimInv violation.
@@ -214,7 +216,7 @@ to find the broken result and refused message in the mutated services.
   - `LivenessSelfCheckTests` splits 512 masks across 16 ranges. Each mask
     keeps all eight goals. The temporal job checks all 4,096 row identities.
   - `CheckerTerminationTests.smallGraphs` checks all 4,128 inputs in the temporal job.
-    `CheckerSelfCheckTests.comparesSmallGraphs` checks the same inputs with TLC.
+    `CheckerSelfCheckTests` runs `comparesSmallGraphs` and checks the same inputs with TLC.
     Compare all 34 ordered input vectors and state counts using `reconcile` in
     `scripts/check-semantic-probes.py` with the temporal and TLC logs, in that order.
     All four progress claims and all invariants must pass.

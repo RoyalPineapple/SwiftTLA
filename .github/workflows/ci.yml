@@ -431,7 +431,7 @@ jobs:
           echo "key=$tree-$RUNNER_OS-$RUNNER_ARCH-$tools" >> "$GITHUB_OUTPUT"
 
       - name: Install the pinned TLC for the TLC-backed tests
-        if: matrix.suite == 'tlc-backed'
+        if: matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: scripts/setup-finite-graph-tools.sh --tool-root "$GITHUB_WORKSPACE/.build/finite-graph-tools" --skip-inputs
@@ -471,6 +471,9 @@ jobs:
           configuration=release
           serial=()
           serial_product=()
+          # Run large graph enumerations on the already-built optimized parity runner.
+          # The same suite selector partitions the serial runs. Keep trap diagnostics in Debug.
+          optimized='UpstreamParityTests|AsyncTerminationDetectionCorpusExecutionTests|DieHardestCorpusCheckingTests|EWD840AnimationCorpusExecutionTests|LoopInvarianceCorpusCheckingTests|ReadersWritersCorpusCheckingTests|StaleShrinkTests|TeachingConcurrencyCorpusStateGraphTests'
           case '${{ matrix.suite }}' in
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests')
               # Keep the cancellation test's deadline independent of the parallel test queue.
@@ -498,8 +501,11 @@ jobs:
               test -n "$serial_tlc"
               serial=(LinkedRunTests ConcurrentNativeCheckTests "$serial_tlc")
               serial_product=(--test-product SwiftTLATests) ;;
-            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
-            upstream) selection=(--filter UpstreamParityTests) ;;
+            upstream-examples)
+              configuration=debug
+              export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
+              selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip "$optimized|ScenarioValidationTests") ;;
+            upstream) selection=(--filter "$optimized") ;;
             scenarios-[0-9])
               # ScenarioValidationTests chooses the scenarios of each of the ten shards.
               export SWIFTTLA_SCENARIO_SHARD="${{ matrix.suite }}"
