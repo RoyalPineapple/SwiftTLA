@@ -214,7 +214,7 @@ extension NativeEnablednessTests {
         var controlSeed = seed
         let live = ChoicePicker(using: &seed)
         let control = ChoicePicker(using: &controlSeed)
-        try _picking(with: live) {
+        try ChoiceScript.$current.withValue(ChoiceScript(picker: live)) {
             let holds = try machine.isEnabled(.choose)
             #expect(holds)
             #expect(machine.ready)

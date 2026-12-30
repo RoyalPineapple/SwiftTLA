@@ -298,16 +298,8 @@ final class ChoicePicker: Sendable {
     private let generator: Locked<SplitMix64>
     /// A trial can decline an otherwise successful choice after its handlers
     /// settle. The enclosing operation ends the walk at its first legal move.
-    @usableFromInline enum Selection: Equatable, Sendable { case none, immediate, trial }
+    @usableFromInline enum Selection: Equatable, Sendable { case immediate, trial }
     @usableFromInline let selection: Selection
-    @usableFromInline var picks: Bool { selection != .none }
-
-    /// The picker of the run an application is taking in the current task, if any.
-    @TaskLocal @usableFromInline static var current: ChoicePicker?
-
-    /// A scope whose steps never pick: the checker's own runs, and the engine models a check runs. A step with several
-    /// outcomes there throws `GeneratedMachineError.ambiguousAction`, so a check gives the same report every time.
-    @usableFromInline static let never = ChoicePicker(state: 0, selection: .none)
 
     convenience init(using source: inout some RandomNumberGenerator) {
         self.init(state: source.next(), selection: .immediate)
@@ -318,12 +310,6 @@ final class ChoicePicker: Sendable {
         self.selection = selection
     }
 
-    /// The picker a step in this scope takes its choices from: none in a check or under `never`.
-    @usableFromInline static var picking: ChoicePicker? {
-        guard let current, current.picks else { return nil }
-        return current
-    }
-
     /// One drive tries its turns serially. Reuse its private picker, resetting it
     /// from the committed stream before each try. A refusal publishes no draw.
     struct Attempts {
@@ -332,10 +318,10 @@ final class ChoicePicker: Sendable {
 
         init(_ picker: ChoicePicker) { live = picker }
 
-        func take(_ body: () throws -> Bool) rethrows -> Bool {
+        func take(_ body: (ChoicePicker) throws -> Bool) rethrows -> Bool {
             let start = live.generator.withLock { $0 }
             trial.generator.withLock { $0 = start }
-            guard try _picking(with: trial, body) else { return false }
+            guard try body(trial) else { return false }
             let selected = trial.generator.withLock { $0 }
             live.generator.withLock { $0 = selected }
             return true
@@ -354,31 +340,12 @@ final class ChoicePicker: Sendable {
     }
 }
 
-/// Runs `body`, the public `step(_:)` of a generated machine or a system, so that a step with several outcomes takes one
-/// at random, drawn from the system generator. In a scope that already says how to pick, such as `send(_:using:)` or
-/// the checker's `never`, that scope's word holds.
-@_documentation(visibility: internal)
-public func _pickingChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
-    guard ChoicePicker.current == nil else { return try body() }
-    var generator = SystemRandomNumberGenerator()
-    return try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
-}
-
-/// Runs `body`, the `step(_:using:)` of a generated machine or a system, with its picks drawn from `generator`.
-@_documentation(visibility: internal)
-public func _pickingChoices<Result>(using generator: inout some RandomNumberGenerator,
-                                    _ body: () throws -> Result) rethrows -> Result {
-    try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
-}
-
 /// A public visitor or an application gateway can run its own model. Only
 /// authored handlers participate in the sending operation's choices.
 @_documentation(visibility: internal)
 public func _withIndependentChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
-    guard ChoiceScript.current != nil || ChoicePicker.current != nil else { return try body() }
-    return try ChoiceScript.$current.withValue(nil) {
-        try ChoicePicker.$current.withValue(nil, operation: body)
-    }
+    guard ChoiceScript.current != nil else { return try body() }
+    return try ChoiceScript.$current.withValue(nil, operation: body)
 }
 
 /// The default picker for a standalone authored step.
@@ -386,18 +353,6 @@ public func _withIndependentChoices<Result>(_ body: () throws -> Result) rethrow
 func _applicationPicker() -> ChoicePicker {
     var generator = SystemRandomNumberGenerator()
     return ChoicePicker(using: &generator)
-}
-
-/// Scope a candidate’s choices to its uncommitted picker.
-@usableFromInline
-func _picking<Result>(with picker: ChoicePicker, _ body: () throws -> Result) rethrows -> Result {
-    try ChoicePicker.$current.withValue(picker, operation: body)
-}
-
-/// Runs `body` so that no step in it picks: a step with several outcomes throws `ambiguousAction`. The checker runs the
-/// machines it drives this way.
-func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {
-    try ChoicePicker.$current.withValue(ChoicePicker.never, operation: body)
 }
 
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.

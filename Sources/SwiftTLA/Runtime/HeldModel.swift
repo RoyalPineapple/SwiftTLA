@@ -99,11 +99,11 @@ struct _ModelRun<Model: _LinkedModel> {
         // had several stops the run before it, with `ambiguousAction`.
         let attempts = picker.map(ChoicePicker.Attempts.init)
         lazy var strict = ChoiceScript(single: true)
-        func taking(_ step: (inout Model) throws -> Bool) throws -> Bool {
-            if let attempts { return try attempts.take { try step(&model) } }
+        func taking(_ step: (inout Model, ChoicePicker?) throws -> Bool) throws -> Bool {
+            if let attempts { return try attempts.take { try step(&model, $0) } }
             // The single-choice cursor refuses the first ambiguous pick. A generated
             // guard may translate that refusal to false, so inspect it before commit.
-            let ran = try ChoiceScript.$current.withValue(strict) { try step(&model) }
+            let ran = try ChoiceScript.$current.withValue(strict) { try step(&model, nil) }
             if strict.ambiguous { throw GeneratedMachineError.ambiguousAction }
             return ran
         }
@@ -114,10 +114,10 @@ struct _ModelRun<Model: _LinkedModel> {
         // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
         // taking it uses the reply up: its process asks again.
         func turn(_ position: Int) throws -> Bool {
-            guard let services else { return try taking { try roster.take(position, on: &$0, using: take) } }
+            guard let services else { return try taking { try roster.take(position, on: &$0, picking: $1, using: take) } }
             var consumed: ServiceCalls.Reads = [:]
-            let moved = try taking { model in
-                try roster.take(position, on: &model) { value, binding in
+            let moved = try taking { model, trial in
+                try roster.take(position, on: &model, picking: trial) { value, binding in
                     let (ran, replies) = try services.reading(position) { try take(&value, binding) }
                     guard ran || !replies.isEmpty else { return false }
                     consumed = replies
@@ -130,7 +130,10 @@ struct _ModelRun<Model: _LinkedModel> {
         }
         return try order.drive(input: apply != nil, oldestFirst: oldest) {
             guard let apply else { throw ExplorationError.configurationMismatch }
-            return try taking(apply)
+            return try taking { model, trial in
+                guard let trial else { return try apply(&model) }
+                return try firstBinding(picking: trial) { try apply(&model) }
+            }
         } turn: { active in
             if let addresses = roster.addresses { try active.reconcile(addresses) }
             let selected = try active.execution.next(count: roster.count, oldestFirst: oldest) { position, admitted -> Void? in
@@ -230,9 +233,9 @@ struct TurnRoster<Model: _LinkedModel> {
         return false
     }
 
-    func visit(at position: Int, _ offer: (Model._Turn) throws -> Bool) rethrows {
+    func visit(at position: Int, picking picker: ChoicePicker?, _ offer: (Model._Turn) throws -> Bool) rethrows {
         let bindings = bindings(at: position)
-        let offset = bindings.count > 1 ? ChoicePicker.picking?.index(below: bindings.count) ?? 0 : 0
+        let offset = bindings.count > 1 ? picker?.index(below: bindings.count) ?? 0 : 0
         for binding in bindings.dropFirst(offset) {
             if try !offer(binding) { return }
         }
@@ -241,18 +244,19 @@ struct TurnRoster<Model: _LinkedModel> {
         }
     }
 
-    func take(_ position: Int, on model: inout Model, using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+    func take(_ position: Int, on model: inout Model, picking picker: ChoicePicker?,
+              using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
         let bindings = bindings(at: position)
         guard let first = bindings.first else { return false }
-        if bindings.count == 1 { return try attempt(&model, first) }
-        if ChoicePicker.picking != nil {
+        if let picker {
             var moved = false
-            try visit(at: position) { turn in
-                moved = try attempt(&model, turn)
+            try visit(at: position, picking: picker) { turn in
+                moved = try firstBinding(picking: picker) { try attempt(&model, turn) }
                 return !moved
             }
             return moved
         }
+        if bindings.count == 1 { return try attempt(&model, first) }
         // Without a picker only a unique legal outcome may commit.
         var chosen: Model?
         for turn in bindings {

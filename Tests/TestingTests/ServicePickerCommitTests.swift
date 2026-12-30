@@ -92,9 +92,8 @@ struct ServicePickerCommitTests {
         mutating func _take(_ turn: Turn, includeStutters _: Bool, services: ServiceCalls?) -> Bool {
             // A missing answer refuses after the draw. A supplied answer
             // leaves the same local value and is the only external effect.
-            guard let picker = ChoicePicker.picking else { return false }
-            _ = picker.index(below: 2)
             do {
+                _ = try _oneOf([0, 1])
                 try _serviceReturn(site: "reply", services: services) { _ in }
                 reads.withLock { $0 += 1 }
             } catch { return false }
@@ -143,7 +142,7 @@ struct ServicePickerCommitTests {
         var seed = Seed()
         let live = ChoicePicker(using: &seed)
         let reference = ChoicePicker(using: &seed)
-        if answered { _ = reference.index(below: 2) }
+        if answered { _ = reference.shuffled(2) }
         var run = _ModelRun(model: ReplyTurn())
         var publications = 0
         let accepted = try run.drive(services: calls, picking: live,

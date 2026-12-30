@@ -9,11 +9,11 @@
 /// a silent result advances to the next binding without constructing outcomes
 /// for later siblings. Strict calls, exploration and replay keep declaration order.
 func visitBindingsAtSite<Binding>(
-    _ bindings: [Binding], choosing: Bool,
+    _ bindings: [Binding], picking picker: ChoicePicker?,
     matching belongs: (Binding) -> Bool, _ visit: (Binding) throws -> Bool
 ) rethrows {
     var start = 0
-    if choosing, let picker = ChoicePicker.picking, picker.selection == .trial {
+    if let picker, picker.selection == .trial {
         let count = bindings.count(where: belongs)
         if count > 1 {
             var rank = picker.index(below: count)
@@ -187,7 +187,7 @@ extension SystemMemberMachine {
                                  room: () throws -> Bool, current: (Action) throws -> Bool,
                                  _ visit: (MachineOutcome<Self>) throws -> Bool,
                                  _ isTurn: (Action) -> Bool) throws {
-        try visitBindingsAtSite(actionCandidates(), choosing: selected == nil, matching: {
+        try visitBindingsAtSite(actionCandidates(), picking: selected == nil ? cursor?.picker : nil, matching: {
             isTurn($0) && (selected == nil || selected == $0)
         }) { candidate in
             guard try room() else {
@@ -415,14 +415,14 @@ extension SystemSpecification {
     }
 
     /// The network schedules only the owner's prefix. Members have their own physical sites.
-    static func visitOwnerTurns(_ model: Model, at site: Int? = nil, for selected: Action? = nil,
+    static func visitOwnerTurns(_ model: Model, at site: Int? = nil, for selected: Action? = nil, picking picker: ChoicePicker? = nil,
                                 _ visit: (_OwnedTurn, Action) throws -> Void) throws {
         func offer(_ turn: _OwnedTurn) throws {
             guard let action = _ownerAction(turn) else { throw SystemMachineError.memberMismatch }
             if selected == nil || selected == action { try visit(turn, action) }
         }
         if let bindings = _ownerBindings(model) {
-            try visitBindingsAtSite(bindings, choosing: site != nil && selected == nil, matching: {
+            try visitBindingsAtSite(bindings, picking: site != nil && selected == nil ? picker : nil, matching: {
                 site == nil || $0.site == site
             }) {
                 try offer($0.owned(number: 1, box: 0))
@@ -1209,7 +1209,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             guard cursor == nil, services == nil, PendingSource<Child>.readsBindings,
                   let parent = _AuthoredEnabledness.owner as? LinkedSource<Spec>,
                   selected == nil || parent.order != .declared,
-                  ChoicePicker.picking == nil, _TakenOutputs.observer == nil else {
+                  _TakenOutputs.observer == nil else {
                 return try source._visitSystemInside(site.turn, for: selected, resuming: cursor,
                                                      services: services, room: room, deliver)
             }

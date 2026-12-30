@@ -103,19 +103,22 @@ extension SystemMachine {
     /// Takes the step `action` and nothing more. Several outcomes take one at random, as `send(_:)` does; `send(_:)`
     /// also takes the inside steps after an input.
     public mutating func step(_ action: Action) throws {
-        try _pickingChoices { try _step(action) }
+        try step(action, picking: _applicationPicker())
     }
 
     /// Takes the step `action` as `step(_:)` does, with `generator` as the source of its random picks.
     public mutating func step(_ action: Action, using generator: inout some RandomNumberGenerator) throws {
-        try _pickingChoices(using: &generator) { try _step(action) }
+        try step(action, picking: ChoicePicker(using: &generator))
     }
 
-    /// The step a check takes and a trace records: several outcomes take the pick of the run it is part of, and
-    /// throw `ambiguousAction` in a check.
+    /// Checking and replay require a unique outcome.
     public mutating func _step(_ action: Action) throws {
-        let step = try MachineRun<Self>.pick(using: ChoicePicker.picking) { accept in
-            try visitLive(action, inputOnly: false, accept)
+        try step(action, picking: nil)
+    }
+
+    private mutating func step(_ action: Action, picking picker: ChoicePicker?) throws {
+        let step = try MachineRun<Self>.pick(using: picker) { cursor, accept in
+            try visitLive(action, inputOnly: false, resuming: picker == nil ? nil : cursor, accept)
         }
         guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained) }
         self = step.successor

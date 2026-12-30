@@ -1,7 +1,7 @@
 /// Runs `body` on a copy of `state` once for each combination of its choices, and gives each state it leaves to
 /// `visit`. A run that refuses gives none. `state` is never written.
 ///
-/// In an application's run (`ChoicePicker.current`), each `#oneOf` takes its values in a shuffled order and only the
+/// In an application's run, each `#oneOf` takes its values in a shuffled order and only the
 /// first run that is not refused is given to `visit`: a random pick of the values the check tried, with a refused
 /// pick skipped. A check installs no picker and takes every combination.
 ///
@@ -14,7 +14,7 @@ func forEachSuccessor<Model>(
     let sender = continuingOutput ? ChoiceScript.current : nil
     let prefix = sender?.run.withLock { $0 }
     defer { if let prefix { sender?.restoreSender(prefix) } }
-    let picker = ChoicePicker.picking
+    let picker = cursor?.picker
     // Only the operation receiving the cursor starts the attempt. A handler
     // continues its sender, and an enabledness probe has a fresh script.
     let replay = cursor?.replay
@@ -26,12 +26,7 @@ func forEachSuccessor<Model>(
         while running {
             var copy = state
             do {
-                if picker == nil {
-                    try body(&copy)
-                } else {
-                    // A step the author's method takes inside this one, such as a member's, is not the application's.
-                    try ChoicePicker.$current.withValue(ChoicePicker.never) { try body(&copy) }
-                }
+                try body(&copy)
             } catch let refusal as Refusal {
                 if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
                 RefusalReasons.note(refusal.reason)
@@ -69,25 +64,19 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// only when every choice and every refusal comes before its first write. When every run is refused, the last refusal
 /// is thrown.
 ///
-/// Inside a run that already enumerates choices (a check, which tries every value, or
-/// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script, in a run that
-/// takes only steps with one outcome (`_ModelRun` without a picker), a choice among several values refuses `step`
-/// before its first write and the run stops there (`ambiguousAction`). An isolated value has no enclosing
-/// run, so it gets the same picker as an application. An explicit no-picking scope still wins.
+/// An enclosing attempt owns its own script and retries. Only a standalone
+/// step starts a new random selection here.
 @_documentation(visibility: internal)
 @inlinable
 public func _pickInPlace<Result>(when needed: Bool = true, _ step: () throws -> Result) throws -> Result {
     guard needed, ChoiceScript.current == nil else { return try step() }
-    let picker = ChoicePicker.current ?? _applicationPicker()
-    guard picker.picks else { return try step() }
-    let script = ChoiceScript(picker: picker)
+    let script = ChoiceScript(picker: _applicationPicker())
     return try ChoiceScript.$current.withValue(script) {
         // When every value is refused, the refusal said is the same whatever order the values were tried in.
         var first: Refusal?
         while true {
             do {
-                // A step the author's method takes inside this one, such as a member's, is not the application's.
-                return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
+                return try step()
             } catch let refusal as Refusal {
                 RefusalReasons.note(refusal.reason)
                 if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
@@ -97,17 +86,15 @@ public func _pickInPlace<Result>(when needed: Bool = true, _ step: () throws -> 
     }
 }
 
-/// A probe stops at the first successful binding. The order and lifetime of nested
-/// choices are the same as in a full walk, independent of the application's picker.
-func firstBinding(accepting attempt: () throws -> Bool) rethrows -> Bool {
-    let script = ChoiceScript()
+/// Take the first accepted combination of this binding. An application
+/// supplies its trial picker. Observation always visits in declaration order.
+func firstBinding(picking picker: ChoicePicker? = nil, accepting attempt: () throws -> Bool) rethrows -> Bool {
+    let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
-        try ChoicePicker.$current.withValue(ChoicePicker.never) {
-            repeat {
-                if try attempt() { return true }
-            } while script.advance()
-            return false
-        }
+        repeat {
+            if try attempt() { return true }
+        } while script.advance()
+        return false
     }
 }
 
@@ -152,8 +139,7 @@ package func recordedChoice(inside: Int? = nil) -> RecordedChoice? {
 
 /// Run one typed checker visit, refusing invalid evidence before delivering a successor.
 package func withRecordedChoice<Result>(_ choice: RecordedChoice, _ body: (_AuthoredCursor) throws -> Result) throws -> Result {
-    guard ChoicePicker.picking == nil,
-          choice.taken.count == choice.sizes.count, choice.values.count == choice.taken.count,
+    guard choice.taken.count == choice.sizes.count, choice.values.count == choice.taken.count,
           zip(choice.taken, choice.sizes).allSatisfy({ $0 >= 0 && $0 < $1 }) else {
         throw RecordedChoiceError.mismatch
     }

@@ -127,9 +127,7 @@ extension StateMachine {
             guard let choice else { return try visit(nil) }
             try withRecordedChoice(choice) { try visit($0) }
         }
-        try ChoicePicker.$current.withValue(nil) {
-            if recording { try TurnReceipt.recording(execute) } else { try execute() }
-        }
+        if recording { try TurnReceipt.recording(execute) } else { try execute() }
     }
 }
 

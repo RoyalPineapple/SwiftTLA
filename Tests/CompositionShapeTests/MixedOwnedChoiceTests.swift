@@ -56,7 +56,7 @@ struct MixedOwnedChoiceTests {
             var random = Seed(seed: seed)
             let live = ChoicePicker(using: &random)
             let untouched = ChoicePicker(using: &random)
-            let available = try ChoicePicker.$current.withValue(live) {
+            let available = try ChoiceScript.$current.withValue(ChoiceScript(picker: live)) {
                 try roster.canMove(at: 1, on: pending) { try $0._take($1, includeStutters: false) }
             }
             #expect(available == moving)

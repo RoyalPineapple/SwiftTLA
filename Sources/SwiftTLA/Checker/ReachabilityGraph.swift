@@ -1548,17 +1548,15 @@ extension ReachabilityGraph {
         questions: while true {
             try Task.checkCancellation()
             var output: RetainedClaims.Output?
-            let accepted = try ChoicePicker.$current.withValue(nil) {
-                try run.drive(take: _checkingMove,
-                              publish: { model in
-                    guard !model._said.isEmpty else { return }
-                    guard output == nil, model._said.count == 1 else {
-                        throw ComposedRefusal(action: "overlapping refinement questions")
-                    }
-                    output = model._said.first
-                    model._said.removeAll(keepingCapacity: true)
-                }, settle: { _, _ in })
-            }
+            let accepted = try run.drive(take: _checkingMove,
+                          publish: { model in
+                guard !model._said.isEmpty else { return }
+                guard output == nil, model._said.count == 1 else {
+                    throw ComposedRefusal(action: "overlapping refinement questions")
+                }
+                output = model._said.first
+                model._said.removeAll(keepingCapacity: true)
+            }, settle: { _, _ in })
             guard accepted, let output else { throw ComposedRefusal(action: "missing refinement answer") }
             switch output {
             case .transition(let source, let slot):

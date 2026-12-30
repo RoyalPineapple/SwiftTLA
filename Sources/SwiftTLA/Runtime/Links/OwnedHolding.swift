@@ -194,17 +194,13 @@ public func _takeOwnedMove<Root: _LinkedModel>(
 ) throws -> Bool {
     if includeStutters { return try take(&root) }
     let sent = root._swiftTLARequests?.count
-    let choosing = ChoicePicker.picking != nil && ChoiceScript.current == nil
-    return try _pickInPlace(when: choosing) {
-        var next = root
-        guard try take(&next),
-              next._said.count != root._said.count || next._swiftTLARequests?.count != sent || !root._sameTurnState(as: next) else {
-            if choosing { throw Refusal(reason: "The owned turn cannot move.") }
-            return false
-        }
-        root = next
-        return true
+    var next = root
+    guard try take(&next),
+          next._said.count != root._said.count || next._swiftTLARequests?.count != sent || !root._sameTurnState(as: next) else {
+        return false
     }
+    root = next
+    return true
 }
 
 /// A leaf takes its own numbered turn. Pass through the member's accessor so its

@@ -428,13 +428,11 @@ public struct CheckerRun {
     /// delivers the top model's outputs in order. Only the struct is needed between inputs.
     mutating func send(_ reply: Checker.StepInput) throws -> [Checker.Output] {
         var outputs: [Checker.Output] = []
-        let accepted = try ChoicePicker.$current.withValue(nil) {
-            try held.drive(apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
-                           publish: { model in
-                outputs += model._said
-                model._said.removeAll(keepingCapacity: true)
-            }, settle: { _, _ in })
-        }
+        let accepted = try held.drive(apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
+                       publish: { model in
+            outputs += model._said
+            model._said.removeAll(keepingCapacity: true)
+        }, settle: { _, _ in })
         guard accepted else { throw ComposedRefusal(action: "\(reply)") }
         return outputs
     }

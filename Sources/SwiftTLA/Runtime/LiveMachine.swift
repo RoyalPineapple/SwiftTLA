@@ -120,23 +120,21 @@ struct MachineRun<Machine: LiveMachine> {
     /// The binding producer owns backtracking. The scheduler accepts one move
     /// and commits the picker's draws only when that move can be published.
     static func pick(using picker: ChoicePicker?,
-                     _ produce: ((MachineStep<Machine>) throws -> Bool) throws -> Void) throws -> MachineStep<Machine>? {
+                     _ produce: (_AuthoredCursor, (MachineStep<Machine>) throws -> Bool) throws -> Void) throws -> MachineStep<Machine>? {
         var selected: MachineStep<Machine>?
         if let picker {
-            _ = try ChoicePicker.Attempts(picker).take {
-                try produce { selected = $0; return false }
+            _ = try ChoicePicker.Attempts(picker).take { trial in
+                try produce(_AuthoredCursor(picking: trial)) { selected = $0; return false }
                 return selected != nil
             }
         } else {
-            try withoutPicking {
-                // A strict run rejects the choice point even if only one
-                // alternative would have moved.
-                try ChoiceScript.$current.withValue(ChoiceScript(single: true)) {
-                    try produce { step in
-                        guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
-                        selected = step
-                        return true
-                    }
+            // A strict run rejects the choice point even if only one
+            // alternative would have moved.
+            try ChoiceScript.$current.withValue(ChoiceScript(single: true)) {
+                try produce(_AuthoredCursor(picking: nil)) { step in
+                    guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
+                    selected = step
+                    return true
                 }
             }
         }
@@ -145,8 +143,8 @@ struct MachineRun<Machine: LiveMachine> {
 
     func input(_ action: Machine.Action, to machine: Machine, admitted: Bool = false) throws -> Outcome where Machine: ScheduledSystem {
         let (step, reason) = try RefusalReasons.collecting {
-            try Self.pick(using: picker) { accept in
-                try machine.visitLive(action, inputOnly: true, resuming: .application,
+            try Self.pick(using: picker) { cursor, accept in
+                try machine.visitLive(action, inputOnly: true, resuming: cursor,
                                       services: services, admitted: admitted, accept)
             }
         }
@@ -164,8 +162,8 @@ struct MachineRun<Machine: LiveMachine> {
         return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.contains(number) }) { return nil }
             do {
-                let move = try Self.pick(using: picker) { accept in
-                    try machine.visitSite(number, for: nil, resuming: .application, services: services) { event in
+                let move = try Self.pick(using: picker) { cursor, accept in
+                    try machine.visitSite(number, for: nil, resuming: cursor, services: services) { event in
                         guard case .step(let move) = event, move.visible else { return true }
                         guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
                                                       said: !move.outputs.isEmpty) else { return true }

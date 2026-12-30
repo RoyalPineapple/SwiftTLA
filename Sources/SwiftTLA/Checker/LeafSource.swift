@@ -65,15 +65,13 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             if question.matches(first) { throw _AuthoredCursor.Found.first }
         }
         do {
-            try withoutPicking {
-                try produce(cursor) { result, reply in
-                    let run = script.run.withLock { $0 }
-                    bindings.withLock {
-                        $0[action]?.enabled = true
-                        if retaining { $0[action]?.successes.append((result, reply, run)) }
-                    }
-                    if case .enabled = question { throw _AuthoredCursor.Found.first }
+            try produce(cursor) { result, reply in
+                let run = script.run.withLock { $0 }
+                bindings.withLock {
+                    $0[action]?.enabled = true
+                    if retaining { $0[action]?.successes.append((result, reply, run)) }
                 }
+                if case .enabled = question { throw _AuthoredCursor.Found.first }
             }
             return false
         } catch _AuthoredCursor.Found.first {
@@ -84,8 +82,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     }
 
     static func collecting(_ value: Machine) -> Self? {
-        guard ChoicePicker.picking == nil else { return nil }
-        return _AuthoredEnabledness.matching(Self.self) {
+        _AuthoredEnabledness.matching(Self.self) {
             $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
         }
     }
@@ -135,8 +132,6 @@ public struct _AuthoredCursor: Sendable {
     private let source: Source
     private init(_ source: Source) { self.source = source }
     init(script: ChoiceScript) { source = .resuming(script) }
-
-    static let application = Self(.application(nil))
 
     /// Only the run driver receives the committed picker. Observers run outside
     /// the attempted choice and cannot consume the next draw.
@@ -200,11 +195,9 @@ public struct _AuthoredCursor: Sendable {
     public static func checkingTurns<Machine: StateMachine, Result>(
         on machine: Machine, _ body: () throws -> Result
     ) rethrows -> Result {
-        try withoutPicking {
-            if LeafSource.collecting(machine) != nil { return try body() }
-            let source = LeafSource(machine: machine, order: .declared, retaining: false)
-            return try _AuthoredEnabledness.$current.withValue(.owned(source), operation: body)
-        }
+        if LeafSource.collecting(machine) != nil { return try body() }
+        let source = LeafSource(machine: machine, order: .declared, retaining: false)
+        return try _AuthoredEnabledness.$current.withValue(.owned(source), operation: body)
     }
 
     public static func holds<Machine: StateMachine>(
@@ -232,10 +225,8 @@ public struct _AuthoredCursor: Sendable {
             return try source.answer(.enabled, for: action, produce)
         }
         do {
-            try withoutPicking {
-                try ChoiceScript.$current.withValue(nil) {
-                    try produce(query == .authored ? Self(.probe) : nil) { _, _ in throw Found.first }
-                }
+            try ChoiceScript.$current.withValue(nil) {
+                try produce(query == .authored ? Self(.probe) : nil) { _, _ in throw Found.first }
             }
             return false
         } catch Found.first {

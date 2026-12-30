@@ -356,7 +356,7 @@ extension SystemMachine: CollectingOwner {
     }
 
     private func matchesLinked(_ source: LinkedSource<Spec>) -> Bool {
-        ChoicePicker.current?.picks != true && _TakenOutputs.observer == nil
+        _TakenOutputs.observer == nil
             && source.machine.snapshot == snapshot && source.machine.hasSameConfiguration(as: self)
     }
 
