@@ -18,9 +18,32 @@ struct CheckSelectionTests {
         }
         #expect(graphs.allSatisfy { $0 == graphs[0] })
         #expect(graphs[0].graph.states.count == 2)
-        #expect(runs[0].native.graph == nil)
-        #expect(runs[0].native.checks.properties["StaysZero"] == .unavailable)
-        #expect(runs[0].native.checks.deadlock == .unavailable)
+        #expect(runs[0].native.graph == graphs[0])
+        let checks = runs[0].native.checks
+        guard case .violated(let witness) = checks.properties["StaysZero"] else {
+            Issue.record("The full run must find the initial temporal violation")
+            return
+        }
+        #expect(witness.steps.count == 1)
+        let start = try #require(witness.steps.first)
+        #expect(graphs[0].graph.states[start.state]?.bindings["value"] == .integer(1))
+        #expect(checks.properties["InitiallyZero"] == .violated(witness))
+        #expect(checks.deadlock == .violated(witness))
+
+        let all = scenarios[0]
+        let decisive = CheckRequest<SelectedChecksModel>(all.name, checking: all.checking.properties,
+            expectingViolations: [.InitiallyZero, .StaysZero], deadlock: all.deadlockExpectation,
+            checkingMode: .decisiveCounterexample, behavior: all.behavior)
+        let stopped = try NativeScenarioRun(decisive, rendered: runs[0].native.rendered, maximumStates: 2)
+        try stopped.validateExpectations()
+        guard case .violated(let first) = stopped.native.checks.properties["InitiallyZero"] else {
+            Issue.record("The decisive check must stop at the violated invariant")
+            return
+        }
+        #expect(first.steps == witness.steps)
+        #expect(stopped.native.graph == nil)
+        #expect(stopped.native.checks.properties["StaysZero"] == .unavailable)
+        #expect(stopped.native.checks.deadlock == .unavailable)
         #expect(runs[1].native.graph == graphs[1])
         #expect(runs[2].native.graph == graphs[2])
         #expect(runs[0].coverage.coversCompleteScenario)

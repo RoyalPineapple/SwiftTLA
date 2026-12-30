@@ -54,19 +54,26 @@ struct NQueensCorpusStateGraphTests {
         var pending = try scenario.initialMachines()
         var states: Set<NQueensModel> = []
         var edges: Set<Edge> = []
+        var ambiguous = 0
         while let current = pending.popLast() {
             guard states.insert(current.snapshot).inserted else { continue }
             try #require(states.count <= 786)
             for action in try current.enabledActions() {
                 let successors = try current.successors(for: action)
+                try #require(!successors.isEmpty)
                 var sent = current
+                try sent.step(action)
+                var checked = current
                 if successors.count == 1 {
-                    try sent.step(action)
                     #expect(sent == successors[0])
                     #expect(sent.snapshot == successors[0].snapshot)
+                    try checked._step(action)
+                    #expect(checked.snapshot == sent.snapshot)
                 } else {
-                    #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.step(action) }
-                    #expect(sent.snapshot == current.snapshot)
+                    #expect(successors.contains { $0.snapshot == sent.snapshot })
+                    ambiguous += 1
+                    #expect(throws: GeneratedMachineError.ambiguousAction) { try checked._step(action) }
+                    #expect(checked.snapshot == current.snapshot)
                 }
                 edges.formUnion(successors.map { Edge(source: current.snapshot, action: action, target: $0.snapshot) })
                 pending.append(contentsOf: successors)
@@ -74,6 +81,7 @@ struct NQueensCorpusStateGraphTests {
         }
         #expect(states == Set(native.transitions.keys))
         #expect(edges == checkedEdges)
+        #expect(ambiguous == 769)
         let terminalEdges = try native.transitions.flatMap { source, transitions in
             try transitions.filter { try machine.formalCall(for: $0.action).name == "Terminating" }.map { (source: source, target: $0.target) }
         }
@@ -93,8 +101,16 @@ struct NQueensCorpusStateGraphTests {
     @Test("FourQueens stops at NoSolutions without claiming its unevaluated properties passed")
     func noSolutionsProducesCounterexample() throws {
         let scenario = NQueensChecks.fourQueens.request
-        let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
-        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: renderCorpusValidation(scenario))
+        let full = try NativeScenarioRun(scenario, maximumStates: 5_000)
+        try full.validateExpectations()
+        guard case .exhausted(let exhaustive) = full.native else {
+            Issue.record("The exhaustive temporal comparison requires the complete graph")
+            return
+        }
+        let decisive = CheckRequest<NQueensModel>(scenario.name, configuration: scenario.configuration,
+            checking: scenario.checking.properties, expectingViolations: [.NoSolutions],
+            deadlock: scenario.deadlockExpectation, checkingMode: .decisiveCounterexample, behavior: scenario.behavior)
+        let run = try NativeScenarioRun(decisive, rendered: exhaustive.rendered, maximumStates: 5_000)
         try run.validateExpectations()
         guard case .violated(let trace) = run.native.checks.properties["NoSolutions"] else {
             Issue.record("Expected the NoSolutions counterexample")
