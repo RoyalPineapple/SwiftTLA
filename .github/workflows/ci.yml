@@ -540,10 +540,7 @@ jobs:
             : > .build/test-diagnostics/swift-test.log
             for product in "${products[@]}"; do
               echo "::group::$product"
-              events=()
-              if [[ "$product" == SwiftTLATests || "$product" == SwiftTLAGateTests ]]; then
-                events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
-              fi
+              events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
               # Retain all liveness rows for reconciliation and stream the short partition progress to CI.
               "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${events[@]}" "${selection[@]}" \
                 2>&1 | tee ".build/test-diagnostics/swift-test-$product.log" \
@@ -554,7 +551,9 @@ jobs:
               grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' ".build/test-diagnostics/swift-test-$product.log"
             done
           else
+            # Keep full method and parameter identities for the temporal and parity runs too.
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
+              --event-stream-output-path .build/test-diagnostics/${{ matrix.suite }}.jsonl --event-stream-version 0 \
               2>&1 | tee .build/test-diagnostics/swift-test.log
           fi
           if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
