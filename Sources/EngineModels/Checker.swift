@@ -442,7 +442,11 @@ struct Checker {
     @Outputs(of: \Self.replay)
     private mutating func replayed(_ output: Replay.Output) {
         switch output {
-        case .confirm(let from, let to, let edge):
+        case .confirm(let position):
+            let trace = replay.trace
+            let from = StateID(number: EngineGraphs.state(at: position - 1, in: trace))
+            let to = StateID(number: EngineGraphs.state(at: position, in: trace))
+            let edge = trace.edges[position - 1]
             if !projected.contains(edge) && EngineGraphs.connects(edge, from: from.number, to: to.number, in: graph) {
                 outputs.confirm(from: from, to: to, edge: edge)
             } else {
@@ -450,7 +454,8 @@ struct Checker {
                 outputs.checkerBug()
             }
         case .diverged: outputs.checkerBug()
-        case .confirmed(let trace):
+        case .confirmed:
+            let trace = replay.trace
             if claim < 0 {
                 let number = -claim
                 claim = 0

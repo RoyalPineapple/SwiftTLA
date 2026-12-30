@@ -53,7 +53,8 @@ struct OwnedTurnReplayTests {
         }
 
         var machine = start
-        try machine.replay(afterStart: turns.dropFirst(), cycleStart: trace.cycleStart, property: .atMostOne)
+        try machine.replay(afterStart: turns.dropFirst())
+        try machine.validateFinding(.atMostOne, after: turns.count - 1)
         let value = try machine._liveState
         #expect(value.outer.middle.leaf.position == .finish)
         #expect(value.outer.middle.leaf.phase == 2)
@@ -100,29 +101,39 @@ struct OwnedTurnReplayTests {
         missing[1].choice = nil
         var untouched = start
         do {
-            try untouched.replay(afterStart: missing.dropFirst(), cycleStart: nil, property: .atMostOne)
+            try untouched.replay(afterStart: missing.dropFirst())
             Issue.record("Replay accepted a missing start receipt")
         } catch CounterexampleReplayError.turnMismatch(let step) {
             #expect(step == 1)
             #expect(untouched.snapshot == start.snapshot)
         }
 
-        // A stutter cannot emit a message, even one from the preceding turn.
+        // A finite record cannot invent a stutter, even at the final state.
         var stutter = try #require(try machine._recordedTurn(nil, from: machine.snapshot, to: machine.snapshot))
         stutter.emitted = [try #require(received.first)]
         var subject = start
         do {
-            try subject.replay(afterStart: (turns + [stutter]).dropFirst(), cycleStart: 2, property: .atMostOne)
+            try subject.replay(afterStart: (turns + [stutter]).dropFirst())
             Issue.record("Replay accepted an output on an implicit stutter")
-        } catch CounterexampleReplayError.turnMismatch(let step) {
+        } catch CounterexampleReplayError.malformedTrace(let step) {
             #expect(step == 3)
             #expect(subject.snapshot == machine.snapshot)
         }
 
+        // A forged output on the real finish must leave the valid start committed.
+        var forged = turns
+        forged[2].emitted = stutter.emitted
+        var committed = start
+        try expectTurnMismatch(at: 2) {
+            try committed.replay(afterStart: forged.dropFirst())
+        }
+        #expect(committed.snapshot == ready.snapshot)
+
         // The valid prefix ends after start. The checker's replay must reject it as evidence of the violation.
         var early = start
         do {
-            try early.replay(afterStart: turns.dropFirst().dropLast(), cycleStart: nil, property: .atMostOne)
+            try early.replay(afterStart: turns.dropFirst().dropLast())
+            try early.validateFinding(.atMostOne, after: turns.count - 2)
             Issue.record("A prefix ending before finish cannot establish the finding")
         } catch CounterexampleReplayError.findingMismatch(let step) {
             #expect(step == 1)

@@ -88,7 +88,7 @@ These are the main engine models and their jobs.
 
 | Job | Models |
 | --- | --- |
-| Explore, sample, and replay states | `ExplorationControl`, `AdmissionPolicy`, `SimulationControl`, `GlobalFreezePolicy`, `ReplayControl` |
+| Explore, sample, and replay states | `ExplorationControl`, `AdmissionPolicy`, `SimulationControl`, `GlobalFreezePolicy`, `Replay` |
 | Enumerate finite values and choose results | `ChoiceEnumeration`, `FiniteDomainOperations`, `OrderedSelection`, `NumericFold`, `CandidateIndex` |
 | Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoSearch`, `PathSearch`, `BipartiteMatching` |
 | Check temporal and refinement claims | `TemporalJudge`, `TemporalObservations`, `RetainedClaims`, `ProjectionReview`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |

@@ -593,7 +593,7 @@ struct OwnedReadinessReuseTests {
             missing.choice = nil
             var subject = try SystemSnapshot<QueuedPolling>.replayStart(in: [owner], matching: initial)
             do {
-                try subject.replay(afterStart: [missing], cycleStart: nil, property: .observed)
+                try subject.replay(afterStart: [missing])
                 Issue.record("Accepted a delivery without a script")
             } catch CounterexampleReplayError.turnMismatch(let index) {
                 #expect(index == 1)
@@ -988,7 +988,8 @@ struct OwnedReadinessReuseTests {
         let initial = try #require(try start._recordedTurn(nil, from: nil, to: start.snapshot))
         var machine = try SystemSnapshot<Polling>.replayStart(in: [start], matching: initial)
         do {
-            try machine.replay(afterStart: [], cycleStart: nil, property: nil)
+            try machine.replay(afterStart: [])
+            try machine.validateFinding(nil, after: 0)
             Issue.record("A silent poll was accepted as a deadlock")
         } catch CounterexampleReplayError.findingMismatch(let step) {
             #expect(step == 0)

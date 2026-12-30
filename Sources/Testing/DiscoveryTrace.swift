@@ -42,36 +42,30 @@ public func _replayDiscovery<Machine: StateMachine>(
               root.copyBounds == (first.copies ?? [:]),
               let settings = try first.configuration, try root._recordedConfiguration() == settings,
               try root.formalProjection(of: root.snapshot) == start else { finishChild(.failed) }
+        func publish(_ source: Machine, from before: Machine.Identity?, action: Machine.Action?,
+                     receipt: TurnReceipt?, index: Int) throws {
+            let turn = try source._recordedTurn(action, from: before, to: source.snapshot, receipt: receipt)
+            let step = try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn, receipt: receipt)
+            // Publish only a validated occurrence, before the next dispatch can trap.
+            let payload = try JSONEncoder().encode(step)
+            writeUnbuffered("\n" + traceMarker + String(index) + " " + String(decoding: payload, as: UTF8.self) + "\n",
+                            to: STDOUT_FILENO)
+        }
+        try publish(root, from: nil, action: nil, receipt: nil, index: 0)
         var current = root
-        var arrival: TurnReceipt?
-        try current.replaySteps(configuration: root, count: path.count, hasCommand: { path[$0].call != nil },
-            action: { source, index in
-                guard let call = path[index].call else { return nil }
-                guard let action = try source._recordedAction(call), try source.formalCall(for: action) == call else {
-                    throw ExplorationError.configurationMismatch
-                }
-                return action
-            }, applying: { source, action, index in
-                guard let choice = path[index].choice else { throw ExplorationError.configurationMismatch }
-                var next: Machine?
-                try source.replayOccurrence(action, choice: choice) { step in
-                    guard next == nil else { throw ExplorationError.configurationMismatch }
-                    next = step.successor
-                    arrival = step.recordedReceipt()
-                    return false
-                }
-                guard let next else { throw ExplorationError.configurationMismatch }
-                source = next
-            }, matches: { source, before, action, index in
-                guard try index == 0 || path[index].matches(source, receipt: arrival) else { return false }
-                let turn = try source._recordedTurn(action, from: before, to: source.snapshot, receipt: arrival)
-                let step = try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn, receipt: arrival)
-                // Publish only a validated occurrence, before the next dispatch can trap.
-                let payload = try JSONEncoder().encode(step)
-                writeUnbuffered("\n" + traceMarker + String(index) + " " + String(decoding: payload, as: UTF8.self) + "\n",
-                                to: STDOUT_FILENO)
-                return true
-            })
+        try current.replayRecords(count: path.count - 1, operation: { source, index in
+            guard let call = path[index].call, let choice = path[index].choice,
+                  let action = try source._recordedAction(call), try source.formalCall(for: action) == call else {
+                throw CounterexampleReplayError.malformedTrace(step: index)
+            }
+            return (action, choice)
+        }, validate: { source, arrival, index in
+            let receipt = arrival.recordedReceipt()
+            guard try path[index].matches(arrival.successor, receipt: receipt) else {
+                throw CounterexampleReplayError.snapshotMismatch(step: index)
+            }
+            try publish(arrival.successor, from: source.snapshot, action: arrival.action, receipt: receipt, index: index)
+        })
         finishChild(.reported)
     } catch { finishChild(.failed) }
 }

@@ -24,10 +24,10 @@ struct AdmissionAndReplayTLCTests {
                                  importing: ["FreezeRules"])
     }
 
-    @Test("TLC agrees on replay ordering and all early failure points", .enabled(if: pinnedTLCIsInstalled))
-    func replayControl() throws {
-        let scenario = CheckRequest<SwiftTLAEngineModels.ReplayControl>("replay", configuration: .init(traceCount: 3),
-            checking: Set(SwiftTLAEngineModels.ReplayControl.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "ReplayControl", id: "replay-control")
+    @Test("TLC agrees on confirmation ordering for stored records and graph occurrences", .enabled(if: pinnedTLCIsInstalled))
+    func replayOccurrences() throws {
+        let scenario = CheckRequest<SwiftTLAEngineModels.Replay>("replay",
+            checking: Set(SwiftTLAEngineModels.Replay.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "Replay", id: "replay-occurrences", importing: ["EngineGraphs"])
     }
 }

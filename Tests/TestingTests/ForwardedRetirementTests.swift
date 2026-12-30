@@ -192,7 +192,8 @@ struct ForwardedRetirementTests {
 
         // Replay the manually chosen schedule with the full forwarded addresses.
         var verified = try Machine.replayStart(in: starts, matching: turns.first)
-        try verified.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
+        try verified.replay(afterStart: turns.dropFirst())
+        try verified.validateFinding(.reinserted, after: turns.count - 1)
         #expect(verified.snapshot == machine.snapshot)
     }
 }

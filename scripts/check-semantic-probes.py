@@ -13,7 +13,7 @@ import sys
 def cases():
     for method, engines in (("admissionPolicy", ("admission-view", "admission-boundary")),
                             ("globalFreezePolicy", ("freeze-rejected", "freeze-first-hit")),
-                            ("replayControl", ("replay-control",))):
+                            ("replayOccurrences", ("replay-occurrences",))):
         for engine in engines:
             yield (f"AdmissionAndReplayTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
     for suite, method, engines in (("TemporalEnginePolicyTests", "checksPoliciesWithTLC", ("temporal-policy", "temporal-evidence")),

@@ -176,11 +176,11 @@ struct TemporalTraceEdgeTests {
                           edges: witness.cycleActions.map { $0 ?? 0 })
         var replay = Replay()
         replay.replay(trace: trace)
-        let state = StateID(number: 1)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: state, to: state, edge: 2)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 1)])
+        #expect(replay.trace.edges[replay.step] == 2)
         replay._swiftTLAOutputs._said = []
         try replay.stepped(taken: true)
-        #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])
+        #expect(replay._swiftTLAOutputs._said == [.confirmed])
     }
 
     @Test("The linked run and replay both name the fair action among parallel edges")
@@ -193,14 +193,15 @@ struct TemporalTraceEdgeTests {
 
         var replay = Replay()
         replay.replay(trace: trace)
-        let one = StateID(number: 1), two = StateID(number: 2)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: one, to: two, edge: 2)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 1)])
+        #expect(replay.trace.edges[replay.step] == 2)
         replay._swiftTLAOutputs._said = []
         try replay.stepped(taken: true)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: two, to: one, edge: 3)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 2)])
+        #expect(replay.trace.edges[replay.step] == 3)
         replay._swiftTLAOutputs._said = []
         try replay.stepped(taken: true)
-        #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])
+        #expect(replay._swiftTLAOutputs._said == [.confirmed])
     }
 
     @Test("The retained graph names an explicit self-loop, ranking the actions before implicit stutter")
@@ -211,8 +212,8 @@ struct TemporalTraceEdgeTests {
         #expect(run.edges.map(\.step) == ["zulu", "alpha"])
         var replay = Replay()
         replay.replay(trace: trace)
-        let state = StateID(number: 1)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: state, to: state, edge: 2)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 1)])
+        #expect(replay.trace.edges[replay.step] == 2)
     }
 
     @Test("An implicit stutter on an empty row needs no authored action")
@@ -223,6 +224,6 @@ struct TemporalTraceEdgeTests {
         #expect(run.edges.isEmpty)
         var replay = Replay()
         replay.replay(trace: trace)
-        #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])
+        #expect(replay._swiftTLAOutputs._said == [.confirmed])
     }
 }

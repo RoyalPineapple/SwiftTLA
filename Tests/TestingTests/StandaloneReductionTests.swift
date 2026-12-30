@@ -121,7 +121,8 @@ extension StandaloneReductionTests {
         #expect(deliveries.last?.arguments == [.int(1)])
         let starts = try ThreeLevels.Interleaving.initialMachines()
         var machine = try ThreeLevels.Interleaving.replayStart(in: starts, matching: turns.first)
-        try machine.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .replied)
+        try machine.replay(afterStart: turns.dropFirst())
+        try machine.validateFinding(.replied, after: turns.count - 1)
         let result = try machine._systemModel()
         #expect(result.answer == 1)
     }

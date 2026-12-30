@@ -419,13 +419,14 @@ struct BoundRouteAdmissionTests {
             #expect(turn.reply?.arguments == [.bool(true)])
             #expect(turn.events.pending.map(\.receiver) == ["first", "first", "second"])
             var subject = authenticated
-            try subject.replay(afterStart: [turn], cycleStart: nil, property: .noPost)
+            try subject.replay(afterStart: [turn])
+            try subject.validateFinding(.noPost, after: 1)
             #expect(subject.snapshot == row[0].machine.snapshot)
         }
         func reject(_ wrong: RecordedTurn) throws {
             var subject = authenticated
             do {
-                try subject.replay(afterStart: [wrong], cycleStart: nil, property: .noPost)
+                try subject.replay(afterStart: [wrong])
                 Issue.record("Replay accepted the right destination with the wrong turn")
             } catch CounterexampleReplayError.turnMismatch(let step) {
                 #expect(step == 1)

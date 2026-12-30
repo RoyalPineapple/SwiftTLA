@@ -171,7 +171,8 @@ struct RetiredCallerTests {
         // Replay the complete hand-selected interleaving against the concrete bounded machine.
         let authenticated = try Machine.replayStart(in: starts, matching: turns.first)
         var verified = authenticated
-        try verified.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
+        try verified.replay(afterStart: turns.dropFirst())
+        try verified.validateFinding(.reinserted, after: turns.count - 1)
         #expect(verified.snapshot == machine.snapshot)
         let staleTurn = try #require(turns.firstIndex { turn in
             turn.events.delivered.contains { $0.address?.retired == true && $0.effect == "_return_reserve" }
@@ -183,7 +184,7 @@ struct RetiredCallerTests {
         turns[staleTurn] = recorded.replacingEvents(changed)
         var wrong = authenticated
         try expectTurnMismatch(at: staleTurn) {
-            try wrong.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
+            try wrong.replay(afterStart: turns.dropFirst())
         }
     }
 
@@ -202,7 +203,8 @@ struct RetiredCallerTests {
         let starts = try Machine.initialMachines(copies: ["buyers": 1])
         let turns = witness.steps.compactMap(\.turn)
         var replayed = try Machine.replayStart(in: starts, matching: turns.first)
-        try replayed.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: .reinserted)
+        try replayed.replay(afterStart: turns.dropFirst())
+        try replayed.validateFinding(.reinserted, after: turns.count - 1)
         #expect(try replayed._systemModel().phase == 3)
     }
 }

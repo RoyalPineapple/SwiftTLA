@@ -205,7 +205,8 @@ extension SystemSnapshot: LinkedProvider {
             return claimed
         }
         var subject = try replayStart(in: starts, matching: turns.first)
-        try subject.replay(afterStart: turns.dropFirst(), cycleStart: nil, property: goal)
+        try subject.replay(afterStart: turns.dropFirst())
+        try subject.validateFinding(goal, after: turns.count - 1)
     }
 
     /// Resolve every owner and every legal start before any exploration. Mutual sends
