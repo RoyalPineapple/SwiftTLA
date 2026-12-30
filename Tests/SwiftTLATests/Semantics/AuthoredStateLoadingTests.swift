@@ -107,7 +107,11 @@ struct AuthoredStateLoadingTests {
         do {
             let machineStart = try DividingStartProcessModel.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
             precondition(machineStart.divisor == 1 && machineStart.quotient == 1 && machineStart.visits == 0)
-            var machine = machineStart
+            let saved = try machineStart.formalProjection(of: machineStart.snapshot)
+            guard var machine = try DividingStartProcessModel._recordedInitial(saved) else {
+                preconditionFailure("Missing selected process start")
+            }
+            precondition(machine.snapshot == machineStart.snapshot)
             precondition(machine.position == .arrive)
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {
                 let violated = try machine.violatedInvariants(atLevel: level + 1)
@@ -115,6 +119,16 @@ struct AuthoredStateLoadingTests {
                 try machine.step(action)
                 precondition(machine.visits == level + 1)
                 precondition(machine.position == (level == 0 ? .depart : .finished))
+                if level == 0 {
+                    let advanced = try machine.formalProjection(of: machine.snapshot)
+                    // Same user-visible values as the legal start, but the wrong saved program counter.
+                    let stale = try TLAStateProjection(validating: advanced.entries.map { field in
+                        field.token.description == "visits" ? .init(token: field.token, value: .int(0)) : field
+                    })
+                    precondition(stale != saved && stale != advanced)
+                    let invalid = try DividingStartProcessModel._recordedInitial(stale)
+                    precondition(invalid == nil)
+                }
             }
             let finished = try machine.violatedInvariants(atLevel: 3)
             precondition(finished.isEmpty)

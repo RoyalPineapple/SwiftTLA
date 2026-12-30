@@ -1395,13 +1395,28 @@ extension SwiftEmitter {
             }
             """)
         }
-        if program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil }) {
-            let bindings = try program.layout.variables.enumerated().map { index, variable in
+        // The selected constructor derives process frames and empty outboxes. Never
+        // enumerate alternatives for a hidden field with its own start choice.
+        let visible = Set(model.api.variables.map(\.id))
+        let hiddenOffer = program.behavior.initializations.contains { entry in
+            if case .memberOf = entry.initialization { return !visible.contains(entry.variable) }
+            return false
+        }
+        let hasControls = visible.count != program.layout.variables.count
+        if (!hasControls || model.isSystemMember) && !hiddenOffer && visible.allSatisfy({ stateMemberNames[$0] != nil }) {
+            let bindings = try program.layout.variables.enumerated().compactMap { index, variable -> String? in
+                guard visible.contains(variable.id) else { return nil }
                 let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
                 let type = try swiftType(program.variableTypes[variable.id]!)
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
             let state = executionPublicState { "_decoded\($0.ordinal)" }
+            let select = "try Self.makeMachine(\(state)\(appendedArguments))"
+            let restore = hasControls ? """
+                let _initial = \(select)
+                guard try _initial.formalProjection(of: _initial.snapshot) == _saved else { return nil }
+                return _initial
+                """ : "return " + select
             let recordedSettings = parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
             let member = model.isSystemMember ? """
             @_documentation(visibility: internal)
@@ -1416,7 +1431,7 @@ extension SwiftEmitter {
             public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
                 guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
                 \(bindings)
-                return try Self.makeMachine(\(state)\(appendedArguments))
+                \(restore)
             }
             """)
         }
