@@ -2,7 +2,7 @@
 /// restore the last committed value on every exit, including a failed callback.
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
-    _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false, committed: inout Int,
+    _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false,
     schedule: inout _TurnOrder, services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Author._Said], Machine) throws -> Void
 ) throws {
@@ -17,12 +17,12 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     defer { schedule = run.schedule }
     do {
         try bind?(&run.model, services)
-        try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep,
-                    committed: &committed, services: services, store: publish, deliver: deliver)
     } catch {
-        if !run.stored { machine = try publish(run.model, moved: run.moved) }
+        machine = try publish(run.model, moved: false)
         throw error
     }
+    try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep,
+                services: services, store: publish, deliver: deliver)
 }
 
 /// One run on a model's struct (`_runOnModel`).
@@ -31,12 +31,8 @@ struct _ModelRun<Model: _LinkedModel> {
     var schedule = _TurnOrder()
     /// Fixed for the lifetime of this run. A dynamic population supplies nil.
     var fixedTurns: [Model._Turn]? = Model._fixedTurns
-    /// Whether the run has left `machine` at a state of its own; until then whoever ran it stores the struct there.
-    var stored = false
-    /// Whether the run has taken a step.
-    var moved = false
 
-    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, committed: inout Int,
+    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool,
                                             services: ServiceCalls?, store: (Model, Bool) throws -> Machine,
                                             deliver: ([Model._Said], Machine) throws -> Void) throws {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
@@ -51,12 +47,13 @@ struct _ModelRun<Model: _LinkedModel> {
                 return ran
             }
         }
-        let accepted = try drive(committed: &committed, services: services, apply: apply, take: {
+        let accepted = try drive(services: services, apply: apply, take: {
             try $0._take($1, includeStutters: false, services: services)
         }, publish: { model in
             let said = !model._said.isEmpty
+            last = nil
             let after = said || everyStep ? try store(model, true) : nil
-            last = said ? after : nil
+            if said { last = after }
             let outputs = model._said
             model._said.removeAll(keepingCapacity: true)
             if let after { try deliver(outputs, after) }
@@ -67,21 +64,15 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
-    mutating func drive(committed: inout Int, services: ServiceCalls? = nil,
+    mutating func drive(services: ServiceCalls? = nil,
                         apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixedTurns)
         let oldest = Model._requiresOldestFirst
         var active = schedule
-        try active.beginRun(oldestFirst: oldest)
         defer { schedule = active }
-        func settled() throws {
-            try settle(model, moved)
-            stored = true
-        }
         func publish() throws {
-            moved = true
             try step(&model)
             // An input or an internal turn can replace a copy without changing
             // the number of turns. Keep the order, but use the new bindings.
@@ -97,21 +88,16 @@ struct _ModelRun<Model: _LinkedModel> {
             if let attempts { return try attempts.take { try step(&model) } }
             // The single-choice cursor refuses the first ambiguous pick. A generated
             // guard may translate that refusal to false, so inspect it before commit.
-            do {
-                let ran = try ChoiceScript.$current.withValue(strict) { try step(&model) }
-                if strict.ambiguous { throw GeneratedMachineError.ambiguousAction }
-                return ran
-            } catch GeneratedMachineError.ambiguousAction {
-                try settled()
-                throw GeneratedMachineError.ambiguousAction
-            }
+            let ran = try ChoiceScript.$current.withValue(strict) { try step(&model) }
+            if strict.ambiguous { throw GeneratedMachineError.ambiguousAction }
+            return ran
         }
         // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
         // so itself: `_take` is false for it, in place (`_heldTake` compares what it wrote) and on a copy (which
-        // keeps only the outcomes that move). So `taken` counts steps, and at the guard the run stops only when a turn
+        // keeps only the outcomes that move). So the budget counts steps, and at the guard the run stops only when a turn
         // could still move.
         // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
-        // taking it uses the reply up: its process asks again (`MachineRun.moves`).
+        // taking it uses the reply up: its process asks again.
         func turn(_ position: Int) throws -> Bool {
             guard let services else { return try taking { try roster.take(position, on: &$0, using: take) } }
             var consumed: ServiceCalls.Reads = [:]
@@ -127,15 +113,14 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(consumed)
             return true
         }
-        let accepted = try LiveExecution.drive(input: apply != nil, committed: &committed) {
+        return try active.drive(input: apply != nil, oldestFirst: oldest) {
             guard let apply else { throw ExplorationError.configurationMismatch }
             return try taking(apply)
-        } turn: {
+        } turn: { active in
             if let addresses = roster.addresses { try active.reconcile(addresses) }
             let selected = try active.execution.next(count: roster.count, oldestFirst: oldest) { position, admitted -> Void? in
                 if !admitted {
                     guard try roster.canMove(at: position, on: model, services: services, using: take) else { return nil }
-                    try settled()
                     return ()
                 }
                 return try turn(position) ? () : nil
@@ -143,9 +128,9 @@ struct _ModelRun<Model: _LinkedModel> {
             return selected != nil
         } publish: {
             try publish()
+        } settle: { moved in
+            try settle(model, moved)
         }
-        try settled()
-        return accepted
     }
 }
 

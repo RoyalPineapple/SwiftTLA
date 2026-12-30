@@ -425,11 +425,9 @@ public struct CheckerRun {
     /// Use the same deterministic run as sendTakingOnlyOutcome. The runtime schedules all owned turns and
     /// delivers the top model's outputs in order. Only the struct is needed between inputs.
     mutating func send(_ reply: Checker.StepInput) throws -> [Checker.Output] {
-        var committed = 0
         var outputs: [Checker.Output] = []
         let accepted = try ChoicePicker.$current.withValue(nil) {
-            try held.drive(committed: &committed,
-                           apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
+            try held.drive(apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
                            publish: { model in
                 outputs += model._said
                 model._said.removeAll(keepingCapacity: true)

@@ -1498,14 +1498,13 @@ extension ReachabilityGraph {
             offsets: topology.offsets, targets: topology.targets, redirects: redirects, projections: numbers,
             fairnessCount: fairness.count, scope: refinementScope, fairnessUnavailable: fairnessFailure != nil), schedule: _TurnOrder(guarded: false))
         guard run.model.review.validGraph else { throw ExplorationError.configurationMismatch }
-        var committed = 0
         var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
         var fairnessWitness: FairLassoWitness<Int, Machine.Action?>?
         questions: while true {
             try Task.checkCancellation()
             var output: RetainedClaims.Output?
             let accepted = try ChoicePicker.$current.withValue(nil) {
-                try run.drive(committed: &committed, take: _checkingMove,
+                try run.drive(take: _checkingMove,
                               publish: { model in
                     guard !model._said.isEmpty else { return }
                     guard output == nil, model._said.count == 1 else {

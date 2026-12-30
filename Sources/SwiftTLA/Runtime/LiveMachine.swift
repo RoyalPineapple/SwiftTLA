@@ -35,17 +35,11 @@ extension _TurnScheduling {
 public struct _TurnOrder: Sendable {
     var execution: LiveExecution
 
-    init(guarded: Bool = true) {
-        execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
-    }
+    private let session: Bool
 
-    /// Keep the settled scheduler across inputs, starting a fresh per-input budget.
-    mutating func beginRun(oldestFirst: Bool) throws {
-        if execution.phase == .running { try execution.finish() }
-        try execution.begin(inDomain: true)
-        if !oldestFirst && !execution.scheduler.order.isEmpty {
-            try execution.prepare(count: execution.scheduler.order.count, previous: [])
-        }
+    init(guarded: Bool = true, session: Bool = false) {
+        self.session = session
+        execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
     }
 
     private var previous: [_OwnedTurn?] = []
@@ -84,7 +78,7 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
     mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
-                                  committed: inout Int, schedule: inout _TurnOrder,
+                                  schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
@@ -114,12 +108,6 @@ private extension ActorMachine {
 struct MachineRun<Machine: LiveMachine> {
     typealias Outcome = (machine: Machine, requests: [TransitionEffectObservation])
 
-    /// The scheduler's order: every inside step once, the one that ran longest ago first. A process population has
-    /// one inside step for each turn of each member, in binding order.
-    private var schedule: _TurnOrder
-    var order: [Int] { schedule.execution.scheduler.order }
-    /// The inside steps the run has taken.
-    var taken: Int { schedule.execution.committed }
     /// Where the run's random picks come from. Nil: a step with several outcomes throws
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
@@ -128,13 +116,9 @@ struct MachineRun<Machine: LiveMachine> {
     /// Only standalone service callers can suspend for an asynchronous reply.
     let services: ServiceCalls?
 
-    init(picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
-         schedule: _TurnOrder = _TurnOrder()) {
-        // The first take already builds the order from the actual populations.
-        // Asking the type here would also build a layout for the empty system.
+    init(picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil) {
         self.picker = picker
         self.services = services
-        self.schedule = schedule
     }
 
     /// The binding producer owns backtracking. The scheduler accepts one move
@@ -177,9 +161,8 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// Visit sites in the model's order and choose one physical move at the first ready site.
-    mutating func take(_ machine: Machine, deferringLinked: Bool = false) throws -> (number: Int, taken: Outcome)? where Machine: ScheduledSystem {
-        let picker = picker, services = services
-        let previous = taken
+    func take(_ machine: Machine, schedule: inout _TurnOrder, deferringLinked: Bool = false) throws -> (number: Int, taken: Outcome)? where Machine: ScheduledSystem {
+        let previous = schedule.execution.committed
         let oldest = Machine._requiresOldestFirst
         let changing = oldest && !Machine.hasFixedShape
         let roster = machine.schedulingLayout(identifying: changing)
@@ -207,19 +190,17 @@ struct MachineRun<Machine: LiveMachine> {
     /// The one run loop every way of running a model shares: the machine's `send`, a session's `send` and
     /// `MachineActor`. It takes `input` as one step (no input: a startup run of inside steps only), then the inside
     /// steps the model picks until none can run. After each step that made outputs it calls `deliver` with them, in
-    /// order, and the machine after that step. `committed` counts the steps taken, so a caller can tell an error
-    /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
-    /// state after its last step.
-    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int,
+    /// order, and the machine after that step. After an error `machine` holds the state after its last step.
+    static func run(_ machine: inout Machine, input: Machine.Action?,
                     services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         var schedule = _TurnOrder(guarded: guarded)
-        try run(&machine, input: input, committed: &committed, schedule: &schedule, services: services,
+        try run(&machine, input: input, schedule: &schedule, services: services,
                 picking: picker, admitted: admitted, everyStep: everyStep, deliver: deliver)
     }
 
-    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, schedule: inout _TurnOrder,
+    static func run(_ machine: inout Machine, input: Machine.Action?, schedule: inout _TurnOrder,
                     services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
@@ -234,23 +215,21 @@ struct MachineRun<Machine: LiveMachine> {
         }
         try ChoicePicker.$current.withValue(picker) {
             try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep,
-                                        committed: &committed, schedule: &schedule, deliver: deliver)
+                                        schedule: &schedule, deliver: deliver)
         }
     }
 
     /// The input and binding operations of a live value that owns its transport.
     static func bindings(_ machine: inout Machine, input: Machine.Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
-                         committed: inout Int, schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
-        var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services, schedule: schedule)
-        try run.schedule.beginRun(oldestFirst: Machine._requiresOldestFirst)
-        defer { schedule = run.schedule }
+                         schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
+        let run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services)
         var refusal = RefusalReasons.unexplained
         var requests: [TransitionEffectObservation] = []
         func install(_ taken: Outcome) {
             machine = taken.machine
             requests = taken.requests
         }
-        let accepted = try LiveExecution.drive(input: input != nil, committed: &committed) {
+        let accepted = try schedule.drive(input: input != nil, oldestFirst: Machine._requiresOldestFirst) {
             guard let input else { throw ExplorationError.configurationMismatch }
             do {
                 try install(run.input(input, to: machine, admitted: admitted))
@@ -259,8 +238,8 @@ struct MachineRun<Machine: LiveMachine> {
                 refusal = reason
                 return false
             }
-        } turn: {
-            guard let step = try run.take(machine, deferringLinked: admitted) else { return false }
+        } turn: { active in
+            guard let step = try run.take(machine, schedule: &active, deferringLinked: admitted) else { return false }
             install(step.taken)
             return true
         } publish: {
@@ -272,26 +251,46 @@ struct MachineRun<Machine: LiveMachine> {
 
 }
 
-extension LiveExecution {
-    /// Synchronously commit and publish a single response before the next request.
-    static func drive(input: Bool, committed: inout Int, offer: () throws -> Bool,
-                      turn: () throws -> Bool, publish: () throws -> Void) rethrows -> Bool {
-        var demand: Demand = input ? .offer : .settle
-        while true {
-            let moved: Bool
-            switch demand {
-            case .finished: return true
-            case .refused: return false
-            case .offer: moved = try offer()
-            case .settle: moved = try turn()
+extension _TurnOrder {
+    /// An accepted input commits before its outputs leave. Internal turns already
+    /// commit in next(), which alone spends the budget and rotates the roster.
+    mutating func drive(input: Bool, oldestFirst: Bool, offer: () throws -> Bool,
+                        turn: (inout Self) throws -> Bool, publish: () throws -> Void,
+                        settle: (Bool) throws -> Void = { _ in }) throws -> Bool {
+        try execution.begin(inDomain: true)
+        var settling = false
+        do {
+            if !oldestFirst && !execution.scheduler.order.isEmpty {
+                try execution.prepare(count: execution.scheduler.order.count, previous: [])
             }
-            if moved {
-                committed += 1
-                try publish()
+            var demand: LiveExecution.Demand = input ? .offer : .settle
+            while true {
+                let moved: Bool
+                switch demand {
+                case .finished, .refused:
+                    settling = true
+                    try settle(execution.hasCommitted)
+                    try execution.finish()
+                    return demand == .finished
+                case .offer:
+                    moved = try offer()
+                    if moved { try execution.commitInput() }
+                case .settle:
+                    moved = try turn(&self)
+                }
+                if moved { try publish() }
+                demand = LiveExecution.following(demand, moved: moved)
             }
-            demand = following(demand, moved: moved)
+        } catch {
+            try execution.fail(session: session)
+            if !settling { try settle(execution.hasCommitted) }
+            throw error
         }
     }
+}
+
+extension LiveExecution {
+    var hasCommitted: Bool { inputCommitted || committed > 0 }
 
     /// Ask for one binding at a time in the model's order. A successful turn
     /// spends its budget only once, whether it ran on a value or a wire.
@@ -348,8 +347,7 @@ extension LiveMachine {
     private mutating func send(_ action: Action, picking picker: ChoicePicker?, guarded: Bool = true) throws -> [Output] {
         guard !Self._sentByHolder(action) else { throw MachineRunError.sentByHolder }
         var outputs: [Output] = []
-        var committed = 0
-        try MachineRun.run(&self, input: action, committed: &committed, picking: picker, guarded: guarded) { made, _ in
+        try MachineRun.run(&self, input: action, picking: picker, guarded: guarded) { made, _ in
             outputs += made
         }
         return outputs
@@ -378,7 +376,7 @@ public final class MachineSession<Machine: LiveMachine> {
     public private(set) var machine: Machine
     @ObservationIgnored private var receive: Receive?
     @ObservationIgnored private var running = false
-    @ObservationIgnored private var schedule = _TurnOrder()
+    @ObservationIgnored private var schedule = _TurnOrder(session: true)
 
     init(machine: Machine, receive: @escaping Receive) {
         self.machine = machine
@@ -407,8 +405,7 @@ public final class MachineSession<Machine: LiveMachine> {
         // The run works on a copy, so a handler may read `machine`, which is already the machine after its step.
         var current = machine
         defer { machine = current }
-        var committed = 0
-        try MachineRun.run(&current, input: action, committed: &committed, schedule: &schedule,
+        try MachineRun.run(&current, input: action, schedule: &schedule,
                            picking: ChoicePicker(using: &generator)) { outputs, after in
             machine = after
             let state = try after._liveState

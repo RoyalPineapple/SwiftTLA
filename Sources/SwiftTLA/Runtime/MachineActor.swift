@@ -190,11 +190,10 @@ public actor MachineActor<Machine: ActorMachine> {
     /// Input runs leave linked sites in flight. The deferred run gives the same scheduler all sites,
     /// including any parent handler made ready by a delivery. A turn is never replayed to publish it.
     private func run(_ input: Machine.Action?, draining: Bool = false) throws {
-        var committed = 0
         var before = observer == nil ? nil : machine.snapshot
         var cause = input
         do {
-            try MachineRun.run(&machine, input: input, committed: &committed, schedule: &schedule, services: services, picking: picker,
+            try MachineRun.run(&machine, input: input, schedule: &schedule, services: services, picking: picker,
                                admitted: !draining, everyStep: observer != nil) { outputs, after in
                 if let observer, let from = before {
                     let to = after.snapshot
@@ -209,7 +208,7 @@ public actor MachineActor<Machine: ActorMachine> {
                 wake(work: work)
             }
         } catch {
-            guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
+            guard schedule.execution.phase == .stopped else { throw error }
             throw stop(error)
         }
 

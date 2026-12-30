@@ -150,7 +150,7 @@ private struct ReplyProbe: ServiceMachine {
     func isEnabled(_ action: Action) throws -> Bool { true }
     func enabledActions() throws -> [Action] { [] }
     mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
-                                  committed: inout Int, schedule: inout _TurnOrder,
+                                  schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws {
         throw Fault.replayed
     }
