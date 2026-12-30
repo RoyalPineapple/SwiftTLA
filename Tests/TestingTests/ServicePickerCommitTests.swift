@@ -95,7 +95,7 @@ struct ServicePickerCommitTests {
             // leaves the same local value and is the only external effect.
             do {
                 _ = try _oneOf([0, 1], choices: choices)
-                try _serviceReturn(site: "reply", services: services) { _ in }
+                try _serviceReturn(site: "reply", services: services, choices: choices) { _ in }
                 reads.withLock { $0 += 1 }
             } catch { return false }
             return false
