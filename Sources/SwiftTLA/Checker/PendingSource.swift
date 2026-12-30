@@ -48,7 +48,7 @@ struct PendingSource<Machine: StateMachine>: Sendable {
     }
 
     func visit(_ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
-        try collect { try machine.visitOutcomes(for: nil, visitor) }
+        try collect { try machine.visitOutcomes(for: nil, resuming: nil, visitor) }
     }
 }
 

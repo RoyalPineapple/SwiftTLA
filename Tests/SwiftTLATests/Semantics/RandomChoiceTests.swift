@@ -80,6 +80,7 @@ struct RandomChoiceTests {
         try start.visitOutcomes(for: .drive) { event in
             if case .step(let step) = event {
                 stops.append(step.successor.stop)
+                #expect(recordedChoice() == nil)
                 var guest = RepeatedPick()
                 try guest.step(.pick)
                 #expect(guest.value == 1 || guest.value == 2)
@@ -87,6 +88,13 @@ struct RandomChoiceTests {
             return true
         }
         #expect(stops == [1, 2, 4, 5])
+        var delivered = 0
+        #expect(try start.visitSuccessors(for: .drive) { _ in
+            #expect(recordedChoice() == nil)
+            delivered += 1
+            return false
+        })
+        #expect(delivered == 1)
     }
 
     @Test("a value the collection lists twice is picked twice as often")

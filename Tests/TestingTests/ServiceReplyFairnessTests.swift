@@ -192,7 +192,7 @@ struct ServiceReplyFairnessTests {
     private func replayBothSlots(_ start: DuplicatePoll) throws {
         var labels: [DuplicatePoll.Action] = []
         var choices: [RecordedChoice] = []
-        try start.visitOutcomes(for: nil) { outcome in
+        try start.visitOutcomes(for: nil, resuming: nil) { outcome in
             if case .step(let step) = outcome {
                 labels.append(step.action)
                 choices.append(try #require(recordedChoice(inside: step.inside)))

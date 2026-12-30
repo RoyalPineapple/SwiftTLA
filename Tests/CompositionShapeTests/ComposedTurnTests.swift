@@ -39,7 +39,7 @@ struct ComposedTurnTests {
         let start = try ProductHolder.Interleaving.makeMachine()
         var steps: [MachineStep<ProductHolder.Interleaving>] = []
         var tapes: [RecordedChoice] = []
-        try start.visitOutcomes(for: nil) { outcome in
+        try start.visitOutcomes(for: nil, resuming: nil) { outcome in
             guard case .step(let step) = outcome else { return true }
             steps.append(step)
             tapes.append(try #require(recordedChoice(inside: step.inside)))

@@ -47,7 +47,7 @@ struct DependencyOrderTests {
         #expect(graph.topology.offsets[1] == row.count)
         #expect(Array(graph.topology.targets.dropFirst(offset).prefix(2)) == [1, 1])
         var receipts: [ChoiceReceipt] = []
-        try quiet.visitOutcomes(for: nil) { event in
+        try quiet.visitOutcomes(for: nil, resuming: nil) { event in
             guard case .step(let move) = event else { return true }
             guard move.inside != nil else { return true }
             let n = offset + receipts.count + 1

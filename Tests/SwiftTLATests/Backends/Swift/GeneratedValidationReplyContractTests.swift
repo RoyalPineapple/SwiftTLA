@@ -91,7 +91,7 @@ struct GeneratedValidationReplyContractTests {
         let start = try RepeatedPick.makeMachine()
         var raw: [MachineStep<RepeatedPick>] = []
         var picks: [[Int]] = []
-        try start.visitOutcomes(for: .pick) { outcome in
+        try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             if case .step(let event) = outcome {
                 raw.append(event)
                 let recorded = try #require(recordedChoice())

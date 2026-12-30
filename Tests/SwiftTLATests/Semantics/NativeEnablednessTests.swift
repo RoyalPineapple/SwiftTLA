@@ -232,7 +232,7 @@ extension NativeEnablednessTests {
                 Issue.record("The admission getter did not leave its first choice on this source")
             }
             #expect(repeated)
-            try machine.visitOutcomes(for: sampled ? .choose : nil) { outcome in
+            try machine.visitOutcomes(for: sampled ? .choose : nil, resuming: nil) { outcome in
                 if case .step(let step) = outcome {
                     values.append(step.successor.value)
                     receipts.append(try #require(recordedChoice()))
@@ -259,7 +259,7 @@ extension NativeEnablednessTests {
                 }
             }
             var resumed: [RecordedChoice] = []
-            try machine.visitOutcomes(for: .choose) { event in
+            try machine.visitOutcomes(for: .choose, resuming: nil) { event in
                 if case .step = event { resumed.append(try #require(recordedChoice())) }
                 return true
             }

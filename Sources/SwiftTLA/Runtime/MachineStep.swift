@@ -51,7 +51,16 @@ extension StateMachine {
 
     /// Deliver each occurrence in operation order. A false result stops the producer.
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitOutcomes(for: selected, resuming: nil, visit)
+        // The script belongs to the operation, including its synchronous handlers.
+        // An application visiting the result starts any guest operation independently.
+        try visitOutcomes(for: selected, resuming: nil) { outcome in
+            try deliver(outcome, to: visit)
+        }
+    }
+
+    private func deliver<Value>(_ value: Value, to visit: (Value) throws -> Bool) rethrows -> Bool {
+        guard ChoiceScript.current != nil else { return try visit(value) }
+        return try ChoiceScript.$current.withValue(nil) { try visit(value) }
     }
 
     public func visitSuccessors(for action: Action, _ visit: (Self) throws -> Bool) throws -> Bool {
@@ -68,7 +77,7 @@ extension StateMachine {
         var seen = Set<MachineStepKey<Self>>()
         return try visitVisible(for: selected) { step in
             guard seen.insert(MachineStepKey(step)).inserted else { return true }
-            return try visit(step)
+            return try deliver(step, to: visit)
         }
     }
 
@@ -78,7 +87,7 @@ extension StateMachine {
         _ = try visitOccurrences(for: selected) { step in
             guard step.visible else { return true }
             found = true
-            return try visit(step)
+            return try deliver(step, to: visit)
         }
         return found
     }
@@ -89,7 +98,7 @@ extension StateMachine {
         var found = false
         var callbackFailed = false
         do {
-            try visitOutcomes(for: selected) { outcome in
+            try visitOutcomes(for: selected, resuming: nil) { outcome in
                 guard case .step(let step) = outcome else { return true }
                 found = true
                 do { return try visit(step) } catch {

@@ -319,7 +319,7 @@ struct LiveReadinessTests {
         #expect(try silent.successors().isEmpty)
 
         var choices: [RecordedChoice] = []
-        try silent.visitOutcomes(for: nil) { event in
+        try silent.visitOutcomes(for: nil, resuming: nil) { event in
             if case .step(let step) = event {
                 #expect(step.action == poll && !step.visible)
                 #expect(step.successor.snapshot == silent.snapshot && step.outputs.isEmpty)
@@ -362,7 +362,7 @@ struct LiveReadinessTests {
         typealias Machine = SystemMachine<TwinSites>
         var steps: [MachineStep<Machine>] = []
         var tapes: [RecordedChoice] = []
-        try start.visitOutcomes(for: nil) { event in
+        try start.visitOutcomes(for: nil, resuming: nil) { event in
             if case .step(let step) = event {
                 steps.append(step)
                 tapes.append(try #require(recordedChoice(inside: step.inside)))
@@ -375,7 +375,7 @@ struct LiveReadinessTests {
         #expect(steps.allSatisfy { $0.action == first.action && $0.outputs.isEmpty })
         #expect(steps.allSatisfy { $0.successor.snapshot == start.snapshot })
         var child: [[Int]] = []
-        try member.visitOutcomes(for: first.action) { event in
+        try member.visitOutcomes(for: first.action, resuming: nil) { event in
             if case .step = event { child.append(try #require(recordedChoice()).taken) }
             return true
         }

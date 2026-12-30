@@ -7,7 +7,7 @@ struct RecordedChoiceTests {
         let start = try DuplicateUnionSuccessorModel.makeMachine()
         var observations: [RecordedChoice] = []
         #expect(recordedChoice() == nil)
-        try start.visitOutcomes(for: .pick) { outcome in
+        try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             guard case .step = outcome else { return true }
             observations.append(try #require(recordedChoice()))
             return true

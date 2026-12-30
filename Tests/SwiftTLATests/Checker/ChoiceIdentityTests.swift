@@ -53,7 +53,7 @@ struct ChoiceIdentityTests {
     func boundAttempt() throws {
         let start = ParallelArms()
         var scripts: [RecordedChoice] = []
-        try start.visitOutcomes(for: .advance) { outcome in
+        try start.visitOutcomes(for: .advance, resuming: nil) { outcome in
             guard case .step = outcome else { return true }
             scripts.append(try #require(recordedChoice()))
             return true

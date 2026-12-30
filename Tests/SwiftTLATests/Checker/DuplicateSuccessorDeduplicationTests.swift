@@ -15,7 +15,7 @@ struct DuplicateSuccessorDeduplicationTests {
         let marks: FormalDictionary<Int, Slot> = [1: first, 2: second]
         var reached: [Model] = []
         var scripts: [RecordedChoice] = []
-        try start.visitOutcomes(for: .pick) { outcome in
+        try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             guard case .step(let step) = outcome else { return true }
             #expect(step.action == .pick)
             #expect(step.branch != nil)
@@ -100,7 +100,7 @@ struct DuplicateSuccessorDeduplicationTests {
     func stopsOnThirdArm() throws {
         let start = try Model.makeMachine()
         var choices: [[Int]] = []
-        try start.visitOutcomes(for: .pick) { outcome in
+        try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             guard case .step = outcome else { return true }
             choices.append(try #require(recordedChoice()).taken)
             return choices.count < 3
