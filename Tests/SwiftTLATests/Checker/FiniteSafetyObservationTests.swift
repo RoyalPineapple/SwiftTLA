@@ -391,6 +391,35 @@ struct FiniteSafetyObservationTests {
         }
     }
 
+    @Test("Only a finite failure before the first unresolved fair clause can decide at the state limit")
+    func mixedConjunctionBeforeLimit() throws {
+        let fails = Claim.always { before, after in before != 0 || after != 1 }
+        let holds = Claim.always { _, _ in true }
+        let fair = Claim.eventually { _, _ in throw ProbeFault.unselected }
+        func report(_ children: [Claim]) throws -> CheckReport<SafetyOccurrence> {
+            let root = SafetyOccurrence(snapshot: 0, claim: .all(children))
+            return try root.checkReport(properties: [.finite], checkDeadlock: false, maximumStates: 1)
+        }
+
+        let first = try report([fails, fair])
+        guard case .counterexample(let violation) = first.outcome else {
+            Issue.record("The first finite clause failed before the budget was charged")
+            return
+        }
+        #expect(violation.violations == [.invariant(.finite)])
+        #expect(violation.trace.map(\.state) == [0, 1])
+        #expect(violation.trace.map(\.action) == [nil, .stay])
+        #expect(first.propertyResults[.finite]?.observed == .violated)
+
+        for children in [[fair, fails], [holds, fair, fails]] {
+            let interrupted = try report(children)
+            #expect(interrupted.coverage.stopReason == .stateLimit)
+            #expect(interrupted.selectionSummary == .undetermined)
+            let answer = try #require(interrupted.propertyResults[.finite])
+            #expect(answer.observed == nil)
+        }
+    }
+
     @Test("A finite leaf cannot replace an earlier fair violation of the same claim")
     func fairSiblingWins() throws {
         let root = SafetyOccurrence(snapshot: 0, claim: .all([
