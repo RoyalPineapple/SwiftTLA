@@ -98,9 +98,18 @@ struct LiveExecutionModelTests {
             #expect(order.execution.failure == expected && !order.execution.hasCommitted)
             #expect(order.execution.phase == (entry == .drain ? .stopped : .idle))
         }
+        let calls = ServiceCalls()
+        func reply() throws -> Int {
+            try _serviceAnswer([0, 1], site: "question", services: calls) { _ in 99 }
+        }
+        #expect(throws: Refusal.self) { try reply() }
+        let question = try #require(calls.takeQuestions().first)
+        try #require(calls.give(99, for: question))
         var order = _TurnOrder()
         do {
-            try order.withRun(.reply) { _ -> Void in throw ServiceReplyOutsideDomain(site: "question", reply: "99") }
+            _ = try order.withRun(.reply) { active in
+                try active.execution.next(count: 1) { _, _ in try reply() }
+            }
             Issue.record("The invalid reply was accepted")
         } catch let error as ServiceReplyOutsideDomain {
             #expect(error.site == "question" && error.reply == "99")
