@@ -1,7 +1,6 @@
 @testable import CheckFixtures
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct AuthoredClaimTests {
     @Test("A keyed claim must cover its exact declared domain")
@@ -18,23 +17,36 @@ struct AuthoredClaimTests {
         }
     }
 
-    @Test("The machine checks an invariant and a reachable claim by reading the author's property")
+    @Test("An invariant and a goal that share a private helper can be selected independently")
     func authoredProperties() throws {
-        let swift = try compiledFixture(AuthoredClaimCounter.self, in: "AuthoredClaimFixtures.swift")
-            .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(swift.contains("_model.`belowThree`"))
-        #expect(swift.contains("_model.`reachesTwo`"))
+        let two = AuthoredClaimCounter(count: 2)
+        let three = AuthoredClaimCounter(count: 3)
+        #expect(two.satisfies(.belowThree))
+        #expect(!three.satisfies(.belowThree))
+
+        // At three the invariant fails and the goal still holds. Each selection
+        // must report only the requested kind of claim.
+        #expect(try three.violatedInvariants(checking: [.ReachesTwo], atLevel: 4).isEmpty)
+        #expect(try three.matchedReachabilityProperties(checking: [.ReachesTwo]) == [.ReachesTwo])
+        #expect(try three.matchedReachabilityProperties(checking: [.BelowThree]).isEmpty)
     }
 
-    @Test("The machine checks a temporal claim by reading the author's property")
+    @Test("The bound progress predicate reads enabledness on the supplied state")
     func authoredTemporal() throws {
-        let swift = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
-            .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(swift.contains(".bind(.always(.state))"))
-        #expect(!swift.contains("_authoredTemporal"))
-        #expect(swift.contains("_model.`progress`"))
-        #expect(swift.contains("_model.`available`"))
-        #expect(!swift.contains("_temporal0_0"))
+        // All reachable states satisfy Progress. At one both actions are disabled
+        // before completion, so a constant result or a captured receiver fails.
+        let stalled = EnablednessCounter(value: 1)
+        let ready = EnablednessCounter(value: 2)
+        let bindings = try ready._temporalBindings(checking: [.Progress])
+        let binding = try #require(bindings[.Progress])
+        guard case .always(let progress) = binding.condition, case .state = progress.scope else {
+            Issue.record("Progress must bind a state predicate under always")
+            return
+        }
+        #expect(try !progress(stalled, ready, reading: .observation))
+        #expect(try progress(ready, stalled, reading: .observation))
+        #expect(try !stalled.satisfies(.available))
+        #expect(try ready.satisfies(.available))
     }
 
     @Test("A generated TotalMap claim reads its member once per requested state, even in reverse ID order")
