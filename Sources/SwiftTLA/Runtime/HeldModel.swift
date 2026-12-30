@@ -114,7 +114,7 @@ struct _ModelRun<Model: _LinkedModel> {
         // taking it uses the reply up: its process asks again (`MachineRun.moves`).
         func turn(_ position: Int) throws -> Bool {
             guard let services else { return try taking { try roster.take(position, on: &$0, using: take) } }
-            var consumed: Set<String> = []
+            var consumed: ServiceCalls.Reads = [:]
             let moved = try taking { model in
                 try roster.take(position, on: &model) { value, binding in
                     let (ran, replies) = try services.reading(position) { try take(&value, binding) }

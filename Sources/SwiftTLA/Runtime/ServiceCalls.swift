@@ -162,14 +162,22 @@ public final class ServiceCalls: Sendable {
     private struct Slot: Sendable {
         weak var question: Question?
         var endpoint: ReplyEndpoint<String, any Sendable>
+
+        init(number: Int) {
+            let caller = LeasePool.caller(path: [], key: number, lifetime: 1, process: number, site: number)
+            endpoint = ReplyEndpoint(calls: LeasePool(endpoint: number, tickets: [1], callers: [caller]),
+                                     replies: Continuations(capacity: 1))
+        }
     }
+
+    typealias Reads = [String: LeasePool.Call]
 
     private struct State: Sendable {
         var slots: [String: Slot] = [:]
         var questions: [Question] = []
         /// A live attempt records just the replies it actually read.
         var reading: Int?
-        var read: Set<String> = []
+        var read: Reads = [:]
     }
 
     private let state = Locked(State())
@@ -202,23 +210,17 @@ public final class ServiceCalls: Sendable {
 
     func answer<Answer: Sendable>(site: String, _ call: @escaping @Sendable (any Sendable) async -> Answer) throws -> Answer {
         try state.withLock { state in
-            if let answer = state.slots[site]?.endpoint.replies.ready.first?.value {
-                if state.reading != nil { state.read.insert(site) }
-                guard let answer = answer as? Answer else { preconditionFailure("A service call's answer has another type.") }
+            let number = state.reading
+            switch try state.slots[site, default: Slot(number: number ?? 0)].endpoint.poll(site) {
+            case .answered(let completion):
+                if number != nil { state.read[site] = completion.request }
+                guard let answer = completion.value as? Answer else { preconditionFailure("A service call's answer has another type.") }
                 return answer
-            }
-            if state.slots[site] == nil {
-                // Each pending site is a separate one-place endpoint. The
-                // ticket remains occupied through receipt until commit.
-                let number = state.reading ?? 0
-                let caller = LeasePool.caller(path: [], key: number, lifetime: 1, process: number, site: number)
-                var endpoint = ReplyEndpoint<String, any Sendable>(
-                    calls: LeasePool(endpoint: number, tickets: [1], callers: [caller]),
-                    replies: Continuations(capacity: 1))
-                let request = try endpoint.reserve(1, for: caller, route: site)
+            case .ask(let request):
                 let question = Question(site: site, request: request, ask: call)
-                state.slots[site] = Slot(question: question, endpoint: endpoint)
+                state.slots[site]?.question = question
                 state.questions.append(question)
+            case .waiting: break
             }
             throw Refusal(reason: "The process waits for the service's reply")
         }
@@ -226,7 +228,7 @@ public final class ServiceCalls: Sendable {
 
     /// Reads belong to one binding. A failed trial, an unselected binding or a
     /// quietness probe leaves the completion available for the eventual commit.
-    func reading<Result>(_ number: Int, _ body: () throws -> Result) rethrows -> (Result, Set<String>) {
+    func reading<Result>(_ number: Int, _ body: () throws -> Result) rethrows -> (Result, Reads) {
         state.withLock { state in
             precondition(state.reading == nil)
             state.reading = number
@@ -240,12 +242,11 @@ public final class ServiceCalls: Sendable {
         return try (body(), state.withLock(\.read))
     }
 
-    func taken(_ replies: Set<String>) {
+    func taken(_ replies: Reads) {
         guard !replies.isEmpty else { return }
         state.withLock { state in
-            for site in replies {
-                guard let request = state.slots[site]?.endpoint.replies.ready.first?.request,
-                      (try? state.slots[site]?.endpoint.consume(request).disposition) == .resume else {
+            for (site, request) in replies {
+                guard (try? state.slots[site]?.endpoint.consume(request).disposition) == .resume else {
                     preconditionFailure("Missing completion for a committed service turn")
                 }
                 state.slots[site] = nil

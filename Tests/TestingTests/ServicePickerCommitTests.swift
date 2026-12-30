@@ -20,7 +20,7 @@ struct ServicePickerCommitTests {
         try #require(left.give(1, for: first))
         try #require(right.give(3, for: foreign))
         let (amount, reads) = try left.reading(1) { try left.answer(site: "pay") { _ in 0 } }
-        #expect(amount == 1 && reads == ["pay"])
+        #expect(amount == 1 && Array(reads.keys) == ["pay"])
         left.taken(reads)
         let next = try begin(left, "pay")
         #expect(!left.give(4, for: first))
