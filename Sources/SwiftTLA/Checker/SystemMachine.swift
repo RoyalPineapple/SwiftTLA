@@ -355,7 +355,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     public static var _systemAnswerSteps: Set<Int> { initialLayout.answers }
     public static var _systemInsideStepCount: Int { initialLayout.count }
-    public static var _systemLinkedRunners: [Set<Int>] { initialLayout.runners.map(\.steps) }
+    public static var _systemLinkedRunners: [Set<Int>] { initialLayout.runners }
 
     static func layout(_ states: [SystemMemberState], _ wires: [SystemWire<Spec>], identifying: Bool = false) -> SystemStepLayout {
         var result = SystemStepLayout(count: wires.count + Spec._ownerTurnCount)
@@ -374,7 +374,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let instances: [(Int?, (any SystemMemberMachine)?)] = member.isCopies
                 ? state?.copies.map { ($0.number, $0.machine) } ?? [] : [(nil, state?.base)]
             for (number, instance) in instances {
-                let key = [box] + (number.map { [$0] } ?? [])
                 let nested = (instance as? any ScheduledSystem)?.schedulingLayout(identifying: identifying)
                 let count = nested?.count ?? member.insideStepCount
                 let offset = result.count
@@ -386,15 +385,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         result.addresses.append(nested != nil && inner == nil ? nil : address)
                     }
                 }
-                let runners = nested?.runners ?? member.linkedRunners.enumerated().map { ([$0.offset], $0.element) }
-                let children = runners.map { (key + $0.key, Set($0.steps.map { offset + $0 })) }
+                let runners = nested?.runners ?? member.linkedRunners
+                let children = runners.map { group in Set(group.map { offset + $0 }) }
                 if member.isLinked {
-                    var own = Set((offset + 1)..<(offset + count + 1)).subtracting(children.flatMap { $0.1 })
+                    var own = Set((offset + 1)..<(offset + count + 1)).subtracting(children.joined())
                     for (index, wire) in wires.enumerated()
                         where wire.linkedMember == box && wire.carried != nil && wire.copyNumber == number {
                         own.insert(index + 1)
                     }
-                    result.runners.append((key, own))
+                    result.runners.append(own)
                 }
                 result.runners += children
                 result.answers.formUnion((nested?.answers ?? member.answerSteps).map { offset + $0 })
@@ -402,7 +401,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
             result.memberCounts.append(result.count - start)
         }
-        result.exempt = result.answers.union(result.runners.flatMap(\.steps))
+        result.exempt = result.answers.union(result.runners.joined())
         return result
     }
 
@@ -906,7 +905,7 @@ extension SystemMachine: LiveMachine {
 struct SystemStepLayout: Sendable {
     var count: Int
     var memberCounts: [Int] = []
-    var runners: [(key: [Int], steps: Set<Int>)] = []
+    var runners: [Set<Int>] = []
     var answers: Set<Int> = []
     var exempt: Set<Int> = []
     /// Only requested for a changing roster with a strong promise.

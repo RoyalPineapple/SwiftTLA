@@ -162,7 +162,7 @@ struct MachineRun<Machine: LiveMachine> {
         let roster = machine.schedulingLayout(identifying: changing)
         if changing { try schedule.reconcile(roster.addresses) }
         return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
-            if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
+            if deferringLinked && roster.runners.contains(where: { $0.contains(number) }) { return nil }
             do {
                 let move = try Self.pick(using: picker) { accept in
                     try machine.visitSite(number, for: nil, resuming: .application, services: services) { event in

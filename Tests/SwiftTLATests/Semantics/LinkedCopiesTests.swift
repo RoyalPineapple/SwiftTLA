@@ -98,7 +98,7 @@ struct LinkedCopiesTests {
         try machine.step(.toggle(id: second))
         try machine.step(.pair(id: first))
         try machine.step(.toggle(id: first))
-        #expect(machine.layout.runners.map(\.steps) == [[3], [4]])
+        #expect(machine.layout.runners == [[3], [4]])
         #expect(machine.snapshot.queues.map(\.pending.count) == [0, 0, 1, 1])
         try machine.step(machine.wires[2].delivery)
         #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0, 0, 1])

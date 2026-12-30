@@ -39,7 +39,7 @@ struct ProcessCopiesTests {
         try machine.step(.hire(id: ids[1]))
         try machine.step(machine.wires[1].delivery)
         try machine.step(.hire(id: ids[0]))
-        #expect(machine.layout.runners.map(\.steps) == [[3, 5, 6], [4, 7, 8]])
+        #expect(machine.layout.runners == [[3, 5, 6], [4, 7, 8]])
         let roster = machine.schedulingLayout(identifying: true)
         let addresses = roster.addresses.compactMap { $0 }
         #expect(Set(addresses).count == 8)
@@ -51,7 +51,7 @@ struct ProcessCopiesTests {
         }
         #expect(machine.snapshot.queues.map(\.pending.count) == [0, 1, 1, 0])
         try machine.step(machine.wires[1].delivery)
-        #expect(machine.layout.runners.map(\.steps) == [[2, 3, 4]])
+        #expect(machine.layout.runners == [[2, 3, 4]])
         let survivor = machine.schedulingLayout(identifying: true)
         #expect(survivor.addresses.compactMap { $0 } == addresses.filter { $0.copy == ids[0].number })
         #expect(try machine._liveState.$workers[ids[0]] != nil)
