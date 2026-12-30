@@ -54,7 +54,7 @@ extension SwiftBackend {
         // Use the same authored processes as the held turn's parameter type.
         let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
         let memberSettings = try settingsForRoles(system, receipt: receipt)
-        let source = try (ownerQueries ? ownerEnabledness(own) : "")
+        let source = try (ownerQueries ? ownerEnabledness(own, targetBinding: system.targetBinding) : "")
             + heldSteps(system, receipt: receipt, host: host)
             + systemSource(system, memberSettings: memberSettings, declaration: host, sites: sites, queries: queries, calls: calls,
                                 compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
@@ -102,7 +102,7 @@ extension SwiftBackend {
 
     /// Reuse the same action lift as the scheduler. A process case never enters
     /// the request surface; the generated switch binds the owner's typed case.
-    private static func ownerEnabledness(_ own: MacroCompilation?) -> String {
+    private static func ownerEnabledness(_ own: MacroCompilation?, targetBinding: Bool) -> String {
         guard let own else { return "" }
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
         var cases = own.inputActions.map { "case .\($0.action.swiftIdentifier): _selected = ._input(_action)" }
@@ -113,6 +113,7 @@ extension SwiftBackend {
             cases.append("default: return false")
         }
         return """
+            \(StructModelSyntax.enablednessDeclarations(targetBinding: targetBinding, holder: true))
             fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _selected: Interleaving.Action
                 switch _action {
@@ -981,12 +982,8 @@ extension SwiftBackend {
                 assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")
                 return nil
             case .constraint:
-                let read = system.needsOwnerProbe(claim)
-                    ? "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: OwnAction, _start: Model) in "
-                        + "try Model._swiftTLAEnabled(_action, on: _start) }) { _model.\(name(claim.name)) }"
-                    : "_model.\(name(claim.name))"
                 constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: .\(claim.observesSystem.rawValue), "
-                    + "holds: { _model in \(read) })")
+                    + "holds: { _model in _model.\(name(claim.name)) })")
                 return nil
             case .invariant:
                 return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "

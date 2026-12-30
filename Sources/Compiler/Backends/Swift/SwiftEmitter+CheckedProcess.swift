@@ -147,8 +147,7 @@ extension SwiftEmitter {
             waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(here.ordinal))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
-        let answer = try assertionHolds(turn: .init(process: process, index: index), site: site, binding: binding?.binder,
-            configurationArguments: configurationArguments)
+        let answer = try assertionHolds(turn: .init(process: process, index: index), site: site, binding: binding?.binder)
         let model = "let _model = state"
         let waiting = waits.joined(separator: ", ")
         guard let binding else {
@@ -176,14 +175,12 @@ extension SwiftEmitter {
     /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`: the author's method runs under
     /// the record of its asserts, and the site is found by where its call is.
     func assertionHolds(
-        turn place: MacroCompilation.ProcessTurn, site: Int, binding: BinderID?, configurationArguments: String
+        turn place: MacroCompilation.ProcessTurn, site: Int, binding: BinderID?
     ) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let at = assertionLocation(plan, turn: place.index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
-        let check = "try SwiftTLA._assertionHolds(at: \(at), sites: \(assertionSites(place)), in: _model, "
+        return "try SwiftTLA._assertionHolds(at: \(at), sites: \(assertionSites(place)), in: _model, "
             + "{ \(try turnCall(turn: place, binding: binding, result: "_")) })"
-        let action = model.processTurnActions[place.process][place.index].compiledAction
-        return asksEnabledness(action) ? withEnabledness(check, configurationArguments: configurationArguments) : check
     }
 
     /// Where assertion `site` of turn `turn` is, the opening parenthesis of its call, or nil when it cannot be placed: a

@@ -151,7 +151,6 @@ package struct StructModelSyntax {
         facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
-        facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }
         facts.constraints = claimNames(.constraint)
         facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
@@ -610,7 +609,7 @@ package struct StructModelSyntax {
             // A model with state and no steps has an `Action` with no cases: nothing can be sent to it.
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
-        if !allActions.isEmpty { source += Self.enablednessDeclarations(targetBinding: targetBinding) }
+        if !allActions.isEmpty && !holdsMembers { source += Self.enablednessDeclarations(targetBinding: targetBinding, holder: false) }
         if !serviceNeeds.isEmpty {
             source += """
                 /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway

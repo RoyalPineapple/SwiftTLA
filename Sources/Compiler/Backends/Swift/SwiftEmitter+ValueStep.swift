@@ -16,7 +16,7 @@ private struct ValueStep {
 
     mutating func append(
         _ name: String, method: String, labels: [String?], result: String?,
-        isolated: Bool, chooses: Bool, admission: String, entry: (String) -> String
+        isolated: Bool, chooses: Bool, admission: String
     ) -> String {
         let values = labels.indices.map { "_v\($0)" }
         let pattern = ".\(name)" + Self.payload(values.map { "let " + $0 })
@@ -38,7 +38,6 @@ private struct ValueStep {
         } else if chooses {
             invoke = "try SwiftTLA._pickInPlace\(admission) { \(invoke) }"
         }
-        invoke = entry(invoke)
         if let result {
             replies.append("case \(name)(\(result))")
             bodies.append("case \(pattern): return .\(name)(\(invoke))")
@@ -141,9 +140,7 @@ extension SwiftEmitter {
             let admission = reaches && !chooses && holder?.holdsOnlyOwned == true ? "(when: Self._inputCanChoose)" : ""
             let pattern = steps.append(name, method: method.name, labels: method.labels,
                 result: returnsValue(method.name) ? "_LinkedResult_\(method.name)" : nil,
-                isolated: isolated, chooses: reaches || chooses, admission: admission) { invoke in
-                asksEnabledness(api.compiledAction) ? enablednessAtEntry(invoke, onHeldMachine: false) : invoke
-            }
+                isolated: isolated, chooses: reaches || chooses, admission: admission)
             if holder != nil || !allInputs {
                 let arguments = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
                 let own = ".\(name)\(ValueStep.payload(arguments))"
@@ -242,7 +239,7 @@ extension SwiftBackend {
             // A refused call must leave the entire value at its entry state.
             _ = steps.append(name, method: action.name.unescapedSwift, labels: action.parameters.map(\.callLabel),
                 result: action.result?.trimmedDescription, isolated: true, chooses: false,
-                admission: "", entry: { $0 })
+                admission: "")
         }
         return try nativeDeclarations(steps.requestType + "\n" + steps.dispatch(access: "@_spi(SwiftTLABinding) public "))
     }

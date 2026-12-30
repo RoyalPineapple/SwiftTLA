@@ -39,11 +39,10 @@ extension SwiftEmitter {
                 read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
             }
         }
-        let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))
         // An `@Invariant` that reads `previous` is asked on each move, in the state after it, with the state before it
         // lent as `previous`.
         let moves = [declared, property.name].contains { $0.map(authored.moveClaims.contains) == true }
-        let body = authoredModelRead(read, needsEnabledness: !enabled.isEmpty, configurationArguments: arguments)
+        let body = authoredModelRead(read)
         let observation: String
         let move = declared.flatMap({ authored.temporalMoves[$0] }) ?? authored.temporalMoves[property.name]
         if moves {
@@ -54,7 +53,7 @@ extension SwiftEmitter {
             """
         } else if let move {
             let inputs = (["nextState"] + bound).joined(separator: ", ")
-            let step = authoredModelRead("_model.\(move)(\(inputs))", needsEnabledness: !enabled.isEmpty, configurationArguments: arguments)
+            let step = authoredModelRead("_model.\(move)(\(inputs))")
             observation = """
             if state == nextState {
                 \(body)

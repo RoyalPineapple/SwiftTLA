@@ -274,7 +274,7 @@ extension SwiftEmitter {
             }
             let attempt = """
                 \(tentative)\(step.entry)
-                \(heldCall(step.call, action: action.compiledAction))
+                \(step.call)
                 \(step.destination)
                 \(target)._swiftTLAPosition\(suffix)\(key) = \(positionOwner)._authoredPosition\(suffix)(_to)
                 \(save)
@@ -342,22 +342,6 @@ extension SwiftEmitter {
             let all = positions + (model.finishedLocations[ordinal].map { [($0.id.ordinal, "finished")] } ?? [])
             return Set(all.map(\.1)).count == all.count
         }
-    }
-
-    /// The gate requires every query before the first write. The existing enabledness
-    /// operation sees the turn's entry state, including the saved process position.
-    func enablednessAtEntry(_ body: String, onHeldMachine: Bool) -> String {
-        let type = "Action"
-        let receiver = onHeldMachine ? model.typeName : "Self"
-        let probe = model.directOwner
-            ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
-            : "_start.isEnabled(_action)"
-        return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(type), _start: \(receiver)) in "
-            + "try \(probe) }) { \(body) }"
-    }
-
-    func heldCall(_ body: String, action: SwiftTLA.ActionID) -> String {
-        asksEnabledness(action) ? enablednessAtEntry(body, onHeldMachine: true) : body
     }
 
     /// The scheduling site is fixed even when no family member is currently bound.

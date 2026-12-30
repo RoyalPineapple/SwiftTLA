@@ -121,7 +121,7 @@ extension SwiftEmitter {
             let parameters = hasConfiguration ? ", " + machineParameters : ""
             let arguments = hasConfiguration ? ", " + machineArguments : ""
             let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property.swiftName)`)"
-            let body = authoredModelRead(read, needsEnabledness: property.needsEnabledness, configurationArguments: arguments)
+            let body = authoredModelRead(read)
             viewDeclarations.append("""
             private static func _readView\(index)(_ state: Self\(parameters)) throws -> \(try swiftType(view.resultType)) {
                 \(body)

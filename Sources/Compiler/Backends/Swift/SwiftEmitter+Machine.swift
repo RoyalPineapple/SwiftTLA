@@ -269,7 +269,8 @@ extension SwiftEmitter {
             }
             let name = action.swiftIdentifier
             guard let input = action.bindings.first else {
-                return "case \(index + 1): return try _visitSystemTurn(of: .\(name), for: selected, room: room, current: \(current ?? "true"), visit)"
+                return "case \(index + 1): return try _visitSystemTurn(of: .\(name), for: selected, resuming: _cursor, "
+                    + "room: room, current: \(current ?? "true"), visit)"
             }
             let check = current.map { position in
                 """
@@ -280,7 +281,7 @@ extension SwiftEmitter {
             } ?? "_ in true"
             return """
             case \(index + 1):
-                return try _visitSystemTurn(for: selected, room: room, current: { \(check) }, visit) {
+                return try _visitSystemTurn(for: selected, resuming: _cursor, room: room, current: { \(check) }, visit) {
                     if case .\(name) = $0 { true } else { false }
                 }
             """
@@ -298,7 +299,8 @@ extension SwiftEmitter {
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
             @_documentation(visibility: internal)
             public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                             services _: SwiftTLA.ServiceCalls? = nil, room: () throws -> \(nativeBoolType),
+                                             resuming _cursor: SwiftTLA._AuthoredCursor?, services _: SwiftTLA.ServiceCalls? = nil,
+                                             room: () throws -> \(nativeBoolType),
                                              _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
                 switch number {
                 \(insideCases.joined(separator: "\n"))
@@ -1705,18 +1707,11 @@ extension SwiftEmitter {
         return "\(type)(\(plain.joined(separator: ", ")))"
     }
 
-    /// Loads `state` into the author's struct as `_model` and returns `read`.
-    func authoredModelRead(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
+    func authoredModelRead(_ read: String) -> String {
         """
         let _model = state
-        return \(authoredModelValue(read, needsEnabledness: needsEnabledness))
+        return \(read)
         """
-    }
-
-    /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` gets the machine's answer for the same state.
-    private func authoredModelValue(_ read: String, needsEnabledness: Bool) -> String {
-        !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _receiver: Self) in "
-            + "try _receiver.isEnabled(_action) }) { \(read) }"
     }
 
     /// The author's `Position` for each location each process can stand at: a step or `.finished`.
@@ -1902,16 +1897,6 @@ extension SwiftEmitter {
         return turn?.asksEnabledness == true || program.behavior.enabledActionDependencies[action]?.isEmpty == false
     }
 
-    /// Opens the scope in which the author's step gets the machine's answers for the state the step starts from.
-    private func enablednessScope(configurationArguments: String) -> String {
-        "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
-            + "try state.isEnabled(_action) }) {"
-    }
-
-    func withEnabledness(_ read: String, configurationArguments: String) -> String {
-        "\(enablednessScope(configurationArguments: configurationArguments)) \(read) }"
-    }
-
     private var hasServiceReplies: Bool {
         authoredProcesses.contains { $0.plan?.turns.contains(where: \.isServiceReply) == true }
     }
@@ -2031,19 +2016,14 @@ extension SwiftEmitter {
         let visitor = effects == nil ? ") { _next in" : """
             , said: { SwiftTLA._takeSaid(&$0) }, effects: { _next, _effects in
             """
-        // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
-        let asks = asksEnabledness(action.id) || (reply && model.surface.authoredStruct?.needsReplyContext == true)
-        let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []
         return """
         \(entry)
         let _model = state
-        \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion)resuming: _cursor, { \(call) }\(visitor)
             \(destination)
             let candidate = \(successor)\(waits)
             try visit(\(visited))
         }\(effects == nil ? "" : ")")
-        \(opening.map { _ in "}" }.joined(separator: "\n"))
         """
     }
 
@@ -2074,7 +2054,8 @@ extension SwiftEmitter {
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
-            public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {}
+            public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {}
             public func formalCall(for action: Action) throws -> FormalActionCall {\(formalBody)}
             """)
         }
@@ -2328,14 +2309,15 @@ extension SwiftEmitter {
             try \(admissionOwner)._visitActionCandidates(\(routedModel.isEmpty ? "" : "model: self")) { SwiftTLA._appendNativeOutcome(&result, $0) }
             return result
         }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
+        public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
             do {
                 func _visitAction(_ action: Action) throws {
                     guard try visit(.attempt(action)) else { throw _StopSuccessorTraversal() }
                     var callbackFailed = false
                     do {
                         \(selectedAdmission)
-                        try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                             try _visitOutcomes(for: action\(checking), resuming: cursor, accept)
                         }, { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
@@ -2418,9 +2400,7 @@ extension SwiftEmitter {
         }
         if !constraints.isEmpty {
             let read = constraints.map { "_model.`\($0.swiftName)`" }.joined(separator: " && ")
-            let needsInputs = model.surface.authoredStruct?.constraintInputs.isEmpty == false
-                || program.behavior.constraints.contains { $0.loweredQuery?.enabledActions.isEmpty == false }
-            let body = authoredModelRead(read, needsEnabledness: needsInputs, configurationArguments: arguments)
+            let body = authoredModelRead(read)
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             private static func _constraintHolds(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
@@ -2435,9 +2415,7 @@ extension SwiftEmitter {
         }
         if !transitions.isEmpty {
             let read = transitions.map { "_model.`\($0.swiftName)`(next: _next)" }.joined(separator: " && ")
-            let needsInputs = model.surface.authoredStruct?.transitionInputs.isEmpty == false
-                || program.behavior.actionConstraints.contains { $0.loweredQuery?.enabledActions.isEmpty == false }
-            let value = authoredModelValue(read, needsEnabledness: needsInputs)
+            let value = read
             declarations += try fragments.declarations("""
             public func satisfiesActionConstraint(to successor: Self) throws -> \(nativeBoolType) {
                 let _model = self
@@ -2484,8 +2462,7 @@ extension SwiftEmitter {
                     """)
                     value = "Self._readInvariant\(ordinal)(_model)"
                 } else {
-                    let needsInputs = claim.enabledInputs?.isEmpty == false || invariant.loweredQuery?.enabledActions.isEmpty == false
-                    value = authoredModelValue(getter, needsEnabledness: needsInputs)
+                    value = getter
                 }
                 declarations += try fragments.declarations("""
                 private static func _invariant\(ordinal)(in state: Self, model _model: \(model.surface.typeName),
@@ -2513,8 +2490,7 @@ extension SwiftEmitter {
                 throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
             let ordinal = property.id.ordinal
-            let needsInputs = claim.enabledInputs?.isEmpty == false || property.loweredQuery?.enabledActions.isEmpty == false
-            let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs)
+            let value = "_model.`\(claim.getter)`"
             declarations += try fragments.declarations("""
             private static func _reachable\(ordinal)(in state: Self, model _model: \(model.surface.typeName)\(configurationParameters))
                 throws -> \(nativeBoolType) {
@@ -2599,7 +2575,7 @@ extension SwiftEmitter {
         }
         if !assumptions.isEmpty {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
-            let body = authoredModelRead(read, needsEnabledness: false, configurationArguments: arguments)
+            let body = authoredModelRead(read)
             declarations += try fragments.declarations("""
             public static var _firstFixedAssumption: \(nativeStringType)? { \(String(reflecting: assumptions[0])) }
             private static func _assumptionsHold(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
