@@ -1831,7 +1831,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             guard var driver = physical as? Driver<M>, message.address == nil,
                   driver.receiver._swiftTLAOutputs._said.isEmpty else { throw SystemMachineError.memberMismatch }
             let event = try message.value(as: M.Output.self)
-            driver._swiftTLAWith_receiver { $0._swiftTLAOutputs._said.append(event) }
+            driver._swiftTLAWith_receiver(choices: nil, assertions: nil) { $0._swiftTLAOutputs._said.append(event) }
             return driver
         }
         let label: Label = { queue, index, endpoint, leases in
