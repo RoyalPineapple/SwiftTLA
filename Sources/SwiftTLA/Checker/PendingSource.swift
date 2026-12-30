@@ -56,8 +56,15 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         if Machine._checksArrivalEvaluation { try visit { _ in true } }
     }
 
-    func visit(for action: Machine.Action? = nil, _ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
-        try machine.visitOutcomes(for: action, resuming: cursor, visitor)
+    func visit(for action: Machine.Action? = nil, keepingReadiness: Bool = false,
+               _ visitor: (MachineOutcome<Machine>) throws -> Bool) throws {
+        let resume: _AuthoredCursor?
+        if keepingReadiness, let source = binding?.owner as? any ObservingIdle {
+            resume = _AuthoredCursor(collecting: source.retainingReadiness)
+        } else {
+            resume = cursor
+        }
+        try machine.visitOutcomes(for: action, resuming: resume, visitor)
     }
 }
 
@@ -126,6 +133,7 @@ enum RowIdle: Sendable {
 
 private protocol ObservingIdle: CollectedEnabledness {
     var completedIdle: RowIdle? { get }
+    var retainingReadiness: Self { get }
 }
 
 /// A concrete source, never its VIEW representative. The same synchronous
@@ -139,6 +147,10 @@ struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
 
     var completedIdle: RowIdle? { observingIdle ? .owned(turns.completed()) : nil }
 
+    // Keep the same demanded prefix and its consumed answers through the move constraints.
+    var retainingReadiness: Self {
+        Self(machine: machine, order: order, observingIdle: true, turns: turns, enclosing: enclosing)
+    }
 }
 
 /// Request a result from the source expansion without demanding any turn.
@@ -240,6 +252,10 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     }
 
     func requestIdle() { demand.withLock { $0.requested = true } }
+    var retainingReadiness: Self {
+        requestIdle()
+        return self
+    }
     var completedIdle: RowIdle? { demand.withLock { $0.idle } }
     var observedIdle: Bool? {
         if case .linked(let result) = completedIdle { return result.isIdle }

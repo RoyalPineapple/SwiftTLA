@@ -96,6 +96,24 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2, 1])
     }
 
+    @Test("A supplemental move borrows the disarmed source and lends its first poll to the armed target")
+    func supplementalActorMove() throws {
+        var root = CountedTree(tree: ReadinessTree(), excluded: false)
+        root.admission = Locked([])
+        let machine = try Machine._ownedProjection(root, binding: .root)
+        var evidence = RunEvidence<Machine>()
+        let allowed = try evidence.permitted(machine)
+        let id = try #require(allowed)
+        for _ in 0..<2 {
+            let graph = try CheckerRun.actor(from: [id], maximumStates: 2, evidence: &evidence)
+            #expect(graph.graph.count == 2 && graph.graph.targets == [2])
+            #expect(root.answers == [false, true])
+            // Both refused sites on the old state. Both arms and the refused right site on the new state.
+            #expect(root.attempts == [1, 2, 1, 1, 2])
+            #expect(root.firstWitness == binding(0))
+        }
+    }
+
     @Test("A supplemental actor row resumes the state constraint’s exact poll", arguments: [false, true])
     func supplementalActorReadiness(lateFault: Bool) throws {
         var tree = ReadinessTree()
@@ -343,7 +361,8 @@ struct OwnedReadinessReuseTests {
 
     enum FrontCase: CaseIterable, Sendable { case both, stopped, lateFault, refused }
 
-    private func queuedOwner(receive: @escaping @Sendable (ChoiceScript?) throws -> Void) -> SystemSnapshot<QueuedPolling> {
+    private func queuedOwner<Spec: BellNetwork>(_: Spec.Type = QueuedPolling.self,
+                                                 receive: @escaping @Sendable (ChoiceScript?) throws -> Void) -> SystemSnapshot<Spec> {
         let bell = StartingBell()
         var output = Mailbox<Driver<StartingBell>.Publication>(capacity: 1)
         output.append(.event(.rang))
@@ -351,8 +370,29 @@ struct OwnedReadinessReuseTests {
         let parts = [SystemMemberState(bell, driver: driver)]
         var model = SerialSites(parts)
         model.receive = receive
-        return SystemSnapshot<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
-                                            owner: NetworkOwner(model))
+        return SystemSnapshot<Spec>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
+                                    owner: NetworkOwner(model))
+    }
+
+    @Test("A supplemental delivery reads idle after expansion without running the receiver again", arguments: [false, true])
+    func supplementalDeliveryIdle(readBeforeExpansion: Bool) throws {
+        let calls = Locked<[Int]>([])
+        let owner = queuedOwner(DrainingPolling.self) { script in
+            let arm = try _oneOf(0...1, choices: script)
+            calls.withLock { $0.append(arm) }
+        }
+        let source = PendingSource(owner)
+        if readBeforeExpansion {
+            #expect(try !owner.isIdle(reading: source.query))
+        }
+        #expect(calls.withLock { $0 } == (readBeforeExpansion ? [0, 1] : []))
+        var evidence = RunEvidence<SystemSnapshot<DrainingPolling>>()
+        evidence.checked(source, holds: true, initial: true)
+        let allowed = try evidence.permitted(owner)
+        let id = try #require(allowed)
+        let graph = try CheckerRun.actor(from: [id], maximumStates: 2, evidence: &evidence)
+        #expect(graph.graph.count == 2 && graph.graph.targets == [2, 2])
+        #expect(calls.withLock { $0 } == [0, 1])
     }
 
     @Test("A linked move reads both endpoints while draining the source exactly once", arguments: [false, true])
@@ -1237,7 +1277,9 @@ private struct CountedTree: _LinkedComposable {
     var admission: Locked<[Bool]>?
     mutating func _apply(_: Int, admitted: Bool, choices _: ChoiceScript?, assertions _: _AuthoredAssertions?) -> Bool {
         admission?.withLock { $0.append(admitted) }
-        return false
+        guard admission != nil, !tree.left.witness.armed else { return false }
+        tree.arm(failAt: 2)
+        return true
     }
 }
 
@@ -1317,7 +1359,12 @@ private enum Polling: SystemSpecification {
             return try !value.requiresEnabledPoll || value.enabled(1, reading: query)
         })]
     }
-    static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
+    static var _actionConstraints: [SystemActionConstraint<Model>] {
+        [("armingEnablesPoll", .fields, { before, after, query in
+            guard !before.tree.left.witness.armed, after.tree.left.witness.armed else { return true }
+            return try !before.enabled(1, reading: query) && after.enabled(1, reading: query)
+        })]
+    }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
@@ -1414,7 +1461,7 @@ extension PollingNetwork {
 }
 
 /// The counted handler is the actual front of an authored driver's outbox.
-private enum QueuedPolling: PollingNetwork {
+private enum QueuedPolling: BellNetwork {
     static var _actionConstraints: [SystemActionConstraint<SerialSites>] {
         [("excludeReceipt", .fields, { _, _, _ in false })]
     }
@@ -1424,6 +1471,20 @@ private enum QueuedPolling: PollingNetwork {
         }]
     }
     static var unacceptedMessage: Property? { .field }
+}
+
+private enum DrainingPolling: BellNetwork {
+    static func load(_ models: SystemModels) throws -> SerialSites {
+        SerialSites(models.members, observedIdle: models._isIdle)
+    }
+    static var _actionConstraints: [SystemActionConstraint<SerialSites>] {
+        [("drains", .idle, { before, after, _ in before.observedIdle == false && after.observedIdle == true })]
+    }
+}
+
+private protocol BellNetwork: PollingNetwork {}
+
+extension BellNetwork {
     private static func lift<T>(_: T) -> Property { .field }
     static var members: [SystemMember<Self>] {
         [SystemMember(StartingBell.self, role: "bell", linked: true,

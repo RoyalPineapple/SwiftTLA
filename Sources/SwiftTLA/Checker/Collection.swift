@@ -254,13 +254,13 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         return try holds(id) ? id : nil
     }
 
-    mutating func holds(_ id: Int) throws -> Bool {
+    mutating func holds(_ id: Int, using arrival: PendingSource<M>? = nil) throws -> Bool {
         switch sources[id].admission {
         case .checked(let answer): return answer
         case .pending: return true
         case nil: break
         }
-        let source = PendingSource(machine(at: id))
+        let source = arrival ?? PendingSource(machine(at: id))
         let answer = try source.machine.satisfiesStateConstraint(reading: source.query)
         sources[id].admission = .init(source, holds: answer)
         return answer
@@ -312,8 +312,9 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     /// The actor can require a different discovery prefix, but busy is a fact
     /// of the complete raw row, before either constraint. A stopped prefix
     /// cannot establish settling and must never be attempted again.
-    mutating func activity(_ id: Int, of machine: M) throws -> Source.Activity where M: LiveMachine {
-        if let result = sources[id].activity { return result }
+    mutating func activity(_ id: Int, of machine: M) throws -> (Source.Activity, PendingSource<M>?) where M: LiveMachine {
+        if let result = sources[id].activity { return (result, nil) }
+        var prior: PendingSource<M>?
         if !sources[id].started {
             let source: PendingSource<M>
             if case .pending(let admitted) = sources[id].admission {
@@ -322,7 +323,8 @@ package struct RunEvidence<M: StateMachine>: Sendable {
                 source = PendingSource(machine)
             }
             begin(id)
-            try source.visit { outcome in
+            if M.hasActionConstraint { prior = source }
+            try source.visit(keepingReadiness: prior != nil) { outcome in
                 observe(outcome, at: id, from: machine, permitted: nil)
                 return true
             }
@@ -346,19 +348,27 @@ package struct RunEvidence<M: StateMachine>: Sendable {
             if layout?.exempt.contains(step) != true { result = .busy }
         }
         sources[id].activity = result
-        return result
+        return (result, prior)
     }
 
     /// The primary graph already records admission. Resolve a supplemental
     /// occurrence only when eligible and keep the answer on that same slot.
-    mutating func allows(_ move: Turn, at position: Int, from source: M) throws -> Bool {
-        guard M.hasActionConstraint else { return true }
-        if let answer = move.permitted { return answer }
+    mutating func allows(_ move: Turn, at position: Int, from id: Int, reading prior: PendingSource<M>?) throws -> Bool {
+        guard M.hasActionConstraint else { return try holds(move.target) }
+        if let answer = move.permitted { return try answer && holds(move.target) }
         let slot = turns[position].slot
         guard slot < 0 else { throw SettleCheckError.noWitness }
-        let answer = try source.satisfiesActionConstraint(to: machine(at: move.target))
+        let arrival: PendingSource<M>
+        if move.target == id, let prior {
+            arrival = prior
+        } else if case .pending(let pending) = sources[move.target].admission {
+            arrival = pending
+        } else {
+            arrival = PendingSource(machine(at: move.target))
+        }
+        let answer = try machine(at: id).satisfiesActionConstraint(to: arrival.machine, reading: arrival.query(from: prior))
         extra[-slot - 1].permitted = answer
-        return answer
+        return try answer && holds(move.target, using: arrival)
     }
 }
 
@@ -457,7 +467,7 @@ private struct ActorTurns<Machine: LiveMachine> {
 
     mutating func observe(_ id: Int, from state: Machine, evidence: inout RunEvidence<Machine>,
                           _ accept: (Int, Int?, RunEvidence<Machine>.Turn) throws -> Void) throws {
-        let activity = try evidence.activity(id, of: state)
+        let (activity, prior) = try evidence.activity(id, of: state)
         turnCounts.append(evidence.sources[id].turnCount)
         for slot in evidence.sources[id].turns {
             let site = evidence.turns[slot]
@@ -476,7 +486,7 @@ private struct ActorTurns<Machine: LiveMachine> {
                 continue
             }
             if turn == nil && physical.target == id { continue }
-            guard try evidence.allows(physical, at: slot, from: state), try evidence.holds(physical.target) else {
+            guard try evidence.allows(physical, at: slot, from: id, reading: prior) else {
                 if turn != nil { leavesScope = true }
                 continue
             }

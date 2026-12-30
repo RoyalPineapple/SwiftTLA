@@ -161,7 +161,15 @@ extension SystemSnapshot {
         let models = snapshot.models
         let shape = snapshot.shape(for: models.members)
         let idle: LinkedReadiness?
-        switch (observing, row) {
+        // An actor constraint reads the completed source after the raw row has established busy.
+        // The destination may still have outstanding work, so match the exact prior endpoint.
+        var readiness = row
+        if observing == .idle, exhaustive, readiness == nil, case .move(let prior, _) = query.binding,
+           let source = prior as? LinkedSource<Spec>, source.machine.snapshot == snapshot,
+           source.machine.hasSameConfiguration(as: snapshot) {
+            readiness = source.completedIdle
+        }
+        switch (observing, readiness) {
         case (.idle, .linked(let observed)): idle = observed
         case (.idle, .incomplete(_, let complete)): idle = try complete(snapshot)
         case (.idle, _):
