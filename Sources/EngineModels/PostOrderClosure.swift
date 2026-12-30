@@ -258,9 +258,10 @@ package struct PostOrderClosure {
     // has leads to a node finished before it. Every entered node off the stack is finished.
     @TLAName("everyEdgeOfAFinishedNodeLeadsToAnEarlierOne") @Invariant var finishedEdgesLeadToEarlierNodes: Bool {
         (0..<order.count).allSatisfy { slot in
-            discovered[order[slot] - 1] > 0 && onStack[order[slot] - 1] == 0
-                && order.filter { number in number == order[slot] }.count == 1
-                && (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+            let node: Int = order[slot]
+            return discovered[node - 1] > 0 && onStack[node - 1] == 0
+                && order.filter { number in number == node }.count == 1
+                && (offsets[node - 1]..<offsets[node]).allSatisfy { edge in
                     (1..<(slot + 1)).contains { earlier in
                         order[earlier - 1] == targets[edge]
                     }

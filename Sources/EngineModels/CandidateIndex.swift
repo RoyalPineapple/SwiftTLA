@@ -190,9 +190,10 @@ package struct CandidateIndex {
 
     @Invariant var representativesAreUnique: Bool {
         (0..<kept.count).allSatisfy { member in
-            kept[member] >= 1 && kept[member] <= hashes.count
+            let representative: Int = kept[member]
+            return representative >= 1 && representative <= hashes.count
                 && (0..<member).allSatisfy { earlier in
-                    kept[earlier] < kept[member] && identities[kept[earlier] - 1] != identities[kept[member] - 1]
+                    kept[earlier] < representative && identities[kept[earlier] - 1] != identities[representative - 1]
                 }
         }
     }

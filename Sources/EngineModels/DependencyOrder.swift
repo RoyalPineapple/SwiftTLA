@@ -223,9 +223,10 @@ package struct DependencyOrder {
                     rank[path[slot] - 1] == 0 && onPath[path[slot] - 1] == (slot + 1)
                 }
                 && (1..<path.count).allSatisfy { slot in
-                    (offsets[path[slot - 1] - 1]..<offsets[path[slot - 1]]).contains { edge in
+                    let previous: Int = path[slot - 1]
+                    return (offsets[previous - 1]..<offsets[previous]).contains { edge in
                         targets[edge] == path[slot]
-                            && (offsets[path[slot - 1] - 1] + 1..<(edge + 1))
+                            && (offsets[previous - 1] + 1..<(edge + 1))
                                 .allSatisfy { before in rank[targets[before - 1] - 1] > 0 }
                     }
                 }
