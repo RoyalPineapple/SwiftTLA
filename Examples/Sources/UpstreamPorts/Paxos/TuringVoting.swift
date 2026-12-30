@@ -47,11 +47,11 @@ package struct TuringVotingModel {
         let quorum = try #oneOf(quorums)
         try #when(quorum.allSatisfy { member in maxBal[member] >= b })
         let priorBallots = (-1...(b - 1)).filter { c in
-            c == -1 || quorum.contains { member in votes[member].contains(Vote(first: c, second: v)) }
+            c == -1 || quorum.contains { member in votes[member].contains(Pair(first: c, second: v)) }
         }
         let observedBallots = Set(quorum.flatMap { member in votes[member].map { prior in prior.first } })
         try #when(priorBallots.contains { c in !observedBallots.contains { prior in c < prior && prior < b } })
-        votes[a].insert(Vote(first: b, second: v))
+        votes[a].insert(Pair(first: b, second: v))
         maxBal[a] = b
     }
 
@@ -65,7 +65,7 @@ package struct TuringVotingModel {
     var votesSafe: Bool {
         acceptors.allSatisfy { a in votes[a].allSatisfy { prior in
             (0..<prior.first).allSatisfy { c in quorums.contains { quorum in quorum.allSatisfy { member in
-                votes[member].contains(Vote(first: c, second: prior.second))
+                votes[member].contains(Pair(first: c, second: prior.second))
                     || (maxBal[member] > c && !votes[member].contains { vote in vote.first == c })
             } } }
         } }
@@ -73,7 +73,7 @@ package struct TuringVotingModel {
 
     var oneValuePerBallot: Bool {
         ballots.allSatisfy { b in values.filter { v in
-            acceptors.contains { a in votes[a].contains(Vote(first: b, second: v)) }
+            acceptors.contains { a in votes[a].contains(Pair(first: b, second: v)) }
         }.count <= 1 }
     }
 
@@ -81,7 +81,7 @@ package struct TuringVotingModel {
 
     var chosen: Set<Choice> {
         values.filter { v in ballots.contains { b in quorums.contains { quorum in quorum.allSatisfy { a in
-            votes[a].contains(Vote(first: b, second: v))
+            votes[a].contains(Pair(first: b, second: v))
         } } } }
     }
 

@@ -52,11 +52,11 @@ package struct PublishedVoteProofModel {
                     && (-1..<current).contains { prior in
                         (prior == -1 || (safe(prior) && group.allSatisfy { voter in
                             proposals.allSatisfy { candidate in
-                                !votes[voter].contains(Vote(first: prior, second: candidate)) || candidate == proposal
+                                !votes[voter].contains(Pair(first: prior, second: candidate)) || candidate == proposal
                             }
                         })) && ((prior + 1)..<current).allSatisfy { later in
                             group.allSatisfy { voter in proposals.allSatisfy { candidate in
-                                !votes[voter].contains(Vote(first: later, second: candidate))
+                                !votes[voter].contains(Pair(first: later, second: candidate))
                             } }
                         }
                     }
@@ -70,7 +70,7 @@ package struct PublishedVoteProofModel {
         proposals.filter { proposal in
             ballots.contains { round in
                 quorums.contains { group in
-                    group.allSatisfy { voter in votes[voter].contains(Vote(first: round, second: proposal)) }
+                    group.allSatisfy { voter in votes[voter].contains(Pair(first: round, second: proposal)) }
                 }
             }
         }
@@ -111,7 +111,7 @@ package struct PublishedVoteProofModel {
         voters.allSatisfy { voter in
             ballots.allSatisfy { round in
                 maxBal[voter] >= round || proposals.allSatisfy { proposal in
-                    !votes[voter].contains(Vote(first: round, second: proposal))
+                    !votes[voter].contains(Pair(first: round, second: proposal))
                 }
             }
         }
@@ -126,15 +126,15 @@ package struct PublishedVoteProofModel {
             let proposal = try #oneOf(proposals)
             try #when(maxBal[acceptor] <= round)
             try #when(proposals.allSatisfy { candidate in
-                !votes[acceptor].contains(Vote(first: round, second: candidate))
+                !votes[acceptor].contains(Pair(first: round, second: candidate))
             })
             try #when(voters.subtracting([acceptor]).allSatisfy { peer in
                 proposals.allSatisfy { candidate in
-                    !votes[peer].contains(Vote(first: round, second: candidate)) || candidate == proposal
+                    !votes[peer].contains(Pair(first: round, second: candidate)) || candidate == proposal
                 }
             })
             try #when(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
-            votes[acceptor].insert(Vote(first: round, second: proposal))
+            votes[acceptor].insert(Pair(first: round, second: proposal))
             maxBal[acceptor] = round
         }
     }
