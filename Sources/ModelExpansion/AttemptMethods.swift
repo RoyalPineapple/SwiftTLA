@@ -55,7 +55,8 @@ package enum AttemptMethods {
                 guard let getter = list.first?.body else { return nil }
                 statements = getter.statements
             }
-            let body = plan.reads.rewriting(writer.visit(statements))
+            let block = CodeBlockSyntax(statements: writer.visit(statements))
+            let body = plan.reads.rewriting(block.statements)
             return """
             func _swiftTLARead_\(raw: field.identifier.sourceIdentifierName)(_swiftTLAChoices: SwiftTLA.ChoiceScript?,
                                                                           _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> \(result.trimmed) {
@@ -112,7 +113,9 @@ package enum AttemptMethods {
         }
 
         func localName(_ callee: ExprSyntax) -> String? {
-            if let reference = callee.as(DeclReferenceExprSyntax.self) { return reference.baseName.sourceIdentifierName }
+            if let reference = callee.as(DeclReferenceExprSyntax.self) {
+                return Gate.localBindingScope(reference.baseName) == nil ? reference.baseName.sourceIdentifierName : nil
+            }
             guard let member = callee.as(MemberAccessExprSyntax.self),
                   let base = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
                   base == "self" || base == "Self" || base == owner else { return nil }
@@ -120,7 +123,10 @@ package enum AttemptMethods {
         }
 
         func field(_ base: ExprSyntax) -> String? {
-            (Gate.explicitField(base) ?? base.as(DeclReferenceExprSyntax.self)?.baseName)?.sourceIdentifierName
+            if let field = Gate.explicitField(base) { return field.sourceIdentifierName }
+            guard let reference = base.as(DeclReferenceExprSyntax.self),
+                  Gate.localBindingScope(reference.baseName) == nil else { return nil }
+            return reference.baseName.sourceIdentifierName
         }
 
         // Match the positions where Gate carries a member action into the
@@ -215,7 +221,9 @@ package enum AttemptMethods {
             var result = method.trimmed
             result.attributes = []
             // Rewrite the original nodes while their assertion locations are still mapped.
-            if let body = method.body { result.body = plan.reads.rewriting(visit(body)).cast(CodeBlockSyntax.self) }
+            result.body = method.body.map { visit($0) }
+            // Keep the rewritten block attached to its parameters during lexical lookup.
+            if let body = result.body { result.body = plan.reads.rewriting(body).cast(CodeBlockSyntax.self) }
             var parameters = method.signature.parameterClause.parameters.map {
                 $0.with(\.attributes, []).with(\.trailingComma, .commaToken(trailingTrivia: .space))
             }
@@ -251,7 +259,8 @@ package enum AttemptMethods {
                 }
                 if let role = plan.roles.child(node) {
                     access.base = child(base, role: role)
-                } else if let name = plan.roles.field(base), plan.roles.services.contains(name) {
+                } else if let original = node.calledExpression.as(MemberAccessExprSyntax.self)?.base,
+                          let name = plan.roles.field(original), plan.roles.services.contains(name) {
                     let gateway: ExprSyntax = "self._swiftTLAGateway_\(raw: name)(choices: _swiftTLAChoices)"
                     access.base = gateway.with(\.leadingTrivia, base.leadingTrivia).with(\.trailingTrivia, base.trailingTrivia)
                     return ExprSyntax(call.with(\.calledExpression, ExprSyntax(access)))

@@ -51,7 +51,7 @@ extension Gate {
 
     /// SwiftSyntax orders bindings from the innermost scope out. Only bindings
     /// inside the model can take precedence over a member on the receiver.
-    static func localBindingScope(_ token: TokenSyntax) -> Syntax? {
+    package static func localBindingScope(_ token: TokenSyntax) -> Syntax? {
         guard let identifier = token.identifier else { return nil }
         for match in token.lookup(identifier) {
             if case .lookForMembers = match { return nil }

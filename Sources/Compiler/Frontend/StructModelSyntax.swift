@@ -865,7 +865,8 @@ final class PreviousReads: SyntaxRewriter {
         var parameter = "_swiftTLAPrevious"
         let used = Set(body.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) })
         while used.contains(parameter) { parameter += "_" }
-        let statements = reads.rewriting(PreviousReads(parameter).rewrite(body), query: "_query")
+        let block = CodeBlockSyntax(statements: PreviousReads(parameter).visit(body))
+        let statements = reads.rewriting(block.statements, query: "_query", endpoint: parameter)
         return """
             fileprivate func _swiftTLAPrevious_\(name)(_ \(parameter): Self, reading _query: SwiftTLA._AuthoredCursor.Query) -> Swift.Bool {
                 \(statements.trimmedDescription)
@@ -959,7 +960,9 @@ package struct TemporalSyntax: Sendable {
         let used = Set(expression.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) }).union(names)
         while used.contains(successor) { successor += "_" }
         let read = StepReads(steps, fields: fields.subtracting(names), successor: successor)
-        let bound = Gate.EnabledReads(owner).rewriting(read.rewrite(expression), query: "_query")
+        let bound = Gate.EnabledReads(owner).rewriting(
+            read.rewrite(expression), query: "_query", endpoint: successor, parameters: names
+        )
         move = Move(successor: successor, expression: bound.trimmedDescription)
     }
 

@@ -53,28 +53,57 @@ extension Gate {
             return entry + "(" + inputs + "_swiftTLAChoices: " + query + "._choices, _swiftTLAAssertions: nil)"
         }
 
+        /// Bare names can be shadowed. A qualified read belongs to this model
+        /// only on self or another known endpoint of the same move.
+        private struct Receiver {
+            var endpoint: String?
+            var parameters: Set<String> = []
+
+            func contains(_ reference: DeclReferenceExprSyntax) -> Bool {
+                guard let member = reference.parent?.as(MemberAccessExprSyntax.self), member.declName.id == reference.id else {
+                    return !parameters.contains(reference.baseName.sourceIdentifierName)
+                        && Gate.localBindingScope(reference.baseName) == nil
+                }
+                if endpoint == nil, Gate.previousBase(member.base) { return true }
+                guard let base = member.base?.as(DeclReferenceExprSyntax.self) else { return false }
+                let name = base.baseName.sourceIdentifierName
+                if base.baseName.tokenKind == .keyword(.self) || name == endpoint { return true }
+                guard let method = Gate.localBindingScope(base.baseName)?.as(FunctionDeclSyntax.self) else { return false }
+                return method.signature.parameterClause.parameters.contains {
+                    ($0.secondName ?? $0.firstName).sourceIdentifierName == name && $0.type.trimmedDescription == "Self"
+                }
+            }
+
+            func calledName(_ call: FunctionCallExprSyntax) -> String? {
+                guard let reference = call.calledExpression.as(DeclReferenceExprSyntax.self)
+                        ?? call.calledExpression.as(MemberAccessExprSyntax.self)?.declName,
+                      contains(reference) else { return nil }
+                return reference.baseName.sourceIdentifierName
+            }
+        }
+
         private final class References: SyntaxVisitor {
             var names = Set<String>()
+            let receiver = Receiver()
             init() { super.init(viewMode: .sourceAccurate) }
             override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-                let name = node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName
-                    ?? node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName
-                if name?.sourceIdentifierName == "isEnabled" { names.insert("isEnabled") }
+                if receiver.calledName(node) == "isEnabled" { names.insert("isEnabled") }
                 return .visitChildren
             }
 
             override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-                if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id,
-                   member.base == nil { return .skipChildren }
-                guard node.baseName.sourceIdentifierName != "isEnabled" else { return .skipChildren }
-                names.insert(node.baseName.sourceIdentifierName)
+                let name = node.baseName.sourceIdentifierName
+                if name != "isEnabled", receiver.contains(node) { names.insert(name) }
                 return .visitChildren
             }
         }
 
-        package func rewriting(_ body: some SyntaxProtocol, query: String? = nil) -> Syntax {
+        package func rewriting(
+            _ body: some SyntaxProtocol, query: String? = nil, endpoint: String? = nil, parameters: Set<String> = []
+        ) -> Syntax {
             guard !getters.isEmpty || query != nil else { return Syntax(body) }
-            return Access(reads: self, query: query).rewrite(body)
+            let receiver = Receiver(endpoint: endpoint, parameters: parameters)
+            return Access(reads: self, query: query, receiver: receiver).rewrite(body)
         }
 
         /// A getter is a call only when it reads a demanded binding. Keep
@@ -82,7 +111,9 @@ extension Gate {
         private final class Access: SyntaxRewriter {
             let reads: EnabledReads
             let query: String?
-            init(reads: EnabledReads, query: String?) {
+            let receiver: Receiver
+            init(reads: EnabledReads, query: String?, receiver: Receiver) {
+                self.receiver = receiver
                 self.reads = reads
                 self.query = query
                 super.init(viewMode: .sourceAccurate)
@@ -102,21 +133,22 @@ extension Gate {
                 let name = node.baseName.sourceIdentifierName
                 guard reads.getters.contains(name) else { return super.visit(node) }
                 if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id { return super.visit(node) }
+                guard receiver.contains(node) else { return super.visit(node) }
                 return call(name, base: nil, at: node)
             }
 
             override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
                 let name = node.declName.baseName.sourceIdentifierName
-                guard reads.getters.contains(name), let base = node.base else { return super.visit(node) }
+                guard reads.getters.contains(name), let base = node.base, receiver.contains(node.declName) else {
+                    return super.visit(node)
+                }
                 return call(name, base: base, at: node)
             }
 
             override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
                 let visited = super.visit(node)
                 guard let query, var result = visited.as(FunctionCallExprSyntax.self) else { return visited }
-                let token = node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName
-                    ?? node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName
-                guard let name = token?.sourceIdentifierName, name == "isEnabled" || reads.methods.contains(name) else { return visited }
+                guard let name = receiver.calledName(node), name == "isEnabled" || reads.methods.contains(name) else { return visited }
                 var args = Array(result.arguments)
                 if !args.isEmpty { args[args.count - 1].trailingComma = .commaToken(trailingTrivia: .space) }
                 let inputs: ExprSyntax = "bind(_swiftTLAChoices: \(raw: query)._choices, _swiftTLAAssertions: nil)"
