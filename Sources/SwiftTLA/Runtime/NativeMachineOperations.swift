@@ -169,11 +169,6 @@ public struct InitialEvaluationFailure: Error, Sendable {
     public enum Site: Equatable, Sendable {
         case initializer(Int)
         case selectedInvariant
-
-        package var initializerOrdinal: Int? {
-            if case .initializer(let ordinal) = self { return ordinal }
-            return nil
-        }
     }
 
     public let site: Site

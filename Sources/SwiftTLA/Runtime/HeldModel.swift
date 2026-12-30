@@ -149,12 +149,6 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 }
 
-/// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
-@_documentation(visibility: internal)
-public func _isMove(changed: Bool, said: Bool) -> Bool {
-    SystemScheduling.isMove(changed: changed, said: said)
-}
-
 extension _OwnedTurn {
     /// A process family can have no bindings, or many bindings at the one site.
     func record(in addresses: inout [_OwnedTurn?]) {
