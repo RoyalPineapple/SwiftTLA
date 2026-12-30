@@ -1666,10 +1666,11 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     mutating func bindCompletedRows(omitting omitted: [Int: Set<Machine.Action>], readiness: [RowIdle] = []) {
         let offsets = topology.offsets
         observation = { [actions, snapshots] source, target in
-            .owned(CompletedRow<Machine>(snapshot: snapshots[source],
-                actions: actions[offsets[source]..<offsets[source + 1]], omitted: omitted[source] ?? [],
-                readiness: readiness.isEmpty ? nil : readiness[source],
-                destination: source == target || readiness.isEmpty ? nil : (snapshots[target], readiness[target])))
+            func endpoint(_ index: Int) -> CompletedRow<Machine>.Endpoint {
+                .init(snapshot: snapshots[index], actions: actions[offsets[index]..<offsets[index + 1]],
+                      omitted: omitted[index] ?? [], readiness: readiness.isEmpty ? nil : readiness[index])
+            }
+            return .owned(CompletedRow<Machine>(source: endpoint(source), destination: source == target ? nil : endpoint(target)))
         }
     }
 

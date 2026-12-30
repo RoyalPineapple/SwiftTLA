@@ -28,6 +28,12 @@ struct EnablednessCounter {
             && !isEnabled(.action(.raise(to: 3)))
     }
 
+    @TLAName("KeepsFinish") @Temporal var keepsFinish: TemporalProperty {
+        .conditional(value == 0, then: .alwaysStep(on: isEnabled(.action(.next))) { before, after in
+            !before && after && !isEnabled(.action(.next))
+        }, else: .always(true))
+    }
+
     @TLAName("Progress") @Temporal var progress: TemporalProperty {
         .always(canMove || value == 3)
     }

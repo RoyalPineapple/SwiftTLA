@@ -9,6 +9,7 @@ struct TurnEnablednessTests {
         #expect(report.outcome == .held)
         #expect(report.claims["tracksSite"] == .held)
         #expect(report.claims["observedSilent"] == .reached)
+        #expect(report.claims["pulseStaysEnabled"] == .held)
         #expect(report.distinctStates == 4)
     }
 
@@ -22,6 +23,13 @@ struct TurnEnablednessTests {
         #expect(try !start._ownedEnabled(pulse))
         #expect(try !start._ownedEnabled(.observe))
         let armed = try #require(try start.successors().first(where: { $0.action == arm })?.machine)
+        let claims = try start.temporalProperties(checking: [.pulseStaysEnabled])
+        guard case .conditional(_, .always(let transition), _) = try #require(claims[.pulseStaysEnabled]) else {
+            Issue.record("Expected a conditional step predicate")
+            return
+        }
+        #expect(try transition(start.snapshot, armed.snapshot))
+        #expect(try !transition(armed.snapshot, start.snapshot))
         let ready = try armed._liveState
         #expect(ready.tracksSite)
         #expect(ready.rack.clock.phase == 1)
@@ -29,6 +37,7 @@ struct TurnEnablednessTests {
         #expect(try armed._ownedEnabled(.observe))
         #expect(try !armed.isEnabled(.observe))
         let silent = try #require(try armed.successors().first(where: { $0.action == pulse })?.machine)
+        #expect(try transition(armed.snapshot, silent.snapshot))
         let before = try silent._liveState
         #expect(before.tracksSite)
         #expect(before.rack.clock.phase == 2 && !before.seen)

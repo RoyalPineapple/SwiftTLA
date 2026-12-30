@@ -31,20 +31,28 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
 /// enabled even when its only arrival was rejected by a constraint.
 struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
     let order = PendingOrder.declared
-    let snapshot: Machine.Identity
-    let actions: ArraySlice<Machine.Action>
-    let omitted: Set<Machine.Action>
-    let readiness: RowIdle?
-    let destination: (Machine.Identity, RowIdle)?
+    struct Endpoint: Sendable {
+        let snapshot: Machine.Identity
+        let actions: ArraySlice<Machine.Action>
+        let omitted: Set<Machine.Action>
+        let readiness: RowIdle?
 
-    func observation(at value: Machine.Identity) -> RowIdle? {
-        if snapshot == value { return readiness }
-        guard let destination, destination.0 == value else { return nil }
-        return destination.1
+        func enabled(_ action: Machine.Action) -> Bool {
+            actions.contains(action) || omitted.contains(action)
+        }
     }
 
-    func enabled(_ action: Machine.Action) -> Bool {
-        actions.contains(action) || omitted.contains(action)
+    let source: Endpoint
+    let destination: Endpoint?
+
+    func endpoint(where matches: (Machine.Identity) -> Bool) -> Endpoint? {
+        if matches(source.snapshot) { return source }
+        if let destination, matches(destination.snapshot) { return destination }
+        return nil
+    }
+
+    func observation(at value: Machine.Identity) -> RowIdle? {
+        endpoint { $0 == value }?.readiness
     }
 }
 
@@ -60,8 +68,8 @@ public struct _AuthoredCursor {
         _ produce: ((Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
     ) throws -> Bool {
         if let row = _AuthoredEnabledness.owner as? CompletedRow<Machine> {
-            guard machine.snapshot == row.snapshot else { throw ExplorationError.configurationMismatch }
-            return row.enabled(action)
+            guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
+            return observed.enabled(action)
         }
         let source = LeafSource.collecting(machine)
         if let answer = source?.bindings.withLock({ $0[action]?.enabled }) { return answer }

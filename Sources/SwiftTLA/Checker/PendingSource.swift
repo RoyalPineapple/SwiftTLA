@@ -236,9 +236,10 @@ extension SystemMachine: CollectingOwner {
     public static func _ownedEnabled(_ action: Action, on model: Spec.Model) throws -> Bool {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
-        if let row = _AuthoredEnabledness.owner as? CompletedRow<Self>,
-           Self(snapshot: row.snapshot).configuration == configuration, row.snapshot.owner.matches(model) {
-            return row.enabled(action)
+        if let row = _AuthoredEnabledness.owner as? CompletedRow<Self> {
+            guard let observed = row.endpoint(where: { Self(snapshot: $0).configuration == configuration && $0.owner.matches(model) })
+            else { throw ExplorationError.configurationMismatch }
+            return observed.enabled(action)
         }
         if let source = OwnedSource<Spec>.current, source.machine.configuration == configuration,
            source.machine.snapshot.owner.matches(model) {

@@ -108,7 +108,7 @@ struct MoveClaimGateTests {
     ])
     func payloadNamedPreviousStaysInItsOwnScope(body: String) throws {
         let extra = """
-            enum Reply { case answer(items: [Int]), idle }
+            enum Reply: Hashable, Sendable { case answer(items: [Int]), idle }
             private(set) var message = Reply.idle
             """
         let source = Self.source("@Invariant var small: Bool { \(body) }", extra: extra)

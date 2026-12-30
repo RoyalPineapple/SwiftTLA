@@ -28,6 +28,30 @@ struct StructEnablednessTests {
         #expect(text.contains("THEN ENABLED Raise(3) ELSE FALSE"))
     }
 
+    @Test func selectedEnablednessUsesBothEndpointsOnCompletedRows() throws {
+        var machine = try EnablednessCounter.makeMachine()
+        let claims = try machine.temporalProperties(checking: [.KeepsFinish])
+        guard case .conditional(_, .always(let transition), _) = try #require(claims[.KeepsFinish]) else {
+            Issue.record("Expected a conditional step predicate")
+            return
+        }
+        let start = machine.snapshot
+        try machine.send(.raise(to: 2))
+        let ready = machine.snapshot
+        try machine.send(.next)
+        let done = machine.snapshot
+        // Finish becomes enabled, then disabled. An unchanged selection
+        // would skip the relation, incorrectly accepting the second move.
+        #expect(try transition(start, ready))
+        #expect(try !transition(ready, done))
+
+        let scenario = CheckRequest<EnablednessCounter>("Finish", checking: [.KeepsFinish], deadlock: nil)
+        let graph = try scenario.explore(maximumStates: 4)
+        #expect(graph.states.map(\.value) == [0, 2, 3])
+        #expect(graph.edgeCount == 2)
+        #expect(graph.temporalResults[.KeepsFinish]?.status == .violated)
+    }
+
     @Test("An inferred enum payload selects its declared case and formal action")
     func enumArgument() throws {
         var machine = try EnablednessSignal.makeMachine()

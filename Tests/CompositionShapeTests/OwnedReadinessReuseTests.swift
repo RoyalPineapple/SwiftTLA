@@ -488,8 +488,8 @@ struct OwnedReadinessReuseTests {
         if afterExpansion {
             try pending.visit { _ in true }
             let readiness = try #require(pending.completedIdle)
-            let row = CompletedRow<Owner>(snapshot: machine.snapshot, actions: [], omitted: [],
-                                          readiness: readiness, destination: nil)
+            let row = CompletedRow<Owner>(source: .init(snapshot: machine.snapshot, actions: [], omitted: [],
+                                          readiness: readiness), destination: nil)
             model = try _AuthoredEnabledness.$current.withValue(.owned(row)) { try machine._systemModel() }
         } else {
             model = try pending.collect { try machine._systemModel() }

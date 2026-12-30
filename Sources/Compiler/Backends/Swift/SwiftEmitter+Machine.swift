@@ -1709,14 +1709,14 @@ extension SwiftEmitter {
     func authoredModelRead(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
         """
         let _model = state
-        return \(authoredModelValue(read, needsEnabledness: needsEnabledness, machine: "state"))
+        return \(authoredModelValue(read, needsEnabledness: needsEnabledness))
         """
     }
 
     /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` gets the machine's answer for the same state.
-    private func authoredModelValue(_ read: String, needsEnabledness: Bool, machine: String) -> String {
-        !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
-            + "try \(machine).isEnabled(_action) }) { \(read) }"
+    private func authoredModelValue(_ read: String, needsEnabledness: Bool) -> String {
+        !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _receiver: Self) in "
+            + "try _receiver.isEnabled(_action) }) { \(read) }"
     }
 
     /// The author's `Position` for each location each process can stand at: a step or `.finished`.
@@ -2437,7 +2437,7 @@ extension SwiftEmitter {
             let read = transitions.map { "_model.`\($0.swiftName)`(next: _next)" }.joined(separator: " && ")
             let needsInputs = model.surface.authoredStruct?.transitionInputs.isEmpty == false
                 || program.behavior.actionConstraints.contains { $0.loweredQuery?.enabledActions.isEmpty == false }
-            let value = authoredModelValue(read, needsEnabledness: needsInputs, machine: "self")
+            let value = authoredModelValue(read, needsEnabledness: needsInputs)
             declarations += try fragments.declarations("""
             public func satisfiesActionConstraint(to successor: Self) throws -> \(nativeBoolType) {
                 let _model = self
@@ -2485,7 +2485,7 @@ extension SwiftEmitter {
                     value = "Self._readInvariant\(ordinal)(_model)"
                 } else {
                     let needsInputs = claim.enabledInputs?.isEmpty == false || invariant.loweredQuery?.enabledActions.isEmpty == false
-                    value = authoredModelValue(getter, needsEnabledness: needsInputs, machine: "state")
+                    value = authoredModelValue(getter, needsEnabledness: needsInputs)
                 }
                 declarations += try fragments.declarations("""
                 private static func _invariant\(ordinal)(in state: Self, model _model: \(model.surface.typeName),
@@ -2514,8 +2514,7 @@ extension SwiftEmitter {
             }
             let ordinal = property.id.ordinal
             let needsInputs = claim.enabledInputs?.isEmpty == false || property.loweredQuery?.enabledActions.isEmpty == false
-            let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs,
-                machine: "state")
+            let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs)
             declarations += try fragments.declarations("""
             private static func _reachable\(ordinal)(in state: Self, model _model: \(model.surface.typeName)\(configurationParameters))
                 throws -> \(nativeBoolType) {
