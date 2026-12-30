@@ -12,6 +12,29 @@ struct LocalDeliveryTests {
         return try #require(starts.first)
     }
 
+    @Test("A driver stores the holder's input while its process remains an independent turn")
+    func storedOwnerInput() throws {
+        let input = MeterDesk.StepInput.read(adjusted: true)
+        let stored = try #require(MeterDesk.StepInput(formalValue: input.tlaValue))
+        #expect(Set([input, stored, .read(adjusted: false)]).count == 2)
+
+        let settings = MeterDriver.Configuration(offers: [input], tickets: [7],
+            inbox: .init(capacity: 1), outbox: .init(capacity: 2))
+        var machine = try _CheckedSubject<MeterDriver>(configuredWith: settings)
+        try machine.step(.post(input: stored, ticket: 7))
+        try machine.step(._inside_receiver(._inside_self(.tick)))
+        try machine.step(._inside_self(.deliver))
+        var delivered = try machine._systemModelForStep()
+        #expect(delivered.receiver.cell.value == 1)
+        #expect(delivered.inbox.pending.isEmpty)
+        guard case .event(.measured) = try delivered.drain(),
+              case .reply(ticket: 7, value: .read(2)) = try delivered.drain() else {
+            Issue.record("Expected the receiver's event and the adjusted value after its tick")
+            return
+        }
+        #expect(delivered.outbox.pending.isEmpty)
+    }
+
     @Test("The imported holder includes nonpublic state in typed identity and formal projection")
     func boundPublicationIdentity() throws {
         func driver(_ count: Int) -> InventoryDriver {

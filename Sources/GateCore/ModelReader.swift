@@ -139,8 +139,11 @@ struct ModelReader {
                 }
             }
             if stored.contains(parameter + ".StepInput") {
+                // A holder hashes StepInput through its own action. Only a leaf
+                // with separate process cases needs a new request identity.
+                let needsHash = member.ownedRoles.isEmpty && member.authored != member.model.actions.count
                 receiverValues[parameter, default: []].append(.init(
-                    role: "StepInput", shape: member.requests, needsHash: member.authored != member.model.actions.count))
+                    role: "StepInput", shape: member.requests, needsHash: needsHash))
             }
             if stored.contains(parameter + ".StepReply") {
                 receiverValues[parameter, default: []].append(.init(role: "StepReply", shape: member.replies, needsHash: true))
