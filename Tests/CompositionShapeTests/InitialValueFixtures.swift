@@ -56,3 +56,25 @@ struct RestoredBox {
     private(set) var mark: Int = #anyOf(0...2)
     @Action mutating func clear() throws { leaf.clear(); try $bell.send(.ring) }
 }
+
+@TLAModel
+struct OrderedChoice {
+    private(set) var value: Int
+    private(set) var bound: Int
+
+    init() {
+        bound = #anyOf([0, 2, 1])
+        value = #anyOf(0..<bound)
+    }
+
+    @Action mutating func clear() { value = 0 }
+}
+
+@TLAModel
+struct OrderedChoicePair {
+    @Owned private(set) var selection = OrderedChoice()
+    @Owned private(set) var left = RestoredLeaf()
+    @Owned private(set) var right = RestoredLeaf()
+
+    @Action mutating func clearLeft() { left.clear() }
+}

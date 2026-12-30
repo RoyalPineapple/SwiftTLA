@@ -87,7 +87,8 @@ struct DependentEmptyStart {
 struct MissingStartPair {
     @TLAModel
     struct MissingStartElement {
-        private(set) var value: Int = [13][1]
+        private var value: Int = [13][1]
+        func storedValue() -> Int { value }
         @Action mutating func clear() { value = 0 }
         @Invariant var nonnegative: Bool { value >= 0 }
     }

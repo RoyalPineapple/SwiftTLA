@@ -37,6 +37,29 @@ struct InitialValueTests {
         }
     }
 
+    @Test("Assigning bound before value in init orders the dependent starts before the sibling choices")
+    func orderedAssignmentsWithOwnedChildren() throws {
+        let starts = try OrderedChoicePair.Interleaving.initialMachines()
+        let children = [[0, 0], [0, 1], [1, 0], [1, 1]]
+        let expected = [[2, 0], [2, 1], [1, 0]].flatMap { prefix in
+            children.map { prefix + $0 }
+        }
+        let rows = try starts.map { machine in
+            let state = try machine.ownedState
+            return [state.selection.bound, state.selection.value, state.left.value, state.right.value]
+        }
+        try #require(rows == expected)
+        #expect(Set(starts.map(\.snapshot)).count == 12)
+
+        var selected = try #require(starts.last)
+        try selected.step(.clearLeft)
+        let after = try selected.ownedState
+        let target = [1, 0, 0, 1]
+        #expect([after.selection.bound, after.selection.value, after.left.value, after.right.value] == target)
+        let index = try #require(rows.firstIndex(of: target))
+        #expect(selected.snapshot == starts[index].snapshot)
+    }
+
     @Test func eachNestedChoiceKeepsItsOwnConfigurationAndOrder() throws {
         let values = try ChosenStore._initialValues(configuration: .init())
         #expect(!ChosenStore._hasLinkedMembers)

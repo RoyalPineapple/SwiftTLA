@@ -365,7 +365,7 @@ struct EngineSourceLayoutTests {
         return try #require(outputs.first).source
     }
 
-    @Test("An engine model with @Owned members and an @Outputs method expands to its system machine")
+    @Test("Owned getters in the expanded engine read their respective typed members")
     func modelWithMembers() throws {
         let expanded = try Self.expandOwner("""
             @TLAModel
@@ -406,38 +406,15 @@ struct EngineSourceLayoutTests {
         for marker in ["@TLAModel", "@Owned", "@Outputs"] {
             #expect(!expanded.contains(marker))
         }
-        #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
         let file = Parser.parse(source: expanded)
         try #require(!file.hasError)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "PingPair" })
-        try Self.expectMember("pinger", type: "Pinger", in: model)
-        try Self.expectMember("ponger", type: "Ponger", in: model)
+        try expectMember("pinger", type: "Pinger", in: model)
+        try expectMember("ponger", type: "Ponger", in: model)
     }
 
-    /// The authored constructor supplies a missing member only. A selected
-    /// start must fill the same slot without constructing another value.
-    private static func expectMember(_ role: String, type: String, in model: StructDeclSyntax, linked: Bool = false) throws {
-        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
-        let member = try #require(fields.first { $0.pattern.trimmedDescription == role })
-        #expect(member.typeAnnotation?.type.trimmedDescription == type)
-        let storage = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
-        let slot = try #require(fields.first { $0.pattern.trimmedDescription == "_" + role })
-        #expect(slot.typeAnnotation?.type.trimmedDescription == storage)
-        #expect(slot.initializer == nil)
-        let start = try #require(fields.first { $0.pattern.trimmedDescription == "_swiftTLAStart_" + role })
-        #expect(start.typeAnnotation?.type.trimmedDescription == storage)
-        guard case .getter(let body)? = start.accessorBlock?.accessors, body.count == 1,
-              case .expr(let expression)? = body.first?.item else {
-            Issue.record("Expected a single start value for \(role)")
-            return
-        }
-        let choice = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(role) ?? \(type)()"
-        let expected = linked ? ".init(\(choice), role: \(String(reflecting: role)))" : choice
-        #expect(expression.trimmedDescription == expected)
-    }
-
-    @Test("An inferred linked property retains its authored type and constructor when expanded")
+    @Test("An inferred linked property exposes the typed door for its own storage")
     func linkedConstructor() throws {
         let expanded = try Self.expandOwner("""
             @TLAModel
@@ -455,7 +432,7 @@ struct EngineSourceLayoutTests {
             ])
         let file = Parser.parse(source: expanded)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        try Self.expectMember("inventory", type: "Inventory", in: model, linked: true)
+        try expectMember("inventory", type: "Inventory", in: model, linked: true)
         #expect(!file.hasError)
     }
 

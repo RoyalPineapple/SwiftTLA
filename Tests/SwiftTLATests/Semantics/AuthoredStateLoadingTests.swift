@@ -48,9 +48,9 @@ struct AuthoredStateLoadingTests {
                 let state = MissingStartPair.MissingStartElement(value: value)
                 precondition(state.satisfies(.nonnegative) == (value >= 0))
                 var restored = MissingStartPair.MissingStartElement._ownedModel(state)
-                precondition(restored.value == value && restored.nonnegative == (value >= 0))
+                precondition(restored.storedValue() == value && restored.nonnegative == (value >= 0))
                 restored.clear()
-                precondition(restored.value == 0 && restored.nonnegative)
+                precondition(restored.storedValue() == 0 && restored.nonnegative)
             }
         }
     }
@@ -60,9 +60,9 @@ struct AuthoredStateLoadingTests {
         await #expect(processExitsWith: .success) {
             let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
             let restored = MissingStartPair.Interleaving._ownedModel(state)
-            precondition(restored.first.value == 17 && restored.second.value == -4)
+            precondition(restored.first.storedValue() == 17 && restored.second.storedValue() == -4)
             let saved = MissingStartPair.Interleaving._ownedState(restored)
-            precondition(saved.first.value == 17 && saved.second.value == -4)
+            precondition(saved.first.storedValue() == 17 && saved.second.storedValue() == -4)
         }
     }
 
