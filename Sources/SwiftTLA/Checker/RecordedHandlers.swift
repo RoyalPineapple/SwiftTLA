@@ -49,9 +49,10 @@ extension MachineStep {
         switch binding {
         case .observed(let receipt): return (receipt, receipt.choice)
         case .settled(let choice): return (nil, choice)
+        case .live(_, let receipt?): return (receipt, receipt.choice)
         case .live: break
         }
-        let binding = recordedChoice(inside: inside)
+        let binding = sender?.recorded(inside: inside)
         guard _TakenOutputs.recording, let choice = binding,
               !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, binding) }
         return (TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice), choice)

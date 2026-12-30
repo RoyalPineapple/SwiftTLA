@@ -174,7 +174,6 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         let plan: ReceiverDemand
         let accepted: Bool
         let first: SystemBoxEvent?
-        let choices: ChoiceScript?
     }
 
     typealias Observation = (fronts: [(Int, Machine.Front)], idle: LinkedReadiness)
@@ -198,15 +197,11 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 
     func probe(_ index: Int, on wire: SystemWire<Spec>, from models: SystemModels,
                receiving plan: ReceiverDemand, accepts: () throws -> Bool) throws -> Machine.Front {
-        let outer = ChoiceScript.current
         var first: SystemBoxEvent?
-        var choices: ChoiceScript?
         do {
             try wire.visitReceiver(models, demand: plan) { event in
                 if case .attempt = event { return }
                 first = event
-                let current = ChoiceScript.current
-                choices = current === outer ? nil : current
                 throw EndOfRow.stop
             }
         } catch EndOfRow.stop {}
@@ -216,7 +211,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         } else {
             accepted = first != nil
         }
-        let receipt = Receipt(plan: plan, accepted: accepted, first: first, choices: choices)
+        let receipt = Receipt(plan: plan, accepted: accepted, first: first)
         demand.withLock { $0.fronts[index] = receipt }
         return accepted ? .accepted : .refused
     }
@@ -259,7 +254,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         mutating func record(_ event: MachineOutcome<Machine>) {
             let entry: MachineOutcome<Machine>
             if case .step(var step) = event, case .live = step.binding {
-                step.binding = .settled(recordedChoice(inside: step.inside))
+                step.detach()
                 entry = .step(step)
             } else {
                 entry = event
@@ -282,14 +277,12 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         }
 
         mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws -> Bool {
-            try _withIndependentChoices {
-                for index in entries.indices {
-                    guard let event = entries[index] else { throw SystemMachineError.memberMismatch }
-                    entries[index] = nil
-                    if try !visit(event) { return false }
-                }
-                return true
+            for index in entries.indices {
+                guard let event = entries[index] else { throw SystemMachineError.memberMismatch }
+                entries[index] = nil
+                if try !visit(event) { return false }
             }
+            return true
         }
     }
 

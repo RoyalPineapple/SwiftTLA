@@ -27,11 +27,18 @@ public protocol Model: Sendable, _MemberSender, _SaysOutputs, _TurnScheduling wh
     /// The bound is selected by the request, without performing the operation.
     static func plan(of input: StepInput) -> StepPlan
 
+    @_documentation(visibility: internal)
     @discardableResult
-    mutating func step(_ input: StepInput) throws(Refusal) -> StepReply
+    mutating func step(_ input: StepInput, _swiftTLAChoices: ChoiceScript?,
+                       _swiftTLAAssertions: _AuthoredAssertions?) throws(Refusal) -> StepReply
 }
 
 public extension Model {
+    @discardableResult
+    mutating func step(_ input: StepInput) throws(Refusal) -> StepReply {
+        try step(input, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    }
+
     // Authors can already have nested types named Input or Reply. A generic
     // caller sees the action and result types even when those names are taken.
     typealias Input = StepInput

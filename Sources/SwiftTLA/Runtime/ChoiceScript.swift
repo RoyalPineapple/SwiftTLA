@@ -5,8 +5,8 @@
 ///
 /// A script with a `picker` is an application's run of a step: each choice point takes its values in an order the
 /// picker shuffles, so the first run that is not refused takes each value with the chance `randomElement()` gives it.
-@usableFromInline
-final class ChoiceScript: Sendable {
+@_documentation(visibility: internal)
+public final class ChoiceScript: Sendable {
     enum RecordedAttempt { case waiting, running, delivered, invalid }
 
     @usableFromInline
@@ -84,9 +84,6 @@ final class ChoiceScript: Sendable {
 
     /// A strict run only retains the width of the choice it refused.
     @usableFromInline var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
-
-    /// The script of the action that the current task is running, if a check or a machine is running one.
-    @TaskLocal @usableFromInline static var current: ChoiceScript?
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
                            expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil) {
@@ -318,14 +315,6 @@ final class ChoicePicker: Sendable {
     func index(below count: Int) -> Int {
         generator.withLock { .random(in: 0..<count, using: &$0) }
     }
-}
-
-/// A public visitor or an application gateway can run its own model. Only
-/// authored handlers participate in the sending operation's choices.
-@_documentation(visibility: internal)
-public func _withIndependentChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
-    guard ChoiceScript.current != nil else { return try body() }
-    return try ChoiceScript.$current.withValue(nil, operation: body)
 }
 
 /// The default picker for a standalone authored step.

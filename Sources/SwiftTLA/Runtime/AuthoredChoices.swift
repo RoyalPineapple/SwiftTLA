@@ -8,10 +8,9 @@
 /// A generated machine steps through this function, so the step it checks is the author's compiled method.
 @inlinable
 func forEachSuccessor<Model>(
-    of state: Model, continuingOutput: Bool = false, resuming cursor: _AuthoredCursor? = nil,
-    _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
+    of state: Model, continuing sender: ChoiceScript? = nil, resuming cursor: _AuthoredCursor? = nil,
+    _ body: (inout Model, ChoiceScript) throws -> Void, _ visit: (Model, ChoiceScript) throws -> Void
 ) throws {
-    let sender = continuingOutput ? ChoiceScript.current : nil
     let prefix = sender?.run.withLock { $0 }
     defer { if let prefix { sender?.restoreSender(prefix) } }
     let picker = cursor?.picker
@@ -20,24 +19,22 @@ func forEachSuccessor<Model>(
     let replay = cursor?.replay
     try replay?.beginRecordedAttempt()
     let script = cursor?.script ?? sender ?? ChoiceScript(picker: picker, single: cursor?.requiresUniqueChoice == true)
-    try ChoiceScript.$current.withValue(script) {
-        // A new script starts at the first run: no choices yet.
-        var running = true
-        while running {
-            var copy = state
-            do {
-                try body(&copy)
-            } catch let refusal as Refusal {
-                if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
-                RefusalReasons.note(refusal.reason)
-                running = script.advance(after: prefix)
-                continue
-            }
+    // A new script starts at the first run: no choices yet.
+    var running = true
+    while running {
+        var copy = state
+        do {
+            try body(&copy, script)
+        } catch let refusal as Refusal {
             if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
-            try replay?.verifyRecordedAttempt()
-            try visit(copy)
-            running = picker?.selection != .immediate && script.advance(after: prefix)
+            RefusalReasons.note(refusal.reason)
+            running = script.advance(after: prefix)
+            continue
         }
+        if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
+        try replay?.verifyRecordedAttempt()
+        try visit(copy, script)
+        running = picker?.selection != .immediate && script.advance(after: prefix)
     }
 }
 
@@ -68,34 +65,30 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// step starts a new random selection here.
 @_documentation(visibility: internal)
 @inlinable
-public func _pickInPlace<Result>(when needed: Bool = true, _ step: () throws -> Result) throws -> Result {
-    guard needed, ChoiceScript.current == nil else { return try step() }
+public func _pickInPlace<Result>(choices: ChoiceScript?, when needed: Bool = true, _ step: (ChoiceScript?) throws -> Result) throws -> Result {
+    guard needed, choices == nil else { return try step(choices) }
     let script = ChoiceScript(picker: _applicationPicker())
-    return try ChoiceScript.$current.withValue(script) {
-        // When every value is refused, the refusal said is the same whatever order the values were tried in.
-        var first: Refusal?
-        while true {
-            do {
-                return try step()
-            } catch let refusal as Refusal {
-                RefusalReasons.note(refusal.reason)
-                if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
-                guard script.advance() else { throw first ?? refusal }
-            }
+    // When every value is refused, the refusal said is the same whatever order the values were tried in.
+    var first: Refusal?
+    while true {
+        do {
+            return try step(script)
+        } catch let refusal as Refusal {
+            RefusalReasons.note(refusal.reason)
+            if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
+            guard script.advance() else { throw first ?? refusal }
         }
     }
 }
 
 /// Take the first accepted combination of this binding. An application
 /// supplies its trial picker. Observation always visits in declaration order.
-func firstBinding(picking picker: ChoicePicker? = nil, accepting attempt: () throws -> Bool) rethrows -> Bool {
+func firstBinding(picking picker: ChoicePicker? = nil, accepting attempt: (ChoiceScript) throws -> Bool) rethrows -> Bool {
     let script = ChoiceScript(picker: picker)
-    return try ChoiceScript.$current.withValue(script) {
-        repeat {
-            if try attempt() { return true }
-        } while script.advance()
-        return false
-    }
+    repeat {
+        if try attempt(script) { return true }
+    } while script.advance()
+    return false
 }
 
 extension SystemMemberModel {
@@ -125,13 +118,8 @@ package enum RecordedChoiceError: Error, Equatable {
     case mismatch
 }
 
-/// Capture this at the successful callback, before the next odometer advance.
-package func recordedChoice(inside: Int? = nil) -> RecordedChoice? {
-    ChoiceScript.current?.recorded(inside: inside)
-}
-
 extension ChoiceScript {
-    func recorded(inside: Int?) -> RecordedChoice? {
+    package func recorded(inside: Int? = nil) -> RecordedChoice? {
         guard picker == nil, !single else { return nil }
         let run = self.run.withLock { $0 }
         var values: [TLAValue] = []

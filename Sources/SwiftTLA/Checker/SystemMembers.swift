@@ -329,7 +329,7 @@ public protocol SystemSpecification: Sendable {
     /// Nil for fixed sites. An empty family still has a site but no binding.
     static func _ownerBindings(_ model: Model) -> [_BoundTurn<OwnAction>]?
     static func _ownerAction(_ turn: _OwnedTurn) -> Action?
-    static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws -> Bool
+    static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?, choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool
     static var _links: [SystemLink] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
@@ -362,7 +362,7 @@ public protocol SystemSpecification: Sendable {
     /// A dictionary client may use the links supplied by its holder.
     static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>)
     /// Runs the author's method of the own action `action` on `model`.
-    static func perform(_ action: OwnAction, on model: inout Model) throws -> TransitionEffectObservation?
+    static func perform(_ action: OwnAction, on model: inout Model, choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> TransitionEffectObservation?
     /// Each member's machine in declaration order.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model.
@@ -371,8 +371,8 @@ public protocol SystemSpecification: Sendable {
 
 extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _OwnedTurn, Model._Action == Action {
     public static func _ownerAction(_ turn: _OwnedTurn) -> Action? { Model._ownedAction(turn) }
-    public static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws -> Bool {
-        try model._take(turn, includeStutters: true, services: services)
+    public static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?, choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool {
+        try model._take(turn, includeStutters: true, services: services, choices: choices, assertions: assertions)
     }
 }
 
@@ -410,7 +410,7 @@ extension SystemSpecification {
     public static func _ownerBindings(_: Model) -> [_BoundTurn<OwnAction>]? { nil }
 
     public static func _ownerAction(_: _OwnedTurn) -> Action? { nil }
-    public static func _takeOwnerTurn(_: _OwnedTurn, on _: inout Model, services _: ServiceCalls?) throws -> Bool {
+    public static func _takeOwnerTurn(_: _OwnedTurn, on _: inout Model, services _: ServiceCalls?, choices _: ChoiceScript?, assertions _: _AuthoredAssertions?) throws -> Bool {
         throw SystemMachineError.memberMismatch
     }
 
@@ -433,20 +433,6 @@ extension SystemSpecification {
                 try offer(_OwnedTurn(number: index + 1, box: 0, turn: index + 1))
             }
         }
-    }
-
-    static func takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, resuming cursor: _AuthoredCursor?,
-                              services: ServiceCalls?) throws {
-        var accepted = false
-        if cursor?.isApplication == true {
-            accepted = try _takeOwnerTurn(turn, on: &model, services: services)
-        } else {
-            // Report the first failing assertion at its authored line, including during handler replay.
-            try _checkingAssertions(_AuthoredAssertions(sites: [])) {
-                accepted = try _takeOwnerTurn(turn, on: &model, services: services)
-            }
-        }
-        guard accepted else { throw Refusal(reason: "The process cannot take this turn") }
     }
 
     public static var _bindings: [SystemLinkReference] { [] }
@@ -586,24 +572,24 @@ extension SystemSpecification {
 
     /// One run per choice on the whole authored value, with sends from the
     /// checked door that issued them. A refusal discards the entire attempt.
-    static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil,
+    static func visitOwn(_ models: SystemModels, continuing sender: ChoiceScript? = nil, receiving: ReceiverDemand? = nil,
                          resuming cursor: _AuthoredCursor? = nil, services: ServiceCalls?,
-                         _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
+                         _ body: (inout Model, ChoiceScript, _AuthoredAssertions?) throws -> Void, _ visit: SystemBoxVisitor) throws {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
         // All other operations already start from the bound root.
-        let root = try continuingOutput ? load(models) : models._root(as: Model.self)
+        let root = try sender != nil ? load(models) : models._root(as: Model.self)
         let bind = try services?.binding(for: Model.self)
-        try _forEachAuthoredSuccessor(of: root, events: visit, continuingOutput: continuingOutput,
-                                      receiving: receiving, resuming: cursor, { model in
+        try _forEachAuthoredSuccessor(of: root, events: visit, continuing: sender,
+                                      receiving: receiving, resuming: cursor, { model, choices, assertions in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try bind?(&model, services)
-            try _TakenOutputs.capture(in: taken) { try body(&model) }
+            try _TakenOutputs.capture(in: taken) { try body(&model, choices, assertions) }
             try bind?(&model, nil)
-        }, said: _said, requests: { next, made in
+        }, said: _said, requests: { next, made, choices in
             try receiving?.accepted()
-            try visitStored(next, made, models) { event in
+            try visitStored(next, made, models, choices: choices) { event in
                 guard let taken, case .step(let step, let branch, _, let nested) = event else { return try visit(event) }
                 try visit(.step(step, branch: branch, taken: taken.withLock { $0.taken }, nested: nested))
             }
@@ -611,10 +597,11 @@ extension SystemSpecification {
     }
 
     @inline(__always)
-    static func visitStored(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, _ visit: SystemBoxVisitor) throws {
+    static func visitStored(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, choices: ChoiceScript, _ visit: SystemBoxVisitor) throws {
         let stored = try store(next, into: models)
         let changes = stored.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) }
         var step = SystemBoxStep(members: changes, requests: made.map { SystemBoxRequest(box: stored.count, made: $0) })
+        step.choices = choices
         step.owner = NetworkOwner(next)
         try visit(.step(step))
     }
@@ -622,7 +609,7 @@ extension SystemSpecification {
     /// One member turn can carry both sends to supplied doors and a batch of
     /// synchronous outputs. Continue the sender's script through the same
     /// modifying accessor that consumes the batch in an ordinary owned call.
-    static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?,
+    static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?, resuming cursor: _AuthoredCursor?,
                        handlers: [Int: SystemHandler<Self>], _ visit: SystemBoxVisitor) throws {
         guard let sender = step.requests.first?.box, let handler = handlers[sender] else {
             return try visit(.step(step))
@@ -640,7 +627,7 @@ extension SystemSpecification {
         for box in step.members { current[box.box] = box.member }
         let parts = SystemModels(members: current, configuration: models.configuration,
                                  owner: step.owner ?? models.owner, leases: models.leases)
-        try handler.run(parts, batch, services) { event in
+        try handler.run(parts, batch, services, step.choices ?? ChoiceScript(), cursor?.isApplication == true ? cursor : nil) { event in
             guard case .step(var next, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
                 return
@@ -657,36 +644,36 @@ extension SystemSpecification {
 public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let sender: Int
     let dropped: Set<String>
-    let run: @Sendable (SystemModels, [TransitionEffectObservation], ServiceCalls?, SystemBoxVisitor) throws -> Void
+    let run: @Sendable (SystemModels, [TransitionEffectObservation], ServiceCalls?, ChoiceScript, _AuthoredCursor?, SystemBoxVisitor) throws -> Void
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
         copiesFrom sender: Int, _: Sender.Type, dropping dropped: Set<String>,
-        install: @escaping @Sendable (inout Spec.Model, [Sender.Output], MemberID<Sender.SystemModel>) throws -> Void
+        install: @escaping @Sendable (inout Spec.Model, [Sender.Output], MemberID<Sender.SystemModel>, ChoiceScript, _AuthoredAssertions?) throws -> Void
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { models, messages, services, visit in
+        run = { models, messages, services, senderChoices, cursor, visit in
             guard let number = messages.first?.copyNumber, messages.allSatisfy({ $0.copyNumber == number }) else {
                 throw SystemMachineError.memberMismatch
             }
             let outputs = try messages.map(Sender._liveOutput)
             let id = MemberID<Sender.SystemModel>(number: number)
-            try Spec.visitOwn(models, continuingOutput: true, services: services, {
-                try install(&$0, outputs, id)
+            try Spec.visitOwn(models, continuing: senderChoices, resuming: cursor, services: services, {
+                try install(&$0, outputs, id, $1, $2)
             }, visit)
         }
     }
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, dropping dropped: Set<String>,
-        install: @escaping @Sendable (inout Spec.Model, [Sender.Output]) throws -> Void
+        install: @escaping @Sendable (inout Spec.Model, [Sender.Output], ChoiceScript, _AuthoredAssertions?) throws -> Void
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { models, messages, services, visit in
+        run = { models, messages, services, senderChoices, cursor, visit in
             let outputs = try messages.map(Sender._liveOutput)
-            try Spec.visitOwn(models, continuingOutput: true, services: services, {
-                try install(&$0, outputs)
+            try Spec.visitOwn(models, continuing: senderChoices, resuming: cursor, services: services, {
+                try install(&$0, outputs, $1, $2)
             }, visit)
         }
     }
@@ -1130,6 +1117,8 @@ struct SystemBoxRequest: Sendable {
 /// What one step of a system does to its boxes: the boxes after it, and the requests they made, in order. A member's
 /// step changes the member; a step of an own action changes the own part and the members it read or called.
 struct SystemBoxStep: Sendable {
+    /// The sender lends the running choice prefix until its final synchronous output settles.
+    var choices: ChoiceScript?
     /// The whole driver commits with its accepted occurrence.
     var driver: (any PhysicalDriver)?
     var published: [TransitionEffectObservation] = []
@@ -1154,7 +1143,7 @@ struct SystemBoxStep: Sendable {
 }
 
 enum SystemBoxEvent: Sendable {
-    case attempt, capacityRejected
+    case attempt, capacityRejected(ChoiceScript?)
     /// Provenance belongs to this occurrence, not the boxes that settlement routes.
     case step(SystemBoxStep, branch: NativeBranchYield? = nil,
               taken: [HandlerInvocation] = [], nested: [Int: TurnReceipt] = [:])
@@ -1176,7 +1165,8 @@ extension MachineStep where M: SystemMemberMachine {
                    replacing: (M, [TransitionEffectObservation]) -> SystemMemberStep) throws -> SystemBoxEvent {
         var stripped = try memberResult()
         try bind?(&stripped.member, nil)
-        let step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
+        var step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
+        step.choices = sender
         return .step(step, branch: branch, nested: receipt.map { [box: $0] } ?? [:])
     }
 
@@ -1200,7 +1190,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             func deliver(_ event: MachineOutcome<Child>) throws -> Bool {
                 switch event {
                 case .attempt(let name): try visit(lift(name), .attempt)
-                case .capacityRejected(let name): try visit(lift(name), .capacityRejected)
+                case .capacityRejected(let name): try visit(lift(name), .capacityRejected(nil))
                 case .step(let step):
                     try visit(lift(step.action), step.boxResult(site.box, unbinding: bind, replacing: replacing))
                 }
@@ -1880,7 +1870,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 try demand.accepted()
                 // A reply has no handler. Its drain is the one physical attempt,
                 // with an explicit empty choice script just like any other turn.
-                try forEachSuccessor(of: driver, resuming: cursor, { _ = try $0.drain() }) { drained in
+                try forEachSuccessor(of: driver, resuming: cursor, { driver, _ in _ = try driver.drain() }) { drained, choices in
+                    step.choices = choices
                     step.driver = drained
                     try visit(.step(step))
                 }
@@ -2065,7 +2056,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         from sender: Int, receiver: M.Type,
         reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         method: String, location: AuthoredBranchLocation?,
-        handler: @escaping @Sendable (inout Spec.Model, M.Output) throws -> Void,
+        handler: @escaping @Sendable (inout Spec.Model, M.Output, ChoiceScript?, _AuthoredAssertions?) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,
         outputPort: Int
     ) {
@@ -2084,7 +2075,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                     _TakenOutputs.record(M._Outputs._observation(output), from: Spec.members[sender].role,
                                          handler: method, location: location)
                 }
-                try handler(&$0, output)
+                try handler(&$0, output, $1, $2)
             }, visit)
         }
     }

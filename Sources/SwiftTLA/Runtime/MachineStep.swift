@@ -11,18 +11,30 @@ public struct MachineStep<M: StateMachine>: Sendable {
     // A settled, suspended turn keeps either the full report or just its
     // immutable replay choice. A live yield still borrows its producer.
     enum Binding: Sendable {
-        case live
+        case live(ChoiceScript?, TurnReceipt?)
         case settled(RecordedChoice?)
         case observed(TurnReceipt)
     }
-    var binding = Binding.live
+    var binding: Binding
+    var sender: ChoiceScript? {
+        guard case .live(let choices, _) = binding else { return nil }
+        return choices
+    }
+    mutating func detach() {
+        guard case .live(let script, let receipt) = binding else { return }
+        binding = receipt.map(Binding.observed) ?? .settled(script?.recorded(inside: inside))
+    }
     package var receipt: TurnReceipt? {
-        guard case .observed(let value) = binding else { return nil }
-        return value
+        switch binding {
+        case .live(_, let receipt): receipt
+        case .observed(let receipt): receipt
+        case .settled: nil
+        }
     }
     public init(action: M.Action, successor: M, inside: Int? = nil,
                 outputs: [TransitionEffectObservation] = [], reply: TransitionEffectObservation? = nil,
-                branch: NativeBranchYield? = nil, visible: Bool = true) {
+                branch: NativeBranchYield? = nil, visible: Bool = true, choices: ChoiceScript? = nil) {
+        binding = .live(choices, nil)
         self.action = action
         self.successor = successor
         self.inside = inside
@@ -65,7 +77,9 @@ extension StateMachine {
         // The script belongs to the operation, including its synchronous handlers.
         // An application visiting the result starts any guest operation independently.
         try visitOutcomes(for: selected, resuming: nil) { outcome in
-            try _withIndependentChoices { try visit(outcome) }
+            guard case .step(var step) = outcome else { return try visit(outcome) }
+            step.detach()
+            return try visit(.step(step))
         }
     }
 
@@ -83,7 +97,7 @@ extension StateMachine {
         var seen = Set<MachineStepKey<Self>>()
         return try visitVisible(for: selected) { step in
             guard seen.insert(MachineStepKey(step)).inserted else { return true }
-            return try _withIndependentChoices { try visit(step) }
+            return try visit(step)
         }
     }
 

@@ -64,9 +64,9 @@ public func _choose<Members: Sequence>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: RandomAccessCollection>(
-    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose"
+    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose", choices: ChoiceScript?
 ) throws(Refusal) -> Elements.Element where Elements.Element: Sendable {
-    guard let script = ChoiceScript.current else {
+    guard let script = choices else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     // A step runs once for each member. Only the first of those runs builds the collection.
@@ -81,9 +81,9 @@ public func _oneOf<Elements: RandomAccessCollection>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: Collection>(
-    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose"
+    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose", choices: ChoiceScript?
 ) throws(Refusal) -> Elements.Element where Elements.Element: Sendable {
-    guard let script = ChoiceScript.current else {
+    guard let script = choices else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order, empty: empty) }

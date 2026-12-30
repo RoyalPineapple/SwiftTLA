@@ -62,7 +62,7 @@ extension Driver: PhysicalDriver {
         switch demand {
         case .acceptance: break
         case .delivery, .retained, .unpublished:
-            guard try machine._hasDeliveryRoom(selected) else { return try visit(.capacityRejected) }
+            guard try machine._hasDeliveryRoom(selected) else { return try visit(.capacityRejected(nil)) }
         }
         // The driver already owns the receiver at this occurrence. The member
         // above supplies only the capacity of links nested in that receiver.
@@ -71,18 +71,13 @@ extension Driver: PhysicalDriver {
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
                          outbox: outbox, offers: offers, tickets: tickets, closed: closed, publicationPlan: plan)
-        let assertions = cursor?.isApplication == true ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
-        try _forEachAuthoredSuccessor(of: start, events: visit, receiving: demand, resuming: cursor, { driver in
+        try _forEachAuthoredSuccessor(of: start, events: visit, receiving: demand, resuming: cursor, { driver, choices, assertions in
             capture?.withLock { $0 = _TakenOutputs.Capture() }
             try _TakenOutputs.capture(in: capture) {
-                if let assertions {
-                    try _checkingAssertions(assertions) { try driver._swiftTLAStep_deliver() }
-                } else {
-                    try driver._swiftTLAStep_deliver()
-                }
+                try driver._swiftTLAStep_deliver(_swiftTLAChoices: choices, _swiftTLAAssertions: assertions)
             }
-        }, said: { _ in [] }, requests: { after, effects in
+        }, said: { _ in [] }, requests: { after, effects, choices in
             try demand.accepted()
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == Self._swiftTLAMember_receiver else { throw SystemMachineError.memberMismatch }
@@ -135,13 +130,14 @@ extension Driver: PhysicalDriver {
                 (accepted, routed, posts) = (subject, result.outputs, result.posts)
             }
             var step = SystemBoxStep(box: box, replacing(accepted, routed))
+            step.choices = choices
             step.driver = try Self(receiver: Self.stored(accepted), inbox: after.inbox,
                                    outbox: after.outbox, offers: after.offers, tickets: after.tickets,
                                    closed: after.closed, publicationPlan: .all)
             step.published = labels
             step.acknowledged = answer?.leases
             let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
-                taken: taken, inside: nil, outputs: labels, posts: posts, choice: recordedChoice())]
+                taken: taken, inside: nil, outputs: labels, posts: posts, choice: choices.recorded())]
             try visit(.step(step, nested: nested))
         })
     }

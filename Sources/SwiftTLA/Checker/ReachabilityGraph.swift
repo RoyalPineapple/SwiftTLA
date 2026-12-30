@@ -1562,7 +1562,9 @@ extension ReachabilityGraph {
             case .transition(let source, let slot):
                 let target = topology.targets[slot - 1] - 1
                 let allowed = try abstractSuccessors(numbers[source])[mapped[numbers[target]].snapshot] != nil
-                try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.answerTransition(allowed: allowed) }
+                try _checkingAssertions(_AuthoredAssertions(sites: [])) {
+                    try run.model.answerTransition(allowed: allowed, _swiftTLAChoices: nil, _swiftTLAAssertions: $0)
+                }
             case .condition(let number):
                 if checker == nil {
                     // Enabledness includes all abstract successors, even targets absent from the concrete graph.
@@ -1585,12 +1587,14 @@ extension ReachabilityGraph {
                         taken[numbers[source]].contains(mapped[numbers[target]].snapshot)
                     })
                 try _checkingAssertions(_AuthoredAssertions(sites: [])) {
-                    try run.model.answerCondition(holds: fairnessWitness == nil)
+                    try run.model.answerCondition(holds: fairnessWitness == nil, _swiftTLAChoices: nil, _swiftTLAAssertions: $0)
                 }
             case .behavior:
                 guard let checker else { throw ExplorationError.configurationMismatch }
                 let exists = try checker.hasFairBehavior(initialStates: initialIDs)
-                try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.answerBehavior(exists: exists) }
+                try _checkingAssertions(_AuthoredAssertions(sites: [])) {
+                    try run.model.answerBehavior(exists: exists, _swiftTLAChoices: nil, _swiftTLAAssertions: $0)
+                }
             case .finished:
                 break questions
             }

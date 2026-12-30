@@ -16,11 +16,11 @@
 /// A service call's step: any element of `domain` in a check; the gateway's answer when an actor runs the model.
 @_documentation(visibility: internal)
 public func _serviceAnswer<Domain: Collection>(
-    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String, services: ServiceCalls?,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String, services: ServiceCalls?, choices: ChoiceScript?,
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable & Equatable {
     if let calls = services { return try _checked(calls.answer(site: site, call), in: domain(), site: site) }
-    return try _oneOf(domain())
+    return try _oneOf(domain(), choices: choices)
 }
 
 /// A run of the app reached a service call with no gateway to answer it.
@@ -50,7 +50,7 @@ where Domain.Element: Equatable {
 
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.
 @_documentation(visibility: internal)
-public func _serviceReturn(site: String, services: ServiceCalls?, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
+public func _serviceReturn(site: String, services: ServiceCalls?, choices: ChoiceScript?, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
     if let calls = services { try calls.answer(site: site, call) as Void }
 }
 
@@ -58,12 +58,12 @@ public func _serviceReturn(site: String, services: ServiceCalls?, _ call: @escap
 /// or no reply (`nil`) in a check. On an actor, the gateway's reply, or `nil` when the gateway threw.
 @_documentation(visibility: internal)
 public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
-    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String, services: ServiceCalls?,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String, services: ServiceCalls?, choices: ChoiceScript?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
 ) throws -> Domain.Element? where Domain.Element: Sendable & Equatable {
     guard let calls = services else {
-        guard try !_oneOf([false, true]) else { return nil }
-        return try _oneOf(domain())
+        guard try !_oneOf([false, true], choices: choices) else { return nil }
+        return try _oneOf(domain(), choices: choices)
     }
     switch try calls.attempt(site: site, call) {
     case .success(let reply): return try _checked(reply, in: domain(), site: site)
@@ -75,10 +75,10 @@ public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
 /// when it threw.
 @_documentation(visibility: internal)
 public func _serviceAttemptReturn<Failure: Error & Sendable>(
-    site: String, services: ServiceCalls?, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
+    site: String, services: ServiceCalls?, choices: ChoiceScript?, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
 ) throws -> Bool {
     guard let calls = services else {
-        return try !_oneOf([false, true])
+        return try !_oneOf([false, true], choices: choices)
     }
     if case .success = try calls.attempt(site: site, call) { return true }
     return false
@@ -89,16 +89,16 @@ public func _serviceAttemptReturn<Failure: Error & Sendable>(
 /// check, any element of `domain` or any element of `failures`.
 @_documentation(visibility: internal)
 public func _serviceAttempt<Domain: Collection, Failures: Collection>(
-    _ domain: @autoclosure () throws(Refusal) -> Domain, _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?, choices: ChoiceScript?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
 ) throws -> (Bool, Domain.Element, Failures.Element)
 where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable & Equatable {
     guard let calls = services else {
-        if try _oneOf([false, true]) {
-            let failure = try _oneOf(failures())
+        if try _oneOf([false, true], choices: choices) {
+            let failure = try _oneOf(failures(), choices: choices)
             return (false, try _first(domain()), failure)
         }
-        return (true, try _oneOf(domain()), try _first(failures()))
+        return (true, try _oneOf(domain(), choices: choices), try _first(failures()))
     }
     switch try calls.attempt(site: site, call) {
     case .success(let reply): return (true, try _checked(reply, in: domain(), site: site), try _first(failures()))
@@ -110,11 +110,11 @@ where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable &
 /// and the error.
 @_documentation(visibility: internal)
 public func _serviceAttemptReturn<Failures: Collection>(
-    _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?,
+    _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?, choices: ChoiceScript?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
 ) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable & Equatable {
     guard let calls = services else {
-        if try _oneOf([false, true]) { return (false, try _oneOf(failures())) }
+        if try _oneOf([false, true], choices: choices) { return (false, try _oneOf(failures(), choices: choices)) }
         return (true, try _first(failures()))
     }
     switch try calls.attempt(site: site, call) {
@@ -306,8 +306,8 @@ extension CheckableModel {
 
 /// A request answered in place, in a check: any of `replies`, each a successor of the step.
 @_documentation(visibility: internal)
-public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
-    guard let script = ChoiceScript.current, script.picker == nil else {
+public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply], choices: ChoiceScript?) -> Reply {
+    guard let script = choices, script.picker == nil else {
         // An app runs the request on its gateway; a reply picked at random would be one the service never gave.
         preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
     }
@@ -320,8 +320,8 @@ public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
 
 /// A request answered in place that replies with nothing, in a check: it changes nothing the check sees.
 @_documentation(visibility: internal)
-public func _inPlaceRequest() {
-    guard ChoiceScript.current?.picker == nil else {
+public func _inPlaceRequest(choices: ChoiceScript?) {
+    guard choices?.picker == nil else {
         preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
     }
 }

@@ -477,10 +477,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 }
                 try evaluating(action) {
                     try Spec.visitOwn(models, resuming: cursor, services: services, {
-                        try Spec.takeOwnerTurn(turn, on: &$0, resuming: cursor, services: services)
+                        guard try Spec._takeOwnerTurn(turn, on: &$0, services: services, choices: $1, assertions: $2) else {
+                            throw Refusal(reason: "The process cannot take this turn")
+                        }
                     }) {
                         try publish($0, from: models, on: shape.routes, as: action, site: number, ownerTurn: true,
-                                services: services, visit)
+                                resuming: cursor, services: services, visit)
                     }
                 }
             }
@@ -524,7 +526,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 case .step: successful = true
                 }
                 try publish(event, from: models, on: shape.routes, as: action, site: number,
-                            services: services, visit)
+                            resuming: cursor, services: services, visit)
             }
             return
         }
@@ -606,7 +608,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if case .capacityRejected = event, front != .accepted { front = .noRoom }
             if case .step = event { front = .accepted }
             try publish(event, from: models, on: routes, as: wire.delivery, site: index + 1,
-                        outbox: target, services: services, visit)
+                        outbox: target, resuming: cursor, services: services, visit)
         }
         try evaluating(wire.delivery) {
             var attempt = cursor
@@ -614,8 +616,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 guard let first = prior.first else { return }
                 // A rejected choice also occupies its place in the row. A
                 // preflight rejection outside the cursor has no continuation.
-                try ChoiceScript.$current.withValue(prior.choices) { try accept(first) }
-                guard let choices = prior.choices, choices.advance() else { return }
+                try accept(first)
+                let choices: ChoiceScript?
+                switch first {
+                case .step(let step, _, _, _): choices = step.choices
+                case .capacityRejected(let rejected): choices = rejected
+                case .attempt: throw SystemMachineError.memberMismatch
+                }
+                guard let choices, choices.advance() else { return }
                 attempt = _AuthoredCursor(script: choices)
             }
             try wire.visitReceiver(models, demand: demand, resuming: attempt, services: services, accept)
@@ -625,7 +633,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     func publish(_ event: SystemBoxEvent, from models: SystemModels, on routes: SystemRoutes<Spec>,
                  as action: Action, site: Int?, ownerTurn: Bool = false, outbox: Int? = nil,
-                 services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                 resuming cursor: _AuthoredCursor?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfRow.stop }
         }
@@ -640,7 +648,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     guard let site, wires.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
                     return (wires[site - 1], driver)
                 }
-                try Spec.settle(step, from: models, services: services, handlers: routes.handlers) { event in
+                try Spec.settle(step, from: models, services: services, resuming: cursor, handlers: routes.handlers) { event in
                     guard case .step(let settled, _, let consumed, _) = event else {
                         if case .capacityRejected = event { try yield(.capacityRejected(action)) }
                         return
@@ -651,16 +659,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     let visible = !ownerTurn || SystemScheduling.isMove(
                         changed: routed.member.snapshot != snapshot, said: !routed.outputs.isEmpty)
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
-                                                   outputs: routed.outputs, reply: step.reply, branch: branch, visible: visible)
+                                                   outputs: routed.outputs, reply: step.reply, branch: branch,
+                                                   visible: visible, choices: settled.choices)
                     if _TakenOutputs.recording {
                         var posts = routed.posts
                         if let outbox, !step.published.isEmpty {
                             let members = Spec.members
                             posts += step.published.map { wires[outbox].publication($0, in: members) }
                         }
-                        result.binding = .observed(.init(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
+                        result.binding = .live(settled.choices, .init(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
                                                      inside: site, outputs: routed.outputs, posts: posts, reply: step.reply,
-                                                     choice: recordedChoice(inside: site)))
+                                                     choice: settled.choices?.recorded(inside: site)))
                     }
                     try yield(.step(result))
                 }

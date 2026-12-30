@@ -10,13 +10,15 @@ import Synchronization
 @inlinable
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, sites: [AuthoredBranchLocation]? = [], resuming cursor: _AuthoredCursor? = nil,
-    _ body: (inout Model) throws -> Void,
-    _ visit: (Model) throws -> Void
+    _ body: (inout Model, ChoiceScript, _AuthoredAssertions?) throws -> Void,
+    _ visit: (Model, ChoiceScript) throws -> Void
 ) throws {
     guard let log = _AuthoredCursor.assertions(for: cursor, sites: sites) else {
-        return try forEachSuccessor(of: model, resuming: cursor, body, visit)
+        return try forEachSuccessor(of: model, resuming: cursor, { try body(&$0, $1, nil) }, visit)
     }
-    try forEachSuccessor(of: model, resuming: cursor, { model in try _checkingAssertions(log, resuming: cursor) { try body(&model) } }, visit)
+    try forEachSuccessor(of: model, resuming: cursor, { model, choices in
+        try _checkingAssertions(log, resuming: cursor) { try body(&model, choices, $0) }
+    }, visit)
 }
 
 /// Marks one call of an author's method. The machine writes `try _authoredStep(model.method())` for every method:
@@ -117,46 +119,51 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, caller
 @inline(never)
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, sites: [AuthoredBranchLocation]? = [], resuming cursor: _AuthoredCursor? = nil,
-    _ body: (inout Model) throws -> Void,
-    said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation]) throws -> Void
+    _ body: (inout Model, ChoiceScript, _AuthoredAssertions?) throws -> Void,
+    said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation], ChoiceScript) throws -> Void
 ) throws {
-    try _forEachAuthoredSuccessor(of: model, sites: sites, resuming: cursor, body) { next in
+    try _forEachAuthoredSuccessor(of: model, sites: sites, resuming: cursor, body) { next, choices in
         var next = next
         let outputs = said(&next)
-        try visit(next, outputs)
+        try visit(next, outputs, choices)
     }
 }
 
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
 /// itself said belongs to its own role.
 func _forEachAuthoredSuccessor<Model: _MemberSender>(
-    of model: Model, events: SystemBoxVisitor, continuingOutput: Bool = false,
+    of model: Model, events: SystemBoxVisitor, continuing sender: ChoiceScript? = nil,
     receiving: ReceiverDemand? = nil, resuming cursor: _AuthoredCursor? = nil,
-    _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
-    requests visit: (Model, [_AuthoredRequest]) throws -> Void
+    _ body: (inout Model, ChoiceScript, _AuthoredAssertions?) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
+    requests visit: (Model, [_AuthoredRequest], ChoiceScript) throws -> Void
 ) throws {
     let accepting: Bool
     if case .acceptance? = receiving { accepting = true } else { accepting = false }
-    try forEachSuccessor(of: model, continuingOutput: continuingOutput, resuming: cursor, { next in
+    let log = _AuthoredCursor.assertions(for: cursor, sites: [])
+    try forEachSuccessor(of: model, continuing: sender, resuming: cursor, { next, choices in
         next._swiftTLARequests = .init(accepting: accepting)
         // An accessor reports a failure when it returns. A direct send throws
         // at the call site. Both reject exactly the current choice.
         do {
-            try body(&next)
+            if let log {
+                try _checkingAssertions(log, resuming: cursor) { try body(&next, choices, $0) }
+            } else {
+                try body(&next, choices, nil)
+            }
             if let failure = next._swiftTLARequests?.failure { throw failure }
         } catch let refusal as Refusal {
             if let count = refusal.rejectedDemand {
                 guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                try events(.capacityRejected)
+                try events(.capacityRejected(choices))
             }
             throw refusal
         }
-    }, { next in
+    }, { next, choices in
         var next = next
         var requests = next._swiftTLARequests?.items ?? []
         next._swiftTLARequests = nil
         for output in said(&next) { requests.append(.init(output: output)) }
-        try visit(next, requests)
+        try visit(next, requests, choices)
     })
 }
 
@@ -194,9 +201,8 @@ public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { me
 
 /// The first failed assertion in one checked attempt. Outside checking a false
 /// assertion stops the program at the authored site.
-@usableFromInline
-final class _AuthoredAssertions: Sendable {
-    @TaskLocal static var current: _AuthoredAssertions?
+@_documentation(visibility: internal)
+public final class _AuthoredAssertions: Sendable {
     private let failed = Locked<AssertionPlace?>(nil)
     /// The asserts the step's claims know, by where their calls are; nil when any assert of the step counts.
     let sites: [AuthoredBranchLocation]?
@@ -206,7 +212,7 @@ final class _AuthoredAssertions: Sendable {
 
     /// Whether the assert in `file` (its `#fileID`) at `line` and `column` has a claim of its own.
     func knows(file: String, line: UInt, column: UInt) -> Bool {
-        sites.map { $0.contains { $0.locates(file: file, line: line, column: column) } } ?? true
+        sites.map { $0.contains { $0.locates(file: file, line: line, column: column, assertions: nil) } } ?? true
     }
 
     struct AssertionPlace: Sendable {
@@ -253,14 +259,14 @@ extension _AuthoredStepAssertions {
     @_transparent
     public func assert(_ condition: @autoclosure () -> Bool, _ message: @autoclosure () -> String = String(),
                        file: StaticString = #fileID, line: UInt = #line, column: UInt = #column) {
-        if !condition() { _authoredAssertionFailed(message(), owner: Self.self, file: file, line: line, column: column) }
+        if !condition() { _authoredAssertionFailed(message(), owner: Self.self, file: file, line: line, column: column, assertions: nil) }
     }
 
     /// `assert` in a static method of a model, as in an instance method.
     @_transparent
     public static func assert(_ condition: @autoclosure () -> Bool, _ message: @autoclosure () -> String = String(),
                               file: StaticString = #fileID, line: UInt = #line, column: UInt = #column) {
-        if !condition() { _authoredAssertionFailed(message(), owner: Self.self, file: file, line: line, column: column) }
+        if !condition() { _authoredAssertionFailed(message(), owner: Self.self, file: file, line: line, column: column, assertions: nil) }
     }
 }
 
@@ -270,9 +276,9 @@ extension _AuthoredStepAssertions {
 /// failure of the step at its line. Outside the checker's steps, as in an app, it stops the program at the author's line.
 @_documentation(visibility: internal)
 @inline(never)
-public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, file: StaticString, line: UInt, column: UInt) {
+public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, file: StaticString, line: UInt, column: UInt, assertions: _AuthoredAssertions?) {
     let text = message.isEmpty ? "" : ": " + message
-    guard let log = _AuthoredAssertions.current else { preconditionFailure("assert failed\(text)", file: file, line: line) }
+    guard let log = assertions else { preconditionFailure("assert failed\(text)", file: file, line: line) }
     let known = log.knows(file: "\(file)", line: line, column: column)
     log.record(.init(owner: owner.map(ObjectIdentifier.init), file: "\(file)", line: line, column: column, message: message, known: known))
     let place = "\(file):\(line):\(column)"
@@ -285,9 +291,9 @@ public func _authoredAssertionFailed(_ message: String, owner: Any.Type? = nil, 
 /// leaves it without a successor, as the TLA+ action guards each path; the first one counts, since the program stops
 /// there. One a claim knows is the claim's to report. Any other fails the step at its line.
 @usableFromInline
-func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil, _ body: () throws -> Void) throws {
+func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredCursor? = nil, _ body: (_AuthoredAssertions) throws -> Void) throws {
     var thrown: (any Error)?
-    do { try _AuthoredAssertions.$current.withValue(log) { try body() } } catch { thrown = error }
+    do { try body(log) } catch { thrown = error }
     if let first = log.take() {
         guard first.known else { throw first.failure }
         try cursor?.rejected(first)
@@ -299,10 +305,10 @@ func _checkingAssertions(_ log: _AuthoredAssertions, resuming cursor: _AuthoredC
 /// An owned turn nested inside a linked member still belongs to the calling
 /// operation. Only checked turns record their first failed assertion.
 func _firstFailedAssert(resuming cursor: _AuthoredCursor?,
-                        _ body: () throws -> Bool) throws -> (Bool, _AuthoredAssertions.AssertionPlace?) {
-    guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(), nil) }
+                        _ body: (_AuthoredAssertions?) throws -> Bool) throws -> (Bool, _AuthoredAssertions.AssertionPlace?) {
+    guard let log = _AuthoredCursor.assertions(for: cursor, sites: []) else { return (try body(nil), nil) }
     do {
-        let result = try _AuthoredAssertions.$current.withValue(log) { try body() }
+        let result = try body(log)
         return (result, log.take())
     } catch {
         // The failed assertion preceded this error. Keep its original site.

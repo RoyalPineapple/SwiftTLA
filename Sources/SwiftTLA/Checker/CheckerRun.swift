@@ -387,11 +387,11 @@ public struct MachineValidationTiming: Sendable {
 
 /// The engine owns its assertions, including one followed by refusal or another error.
 /// Run inside the same trial the holder already uses to decide whether this turn moves.
-func _checkingMove<Model: _LinkedModel>(_ model: inout Model, _ turn: Model._Turn) throws -> Bool {
+func _checkingMove<Model: _LinkedModel>(_ model: inout Model, _ turn: Model._Turn, _ choices: ChoiceScript) throws -> Bool {
     try _takeOwnedMove(on: &model, includeStutters: false) { trial in
         var moved = false
         try _checkingAssertions(_AuthoredAssertions(sites: [])) {
-            moved = try trial._take(turn, includeStutters: true)
+            moved = try trial._take(turn, includeStutters: true, services: nil, choices: choices, assertions: $0)
         }
         return moved
     }
@@ -430,7 +430,7 @@ public struct CheckerRun {
     /// delivers the top model's outputs in order. Only the struct is needed between inputs.
     mutating func send(_ reply: Checker.StepInput) throws -> [Checker.Output] {
         var outputs: [Checker.Output] = []
-        let accepted = try held.drive(apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
+        let accepted = try held.drive(apply: { try Self.answer(reply, on: &$0, choices: $1) }, take: _checkingMove,
                        publish: { model in
             outputs += model._said
             model._said.removeAll(keepingCapacity: true)
@@ -558,9 +558,9 @@ public struct CheckerRun {
 
     /// The bounded @In examples enumerate open checks. This typed call carries the
     /// actual reply. Checker and its owned callees validate its shape and phase.
-    private static func answer(_ reply: Checker.StepInput, on checker: inout Checker) throws -> Bool {
+    private static func answer(_ reply: Checker.StepInput, on checker: inout Checker, choices: ChoiceScript) throws -> Bool {
         func perform(on value: inout Checker) throws {
-            try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try value._performStep(reply) }
+            try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try value._performStep(reply, choices: choices, assertions: $0) }
         }
         do {
             if Checker._inputCommitsInPlace(reply) {
@@ -685,10 +685,8 @@ extension CheckerRun {
     // A callback may run another model. Neither its choices nor its readiness
     // queries belong to the transition that delivered the observation.
     private static func observing<Result>(_ body: () throws -> Result) rethrows -> Result {
-        try _withIndependentChoices {
-            guard _AuthoredEnabledness.current != nil else { return try body() }
-            return try _AuthoredEnabledness.$current.withValue(nil, operation: body)
-        }
+        guard _AuthoredEnabledness.current != nil else { return try body() }
+        return try _AuthoredEnabledness.$current.withValue(nil, operation: body)
     }
 
     public static func run<Machine: StateMachine>(

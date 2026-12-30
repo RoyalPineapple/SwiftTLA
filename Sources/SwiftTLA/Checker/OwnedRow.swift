@@ -140,7 +140,7 @@ extension SystemMachine {
         }
 
         func outcomes<Root: _LinkedComposable>(_ root: Root, _ action: Action?, turn: _OwnedTurn? = nil, ordinal: Int = 0,
-                                               operation: (inout Root) throws -> Bool) throws {
+                                               operation: (inout Root, ChoiceScript, _AuthoredAssertions?) throws -> Bool) throws {
             let number = turn?.number
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
             let bind = services?.gateway != nil ? Root._bindServices : nil
@@ -166,173 +166,172 @@ extension SystemMachine {
                 let moves = number == nil || SystemScheduling.isMove(
                     changed: after.snapshot != snapshot, said: !observations.isEmpty)
                 try replay?.verifyRecordedAttempt()
-                var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, reply: reply, visible: moves)
+                var step = MachineStep<Self>(action: action, successor: after, inside: number,
+                                             outputs: observations, reply: reply, visible: moves, choices: script)
                 if let taken {
-                    step.binding = .observed(.init(taken: taken, inside: number, outputs: observations, reply: reply,
+                    step.binding = .live(script, .init(taken: taken, inside: number, outputs: observations, reply: reply,
                                                choice: script.recorded(inside: number)))
                 }
                 try yield(.step(step))
             }
 
-            try ChoiceScript.$current.withValue(script) {
-                var prefix = Reuse.Prefix()
-                if let shared, let key {
-                    if enabled != nil, let answer = try shared.sites.withLock({ entries -> Bool? in
-                        switch entries[key] {
-                        case .consumed(let result): return result
-                        case .pending(var prior):
-                            if let assertion, prior.failures.contains(where: assertion.matches) {
-                                if !prior.reported.contains(assertion) {
-                                    prior.reported.append(assertion)
-                                    entries[key] = .pending(prior)
-                                }
-                                throw OwnedAssertion.Finding.failed
+            var prefix = Reuse.Prefix()
+            if let shared, let key {
+                if enabled != nil, let answer = try shared.sites.withLock({ entries -> Bool? in
+                    switch entries[key] {
+                    case .consumed(let result): return result
+                    case .pending(var prior):
+                        if let assertion, prior.failures.contains(where: assertion.matches) {
+                            if !prior.reported.contains(assertion) {
+                                prior.reported.append(assertion)
+                                entries[key] = .pending(prior)
                             }
-                            if prior.exhausted || (!exhaustive && !prior.successes.isEmpty) {
-                                return !prior.successes.isEmpty
-                            }
-                            return nil
-                        default: return nil
+                            throw OwnedAssertion.Finding.failed
                         }
-                    }) {
-                        if answer { try observe() }
-                        return
+                        if prior.exhausted || (!exhaustive && !prior.successes.isEmpty) {
+                            return !prior.successes.isEmpty
+                        }
+                        return nil
+                    default: return nil
                     }
-                    // Move the prefix out before calling a consumer. A move
-                    // guard may itself ask raw enabledness of an earlier site.
-                    prefix = shared.sites.withLock { entries in
-                        guard case .pending(let prior) = entries.removeValue(forKey: key) else { return .init() }
-                        return prior
-                    }
+                }) {
+                    if answer { try observe() }
+                    return
                 }
-                let continuation = prefix.continuation
-                prefix.continuation = nil
-                if enabled != nil {
-                    ready = !prefix.successes.isEmpty
-                } else if prefix.attempts > 0 {
-                    // Only the demanded prefix is retained. Release each
-                    // successful candidate as its ordered slot is consumed.
-                    var attempts = 0
-                    for index in prefix.successes.indices {
-                        guard let hit = prefix.successes[index], let next = hit.value as? Root else {
-                            throw SystemMachineError.memberMismatch
-                        }
-                        prefix.successes[index] = nil
-                        while attempts < hit.attempt {
-                            try attempt()
-                            attempts += 1
-                        }
-                        script.run.withLock { $0 = hit.run }
-                        if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(true) } }
-                        ready = true
-                        try deliver(next, reply: hit.reply, taken: hit.taken)
+                // Move the prefix out before calling a consumer. A move
+                // guard may itself ask raw enabledness of an earlier site.
+                prefix = shared.sites.withLock { entries in
+                    guard case .pending(let prior) = entries.removeValue(forKey: key) else { return .init() }
+                    return prior
+                }
+            }
+            let continuation = prefix.continuation
+            prefix.continuation = nil
+            if enabled != nil {
+                ready = !prefix.successes.isEmpty
+            } else if prefix.attempts > 0 {
+                // Only the demanded prefix is retained. Release each
+                // successful candidate as its ordered slot is consumed.
+                var attempts = 0
+                for index in prefix.successes.indices {
+                    guard let hit = prefix.successes[index], let next = hit.value as? Root else {
+                        throw SystemMachineError.memberMismatch
                     }
-                    while attempts < prefix.attempts {
+                    prefix.successes[index] = nil
+                    while attempts < hit.attempt {
                         try attempt()
                         attempts += 1
                     }
-                    if prefix.exhausted {
-                        if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(false) } }
-                        return
-                    }
-                    prefix = .init(reported: prefix.reported)
+                    script.run.withLock { $0 = hit.run }
+                    if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(true) } }
+                    ready = true
+                    try deliver(next, reply: hit.reply, taken: hit.taken)
                 }
-                // A suspended assertion can end on a rejected arm, after
-                // the last published success or before the very first one.
-                if let continuation { script.run.withLock { $0 = continuation } }
-                let collecting = shared != nil && enabled != nil && key != nil
-                if continuation == nil || script.advance() {
-                    repeat {
-                        try attempt()
-                        if collecting { prefix.attempts += 1 }
-                        var next = root
-                        try bind?(&next, services)
-                        var reply: TransitionEffectObservation?
-                        let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
-                        let took: Bool
-                        do {
-                            let (accepted, failure) = try _firstFailedAssert(resuming: cursor) {
-                                try _TakenOutputs.capture(in: taken) {
-                                    if let action, turn == nil, Self._hasReply(action) {
-                                        guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
-                                            throw SystemMachineError.memberMismatch
-                                        }
-                                        do {
-                                            reply = try Spec.perform(own, on: &model)
-                                        } catch let refusal as Refusal {
-                                            RefusalReasons.noteIfCollecting(refusal)
-                                            return false
-                                        }
-                                        guard let result = model as? Root, reply != nil else {
-                                            throw SystemMachineError.memberMismatch
-                                        }
-                                        next = result
-                                        return true
+                while attempts < prefix.attempts {
+                    try attempt()
+                    attempts += 1
+                }
+                if prefix.exhausted {
+                    if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(false) } }
+                    return
+                }
+                prefix = .init(reported: prefix.reported)
+            }
+            // A suspended assertion can end on a rejected arm, after
+            // the last published success or before the very first one.
+            if let continuation { script.run.withLock { $0 = continuation } }
+            let collecting = shared != nil && enabled != nil && key != nil
+            if continuation == nil || script.advance() {
+                repeat {
+                    try attempt()
+                    if collecting { prefix.attempts += 1 }
+                    var next = root
+                    try bind?(&next, services)
+                    var reply: TransitionEffectObservation?
+                    let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
+                    let took: Bool
+                    do {
+                        let (accepted, failure) = try _firstFailedAssert(resuming: cursor) { assertions in
+                            try _TakenOutputs.capture(in: taken) {
+                                if let action, turn == nil, Self._hasReply(action) {
+                                    guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
+                                        throw SystemMachineError.memberMismatch
                                     }
-                                    return try operation(&next)
+                                    do {
+                                        reply = try Spec.perform(own, on: &model, choices: script, assertions: assertions)
+                                    } catch let refusal as Refusal {
+                                        RefusalReasons.noteIfCollecting(refusal)
+                                        return false
+                                    }
+                                    guard let result = model as? Root, reply != nil else {
+                                        throw SystemMachineError.memberMismatch
+                                    }
+                                    next = result
+                                    return true
                                 }
+                                return try operation(&next, script, assertions)
                             }
-                            if let failure {
-                                // Remaining arms failing a reported assertion are
-                                // refusals. An unrelated fault still stops the row.
-                                if prefix.reported.contains(where: { $0.matches(failure) }) { continue }
-                                guard let assertion, failure.owner == assertion.owner, let shared, let key else {
-                                    throw failure.failure
-                                }
-                                prefix.failures.append(failure)
-                                if assertion.matches(failure) {
-                                    prefix.reported.append(assertion)
-                                    prefix.continuation = script.run.withLock { $0 }
-                                    shared.save(prefix, at: key)
-                                    throw OwnedAssertion.Finding.failed
-                                }
-                                continue
-                            }
-                            if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
-                            took = accepted
-                        } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
-                            guard let action else { throw reason }
-                            throw MachineActionEvaluationFailure(action: action, reason: reason)
                         }
-                        guard took else { continue }
-                        try bind?(&next, nil)
-                        if enabled != nil {
-                            if collecting {
-                                let run = script.run.withLock { $0 }
-                                let handlers = taken?.withLock { $0.taken }
-                                prefix.successes.append(.init(attempt: prefix.attempts, value: next, reply: reply, run: run, taken: handlers))
+                        if let failure {
+                            // Remaining arms failing a reported assertion are
+                            // refusals. An unrelated fault still stops the row.
+                            if prefix.reported.contains(where: { $0.matches(failure) }) { continue }
+                            guard let assertion, failure.owner == assertion.owner, let shared, let key else {
+                                throw failure.failure
                             }
-                            if !exhaustive {
-                                if let shared, let key {
-                                    prefix.continuation = script.run.withLock { $0 }
-                                    shared.save(prefix, at: key)
-                                }
-                                try observe()
-                                return
+                            prefix.failures.append(failure)
+                            if assertion.matches(failure) {
+                                prefix.reported.append(assertion)
+                                prefix.continuation = script.run.withLock { $0 }
+                                shared.save(prefix, at: key)
+                                throw OwnedAssertion.Finding.failed
                             }
-                            ready = true
                             continue
                         }
-                        if !ready, let shared, let key { shared.sites.withLock { $0[key] = .consumed(true) } }
-                        ready = true
-                        try deliver(next, reply: reply, taken: taken?.withLock { $0.taken })
-                    } while script.advance()
-                }
-                if let shared, let key {
-                    if collecting {
-                        prefix.exhausted = true
-                        shared.save(prefix, at: key)
-                    } else if !ready {
-                        shared.sites.withLock { $0[key] = .consumed(false) }
+                        if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
+                        took = accepted
+                    } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                        guard let action else { throw reason }
+                        throw MachineActionEvaluationFailure(action: action, reason: reason)
                     }
-                }
-                if ready, let enabled { enabled(turn) }
+                    guard took else { continue }
+                    try bind?(&next, nil)
+                    if enabled != nil {
+                        if collecting {
+                            let run = script.run.withLock { $0 }
+                            let handlers = taken?.withLock { $0.taken }
+                            prefix.successes.append(.init(attempt: prefix.attempts, value: next, reply: reply, run: run, taken: handlers))
+                        }
+                        if !exhaustive {
+                            if let shared, let key {
+                                prefix.continuation = script.run.withLock { $0 }
+                                shared.save(prefix, at: key)
+                            }
+                            try observe()
+                            return
+                        }
+                        ready = true
+                        continue
+                    }
+                    if !ready, let shared, let key { shared.sites.withLock { $0[key] = .consumed(true) } }
+                    ready = true
+                    try deliver(next, reply: reply, taken: taken?.withLock { $0.taken })
+                } while script.advance()
             }
+            if let shared, let key {
+                if collecting {
+                    prefix.exhausted = true
+                    shared.save(prefix, at: key)
+                } else if !ready {
+                    shared.sites.withLock { $0[key] = .consumed(false) }
+                }
+            }
+            if ready, let enabled { enabled(turn) }
         }
 
         func apply<Root: _LinkedComposable>(_ root: Root, _ action: Action, ordinal: Int) throws {
             guard let input = action as? Root._Input else { throw SystemMachineError.memberMismatch }
-            try outcomes(root, action, ordinal: ordinal) { $0._apply(input, admitted: true) }
+            try outcomes(root, action, ordinal: ordinal) { $0._apply(input, admitted: true, choices: $1, assertions: $2) }
         }
 
         func outside() throws {
@@ -354,7 +353,7 @@ extension SystemMachine {
                     try evaluating(action) {
                         var reply: TransitionEffectObservation?
                         try Spec.visitOwn(models, resuming: cursor, services: services, {
-                            reply = try Spec.perform(own, on: &$0)
+                            reply = try Spec.perform(own, on: &$0, choices: $1, assertions: $2)
                         }) { event in
                             var result = event
                             if case .step(var step, let branch, let taken, let nested) = event {
@@ -362,7 +361,7 @@ extension SystemMachine {
                                 result = .step(step, branch: branch, taken: taken, nested: nested)
                             }
                             try publish(result, from: models, on: shape.routes, as: action, site: nil,
-                                        services: services, visit)
+                                        resuming: cursor, services: services, visit)
                         }
                     }
                 }
@@ -386,7 +385,7 @@ extension SystemMachine {
                         return
                     }
                     try outcomes(root, nil, turn: site) {
-                        try $0._take(turn, includeStutters: true)
+                        try $0._take(turn, includeStutters: true, services: nil, choices: $1, assertions: $2)
                     }
                     return
                 }
@@ -402,7 +401,7 @@ extension SystemMachine {
                     return
                 }
                 try outcomes(root, action, turn: site) {
-                    try $0._take(turn, includeStutters: true)
+                    try $0._take(turn, includeStutters: true, services: nil, choices: $1, assertions: $2)
                 }
             }
             if let inside, selected == nil, enabled == nil, replay == nil,

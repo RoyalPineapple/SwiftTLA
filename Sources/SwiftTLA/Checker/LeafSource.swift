@@ -36,7 +36,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     /// Only the requested action runs. A success answers enabledness, while a
     /// rejected choice can answer an assertion even when it yields no state.
     func answer(_ question: Question, for action: Machine.Action,
-                _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void) throws -> Bool {
+                _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void) throws -> Bool {
         let next: Next = try bindings.withLock { bindings in
             guard let previous = bindings[action] else {
                 bindings[action] = Demand()
@@ -65,7 +65,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             if question.matches(first) { throw _AuthoredCursor.Found.first }
         }
         do {
-            try produce(cursor) { result, reply in
+            try produce(cursor) { result, reply, _ in
                 let run = script.run.withLock { $0 }
                 bindings.withLock {
                     $0[action]?.enabled = true
@@ -173,7 +173,7 @@ public struct _AuthoredCursor: Sendable {
     static func assertions(for cursor: Self?, sites: [AuthoredBranchLocation]?) -> _AuthoredAssertions? {
         switch cursor?.source {
         case .application: return nil
-        case .probe: return _AuthoredAssertions.current.map { _ in _AuthoredAssertions(sites: sites) }
+        case .probe: return nil
         case .resuming, .inspecting, .selecting, nil: return _AuthoredAssertions(sites: sites)
         }
     }
@@ -215,7 +215,7 @@ public struct _AuthoredCursor: Sendable {
 
     public static func holds<Machine: StateMachine>(
         at site: AuthoredBranchLocation?, on machine: Machine, for action: Machine.Action,
-        _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
+        _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
         guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
         if let enclosing = source.enclosing {
@@ -228,7 +228,7 @@ public struct _AuthoredCursor: Sendable {
 
     public static func enabled<Machine: StateMachine>(
         on machine: Machine, for action: Machine.Action, query: Query = .observation,
-        _ produce: (Self?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
+        _ produce: (Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
         if let row = _AuthoredEnabledness.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
@@ -238,9 +238,7 @@ public struct _AuthoredCursor: Sendable {
             return try source.answer(.enabled, for: action, produce)
         }
         do {
-            try ChoiceScript.$current.withValue(nil) {
-                try produce(query == .authored ? Self(.probe) : nil) { _, _ in throw Found.first }
-            }
+            try produce(query == .authored ? Self(.probe) : nil) { _, _, _ in throw Found.first }
             return false
         } catch Found.first {
             return true
@@ -249,8 +247,8 @@ public struct _AuthoredCursor: Sendable {
 
     public static func visit<Machine: StateMachine>(
         on machine: Machine, for action: Machine.Action, selected: Bool, resuming cursor: Self?,
-        _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void,
-        _ visit: (Machine, TransitionEffectObservation?) throws -> Void
+        _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void,
+        _ visit: (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void
     ) throws {
         try withoutActuallyEscaping(visit) { visit in
             if let cursor { return try produce(cursor, visit) }
@@ -263,12 +261,12 @@ public struct _AuthoredCursor: Sendable {
                 return prior
             }
             var enabled = prior?.enabled ?? false
-            func deliver(_ next: Machine, _ reply: TransitionEffectObservation?) throws {
+            func deliver(_ next: Machine, _ reply: TransitionEffectObservation?, _ script: ChoiceScript) throws {
                 if !enabled {
                     enabled = true
                     source.bindings.withLock { $0[action]?.enabled = true }
                 }
-                try visit(next, reply)
+                try visit(next, reply, script)
             }
             // The enclosing network can ask about idle before checking its
             // members. Preserve rejected arms too, without retaining their states.
@@ -290,7 +288,7 @@ public struct _AuthoredCursor: Sendable {
             let script = ChoiceScript()
             for (next, reply, run) in prior.successes {
                 script.run.withLock { $0 = run }
-                try ChoiceScript.$current.withValue(script) { try visit(next, reply) }
+                try visit(next, reply, script)
             }
             guard let run = prior.continuation else { return }
             script.run.withLock { $0 = run }
