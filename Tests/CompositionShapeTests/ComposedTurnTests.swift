@@ -52,6 +52,16 @@ struct ComposedTurnTests {
             #expect(receipt.taken.map(\.method) == ["read", "read"])
             #expect(try receipt.taken.map { try $0.output.value(as: ProductPair.Output.self) }
                 == [.measured(value: 1), .measured(value: 3)])
+            let turn = try #require(try start._recordedTurn(step.action, from: start.snapshot,
+                                                            to: step.successor.snapshot, receipt: receipt))
+            #expect(turn.choice == script)
+            #expect(turn.events.moves.map(\.action) == ["publish", "read", "read"])
+            #expect(turn.events.moves.map(\.path) == ["signal", "self", "self"])
+            #expect(turn.events.moves.compactMap { $0.output?.arguments } == [[.int(1)], [.int(3)]])
+            #expect(turn.events.queued.map(\.receiver) == ["sink", "sink"])
+            #expect(turn.events.queued.map(\.effect) == ["ping", "ping"])
+            #expect(turn.events.pending == turn.events.queued)
+            #expect(turn.events.delivered.isEmpty)
             var delivered = 0
             try start.replayOccurrence(step.action, choice: script) { replay in
                 delivered += 1

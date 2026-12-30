@@ -11,7 +11,48 @@ struct HandlerInvocation: Equatable, Sendable {
         let message = try RecordedTurn.Message.output(output, from: sender)
         let move = RecordedTurn.Move(kind: .handler, path: "self", action: method, location: location, output: message)
         guard !owner.isEmpty else { return move }
-        return RecordedTurn.Events(moves: [move]).under(owner).moves[0]
+        return move.under(owner)
+    }
+}
+
+/// A push committed by the router. Keep the typed payload and the concrete
+/// role at publication, even if the same turn removes or replaces the sender.
+/// Only rendering converts payloads to checked values and presentation text.
+struct _WirePost: Equatable, Sendable {
+    let request: TransitionEffectObservation
+    let role: String
+    let inputs: [String: String]?
+    var owner = ""
+
+    func under(_ role: String) -> Self {
+        var scoped = self
+        scoped.owner = owner.isEmpty ? role : role + "." + owner
+        return scoped
+    }
+
+    func message() throws -> RecordedTurn.Message {
+        let message: RecordedTurn.Message
+        if let inputs {
+            message = try .output(request, from: role, inputs: inputs)
+        } else {
+            guard let action = request.arguments.first, action.label == "action",
+                  case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
+            message = try .init(sender: request.address?.caller ?? "self", receiver: role, effect: name,
+                                arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address,
+                                text: request.swiftText())
+        }
+        guard !owner.isEmpty else { return message }
+        return message.under(owner)
+    }
+}
+
+extension SystemWire {
+    func publication(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) -> _WirePost {
+        .init(request: request, role: path(in: members), inputs: carried == nil ? members[linkedMember].inputNames : nil)
+    }
+
+    func message(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) throws -> RecordedTurn.Message {
+        try publication(request, in: members).message()
     }
 }
 
@@ -71,71 +112,163 @@ extension Dictionary where Key == Int, Value == TurnReceipt {
     }
 }
 
+private extension RecordedTurn.Message {
+    static func output(_ request: TransitionEffectObservation, from sender: String, inputs: [String: String] = [:]) throws -> Self {
+        try .init(sender: sender, receiver: request.address?.caller ?? "self", effect: request.baseName,
+                  arguments: request.arguments.map { try $0.formalValue }, address: request.address,
+                  text: request.swiftText(inputs: inputs))
+    }
+
+    func under(_ role: String) -> Self {
+        Self(sender: RecordedTurn.path(sender, under: role), receiver: RecordedTurn.path(receiver, under: role),
+             effect: effect, arguments: arguments, address: address, text: text)
+    }
+}
+
+private extension RecordedTurn.Move {
+    func under(_ role: String) -> Self {
+        Self(kind: kind == .parent ? .member : kind, path: RecordedTurn.path(path, under: role),
+             action: action, location: location, output: output?.under(role))
+    }
+}
+
 extension StateMachine {
     /// A witness carries the receipt of its own edge, never a lookup by endpoints.
     package func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity,
                                receipt: TurnReceipt?) throws -> RecordedTurn? {
-        guard let system = self as? any RecordedSystem, let action, let before else {
+        guard let action, let before, let source = before as? SystemSnapshot, let destination = after as? SystemSnapshot else {
             return try _recordedTurn(action, from: before, to: after)
         }
-        guard let source = before as? SystemSnapshot, let target = after as? SystemSnapshot else {
-            throw SystemMachineError.memberMismatch
+        func project<S: SystemSpecification>(_ spec: S.Type) throws -> RecordedTurn? {
+            guard self is SystemMachine<S> else { return try _recordedTurn(action, from: before, to: after) }
+            guard let receipt else { return nil }
+            guard source.specification == spec, let selected = action as? S.Action else { throw SystemMachineError.memberMismatch }
+            return try RecordedTurn.project(spec, selected, from: source, to: destination, receipt: receipt)
         }
-        return try system.record(action, from: source, to: target, receipt: receipt)
+        return try project(destination.specification)
     }
 }
 
-private protocol RecordedSystem {
-    func record(_ input: any Hashable & Sendable, from: SystemSnapshot, to: SystemSnapshot,
-                receipt: TurnReceipt?) throws -> RecordedTurn?
-    var snapshot: SystemSnapshot { get }
-    func nestedEvents(_ input: (any Hashable & Sendable)?, from before: SystemSnapshot?,
-                      receipt: TurnReceipt?) throws -> RecordedTurn.Events
-    static func ownedLabel(_ action: any Hashable & Sendable, in parts: [SystemMemberState]) throws -> RecordedTurn.Events
+extension SystemMachine {
+    /// Roots and implicit stutters have no incoming physical occurrence.
+    public func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity) throws -> RecordedTurn? {
+        guard action == nil else { return nil }
+        return try RecordedTurn.project(Spec.self, nil, from: before, to: after, receipt: nil,
+                                        configuration: before == nil ? configuration : nil)
+    }
 }
 
-extension SystemMachine: RecordedSystem {
-    static func memberEvents<M: SystemMemberMachine>(
+private extension RecordedTurn {
+    static func path(_ name: String, under role: String) -> String { name == "self" ? role : role + "." + name }
+
+    static func project<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from before: SystemSnapshot?,
+                                                to after: SystemSnapshot, receipt: TurnReceipt?,
+                                                configuration: S.Configuration? = nil) throws -> Self {
+        // A sender can be retired by the occurrence being displayed. Resolve the
+        // physical label and the delivered head against its original roster.
+        let source = SystemMachine<S>.reportParts(before)
+        let destination = SystemMachine<S>.reportParts(after)
+        let call = try action.map { action in try SystemMachine<S>.formalCall(for: action) { (source.states, source.wires) } }
+        let events = try Events(spec, action, from: source, to: destination, receipt: receipt)
+        let state = try SystemMachine<S>.project(after, layout: .flat, parts: destination)
+        var turn = Self(events: events, call: call, state: state.entries.map(Field.init),
+                        configuration: try? configuration?.formalParameters().entries.map(Field.init),
+                        choice: receipt?.choice, inside: receipt?.inside)
+        if let reply = receipt?.reply { turn.reply = try .output(reply, from: "self") }
+        if let outputs = receipt?.outputs, !outputs.isEmpty {
+            turn.emitted = try outputs.map { try .output($0, from: "self") }
+        }
+        return turn
+    }
+}
+
+private extension RecordedTurn.Events {
+    init<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from source: SystemMachine<S>.ReportParts,
+                                 to destination: @autoclosure () -> SystemMachine<S>.ReportParts, receipt: TurnReceipt?) throws {
+        self.init()
+        if let action, let own = S._ownAction(action) {
+            let name = _reportValue(own)
+            let method = String(name.prefix { $0 != "(" })
+            moves.append(.init(kind: .parent, path: "self", action: name, location: S._ownerLocation(method)))
+        }
+        if S._hasLinkedMembers {
+            try appendNetwork(spec, action, from: source, to: destination(), receipt: receipt)
+            return
+        }
+        guard let action else { return }
+        if moves.isEmpty, let (index, input) = S._insideAction(action), let member = source.states[index].base {
+            // The original owner already retained the entire synchronous cascade.
+            // Descend only to label its selected leaf.
+            try appendMember(member, role: S.members[index].role, before: source.states[index], action: input,
+                             delivered: nil, receipt: nil)
+        }
+        if let receipt { moves += try receipt.taken.map { try $0.move() } }
+    }
+
+    mutating func appendNetwork<S: SystemSpecification>(_ spec: S.Type, _ action: S.Action?, from source: SystemMachine<S>.ReportParts,
+                                                        to destination: SystemMachine<S>.ReportParts, receipt: TurnReceipt?) throws {
+        let members = S.members
+        let selected = action.flatMap(S._insideAction)
+        let delivery = receipt?.inside.flatMap { site in
+            site > 0 && site <= source.wires.count ? site - 1 : nil
+        }
+        if let delivery {
+            guard source.wires[delivery].delivery == action, source.queues.indices.contains(delivery),
+                  !source.queues[delivery].pending.isEmpty else { throw SystemMachineError.memberMismatch }
+        }
+        let wire = delivery.map { source.wires[$0] }
+        let head = delivery.flatMap { source.queues[$0].pending.first }
+        for (index, member) in members.enumerated() {
+            // A dictionary's physical copy identity travels with the wire and the projected fields.
+            guard let machine = destination.states[index].base else { continue }
+            let input = selected?.0 == index ? selected?.1 : nil
+            let sent = wire?.carried != nil && wire?.linkedMember == index
+            try appendMember(machine, role: member.role, before: source.states.isEmpty ? nil : source.states[index],
+                             action: input, delivered: sent ? head : nil, receipt: receipt?.nested[index])
+        }
+        if let receipt { moves += try receipt.taken.map { try $0.move() } }
+        if let wire, let head { delivered.append(try wire.message(head, in: members)) }
+        if let receipt { queued += try receipt.posts.map { try $0.message() } }
+        for (index, wire) in destination.wires.enumerated() {
+            pending += try destination.queues[index].pending.map { try wire.message($0, in: members) }
+        }
+    }
+
+    mutating func appendMember<M: SystemMemberMachine>(
         _ machine: M, role: String, before: SystemMemberState?, action: (any Hashable & Sendable)?,
-        delivered: TransitionEffectObservation?, receipt: TurnReceipt? = nil
-    ) throws -> RecordedTurn.Events {
+        delivered message: TransitionEffectObservation?, receipt: TurnReceipt?
+    ) throws {
         let previous = try before?.machine(as: M.self)
-        let input = try delivered.map { try LinkedDoorSend.action($0, as: M.Action.self) } ?? (action as? M.Action)
-        if let nested = machine as? any RecordedSystem {
-            var events = try nested.nestedEvents(input, from: previous?.snapshot as? SystemSnapshot, receipt: receipt).under(role)
-            if delivered != nil, let first = events.moves.first {
-                events.moves[0] = .init(kind: .delivery, path: first.path, action: first.action, location: first.location)
+        let input = try message.map { try LinkedDoorSend.action($0, as: M.Action.self) } ?? (action as? M.Action)
+        if M.Identity.self == SystemSnapshot.self, let after = machine.snapshot as? SystemSnapshot {
+            // The outer projection includes the member fields. Read only the
+            // nested events, opening the concrete specification stored at admission.
+            func nested<S: SystemSpecification>(_ spec: S.Type) throws -> Self {
+                guard machine is SystemMachine<S> else { throw SystemMachineError.memberMismatch }
+                let selected = try input.map { input in
+                    guard let selected = input as? S.Action else { throw SystemMachineError.memberMismatch }
+                    return selected
+                }
+                return try Self(spec, selected, from: SystemMachine<S>.reportParts(previous?.snapshot as? SystemSnapshot),
+                                to: SystemMachine<S>.reportParts(after), receipt: receipt)
             }
-            return events
+            let events = try nested(after.specification)
+            for (index, move) in events.moves.enumerated() {
+                let scoped = move.under(role)
+                if message != nil && index == 0 {
+                    moves.append(.init(kind: .delivery, path: scoped.path, action: scoped.action, location: scoped.location))
+                } else {
+                    moves.append(scoped)
+                }
+            }
+            queued += events.queued.map { $0.under(role) }
+            delivered += events.delivered.map { $0.under(role) }
+            pending += events.pending.map { $0.under(role) }
+        } else if let input {
+            let name = _reportValue(input)
+            let method = String(name.prefix { $0 != "(" })
+            let kind: RecordedTurn.Move.Kind = message != nil ? .delivery : role == "self" ? .parent : .member
+            moves.append(.init(kind: kind, path: role, action: message == nil ? name : method, location: M._actionLocations[method]))
         }
-        guard let input else { return .init() }
-        let name = _reportValue(input)
-        let method = String(name.prefix { $0 != "(" })
-        let kind: RecordedTurn.Move.Kind = delivered != nil ? .delivery : role == "self" ? .parent : .member
-        let move = RecordedTurn.Move(kind: kind, path: role, action: delivered == nil ? name : method,
-                                     location: M._actionLocations[method])
-        return .init(moves: [move])
-    }
-
-    static func ownerLabel(_ own: Spec.OwnAction) -> RecordedTurn.Events {
-        let name = _reportValue(own)
-        let method = String(name.prefix { $0 != "(" })
-        return .init(moves: [.init(kind: .parent, path: "self", action: name, location: Spec._ownerLocation(method))])
-    }
-
-    /// Name the selected leaf without replaying each ancestor. Only the root
-    /// sees the whole handler cascade and can match the recorded arrival.
-    static func ownedLabel(_ input: any Hashable & Sendable, in parts: [SystemMemberState]) throws -> RecordedTurn.Events {
-        guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
-        if let own = Spec._ownAction(action) {
-            return Self.ownerLabel(own)
-        }
-        guard let (index, selected) = Spec._insideAction(action),
-              let member = parts[index].base else { return .init() }
-        let role = Spec.members[index].role
-        if let nested = member as? any RecordedSystem {
-            return try type(of: nested).ownedLabel(selected, in: nested.snapshot.members).under(role)
-        }
-        return try Self.memberEvents(member, role: role, before: nil, action: selected, delivered: nil)
     }
 }

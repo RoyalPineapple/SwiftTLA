@@ -43,3 +43,60 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
             hasCompleteYieldEvidence: evidence?.isPartial == false)
     }
 }
+
+/// A turn of a composed model. Only the chosen path is recorded.
+public struct RecordedTurn: Codable, Equatable, Sendable {
+    public struct Move: Codable, Equatable, Sendable {
+        public enum Kind: String, Codable, Sendable { case parent, member, handler, delivery }
+        public let kind: Kind
+        public let path: String
+        public let action: String
+        public let location: AuthoredBranchLocation?
+        /// The member output that invoked this handler, including outputs handled inline.
+        public internal(set) var output: Message?
+    }
+
+    public struct Message: Codable, Equatable, Sendable {
+        public let sender: String
+        public let receiver: String
+        public let effect: String
+        public let arguments: [TLAValue]
+        public internal(set) var address: LinkedReturnAddress?
+        /// The message as Swift writes it: `call(number: 2, item: blt)`. A report prints this; `arguments` holds the
+        /// checked values.
+        public let text: String
+
+        /// The checked values identify a message. Its text is for a reader.
+        public static func == (left: Self, right: Self) -> Bool {
+            left.sender == right.sender && left.receiver == right.receiver && left.effect == right.effect
+                && left.arguments == right.arguments && left.address == right.address
+        }
+    }
+
+    public struct Events: Codable, Equatable, Sendable {
+        public internal(set) var moves: [Move] = []
+        public internal(set) var queued: [Message] = []
+        public internal(set) var delivered: [Message] = []
+        public internal(set) var pending: [Message] = []
+    }
+
+    public let events: Events
+    // The check runs in another process. Keep the grounded call and projected values separate from display text.
+    package let call: FormalActionCall?
+    package let state: [Field]
+    package let configuration: [Field]?
+    package var choice: RecordedChoice?
+    package var inside: Int?
+    package var emitted: [Message]?
+    package var reply: Message?
+
+    package struct Field: Codable, Equatable, Sendable {
+        let name: String
+        let value: TLAValue
+
+        init(_ entry: TLAStateProjection.Entry) {
+            name = entry.token.description
+            value = entry.value
+        }
+    }
+}
