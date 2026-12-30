@@ -309,7 +309,7 @@ jobs:
           from pathlib import Path
           import runpy, sys
           probes = runpy.run_path(sys.argv[1])
-          finished, skipped = probes["observed"](Path(sys.argv[2]), native=True)
+          finished, skipped = probes["observed"](Path(sys.argv[2]), native=True, multiple_products=True)
           expected = {
               "AccessoryResetPairTests/missingResetNoticeBreaksThePolicy",
               "AccessoryResetPairTests/installedResetNoticeKeepsThePolicy",

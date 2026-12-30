@@ -307,6 +307,24 @@ class SupplementSelectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 probes["supplement"](self.native)
 
+    def test_client_products_must_each_finish_once(self):
+        first = (self.tlc / f"{self.product}.jsonl").read_text()
+        second = (self.tlc / f"{self.gate}.jsonl").read_text()
+        path = self.tlc / "client.jsonl"
+        path.write_text(first + second)
+        with self.assertRaises(ValueError):
+            probes["observed"](path, native=True)
+        for text in [first + second, second + first]:
+            path.write_text(text)
+            ran, skipped = probes["observed"](path, native=True, multiple_products=True)
+            self.assertFalse(skipped)
+            self.assertEqual({probes["selector"](t) for t in ran}, {self.remaining, self.extension})
+        for text in [first + first, first + second.replace('"pass"', '"fail"'),
+                     first + second[:second.rfind('\n', 0, -1)], ""]:
+            path.write_text(text)
+            with self.assertRaises(ValueError):
+                probes["observed"](path, native=True, multiple_products=True)
+
     def test_incomplete_or_failed_stream(self):
         path = self.tlc / f"{self.product}.jsonl"
         full = path.read_text().splitlines()

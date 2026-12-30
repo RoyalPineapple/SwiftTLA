@@ -3,7 +3,7 @@
 
 import argparse
 from collections import Counter
-from itertools import product
+from itertools import chain, product
 import json
 from pathlib import Path
 import re
@@ -363,51 +363,68 @@ PRODUCTS = ("SwiftTLATests", "SwiftTLAGateTests")
 SERIAL_TLC = {"SystemSchedulingModelTests/tlcChecksTheClaims", "CheckerSelfCheckTests/comparesSmallGraphs"}
 
 
-def observed(path, *, native=False):
+def observed(path, *, native=False, multiple_products=False):
+    """SwiftPM can append one complete Swift Testing run per test product."""
+    finished, skipped = set(), set()
+    with path.open() as stream:
+        for first in stream:
+            if (finished or skipped) and not multiple_products:
+                raise ValueError(f"{path}: repeated Swift Testing run")
+            ran, omitted = observed_run(path, chain((first,), stream), native)
+            if (ran | omitted) & (finished | skipped):
+                raise ValueError(f"{path}: repeated function across test products")
+            finished.update(ran)
+            skipped.update(omitted)
+    if not finished and not skipped:
+        raise ValueError(f"{path}: no Swift Testing run")
+    return finished, skipped
+
+
+def observed_run(path, stream, native):
     """Swift Testing v0. Use function IDs, never display labels or source file stems."""
     declared, started, ended, skipped = {}, Counter(), Counter(), Counter()
     begins, finishes, arguments = Counter(), Counter(), Counter()
     suites = set()
     known = set()
     opened = closed = 0
-    with path.open() as stream:
-        for line in stream:
-            record = json.loads(line)
-            if record["version"] != 0:
-                raise ValueError(f"{path}: unsupported Swift Testing event stream")
-            item = record["payload"]
-            kind = item["kind"]
-            if record["kind"] == "test" and kind == "suite":
-                suites.add(item["id"])
-            elif record["kind"] == "test" and kind == "function":
-                test = item["id"]
-                if test in declared:
-                    raise ValueError(f"{path}: duplicate test {test}")
-                declared[test] = item["isParameterized"]
-                if item["isParameterized"]:
-                    arguments.update((test, case["id"]) for case in item.get("_testCases", ()))
-            elif record["kind"] == "event":
-                if kind == "runStarted":
-                    opened += 1
-                elif kind == "runEnded":
-                    closed += 1
-                    completion = "passWithKnownIssue" if known else "pass"
-                    summary = [msg["text"] for msg in item["messages"] if msg["symbol"] == completion]
-                    if len(summary) != 1 or not re.match(rf"Test run with {len(declared)} tests? ", summary[0]):
-                        raise ValueError(f"{path}: missing clean completion for {len(declared)} functions")
-                elif kind == "issueRecorded":
-                    # Native #check tests can intentionally receive and inspect a public issue.
-                    if not native or item["issue"].get("isKnown") is not True:
-                        raise ValueError(f"{path}: unexpected issue")
-                    known.add(item["testID"])
-                elif kind in ("testStarted", "testEnded", "testSkipped"):
-                    target = {"testStarted": started, "testEnded": ended, "testSkipped": skipped}[kind]
-                    target[item["testID"]] += 1
-                elif kind in ("testCaseStarted", "testCaseEnded"):
-                    target = begins if kind == "testCaseStarted" else finishes
-                    target[item["testID"], item.get("_testCase", {}).get("id")] += 1
-                elif kind in ("testCancelled", "testCaseCancelled"):
-                    raise ValueError(f"{path}: cancellation")
+    for line in stream:
+        record = json.loads(line)
+        if record["version"] != 0:
+            raise ValueError(f"{path}: unsupported Swift Testing event stream")
+        item = record["payload"]
+        kind = item["kind"]
+        if record["kind"] == "test" and kind == "suite":
+            suites.add(item["id"])
+        elif record["kind"] == "test" and kind == "function":
+            test = item["id"]
+            if test in declared:
+                raise ValueError(f"{path}: duplicate test {test}")
+            declared[test] = item["isParameterized"]
+            if item["isParameterized"]:
+                arguments.update((test, case["id"]) for case in item.get("_testCases", ()))
+        elif record["kind"] == "event":
+            if kind == "runStarted":
+                opened += 1
+            elif kind == "runEnded":
+                closed += 1
+                completion = "passWithKnownIssue" if known else "pass"
+                summary = [msg["text"] for msg in item["messages"] if msg["symbol"] == completion]
+                if len(summary) != 1 or not re.match(rf"Test run with {len(declared)} tests? ", summary[0]):
+                    raise ValueError(f"{path}: missing clean completion for {len(declared)} functions")
+                break
+            elif kind == "issueRecorded":
+                # Native #check tests can intentionally receive and inspect a public issue.
+                if not native or item["issue"].get("isKnown") is not True:
+                    raise ValueError(f"{path}: unexpected issue")
+                known.add(item["testID"])
+            elif kind in ("testStarted", "testEnded", "testSkipped"):
+                target = {"testStarted": started, "testEnded": ended, "testSkipped": skipped}[kind]
+                target[item["testID"]] += 1
+            elif kind in ("testCaseStarted", "testCaseEnded"):
+                target = begins if kind == "testCaseStarted" else finishes
+                target[item["testID"], item.get("_testCase", {}).get("id")] += 1
+            elif kind in ("testCancelled", "testCaseCancelled"):
+                raise ValueError(f"{path}: cancellation")
     if (opened, closed) != (1, 1) or not declared or started != ended or begins != finishes:
         raise ValueError(f"{path}: incomplete or repeated Swift Testing run")
     orphaned = (started.keys() | skipped.keys()) - suites - declared.keys()
