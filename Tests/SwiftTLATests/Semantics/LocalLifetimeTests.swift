@@ -39,6 +39,35 @@ struct LocalLifetimeTests {
         }
     }
 
+    @Test func sameTicketOnTwoEndpointsUsesItsOwnCallerLifetime() throws {
+        func route(_ copy: Int, _ site: Int, _ service: String) -> LinkedReturnAddress {
+            .init(hops: [.init(role: "team", requirement: service, copy: 7),
+                         .init(role: "buyer", requirement: service, copy: copy)],
+                  family: nil, process: "buy", site: site, service: service, operation: "reserve", retired: false)
+        }
+        let first = route(1, 1, "west"), second = route(2, 1, "east")
+        var leases = LinkedLeases()
+        let old = try leases.reserve(first, on: 4, through: [1, 2], capacity: 1)
+        let live = try leases.reserve(second, on: 5, through: [1, 2], capacity: 1)
+        #expect(old.address.ticket == live.address.ticket)
+        try leases.complete(old, at: first)
+        leases.retire(first.hops)
+        let alias = route(2, 2, "other")
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try leases.reserve(alias, on: 6, through: [1, 2], capacity: 1)
+        }
+        try leases.complete(live, at: second)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try leases.reserve(alias, on: 6, through: [1, 2], capacity: 1)
+        }
+        let replacement = try leases.reserve(first, on: 6, through: [1, 2], capacity: 1)
+        #expect(try leases.consume(old).disposition == .retire)
+        #expect(leases.disposition(replacement) == .resume)
+        #expect(try leases.consume(live).disposition == .resume)
+        let next = try leases.reserve(alias, on: 5, through: [1, 2], capacity: 1)
+        #expect(leases.disposition(next) == .resume)
+    }
+
     @Test func nestedRemovalRetiresBothQueuesAndLeavesOtherCopiesLive() throws {
         func route(_ parent: Int, _ child: Int) -> LinkedReturnAddress {
             .init(hops: [.init(role: "teams", requirement: "desk", copy: parent),
@@ -85,6 +114,15 @@ struct LocalLifetimeTests {
         #expect(throws: SystemMachineError.memberMismatch) {
             try target.carry(from: source, endpoint: 4, to: 7) { _ in (route("client", copy: 1), [5]) }
         }
+        let existing = route("client", copy: 2)
+        let existingCall = try target.reserve(existing, on: 6, through: [5], capacity: 1)
+        try target.complete(existingCall, at: existing)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try target.carry(from: source, endpoint: 4, to: 7) { address in
+                (route("client", copy: try #require(address.copy)), [5])
+            }
+        }
+        #expect(try target.consume(existingCall).disposition == .resume)
         source.retire(one.hops)
 
         try target.carry(from: source, endpoint: 4, to: 7) { address in
@@ -110,15 +148,12 @@ struct LocalLifetimeTests {
         var west = LeasePool(endpoint: 1, tickets: [0, 1], callers: [first, second])
         var east = LeasePool(endpoint: 2, tickets: [0, 1], callers: [first, second])
         #expect(west.firstAvailable() == 0)
-        #expect(!west.collides(0, sameCaller: true, sameProcess: true, sameFamily: true))
+        #expect(west.liveCaller(0) == nil)
         let westCall = try west.reserve(0, for: first)
         let eastCall = try east.reserve(0, for: first)
         #expect(westCall.address != eastCall.address)
         #expect(west.firstAvailable() == 1)
-        #expect(west.collides(0, sameCaller: true, sameProcess: true, sameFamily: true))
-        #expect(!west.collides(0, sameCaller: false, sameProcess: true, sameFamily: true))
-        #expect(!west.collides(0, sameCaller: true, sameProcess: false, sameFamily: true))
-        #expect(!west.collides(0, sameCaller: true, sameProcess: true, sameFamily: false))
+        #expect(west.liveCaller(0) == first)
         #expect(west.route(eastCall) == .invalid)
         var unrelated = LeasePool(endpoint: 1, tickets: [0], callers: [second])
         let forged = try unrelated.reserve(0, for: second)
@@ -149,7 +184,6 @@ struct LocalLifetimeTests {
         pool.retire(retired)
         #expect(pool.firstAvailable() == nil)
         #expect(pool.liveCaller(2) == nil)
-        #expect(!pool.collides(2, sameCaller: true, sameProcess: true, sameFamily: true))
         #expect(pool.route(first) == .retire)
         #expect(pool.route(second) == .retire)
         #expect(pool.route(third) == .resume)

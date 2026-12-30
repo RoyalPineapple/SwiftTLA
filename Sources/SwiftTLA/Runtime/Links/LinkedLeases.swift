@@ -6,32 +6,33 @@ struct LinkedLeases: Sendable {
     private typealias Completion = Continuations<LinkedReturnAddress>.Completion
     private var endpoints: [Int: Endpoint] = [:]
 
-    /// A wait moves from the original request to the saved completion. Its
-    /// identity belongs to the calling process, even across service aliases.
-    private static func collides(_ address: LinkedReturnAddress, requests: [Int: LinkedReturnAddress],
-                                 ready: [Completion], calls: LeasePool) -> Bool {
-        func matches(_ ticket: Int, _ other: LinkedReturnAddress) -> Bool {
-            let sameCaller = address.hops.elementsEqual(other.hops) {
-                $0.role == $1.role && $0.copy == $1.copy
-            }
-            return calls.collides(ticket, sameCaller: sameCaller, sameProcess: address.process == other.process,
-                                  sameFamily: address.family == other.family)
-        }
-        return requests.contains { matches($0.key, $0.value) }
-            || ready.contains { matches($0.request.address.ticket, $0.value) }
-    }
+    private typealias Projection = (calls: LeasePool, requests: [Int: LinkedReturnAddress], ready: [Completion])
 
-    private func collides(_ address: LinkedReturnAddress) -> Bool {
-        endpoints.values.contains {
-            Self.collides(address, requests: $0.requests, ready: $0.replies.ready, calls: $0.calls)
+    /// Bind each ticket in its own pool. During projection the destination
+    /// also includes the prefix already rebound but not yet published.
+    private func hasOutstandingCall(_ address: LinkedReturnAddress, carrying prefix: Projection? = nil) -> Bool {
+        var requests: [WaitingCaller] = []
+        var ready: [WaitingCaller] = []
+        func bind(_ pool: LeasePool, _ routes: [Int: LinkedReturnAddress], _ completions: [Completion]) {
+            func caller(_ ticket: Int, _ route: LinkedReturnAddress) -> WaitingCaller {
+                WaitingCaller(live: pool.liveCaller(ticket) != nil,
+                              sameRoles: address.hops.elementsEqual(route.hops) { $0.role == $1.role },
+                              sameCopies: address.hops.elementsEqual(route.hops) { $0.copy == $1.copy },
+                              sameProcess: address.process == route.process, sameFamily: address.family == route.family)
+            }
+            for (ticket, route) in routes { requests.append(caller(ticket, route)) }
+            for item in completions { ready.append(caller(item.request.address.ticket, item.value)) }
         }
+        for slot in endpoints.values { bind(slot.calls, slot.requests, slot.replies.ready) }
+        if let prefix { bind(prefix.calls, prefix.requests, prefix.ready) }
+        return AdmissionRules.hasOutstandingCall(requests: requests, ready: ready)
     }
 
     /// The finite ticket domain covers both queues. The request keeps the
     /// same ticket while changing queues, including on the quiet reply path.
     mutating func reserve(_ address: LinkedReturnAddress, on endpoint: Int, through boxes: [Int],
                           capacity: Int) throws -> LeasePool.Call {
-        guard !address.retired, !collides(address), capacity > 0 else { throw SystemMachineError.memberMismatch }
+        guard !address.retired, !hasOutstandingCall(address), capacity > 0 else { throw SystemMachineError.memberMismatch }
         if endpoints[endpoint] == nil {
             endpoints[endpoint] = ReplyEndpoint(
                 calls: LeasePool(endpoint: endpoint, tickets: Array(1...capacity), callers: []),
@@ -64,7 +65,7 @@ struct LinkedLeases: Sendable {
             let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
             pending[ticket] = caller
             if slot.calls.liveCaller(ticket) != nil,
-               collides(next) || Self.collides(next, requests: requests, ready: ready, calls: slot.calls) {
+               hasOutstandingCall(next, carrying: (slot.calls, requests, ready)) {
                 throw SystemMachineError.memberMismatch
             }
             return next

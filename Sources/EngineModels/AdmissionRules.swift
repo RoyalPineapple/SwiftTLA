@@ -50,10 +50,6 @@ package enum AdmissionRules {
         operationMatches && recipientMatches
     }
 
-    package static func collides(retired: Bool, sameCaller: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {
-        !retired && sameCaller && sameProcess && sameFamily
-    }
-
     package static func sameInvocation(_ caller: WaitingCaller) -> Bool {
         caller.live && caller.sameRoles && caller.sameCopies && caller.sameProcess && caller.sameFamily
     }
