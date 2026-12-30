@@ -53,7 +53,7 @@ for requests and publications. Clients sharing that recipient share its
 queues. `ReplyEndpoint` keeps the caller's lease and continuation until
 the corresponding reply is consumed.
 
-A holder’s `Interleaving` is a `SystemSnapshot<Spec>`. The same value
+For a holder, the checker uses a `SystemSnapshot<Spec>`. This value
 binds live role and copy IDs to delivery sites and serves as the graph
 identity. A collected turn can therefore be replayed from its stored
 source without constructing a new holder.

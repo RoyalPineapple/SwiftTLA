@@ -13,7 +13,7 @@ public struct BubbleSortRun: SortRun {
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
-        machine = try .makeMachine(configuration: .init(input: input))
+        machine = try .init(configuredWith: .init(input: input))
     }
 
     public mutating func step() throws -> SortFrame {
@@ -72,7 +72,7 @@ public struct InsertionSortRun: SortRun {
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
-        machine = try .makeMachine(configuration: .init(input: input))
+        machine = try .init(configuredWith: .init(input: input))
     }
 
     public mutating func step() throws -> SortFrame {
@@ -130,7 +130,7 @@ public struct SelectionSortRun: SortRun {
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
-        machine = try .makeMachine(configuration: .init(input: input))
+        machine = try .init(configuredWith: .init(input: input))
     }
 
     public mutating func step() throws -> SortFrame {
@@ -192,7 +192,7 @@ public struct MergeSortRun: SortRun {
     public private(set) var machineSteps = 0
 
     public init(input: [Int]) throws {
-        machine = try .makeMachine(configuration: .init(input: input))
+        machine = try .init(configuredWith: .init(input: input))
     }
 
     public mutating func step() throws -> SortFrame {

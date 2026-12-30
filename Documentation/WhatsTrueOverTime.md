@@ -41,7 +41,7 @@ We don’t take names. You wait for your number, and the line is everyone betwee
 This is a real state machine, and you can run it right now:
 
 ```swift
-var deli = try Deli.makeMachine()
+var deli = try Deli(configuredWith: .init())
 
 try deli.send(.serve)   // refused: nobody is waiting
 try deli.send(.pay)     // []
@@ -151,7 +151,7 @@ A process is fair: while someone is waiting, the counter will get to them. The m
 Now `pay()` is the only way in, and a sandwich is the only way out:
 
 ```swift
-var deli = try Deli.makeMachine()
+var deli = try Deli(configuredWith: .init())
 
 try deli.send(.pay)     // [.sandwich(ticket: 0)]
 ```

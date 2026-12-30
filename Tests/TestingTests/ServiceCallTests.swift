@@ -205,7 +205,7 @@ struct ServiceCallTests {
     @Test("A holder asks its gateway once per synchronous request and publishes only checked service views", arguments: [false, true])
     func holderAsksTheGateway(open: Bool) async throws {
         let gateway = Shelves(open: open)
-        let actor = try await _CheckedSubject<LibraryBranch>.Actor(services: gateway)
+        let actor = try await LibraryBranch.Actor(services: gateway)
         try await actor.send(.go)
         try await actor.send(.go)
         let state = try await actor.model
@@ -263,7 +263,7 @@ struct ServiceCallTests {
         let report = try await #check(AdmittingHolder.self)
         #expect(report.claims["follows"] == .held, "\(report)")
         #expect(report.claims["reachesTwo"] == .reached, "\(report)")
-        let actor = try await _CheckedSubject<AdmittingHolder>.Actor()
+        let actor = try await AdmittingHolder.Actor()
         try await actor.send(.step)
         try await actor.send(.step)
         let model = try await actor.model

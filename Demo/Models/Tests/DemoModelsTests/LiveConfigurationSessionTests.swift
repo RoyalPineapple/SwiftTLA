@@ -175,11 +175,11 @@ final class LiveConfigurationSessionTests: XCTestCase {
         private var messages: [Message] = []
 
         init() throws {
-            central = try BluetoothLink.Central.makeMachine().connect { [unowned self] effect, _ in
+            central = try BluetoothLink.Central(configuredWith: .init()).connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .connectionsLost { self.messages.append(.device(.disconnect)) }
             }
-            device = try BluetoothLink.Device.makeMachine().connect { [unowned self] effect, _ in
+            device = try BluetoothLink.Device(configuredWith: .init()).connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .requestLink { self.messages.append(.central(.linkRequested)) }
             }

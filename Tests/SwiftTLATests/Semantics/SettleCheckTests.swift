@@ -213,7 +213,7 @@ struct SettleCheckTests {
     func pickAmongSteps() async throws {
         let start = try _CheckedSubject<MixedOnceGate>(configuredWith: .init())
         for _ in 0..<40 {
-            let actor = try await _CheckedSubject<MixedOnceGate>.Actor(machine: start, handler: nil)
+            let actor = try await MixedOnceGate.Actor(machine: start, handler: nil)
             try await actor.send(.poke)
             #expect(try await !actor.model.early)
         }

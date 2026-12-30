@@ -62,7 +62,7 @@ struct ProcessCopiesTests {
 
     @Test("An actor drains the linked process and receives its output")
     func actor() async throws {
-        let actor = try await _CheckedSubject<LinkedShift>.Actor()
+        let actor = try await LinkedShift.Actor()
         let id = MemberID<ShiftWorker>()
         try await actor.send(.hire(id: id))
         try await actor.settle()
@@ -131,7 +131,7 @@ extension ProcessCopiesTests {
 extension ProcessCopiesTests {
     @Test("An actor preserves a disabled sibling's age and forgets the departed lifetime of a recycled key")
     func strongSiblingAcrossSends() async throws {
-        let actor = try await _CheckedSubject<ScheduledShift>.Actor()
+        let actor = try await ScheduledShift.Actor()
         let early = MemberID<ScheduledWorker>()
         let left = MemberID<ScheduledWorker>()
         let right = MemberID<ScheduledWorker>()

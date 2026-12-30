@@ -8,9 +8,9 @@ import XCTest
 final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testTheLiveModelDeliversTheMessagesBetweenItsTwoMembers() throws {
-        var outputs: [BluetoothLink.Interleaving.Output] = []
+        var outputs: [_CheckedSubject<BluetoothLink>.Output] = []
         var devicePhases: [BluetoothLink.Device.Phase] = []
-        let session = try BluetoothLink.Interleaving.makeMachine().connect { output, state in
+        let session = try _CheckedSubject<BluetoothLink>(configuredWith: .init()).connect { output, state in
             outputs.append(output)
             devicePhases.append(state.device.phase)
         }
@@ -59,7 +59,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
         var requests: [BluetoothLink.Central.Output] = []
-        let session = try BluetoothLink.Central.makeMachine().connect { effect, _ in requests.append(effect) }
+        let session = try BluetoothLink.Central(configuredWith: .init()).connect { effect, _ in requests.append(effect) }
         try session.send(.unauthorized)
         // A step into a phase without a radio tells the device, also when the radio was not on before.
         XCTAssertEqual(requests, [.connectionsLost])
@@ -89,7 +89,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
         var commands: [String] = []
-        let session = try BluetoothLink.Device.makeMachine().connect { effect, _ in commands.append("\(effect)") }
+        let session = try BluetoothLink.Device(configuredWith: .init()).connect { effect, _ in commands.append("\(effect)") }
         try session.send(.connect)
         try session.send(.connected)
         try session.send(.disconnect)
@@ -99,7 +99,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
-        var machine = try BluetoothLink.Device.makeMachine()
+        var machine = try BluetoothLink.Device(configuredWith: .init())
         try machine.send(.connect)
         try machine.send(.connected)
         try machine.send(.beginDiscovery)
@@ -110,7 +110,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         let disconnected = machine
         XCTAssertEqual(disconnected.phase, .disconnected)
 
-        var failedDiscovery = try BluetoothLink.Device.makeMachine()
+        var failedDiscovery = try BluetoothLink.Device(configuredWith: .init())
         try failedDiscovery.send(.connect)
         try failedDiscovery.send(.connected)
         try failedDiscovery.send(.beginDiscovery)
@@ -124,7 +124,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     }
 
     func testSaveFailureAndLateCallbackCannotSaveAnotherRecording() throws {
-        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.record)

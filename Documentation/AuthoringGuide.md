@@ -33,7 +33,7 @@ struct Counter {
     @Invariant var neverTooBig: Bool { count <= 3 }
 }
 
-var counter = try Counter.makeMachine()
+var counter = try Counter(configuredWith: .init())
 try counter.send(.increment)
 counter.count // 1
 ```
@@ -180,7 +180,7 @@ Example
 And in the app:
 
 ```swift
-var foo = try Foo.makeMachine(configuration: .init(limit: 3))
+var foo = try Foo(configuredWith: .init(limit: 3))
 try foo.send(.increment)
 try foo.send(.book(seat: 2))   // throws if the action is not enabled
 ```
@@ -416,7 +416,7 @@ struct Camera {
 And in the app:
 
 ```swift
-let camera = try Camera.makeMachine()
+let camera = try Camera(configuredWith: .init())
 let session = camera.connect { output, state in
     switch output {
     case .startWriter(let attempt): writer.start(attempt: attempt)
@@ -543,7 +543,7 @@ A handful of small words say where the machine could go more than one way. Every
 | --- | --- | --- |
 | `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
-| `#anyOf(s)` | in a starting value | The checker explores every legal start. Pass a model value to `Model.makeMachine(_:)` to select a legal start in the app. |
+| `#anyOf(s)` | in a starting value | The checker explores every legal start. Use `try Model(validating: state)` to select a legal start in the app. |
 | `#choose(from: s) { test }` | anywhere | The least member that passes the test, in the order of formal values, so the same in each run. Enum cases without raw values come by the spelling of their names, so renaming a case can change the pick |
 | `@In(domain)` | on an action parameter | The values that the checker tries for that argument |
 

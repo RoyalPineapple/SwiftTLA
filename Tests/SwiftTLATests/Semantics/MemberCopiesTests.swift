@@ -111,7 +111,7 @@ struct MemberCopiesRefusalTests {
 extension MemberCopiesTests {
     @Test("An actor accepts ids minted outside a check")
     func actorIDs() async throws {
-        let actor = try await _CheckedSubject<ExportHub>.Actor(machine: _CheckedSubject<ExportHub>(configuredWith: .init()), handler: nil)
+        let actor = try await ExportHub.Actor(machine: _CheckedSubject<ExportHub>(configuredWith: .init()), handler: nil)
         let id = MemberID<ExportLight>()
         try await actor.send(.pair(id: id))
         try await actor.send(.toggle(id: id))

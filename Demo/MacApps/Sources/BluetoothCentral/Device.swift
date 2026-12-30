@@ -17,7 +17,7 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     init(peripheral: CBPeripheral, central: CBCentralManager, requestLink: @escaping @MainActor @Sendable (CBPeripheral) -> Void) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
-        session = try BluetoothLink.Device.makeMachine().connect { effect, _ in
+        session = try BluetoothLink.Device(configuredWith: .init()).connect { effect, _ in
             switch effect {
             // Passes the request to the central's machine, which opens the connection or refuses.
             case .requestLink: requestLink(peripheral)

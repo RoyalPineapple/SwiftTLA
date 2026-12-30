@@ -4,14 +4,14 @@ import XCTest
 
 final class CameraAdoptionProofTests: XCTestCase {
     func testGeneratedMachineInitializesWithCompleteTypedState() throws {
-        let machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        let machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         let state: CameraWorkflow = machine
 
         XCTAssertEqual(state.phase, .starting)
     }
 
     func testTypedActionReplacesGeneratedState() throws {
-        var machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         let transitionBefore = machine
         try machine.send(.start)
         try machine.send(.ready)
@@ -21,7 +21,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testRejectedTypedActionPreservesGeneratedState() throws {
-        var machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
+        var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 2, mediaLimit: 2))
         let before = machine
         XCTAssertThrowsError(try machine.send(.record)) { error in
             XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
@@ -57,7 +57,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testPendingPhotoKeepsTheCameraBusyUntilItsCallback() throws {
-        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["startCapture"])
         try camera.send(.startFailed)
@@ -75,7 +75,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testZeroLimitsLeaveTheRecordingAndMediaDomainsEmpty() throws {
-        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 0, mediaLimit: 0))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 0, mediaLimit: 0))
         try camera.send(.start)
         try camera.send(.ready)
 
@@ -87,7 +87,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testDeletingThePreviewedItemDismissesItBeforeRemovingItsFile() throws {
-        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.preview(item: 2))
@@ -102,7 +102,7 @@ final class CameraAdoptionProofTests: XCTestCase {
 
     func testTypedRecordingOutcomesReturnToLiveState() throws {
         for cancel in [false, true] {
-            var machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+            var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
             try machine.send(.start)
             try machine.send(.ready)
             try machine.send(.record)
@@ -136,7 +136,7 @@ final class CameraAdoptionProofTests: XCTestCase {
             }
         }
         let writer = Writer()
-        let session = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        let session = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
             .connect { effect, _ in writer.handle(effect) }
         writer.phase = { [weak session] in session?.machine.phase }
         // The driver's events arrive after `send` returns, as an application sends them.

@@ -30,7 +30,7 @@ The two devices start at zero. Stepping the east process increments only its pha
 
 ```swift
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
-var machine = try DeviceContract.makeMachine(configuration: configuration)
+var machine = try DeviceContract(configuredWith: configuration)
 try machine.step(.advance(process: .east))
 let eastPhase = machine.phase[.east]  // 1
 let westPhase = machine.phase[.west]  // 0

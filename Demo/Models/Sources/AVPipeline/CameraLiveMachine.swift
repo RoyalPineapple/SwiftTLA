@@ -7,6 +7,6 @@ extension CameraWorkflow {
     /// open, so neither has a practical limit: each is the largest the model's half-open ranges allow, `Int.max - 1`.
     /// `LiveConfigurationSessionTests` runs a session on this machine.
     public static func live() throws -> CameraWorkflow {
-        try makeMachine(configuration: .init(attemptLimit: .max - 1, mediaLimit: .max - 1))
+        try Self(configuredWith: .init(attemptLimit: .max - 1, mediaLimit: .max - 1))
     }
 }

@@ -46,7 +46,7 @@ We keep those two numbers in the deli’s *state*. Each `@Action` is something w
 Open the doors and try to serve someone before anybody has ordered.
 
 ```swift
-var deli = try Deli.makeMachine()
+var deli = try Deli(configuredWith: .init())
 
 do {
     try deli.send(.serve)
@@ -265,7 +265,7 @@ So we hire a clerk. A `@Process` makes them part of the deli.
 The clerk waits until there’s an order, makes one sandwich and goes round again. After the 100th sandwich they go home. Nobody outside [`StaffedDeli`](Sources/01/Chapter.swift) can call `serve()` any more.
 
 ```swift
-var deli = try StaffedDeli.makeMachine()
+var deli = try StaffedDeli(configuredWith: .init())
 
 try deli.send(.order)   // [.ticket(number: 1), .sandwich(ticket: 1)]
 try deli.send(.order)   // [.ticket(number: 2), .sandwich(ticket: 2)]

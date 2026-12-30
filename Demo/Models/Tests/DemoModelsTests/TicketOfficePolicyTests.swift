@@ -6,7 +6,7 @@ struct TicketOfficePolicyTests {
     @Test("The booking check reports the selected reservation policy", arguments: [false, true])
     func reservationPolicy(reserveFirst: Bool) async throws {
         let configuration = TicketOffice.Configuration(reserveFirst: reserveFirst)
-        let start = try TicketOffice.makeMachine(configuration: configuration)
+        let start = try TicketOffice(configuredWith: configuration)
         let report = try TicketOfficeDemo.check(configuration: configuration)
         let selection = SeatPolicyEvidence(report: report, reserveFirst: reserveFirst)
         try #require(selection.matchesPolicy())

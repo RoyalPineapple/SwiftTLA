@@ -172,7 +172,7 @@ can run.
 For a manual execution trace, commit one process turn at a time.
 
 ```swift
-var customer = try TypedCustomerTurn.makeMachine(.init(ticket: 7))
+var customer = try TypedCustomerTurn(validating: .init(ticket: 7))
 try customer.step(.collect)
 // receipt == 8, trail == 19
 try customer.step(.finish)

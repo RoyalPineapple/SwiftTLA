@@ -157,7 +157,7 @@ Here's the ordinary Swift test you can keep alongside the exploration test.
 
 ```swift
 @Test func finishingAnOlderSaveLeavesNewEditsUnsaved() throws {
-    var editor = try SaveBadge.makeMachine()
+    var editor = try SaveBadge(configuredWith: .init())
 
     try editor.send(.edit)
     try editor.send(.save)

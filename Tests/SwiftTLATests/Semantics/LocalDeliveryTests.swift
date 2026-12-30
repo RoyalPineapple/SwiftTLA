@@ -33,7 +33,7 @@ struct LocalDeliveryTests {
     @Test("The live executor retries a blocked FIFO head on the last drain and commits it once")
     func actorReleasesRoom() async throws {
         let start = try start(stock: 4, room: 3)
-        let actor = try await _CheckedSubject<InventoryDriver>.Actor(machine: start, handler: nil)
+        let actor = try await InventoryDriver.Actor(machine: start, handler: nil)
         let first = _CheckedSubject<InventoryDriver>.Action.post(input: .take(amount: 2), ticket: nil)
         let second = _CheckedSubject<InventoryDriver>.Action.post(input: .take(amount: 1), ticket: 7)
         let drain = _CheckedSubject<InventoryDriver>.Action.drain

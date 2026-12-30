@@ -22,7 +22,7 @@ struct OwnedEntryAuditTests {
     }
 
     @Test func actorStartupAndSend() async throws {
-        let actor = try await _CheckedSubject<LampRoom>.Actor()
+        let actor = try await LampRoom.Actor()
         try await actor.send(.flip)
         let model = try await actor.model
         #expect(model.shelf.lamp.on)

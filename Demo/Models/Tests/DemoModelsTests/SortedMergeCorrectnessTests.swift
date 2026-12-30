@@ -4,7 +4,7 @@ import XCTest
 
 final class SortedMergeCorrectnessTests: XCTestCase {
     private func start(_ left: [Int], _ right: [Int]) throws -> SortedMerge {
-        try SortedMerge.makeMachine(configuration: .init(left: left, right: right))
+        try SortedMerge(configuredWith: .init(left: left, right: right))
     }
 
     /// Runs the generated merge to its end and compares it with plain Swift.
@@ -116,7 +116,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         // 1 is merged, the left input is used up, and the defective loop stops before 2. The check of this defect is
         // in `SortedMergeChecks`; this takes the same steps by hand.
         let configuration = TailDroppingMerge.Configuration(left: [1], right: [2])
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         for action: Machine.Action in [.pick, .append, .pick, .finish] { try machine.step(action) }
         XCTAssertEqual(machine.merged, [1])
         XCTAssertEqual(machine.leftTaken, 1)

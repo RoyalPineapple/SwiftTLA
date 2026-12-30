@@ -48,7 +48,7 @@ A helper called from an authored action or process turn reads the current Swift 
 
 Assertions in an `@Action` still use lowered expressions describing the point inside the step where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to such an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
 
-The source driver returns one native program. A composed system runs through its generated `Interleaving` and exports through the module gate.
+The source driver returns one native program. A composed system uses the bound role and queue layout for execution and exports through the module gate.
 
 The macro and the source driver use the same normalized methods and lowering result. The driver keeps the parsed specification and lowered module for inspection. The native compiler has no direct TLA+ parser or syntax dependency.
 

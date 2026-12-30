@@ -111,7 +111,7 @@ struct LinkedMemberTests {
     @Test("An actor delivers what is in flight after the run, hands the peer's outputs to the handler, and settles")
     func actorDelivers() async throws {
         let heard = Locked<[Int]>([])
-        let actor = try await _CheckedSubject<LinkedDoorbell>.Actor { output, _, _ in
+        let actor = try await LinkedDoorbell.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
         // Delivery runs later, so the second press waits until the first ring has left the door:
@@ -217,7 +217,7 @@ struct LinkedMemberTests {
     @Test("Presses sent as fast as they come are each taken or refused as the check allows, never lost")
     func actorUnderLoad() async throws {
         let heard = Locked<[Int]>([])
-        let actor = try await _CheckedSubject<RoomyLinkedDoorbell>.Actor { output, _, _ in
+        let actor = try await RoomyLinkedDoorbell.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
         var taken = 0

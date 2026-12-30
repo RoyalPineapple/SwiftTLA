@@ -16,7 +16,7 @@ extension TicketOffice {
         private var authorizations: [Int: Authorization] = [:]
 
         public init(configuration: Configuration) throws {
-            machine = try TicketOffice.makeMachine(configuration: configuration)
+            machine = try TicketOffice(configuredWith: configuration)
         }
 
         public var state: TicketOffice { machine }

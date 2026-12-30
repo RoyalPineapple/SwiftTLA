@@ -62,7 +62,7 @@ public final class MergeSession {
         running = nil
         steps = []
         do {
-            let loaded = try SortedMerge.makeMachine(configuration: .init(left: left, right: right))
+            let loaded = try SortedMerge(configuredWith: .init(left: left, right: right))
             machine = loaded
             status = try loaded.assumptionsHold()
                 ? .ready

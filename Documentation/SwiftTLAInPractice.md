@@ -72,7 +72,7 @@ import Testing
 Send the four actions to a machine to keep the exact sequence as a regression test. You can set a breakpoint and step through it in Xcode.
 
 ```swift
-var office = try TicketOffice.makeMachine(configuration: .init(reserveFirst: false))
+var office = try TicketOffice(configuredWith: .init(reserveFirst: false))
 try office.send(.begin(buyer: 1))
 try office.send(.begin(buyer: 2))
 try office.send(.approve(buyer: 1))

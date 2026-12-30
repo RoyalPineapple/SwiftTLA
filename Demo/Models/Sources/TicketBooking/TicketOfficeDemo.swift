@@ -41,7 +41,7 @@ final class TicketOfficeDemo {
     }
 
     nonisolated static func check(configuration: TicketOffice.Configuration) throws -> CheckReport<TicketOffice> {
-        let start = try TicketOffice.makeMachine(configuration: configuration)
+        let start = try TicketOffice(configuredWith: configuration)
         // A sold seat is a valid stopping point. Search for a second owner.
         return try start.checkReport(properties: [.oneSeat], checkDeadlock: false, maximumStates: 32)
     }

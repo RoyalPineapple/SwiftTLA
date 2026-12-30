@@ -294,7 +294,7 @@ struct LiveReadinessTests {
     }
 
     @Test func actorAndSinkObserveRawEnablednessAtEachDepth() async throws {
-        let actor = try await _CheckedSubject<ReadinessTree>.Actor()
+        let actor = try await ReadinessTree.Actor()
         let start = try await actor.model
         #expect(start.isIdle && start.left.isIdle && start.right.isIdle)
         try await actor.send(.arm(failAt: 2))

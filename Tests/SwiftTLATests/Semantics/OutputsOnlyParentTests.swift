@@ -34,7 +34,7 @@ struct OutputsOnlyParentTests {
     @Test("The actor hands the model's own output to the application, once")
     func ownedActor() async throws {
         let said = Locked<[_CheckedSubject<OwnedAnnouncer>.Output]>([])
-        let actor = try await _CheckedSubject<OwnedAnnouncer>.Actor { output, _, _ in said.withLock { $0.append(output) } }
+        let actor = try await OwnedAnnouncer.Actor { output, _, _ in said.withLock { $0.append(output) } }
         try await actor.settle()
         #expect(said.withLock { $0 } == [.announced])
         #expect(try await actor.model.arrival.moves == 2)
@@ -43,7 +43,7 @@ struct OutputsOnlyParentTests {
     @Test("The actor takes the linked member's output later and hands the announcement on, once")
     func linkedActor() async throws {
         let said = Locked<[_CheckedSubject<LinkedAnnouncer>.Output]>([])
-        let actor = try await _CheckedSubject<LinkedAnnouncer>.Actor { output, _, _ in said.withLock { $0.append(output) } }
+        let actor = try await LinkedAnnouncer.Actor { output, _, _ in said.withLock { $0.append(output) } }
         try await actor.settle()
         #expect(said.withLock { $0 } == [.announced])
         #expect(try await actor.model.$arrival.member.moves == 2)

@@ -148,7 +148,7 @@ struct ConfiguredCompositionTests {
     @Test("The running machine finishes with its own settings")
     func live() async throws {
         let machine = try _CheckedSubject<ConfiguredTwinWriter>(configuredWith: .init(shallow: 1, deep: 2))
-        let actor = try await _CheckedSubject<ConfiguredTwinWriter>.Actor(machine: machine, handler: nil)
+        let actor = try await ConfiguredTwinWriter.Actor(machine: machine, handler: nil)
         try await actor.settle()
         let model = try await actor.model
         #expect(model.shallow == 1 && model.deep == 2)

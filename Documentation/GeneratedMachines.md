@@ -5,7 +5,7 @@ For a model without members, the struct you write is the executable value.
 Sending an action runs your method and updates that value in place.
 
 ```swift
-var machine = try IndependentCounter.makeMachine()
+var machine = try IndependentCounter(configuredWith: .init())
 try machine.send(.advance)
 let value = machine.value
 ```
@@ -123,27 +123,26 @@ control, so each branch can continue independently. When a path already supplies
 an exact destination, `successor(for:matching:)` returns the machine for that
 snapshot if the action can reach it.
 
-A computed `static var initial: Self` on the model gives
-`makeMachine()` its default. When fields have explicit initial domains, the
+A computed `static var initial: Self` on the model supplies the preferred start
+for `init(configuredWith:)`. When fields have explicit initial domains, the
 default must identify one legal snapshot, including its hidden control state.
 Validation constructs the legal starts in choice order before expanding the first
 state. An empty choice domain skips that binding. An evaluation fault ends the
 check at that binding, including when a previous binding produced a valid start.
-No earlier start is expanded and no later binding is attempted. Without a default,
-`makeMachine()` picks one of the legal starts at random.
+No earlier start is expanded and no later binding is attempted.
 
 | Entry point | Starts used |
 | --- | --- |
-| `Model.makeMachine()` | The authored preferred start; with no preference, one of the legal starts at random (each equally likely), as a `#anyOf` start. `makeMachine(using: &generator)` repeats it with a seeded generator. |
-| `Model.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
+| `Model(configuredWith: settings)` | Uses the preferred start when declared. Otherwise, chooses uniformly from the legal starts. For a model without settings, pass `.init()`. |
+| `Model(using: &generator)` | Chooses a repeatable start with a seeded generator on a model without a preferred start. With settings, use `Model(configuredWith: settings, using: &generator)`. |
+| `Model(validating: state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`. Multiple matches throw `ambiguousInitialState`. |
 | `Model.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
 | `#check(Model.self)` | Every permitted start, as `initialMachines()` gives them. |
 
 The [preferred level example](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/PreferredLevelStartTests.swift)
 chooses level 1 by default, also accepts 0 and 2, and rejects level 3. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
 starts both modes at the same public state, sends the same actions, and
-observes a different badge. Supply the intended configuration as well as a
-typed start when the model declares both.
+observes a different badge. Use `Model(validating: state, configuredWith: settings)` when the model declares both.
 
 ### Migrating a handwritten `StateMachine`
 
@@ -191,7 +190,7 @@ all four Boolean inputs.
 import SwiftTLA
 
 func runDirectAction() throws {
-    var machine = try BoundedCounter.makeMachine()
+    var machine = try BoundedCounter(configuredWith: .init())
     let actions = try machine.enabledActions()
     let transitionBefore = machine
     try machine.step(.advance)
@@ -268,7 +267,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try IndependentCounter.makeMachine()
+                machine = try IndependentCounter(configuredWith: .init())
             } catch {
                 diagnostic = String(describing: error)
             }
@@ -318,11 +317,10 @@ input sent to a session. Sent to the closed old session, it throws
 
 ## Use the machine in an app
 
-A model with members runs through its generated `Interleaving`. This value
-holds the whole composition, including the queues for linked messages.
+Start the holder with its configuration and send inputs directly to it.
 
 ```swift
-var machine = try Home.Interleaving.makeMachine()
+var machine = try Home(configuredWith: .init())
 let outputs = try machine.send(.press)
 ```
 
@@ -387,13 +385,12 @@ returns. `session.close()` ends the session; every later send throws
 
 ## Actor
 
-`Actor` is the library's `MachineActor`, the same type for every model with an
-input. It owns the whole composition. An input and the owned turns it enables
+Use `Home.Actor` to run `Home` on a `MachineActor`. It owns the whole composition. An input and the owned turns it enables
 run together. Linked messages can still be queued when `send(_:)` returns.
 Use `try await actor.settle()` to wait for linked work to run to quiet.
 Services may still be in flight. The `async` initializer runs the startup turns of the
 model's process before it returns. Its initializers take the same
-configuration and the same typed initial state as `makeMachine`. A model with
+configuration and typed initial state as the model’s initializers. A model with
 outputs needs a handler, `{ output, state, inbox in }`, called on the actor
 after the step that made each output; `inbox.send` sends an input back.
 
@@ -440,7 +437,7 @@ condition and a rejected action. These tests exercise the generated Swift API.
 import SwiftTLA
 
 func runGeneratedMachineTesting() throws {
-    var machine = try BoundedCounter.makeMachine()
+    var machine = try BoundedCounter(configuredWith: .init())
     let transitionBefore = machine
     try machine.step(.advance)
     let beforeFailure = machine
@@ -473,7 +470,7 @@ same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in
 | --- | --- |
 | `@TLAModel` | Generates the typed machine surface for a source model. |
 | `GeneratedMachineError` | Reports a rejected or invalid generated-machine operation. |
-| `CheckableModel` | The type the checker explores. A standalone model is its own subject. A holder uses its `Interleaving`. |
+| `CheckableModel` | The type the checker explores. A standalone model is its own subject. A holder’s checked state includes its members and queues. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | `snapshot` | Reads the subject’s complete current identity. |
 | Generated `step(_:)` | Takes one transition: one typed action, or throws. A `#oneOf` with several values takes one at random. |
