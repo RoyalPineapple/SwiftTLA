@@ -36,11 +36,15 @@ struct ParameterizedRefinementCheckingTests {
             let initName = probe.root.name + "__ProbeInit"
             let nextName = probe.root.name + "__ProbeNext"
             let stateName = probe.root.name + "__ProbeState"
-            #expect(probe.tla.contains(#"\#(initName) == FALSE /\ Init"#))
+            #expect(probe.tla.contains(#"\#(initName) == FALSE /\ Init /\ \#(stateName) = 0"#))
             #expect(probe.tla.contains("\(nextName) == FALSE /\\ \(stateName)' = \(stateName)"))
             #expect(probe.cfg.contains("CONSTANT limit = \(index + 1)"))
             #expect(probe.cfg.contains("INIT \(initName)"))
-            #expect(probe.tla.contains("ASSUME ~__SwiftTLAAnyInitialEvaluationFailure"))
+            #expect(probe.cfg.contains("NEXT \(nextName)"))
+            #expect(probe.tla.contains(#"ASSUME PrintT(__SwiftTLAInitialFailureEvents) /\ ~__SwiftTLAAnyInitialEvaluationFailure"#))
+            let plain = try #require(try rendered.initialEvaluationFailureBundle(capturingRecord: false))
+            #expect(plain.cfg == probe.cfg)
+            #expect(plain.tla.contains("ASSUME ~__SwiftTLAAnyInitialEvaluationFailure"))
         }
     }
 }

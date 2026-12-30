@@ -1,7 +1,16 @@
 import Foundation
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 import SwiftTLA
 import Testing
 import UpstreamParity
+
+private extension CounterexampleReplayProbe {
+    var offPathAttempts: Int { attempts.offPath.withLock { $0 } }
+}
 
 struct CounterexampleReplayTests {
     private typealias Probe = CounterexampleReplayProbe
@@ -25,7 +34,8 @@ struct CounterexampleReplayTests {
         #expect(replay.trace.steps.map(\.action) == [nil, "fork", "advance"])
         #expect(replay.final.snapshot == .final)
         #expect(replay.finalIsDeadlocked == !hasOutsideSuccessor)
-        let prefix: [Probe.Snapshot] = [.side, .witness, .side, .final]
+        #expect(start.offPathAttempts == 1)
+        let prefix: [Probe.Snapshot] = [.side, .witness, .final]
         #expect(start.issued == (hasOutsideSuccessor ? prefix + [.outside] : prefix))
     }
 
@@ -52,6 +62,7 @@ struct CounterexampleReplayTests {
             renderedActions: [], maximumStates: 3, checkingDeadlock: true)
         #expect(replay.final.snapshot == .final)
         #expect(replay.finalIsDeadlocked == false)
+        #expect(start.offPathAttempts == 0)
         #expect(start.issued == [.side, .witness, .final, .outside])
     }
 
@@ -109,6 +120,7 @@ struct CounterexampleReplayTests {
             renderedActions: [], maximumStates: 4, checkingDeadlock: true)
         #expect(replay.final.snapshot == .final)
         #expect(replay.finalIsDeadlocked == false)
-        #expect(start.issued == [.side, .witness, .side, .final, .outside])
+        #expect(start.offPathAttempts == 1)
+        #expect(start.issued == [.side, .witness, .final, .outside])
     }
 }

@@ -53,6 +53,7 @@ struct DieHardestParallelCorpusCheckingTests {
             }
             return result
         }
+        var sawSolution = false
         for (source, transitions) in graph.transitions {
             let state = source
             #expect(state.s1 == 0 && state.s2 == 0)
@@ -67,7 +68,13 @@ struct DieHardestParallelCorpusCheckingTests {
             })
             #expect(Set(transitions.map { $0.target }) == expected)
             #expect(transitions.allSatisfy { $0.action == (freeze ? .nextParallelFreeze : .nextParallel) })
+            if state.c1.values.contains(2) && state.c2.values.contains(2) {
+                sawSolution = true
+                #expect(!transitions.isEmpty)
+                #expect(transitions.contains { $0.target != state } == !freeze)
+            }
         }
+        #expect(sawSolution)
         #expect(graph.deadlockedStates.isEmpty)
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Both parallel variants must find the source running example's solution")
@@ -82,16 +89,18 @@ struct DieHardestParallelCorpusCheckingTests {
         #expect(rendered.checksDeadlock)
         let tla = rendered.tlaBundle.root.tla
         for step in ["NextParallel", "NextParallelFreeze"] {
-            // The step's enabling condition and the freeze's goal tests are always defined, so they come
-            // first. The moves are still reached only through the named definedness predicate, and the
-            // step is FALSE without it.
             let guardLine = try #require(tla.split(separator: "\n").first { $0.hasPrefix("\(step) == ") })
-            #expect(guardLine.hasPrefix("\(step) == Freeze /\\ (") || guardLine.hasPrefix("\(step) == ~Freeze /\\ ("))
+            let enabled = step == "NextParallel" ? "~Freeze" : "Freeze"
+            #expect(guardLine.hasPrefix("\(step) == \(enabled) /\\ ("))
             let predicate = try #require(guardLine.firstMatch(of: #/ THEN IF (\w+_defined) THEN \\E |== ~?Freeze /\\ \(IF (\w+_defined) THEN \\E /#))
             let name = try #require(predicate.output.1 ?? predicate.output.2)
             #expect(tla.contains("\(name) == "))
-            // With both goals reached, the freeze step leaves every variable unchanged.
-            #expect(guardLine.hasSuffix(step == "NextParallel" ? " ELSE FALSE)" : " ELSE UNCHANGED <<c1, c2, s1, s2>>)"))
+            // Both move domains must be defined even when the two goal tests leave the jugs unchanged.
+            if step == "NextParallelFreeze" {
+                #expect(guardLine.hasSuffix(" ELSE UNCHANGED <<c1, c2, s1, s2>> ELSE FALSE ELSE FALSE)"))
+            } else {
+                #expect(guardLine.hasSuffix(" ELSE FALSE)"))
+            }
         }
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
