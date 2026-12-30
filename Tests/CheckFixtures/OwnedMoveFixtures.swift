@@ -50,3 +50,16 @@ struct MoveReadinessProbe {
         finished = true
     }
 }
+
+/// Posting changes only the wire. Comparing just the two visible owners would
+/// skip the move and incorrectly satisfy this claim.
+@TLAModel
+struct MixedMoveRoom {
+    @Owned private(set) var stock = MoveStock()
+    @Linked var sink = SingleSlotSink()
+
+    @Action mutating func post() throws { try $sink.send(.put) }
+
+    private func tookOne(from before: Int) -> Bool { before == stock.left + 1 }
+    @Invariant var consumed: Bool { tookOne(from: self.previous.stock.left) }
+}

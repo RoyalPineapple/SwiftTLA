@@ -2073,10 +2073,10 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds), observesSystem: observesSystem)
     }
 
-    /// The getter reads the destination with the complete source bound as `previous`. A field read
+    /// The typed predicate reads the destination with the complete source bound as `previous`. A field read
     /// does not probe any other enabled turn at either end of the move.
     public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: _SystemObservation,
-                            _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self where Spec.Model: Sendable {
+                            _ holds: @escaping @Sendable (Spec.Model, Spec.Model) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after in
             try _authoredMove(from: before, to: after, load: { snapshot in
                 try SystemMachine<Spec>.model(at: snapshot, observing: observesSystem)

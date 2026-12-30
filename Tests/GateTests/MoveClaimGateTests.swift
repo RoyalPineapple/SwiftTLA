@@ -51,6 +51,21 @@ struct MoveClaimGateTests {
         #expect(line.contains("nowServing' > 0") && line.contains("nowServing' > nowServing"))
     }
 
+    @Test func qualifiedPreviousIgnoresALocalWithTheSameName() throws {
+        let result = Gate.check(source: Self.source("""
+            @Invariant var advances: Bool {
+                let previous = nowServing
+                return previous > self.previous.nowServing
+            }
+            """), file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(try #require(model.claims.first).role == .step)
+        let inputs = try #require(model.claimDependencies.first).inputs
+        #expect(inputs.fields.count == 1 && inputs.fields == inputs.nextFields)
+        #expect(try model.exported().configuration.contains("PROPERTY advances"))
+    }
+
     @Test func aCheckWithoutPreviousStaysAStateInvariant() throws {
         let result = Gate.check(source: Self.source("@Invariant var small: Bool { nowServing <= 3 }"), file: "Ticket.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
@@ -94,7 +109,7 @@ struct MoveClaimGateTests {
                     try #when(previous.count < 2)
                     previous.append(1)
                 }
-                @Invariant var short: Bool { true }
+                @Invariant var short: Bool { self.previous.count <= 2 }
             }
             """, file: "Log.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")

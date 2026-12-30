@@ -408,7 +408,7 @@ extension ParserSession {
             components.assumptions.append(.init(body: try predicateBody(), sourceOffset: offset))
         case .constraint:
             components.constraints.append(.init(body: try predicateBody(), sourceOffset: offset))
-        case .invariant where Gate.readsPrevious(property.body):
+        case .invariant where property.check.readsPrevious:
             // A claim about moves: `[][P]_vars`. The machine asks the author's property on each move, with the state
             // before it lent as `previous`; the formula's one leaf stands for that answer.
             let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }

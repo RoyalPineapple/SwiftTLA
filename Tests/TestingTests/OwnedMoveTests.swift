@@ -28,6 +28,21 @@ struct OwnedMoveTests {
         #expect(broken?.outcome == .violated("consumesTwo"))
     }
 
+    @Test func postingAloneChangesTheCompleteSnapshot() throws {
+        let start = try MixedMoveRoom.Interleaving.makeMachine()
+        let edges = try start.successors()
+        try #require(edges.count == 1)
+        let target = edges[0].machine
+        #expect(start.snapshot != target.snapshot)
+        let selected = try start.temporalProperties(checking: [.consumed])
+        guard case .always(let predicate) = try #require(selected[.consumed]) else {
+            Issue.record("Expected a move predicate")
+            return
+        }
+        #expect(try predicate(start.snapshot, start.snapshot))
+        #expect(try !predicate(start.snapshot, target.snapshot))
+    }
+
     @Test func storedFieldMoveReadsBothEndpointsWithoutProbingAnotherTurn() throws {
         let start = try MoveReadiness.Interleaving.makeMachine()
         var value = try start._systemModelForStep()

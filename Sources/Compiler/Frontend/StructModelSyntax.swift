@@ -131,7 +131,7 @@ package struct StructModelSyntax {
             switch property.role {
             case .constraint: if let inputs { facts.constraintInputs.formUnion(inputs) }
             case .actionConstraint: if let inputs { facts.transitionInputs.formUnion(inputs) }
-            case .invariant where Gate.readsPrevious(property.body):
+            case .invariant where property.check.readsPrevious:
                 facts.moveClaims.insert(key)
                 moveNames[key] = name.unescapedSwift
             case .invariant:
@@ -655,6 +655,9 @@ package struct StructModelSyntax {
                 throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1,
                 access: access)
         }
+        for property in properties where property.role == .invariant && property.check.readsPrevious {
+            source += "\n" + PreviousReads.method(property.check.name.unescapedSwift, body: property.body) + "\n"
+        }
         for property in properties where property.role == .temporal {
             if let method = property.temporalMove(in: model) { source += "\n" + method.declaration + "\n" }
         }
@@ -841,6 +844,36 @@ private final class InPlaceRequestRewriter: SyntaxRewriter {
         }
         return ExprSyntax("try #oneOf(\(raw: replies))").with(\.leadingTrivia, node.leadingTrivia)
             .with(\.trailingTrivia, node.trailingTrivia)
+    }
+}
+
+/// Run the original getter body on the arriving value. Only a read through
+/// previous uses the source, including inside arguments to private helpers.
+final class PreviousReads: SyntaxRewriter {
+    private let parameter: String
+
+    private init(_ parameter: String) {
+        self.parameter = parameter
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    static func method(_ name: String, body: CodeBlockItemListSyntax) -> String {
+        var parameter = "_swiftTLAPrevious"
+        let used = Set(body.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) })
+        while used.contains(parameter) { parameter += "_" }
+        let statements = PreviousReads(parameter).rewrite(body)
+        return """
+            fileprivate func _swiftTLAPrevious_\(name)(_ \(parameter): Self) -> Swift.Bool {
+                \(statements.trimmedDescription)
+            }
+            """
+    }
+
+    override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+        guard let base = node.base, Gate.previousBase(base) else { return super.visit(node) }
+        let source = DeclReferenceExprSyntax(baseName: .identifier(parameter,
+            leadingTrivia: base.leadingTrivia, trailingTrivia: base.trailingTrivia))
+        return ExprSyntax(node.with(\.base, ExprSyntax(source)))
     }
 }
 

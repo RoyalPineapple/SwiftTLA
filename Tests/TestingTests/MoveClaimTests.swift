@@ -1,4 +1,5 @@
 @testable import CheckFixtures
+import ModelRunSupport
 import SwiftTLATesting
 import Testing
 
@@ -28,4 +29,13 @@ struct MoveClaimTests {
         let report = try await #check(AddingTally.self, claims: \.addsOne)
         #expect(report.outcome == .held)
     }
+
+    #if os(macOS) || os(Linux)
+    @Test func directReadHasNoMoveSource() async {
+        expectTrap(.previous, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let counter = SkippingCounter()
+            atTrap { counter.servesCustomersInOrder }
+        })
+    }
+    #endif
 }

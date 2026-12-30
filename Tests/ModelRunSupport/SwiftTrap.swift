@@ -26,6 +26,7 @@ package enum SwiftTrap: String {
     case remainderOverflow = "overflow in remainder"
     case unwrap = "found nil"
     case index = "index out of range"
+    case previous = "is the model one move ago"
     case prefix = "prefix length exceeds"
     case range = "range requires"
     case choice = "#choose(from:) found no member"

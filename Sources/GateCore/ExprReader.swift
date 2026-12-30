@@ -578,7 +578,8 @@ struct ExprReader {
             }
             return .parameter(ParameterID(field.index), type, at: span(access))
         }
-        if access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == Gate.previous, scope.reference(Gate.previous, at: span(access)) == nil {
+        if Gate.explicitPrevious(access.base) || (access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == Gate.previous
+            && scope.reference(Gate.previous, at: span(access)) == nil) {
             guard readsPrevious else { throw refuse(access, Gate.previousOnlyInChecks) }
             guard let (field, type) = scope.field(name) else {
                 throw refuse(access, "Read a stored state property through `previous`.")

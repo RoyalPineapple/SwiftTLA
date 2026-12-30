@@ -973,7 +973,7 @@ extension SwiftBackend {
         var assumptions: [String] = []
         var constraints: [String] = []
         var temporalMoves: [String] = []
-        let claims = system.claims.enumerated().compactMap { index, claim -> String? in
+        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: .\(claim.observesSystem.rawValue)"
             switch claim.kind {
@@ -993,8 +993,13 @@ extension SwiftBackend {
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ Self._readInvariant\(index)($0) }"
             case .move:
+                guard let body = claim.declaration.bindings.first?.accessorBlock?.getterBody else {
+                    throw SourceParseDiagnostic(message: "A move invariant needs a getter.", source: claim.declaration)
+                }
+                temporalMoves.append(PreviousReads.method(claim.name, body: body))
                 return ".move(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
-                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) { $0.\(name(claim.name)) }"
+                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
+                    + "{ $1._swiftTLAPrevious_\(claim.name)($0) }"
             case .reachable:
                 return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                     + "observesSystem: .\(claim.observesSystem.rawValue)) { $0.\(name(claim.name)) }"

@@ -49,7 +49,7 @@ extension SwiftEmitter {
         if moves {
             observation = """
             .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0 }) {
-                $0.`\(name)`
+                $1._swiftTLAPrevious_\(name)($0)
             })
             """
         } else if let move {
