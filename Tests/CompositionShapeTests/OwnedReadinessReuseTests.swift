@@ -1158,6 +1158,27 @@ struct OwnedReadinessReuseTests {
         #expect(root.firstWitness == binding(0))
     }
 
+    @Test("Two delayed predicates share the same room-hidden poll across the completed row")
+    func delayedBlockedTurnAcrossClaims() throws {
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let bell = StartingBell()
+        let driver = Driver(receiver: bell, inbox: .init(capacity: 1), outbox: .init(capacity: 0), offers: [], tickets: [])
+        let parts = [SystemMemberState(child), SystemMemberState(bell, driver: driver)]
+        let owner = SystemSnapshot<BlockedPolling>(members: parts, configuration: child.settings,
+                                                   owner: NetworkOwner(SerialSites(parts)))
+        let graph = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
+            checking: .init(properties: [.enabledOnly, .nestedReadiness], checkDeadlock: false))
+        #expect(graph.stateCount == 1 && graph.edgeCount == 0)
+        #expect(graph.temporalResults[.enabledOnly]?.status == .satisfied)
+        #expect(graph.temporalResults[.nestedReadiness]?.status == .satisfied)
+        #expect(root.answers == [true, true, false, true, true, false])
+        // The row tries the disarmed right poll. Local enabledness takes the first
+        // left arm and idle projection finishes the second without restarting it.
+        #expect(root.attempts == [2, 1, 1])
+        #expect(root.firstWitness == binding(0))
+    }
+
     @Test func liveReadsSkipOutputProjectionUntilTheCheckedTurn() throws {
         let projected = Locked<[Int]>([])
         var root = try start()._systemModelForStep()
@@ -1387,6 +1408,26 @@ private enum LinkedPolling: PollingNetwork {
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemSnapshot<Polling>.self, role: "worker", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
+    }
+}
+
+/// Only the left poll reserves two slots in the bell's one-place inbox.
+private enum BlockedPolling: PollingNetwork {
+    private static func lift<T>(_: T) -> Property { .field }
+    static var members: [SystemMember<Self>] {
+        [SystemMember(SystemSnapshot<Polling>.self, role: "worker", linked: false,
+                      action: { $0 }, memberAction: { $0 }, property: { $0 }),
+         SystemMember(StartingBell.self, role: "bell", linked: true,
+                      action: { _ in 3 }, memberAction: { _ in nil }, property: lift)]
+    }
+    static var wires: [SystemWire<Self>] {
+        [SystemWire(sendingTo: 1, StartingBell._checkerSubject, from: 2, role: "bell", port: 1, capacity: 1,
+                    delivery: 3, receiver: StartingBell.self, input: StartingBell._deliveryInput,
+                    action: StartingBell._deliveryAction, operation: StartingBell._deliveryOperation,
+                    reply: StartingBell._stepResponse)]
+    }
+    static func _sends(_ site: _OwnedTurn) -> LinkSlots {
+        site.box == 1 && site.turn == 1 ? LinkSlots([0, 2]) : .none
     }
 }
 
