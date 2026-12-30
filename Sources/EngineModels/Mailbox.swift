@@ -36,7 +36,7 @@ public struct Mailbox<Element: Sendable> {
     }
 
     @Action public mutating func removeFirst() {
-        pending = Array(pending.dropFirst())
+        if !pending.isEmpty { pending.removeFirst() }
     }
 
     @Invariant var bounded: Bool { pending.count <= capacity }
