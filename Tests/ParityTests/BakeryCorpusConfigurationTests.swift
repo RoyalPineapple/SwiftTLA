@@ -36,6 +36,25 @@ struct BakeryCorpusConfigurationTests {
         }
     }
 
+    @Test("MCBakery records same-value ticket writes as turns of the issuing baker")
+    func preservesRepeatedTicketWrites() throws {
+        let graph = try BakeryChecks.mcBakery.request.explore(maximumStates: 2_303, stateComparison: .exact)
+        var repeats: [BakeryModel.Action: Int] = [:]
+        let rows = graph.transitions
+        for (source, edges) in rows {
+            for edge in edges where edge.target == source {
+                repeats[edge.action, default: 0] += 1
+            }
+        }
+        // The pinned MCBakerySpec relation includes a retry with k == num[self] at every e3 and exit.
+        #expect(rows.count == 2_303)
+        #expect(graph.edgeCount == 10_658)
+        #expect(repeats == [
+            .chooseTicket(process: 1): 603, .chooseTicket(process: 2): 516,
+            .releaseTicket(process: 1): 258, .releaseTicket(process: 2): 333
+        ])
+    }
+
     @Test("MCBakery binds the published constants and checks")
     func publishedConfiguration() throws {
         let scenario = BakeryChecks.mcBakery.request
