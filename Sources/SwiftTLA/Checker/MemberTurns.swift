@@ -227,11 +227,20 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             var readiness = endpoint.readiness
             var pending: PendingSource<Child>?
-            if case .incomplete = readiness {
-                // A root idle read can demand this same room-hidden site.
-                let network = try endpoint.network(for: parent)
-                readiness = network.completedIdle ?? readiness
-                pending = try network.member(child, box: box, copy: nil)
+            switch readiness {
+            case .incomplete, .carried:
+                if parent.owned == nil {
+                    // Carry the same demand down each network boundary. A
+                    // parent may have completed local sites in the meantime.
+                    let network = try endpoint.network(for: parent)
+                    if let observed = network.observation {
+                        readiness = .linked(observed.idle)
+                    } else {
+                        readiness = network.completedIdle ?? readiness
+                    }
+                    pending = try network.member(child, box: box, copy: nil)
+                }
+            default: break
             }
             return try .init(child, readiness: parent.memberReadiness(readiness, at: box), parent: endpoint,
                              box: box, pending: pending, lift: action)

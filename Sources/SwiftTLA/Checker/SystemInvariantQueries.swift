@@ -182,7 +182,13 @@ extension SystemSnapshot {
             network.demand.withLock { $0.idle = .linked(result) }
             idle = result
         case (.idle, _):
-            idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query,
+            let reading: _AuthoredCursor.Query
+            if exhaustive, case .carried = row, let endpoint {
+                reading = .init(binding: .owned(try endpoint.network(for: snapshot)))
+            } else {
+                reading = query
+            }
+            idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: reading,
                                               inspectedSites: row?.inspected ?? [:], reception: reception)
         default: idle = nil
         }

@@ -145,7 +145,7 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
 
         func network<Spec: SystemSpecification>(for machine: SystemSnapshot<Spec>) throws -> LinkedSource<Spec>
         where Machine == SystemSnapshot<Spec> {
-            let demand = try pending(for: machine)
+            let demand = try local ?? pending(for: machine)
             guard let network = machine.linkedSource(reading: demand.query) else { throw ExplorationError.configurationMismatch }
             return network
         }

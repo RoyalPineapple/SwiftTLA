@@ -280,7 +280,11 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
         // read the source's observations while that stream is being consumed.
         var events: Events?
 
-        init(order: PendingOrder) { events = Events(order: order) }
+        init(order: PendingOrder) {
+            // A member lends answers by site. Only a source expanded as a
+            // whole row or a sampled action can consume the event sequence.
+            if order != .member { events = Events(order: order) }
+        }
     }
 
     struct Events: Sendable {

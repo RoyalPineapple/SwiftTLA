@@ -754,6 +754,9 @@ extension SystemSnapshot {
             for (box, width) in shape.layout.memberCounts.enumerated() {
                 for local in 0..<width {
                     guard let ready = sites[offset + local + 1] else { continue }
+                    // A refusing handler can hide its child's successful turn.
+                    // The settled site is known, but its local answer is not.
+                    if !ready, shape.routes.handlers[box] != nil { continue }
                     let site = try snapshot.memberSite(box: box, offset: local + 1, in: models.members)
                     inspect(.init(index: box, copy: site.copy), site.turn, ready)
                 }
@@ -795,7 +798,8 @@ extension SystemSnapshot {
             var results = children
             let idle = try resolve(models, on: shape, lengths: models.queues.map(\.count)) { box, state in
                 let member = Spec.members[box]
-                guard state.turnsDecideIdleness else {
+                let localTurns = state.turnsDecideIdleness
+                guard localTurns || member.machineType is any ScheduledSystem.Type else {
                     return try member.idle(state, box, query)
                 }
                 // A surrounding room guard can skip a site. Only the missing
@@ -804,9 +808,12 @@ extension SystemSnapshot {
                 func local<Child: SystemMemberMachine>(_ machine: Child, copy: Int?) throws -> Bool {
                     let role = WireStorage.Role(index: box, copy: copy)
                     let known = results[role] ?? [:]
-                    if known.count == width { return !known.values.contains(true) }
+                    if localTurns && known.count == width { return !known.values.contains(true) }
                     let parent = query.binding?.owner as? LinkedSource<Spec>
                     let pending = try parent?.member(machine, box: box, copy: copy)
+                    if let network = machine as? any ScheduledSystem, !localTurns {
+                        return try network.networkIdle(inspected: known, reading: pending?.query ?? query)
+                    }
                     guard let child = machine as? any ScheduledSystem, let root = child.owned else {
                         return try machine.localIdle(inspected: known, resuming: pending?.cursor) { site, enabled in
                             results[role, default: [:]][site] = enabled
@@ -830,6 +837,12 @@ extension SystemSnapshot {
             // Optional reduction must never demand an unobserved operation.
             return resolve(models, on: shape, lengths: lengths) { _, _ in nil }
         }
+    }
+
+    func networkIdle(inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> Bool {
+        let models = self.models
+        return try observeLinked(models, on: shape(for: models.members), exhaustive: true, reading: query,
+                                 inspectedSites: inspected, reception: { _, _ in }).isIdle
     }
 
     func idle(_ models: SystemModels, on shape: Shape, exhaustive: Bool = true,
@@ -964,6 +977,7 @@ protocol ScheduledSystem: LiveMachine, Hashable where Identity == Self {
     var leases: LinkedLeases { get }
     var settings: SystemConfiguration { get }
     var afterObservedTurns: Bool? { get }
+    func networkIdle(inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> Bool
     func observe(_ root: any _LinkedComposable, inspected: [Int: Bool], reading query: _AuthoredCursor.Query) throws -> _OwnedReadiness
     mutating func install(_ parts: [SystemMemberState]) throws
     func visitLive(_ action: Action, inputOnly: Bool, resuming cursor: _AuthoredCursor?,
