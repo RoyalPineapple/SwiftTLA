@@ -145,7 +145,7 @@ struct LiveExecutionModelTests {
         #expect(graph.states.count == 108)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
-        let states = try graph.states.map { try $0._model(as: LiveExecution.self) }
+        let states = try graph.states.map { try $0._systemModelForStep() }
         for failure in [LiveExecution.Failure.drain, .invalidReply] {
             #expect(states.contains { $0.failure == failure && !$0.inputCommitted && $0.committed == 0 && $0.phase == .stopped })
         }

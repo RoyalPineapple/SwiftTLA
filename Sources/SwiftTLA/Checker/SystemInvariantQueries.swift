@@ -68,3 +68,389 @@ extension SystemSnapshot where Spec: _SystemInvariantAggregate {
         get throws { try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty }
     }
 }
+
+extension SystemSnapshot {
+    public static var invariantProperties: [Property] {
+        var properties: [Property] = []
+        for claim in Spec.claims {
+            if case .invariant = claim.kind { properties.append(claim.property) }
+        }
+        properties += Spec.members.flatMap(\.claims.invariants)
+        if let overfill = Spec.queueOverfill { properties.append(overfill) }
+        if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
+        return properties
+    }
+
+    public static var reachabilityProperties: [Property] {
+        var properties: [Property] = []
+        for claim in Spec.claims {
+            if case .reachable = claim.kind { properties.append(claim.property) }
+        }
+        return properties + Spec.members.flatMap(\.claims.goals)
+    }
+
+    public static var refinementProperties: [Property] {
+        Spec.claims.compactMap { claim in
+            guard case .refinement = claim.kind else { return nil }
+            return claim.property
+        }
+    }
+
+    public static var formalPropertyNames: [Property: String] {
+        var names: [Property: String] = [:]
+        for claim in Spec.claims { names[claim.property] = claim.name }
+        for member in Spec.members { names.merge(member.claims.formalNames) { first, _ in first } }
+        if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
+        if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = SystemFormalNames.unacceptedCheckName }
+        return names
+    }
+
+    /// A box's claim is shown as `role.name`, and a claim of a box of a box as `role.role.name`.
+    public static var propertyDisplayNames: [Property: String] {
+        var names = formalPropertyNames
+        for member in Spec.members { names.merge(member.claims.displayNames) { _, display in display } }
+        return names
+    }
+
+    public static var checksDeadlock: Bool { Spec._ownerChecksDeadlock && Spec.members.allSatisfy(\.checksDeadlock) }
+    public static var hasProcess: Bool { Spec._ownerTurnCount > 0 || Spec.members.contains(where: \.hasProcess) }
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: Bool {
+        get throws {
+            if let root = snapshot.owned { return !root._finished }
+            if Spec._ownerTurnCount > 0, try !Spec._ownerFinished(snapshot._systemModelForStep()) { return true }
+            return try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } }
+        }
+    }
+
+    /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
+    public static var claimSwiftNames: [Property: String] {
+        var names: [Property: String] = [:]
+        for claim in Spec.claims {
+            switch claim.kind {
+            case .refinement(let name, _), .invariant(let name, _), .move(let name, _): names[claim.property] = name
+            default: names[claim.property] = claim.name
+            }
+        }
+        for member in Spec.members { names.merge(member.claims.swiftNames) { first, _ in first } }
+        return names
+    }
+
+    /// The report's queue bound: the largest capacity of a wire, which bounds every queue. Nil without a wire.
+    public static var wireQueueCapacity: Int? { capacities.max() }
+
+    /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
+    /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
+    static func model(at snapshot: SystemSnapshot, reading query: _AuthoredCursor.Query = .observation,
+                      observing: _SystemObservation = .idle, exhaustive: Bool = true,
+                      reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
+        guard observing != .fields else { return try snapshot._systemModelForStep() }
+        let row = (query.binding?.owner as? CompletedRow<Self>)?.observation(at: snapshot)
+        if let root = snapshot.owned {
+            var value = root
+            if case .owned(let observed) = row {
+                value._observeOwned(observed)
+            } else {
+                value._observeOwned(try snapshot.observeOwned(value, exhaustive: exhaustive,
+                                                             reuse: exhaustive ? snapshot.turns(for: query.binding) : nil))
+            }
+            guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            return model
+        }
+        let models = snapshot.models
+        let shape = snapshot.shape(for: models.members)
+        let idle: LinkedReadiness?
+        switch (observing, row) {
+        case (.idle, .linked(let observed)): idle = observed
+        case (.idle, .incomplete(let complete)): idle = try complete(snapshot)
+        case (.idle, _): idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query, reception: reception)
+        default: idle = nil
+        }
+        return try Spec.load(SystemModels(members: models.members, configuration: snapshot.settings, owner: snapshot.owner,
+            wires: shape.wires.enumerated().map { index, wire in
+                (wire.linkedMember, wire.carried == nil, wire.copyValue, models.queues[index].count)
+            }, readiness: idle))
+    }
+
+    private typealias ClaimModel = (value: Spec.Model, observed: _SystemObservation)
+
+    /// An earlier field-only claim can end this evaluation before an idle query is needed.
+    private func model(observing system: _SystemObservation, loaded: inout ClaimModel?, reading query: _AuthoredCursor.Query,
+                       reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
+        if let loaded, loaded.observed.rawValue >= system.rawValue { return loaded.value }
+        let value = try Self.model(at: snapshot, reading: query, observing: system, reception: reception)
+        loaded = (value, system)
+        return value
+    }
+
+    /// A standalone read shares a single demand across its selected predicates.
+    /// The checker instead lends its source through admission and expansion.
+    private func claimQuery(_ query: _AuthoredCursor.Query) -> _AuthoredCursor.Query {
+        query.binding == nil && snapshot.owned != nil ? PendingSource(self).query : query
+    }
+
+    public func violatedInvariants(checking: Set<Property>, atLevel level: Int,
+                                   reading query: _AuthoredCursor.Query) throws -> [Property] {
+        let query = claimQuery(query)
+        var violated: [Property] = []
+        var loaded: ClaimModel?
+        let unaccepted = Spec.unacceptedMessage.flatMap { checking.contains($0) ? $0 : nil }
+        var fronts: [Int: Front] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            guard case .invariant(_, let holds) = claim.kind else { continue }
+            let value = try model(observing: claim.observesSystem, loaded: &loaded, reading: query) { index, status in
+                if unaccepted != nil { fronts[index] = status }
+            }
+            if try !holds(value, query) { violated.append(claim.property) }
+        }
+        let models = snapshot.models
+        let parts = models.members
+        for (index, member) in Spec.members.enumerated() {
+            violated += try member.violated(parts[index], checking, level, index, query)
+        }
+        if !models.queues.isEmpty {
+            let plan = shape(for: parts)
+            if let overfill = Spec.queueOverfill, checking.contains(overfill),
+               !SystemScheduling.withinCapacity(models.queues.map(\.count), capacities: plan.wires.map(\.capacity)) {
+                violated.append(overfill)
+            }
+            if let unaccepted {
+                if try refusesAFront(from: models, on: plan, checked: fronts, reading: query) { violated.append(unaccepted) }
+            }
+        }
+        return violated
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        let query = claimQuery(query)
+        var matched: [Property] = []
+        var loaded: ClaimModel?
+        for claim in Spec.claims where checking.contains(claim.property) {
+            if case .reachable(let holds) = claim.kind,
+               try holds(model(observing: claim.observesSystem, loaded: &loaded, reading: query), query) {
+                matched.append(claim.property)
+            }
+        }
+        let parts = snapshot.members
+        for (index, member) in Spec.members.enumerated() {
+            matched += try member.reached(parts[index], checking, index, query)
+        }
+        return matched
+    }
+
+    public func temporalProperties(checking: Set<Property>)
+        throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
+        try _temporalBindings(checking: checking).mapValues { $0._predicates() }
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property>)
+        throws -> [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] {
+        var result: [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            switch claim.kind {
+            case .move(_, let holds):
+                result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1, $2)) }
+            case .temporal(let shape, let move, let formula):
+                result[claim.property] = Self.condition(shape, formula, move: move, observing: claim.observesSystem)
+            case .temporalPerId(let shape, let ids):
+                let model = try Self.model(at: snapshot, reading: .observation, observing: claim.observesSystem)
+                result[claim.property] = .all(try ids(model, .observation).map {
+                    Self.condition(shape, $0.formula, observing: claim.observesSystem)
+                })
+            case .invariant, .reachable, .refinement: continue
+            }
+        }
+        let parts = snapshot.members
+        for (index, member) in Spec.members.enumerated() {
+            try result.merge(member.temporal(parts[index], checking, index)) { first, _ in first }
+        }
+        return result
+    }
+
+    private static func condition(
+        _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty,
+        move: (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)? = nil, observing: _SystemObservation
+    ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
+        _TemporalPredicate.bind(shape, observesIdle: observing == .idle) { state, nextState, query in
+            let model = try Self.model(at: state, reading: query, observing: observing)
+            guard let move, nextState != state else { return try formula(model, query) }
+            let next = try Self.model(at: nextState, reading: query, observing: observing)
+            return try move(model, next, query)
+        }
+    }
+
+    public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
+        var result: [Property: [String]] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            guard case .temporalPerId(_, let ids) = claim.kind else { continue }
+            let model = try Self.model(at: snapshot, reading: .observation, observing: claim.observesSystem)
+            result[claim.property] = try ids(model, .observation).map(\.id)
+        }
+        let parts = snapshot.members
+        for (index, member) in Spec.members.enumerated() {
+            try result.merge(member.temporalIds(parts[index], checking)) { first, _ in first }
+        }
+        return result
+    }
+
+    /// Each wire is weakly fair: a message its receiver can take is delivered.
+    /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
+    public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
+        try Self._memberFairness(configuration: configuration, pools: snapshot.settings.pools)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _memberFairness(configuration: Spec.Configuration, pools: MemberIDPools) throws
+        -> [MachineFairnessCondition<SystemSnapshot, Action>] {
+        let members = Spec.members
+        let all = Spec.wires.flatMap { wire -> [SystemWire<Spec>] in
+            guard let bind = wire.bind else { return [wire] }
+            // The copies in one dictionary are the ids of their model's pool, whichever path bounded it.
+            let role = members[wire.linkedMember].role
+            let model = Self._systemCopyRoles.first { $0.role == role }?.model
+            let count = model.flatMap { pools.sizes[$0] } ?? 0
+            return (0..<count).map { bind($0 + 1) }
+        }
+        var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = all.map { wire in
+            let delivery = wire.delivery
+            let name = SystemFormalNames.deliveryStepName(from: wire.senderRole(in: members), effect: wire.effect)
+                + (wire.carried != nil ? wire.copyValue.map { "[\($0)]" } ?? "" : "")
+            return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
+        }
+        conditions += try Spec._ownerFairness(configuration)
+        for (index, member) in members.enumerated() {
+            conditions += try member.fairness(configuration, pools, index)
+        }
+        return conditions
+    }
+
+    public func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {
+        for claim in Spec.claims where checking.contains(claim.property) {
+            if case .refinement(_, let check) = claim.kind {
+                try check(self, visitor)
+            }
+        }
+    }
+
+    // Bound declarations have already been checked on their own initial rows.
+    // The graph takes no new configuration decisions for each combination.
+    public func assumptionsHold() throws -> Bool { true }
+
+    public static var stateConstraintNames: [String] {
+        Spec._stateConstraints.map(\.name) + Spec.members.flatMap(\.stateConstraintNames)
+    }
+
+    public static var hasStateConstraintForReport: Bool? { stateConstraintNames.isEmpty ? nil : true }
+
+    /// The holder's getter sees the same complete value as the author. A stored-field
+    /// filter needs no probe of an unrelated process or delivery.
+    public func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        var loaded: ClaimModel?
+        for constraint in Spec._stateConstraints {
+            if try !constraint.holds(model(observing: constraint.observesSystem, loaded: &loaded, reading: query), query) { return false }
+        }
+        let members = snapshot.members
+        for (index, member) in Spec.members.enumerated() {
+            if try !member.holdsConstraints(members[index], index, query) { return false }
+        }
+        return true
+    }
+
+    public static var hasActionConstraint: Bool {
+        !Spec._actionConstraints.isEmpty || Spec.members.contains { $0.allowsStep != nil }
+    }
+
+    public static var actionConstraintNames: [String] {
+        Spec.members.flatMap(\.actionConstraintNames) + Spec._actionConstraints.map(\.name)
+    }
+
+    public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
+        // A step in a sibling still has to satisfy an unchanged member's transition predicate.
+        var endpoints: ([SystemMemberState], [SystemMemberState])?
+        for (index, member) in Spec.members.enumerated() {
+            guard let allows = member.allowsStep else { continue }
+            let pair = endpoints ?? (snapshot.members, successor.snapshot.members)
+            endpoints = pair
+            if try !allows(pair.0[index], pair.1[index], index, query) { return false }
+        }
+        var before: ClaimModel?
+        var after: ClaimModel?
+        for constraint in Spec._actionConstraints {
+            let from = try model(observing: constraint.observesSystem, loaded: &before, reading: query)
+            let to = try successor.model(observing: constraint.observesSystem, loaded: &after, reading: query)
+            if try !constraint.allows(from, to, query) { return false }
+        }
+        return true
+    }
+
+    public func hasSameConfiguration(as other: Self) -> Bool { configuration == other.configuration }
+}
+
+/// A claim over the full system, including its members and queued deliveries.
+public struct SystemClaim<Spec: SystemSpecification>: Sendable {
+    enum Kind: Sendable {
+        case invariant(swiftName: String, @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool)
+        case move(swiftName: String, @Sendable (SystemSnapshot<Spec>, SystemSnapshot<Spec>, _AuthoredCursor.Query) throws -> Bool)
+        case reachable(@Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool)
+        case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)?,
+                      @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)
+        /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
+        case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model, _AuthoredCursor.Query) throws
+            -> [(id: String, formula: @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)])
+        case refinement(swiftName: String, @Sendable (SystemSnapshot<Spec>, any _RefinementVisitor<SystemSnapshot<Spec>>) throws -> Void)
+    }
+
+    let property: Spec.Property
+    let name: String
+    let kind: Kind
+    private(set) var observesSystem: _SystemObservation = .idle
+
+    public static func invariant(_ property: Spec.Property, name: String, swiftName: String? = nil,
+                                 observesSystem: _SystemObservation = .idle,
+                                 _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
+        Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds), observesSystem: observesSystem)
+    }
+
+    /// The typed predicate reads the destination with the complete source bound as `previous`. A field read
+    /// does not probe any other enabled turn at either end of the move.
+    public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: _SystemObservation,
+                            _ holds: @escaping @Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
+        Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after, query in
+            try _authoredMove(from: before, to: after, load: { snapshot in
+                try SystemSnapshot<Spec>.model(at: snapshot, reading: query, observing: observesSystem)
+            }) { try holds($0, $1, query) }
+        }, observesSystem: observesSystem)
+    }
+
+    public static func reachable(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
+                                 _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
+        Self(property: property, name: name, kind: .reachable(holds), observesSystem: observesSystem)
+    }
+
+    /// The checked shape binds the getter without asking it for an initial truth value.
+    public static func temporal(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
+                                shape: TemporalCondition<_TemporalScope>,
+                                move: (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)? = nil,
+                                _ formula: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty) -> Self {
+        Self(property: property, name: name, kind: .temporal(shape, move, formula), observesSystem: observesSystem)
+    }
+
+    /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.
+    public static func temporal<Key: Hashable & Sendable>(
+        _ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
+        eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
+        _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TotalMap<Key, Bool>
+    ) -> Self {
+        Self(property: property, name: name, kind: .temporalPerId(word(false).map { _ in .state }, { model, query in
+            let keys = try holds(model, query).keys
+            return _claimIds(keys).map { key in
+                (id: _reportValue(key), formula: { model, reading in
+                    let current = try holds(model, reading)
+                    precondition(current.count == keys.count, "The ids of '\(name)' must be the same in every state.")
+                    return word(current[key])
+                })
+            }
+        }), observesSystem: observesSystem)
+    }
+}

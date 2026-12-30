@@ -337,3 +337,14 @@ extension TLAValue {
         }
     }
 }
+
+extension SystemSnapshot {
+    /// Only the complete owner's proof covers its handlers, wires and claims together.
+    public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> {
+        guard let proof = Spec._valueSymmetry else { return .unknown }
+        let facts = proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames,
+                                settings: try configuration.formalParameters())
+        // A caller's address on a queue names a member's role as text.
+        return .init(enums: facts.enums, texts: facts.texts?.union(Spec.members.map(\.role)))
+    }
+}

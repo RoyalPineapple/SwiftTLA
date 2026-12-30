@@ -206,37 +206,56 @@ struct MachineRun<Machine: LiveMachine> {
                                         admitted: admitted, everyStep: everyStep, schedule: &active, deliver: deliver)
         }
     }
+}
 
-    /// The input and binding operations of a live value that owns its transport.
-    static func bindings(_ machine: inout Machine, input: Machine.Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
-                         schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
-        let run = MachineRun<Machine>(picking: cursor.picker, services: services)
+extension SystemSnapshot {
+    public static var _requiresOldestFirst: Bool {
+        (Spec.Model.self as? any _TurnScheduling.Type)?._requiresOldestFirst == true
+    }
+
+    /// An owned root has the typed turns of the authored model. The same
+    /// scheduler asks the mounted topology for turns when it has wires.
+    public mutating func _liveRunOnModel(_ input: Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool, schedule: inout _TurnOrder,
+                                         deliver: ([Spec.Output], Self) throws -> Void) throws {
+        if let root = owned {
+            let configuration = settings
+            func execute<Model: _LinkedComposable>(_ model: Model) throws {
+                guard Model.self == Spec.Model.self, Model._Input.self == Action.self, Model._Said.self == Spec.Output.self else {
+                    throw SystemMachineError.memberMismatch
+                }
+                try _runOnModel(&self, input: input.map { $0 as! Model._Input }, cursor: cursor, admitted: admitted, everyStep: everyStep,
+                                schedule: &schedule, services: services, loaded: model,
+                                store: { Self(owned: $0, configuration: configuration) },
+                                deliver: { try deliver($0 as! [Spec.Output], $1) })
+            }
+            return try execute(root)
+        }
+        let run = MachineRun<Self>(picking: cursor.picker, services: services)
         var refusal = RefusalReasons.unexplained
         var requests: [TransitionEffectObservation] = []
-        func install(_ taken: Outcome) {
-            machine = taken.machine
+        func install(_ taken: MachineRun<Self>.Outcome) {
+            self = taken.machine
             requests = taken.requests
         }
-        let accepted = try schedule.drive(input: input != nil, oldestFirst: Machine._requiresOldestFirst) {
+        let accepted = try schedule.drive(input: input != nil, oldestFirst: Self._requiresOldestFirst) {
             guard let input else { throw ExplorationError.configurationMismatch }
             do {
-                try install(run.input(input, to: machine, admitted: admitted))
+                try install(run.input(input, to: self, admitted: admitted))
                 return true
             } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
                 refusal = reason
                 return false
             }
         } turn: { active in
-            guard let step = try run.take(machine, schedule: &active, actorAdmission: admitted) else { return false }
+            guard let step = try run.take(self, schedule: &active, actorAdmission: admitted) else { return false }
             install(step.taken)
             return true
         } publish: {
-            let outputs = try requests.map(Machine._liveOutput)
-            if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
+            let outputs = try requests.map(Self._liveOutput)
+            if everyStep || !outputs.isEmpty { try deliver(outputs, self) }
         }
         guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
     }
-
 }
 
 extension _TurnOrder {

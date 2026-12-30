@@ -388,10 +388,10 @@ extension SystemSnapshot {
             if source != .roster {
                 guard let selected else { throw SystemMachineError.memberMismatch }
                 if source == .external,
-                   try !Spec._acceptsArguments(selected, on: snapshot._model(as: Spec.Model.self), refusals: cursor?.refusals) { return }
+                   try !Spec._acceptsArguments(selected, on: snapshot._systemModelForStep(), refusals: cursor?.refusals) { return }
                 return try offer(selected)
             }
-            try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), pools: snapshot.settings.pools, offer)
+            try Spec._visitOwnerInputs(snapshot._systemModelForStep(), pools: snapshot.settings.pools, offer)
         }
 
         func turns<Root: _LinkedComposable>(_ root: Root) throws {
@@ -528,4 +528,101 @@ public struct _OwnedReadiness: Sendable {
     // Only holders have an isIdle observation.
     public func observe<Member>(_: inout Member, box _: Int) {}
     public func observeCopies<Member>(_: inout [MemberID<Member>: Member], box _: Int) {}
+}
+
+extension SystemSnapshot {
+    /// Takes the step `action` and nothing more. Several outcomes take one at random, as `send(_:)` does; `send(_:)`
+    /// also takes the inside steps after an input.
+    public mutating func step(_ action: Action) throws {
+        try step(action, picking: _applicationPicker())
+    }
+
+    /// Takes the step `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some RandomNumberGenerator) throws {
+        try step(action, picking: ChoicePicker(using: &generator))
+    }
+
+    /// Checking and replay require a unique outcome.
+    public mutating func _step(_ action: Action) throws {
+        try step(action, picking: nil)
+    }
+
+    private mutating func step(_ action: Action, picking picker: ChoicePicker?) throws {
+        let step = try MachineRun<Self>.pick(using: picker) { trial, accept in
+            try visitLive(action, inputOnly: false, resuming: .init(selecting: trial), accept)
+        }
+        guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained) }
+        self = step.successor
+    }
+
+    public func isEnabled(_ action: Action) throws -> Bool {
+        var enabled = false
+        // A live caller supplies a concrete ID. A bounded check still asks
+        // whether this binding is in the check's declared roster.
+        if snapshot.settings.pools.sizes.isEmpty, Self._isInput(action), !Self._systemCopyRoles.isEmpty {
+            try visitLive(action, inputOnly: true, resuming: .readiness) { _ in
+                enabled = true
+                return false
+            }
+        } else {
+            do {
+                try visitBindings(row, selected: action, room: { true }, resuming: .readiness) { event in
+                    guard case .step(let step) = event, step.visible else { return true }
+                    enabled = true
+                    return false
+                }
+            } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
+        }
+        return enabled
+    }
+
+    func collection(for cursor: _AuthoredCursor?) throws -> (any CollectedEnabledness)? {
+        guard let source = cursor?.collection else { return nil }
+        let stored: Self
+        switch source {
+        case let owner as OwnedSource<Spec>: stored = owner.machine
+        case let network as LinkedSource<Spec>: stored = network.machine
+        default: throw ExplorationError.configurationMismatch
+        }
+        guard stored == self, stored.hasSameConfiguration(as: self) else {
+            throw ExplorationError.configurationMismatch
+        }
+        return source
+    }
+
+    public func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                              _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        let pending = try collection(for: cursor)
+        let actual = pending == nil ? cursor : nil
+        let consuming = actual == nil && (selected == nil || pending?.order == .sampled)
+        let owner = consuming ? pending as? OwnedSource<Spec> : nil
+        try visitBindings(row, selected: selected, room: { true }, resuming: actual, source: actual == nil ? .roster : .external,
+                          reuse: owner?.turns, consuming: consuming, observingIdle: owner?.observingIdle == true,
+                          fronts: consuming ? pending as? LinkedSource<Spec> : nil, visit)
+    }
+
+    func inputCandidates() throws -> [Action] { try candidates(inputsOnly: true) }
+
+    public func actionCandidates() throws -> [Action] { try candidates(inputsOnly: false) }
+
+    func insideCandidates(from models: SystemModels, on shape: Shape) throws -> [Action] {
+        var result = shape.wires.map(\.delivery)
+        if Spec._ownerTurnCount > 0 {
+            try Spec.visitOwnerTurns(models._root(as: Spec.Model.self)) { _, action in result.append(action) }
+        }
+        let parts = models.members
+        for (index, member) in Spec.members.enumerated() {
+            result += try member.candidates(parts[index])
+        }
+        return result
+    }
+
+    func visitSite(_ number: Int, on row: Row, for selected: Action?, resuming cursor: _AuthoredCursor? = nil,
+                   services: ServiceCalls?, room: () throws -> Bool = { true }, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        let pending = try collection(for: cursor)
+        try visitBindings(row, selected: selected, room: room, inside: number, inputs: false,
+                          resuming: pending == nil ? cursor : nil, qualified: true,
+                          reuse: (pending as? OwnedSource<Spec>)?.turns, services: services,
+                          fronts: pending as? LinkedSource<Spec>, visit)
+    }
 }

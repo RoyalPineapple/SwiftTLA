@@ -1,12 +1,3 @@
-// SystemSnapshot binds the authored owner to its live member IDs, directed
-// routes and delivery sites. Every physical receiver holds one Driver with
-// its typed Mailboxes. The owner and its children commit their effects in
-// order. A check visits each legal binding. A live run uses LiveExecution
-// and SystemScheduling to select from the same operations.
-//
-// SystemMembers supplies the typed member and wire dispatch. The checking
-// extension exposes claims, fairness and report projections.
-
 /// Keep the concrete root once. Identity visits its fields directly, even
 /// when the client supplies a different Equatable or Hashable conformance.
 final class NetworkOwner: Hashable, Sendable {

@@ -90,7 +90,7 @@ extension SwiftBackend {
                     let changes = condition.changes.map { projected
                         -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> \(nativeBoolType) in
                         { before, after in
-                            try projected(before._model(as: Model.self), after._model(as: Model.self))
+                            try projected(before._systemModelForStep(), after._systemModelForStep())
                         }
                     }
                     return (name: "self." + condition.name, isStrong: condition.isStrong,

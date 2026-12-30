@@ -37,7 +37,7 @@ struct SchedulerTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        let states = try graph.states.map { try $0._model(as: Environment.self) }
+        let states = try graph.states.map { try $0._systemModelForStep() }
         // Not vacuous: a turn is passed over as often as the claim allows, every turn has a place, and a disabled
         // turn keeps its age until it actually leaves.
         #expect(states.contains { state in state.overtaken.contains(count - 1) })
