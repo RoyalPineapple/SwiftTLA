@@ -336,7 +336,7 @@ struct OwnedReadinessReuseTests {
         let network = SystemSnapshot<LinkedPolling>(members: worker, configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(worker)))
         let sites = [SystemMemberState(network)]
-        let owner = SystemSnapshot<NestedPolling>(members: sites, configuration: child.settings,
+        let owner = SystemSnapshot<NestedPolling<LinkedPolling>>(members: sites, configuration: child.settings,
                                                  owner: NetworkOwner(SerialSites(sites)))
         let source = PendingSource(owner, observingIdle: true)
         #expect(root.attempts.isEmpty)
@@ -1074,7 +1074,7 @@ struct OwnedReadinessReuseTests {
         #expect(nested.attempts == [1, 1, 2])
 
         let sites = [SystemMemberState(owner)]
-        let enclosing = SystemSnapshot<NestedPolling>(members: sites, configuration: child.settings,
+        let enclosing = SystemSnapshot<NestedPolling<LinkedPolling>>(members: sites, configuration: child.settings,
                                                       owner: NetworkOwner(SerialSites(sites)))
         let carried = try ReachabilityGraph(initialMachines: [enclosing], maximumStates: 2,
             checking: .init(properties: [.networkReadiness, .nestedReadiness], checkDeadlock: false))
@@ -1173,6 +1173,21 @@ struct OwnedReadinessReuseTests {
           arguments: [false, true])
     func delayedBlockedRoot(includeMember: Bool) throws {
         let (owner, root) = try blockedNetwork()
+        try checkBlockedClaims(owner, root, includeMember: includeMember)
+    }
+
+    @Test("An enclosing linked member lends its projected idle evidence to both carried network claims",
+          arguments: [false, true])
+    func delayedBlockedNetwork(includeMember: Bool) throws {
+        let (inner, root) = try blockedNetwork()
+        let parts = [SystemMemberState(inner)]
+        let owner = SystemSnapshot<NestedPolling<BlockedPolling>>(members: parts, configuration: inner.settings,
+                                                                 owner: NetworkOwner(SerialSites(parts)))
+        try checkBlockedClaims(owner, root, includeMember: includeMember)
+    }
+
+    private func checkBlockedClaims<Spec: PollingNetwork>(_ owner: SystemSnapshot<Spec>,
+                                                         _ root: CountedTree, includeMember: Bool) throws {
         var claims: Set<Claim> = [.networkReadiness, .networkDrains]
         if includeMember { claims.insert(.enabledOnly) }
         let graph = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
@@ -1507,9 +1522,9 @@ private enum BlockedPolling: PollingNetwork {
     }
 }
 
-private enum NestedPolling: PollingNetwork {
+private enum NestedPolling<Inner: PollingNetwork>: PollingNetwork where Inner.Configuration == EmptyModelConfiguration {
     static var members: [SystemMember<Self>] {
-        [SystemMember(SystemSnapshot<LinkedPolling>.self, role: "network", linked: true,
+        [SystemMember(SystemSnapshot<Inner>.self, role: "network", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
 }
