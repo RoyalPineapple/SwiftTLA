@@ -17,10 +17,10 @@ struct TurnEnablednessTests {
         #expect(report.claims["tracksSite"] == .held)
         #expect(report.claims["observedSilent"] == .reached)
         #expect(report.claims["pulseStaysEnabled"] == .held)
-        #expect(report.distinctStates == 4)
+        #expect(report.distinctStates == 5)
     }
 
-    @Test("An owned site reports silent completion independently of input priority")
+    @Test("A moving turn and an external input compete, and a silent turn remains observable")
     func selectedOccurrence() throws {
         let start = try QueryPanel.Interleaving.makeMachine()
         let arm = QueryPanel.Interleaving.Action._inside_rack(._inside_clock(.arm))
@@ -42,8 +42,12 @@ struct TurnEnablednessTests {
         #expect(ready.rack.clock.phase == 1)
         #expect(try armed._ownedEnabled(pulse))
         #expect(try armed._ownedEnabled(.observe))
-        #expect(try !armed.isEnabled(.observe))
-        let silent = try #require(try armed.successors().first(where: { $0.action == pulse })?.machine)
+        #expect(try armed.isEnabled(.observe))
+        let competing = try armed.successors()
+        let early = try #require(competing.first(where: { $0.action == .observe })?.machine)
+        let earlyState = try early._liveState
+        #expect(earlyState.seen && earlyState.rack.clock.phase == 1)
+        let silent = try #require(competing.first(where: { $0.action == pulse })?.machine)
         #expect(try transition(armed.snapshot, silent.snapshot))
         let before = try silent._liveState
         #expect(before.tracksSite)
