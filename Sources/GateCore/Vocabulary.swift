@@ -36,7 +36,7 @@ enum Vocabulary {
 extension Gate {
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
     package static let systemTypes: Set<String> = [
-        "Action", "Property", "Model", "_SwiftTLASystem", "Delivery",
+        "Action", "Actor", "Property", "Model", "_SwiftTLASystem", "Delivery",
         "Configuration"
     ]
 

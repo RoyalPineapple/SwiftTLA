@@ -11,7 +11,7 @@ struct Replay {
         case diverged(at: Int)
     }
 
-    private(set) var trace = Trace(path: [], loop: [], edges: [])
+    private(set) var trace: Trace = .init(path: [], loop: [], edges: [])
     private(set) var count = 0
     private(set) var step = 0
     private(set) var replaying = false
