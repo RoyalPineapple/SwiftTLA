@@ -587,8 +587,8 @@ struct Explore {
         try arrival.reviewMove(state: seen)
     }
 
-    mutating func probed() throws {
-        try arrival.probed()
+    mutating func probed(@In([false, true]) violation: Bool) throws {
+        try arrival.probed(violation: violation)
         resolveArrival()
     }
 
@@ -835,7 +835,7 @@ struct Explore {
         case constraint(holds: Bool)
         case identity(seen: Int, moved: Bool)
         case reviewMove(seen: Int)
-        case probed
+        case probed(violation: Bool)
         case observedGoals(found: GoalSet)
         case safety(broken: InvariantSet)
         case checkedStop(stopped: Bool)
@@ -972,9 +972,9 @@ struct Explore {
                 try SwiftTLA._authoredStep(self.`reviewMove`(seen: _v0))
             }
             return .reviewMove
-        case .probed:
+        case .probed(let _v0):
             try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`probed`())
+                try SwiftTLA._authoredStep(self.`probed`(violation: _v0))
             }
             return .probed
         case .observedGoals(let _v0):
@@ -1034,8 +1034,8 @@ struct Explore {
             return ._input(.identity(seen: _v0, moved: _v1))
         case .reviewMove(let _v0):
             return ._input(.reviewMove(seen: _v0))
-        case .probed:
-            return ._input(.probed)
+        case .probed(let _v0):
+            return ._input(.probed(violation: _v0))
         case .observedGoals(let _v0):
             return ._input(.observedGoals(found: _v0))
         case .safety(let _v0):
@@ -1223,34 +1223,41 @@ struct Explore {
                 return false
             }
             return true
-        case .observedGoals(found: let _found_22):
+        case .probed(violation: let _violation_22):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoals_0(contains: _found_22) else {
+            guard _model._swiftTLADomain_probed_0(contains: _violation_22) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
+                return false
+            }
+            return true
+        case .observedGoals(found: let _found_24):
+            let _model = try _load()
+            guard _model._swiftTLADomain_observedGoals_0(contains: _found_24) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(broken: let _broken_24):
+        case .safety(broken: let _broken_26):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _broken_24) else {
+            guard _model._swiftTLADomain_safety_0(contains: _broken_26) else {
                 SwiftTLA._noteRefusal("broken is not one of its @In values")
                 return false
             }
             return true
-        case .checkedStop(stopped: let _stopped_26):
+        case .checkedStop(stopped: let _stopped_28):
             let _model = try _load()
-            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_26) else {
+            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_28) else {
                 SwiftTLA._noteRefusal("stopped is not one of its @In values")
                 return false
             }
             return true
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_28, stoppedWithout: let _stoppedWithout_30):
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_30, stoppedWithout: let _stoppedWithout_32):
             let _model = try _load()
-            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_28) else {
+            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_30) else {
                 SwiftTLA._noteRefusal("stoppedWithMoves is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_30) else {
+            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_32) else {
                 SwiftTLA._noteRefusal("stoppedWithout is not one of its @In values")
                 return false
             }
@@ -1296,24 +1303,26 @@ struct Explore {
         }
 
         do {
-            try visit(.probed)
-        }
-
-        do {
-            for _found_22 in _model._swiftTLADomain_observedGoals_0() {
-                try visit(.observedGoals(found: _found_22))
+            for _violation_22 in _model._swiftTLADomain_probed_0() {
+                try visit(.probed(violation: _violation_22))
             }
         }
 
         do {
-            for _broken_24 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(broken: _broken_24))
+            for _found_24 in _model._swiftTLADomain_observedGoals_0() {
+                try visit(.observedGoals(found: _found_24))
             }
         }
 
         do {
-            for _stopped_26 in _model._swiftTLADomain_checkedStop_0() {
-                try visit(.checkedStop(stopped: _stopped_26))
+            for _broken_26 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(broken: _broken_26))
+            }
+        }
+
+        do {
+            for _stopped_28 in _model._swiftTLADomain_checkedStop_0() {
+                try visit(.checkedStop(stopped: _stopped_28))
             }
         }
 
@@ -1326,9 +1335,9 @@ struct Explore {
         }
 
         do {
-            for _stoppedWithMoves_28 in _model._swiftTLADomain_expanded_0() {
-                for _stoppedWithout_30 in _model._swiftTLADomain_expanded_1() {
-                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_28, stoppedWithout: _stoppedWithout_30))
+            for _stoppedWithMoves_30 in _model._swiftTLADomain_expanded_0() {
+                for _stoppedWithout_32 in _model._swiftTLADomain_expanded_1() {
+                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_30, stoppedWithout: _stoppedWithout_32))
                 }
             }
         }
@@ -1347,20 +1356,20 @@ struct Explore {
             return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_17), SwiftTLA.TLAValue.bool(___binder_4_1_35_0_4_0_1_1_s0_19)])
         case .reviewMove(seen: let _seen_20):
             return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_seen_20)])
-        case .probed:
-            return FormalActionCall(name: "probed", arguments: [])
-        case .observedGoals(found: let _found_22):
-            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue13(_found_22)])
-        case .safety(broken: let _broken_24):
-            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue14(_broken_24)])
-        case .checkedStop(stopped: let _stopped_26):
-            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_26)])
+        case .probed(violation: let _violation_22):
+            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_22)])
+        case .observedGoals(found: let _found_24):
+            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue13(_found_24)])
+        case .safety(broken: let _broken_26):
+            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue14(_broken_26)])
+        case .checkedStop(stopped: let _stopped_28):
+            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_28)])
         case .evaluationFailed:
             return FormalActionCall(name: "evaluationFailed", arguments: [])
         case .initialsDone:
             return FormalActionCall(name: "initialsDone", arguments: [])
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_28, stoppedWithout: let _stoppedWithout_30):
-            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_28), SwiftTLA.TLAValue.bool(_stoppedWithout_30)])
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_30, stoppedWithout: let _stoppedWithout_32):
+            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_30), SwiftTLA.TLAValue.bool(_stoppedWithout_32)])
         }
     }
 
@@ -1377,7 +1386,7 @@ struct Explore {
         case .reviewMove:
             ["seen"]
         case .probed:
-            []
+            ["violation"]
         case .observedGoals:
             ["found"]
         case .safety:
@@ -1872,8 +1881,8 @@ struct Explore {
         public static func reviewMove(seen _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Self {
             ._input(.reviewMove(seen: _a0))
         }
-        public static var probed: Self {
-            ._input(.probed)
+        public static func probed(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+            ._input(.probed(violation: _a0))
         }
         public static func observedGoals(found _a0: GoalSet) -> Self {
             ._input(.observedGoals(found: _a0))
@@ -2445,6 +2454,14 @@ struct Explore {
         (1 ... 3).contains(_swiftTLAValue)
     }
 
+    private func _swiftTLADomain_probed_0() -> [Bool] {
+        SwiftTLA._authoredDomain([false, true])
+    }
+
+    private func _swiftTLADomain_probed_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        ([false, true]).contains(_swiftTLAValue)
+    }
+
     private func _swiftTLADomain_observedGoals_0() -> [GoalSet] {
         SwiftTLA._authoredDomain([GoalSet(members: [false]), GoalSet(members: [true])])
     }
@@ -2493,16 +2510,16 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("f0d23bafb24e97dde270a0a73c143ce973f1fd3860b34f73cb2367757173f6c0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("c9975d7b9a157b6cf2acc2f844c0b9d7f7d5bb51b4022ef2aea00415083df2ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Explore", "b615d14860c6b08c")
+        ("Explore", "1a7a9fee914ebe96")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "Explore", digest: "b615d14860c6b08c",
+        .init(name: "Explore", digest: "1a7a9fee914ebe96",
               symmetry: .init(enums: [.init(cases: [.string("admitting"), .string("expanding"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("running"), .string("exhausted"), .string("violation"), .string("reachability"), .string("evaluationFailure"), .string("stateLimit"), .string("noInitialStates")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("boundary"), .string("identity"), .string("probing"), .string("admission"), .string("claims"), .string("move")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("none"), .string("skip"), .string("retain"), .string("admit"), .string("violation"), .string("goal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("admitting"), .string("expanding"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("reachability"), .string("invariants"), .string("temporal"), .string("violation"), .string("goal"), .string("keepGoing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admission", "admit", "admitting", "arrive", "boundary", "checkConstraint", "checkedStop", "claims", "complete", "constraint", "done", "evaluationFailed", "evaluationFailure", "exhausted", "expanded", "expanding", "goal", "identity", "idle", "initialsDone", "invariant", "invariants", "keepGoing", "lookUpIdentity", "move", "noInitialStates", "none", "observedGoals", "probeTemporal", "probed", "probing", "reachability", "retain", "reviewMove", "running", "safety", "skip", "start", "stateLimit", "temporal", "violation"]))
     }
 }

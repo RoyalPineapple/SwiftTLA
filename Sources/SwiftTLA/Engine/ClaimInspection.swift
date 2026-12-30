@@ -203,9 +203,10 @@ struct ClaimInspection {
         }
     }
 
-    mutating func probed() throws {
+    mutating func probed(@In([false, true]) violation: Bool) throws {
         try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
         probeRan = true
+        failed = failed || violation
         phase = .idle
         outputs.complete(reached: reached, failed: failed)
     }
@@ -219,7 +220,7 @@ struct ClaimInspection {
         case begin(excluded: Bool, redirected: Bool)
         case goal(found: Bool)
         case safety(violation: Bool)
-        case probed
+        case probed(violation: Bool)
 
         public enum Label: String, CaseIterable, Sendable {
             case `begin` = "begin"
@@ -295,9 +296,9 @@ struct ClaimInspection {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 60, column: 5, endLine: 60, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
-            .requiredProbeRan: .init(file: "ClaimInspection.swift", line: 62, column: 5, endLine: 62, endColumn: 83, fileID: "SwiftTLA/ClaimInspection.swift"),
-            .noEarlyFailure: .init(file: "ClaimInspection.swift", line: 63, column: 5, endLine: 63, endColumn: 92, fileID: "SwiftTLA/ClaimInspection.swift")]
+        [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 61, column: 5, endLine: 61, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
+            .requiredProbeRan: .init(file: "ClaimInspection.swift", line: 63, column: 5, endLine: 63, endColumn: 83, fileID: "SwiftTLA/ClaimInspection.swift"),
+            .noEarlyFailure: .init(file: "ClaimInspection.swift", line: 64, column: 5, endLine: 64, endColumn: 92, fileID: "SwiftTLA/ClaimInspection.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -305,7 +306,7 @@ struct ClaimInspection {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "d2a6da9b6ac429f8da1cb2d4c9bbbe8901dddfae33b05f1bc1c3842dc499f98c"
+        "b291595822e6db0799eee521de286c949c22a4e06e02352a66dd7ed30bf05d34"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -499,7 +500,7 @@ struct ClaimInspection {
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
         ["begin": .init(file: "ClaimInspection.swift", line: 24, column: 5, endLine: 32, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
             "goal": .init(file: "ClaimInspection.swift", line: 34, column: 5, endLine: 39, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
-            "probed": .init(file: "ClaimInspection.swift", line: 53, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
+            "probed": .init(file: "ClaimInspection.swift", line: 53, column: 5, endLine: 59, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
             "safety": .init(file: "ClaimInspection.swift", line: 41, column: 5, endLine: 51, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift")]
     }
 
@@ -600,13 +601,13 @@ struct ClaimInspection {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+    private static func _visitSuccessors3(from state: Self, _violation_26: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
-                try SwiftTLA._authoredStep($0.`probed`())
+                try SwiftTLA._authoredStep($0.`probed`(violation: _violation_26))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects in
@@ -626,8 +627,8 @@ struct ClaimInspection {
             return .goal(found: try call._recordedArgument(0))
         case "safety" where call.arguments.count == 1:
             return .safety(violation: try call._recordedArgument(0))
-        case "probed" where call.arguments.count == 0:
-            return .probed
+        case "probed" where call.arguments.count == 1:
+            return .probed(violation: try call._recordedArgument(0))
         default:
             return nil
         }
@@ -645,8 +646,8 @@ struct ClaimInspection {
             return FormalActionCall(name: "goal", arguments: [SwiftTLA.TLAValue.bool(_found_12)])
         case .safety(violation: let _violation_18):
             return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_18)])
-        case .probed:
-            return FormalActionCall(name: "probed", arguments: [])
+        case .probed(violation: let _violation_26):
+            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_26)])
         }
     }
 
@@ -662,7 +663,7 @@ struct ClaimInspection {
         case .safety:
             ["violation"]
         case .probed:
-            []
+            ["violation"]
         }
     }
 
@@ -675,8 +676,8 @@ struct ClaimInspection {
             return try Self._visitSuccessors1(from: self, _found_12: _found_12, resuming: _cursor, visit)
         case .safety(violation: let _violation_18):
             return try Self._visitSuccessors2(from: self, _violation_18: _violation_18, resuming: _cursor, visit)
-        case .probed:
-            return try Self._visitSuccessors3(from: self, resuming: _cursor, visit)
+        case .probed(violation: let _violation_26):
+            return try Self._visitSuccessors3(from: self, _violation_26: _violation_26, resuming: _cursor, visit)
         }
     }
 
@@ -1180,7 +1181,12 @@ struct ClaimInspection {
                 return false
             }
             return true
-        default:
+        case .probed(violation: let _violation_26):
+            let _model = try _load()
+            guard _model._swiftTLADomain_probed_0(contains: _violation_26) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
+                return false
+            }
             return true
         }
     }
@@ -1207,7 +1213,9 @@ struct ClaimInspection {
         }
 
         do {
-            try visit(.probed)
+            for _violation_26 in _model._swiftTLADomain_probed_0() {
+                try visit(.probed(violation: _violation_26))
+            }
         }
 
     }
@@ -1244,8 +1252,8 @@ struct ClaimInspection {
         case .safety(let _v0):
             try SwiftTLA._authoredStep(self.`safety`(violation: _v0))
             return .safety
-        case .probed:
-            try SwiftTLA._authoredStep(self.`probed`())
+        case .probed(let _v0):
+            try SwiftTLA._authoredStep(self.`probed`(violation: _v0))
             return .probed
         }
     }
@@ -1488,6 +1496,14 @@ struct ClaimInspection {
         ([false, true]).contains(_swiftTLAValue)
     }
 
+    private func _swiftTLADomain_probed_0() -> [Bool] {
+        SwiftTLA._authoredDomain([false, true])
+    }
+
+    private func _swiftTLADomain_probed_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        ([false, true]).contains(_swiftTLAValue)
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1496,16 +1512,16 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("79c1979608b47ac4ab208a60abdcbf791cebfb4a13a2666f7e04bcfa98597659", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3c23c8caafc67e4e8ac14f51cc26341a826c615867f3f42cd6773f4bbc383a5e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ClaimInspection", "cf43e93764ba99f0")
+        ("ClaimInspection", "882782636d15171e")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "ClaimInspection", digest: "cf43e93764ba99f0",
+        .init(name: "ClaimInspection", digest: "882782636d15171e",
               symmetry: .init(enums: [.init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["begin", "complete", "goal", "idle", "invariant", "invariants", "probed", "reachability", "safety", "temporal"]))
     }
 }

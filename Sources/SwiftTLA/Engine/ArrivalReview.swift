@@ -424,12 +424,12 @@ struct ArrivalReview {
     }
 
     /// The temporal safety probe asked by a moved identity, or by the claim review.
-    mutating func probed() throws {
+    mutating func probed(@In([false, true]) violation: Bool) throws {
         try SwiftTLA._when(phase == .probing || phase == .claims, "phase == .probing || phase == .claims does not hold")
         if phase == .probing {
-            decide(.retain)
+            decide(violation && stopOnViolation ? .violation : .retain)
         } else {
-            try review.probed()
+            try review.probed(violation: violation)
         }
     }
 
@@ -511,7 +511,7 @@ struct ArrivalReview {
         case constraint(holds: Bool)
         case identity(state: Int, moved: Bool)
         case reviewMove(state: Int)
-        case probed
+        case probed(violation: Bool)
         case observedGoal(found: Bool)
         case safety(violation: Bool)
 
@@ -627,9 +627,9 @@ struct ArrivalReview {
         case .reviewMove(let _v0):
             try SwiftTLA._authoredStep(self.`reviewMove`(state: _v0))
             return .reviewMove
-        case .probed:
+        case .probed(let _v0):
             try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                try SwiftTLA._authoredStep(self.`probed`())
+                try SwiftTLA._authoredStep(self.`probed`(violation: _v0))
             }
             return .probed
         case .observedGoal(let _v0):
@@ -669,8 +669,8 @@ struct ArrivalReview {
             return ._input(.identity(state: _v0, moved: _v1))
         case .reviewMove(let _v0):
             return ._input(.reviewMove(state: _v0))
-        case .probed:
-            return ._input(.probed)
+        case .probed(let _v0):
+            return ._input(.probed(violation: _v0))
         case .observedGoal(let _v0):
             return ._input(.observedGoal(found: _v0))
         case .safety(let _v0):
@@ -788,16 +788,23 @@ struct ArrivalReview {
                 return false
             }
             return true
-        case .observedGoal(found: let _found_14):
+        case .probed(violation: let _violation_14):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoal_0(contains: _found_14) else {
+            guard _model._swiftTLADomain_probed_0(contains: _violation_14) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
+                return false
+            }
+            return true
+        case .observedGoal(found: let _found_16):
+            let _model = try _load()
+            guard _model._swiftTLADomain_observedGoal_0(contains: _found_16) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(violation: let _violation_16):
+        case .safety(violation: let _violation_18):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _violation_16) else {
+            guard _model._swiftTLADomain_safety_0(contains: _violation_18) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return false
             }
@@ -841,18 +848,20 @@ struct ArrivalReview {
         }
 
         do {
-            try visit(.probed)
-        }
-
-        do {
-            for _found_14 in _model._swiftTLADomain_observedGoal_0() {
-                try visit(.observedGoal(found: _found_14))
+            for _violation_14 in _model._swiftTLADomain_probed_0() {
+                try visit(.probed(violation: _violation_14))
             }
         }
 
         do {
-            for _violation_16 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(violation: _violation_16))
+            for _found_16 in _model._swiftTLADomain_observedGoal_0() {
+                try visit(.observedGoal(found: _found_16))
+            }
+        }
+
+        do {
+            for _violation_18 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(violation: _violation_18))
             }
         }
 
@@ -870,12 +879,12 @@ struct ArrivalReview {
             return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_9), SwiftTLA.TLAValue.bool(_moved_11)])
         case .reviewMove(state: let _state_12):
             return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_state_12)])
-        case .probed:
-            return FormalActionCall(name: "probed", arguments: [])
-        case .observedGoal(found: let _found_14):
-            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_14)])
-        case .safety(violation: let _violation_16):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_16)])
+        case .probed(violation: let _violation_14):
+            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_14)])
+        case .observedGoal(found: let _found_16):
+            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_16)])
+        case .safety(violation: let _violation_18):
+            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_18)])
         }
     }
 
@@ -892,7 +901,7 @@ struct ArrivalReview {
         case .reviewMove:
             ["state"]
         case .probed:
-            []
+            ["violation"]
         case .observedGoal:
             ["found"]
         case .safety:
@@ -1323,8 +1332,8 @@ struct ArrivalReview {
         public static func reviewMove(state _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Self {
             ._input(.reviewMove(state: _a0))
         }
-        public static var probed: Self {
-            ._input(.probed)
+        public static func probed(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+            ._input(.probed(violation: _a0))
         }
         public static func observedGoal(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
             ._input(.observedGoal(found: _a0))
@@ -1747,6 +1756,14 @@ struct ArrivalReview {
         (1 ... 3).contains(_swiftTLAValue)
     }
 
+    private func _swiftTLADomain_probed_0() -> [Bool] {
+        SwiftTLA._authoredDomain([false, true])
+    }
+
+    private func _swiftTLADomain_probed_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        ([false, true]).contains(_swiftTLAValue)
+    }
+
     private func _swiftTLADomain_observedGoal_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
@@ -1771,16 +1788,16 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("344d304a889abd45d90633b9640391f3c4457f4945d1cb23cf581a0323331457", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("91fe59c84e0f297531bdc4a642f53413a6011b0050bd1b6e21e453b97c4e244c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ArrivalReview", "632710772c133f02")
+        ("ArrivalReview", "3ca1154e66dc99e7")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "ArrivalReview", digest: "632710772c133f02",
+        .init(name: "ArrivalReview", digest: "3ca1154e66dc99e7",
               symmetry: .init(enums: [.init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("boundary"), .string("identity"), .string("probing"), .string("admission"), .string("claims"), .string("move")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("none"), .string("skip"), .string("retain"), .string("admit"), .string("violation"), .string("goal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("reachability"), .string("invariants"), .string("temporal"), .string("violation"), .string("goal"), .string("keepGoing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admission", "admit", "arrive", "beginInitial", "boundary", "claims", "complete", "constraint", "goal", "identity", "idle", "invariant", "invariants", "keepGoing", "move", "none", "observedGoal", "probed", "probing", "reachability", "retain", "reviewMove", "safety", "skip", "temporal", "violation"]))
     }
 }
