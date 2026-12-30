@@ -31,7 +31,7 @@ extension OwnedCheckerAuditTests {
     /// Check the starts separately, in native binding order.
     @Test func independentStartsAndEveryAdvance() throws {
         typealias Root = ChosenStore.Interleaving
-        func row(_ snapshot: SystemSnapshot) throws -> [Int] {
+        func row(_ snapshot: Root) throws -> [Int] {
             let chosen = snapshot.owned as? ChosenStore
             let model = try #require(chosen)
             return [model.place, model.shelf.pick, model.shelf.limit.value, model.other.value,

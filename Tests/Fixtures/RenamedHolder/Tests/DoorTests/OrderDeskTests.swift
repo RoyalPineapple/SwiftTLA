@@ -17,7 +17,7 @@ import Testing
     // Every pair is reachable by serving first, then filling the queue.
     let starts = try OrderDesk.Interleaving.initialMachines()
     var stack = starts
-    var reached = Set<SystemSnapshot>()
+    var reached = Set<OrderDesk.Interleaving>()
     while let row = stack.popLast() {
         guard reached.insert(row.snapshot).inserted else { continue }
         stack += try row.successors().map(\.machine)

@@ -24,7 +24,7 @@ extension SystemMemberMachine {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     func steps() throws -> [Step] {
         var result: [Step] = []
         try visitOutcomes(for: nil) { event in

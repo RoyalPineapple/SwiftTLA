@@ -161,7 +161,7 @@ struct LiveExecutionModelTests {
         let stopped = states[index]
         let forged = LiveExecution(stepLimit: stopped.stepLimit, scheduler: stopped.scheduler,
                                    phase: .idle, inputCommitted: false, committed: 0, failure: .none, everStopped: stopped.everStopped)
-        let corrupted = try Machine(snapshot: graph.states[index])._systemStored(forged)
+        let corrupted = try graph.states[index]._systemStored(forged)
         #expect(try corrupted.violatedInvariants(checking: [.stoppingIsPermanent], atLevel: 1) == [.stoppingIsPermanent])
     }
 

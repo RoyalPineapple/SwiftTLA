@@ -62,7 +62,7 @@ struct ReducedInventoryTests {
         let action: Machine.Action
         let events: RecordedTurn.Events
         let outputs: [TransitionEffectObservation]
-        let target: SystemSnapshot
+        let target: Machine
 
         // Events are Equatable. Keep their full comparison in synthesized equality.
         func hash(into hasher: inout Hasher) {
@@ -73,7 +73,7 @@ struct ReducedInventoryTests {
 
     private struct GraphEdge: Hashable {
         let action: Machine.Action
-        let target: SystemSnapshot
+        let target: Machine
     }
 
     @Test("Every concrete source row has exactly the representative's projected labeled successors")
@@ -102,9 +102,8 @@ struct ReducedInventoryTests {
         #expect(try Set(full.initialStates.map(plan.key)) == Set(reduced.initialStates.map(plan.key)))
         #expect(try Set(full.states.map(plan.key)) == Set(reduced.states.map(plan.key)))
 
-        func row(_ snapshot: SystemSnapshot, in graph: ReachabilityGraph<Machine>) throws -> Set<Edge> {
-            let machine = Machine(snapshot: snapshot)
-            let steps = try machine.observedTurns()
+        func row(_ snapshot: Machine, in graph: ReachabilityGraph<Machine>) throws -> Set<Edge> {
+            let steps = try snapshot.observedTurns()
             let actual = try Set(steps.map { GraphEdge(action: $0.action, target: try plan.key($0.machine.snapshot)) })
             let recorded = try Set((graph.transitions[snapshot] ?? []).map {
                 GraphEdge(action: $0.action, target: try plan.key($0.target))
@@ -119,7 +118,7 @@ struct ReducedInventoryTests {
             })
         }
 
-        var reducedRows: [SystemSnapshot: Set<Edge>] = [:]
+        var reducedRows: [Machine: Set<Edge>] = [:]
         for snapshot in reduced.states {
             let key = try plan.key(snapshot)
             let successors = try row(snapshot, in: reduced)

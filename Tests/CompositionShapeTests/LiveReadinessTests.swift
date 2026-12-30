@@ -193,7 +193,7 @@ struct LiveReadinessTests {
         var right = left
         try right.step(.arm(failAt: 1))
         let members = [SystemMemberState(left), SystemMemberState(right)]
-        let machine = SystemMachine<TwinSites>(members: members,
+        let machine = SystemSnapshot<TwinSites>(members: members,
             configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
         let source = PendingSource(machine)
         let failure = ReadinessWitness.Property.__pcal_assert_0
@@ -347,10 +347,10 @@ struct LiveReadinessTests {
         var member = try ReadinessWitness.makeMachine()
         try member.step(.arm(failAt: 2))
         let members = [SystemMemberState(member), SystemMemberState(member)]
-        let start = SystemMachine<TwinSites>(members: members,
+        let start = SystemSnapshot<TwinSites>(members: members,
                                                configuration: .init(value: EmptyModelConfiguration()),
                                                owner: NetworkOwner(SerialSites(members)))
-        typealias Machine = SystemMachine<TwinSites>
+        typealias Machine = SystemSnapshot<TwinSites>
         var steps: [MachineStep<Machine>] = []
         var tapes: [RecordedChoice] = []
         try start.visitOutcomes(for: nil, resuming: nil) { event in

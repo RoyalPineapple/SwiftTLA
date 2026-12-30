@@ -83,14 +83,14 @@ struct LinkedPreparationTests {
         }
     }
 
-    private struct Arc<Action: Hashable>: Hashable {
-        let source: SystemSnapshot
-        let action: Action
-        let target: SystemSnapshot
+    private struct Arc<Spec: SystemSpecification>: Hashable {
+        let source: SystemSnapshot<Spec>
+        let action: Spec.Action
+        let target: SystemSnapshot<Spec>
     }
 
-    private struct LabeledArc<Action: Hashable>: Hashable {
-        let arc: Arc<Action>
+    private struct LabeledArc<Spec: SystemSpecification>: Hashable {
+        let arc: Arc<Spec>
         let events: RecordedTurn.Events
         let outputs: [TransitionEffectObservation]
 
@@ -101,19 +101,19 @@ struct LinkedPreparationTests {
         }
     }
 
-    private struct Evidence<Action: Hashable>: Equatable {
-        let starts: Set<SystemSnapshot>
-        let states: Set<SystemSnapshot>
-        let arcs: Set<LabeledArc<Action>>
+    private struct Evidence<Spec: SystemSpecification>: Equatable {
+        let starts: Set<SystemSnapshot<Spec>>
+        let states: Set<SystemSnapshot<Spec>>
+        let arcs: Set<LabeledArc<Spec>>
         let claims: [String: SwiftTLATesting.CheckReport.ClaimResult]
         let witnesses: [String: SwiftTLATesting.CheckReport.Trace]
     }
 
     private func evidence<Spec: SystemSpecification>(
-        _ request: CheckRequest<SystemMachine<Spec>>, selection: ClaimSelection<SystemMachine<Spec>>,
-        starts: [SystemMachine<Spec>], plan: LinkedSearch
-    ) throws -> Evidence<Spec.Action> {
-        typealias Machine = SystemMachine<Spec>
+        _ request: CheckRequest<SystemSnapshot<Spec>>, selection: ClaimSelection<SystemSnapshot<Spec>>,
+        starts: [SystemSnapshot<Spec>], plan: LinkedSearch
+    ) throws -> Evidence<Spec> {
+        typealias Machine = SystemSnapshot<Spec>
         let root = try #require(starts.first)
         let search = try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
         guard case .exhausted(let graph) = search.outcome else {
@@ -122,15 +122,14 @@ struct LinkedPreparationTests {
         }
         let report = try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
         #expect(report.outcome == .held)
-        var arcs: Set<LabeledArc<Spec.Action>> = []
-        var recorded: Set<Arc<Spec.Action>> = []
+        var arcs: Set<LabeledArc<Spec>> = []
+        var recorded: Set<Arc<Spec>> = []
         for (source, edges) in graph.transitions {
             let from = try plan.key(source)
             for edge in edges {
                 recorded.insert(.init(source: from, action: edge.action, target: try plan.key(edge.target)))
             }
-            let machine = Machine(snapshot: source)
-            for step in try machine.observedTurns() {
+            for step in try source.observedTurns() {
                 let target = try plan.key(step.machine.snapshot)
                 let turn = try step.machine._recordedTurn(step.action, from: source, to: step.machine.snapshot,
                     receipt: step.receipt)
@@ -182,10 +181,10 @@ struct LinkedPreparationTests {
     }
 
     private func compareWorkers<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        _: SystemSnapshot<Spec>.Type, name: String, starts: [SystemSnapshot<Spec>],
         expected: Set<Job>, first: Job?, second: Job?
-    ) throws -> Evidence<Spec.Action> {
-        typealias Machine = SystemMachine<Spec>
+    ) throws -> Evidence<Spec> {
+        typealias Machine = SystemSnapshot<Spec>
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
         let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -353,10 +352,10 @@ struct LinkedPreparationTests {
     }
 
     private func cancelPreparation<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        _: SystemSnapshot<Spec>.Type, name: String, starts: [SystemSnapshot<Spec>],
         held: Job, sibling: Job
     ) async throws {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
         let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

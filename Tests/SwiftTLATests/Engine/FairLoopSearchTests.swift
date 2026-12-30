@@ -177,7 +177,7 @@ struct FairLoopSearchTests {
                         #expect(outputs.count == held._said.count)
                         if turn.box == 1 { #expect(step.outputs.isEmpty) }
                         #expect(step.outputs == outputs)
-                        let after = Search(owned: held, configuration: machine.snapshot.configuration)
+                        let after = Search(owned: held, configuration: machine.settings)
                         #expect(step.successor.snapshot == after.snapshot)
                     } else {
                         #expect(copy == nil)

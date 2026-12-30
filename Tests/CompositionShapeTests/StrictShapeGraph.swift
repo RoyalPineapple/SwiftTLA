@@ -59,14 +59,13 @@ struct StrictShapeGraph {
 
     /// A shape's native formal projection stores one field per wire, including a function of IDs for copies.
     /// The held export uses one inbox and outbox per role. Keep the FIFO contents and every address.
-    init<Spec: SystemSpecification>(_ graph: ReachabilityGraph<SystemMachine<Spec>>, callerType: String? = nil) throws {
+    init<Spec: SystemSpecification>(_ graph: ReachabilityGraph<SystemSnapshot<Spec>>, callerType: String? = nil) throws {
         let snapshots = graph.states
         let indices = Dictionary(uniqueKeysWithValues: snapshots.enumerated().map { ($1, $0) })
         var foundIDs: Set<String> = []
         states = try snapshots.map { state in
             var fields: [String] = []
-            let machine = SystemMachine<Spec>(snapshot: state)
-            let entries = try machine.exportedProjection(of: state).entries
+            let entries = try state.exportedProjection(of: state).entries
             let root = TLARecord(entries.map { .init($0.token.description, $0.value) })
             let copyType = callerType ?? String(describing: Spec.Model.self).split(separator: "_").last.map { "M_" + $0 }
             let record = try Self.canonical(root, rootWaits: root.value(named: "process_waiting") != nil, copyType: copyType)
@@ -80,11 +79,10 @@ struct StrictShapeGraph {
         ids = foundIDs
         edges = []
         try graph.forEachEdge { from, action, to in
-            let machine = SystemMachine<Spec>(snapshot: from)
             guard let source = indices[from], let target = indices[to] else {
                 throw Unfinished(description: "Edge outside the checked graph")
             }
-            let label = try machine.formalCall(for: action).name
+            let label = try from.formalCall(for: action).name
             edges.insert(Edge(from: source, label: try Self.exportLabel(label), to: target))
         }
     }

@@ -83,7 +83,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("The recipient binds one physical outbox for all retained events and one inbox for every alias")
     func uniqueRecipients() throws {
-        func publications<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>, _ outputs: [TwoPosts.Output]) throws -> [String] {
+        func publications<Spec: SystemSpecification>(_ subject: SystemSnapshot<Spec>, _ outputs: [TwoPosts.Output]) throws -> [String] {
             var members = subject.snapshot.members
             var leases = subject.snapshot.leases
             let routes = subject.shape(for: members).routes
@@ -112,8 +112,8 @@ struct BoundRouteAdmissionTests {
         #expect(one == ["changed"])
         #expect(both == ["notice", "changed"])
 
-        func forwarded<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>) throws -> [String] {
-            try SystemMachine<Spec>.validateRoutes(Spec._links)
+        func forwarded<Spec: SystemSpecification>(_ subject: SystemSnapshot<Spec>) throws -> [String] {
+            try SystemSnapshot<Spec>.validateRoutes(Spec._links)
             let routes = subject.shape(for: subject.snapshot.members).routes
             let sender = try #require(Spec.members.firstIndex { $0.role == "board" })
             return try [RoomSwitchboard._swiftTLALink_left, RoomSwitchboard._swiftTLALink_right].map { port in
@@ -170,7 +170,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Only the operation at the head must fit in the receiver's outbox")
     func roomByOperation() throws {
-        func check<S: SystemSpecification>(_ start: SystemMachine<S>, post: S.Action, receive: S.Action,
+        func check<S: SystemSpecification>(_ start: SystemSnapshot<S>, post: S.Action, receive: S.Action,
                                            drain: S.Action, heard: KeyPath<S.Model, Int>) throws {
             var machine = start
             try machine.step(post)
@@ -449,7 +449,7 @@ struct BoundRouteAdmissionTests {
         let start = try OrderedPosts.Interleaving.makeMachine()
         var recorded: TurnReceipt?
         var forged: TurnReceipt?
-        var target: SystemSnapshot?
+        var target: OrderedPosts.Interleaving?
         try start.visitOutcomes(for: .post) { event in
             guard case .step(let step) = event else { return true }
             let receipt = try #require(step.receipt)

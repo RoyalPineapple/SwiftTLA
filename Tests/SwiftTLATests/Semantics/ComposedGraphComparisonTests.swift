@@ -125,9 +125,9 @@ struct ComposedGraphComparisonTests {
     }
 
     func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
+        _ machine: SystemSnapshot<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
     ) throws
-    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
+    where SystemSnapshot<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let source = here.appendingPathComponent(fixture)
         let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path, copies: copies)
@@ -135,10 +135,10 @@ struct ComposedGraphComparisonTests {
     }
 
     func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, _ name: String, result: Gate.Result, copies: [String: Int]
+        _ machine: SystemSnapshot<Spec>.Type, _ name: String, result: Gate.Result, copies: [String: Int]
     ) throws
-    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
+    where SystemSnapshot<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
+        typealias M = SystemSnapshot<Spec>
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == name })
         let names = try model.exported().identifiers
@@ -153,9 +153,8 @@ struct ComposedGraphComparisonTests {
         for (source, edges) in graph.transitions {
             let from = try rendering.state(graph.formalProjection(of: source))
             if graph.initialStates.contains(source) { lines.insert(from) }
-            let current = M(snapshot: source)
             for edge in edges {
-                let label = try rendering.action(current.formalCall(for: edge.action).name)
+                let label = try rendering.action(source.formalCall(for: edge.action).name)
                 lines.insert("\(from) -\(label)-> \(try rendering.state(graph.formalProjection(of: edge.target)))")
             }
         }

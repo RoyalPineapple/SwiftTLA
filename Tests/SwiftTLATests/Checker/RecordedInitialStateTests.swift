@@ -31,7 +31,7 @@ struct RecordedInitialStateTests {
             .binding(1, 2), .binding(0, 2), .binding(1, 2), .binding(1, 2)
         ]
         func check<Spec: SystemSpecification>(
-            _ starts: () throws -> [SystemMachine<Spec>], picks: [Recorder.Event], rows: [[Int]],
+            _ starts: () throws -> [SystemSnapshot<Spec>], picks: [Recorder.Event], rows: [[Int]],
             reader: (Spec.Model) -> StartPairReader
         ) throws {
             let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
@@ -44,8 +44,7 @@ struct RecordedInitialStateTests {
                     var cursor = root
                     // Each call queues, serves and returns. The final turn completes the process.
                     for _ in 0..<7 {
-                        let restored = SystemMachine<Spec>(snapshot: cursor.snapshot)
-                        let steps = try restored.steps()
+                        let steps = try cursor.steps()
                         try #require(steps.count == 1)
                         cursor = steps[0].machine
                     }

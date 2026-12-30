@@ -7,9 +7,9 @@ import Testing
 struct SnapshotVariableTests {
     /// The steps whose snapshot changes while every exported variable keeps its value, and the reverse.
     private func disagreements<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, copies: [String: Int] = [:]
+        _: SystemSnapshot<Spec>.Type, copies: [String: Int] = [:]
     ) throws -> [String] where Spec.Configuration == EmptyModelConfiguration {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let starts = try Machine.initialMachines(copies: copies)
         let first = try #require(starts.first)
         let request = CheckRequest<Machine>("variables", checking: [], deadlock: nil,

@@ -179,7 +179,7 @@ struct LinkedCopiesTests {
                                         service: "lights", operation: "toggle", retired: false)
         var leases = LinkedLeases()
         let call = try leases.reserve(route, on: endpoint, through: [], capacity: 1)
-        func apply<Spec>(_ owner: SystemMachine<Spec>) throws {
+        func apply<Spec>(_ owner: SystemSnapshot<Spec>) throws {
             var states = owner.snapshot.members
             let routes = SystemRoutes<Spec>(states)
             var outputs: [TransitionEffectObservation] = []

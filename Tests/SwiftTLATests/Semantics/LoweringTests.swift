@@ -80,12 +80,12 @@ struct LoweringTests {
 
     @discardableResult
     private func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, configuration: Spec.Configuration,
-        shared: Bool, capacity: Int, completion: SystemMachine<Spec>.Property?,
-        labels: [SystemMachine<Spec>.Action: Int],
-        read: (SystemMachine<Spec>) throws -> Row
-    ) throws -> [Row: [Int: Row]] where SystemMachine<Spec>.Property: CaseIterable {
-        typealias M = SystemMachine<Spec>
+        _ machine: SystemSnapshot<Spec>.Type, configuration: Spec.Configuration,
+        shared: Bool, capacity: Int, completion: SystemSnapshot<Spec>.Property?,
+        labels: [SystemSnapshot<Spec>.Action: Int],
+        read: (SystemSnapshot<Spec>) throws -> Row
+    ) throws -> [Row: [Int: Row]] where SystemSnapshot<Spec>.Property: CaseIterable {
+        typealias M = SystemSnapshot<Spec>
         let report = try CheckRequest<M>("Lowering", checking: Set(M.Property.allCases), deadlock: nil,
             starts: { _ in try M.initialMachines(configuration: configuration) }).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
@@ -102,18 +102,18 @@ struct LoweringTests {
         try #require(graph.initialStates.count == 1)
         let initial = try #require(graph.initialStates.first)
         let expected = Row(clients: [0, 0], desks: Array(repeating: Desk(), count: shared ? 1 : 2))
-        #expect(try read(M(snapshot: initial)) == expected)
+        #expect(try read(initial) == expected)
         var rows: [Row: [Int: Row]] = [:]
         var finals = Set<[Int]>()
         let transitions = graph.transitions
         for source in graph.states {
-            let from = try read(M(snapshot: source))
+            let from = try read(source)
             try #require(from.desks.flatMap(\.replies).allSatisfy { (1...2).contains($0.ticket) })
             let wanted = from.wanted(shared: shared, capacity: capacity)
             var seen: [Int: Row] = [:]
             for edge in transitions[source] ?? [] {
                 let symbol = try #require(labels[edge.action])
-                let target = try read(M(snapshot: edge.target))
+                let target = try read(edge.target)
                 #expect(seen.updateValue(target, forKey: symbol) == nil)
             }
             #expect(rows.updateValue(seen, forKey: from) == nil)
@@ -130,7 +130,7 @@ struct LoweringTests {
     /// Read the actual committed Driver FIFOs. A shared recipient has one
     /// pair of wires even when the owner supplied it to two different ports.
     private func linkedRows<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, capacity: Int, shared: Bool,
+        _ machine: SystemSnapshot<Spec>.Type, capacity: Int, shared: Bool,
         first: Spec.Action, second: Spec.Action, completion: Spec.Property, mail: (Spec.Model) -> StockMail
     ) throws -> [Row: [Int: Row]] where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
         let members = Spec.members
@@ -306,10 +306,10 @@ struct LoweringTests {
     /// process is done, including while its final message waits on a wire.
     /// Require exactly those loops, separately from all physical actions.
     private func match<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, name: String, states: Int, moves: Int,
+        _ machine: SystemSnapshot<Spec>.Type, name: String, states: Int, moves: Int,
         file: String = "LinkedStockFixtures", processes: Bool = true
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
+        typealias M = SystemSnapshot<Spec>
         let check = CheckRequest<M>(name, checking: Set(Spec.Property.allCases), deadlock: nil)
         let report = try check.checkReport(maximumStates: states)
         guard case .exhausted(let graph) = report.outcome else {
@@ -331,24 +331,23 @@ struct LoweringTests {
             RenderedAction(sourceName: $0, arguments: [], renderedName: $0)
         }
         let root = try #require(graph.initialStates.first)
-        let start = try mapping.state(M(snapshot: root).exportedProjection(of: root))
+        let start = try mapping.state(root.exportedProjection(of: root))
         let positions = try PositionProjection(model: declaration, names: module.identifiers, nativeStart: { start })
         var keys: [M.Identity: CanonicalState] = [:]
         var finished: Set<CanonicalEdge> = []
         var physical: Set<CanonicalEdge> = []
         for state in graph.states {
-            let at = M(snapshot: state)
-            let projection = try state == root ? start : mapping.state(at.exportedProjection(of: state))
+            let projection = try state == root ? start : mapping.state(state.exportedProjection(of: state))
             var values = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             try positions?.restore(in: &values)
             let key = try CanonicalState(bindings: values.mapValues { try CanonicalValue($0) })
             keys[state] = key
-            if let end, try !at._hasUnfinishedProcess {
+            if let end, try !state._hasUnfinishedProcess {
                 finished.insert(.init(source: key.key, action: end, target: key.key))
             }
         }
         try graph.forEachEdge { from, action, to in
-            let call = try M(snapshot: from).formalCall(for: action)
+            let call = try from.formalCall(for: action)
             let label = mapping.action(call).description
             let edge = CanonicalEdge(source: try #require(keys[from]).key, action: label, target: try #require(keys[to]).key)
             #expect(physical.insert(edge).inserted)

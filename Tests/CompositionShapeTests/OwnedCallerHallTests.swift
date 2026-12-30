@@ -39,7 +39,7 @@ struct OwnedCallerHallTests {
             }
             // Interned targets can number their tickets differently. Follow the
             // actual delivery to check the source ticket and compare its full state.
-            var delivery = OwnedCallerHall.Interleaving(snapshot: from)
+            var delivery = from
             try delivery.step(action)
             #expect(delivery.snapshot == to)
             #expect(delivery.snapshot.leases.disposition(lease) == .invalid)

@@ -16,7 +16,7 @@ extension SystemMemberMachine {
 
 
 
-extension SystemMachine {
+extension SystemSnapshot {
     func insideStep(_ number: Int) throws -> [Step] {
         var result: [Step] = []
         try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
@@ -29,7 +29,7 @@ extension SystemMachine {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     func steps() throws -> [Step] {
         var result: [Step] = []
         try visitOutcomes(for: nil) { event in
@@ -42,7 +42,7 @@ extension SystemMachine {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Keep a move's effects and receipt together before projecting endpoints.
     /// Unlike successors(), this row includes each equal binding separately.
     func observedTurns() throws -> [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] {

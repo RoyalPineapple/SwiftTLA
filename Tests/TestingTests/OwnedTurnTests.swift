@@ -131,9 +131,7 @@ struct OwnedTurnTests {
         #expect(graph.initialStates == [root.snapshot])
         #expect(try fields(root._liveState) == [0, 0, 0])
         var seen: Set<[Int]> = []
-        for (snapshot, edges) in graph.transitions {
-            var source = root
-            source.snapshot = snapshot
+        for (source, edges) in graph.transitions {
             let state = try source._liveState
             let triple = fields(state)
             seen.insert(triple)
@@ -157,7 +155,7 @@ struct OwnedTurnTests {
             try checkDispatch(state, name: name, target: target)
             let actual = Row(operation: name.replacingOccurrences(of: "_", with: "."),
                              events: delivered, destination: fields(target))
-            print("OwnedTurn machine \(snapshot) \(name) \(step.outputs) \(step.machine.snapshot)")
+            print("OwnedTurn machine \(source) \(name) \(step.outputs) \(step.machine.snapshot)")
             #expect(actual == row)
         }
         #expect(seen == Set(expected.keys))

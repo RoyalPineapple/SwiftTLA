@@ -119,10 +119,10 @@ struct LinkedBudgetTests {
     }
 
     private func prepared<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        _: SystemSnapshot<Spec>.Type, name: String, starts: [SystemSnapshot<Spec>],
         expectedStates: Int, expectedEdges: Int, expectedClasses: Int, reply: TLAValue
     ) throws {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let root = try #require(starts.first)
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
         let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })

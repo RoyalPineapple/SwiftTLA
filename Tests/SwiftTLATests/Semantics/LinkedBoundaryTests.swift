@@ -25,9 +25,9 @@ struct LinkedBoundaryTests {
     }
 
     struct Edge: Hashable {
-        let source: SystemSnapshot
+        let source: Machine
         let action: Machine.Action
-        let target: SystemSnapshot
+        let target: Machine
     }
 
     @Test("Every projected start, labelled edge and goal is present in both directions")

@@ -253,7 +253,7 @@ private enum FailingNetwork: ArmingSites {
 }
 
 extension DependencyOrderTests {
-    private func network(armed: Bool = true) throws -> SystemMachine<AlternatingNetwork> {
+    private func network(armed: Bool = true) throws -> SystemSnapshot<AlternatingNetwork> {
         let members = try (1...4).map { _ in
             var member = try ReadinessWitness.makeMachine()
             if armed { try member.step(.arm(failAt: 2)) }
@@ -284,7 +284,7 @@ extension DependencyOrderTests {
         let count = Locked(0)
         var order = _TurnOrder()
         try order.execution.begin(inDomain: true)
-        let run = MachineRun<SystemMachine<AlternatingNetwork>>()
+        let run = MachineRun<SystemSnapshot<AlternatingNetwork>>()
         let taken = try AlternatingNetwork.$projections.withValue(count) {
             try run.take(source, schedule: &order)
         }
@@ -329,7 +329,7 @@ extension DependencyOrderTests {
 
     @Test("A fault at any later site preserves the input and each preceding physical slot")
     func networkFaultBoundaries() throws {
-        typealias Network = SystemMachine<FailingNetwork>
+        typealias Network = SystemSnapshot<FailingNetwork>
         for site in [2, 3, 4] {
             var witness = try ReadinessWitness.makeMachine()
             try witness.step(.arm(failAt: 2))

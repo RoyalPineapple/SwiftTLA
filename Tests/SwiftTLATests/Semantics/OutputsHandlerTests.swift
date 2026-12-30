@@ -138,7 +138,6 @@ extension OutputsHandlerTests {
     @Test("Live machines and steps publish neither a trace nor a pending sender batch")
     func liveExecution() async throws {
         typealias Machine = HandledLinkedDoorbell.Interleaving
-        #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
         let source = try Machine.makeMachine()
         var live: [MachineStepKey<Machine>] = []
         try source.visitLive(.press, inputOnly: true, resuming: .init(picking: nil)) { step in

@@ -61,7 +61,7 @@ struct InPlacePickTests {
     @Test("a member's process turn that picks runs in place: every run ends in a state the check reaches")
     func memberTurnPicks() throws {
         let start = try DiceDesk.Interleaving.makeMachine()
-        var reached: Set<SystemSnapshot> = [start.snapshot]
+        var reached: Set<DiceDesk.Interleaving> = [start.snapshot]
         var frontier = [start]
         while let machine = frontier.popLast() {
             for next in try machine.successors() where reached.insert(next.machine.snapshot).inserted {

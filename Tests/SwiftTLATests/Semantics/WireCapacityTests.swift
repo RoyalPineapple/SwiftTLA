@@ -46,7 +46,7 @@ struct WireCapacityTests {
     }
 
     private func refusedPush<Spec: SystemSpecification>(
-        _ start: SystemMachine<Spec>, capacity: Int, claim: Spec.Property,
+        _ start: SystemSnapshot<Spec>, capacity: Int, claim: Spec.Property,
         push: Spec.Action, accept: Spec.Action, deliver: Spec.Action, verify: (Spec.Model) -> Void
     ) throws {
         // With identical queue lengths, waiting for outbox room alone admits the request.

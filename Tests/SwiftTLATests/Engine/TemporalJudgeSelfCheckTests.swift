@@ -49,7 +49,7 @@ struct TemporalJudgeSelfCheckTests {
             Issue.record("No answer for \(problem): \(report)")
             return
         }
-        try checkTerminals(graph, for: problem)
+        try checkTerminals(graph)
         let claims: Set<Search.Property> = [.answers, .judge(.loops(.finishes)), .judge(.lassos(.answers))]
         #expect(Set(graph.temporalResults.keys) == claims)
         for claim in claims {
@@ -57,12 +57,10 @@ struct TemporalJudgeSelfCheckTests {
         }
     }
 
-    private func checkTerminals(_ graph: ReachabilityGraph<Search>, for problem: Problem) throws {
+    private func checkTerminals(_ graph: ReachabilityGraph<Search>) throws {
         let transitions = graph.transitions
-        var machine = try Search.makeMachine(configuration: problem.configuration)
         for state in graph.states {
-            machine.snapshot = state
-            let model = try machine._systemModel()
+            let model = try state._systemModel()
             let outgoing = try #require(transitions[state])
             let terminal = outgoing.isEmpty
             #expect(terminal == model.answered)
@@ -78,7 +76,7 @@ struct TemporalJudgeSelfCheckTests {
         let report = try CheckRequest<Search>("noPromise", configuration: problem.configuration,
             checking: [.answers], deadlock: nil, behavior: .initialAndNext).checkReport(maximumStates: 5_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
-        try checkTerminals(graph, for: problem)
+        try checkTerminals(graph)
         let result = try #require(graph.temporalResults[.answers])
         #expect(result.status == .violated, "\(report)")
         #expect(result.reason == .violatingFairLasso)

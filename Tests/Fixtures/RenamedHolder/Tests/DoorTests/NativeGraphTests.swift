@@ -50,7 +50,7 @@ private let expectedTurns: [String: [String: String]] = [
     let initial = try start._systemModelForStep()
     #expect(!initial.recorded && !initial.receiver.rang)
     var pending = starts
-    var reached: [String: SystemSnapshot] = [:]
+    var reached: [String: Door.Interleaving] = [:]
     while let here = pending.popLast() {
         let model = try here._systemModelForStep()
         let key = (model.recorded ? "1" : "0") + (model.receiver.rang ? "1" : "0")

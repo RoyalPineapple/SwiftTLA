@@ -5,25 +5,23 @@ import Testing
 
 /// Settings of a model with a process, beside each kind of member it can hold.
 struct ConfiguredCompositionTests {
-    /// Every reachable machine, each rebuilt from its snapshot before it moves again.
+    /// Compare each reachable state with its round trip through the authored model.
     private static func explore<Spec: SystemSpecification>(
-        _ starts: [SystemMachine<Spec>], limit: Int = 200, visit: (SystemMachine<Spec>) throws -> Void
+        _ starts: [SystemSnapshot<Spec>], limit: Int = 200, visit: (SystemSnapshot<Spec>) throws -> Void
     ) throws -> (states: Int, edges: Int) {
-        typealias Machine = SystemMachine<Spec>
         try #require(starts.count == 1)
         var pending = starts
-        var seen = Set(starts.map(\.snapshot))
+        var seen = Set(starts)
         var edges = 0
         while let machine = pending.popLast() {
             try visit(machine)
             let stored = try machine._systemStored(machine._systemModel())
-            #expect(stored.snapshot == machine.snapshot)
-            let restored = Machine(snapshot: machine.snapshot)
+            #expect(stored == machine)
             let moves = try machine.successors().map(\.machine)
-            let again = try restored.successors().map(\.machine.snapshot)
-            #expect(again == moves.map(\.snapshot))
+            let again = try stored.successors().map(\.machine)
+            #expect(again == moves)
             edges += moves.count
-            for next in moves where seen.insert(next.snapshot).inserted {
+            for next in moves where seen.insert(next).inserted {
                 try #require(seen.count <= limit)
                 pending.append(next)
             }
@@ -31,7 +29,7 @@ struct ConfiguredCompositionTests {
         return (seen.count, edges)
     }
 
-    private func journal<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>, _ role: String) throws
+    private func journal<Spec: SystemSpecification>(_ machine: SystemSnapshot<Spec>, _ role: String) throws
         -> BenchmarkProtocolJournal {
         let index = try #require(Spec.members.firstIndex { $0.role == role })
         return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.self)

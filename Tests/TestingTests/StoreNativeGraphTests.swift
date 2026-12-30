@@ -111,7 +111,7 @@ struct StoreNativeGraphTests {
             return results
         }
 
-        func check<Spec>(_ machine: SystemMachine<Spec>, _ observation: Observation) throws {
+        func check<Spec>(_ machine: SystemSnapshot<Spec>, _ observation: Observation) throws {
             let snapshot = machine.snapshot
             let members = snapshot.members
             let boxes = members.indices.filter { members[$0].base is Inventory }
@@ -208,7 +208,7 @@ struct StoreNativeGraphTests {
     }
 
     private func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, callers: [String], separate: Bool = false,
+        _ machine: SystemSnapshot<Spec>.Type, callers: [String], separate: Bool = false,
         inbox: Int = 2, outbox: Int = 2, observe: (Spec.Model) -> Observation
     ) throws where Spec.Configuration == EmptyModelConfiguration {
         let start = try machine.makeMachine()

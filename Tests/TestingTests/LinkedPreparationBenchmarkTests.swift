@@ -86,10 +86,10 @@ struct LinkedPreparationBenchmarkTests {
         }
     }
 
-    private struct RootEdge<Action: Hashable>: Hashable {
-        let source: SystemSnapshot
-        let action: Action
-        let target: SystemSnapshot
+    private struct RootEdge<Spec: SystemSpecification>: Hashable {
+        let source: SystemSnapshot<Spec>
+        let action: Spec.Action
+        let target: SystemSnapshot<Spec>
     }
 
     private static func milliseconds(since previous: UInt64) -> Double {
@@ -242,9 +242,9 @@ struct LinkedPreparationBenchmarkTests {
     }
 
     private func rootEdges<Spec: SystemSpecification>(
-        _ graph: ReachabilityGraph<SystemMachine<Spec>>, using plan: LinkedSearch
-    ) throws -> Set<RootEdge<Spec.Action>> {
-        var result: Set<RootEdge<Spec.Action>> = []
+        _ graph: ReachabilityGraph<SystemSnapshot<Spec>>, using plan: LinkedSearch
+    ) throws -> Set<RootEdge<Spec>> {
+        var result: Set<RootEdge<Spec>> = []
         for (source, edges) in graph.transitions {
             let from = try plan.key(source)
             for edge in edges {
@@ -257,10 +257,10 @@ struct LinkedPreparationBenchmarkTests {
     /// Exercise the ordinary composed checking entry points, then compare every
     /// projected row, selected verdict and concrete reachability witness.
     private func composed<Spec: SystemSpecification>(
-        _ scenario: String, name: String, initial: [SystemMachine<Spec>], selected: Set<Spec.Property>,
+        _ scenario: String, name: String, initial: [SystemSnapshot<Spec>], selected: Set<Spec.Property>,
         repetitions: Int, expected: ExpectedPreparation? = nil
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let root = try #require(initial.first)
         let request = CheckRequest<Machine>(name, checking: selected, deadlock: nil)
         let limit = 1_000_000

@@ -5,10 +5,10 @@ import Testing
 /// A capacity-two FIFO admits either caller first. The first request takes the
 /// last unit. Returning a result and resuming its caller are separate transitions.
 struct DirectedScheduleTests {
-    private struct Edge<Action: Hashable>: Hashable {
-        let start: SystemSnapshot
-        let label: Action
-        let end: SystemSnapshot
+    private struct Edge<Spec: SystemSpecification>: Hashable {
+        let start: SystemSnapshot<Spec>
+        let label: Spec.Action
+        let end: SystemSnapshot<Spec>
     }
 
     private struct Client: Equatable {
@@ -35,12 +35,12 @@ struct DirectedScheduleTests {
     }
 
     private func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, callers: [String], observe: (Spec.Model) -> [Client]
+        _ machine: SystemSnapshot<Spec>.Type, callers: [String], observe: (Spec.Model) -> [Client]
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
+        typealias M = SystemSnapshot<Spec>
         let root = try M.makeMachine()
-        var states = Set<SystemSnapshot>()
-        var edges = Set<Edge<Spec.Action>>()
+        var states = Set<M>()
+        var edges = Set<Edge<Spec>>()
         var histories = 0, loserFirst = 0
         var winners = Set<String>()
         func walk(_ current: M, _ accepted: [String], _ returned: [String], _ resumed: [String],

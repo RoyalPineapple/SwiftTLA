@@ -15,7 +15,7 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
 
     private static func verifyClaims<Spec: SystemSpecification>(_: Spec.Type, name: String, copies: [String: Int]) throws
     where Spec.Configuration == EmptyModelConfiguration {
-        typealias System = SystemMachine<Spec>
+        typealias System = SystemSnapshot<Spec>
         let selected = Set(System.Property.allCases)
         // Match #check. The action-only fixtures deliberately run out of inputs after delivery.
         let stopping: ValidationExpectation? = System._checksStopping ? .satisfied : nil
@@ -24,8 +24,8 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
         try verifyCompletion(report, name: name)
     }
 
-    static func verifyCompletion<Spec: SystemSpecification>(_ report: CheckReport<SystemMachine<Spec>>, name: String) throws {
-        typealias System = SystemMachine<Spec>
+    static func verifyCompletion<Spec: SystemSpecification>(_ report: CheckReport<SystemSnapshot<Spec>>, name: String) throws {
+        typealias System = SystemSnapshot<Spec>
         let selected = Set(System.Property.allCases)
         let stopping: ValidationExpectation? = System._checksStopping ? .satisfied : nil
         guard case .exhausted(let graph) = report.outcome else {
@@ -174,7 +174,7 @@ struct BrokenTwin: Sendable, CustomTestStringConvertible {
     ) where Spec.Configuration == EmptyModelConfiguration {
         self.name = name
         verify = {
-            typealias System = SystemMachine<Spec>
+            typealias System = SystemSnapshot<Spec>
             let starts = try System.initialMachines(copies: [:])
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
                 starts: { _ in starts })
@@ -190,14 +190,14 @@ struct BrokenTwin: Sendable, CustomTestStringConvertible {
             #expect(path.first?.action == nil)
             #expect(starts.map(\.snapshot).contains(path[0].state))
             for (source, target) in zip(path, path.dropFirst()) {
-                let current = System(snapshot: source.state)
+                let current = source.state
                 #expect(try !fails(current._systemModel()))
                 let action = try #require(target.action)
                 let next = try #require(try current.successor(for: action, matching: target.state))
                 #expect(next.snapshot == target.state)
             }
             let last = try #require(path.last)
-            #expect(try fails(System(snapshot: last.state)._systemModel()))
+            #expect(try fails(last.state._systemModel()))
         }
     }
 }
@@ -212,7 +212,7 @@ struct UnfairTwin: Sendable, CustomTestStringConvertible {
         let name = fair + "_Unfair"
         self.name = name
         verify = {
-            typealias System = SystemMachine<Spec>
+            typealias System = SystemSnapshot<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
                 starts: { _ in try System.initialMachines(copies: copies) })
                 .checkReport(maximumStates: 100_000)

@@ -72,7 +72,7 @@ struct OwnedFamilySiteTests {
     }
 
     private func blocked<S: SystemSpecification>(
-        _ owner: SystemMachine<S>, at site: Int, for selected: S.Action? = nil, checks: Int, stop: Bool = false
+        _ owner: SystemSnapshot<S>, at site: Int, for selected: S.Action? = nil, checks: Int, stop: Bool = false
     ) throws -> [S.Action] {
         var rejected: [S.Action] = []
         var admissions = 0
@@ -138,7 +138,7 @@ struct OwnedFamilySiteTests {
     }
 
     private func check<S: SystemSpecification>(
-        _ start: SystemMachine<S>, name: String, record: (Bool) -> S.Action,
+        _ start: SystemSnapshot<S>, name: String, record: (Bool) -> S.Action,
         finish: S.Action, input: S.Action, read: (S.Model) -> State
     ) throws where S.Model: _LinkedComposable, S.Model._Turn == _OwnedTurn {
         let model = try start._liveState
@@ -235,7 +235,7 @@ struct OwnedFamilySiteTests {
     }
 
     private func checkEmpty<S: SystemSpecification>(
-        _ start: SystemMachine<S>, finish: S.Action, completed: (S.Model) -> Bool
+        _ start: SystemSnapshot<S>, finish: S.Action, completed: (S.Model) -> Bool
     ) throws where S.Model: _LinkedComposable, S.Model._Turn == _OwnedTurn {
         #expect(start.layout.count == 2)
         let turns = try start._liveState._turnList

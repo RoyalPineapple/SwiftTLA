@@ -42,11 +42,11 @@ struct OwnStepShapeTests {
     func checkerGraphIsTLCs() throws {
         func compare<Spec: SystemSpecification>(_ name: String, _: Spec.Type, deadlock: Bool) throws
         where Spec.Model: _LinkedComposable, Spec.Configuration == EmptyModelConfiguration {
-            let start = try #require(try SystemMachine<Spec>.initialMachines().first)
+            let start = try #require(try SystemSnapshot<Spec>.initialMachines().first)
             let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 100)
             let terminals = graph.states.filter { graph.actions(leaving: $0).isEmpty }
             try #require(terminals.count == 1)
-            let terminal = SystemMachine<Spec>(snapshot: terminals[0])
+            let terminal = terminals[0]
             #expect(try terminal._systemModel()._finished == !deadlock)
             let report = try start.checkReport(properties: Set(Spec.Property.allCases), checkDeadlock: true, maximumStates: 100)
             #expect(report.deadlockResult?.observed == (deadlock ? .violated : .satisfied))

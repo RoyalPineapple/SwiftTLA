@@ -27,9 +27,9 @@ struct LinkedOwnershipEvidenceTests {
 
 extension LinkedOwnershipEvidenceTests {
     struct Edge: Hashable {
-        let start: SystemSnapshot
+        let start: ThreeLevels.Interleaving
         let call: ThreeLevels.Interleaving.Action
-        let end: SystemSnapshot
+        let end: ThreeLevels.Interleaving
     }
 
     @Test("Project full starts and every labeled transition with either or both tables installed")
@@ -87,7 +87,7 @@ extension LinkedOwnershipEvidenceTests {
         var replaced = relay
         var parts = replaced.snapshot.members
         parts[leaf.index] = SystemMemberState(try LastUnit.makeMachine())
-        #expect(throws: SystemMachineError.memberMismatch) { try replaced.snapshot.install(parts) }
+        #expect(throws: SystemMachineError.memberMismatch) { try replaced.install(parts) }
         #expect(replaced.snapshot == relay.snapshot)
         #expect(try plan.key(root.snapshot) == root.snapshot)
     }

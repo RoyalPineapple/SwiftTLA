@@ -34,7 +34,7 @@ struct RetiringDeskTests {
         var waiting = Set<[Int]>()
         var finished = Set<Int>()
         for source in graph.states {
-            let at = try Desk(snapshot: source)._systemModelForStep()
+            let at = try source._systemModelForStep()
             let old = at.original
             let new = at.standby
             let sent = at.sent

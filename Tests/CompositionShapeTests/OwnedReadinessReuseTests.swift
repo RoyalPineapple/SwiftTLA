@@ -2,7 +2,7 @@
 import Testing
 
 struct OwnedReadinessReuseTests {
-    private typealias Machine = SystemMachine<Polling>
+    private typealias Machine = SystemSnapshot<Polling>
     private typealias Claim = Polling.Property
 
     private func start(failAt: Int = 2, excluded: Bool = false) throws -> Machine {
@@ -260,11 +260,11 @@ struct OwnedReadinessReuseTests {
 
     @Test("The linked reduction row consumes the two polls observed by its idle read")
     func reductionRowUsesObservedTurns() throws {
-        typealias Owner = SystemMachine<LinkedPolling>
+        typealias Owner = SystemSnapshot<LinkedPolling>
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let state = SystemMemberState(owner)
         let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false, bounds: [:],
@@ -289,11 +289,11 @@ struct OwnedReadinessReuseTests {
     @Test("A passive idle receipt neither probes ahead of a stop nor repeats the completed bindings",
           arguments: [false, true])
     func passiveLinkedIdle(stopping: Bool) throws {
-        typealias Owner = SystemMachine<LinkedPolling>
+        typealias Owner = SystemSnapshot<LinkedPolling>
         let child = try start(failAt: stopping ? 1 : 2)
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         let capture = try #require(source.linkedIdle)
@@ -315,10 +315,10 @@ struct OwnedReadinessReuseTests {
         let root = CountedTree(tree: ReadinessTree(), excluded: false)
         let child = try Machine._ownedProjection(root, binding: .root)
         let worker = [SystemMemberState(child)]
-        let network = SystemMachine<LinkedPolling>(members: worker, configuration: child.snapshot.configuration,
+        let network = SystemSnapshot<LinkedPolling>(members: worker, configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(worker)))
         let sites = [SystemMemberState(network)]
-        let owner = SystemMachine<NestedPolling>(members: sites, configuration: child.snapshot.configuration,
+        let owner = SystemSnapshot<NestedPolling>(members: sites, configuration: child.settings,
                                                  owner: NetworkOwner(SerialSites(sites)))
         let source = PendingSource(owner, observingIdle: true)
         #expect(root.attempts.isEmpty)
@@ -343,7 +343,7 @@ struct OwnedReadinessReuseTests {
 
     enum FrontCase: CaseIterable, Sendable { case both, stopped, lateFault, refused }
 
-    private func queuedOwner(receive: @escaping @Sendable (ChoiceScript?) throws -> Void) -> SystemMachine<QueuedPolling> {
+    private func queuedOwner(receive: @escaping @Sendable (ChoiceScript?) throws -> Void) -> SystemSnapshot<QueuedPolling> {
         let bell = StartingBell()
         var output = Mailbox<Driver<StartingBell>.Publication>(capacity: 1)
         output.append(.event(.rang))
@@ -351,7 +351,7 @@ struct OwnedReadinessReuseTests {
         let parts = [SystemMemberState(bell, driver: driver)]
         var model = SerialSites(parts)
         model.receive = receive
-        return SystemMachine<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
+        return SystemSnapshot<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
                                             owner: NetworkOwner(model))
     }
 
@@ -431,7 +431,7 @@ struct OwnedReadinessReuseTests {
             if arm == 2 && mode != .both { throw NativeMachineEvaluationError.divisionByZero }
         }
         let source = PendingSource(owner)
-        func render(_ from: SystemSnapshot, _ to: SystemSnapshot, receipt: TurnReceipt?, choice: RecordedChoice) throws {
+        func render(_ from: SystemSnapshot<QueuedPolling>, _ to: SystemSnapshot<QueuedPolling>, receipt: TurnReceipt?, choice: RecordedChoice) throws {
             let turn = try #require(try owner._recordedTurn(1, from: from, to: to, receipt: receipt))
             #expect(turn.choice == choice)
             let handlers = turn.events.moves.filter { $0.kind == .handler }
@@ -446,7 +446,7 @@ struct OwnedReadinessReuseTests {
             #expect(calls.withLock { $0 } == (mode == .refused ? [0, 1, 2] : [0, 1]))
         }
         var receipts: [RecordedChoice] = []
-        var steps: [MachineStep<SystemMachine<QueuedPolling>>] = []
+        var steps: [MachineStep<SystemSnapshot<QueuedPolling>>] = []
         do {
             try source.visit { event in
                 guard case .step(let step) = event else { return true }
@@ -477,7 +477,7 @@ struct OwnedReadinessReuseTests {
             var missing = try #require(try owner._recordedTurn(1, from: owner.snapshot,
                 to: steps[1].successor.snapshot, receipt: steps[1].receipt))
             missing.choice = nil
-            var subject = try SystemMachine<QueuedPolling>.replayStart(in: [owner], matching: initial)
+            var subject = try SystemSnapshot<QueuedPolling>.replayStart(in: [owner], matching: initial)
             do {
                 try subject.replay(afterStart: [missing], cycleStart: nil, property: .observed)
                 Issue.record("Accepted a delivery without a script")
@@ -517,11 +517,11 @@ struct OwnedReadinessReuseTests {
 
     @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion")
     func expandLinkedPolls() throws {
-        typealias Owner = SystemMachine<LinkedPolling>
+        typealias Owner = SystemSnapshot<LinkedPolling>
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         let capture = try #require(source.linkedIdle)
@@ -557,7 +557,7 @@ struct OwnedReadinessReuseTests {
 
     @Test("Reading a mixed owner projects each owned poll and copy without executing it again", arguments: [false, true])
     func mixedChildIdle(afterExpansion: Bool) throws {
-        typealias Owner = SystemMachine<MixedPolling>
+        typealias Owner = SystemSnapshot<MixedPolling>
         let single = try start(), armed = try start()
         let root = try single._systemModelForStep(), active = try armed._systemModelForStep()
         let quiet = CountedTree(tree: ReadinessTree(), excluded: false)
@@ -565,7 +565,7 @@ struct OwnedReadinessReuseTests {
         let parts = [SystemMemberState(single), SystemMemberState(copies: [
             .init(number: 1, machine: inactive), .init(number: 3, machine: armed),
         ]), SystemMemberState(StartingBell())]
-        let machine = Owner(members: parts, configuration: single.snapshot.configuration,
+        let machine = Owner(members: parts, configuration: single.settings,
                             owner: NetworkOwner(SerialSites(parts)))
         let pending = PendingSource(machine, observingIdle: true)
         let model: SerialSites
@@ -590,12 +590,12 @@ struct OwnedReadinessReuseTests {
 
     @Test("A copied roster reuses every completed nested poll, including a refused site")
     func copiedPolls() throws {
-        typealias Owner = SystemMachine<CopiedPolling>
+        typealias Owner = SystemSnapshot<CopiedPolling>
         let first = try start(), last = try start()
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         func family(_ copies: [SystemMemberCopy]) -> Owner {
             let parts = [SystemMemberState(copies: copies)]
-            return Owner(members: parts, configuration: first.snapshot.configuration,
+            return Owner(members: parts, configuration: first.settings,
                          owner: NetworkOwner(SerialSites(parts)))
         }
         #expect(try family([]).isIdle)
@@ -634,7 +634,7 @@ struct OwnedReadinessReuseTests {
         let first = try worker(), last = try worker()
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
-        let owner = SystemMachine<CopiedPolling>(members: parts, configuration: first.snapshot.configuration,
+        let owner = SystemSnapshot<CopiedPolling>(members: parts, configuration: first.settings,
                                                 owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         try #require(try owner.satisfiesStateConstraint(reading: source.query))
@@ -655,11 +655,11 @@ struct OwnedReadinessReuseTests {
 
     @Test("Action-scoped demand keeps copied polls separate when slots are drawn in reverse order")
     func sampledCopiedPolls() throws {
-        typealias Owner = SystemMachine<CopiedPolling>
+        typealias Owner = SystemSnapshot<CopiedPolling>
         let first = try start(), last = try start()
         let left = try first._systemModelForStep(), right = try last._systemModelForStep()
         let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
-        let owner = Owner(members: parts, configuration: first.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: first.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner, order: .sampled)
         var actions: [Int] = []
@@ -699,11 +699,11 @@ struct OwnedReadinessReuseTests {
 
     @Test("A linked report projects each member once and never retries a disabled site")
     func renderLinkedPolls() throws {
-        typealias Owner = SystemMachine<LinkedPolling>
+        typealias Owner = SystemSnapshot<LinkedPolling>
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: child.settings,
                           owner: NetworkOwner(SerialSites(parts)))
         var steps: [MachineStep<Owner>] = []
         for site in [1, 2] {
@@ -836,7 +836,7 @@ struct OwnedReadinessReuseTests {
         let start = try start(failAt: 1)
         let root = try start._systemModelForStep()
         let initial = try #require(try start._recordedTurn(nil, from: nil, to: start.snapshot))
-        var machine = try SystemMachine<Polling>.replayStart(in: [start], matching: initial)
+        var machine = try SystemSnapshot<Polling>.replayStart(in: [start], matching: initial)
         do {
             try machine.replay(afterStart: [], cycleStart: nil, property: nil)
             Issue.record("A silent poll was accepted as a deadlock")
@@ -985,7 +985,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let nested = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = SystemMachine<LinkedPolling>(members: parts, configuration: child.snapshot.configuration,
+        let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
             owner: NetworkOwner(SerialSites(parts)))
         let linked = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
             checking: .init(properties: [.networkReadiness], checkDeadlock: false))
@@ -1002,7 +1002,7 @@ struct OwnedReadinessReuseTests {
         }
         let child = try Machine._ownedProjection(root, binding: .root)
         let parts = [SystemMemberState(child)]
-        let owner = SystemMachine<LinkedPolling>(members: parts, configuration: child.snapshot.configuration,
+        let owner = SystemSnapshot<LinkedPolling>(members: parts, configuration: child.settings,
                                                 owner: NetworkOwner(SerialSites(parts)))
         #expect(try !child._liveState.tree.isIdle)
         #expect(try owner._liveState.observedIdle == false)
@@ -1077,7 +1077,7 @@ private struct CountedTree: _LinkedComposable {
     }
 
     func enabled(_ site: Int, reading query: _AuthoredCursor.Query) throws -> Bool {
-        answer(try SystemMachine<Polling>._ownedEnabled(site, on: self, query: query))
+        answer(try SystemSnapshot<Polling>._ownedEnabled(site, on: self, query: query))
     }
 
     typealias _Said = Never
@@ -1206,14 +1206,14 @@ private enum LinkedPolling: PollingNetwork {
         }]
     }
     static var members: [SystemMember<Self>] {
-        [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: true,
+        [SystemMember(SystemSnapshot<Polling>.self, role: "worker", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
 }
 
 private enum NestedPolling: PollingNetwork {
     static var members: [SystemMember<Self>] {
-        [SystemMember(SystemMachine<LinkedPolling>.self, role: "network", linked: true,
+        [SystemMember(SystemSnapshot<LinkedPolling>.self, role: "network", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
 }
@@ -1221,9 +1221,9 @@ private enum NestedPolling: PollingNetwork {
 private enum MixedPolling: PollingNetwork {
     private static func lift<T>(_: T) -> Property { .field }
     static var members: [SystemMember<Self>] {
-        [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: false,
+        [SystemMember(SystemSnapshot<Polling>.self, role: "worker", linked: false,
                       action: { $0 }, memberAction: { $0 }, property: { $0 }),
-         SystemMember(copiesOf: SystemMachine<Polling>.self, role: "copies", linked: false,
+         SystemMember(copiesOf: SystemSnapshot<Polling>.self, role: "copies", linked: false,
                       action: { $0.number * 10 + $1 },
                       memberAction: { $0 > 10 ? (MemberID(number: $0 / 10), $0 % 10) : nil }, property: { $0 }),
          SystemMember(StartingBell.self, role: "bell", linked: true,
@@ -1237,8 +1237,8 @@ private enum MixedPolling: PollingNetwork {
                 _ = value.answer(value.tree.left.isIdle)
                 _ = value.answer(value.tree.right.isIdle)
             }
-            observe(try models.model(0, as: SystemMachine<Polling>.self))
-            for child in try models.copies(1, as: SystemMachine<Polling>.self).values { observe(child) }
+            observe(try models.model(0, as: SystemSnapshot<Polling>.self))
+            for child in try models.copies(1, as: SystemSnapshot<Polling>.self).values { observe(child) }
         }
         return SerialSites(models.members, observedIdle: models._isIdle)
     }
@@ -1246,7 +1246,7 @@ private enum MixedPolling: PollingNetwork {
 
 private enum CopiedPolling: PollingNetwork {
     static var members: [SystemMember<Self>] {
-        [SystemMember(copiesOf: SystemMachine<Polling>.self, role: "worker", linked: true,
+        [SystemMember(copiesOf: SystemSnapshot<Polling>.self, role: "worker", linked: true,
                       action: { $0.number * 10 + $1 },
                       memberAction: { $0 > 10 ? (MemberID(number: $0 / 10), $0 % 10) : nil }, property: { $0 })]
     }

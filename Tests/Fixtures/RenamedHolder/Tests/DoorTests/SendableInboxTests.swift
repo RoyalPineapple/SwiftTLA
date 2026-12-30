@@ -79,7 +79,7 @@ struct SendableInboxTests {
     let starts = try Inbox.Interleaving.initialMachines()
     try #require(starts.count == 1)
     var work = starts
-    var reached: [String: SystemSnapshot] = [:]
+    var reached: [String: Inbox.Interleaving] = [:]
     // '-' and '+' distinguish the two empty states. Keep the bit even on nonempty
     // queues, so a wrongly cleared acceptance bit cannot hide under the initial row.
     func key(_ accepted: Bool, _ pending: [Bool]) -> String {

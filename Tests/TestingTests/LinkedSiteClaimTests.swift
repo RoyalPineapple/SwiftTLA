@@ -14,7 +14,7 @@ struct LinkedSiteClaimTests {
         return try #require(matches.first?.key)
     }
 
-    private func leaf(_ state: SystemSnapshot, role: String) throws -> LinkedSiteClaimLeaf {
+    private func leaf(_ state: Machine, role: String) throws -> LinkedSiteClaimLeaf {
         let index = try #require(LinkedSiteClaimOwner._SwiftTLASystem.members.firstIndex { $0.role == role })
         return try #require(state.members[index].base as? LinkedSiteClaimLeaf)
     }
@@ -106,8 +106,7 @@ struct LinkedSiteClaimTests {
                 if role == "second" && observeSecondBit {
                     #expect(site.debug == 1)
                 }
-                let witness = Machine(snapshot: snapshot)
-                let matched = try witness.matchedReachabilityProperties(checking: selected)
+                let matched = try snapshot.matchedReachabilityProperties(checking: selected)
                 #expect(Set(matched) == [goal])
             }
         }

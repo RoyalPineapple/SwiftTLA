@@ -5,7 +5,7 @@ import Testing
 
 struct LinkedProcessWitnessTests {
     @Test func ownedCopiesAwaitThroughAProcedureOrForwardedLink() throws {
-        func complete<Spec: SystemSpecification>(_ start: SystemMachine<Spec>, open: Spec.Action) throws -> Spec.Model {
+        func complete<Spec: SystemSpecification>(_ start: SystemSnapshot<Spec>, open: Spec.Action) throws -> Spec.Model {
             var machine = start
             _ = try machine.takeObserved(open)
             for _ in 0..<20 {

@@ -11,7 +11,7 @@ struct OwnedActionConstraintTests {
     }
 
     private func probe<Spec: SystemSpecification>(
-        _ type: SystemMachine<Spec>.Type, flip: Spec.Action, touch: Spec.Action, peerFirst: Bool,
+        _ type: SystemSnapshot<Spec>.Type, flip: Spec.Action, touch: Spec.Action, peerFirst: Bool,
         pair: (Spec.Model) -> AdmissionPair
     ) throws where Spec.Configuration == EmptyModelConfiguration {
         let start = try type.makeMachine()

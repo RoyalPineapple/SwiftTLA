@@ -103,7 +103,7 @@ struct ConfiguredMemberTests {
             return
         }
         let counts = try graph.states.map { snapshot in
-            let model = try M(snapshot: snapshot)._systemModelForStep()
+            let model = try snapshot._systemModelForStep()
             #expect(model.ticker.limit == limit + 1)
             return model.ticker.count
         }

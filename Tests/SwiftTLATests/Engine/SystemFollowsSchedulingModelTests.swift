@@ -3,7 +3,7 @@
 @testable import SwiftTLAEngineModels
 import Testing
 
-/// `SystemMachine` takes the steps the engine model `SystemScheduling` decides, step for step. A check enables exactly
+/// `SystemSnapshot` takes the steps the engine model `SystemScheduling` decides, step for step. A check enables exactly
 /// the inside steps the model enables, in every reachable state of real systems; a running system picks the step the
 /// model's `pick` picks, and leaves the queues the model's lengths say, on the same script.
 ///
@@ -24,14 +24,14 @@ struct SystemFollowsSchedulingModelTests {
         let boxes = parent + 1
         let receivers = wires.map { ($0.carried == nil ? parent : $0.linkedMember) + 1 }
         return .init(boxes: boxes, senders: wires.map { $0.sender + 1 }, receivers: receivers,
-                     processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
-                     capacities: SystemMachine<Spec>.capacities, oldestFirst: false)
+                     processes: SystemSnapshot<Spec>._systemInsideStepCount - wires.count,
+                     capacities: SystemSnapshot<Spec>.capacities, oldestFirst: false)
     }
 
     /// The box that takes the system's inside step `number`, and its steps, before the system admits the messages they
     /// send: the receiver's steps for the message at the front of a wire, or a member's own inside steps.
     private static func insideSteps<Spec: SystemSpecification>(
-        _ system: SystemMachine<Spec>, _ number: Int, outbox target: Int?, empty: [any WireMailbox]
+        _ system: SystemSnapshot<Spec>, _ number: Int, outbox target: Int?, empty: [any WireMailbox]
     ) throws -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
@@ -43,7 +43,7 @@ struct SystemFollowsSchedulingModelTests {
             if let target, models.queues[target].count > 0 {
                 models.queues[target] = empty[target]
                 let owner = try Spec.updatedOwner(system.snapshot.owner, models.members, models.configuration, queues: models.queues)
-                models = SystemMachine<Spec>(members: models.members, configuration: models.configuration,
+                models = SystemSnapshot<Spec>(members: models.members, configuration: models.configuration,
                                              owner: owner, leases: models.leases).snapshot.models
             }
             var results: [SystemBoxStep] = []
@@ -72,12 +72,12 @@ struct SystemFollowsSchedulingModelTests {
     /// What the boxes answer in `system` for each inside step: for a wire, whether its receiver takes the message at
     /// the front; for a member's inside step, whether the member can take it; and the wire the step then sends on
     /// (zero: none).
-    private static func answers<Spec: SystemSpecification>(_ system: SystemMachine<Spec>) throws
+    private static func answers<Spec: SystemSpecification>(_ system: SystemSnapshot<Spec>) throws
         -> [(taken: Bool, reply: Int)] {
-        let cleared = try SystemMachine<Spec>.installingDrivers(in: system.snapshot.members, from: nil)
+        let cleared = try SystemSnapshot<Spec>.installingDrivers(in: system.snapshot.members, from: nil)
         let empty = Spec.queues(cleared)
         let routes = system.shape(for: cleared).routes
-        return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
+        return try (1..<SystemSnapshot<Spec>._systemInsideStepCount + 1).map { number in
             let target: Int?
             if number <= Spec.wires.count, Spec.wires[number - 1].carried != nil {
                 let wire = Spec.wires[number - 1]
@@ -103,7 +103,7 @@ struct SystemFollowsSchedulingModelTests {
     }
 
     /// Sends the model the answers of the boxes of `system`.
-    private static func tell<Spec: SystemSpecification>(_ model: inout Model, about system: SystemMachine<Spec>)
+    private static func tell<Spec: SystemSpecification>(_ model: inout Model, about system: SystemSnapshot<Spec>)
         throws {
         for (index, answer) in try answers(system).enumerated() {
             let step = index + 1
@@ -123,35 +123,34 @@ struct SystemFollowsSchedulingModelTests {
 
     /// In every reachable state of `Spec`'s checked graph, the inside steps the system enables are the model's.
     private func expectChecksTakeTheModelsSteps<Spec: SystemSpecification>(_: Spec.Type) throws where Spec.Configuration == EmptyModelConfiguration {
-        let report = try SystemMachine<Spec>.makeMachine()
+        let report = try SystemSnapshot<Spec>.makeMachine()
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish:\n\(report)")
             return
         }
         let configuration = Self.configuration(Spec.self)
-        for snapshot in graph.transitions.keys {
-            let system = SystemMachine<Spec>(snapshot: snapshot)
-            let count = SystemMachine<Spec>._systemInsideStepCount
+        for system in graph.transitions.keys {
+            let count = SystemSnapshot<Spec>._systemInsideStepCount
             let taken = try (1..<count + 1).map { try system.insideStep($0) }
             let answers = try Self.answers(system)
             let wires = Spec.wires.count
             let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })
             let ready = Set(answers.indices.filter { $0 >= wires && answers[$0].taken }.map { $0 + 1 })
-            let enabled = Model.enabledSteps(length: snapshot.queues.map(\.pending.count), accepting: accepting,
+            let enabled = Model.enabledSteps(length: system.queues.map(\.pending.count), accepting: accepting,
                                              replies: answers.map(\.reply), ready: ready,
                                              processes: configuration.processes, capacities: configuration.capacities)
-            let state = try system.describeForReport(snapshot)
+            let state = try system.describeForReport(system)
             #expect(taken.indices.filter { !taken[$0].isEmpty }.map { $0 + 1 } == enabled, "\(state)")
             // A receiver refuses the message at the front exactly when the model calls it unaccepted.
-            let lengths = snapshot.queues.map(\.pending.count)
-            let models = snapshot.models
+            let lengths = system.queues.map(\.pending.count)
+            let models = system.models
             #expect(try system.refusesAFront(from: models, on: system.shape(for: models.members)) == (1..<wires + 1).contains {
                 Model.isUnaccepted(queued: lengths[$0 - 1], accepted: accepting.contains($0))
             }, "\(state)")
             // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.
-            let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(snapshot.members[$0]) }
-            #expect(try system.isIdle == Model.isIdle(length: snapshot.queues.map(\.pending.count), enabled: enabled,
+            let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(system.members[$0]) }
+            #expect(try system.isIdle == Model.isIdle(length: system.queues.map(\.pending.count), enabled: enabled,
                                                       membersIdle: membersIdle), "\(state)")
         }
     }
@@ -175,12 +174,12 @@ struct SystemFollowsSchedulingModelTests {
     /// picks, one list for each input.
     private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [Spec.Action])
         throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) where Spec.Configuration == EmptyModelConfiguration {
-        var system = try SystemMachine<Spec>.makeMachine()
+        var system = try SystemSnapshot<Spec>.makeMachine()
         var model = try Model.makeMachine(configuration: Self.configuration(Spec.self))
         // One run across the script, so that the scheduler's order carries from input to input as the model's does.
         // An application's `send` starts each run from the first order.
         var order = _TurnOrder()
-        let run = MachineRun<SystemMachine<Spec>>()
+        let run = MachineRun<SystemSnapshot<Spec>>()
         var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
         for input in script {
             let before = system.snapshot.queues.map(\.pending.count)

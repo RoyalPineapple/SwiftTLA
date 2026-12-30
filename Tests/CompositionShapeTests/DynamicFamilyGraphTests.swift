@@ -8,7 +8,7 @@ struct DynamicFamilyGraphTests {
 
     // A worker's entry records its ordered Boolean history and its resume flag.
     // Check both counters before projecting: omitting one changes enabledness.
-    private func key(_ snapshot: SystemSnapshot) throws -> String {
+    private func key(_ snapshot: Root) throws -> String {
         let model = try #require(snapshot.owned as? DynamicFamilyDesk)
         var parts = [model.opened ? "1" : "0"]
         for number in 1...2 {

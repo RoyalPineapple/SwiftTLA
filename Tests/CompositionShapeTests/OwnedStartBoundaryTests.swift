@@ -68,29 +68,29 @@ private enum BadInitializer: ManualRoot {
 
 struct OwnedStartBoundaryTests {
     @Test func missingTypedStartRefusesPureTree() {
-        typealias Manual = SystemMachine<MissingOwnedStart>
+        typealias Manual = SystemSnapshot<MissingOwnedStart>
         #expect(throws: SystemMachineError.memberMismatch) { try Manual.initialMachines() }
     }
 
     @Test func absentAuthorConformanceRefusesPureTree() {
-        typealias Manual = SystemMachine<UnsupportedOwner>
+        typealias Manual = SystemSnapshot<UnsupportedOwner>
         #expect(throws: SystemMachineError.memberMismatch) { try Manual.initialMachines() }
     }
 
     @Test func typedResultsAreFinal() throws {
-        let empty = try SystemMachine<NoAlternatives>.initialMachines()
+        let empty = try SystemSnapshot<NoAlternatives>.initialMachines()
         #expect(empty.isEmpty)
-        #expect(throws: BadInitializer.Failure.self) { try SystemMachine<BadInitializer>.initialMachines() }
+        #expect(throws: BadInitializer.Failure.self) { try SystemSnapshot<BadInitializer>.initialMachines() }
     }
 
     @Test func declaredNetworkSkipsTypedStart() throws {
-        let start = try #require(try SystemMachine<DeclaredNetwork>.initialMachines().first)
+        let start = try #require(try SystemSnapshot<DeclaredNetwork>.initialMachines().first)
         #expect(start.snapshot.owned == nil)
         let shelf = try #require(start.snapshot.members.first?.base as? LampShelf.Interleaving)
         #expect(try !shelf._liveState.lamp.on)
         let direct = try #require(try LampRoom.Interleaving.initialMachines().first)
-        #expect(start.snapshot.owner == direct.snapshot.owner)
-        #expect(start.snapshot != direct.snapshot)
+        #expect(start.owner == direct.owner)
+        #expect(direct.owned != nil)
     }
 
     @Test func generatedLayouts() throws {

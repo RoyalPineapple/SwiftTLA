@@ -30,7 +30,7 @@ struct NestedBrokerTests {
             let matching = (edges[state] ?? []).filter { $0.action == action }
             try #require(matching.count == 1)
             state = matching[0].target
-            return try Broker(snapshot: state)._systemModelForStep()
+            return try state._systemModelForStep()
         }
 
         let callers = [1, 2].map { LeasePool.caller(path: [1], key: $0, lifetime: 1, process: 1, site: 1) }

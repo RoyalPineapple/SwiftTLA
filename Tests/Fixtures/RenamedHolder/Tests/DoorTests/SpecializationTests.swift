@@ -190,7 +190,7 @@ private func verify<M: SwiftTLA.Model>(
 }
 
 private func verifyEdges<S: SystemSpecification, M: SwiftTLA.Model>(
-    _ starts: [SystemMachine<S>], seed: Int, stock: Int, capacity: Int, room: (S.Model) -> Courier<M>,
+    _ starts: [SystemSnapshot<S>], seed: Int, stock: Int, capacity: Int, room: (S.Model) -> Courier<M>,
     encoded: (M) -> Int, post: (Int, Int?) -> S.Action, deliver: S.Action,
     amount: (M.Input) -> Int, event: (M.Output) -> Int, reply: (M.Reply) -> Int
 ) throws -> Int where Courier<M>: _HeldFields {

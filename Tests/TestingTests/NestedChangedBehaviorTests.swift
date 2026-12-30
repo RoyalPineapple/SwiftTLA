@@ -21,11 +21,11 @@ struct NestedChangedBehaviorTests {
         var installed = relay
         var receivers = installed.snapshot.members
         receivers[chimeIndex] = SystemMemberState(chime)
-        try installed.snapshot.install(receivers)
+        try installed.install(receivers)
         var changed = root
         var members = changed.snapshot.members
         members[relayIndex] = SystemMemberState(installed)
-        try changed.snapshot.install(members)
+        try changed.install(members)
         return changed
     }
 
