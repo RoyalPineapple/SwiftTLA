@@ -146,7 +146,7 @@ extension SystemMachine {
             let bind = services?.gateway != nil ? Root._bindServices : nil
             try replay?.beginRecordedAttempt()
             let script = replay ?? ChoiceScript(picker: enabled == nil ? cursor?.picker : nil,
-                                                 single: enabled == nil && ChoiceScript.current?.single == true)
+                                                 single: enabled == nil && cursor?.requiresUniqueChoice == true)
             var ready = false
 
             func observe() throws {

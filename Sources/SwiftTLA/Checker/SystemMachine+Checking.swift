@@ -118,7 +118,7 @@ extension SystemMachine {
 
     private mutating func step(_ action: Action, picking picker: ChoicePicker?) throws {
         let step = try MachineRun<Self>.pick(using: picker) { trial, accept in
-            try visitLive(action, inputOnly: false, resuming: trial.map(_AuthoredCursor.init(selecting:)), accept)
+            try visitLive(action, inputOnly: false, resuming: .init(selecting: trial), accept)
         }
         guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained) }
         self = step.successor

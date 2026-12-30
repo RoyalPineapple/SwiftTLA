@@ -130,12 +130,10 @@ struct MachineRun<Machine: LiveMachine> {
         } else {
             // A strict run rejects the choice point even if only one
             // alternative would have moved.
-            try ChoiceScript.$current.withValue(ChoiceScript(single: true)) {
-                try produce(nil) { step in
-                    guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
-                    selected = step
-                    return true
-                }
+            try produce(nil) { step in
+                guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
+                selected = step
+                return true
             }
         }
         return selected

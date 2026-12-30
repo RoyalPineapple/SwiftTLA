@@ -124,7 +124,7 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
 public struct _AuthoredCursor: Sendable {
     private enum Source: Sendable {
         case application(ChoicePicker?)
-        case selecting(ChoicePicker)
+        case selecting(ChoicePicker?)
         case probe
         case resuming(ChoiceScript)
         case inspecting(ChoiceScript, @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void)
@@ -140,7 +140,7 @@ public struct _AuthoredCursor: Sendable {
 
     /// Selecting a checked outcome retains assertion guards. Only a live send
     /// runs with application assertion semantics.
-    init(selecting picker: ChoicePicker) { source = .selecting(picker) }
+    init(selecting picker: ChoicePicker?) { source = .selecting(picker) }
 
     public static func random() -> Self { Self(selecting: _applicationPicker()) }
 
@@ -150,11 +150,18 @@ public struct _AuthoredCursor: Sendable {
 
     @usableFromInline var picker: ChoicePicker? {
         switch source {
-        case .application(let picker): picker
-        case .selecting(let picker): picker
+        case .application(let picker), .selecting(let picker): picker
         case .resuming, .inspecting, .probe: nil
         }
     }
+
+    @usableFromInline var requiresUniqueChoice: Bool {
+        switch source {
+        case .application(nil), .selecting(nil): true
+        default: false
+        }
+    }
+
     public enum Query: Sendable {
         case observation
         case authored

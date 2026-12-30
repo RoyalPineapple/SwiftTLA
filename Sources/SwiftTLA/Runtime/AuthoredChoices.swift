@@ -19,7 +19,7 @@ func forEachSuccessor<Model>(
     // continues its sender, and an enabledness probe has a fresh script.
     let replay = cursor?.replay
     try replay?.beginRecordedAttempt()
-    let script = cursor?.script ?? sender ?? ChoiceScript(picker: picker, single: ChoiceScript.current?.single == true)
+    let script = cursor?.script ?? sender ?? ChoiceScript(picker: picker, single: cursor?.requiresUniqueChoice == true)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
