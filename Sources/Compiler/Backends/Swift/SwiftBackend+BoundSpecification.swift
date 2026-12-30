@@ -65,7 +65,8 @@ extension SwiftBackend {
                         throw SwiftTLA.SystemMachineError.memberMismatch
                     }
                     // Bound holders have no wires or directed replies. All inputs run through _apply.
-                    public static func perform(_: OwnAction, on _: inout Model) throws -> SwiftTLA.TransitionEffectObservation? {
+                    public static func perform(_: OwnAction, on _: inout Model, choices _: SwiftTLA.ChoiceScript?,
+                                               assertions _: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TransitionEffectObservation? {
                         throw SwiftTLA.SystemMachineError.memberMismatch
                     }
                     public static func output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {

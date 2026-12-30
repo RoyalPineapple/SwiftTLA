@@ -551,8 +551,9 @@ extension SwiftBackend {
         guard !compiled.inputActions.isEmpty else { return "throw SwiftTLA.SystemMachineError.memberMismatch" }
         let emitter = SwiftEmitter(model: compiled)
         let returns = compiled.inputActions.contains { emitter.returnsValue($0.method.name) }
-        let result = returns ? "return try Model._stepResponse(_model._performStep(_request), matching: nil, recording: true)"
-            : "_ = try _model._performStep(_request)\nreturn nil"
+        let step = "_model._performStep(_request, choices: _choices, assertions: _assertions)"
+        let result = returns ? "return try Model._stepResponse(\(step), matching: nil, recording: true)"
+            : "_ = try \(step)\nreturn nil"
         return """
             guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }
             \(result)
@@ -1203,7 +1204,9 @@ extension SwiftBackend {
             }
             """ : "")
 
-            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName)) throws -> SwiftTLA.TransitionEffectObservation? {
+            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName),
+                                       choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                throws -> SwiftTLA.TransitionEffectObservation? {
                 \(performSource(compiled, owner: typeName))
             }
 
@@ -1338,9 +1341,9 @@ extension SwiftBackend {
         // goes through the dictionary, to the copy the turn names.
         var take = owned.map { offset, member in
             let property = system.targetBinding ? "&$0" : "&_root." + name(member.handle)
-            let dispatch = member.isCopies
-                ? "SwiftTLA._takeOwnedCopyTurn(_turn, on: \(property)) { try SwiftTLA._takeOwnedTurn(_turn, on: &$0, includeStutters: true) }"
-                : "SwiftTLA._takeOwnedTurn(_turn, on: \(property), includeStutters: true)"
+            let target = member.isCopies ? "&$0" : property
+            let turn = "SwiftTLA._takeOwnedTurn(_turn, on: \(target), includeStutters: true, choices: _choices, assertions: _assertions)"
+            let dispatch = member.isCopies ? "SwiftTLA._takeOwnedCopyTurn(_turn, on: \(property)) { try \(turn) }" : turn
             return """
                 case \(first + offset):
                     return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
@@ -1349,13 +1352,14 @@ extension SwiftBackend {
                 """
         }
         if system.own?.hasProcess == true {
-            if hasTurnBindings {
-                take.insert("case 0: return try Self._heldTake(.init(site: _turn.turn, action: "
-                    + "SwiftTLA._boundAction(_turn, as: Self.Action.self)), on: &self, "
-                    + "includeStutters: _includeStutters, services: _services)", at: 0)
-            } else {
-                take.insert("case 0: return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters, services: _services)", at: 0)
-            }
+            let turn = hasTurnBindings
+                ? ".init(site: _turn.turn, action: SwiftTLA._boundAction(_turn, as: Self.Action.self))"
+                : "_turn.turn"
+            take.insert("""
+                case 0:
+                    return try Self._heldTake(\(turn), on: &self, includeStutters: _includeStutters,
+                                              services: _services, choices: _choices, assertions: _assertions)
+                """, at: 0)
         }
 
         guard system.own?.actions.isEmpty == false else { return (take, "return false") }
@@ -1364,7 +1368,7 @@ extension SwiftBackend {
                   _admitted || \(systemSpecificationName)._acceptsArguments(_input, on: self),
                   let _request = Self._stepInput(_own) else { return false }
             return SwiftTLA._stepInPlace {
-                _ = try self._performStep(_request)
+                _ = try self._performStep(_request, choices: _choices, assertions: _assertions)
                 return true
             } == true
             """
@@ -1752,11 +1756,14 @@ extension SwiftBackend {
             \(ownedTurnsSource(system, hasTurnBindings: hasTurnBindings, generic: host.genericParameterClause != nil))
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(nativeBoolType),
-                                       services _services: SwiftTLA.ServiceCalls?) throws -> \(nativeBoolType) {
+                                       services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> \(nativeBoolType) {
                 \(take)
             }
             @_documentation(visibility: internal)
-            public mutating func _apply(_ _input: _Input, admitted _admitted: \(nativeBoolType)) -> \(nativeBoolType) {
+            public mutating func _apply(_ _input: _Input, admitted _admitted: \(nativeBoolType),
+                                        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+                -> \(nativeBoolType) {
                 \(cases.apply)
             }
             @_documentation(visibility: internal)
