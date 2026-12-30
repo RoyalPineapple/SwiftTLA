@@ -115,8 +115,8 @@ struct SeparateDesks {
     @Reachable var bothWin: Bool { first == 3 && second == 3 }
 }
 
-/// Lowering.tla is closed. Each client competes with delivery at the same
-/// scheduling level. An external input must instead wait for a quiet desk.
+/// Lowering.tla is closed. The client processes compete with delivery
+/// at the same sites where the open desk accepts external requests.
 @TLAModel
 struct SharedClients {
     let capacity: Int
@@ -155,8 +155,8 @@ struct SharedClients {
     }
 }
 
-/// Lowering.tla is closed. Each client competes with delivery at the same
-/// scheduling level. An external input must instead wait for a quiet desk.
+/// Lowering.tla is closed. The client processes compete with delivery
+/// at the same sites where the open desk accepts external requests.
 @TLAModel
 struct SeparateClients {
     let capacity: Int

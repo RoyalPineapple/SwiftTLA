@@ -94,9 +94,10 @@ struct LoweringTests {
         if let completion {
             try #require(report.propertyResults[completion]?.observed == .satisfied)
         }
-        let external = completion == nil
-        let count = external ? 15 : (shared ? (capacity == 1 ? 15 : 17) : 16)
+        let count = shared ? (capacity == 1 ? 15 : 17) : 16
         try #require(graph.states.count == count)
+        let moves = shared ? (capacity == 1 ? 16 : 20) : 24
+        #expect(graph.edgeCount == moves)
         try #require(graph.initialStates.count == 1)
         let initial = try #require(graph.initialStates.first)
         let expected = Row(clients: [0, 0], desks: Array(repeating: Desk(), count: shared ? 1 : 2))
@@ -107,11 +108,7 @@ struct LoweringTests {
         for source in graph.states {
             let from = try read(M(snapshot: source))
             try #require(from.desks.flatMap(\.replies).allSatisfy { (1...2).contains($0.ticket) })
-            var wanted = from.wanted(shared: shared, capacity: capacity)
-            // Only the open model gives moving owned turns priority over external requests.
-            if external && (wanted[3] != nil || wanted[4] != nil) {
-                wanted = wanted.filter { $0.key == 3 || $0.key == 4 }
-            }
+            let wanted = from.wanted(shared: shared, capacity: capacity)
             var seen: [Int: Row] = [:]
             for edge in transitions[source] ?? [] {
                 let symbol = try #require(labels[edge.action])
