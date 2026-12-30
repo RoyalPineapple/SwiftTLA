@@ -75,7 +75,7 @@ struct QuietMemberTests {
         var schedule = _TurnOrder()
         try schedule.withRun(.actor) { active in
             try _runOnModel(
-                &machine, input: .unlock, cursor: .application, schedule: &active, services: nil, loaded: StartupStore(),
+                &machine, input: .unlock, cursor: .init(picking: nil), schedule: &active, services: nil, loaded: StartupStore(),
                 store: { model in
                     stores += 1
                     return try start._systemStored(model)
@@ -95,7 +95,7 @@ struct QuietMemberTests {
         var order = _TurnOrder()
         #expect(throws: Fault.observer) {
             try order.withRun(.actor) { active in
-                try _runOnModel(&machine, input: .unlock, cursor: .application, everyStep: true,
+                try _runOnModel(&machine, input: .unlock, cursor: .init(picking: nil), everyStep: true,
                                 schedule: &active, services: nil, loaded: StartupStore(),
                                 store: { model in
                                     stores += 1
