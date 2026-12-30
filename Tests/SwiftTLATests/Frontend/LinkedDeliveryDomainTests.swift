@@ -34,7 +34,7 @@ struct LinkedDeliveryDomainTests {
 
     @Test func aPostedFiveReturnsTenToItsWaitingCaller() throws {
         typealias Machine = DomainRestrictedCaller.Interleaving
-        func advance(_ machine: Machine) throws -> Machine {
+        let advance: (Machine) throws -> Machine = { machine in
             let steps = try machine.steps()
             try #require(steps.count == 1)
             return try #require(steps.first).successor

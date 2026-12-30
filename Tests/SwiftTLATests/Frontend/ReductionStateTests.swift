@@ -116,7 +116,7 @@ struct ReductionStateTests {
         var keys: [SystemMemberState] = []
         let graph = try discoverMember(start, node: node, children: children, limit: 1, keys: &keys)
         let relation = try graph.partition(budget: 10)
-        func rebound(_ projection: TLAStateProjection) throws -> [SystemMemberState] {
+        let rebound: (TLAStateProjection) throws -> [SystemMemberState] = { projection in
             let archive = try LinkedArchive(keys: [projection], graph: graph, relation: relation)
             return try archive.rebind(start, node: node, children: children).ordered
         }
