@@ -61,7 +61,7 @@ package enum ModelWord: String, CaseIterable, Sendable {
 
     func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) -> ExprSyntax {
         diagnose(node, in: context.lexicalContext, context: context)
-        return expression(of: node)
+        return expression(of: node, choices: "nil")
     }
 
     /// Reports a word written where it has no meaning, and a `#choose` without its trailing test.
@@ -77,9 +77,14 @@ package enum ModelWord: String, CaseIterable, Sendable {
         }
     }
 
-    func expression(of node: some FreestandingMacroExpansionSyntax) -> ExprSyntax {
+    /// Freestanding words and the process type-checking witness have no active
+    /// script. The operation rewriter binds its own script after expanding words.
+    func expression(of node: some FreestandingMacroExpansionSyntax, choices: ExprSyntax? = nil) -> ExprSyntax {
         if self == .when { return "SwiftTLA._when(\(raw: WhenReason.arguments(node.arguments)))" }
-        if self == .oneOf { return "SwiftTLA._oneOf(\(raw: WhenReason.oneOfArguments(node.arguments)))" }
+        if self == .oneOf {
+            let argument = choices.map { ", choices: \($0.trimmedDescription)" } ?? ""
+            return "SwiftTLA._oneOf(\(raw: WhenReason.oneOfArguments(node.arguments))\(raw: argument))"
+        }
         if self == .anyOf { return "SwiftTLA._anyOf(\(node.arguments.trimmed))" }
         let members = node.arguments.first
         let test = node.trailingClosure.map { ExprSyntax($0) } ?? node.arguments.dropFirst().first?.expression
@@ -154,7 +159,8 @@ final class GeneratedProcessWords: SyntaxRewriter {
         let visited = super.visit(node)
         guard let word = ModelWord(rawValue: node.macroName.text), word != .anyOf,
               let expansion = visited.as(MacroExpansionExprSyntax.self) else { return visited }
-        return word.expression(of: expansion).with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+        return word.expression(of: expansion, choices: "nil")
+            .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
     }
 
     /// The words this rewriter expands never run their own macro, so check each one where the author wrote it.

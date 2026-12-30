@@ -335,8 +335,8 @@ package struct StructModelSyntax {
         return header
     }
 
-    /// Synchronous calls use one typed witness. Only a real gateway leaves
-    /// the authored choice scope. A checked reply belongs to that same step.
+    /// The app uses its typed gateway directly. A check supplies a witness
+    /// that chooses each synchronous reply on the calling step's script.
     static func serviceAnswers(
         for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
     ) -> String {
@@ -347,26 +347,10 @@ package struct StructModelSyntax {
         let witness = "_SwiftTLAChoices_\(property.name)"
         var witnesses: [String] = []
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
-            var signature = requirement.signature
             let body: String
             if let request = requests[requirement.name.text] {
-                // A protocol may omit local names. Keep external labels and
-                // bind the already evaluated values once, even for `_: T`.
-                var parameters = Array(signature.parameterClause.parameters)
-                var arguments: [String] = []
-                for index in parameters.indices {
-                    let label = parameters[index].firstName.text
-                    let value = "_argument\(index)"
-                    parameters[index].secondName = .identifier(value, leadingTrivia: .space)
-                    arguments.append(label == "_" ? value : "\(label): \(value)")
-                }
-                signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
-                let call = "_gateway.\(requirement.name.text)(\(arguments.joined(separator: ", ")))"
-                let checked = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
-                body = """
-                    if let _gateway { return SwiftTLA._withIndependentChoices { \(call) } }
-                    \(checked)
-                    """
+                body = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0), choices: self._choices)" }
+                    ?? "SwiftTLA._inPlaceRequest(choices: self._choices)"
             } else {
                 // Awaited requests are separate process steps.
                 body = "let _: Never = SwiftTLA._serviceProperty()"
@@ -374,14 +358,16 @@ package struct StructModelSyntax {
             let availability = requirement.attributes.compactMap { $0.as(AttributeSyntax.self) }
                 .filter { SourceDeclarationTypes.attributeName($0) == "available" }
                 .map { $0.trimmedDescription + " " }.joined()
-            witnesses.append("    \(availability)func \(requirement.name.text)\(signature.trimmedDescription) { \(body) }")
+            witnesses.append("    \(availability)func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
         }
-        let answers = requests.isEmpty ? "\(connected) ?? \(witness)()" : "\(witness)(_gateway: \(connected))"
+        let arguments = requests.isEmpty ? "" : "_choices: choices"
         return """
             \(access)var \(connected): \(service) = nil
-            \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) { \(answers) }
+            \(access)func _swiftTLAGateway_\(property.name)(choices: SwiftTLA.ChoiceScript?) -> any \(property.requirement) {
+                \(connected) ?? \(witness)(\(arguments))
+            }
             struct \(witness): \(property.requirement) {
-                \(requests.isEmpty ? "" : "let _gateway: \(service)")
+                \(requests.isEmpty ? "" : "let _choices: SwiftTLA.ChoiceScript?")
             \(witnesses.joined(separator: "\n"))
             }
 

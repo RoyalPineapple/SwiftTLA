@@ -37,7 +37,7 @@ struct ModelWordPlacementTests {
         for expected in [
             "private(set)varready=SwiftTLA._anyOf(0...1)",
             "trySwiftTLA._when(ready>0,\"ready>0doesnothold\")",
-            "letnext=trySwiftTLA._oneOf([1,2],\"#oneOf([1,2])hasnovaluetochoose\")",
+            "letnext=trySwiftTLA._oneOf([1,2],\"#oneOf([1,2])hasnovaluetochoose\",choices:nil)",
             "ready=SwiftTLA._choose(from:Set([next,3]),where:{$0>1})"
         ] {
             #expect(written.contains(expected), "\(source)")
