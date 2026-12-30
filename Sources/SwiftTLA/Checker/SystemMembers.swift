@@ -2025,7 +2025,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
         case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
-        case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model) -> [any Sendable])?,
+        case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model, Spec.Model) throws -> TemporalProperty)?,
                       @Sendable (Spec.Model) throws -> TemporalProperty)
         /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
         case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model) throws
@@ -2062,9 +2062,9 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     /// The checked shape binds the getter without asking it for an initial truth value.
     public static func temporal(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
                                 shape: TemporalCondition<_TemporalScope>,
-                                selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil,
+                                move: (@Sendable (Spec.Model, Spec.Model) throws -> TemporalProperty)? = nil,
                                 _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
-        Self(property: property, name: name, kind: .temporal(shape, selections, formula), observesSystem: observesSystem)
+        Self(property: property, name: name, kind: .temporal(shape, move, formula), observesSystem: observesSystem)
     }
 
     /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.

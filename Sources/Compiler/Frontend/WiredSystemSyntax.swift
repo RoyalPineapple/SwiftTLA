@@ -56,7 +56,7 @@ package enum WiredSystemSyntax {
                 let swiftValue = switch value {
                 case .field(let field): "\(configuration).`\(field)`"
                 case .literal(let literal): literal
-                case .projected(let expression): Gate.settingValue(expression, fields: fields, reading: configuration)
+                case .projected(let expression): Gate.boundValue(expression, fields: fields, reading: configuration)
                 }
                 return "\(label): \(swiftValue)"
             }
@@ -295,7 +295,7 @@ package enum WiredSystemSyntax {
     }
 
     private static func systemClaim(
-        _ variable: VariableDeclSyntax, index: Int, header: Gate.ModelHeader
+        _ variable: VariableDeclSyntax, index: Int, header: Gate.ModelHeader, owner: StructDeclSyntax
     ) throws -> System.Claim? {
         if let projection = header.refinements[index] {
             guard projection.bind(to: variable) != nil else { throw ModelMacroError.invalidHost }
@@ -331,7 +331,7 @@ package enum WiredSystemSyntax {
         }
         var observation: TemporalSyntax?
         if case .temporal = kind {
-            guard let expression = ParserSession.singleExpression(in: body), let checked = TemporalSyntax(expression) else {
+            guard let expression = ParserSession.singleExpression(in: body), let checked = TemporalSyntax(expression, owner: owner) else {
                 throw SourceParseDiagnostic(message: "Write the claim as one temporal expression over the model's state.", source: variable)
             }
             observation = checked
@@ -397,7 +397,7 @@ package enum WiredSystemSyntax {
                 continue
             }
             guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
-            if var claim = try systemClaim(variable, index: index, header: header) {
+            if var claim = try systemClaim(variable, index: index, header: header, owner: system) {
                 if case .constraint = claim.kind, let id = checked.claimIndices[index],
                    let facts = dependencies?[id], let inputs = checked.authoredInputs?.indices {
                     claim.needsOwnerProbe = facts.inputs.enabled.contains { action in

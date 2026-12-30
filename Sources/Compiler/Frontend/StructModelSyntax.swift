@@ -190,8 +190,8 @@ package struct StructModelSyntax {
             return (property.name, property.parameters.map(\.callLabel))
         }) { first, _ in first }
         for property in properties where property.role == .temporal {
-            if let selection = property.temporalSelection {
-                facts.temporalSelections[property.name] = selection.name
+            if let method = property.temporalMove(in: model) {
+                facts.temporalMoves[property.name] = method.name
             }
         }
         let entry = layoutMembers.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
@@ -656,7 +656,7 @@ package struct StructModelSyntax {
                 access: access)
         }
         for property in properties where property.role == .temporal {
-            if let selector = property.temporalSelection { source += "\n" + selector.declaration + "\n" }
+            if let method = property.temporalMove(in: model) { source += "\n" + method.declaration + "\n" }
         }
         if processes.count > 1 { source += positionsDeclaration }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
@@ -845,31 +845,36 @@ private final class InPlaceRequestRewriter: SyntaxRewriter {
 }
 
 extension StructModelSyntax.CheckingProperty {
-    /// A step reads just the argument of 'on:' at the other endpoint. Bind
-    /// that expression in the same lexical receiver and method parameters.
-    var temporalSelection: (name: String, declaration: String)? {
-        guard let expression = ParserSession.singleExpression(in: body) else { return nil }
-        guard let selections = TemporalSyntax(expression)?.selections else { return nil }
-        guard !selections.isEmpty else { return nil }
-        let name = "_swiftTLASelection_" + check.name.unescapedSwift
-        let inputs = parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
-        return (name, """
-            fileprivate func \(name)(\(inputs.joined(separator: ", "))) -> [any Sendable] {
-                [\(selections.joined(separator: ", "))]
-            }
-            """)
+    func temporalMove(in owner: StructDeclSyntax) -> (name: String, declaration: String)? {
+        guard let expression = ParserSession.singleExpression(in: body),
+              let move = TemporalSyntax(expression, owner: owner, parameters: parameters)?.move else { return nil }
+        let name = "_swiftTLAMove_" + check.name.unescapedSwift
+        return (name, move.declaration(name, parameters: parameters))
     }
 }
 
-/// Native binding facts of a checked getter. Keep only the temporal words,
-/// their nesting, and successor selections. The author's predicate, including
-/// every step relation and conditional test, stays in the getter.
+/// Keep each step relation in its original lexical scope. Only its selected
+/// expression reads both receivers. The remaining arguments are ordinary Swift.
 package struct TemporalSyntax: Sendable {
     package let shape: String
-    package let selections: [String]
+    package let move: Move?
 
-    package init?(_ expression: ExprSyntax) {
-        var selected: [String] = []
+    package struct Move: Sendable {
+        let successor: String
+        let expression: String
+
+        package func declaration(_ name: String, parameters: [Gate.InputParameter]) -> String {
+            let inputs = ["_ \(successor): Self"] + parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
+            return """
+                fileprivate func \(name)(\(inputs.joined(separator: ", "))) -> SwiftTLA.TemporalProperty {
+                    \(expression)
+                }
+                """
+        }
+    }
+
+    package init?(_ expression: ExprSyntax, owner: StructDeclSyntax, parameters: [Gate.InputParameter] = []) {
+        var steps = Set<SyntaxIdentifier>()
         func layout(_ expression: ExprSyntax) -> String? {
             guard let call = expression.as(FunctionCallExprSyntax.self),
                   let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
@@ -878,8 +883,8 @@ package struct TemporalSyntax: Sendable {
             let values = Array(call.arguments)
             switch word {
             case "alwaysStep":
-                guard let value = values.first else { return nil }
-                selected.append(value.expression.trimmedDescription)
+                guard values.count == 1, call.trailingClosure != nil else { return nil }
+                steps.insert(call.id)
                 return ".always(.move)"
             case "conditional":
                 guard values.count == 3, let yes = layout(values[1].expression), let no = layout(values[2].expression) else { return nil }
@@ -895,6 +900,48 @@ package struct TemporalSyntax: Sendable {
         }
         guard let shape = layout(expression) else { return nil }
         self.shape = shape
-        self.selections = selected
+        guard !steps.isEmpty else { move = nil; return }
+
+        var fields: Set<String> = ["position", "lastOutputs", "isIdle", "pendingDeliveries", "isEnabled"]
+        for item in owner.memberBlock.members {
+            if let variable = item.decl.as(VariableDeclSyntax.self),
+               !variable.modifiers.contains(where: { $0.name.text == "static" }) {
+                for binding in variable.bindings {
+                    if let id = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier {
+                        fields.insert(Name.unescaped(id.text))
+                    }
+                }
+            } else if let method = item.decl.as(FunctionDeclSyntax.self),
+                      !method.modifiers.contains(where: { $0.name.text == "static" }) {
+                fields.insert(Name.unescaped(method.name.text))
+            }
+        }
+        let names = Set(parameters.map { Name.unescaped($0.name) })
+        var successor = "_swiftTLANext"
+        let used = Set(expression.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) }).union(names)
+        while used.contains(successor) { successor += "_" }
+        let read = StepReads(steps, fields: fields.subtracting(names), successor: successor)
+        move = Move(successor: successor, expression: read.rewrite(expression).trimmedDescription)
+    }
+
+    private final class StepReads: SyntaxRewriter {
+        let steps: Set<SyntaxIdentifier>
+        let fields: Set<String>
+        let successor: String
+
+        init(_ steps: Set<SyntaxIdentifier>, fields: Set<String>, successor: String) {
+            self.steps = steps
+            self.fields = fields
+            self.successor = successor
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+            guard steps.contains(node.id), let selected = node.arguments.first?.expression,
+                  let relation = node.trailingClosure else { return super.visit(node) }
+            let next = Gate.boundValue(selected, fields: fields, reading: successor)
+            return ExprSyntax("._alwaysStep(on: \(selected.trimmed), next: \(raw: next)) \(relation.trimmed)")
+                .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+        }
     }
 }

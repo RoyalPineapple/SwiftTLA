@@ -70,20 +70,32 @@ extension Gate {
         }
     }
 
-    /// Keep Swift's argument labels and contextual type inference. Rebind only reads of the parent's settings.
-    package static func settingValue(_ expression: ExprSyntax, fields: Set<String>, reading configuration: String) -> String {
-        SettingReads(fields, configuration).rewrite(expression).trimmedDescription
+    /// Keep Swift's argument labels and contextual type inference. Bind only references to the selected receiver.
+    package static func boundValue(_ expression: ExprSyntax, fields: Set<String>, reading configuration: String) -> String {
+        ReceiverReads(fields, configuration).rewrite(expression).trimmedDescription
     }
 }
 
-private final class SettingReads: SyntaxRewriter {
-    let fields: Set<String>
+private final class ReceiverReads: SyntaxRewriter {
+    private var fields: Set<String>
     let configuration: String
 
     init(_ fields: Set<String>, _ configuration: String) {
         self.fields = fields
         self.configuration = configuration
         super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: ClosureExprSyntax) -> ExprSyntax {
+        let outer = fields
+        defer { fields = outer }
+        switch node.signature?.parameterClause {
+        case .simpleInput(let parameters)?: fields.subtract(parameters.map { Name.unescaped($0.name.text) })
+        case .parameterClause(let clause)?:
+            fields.subtract(clause.parameters.map { Name.unescaped(($0.secondName ?? $0.firstName).text) })
+        default: break
+        }
+        return super.visit(node)
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {

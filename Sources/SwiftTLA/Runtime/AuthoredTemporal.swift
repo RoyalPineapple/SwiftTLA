@@ -103,39 +103,20 @@ extension TemporalCondition {
     }
 }
 
-/// A step's selected successor values, lent to the authored getter just as
-/// 'previous' lends the source to a move invariant. A state read stutters.
-private final class SelectedValues: Sendable {
-    @TaskLocal static var current: SelectedValues?
-    private let remaining: Locked<ArraySlice<any Sendable>>
-
-    init(_ values: [any Sendable]) { remaining = Locked(values[...]) }
-
-    func next<Value>(as _: Value.Type) -> Value {
-        let item = remaining.withLock { $0.popFirst() }
-        guard let item, let value = item as? Value else {
-            preconditionFailure("An alwaysStep selection must match the checked argument at its declaration site.")
-        }
-        return value
-    }
-}
-
 extension TemporalCondition where Expression == Bool {
-    /// Each step that changes the selected value must relate the two values.
+    /// Reading the declaration at a single endpoint is a stutter.
     public static func alwaysStep<Value: Equatable & Sendable>(
         on value: Value, _ predicate: (Value, Value) -> Bool
     ) -> Self {
-        guard let selection = SelectedValues.current else { return .always(true) }
-        let next = selection.next(as: Value.self)
-        return .always(value == next || predicate(value, next))
+        _alwaysStep(on: value, next: value, predicate)
     }
-}
 
-/// Only a move needs projections of the successor. The authored formula is
-/// entered once on the current value, including any Swift short-circuiting.
-@_documentation(visibility: internal)
-public func _withTemporalSelections(
-    _ values: [any Sendable], _ read: () throws -> TemporalProperty
-) rethrows -> TemporalProperty {
-    try SelectedValues.$current.withValue(SelectedValues(values), operation: read)
+    /// The compiler binds both expressions at the selection site. The
+    /// relation keeps its lexical receiver, including private helpers.
+    @_documentation(visibility: internal)
+    public static func _alwaysStep<Value: Equatable & Sendable>(
+        on value: Value, next: Value, _ predicate: (Value, Value) -> Bool
+    ) -> Self {
+        .always(value == next || predicate(value, next))
+    }
 }

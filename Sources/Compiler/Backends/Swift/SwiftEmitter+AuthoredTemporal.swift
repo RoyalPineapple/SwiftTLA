@@ -45,23 +45,21 @@ extension SwiftEmitter {
         let moves = [declared, property.name].contains { $0.map(authored.moveClaims.contains) == true }
         let body = authoredModelRead(read, needsEnabledness: !enabled.isEmpty, configurationArguments: arguments)
         let observation: String
-        let select = declared.flatMap({ authored.temporalSelections[$0] }) ?? authored.temporalSelections[property.name]
+        let move = declared.flatMap({ authored.temporalMoves[$0] }) ?? authored.temporalMoves[property.name]
         if moves {
             observation = """
             .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0 }) {
                 $0.`\(name)`
             })
             """
-        } else if let select {
-            let values = "_next.\(select)(\(bound.joined(separator: ", ")))"
+        } else if let move {
+            let inputs = (["nextState"] + bound).joined(separator: ", ")
+            let step = authoredModelRead("_model.\(move)(\(inputs))", needsEnabledness: !enabled.isEmpty, configurationArguments: arguments)
             observation = """
             if state == nextState {
                 \(body)
             }
-            let _next = nextState
-            return \(enabled.isEmpty ? "" : "try ")SwiftTLA._withTemporalSelections(\(values)) {
-                \(body)
-            }
+            \(step)
             """
         } else {
             observation = body

@@ -963,7 +963,7 @@ extension SwiftBackend {
         }
         var assumptions: [String] = []
         var constraints: [String] = []
-        var temporalSelections: [String] = []
+        var temporalMoves: [String] = []
         let claims = system.claims.enumerated().compactMap { index, claim -> String? in
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: .\(claim.observesSystem.rawValue)"
@@ -991,19 +991,15 @@ extension SwiftBackend {
                     + "observesSystem: .\(claim.observesSystem.rawValue)) { $0.\(name(claim.name)) }"
             case .temporal:
                 guard let observation = claim.observation else { return nil }
-                let selection: String
-                if observation.selections.isEmpty {
-                    selection = ""
+                let binding: String
+                if let move = observation.move {
+                    let method = "_swiftTLAMove\(index)"
+                    temporalMoves.append(move.declaration(method, parameters: []))
+                    binding = ", move: { $0.\(method)($1) }"
                 } else {
-                    let method = "_swiftTLASelection\(index)"
-                    temporalSelections.append("""
-                        fileprivate func \(method)() -> [any Sendable] {
-                            [\(observation.selections.joined(separator: ", "))]
-                        }
-                        """)
-                    selection = ", selections: { $0.\(method)() }"
+                    binding = ""
                 }
-                return "\(temporal), shape: \(observation.shape)\(selection)) { $0.\(name(claim.name)) }"
+                return "\(temporal), shape: \(observation.shape)\(binding)) { $0.\(name(claim.name)) }"
             case .marked(let word, _, perId: true):
                 return "\(temporal), eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
             case .marked(let word, let source, perId: false):
@@ -1103,7 +1099,7 @@ extension SwiftBackend {
 
         \(queries.owner)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
-        \(temporalSelections.joined(separator: "\n"))
+        \(temporalMoves.joined(separator: "\n"))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)

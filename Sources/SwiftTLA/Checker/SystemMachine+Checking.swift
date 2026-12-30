@@ -398,8 +398,8 @@ extension SystemMachine {
             switch claim.kind {
             case .move(_, let holds):
                 result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1)) }
-            case .temporal(let shape, let selected, let formula):
-                result[claim.property] = Self.condition(shape, formula, selections: selected, observing: claim.observesSystem)
+            case .temporal(let shape, let move, let formula):
+                result[claim.property] = Self.condition(shape, formula, move: move, observing: claim.observesSystem)
             case .temporalPerId(let shape, let ids):
                 let model = try Self.model(at: snapshot, observing: claim.observesSystem)
                 result[claim.property] = .all(try ids(model).map {
@@ -417,13 +417,13 @@ extension SystemMachine {
 
     private static func condition(
         _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty,
-        selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil, observing: _SystemObservation
+        move: (@Sendable (Spec.Model, Spec.Model) throws -> TemporalProperty)? = nil, observing: _SystemObservation
     ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
         _TemporalPredicate.bind(shape, observesIdle: observing == .idle) { state, nextState in
             let model = try Self.model(at: state, observing: observing)
-            guard let selections, nextState != state else { return try formula(model) }
+            guard let move, nextState != state else { return try formula(model) }
             let next = try Self.model(at: nextState, observing: observing)
-            return try _withTemporalSelections(selections(next)) { try formula(model) }
+            return try move(model, next)
         }
     }
 

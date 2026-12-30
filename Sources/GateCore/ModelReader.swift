@@ -759,7 +759,7 @@ struct ModelReader {
                         guard value.type == setting.type, readsOnlyValues(value) else {
                             throw expressions.refuse(argument, "A member's setting is a fixed \(setting.type) value.")
                         }
-                        projection?.leaves.append((address, Gate.settingValue(argument.expression,
+                        projection?.leaves.append((address, Gate.boundValue(argument.expression,
                             fields: settingFields, reading: "_configuration")))
                         // Give the constructor's fixed expression one checked definition.
                         let id = ConstantID(constants.count)
