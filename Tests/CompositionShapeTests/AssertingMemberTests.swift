@@ -195,11 +195,11 @@ struct AssertingMemberTests {
 
     @Test func validationLiftsANestedFailureToItsHolder() throws {
         let start = try #require(try HoldsFailingTurn.Interleaving.initialMachines().first)
-        var moves: [HoldsFailingTurn.Interleaving.Action] = []
+        var moves: [MachineStep<HoldsFailingTurn.Interleaving>] = []
         var failures: [HoldsFailingTurn.Interleaving.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
-                if case .step(let step) = outcome { moves.append(step.action) }
+                if case .step(let step) = outcome { moves.append(step) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
@@ -209,9 +209,11 @@ struct AssertingMemberTests {
             guard case .assertionFailed = reason else { Issue.record("\(reason)"); return }
             failures.append(action)
         }
-        // The worker must settle before inspect can be admitted. Its first
-        // attempt fails, so neither the input nor a partial worker step escapes.
-        #expect(moves.isEmpty)
+        // The independent input commits first. A failing turn publishes no candidate.
+        try #require(moves.map(\.action) == [.inspect])
+        let inspected = try moves[0].successor._systemModelForStep()
+        #expect(inspected.checked)
+        #expect(inspected.worker.child.n == 0)
         let unchanged = try start._systemModelForStep()
         #expect(!unchanged.checked)
         #expect(unchanged.worker.child.n == 0)
