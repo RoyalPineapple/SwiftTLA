@@ -185,15 +185,14 @@ package struct StronglyConnectedComponents {
 
     // Each discovered state has its own index, and the indices are one through `discovered`.
     @Invariant var indicesNumberTheDiscoveredStates: Bool {
-        (1..<count + 1).filter { number in index[number - 1] > 0 }.count
-            == discovered
-            && (0..<count).allSatisfy { number in
-                index[number] >= 0 && index[number] <= discovered
-                    && (index[number] == 0
-                        || (0..<count).allSatisfy { other in
-                            (other + 1) == (number + 1) || index[other] != index[number]
-                        })
-            }
+        let numbered: Int = (1..<count + 1).filter { number in index[number - 1] > 0 }.count
+        return numbered == discovered && (0..<count).allSatisfy { number in
+            let rank: Int = index[number]
+            return rank >= 0 && rank <= discovered && (rank == 0
+                || (0..<count).allSatisfy { other in
+                    other == number || index[other] != rank
+                })
+        }
     }
 
     // Every state up to the root is discovered: a walk starts at the first state not discovered.
@@ -203,13 +202,12 @@ package struct StronglyConnectedComponents {
 
     // The stack holds exactly the open states, each once, in the order of their indices.
     @Invariant var stackHoldsExactlyTheOpenStates: Bool {
-        (0..<top).allSatisfy { slot in
-            stack[slot] >= 1 && stack[slot] <= count
-                && index[stack[slot] - 1] > 0 && component[stack[slot] - 1] == 0
-                && ((slot + 1) == top
-                    || index[stack[slot] - 1] < index[stack[(slot + 1)] - 1])
+        let ordered: Bool = (0..<top).allSatisfy { slot in
+            let state: Int = stack[slot]
+            let isOpen: Bool = state >= 1 && state <= count && index[state - 1] > 0 && component[state - 1] == 0
+            return isOpen && (slot + 1 == top || index[state - 1] < index[stack[slot + 1] - 1])
         }
-        && (0..<count).allSatisfy { number in
+        return ordered && (0..<count).allSatisfy { number in
             index[number] == 0 || component[number] > 0
                 || (0..<top).contains { slot in stack[slot] == (number + 1) }
         }
@@ -236,14 +234,13 @@ package struct StronglyConnectedComponents {
     // The search path: `current` is discovered, and each state's parent was discovered before it and has
     // read the edge it was discovered by. Between two searches no state is open.
     @Invariant var searchPathFollowsReadEdges: Bool {
-        ((current == 0 && top == 0) || (current > 0 && index[current - 1] > 0))
-        && (0..<count).allSatisfy { number in
-            parent[number] == 0
-                || (index[number] > index[parent[number] - 1]
-                    && index[parent[number] - 1] > 0
-                    && (offsets[parent[number] - 1]..<cursor[parent[number] - 1]).contains { edge in
-                        targets[edge] == (number + 1)
-                    })
+        let active: Bool = (current == 0 && top == 0) || (current > 0 && index[current - 1] > 0)
+        return active && (0..<count).allSatisfy { number in
+            let source: Int = parent[number]
+            return source == 0 || (index[number] > index[source - 1] && index[source - 1] > 0
+                && (offsets[source - 1]..<cursor[source - 1]).contains { edge in
+                    targets[edge] == number + 1
+                })
         }
     }
 
@@ -318,10 +315,11 @@ package struct StronglyConnectedComponents {
     // reached from it and also reach it.
     @TLAName("edgesLeaveAFinishedComponentOnlyForEarlierOnes") @Invariant var finishedEdgesLeadToEarlierComponents: Bool {
         (0..<count).allSatisfy { number in
-            component[number] == 0 || component[number] > components
-                || (offsets[number]..<offsets[(number + 1)]).allSatisfy { edge in
-                    component[targets[edge] - 1] > 0
-                        && component[targets[edge] - 1] <= component[number]
+            let source: Int = component[number]
+            return source == 0 || source > components
+                || (offsets[number]..<offsets[number + 1]).allSatisfy { edge in
+                    let destination: Int = component[targets[edge] - 1]
+                    return destination > 0 && destination <= source
                 }
         }
     }
@@ -331,18 +329,15 @@ package struct StronglyConnectedComponents {
     // the others.
     @Invariant var finishedComponentsAreStronglyConnected: Bool {
         (0..<components).allSatisfy { number in
-            Set<Int>.all(subsetsOf: (1..<count + 1).filter { member in
-                component[member - 1] == (number + 1)
-            }).allSatisfy { part in
-                part.isEmpty
-                    || part.count == (1..<count + 1).filter { member in
-                        component[member - 1] == (number + 1)
-                    }.count
-                    || part.contains { member in
-                        (offsets[member - 1]..<offsets[member]).contains { edge in
-                            component[targets[edge] - 1] == (number + 1) && !part.contains(targets[edge])
-                        }
+            let group: Int = number + 1
+            let members = (1..<count + 1).filter { member in component[member - 1] == group }
+            return Set<Int>.all(subsetsOf: members).allSatisfy { part in
+                part.isEmpty || part.count == members.count || part.contains { member in
+                    (offsets[member - 1]..<offsets[member]).contains { edge in
+                        let target: Int = targets[edge]
+                        return component[target - 1] == group && !part.contains(target)
                     }
+                }
             }
         }
     }
