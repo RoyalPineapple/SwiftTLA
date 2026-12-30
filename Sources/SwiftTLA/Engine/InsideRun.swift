@@ -1217,7 +1217,6 @@ package struct InsideRun {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
@@ -1226,7 +1225,7 @@ package struct InsideRun {
         self.finished = []
         self.length = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1626,7 +1625,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("8b0160efcf6b6a2e510b7bf179d4a0ad85b36d1e3c7ab07450ab5054d85ce24a", _build, [])
+        return ("fc4122ac62e91771cde2279da57a0796be171895fe1a6f05ec333770d85848f2", _build, [])
     }
 
     @_documentation(visibility: internal)

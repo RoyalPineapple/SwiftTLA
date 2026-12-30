@@ -798,13 +798,12 @@ package struct GlobalFreezePolicy {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.result = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1123,7 +1122,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("9d82e7cd799c17793febabcc9b675823f2c7801495d3517732dc0dfb867f6d23", _build, [])
+        return ("293accfa54ac0abbff75e58239ae5f8ee4c1bb927f9b5f18955cb191efe5e5c9", _build, [])
     }
 
     @_documentation(visibility: internal)

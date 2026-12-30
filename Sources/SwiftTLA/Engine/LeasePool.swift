@@ -149,12 +149,6 @@ public struct LeasePool {
     }
 
     /// The caller can own a pending ticket after leaving the live roster.
-    /// The host supplies only equality of the concrete binding values.
-    func collides(_ ticket: Int, sameCaller: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {
-        pending.keys.contains(ticket) && AdmissionRules.collides(retired: retired.contains(ticket), sameCaller: sameCaller,
-                                                                 sameProcess: sameProcess, sameFamily: sameFamily)
-    }
-
     func liveCaller(_ ticket: Int) -> Caller? {
         retired.contains(ticket) ? nil : pending[ticket]
     }
@@ -272,7 +266,7 @@ public struct LeasePool {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "1fde9ef7b17983df57016aa3dfa11232b05927c6e7e770be6a31089480fb1cc3"
+        "3c1f880e25e46cccd70d9f8902fd29f3cd637c68489282beadb09b93fb072212"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -319,7 +313,7 @@ public struct LeasePool {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.accounted: .init(file: "LeasePool.swift", line: 129, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
+        [.accounted: .init(file: "LeasePool.swift", line: 123, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -327,7 +321,7 @@ public struct LeasePool {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "1fde9ef7b17983df57016aa3dfa11232b05927c6e7e770be6a31089480fb1cc3"
+        "3c1f880e25e46cccd70d9f8902fd29f3cd637c68489282beadb09b93fb072212"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -467,10 +461,10 @@ public struct LeasePool {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["close": .init(file: "LeasePool.swift", line: 99, column: 5, endLine: 101, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
-            "consume": .init(file: "LeasePool.swift", line: 119, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
-            "reserve": .init(file: "LeasePool.swift", line: 79, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
-            "retire": .init(file: "LeasePool.swift", line: 91, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
+        ["close": .init(file: "LeasePool.swift", line: 93, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
+            "consume": .init(file: "LeasePool.swift", line: 113, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
+            "reserve": .init(file: "LeasePool.swift", line: 73, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
+            "retire": .init(file: "LeasePool.swift", line: 85, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -911,14 +905,13 @@ public struct LeasePool {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.pending = [:]
         self.retired = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1402,16 +1395,16 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("1523c4def8d74e4a2c2b6dc17ed6ff9ecab653c885a0371e346dd63b963c92ca", _build, [])
+        return ("eb8eeba8485131660ee24da257c60baafcc2455cb058bd3d9a926b0db312d80d", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LeasePool", "5a2d2a628da88a7c")
+        ("LeasePool", "918b6477b502fef8")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "LeasePool", digest: "5a2d2a628da88a7c",
+        .init(name: "LeasePool", digest: "918b6477b502fef8",
               symmetry: .init(enums: [.init(cases: [.string("resume"), .string("retire"), .string("invalid")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["close", "consume", "invalid", "reserve", "resume", "retire"]))
     }
 }

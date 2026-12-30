@@ -2393,7 +2393,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("c9850e20dcd7a33b2247e3673d3888270e2d8232e9946b0b50d06e93fe5b6a11", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("4c77ee850e0296b588ccdc9553a6d67b53a7503d7dd83b5ac0069b9f4c84dbf1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

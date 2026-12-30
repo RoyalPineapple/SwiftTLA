@@ -1456,13 +1456,12 @@ package struct InitializationCertificate {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.initializedBy = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1914,7 +1913,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("16803d52f95b555cbfa6dfcbda9416631f0e90229802d1d4801b1a08cfbb6c63", _build, [])
+        return ("2e482162615d358a96b5a7bc1f0b4e808489946fddcdc5bc450fec56593e5a01", _build, [])
     }
 
     @_documentation(visibility: internal)

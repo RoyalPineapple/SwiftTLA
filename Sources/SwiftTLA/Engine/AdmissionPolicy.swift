@@ -1384,13 +1384,12 @@ package struct AdmissionPolicy {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.claims = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1943,7 +1942,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("8f004a61011e4dfe403ff02504ed416ca3c512d387e4ad1c43253fa8967057b8", _build, [])
+        return ("bff5f66bfe86ad311f34b52c6af9398c1bcca844be98928ad0a948a296d143e0", _build, [])
     }
 
     @_documentation(visibility: internal)

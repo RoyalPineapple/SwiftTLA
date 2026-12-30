@@ -62,6 +62,36 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     }
 
     mutating func reserve(_ ticket: Int, for caller: LeasePool.Caller, route: Route) throws(Refusal) -> LeasePool.Call {
+        try save(ticket, for: caller, route: route)
+    }
+
+    /// A one-place service endpoint publishes a question exactly once.
+    /// Reading a completion leaves it available until the turn commits.
+    enum Poll: Sendable {
+        case ask(LeasePool.Call)
+        case waiting
+        case answered(Continuations<Answer>.Completion)
+
+        @_disfavoredOverload
+        static func `ask`(_ _payload0: some SwiftTLA.TypedExpression<LeasePool.Call>) -> SwiftTLA.Expr<Self> where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("ask"))), .init(name: "values", value: .tupleLiteral([_payload0.stateExpr]))])))
+        }
+
+        @_disfavoredOverload
+        static func `answered`(_ _payload0: some SwiftTLA.TypedExpression<Continuations<Answer>.Completion>) -> SwiftTLA.Expr<Self> where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("answered"))), .init(name: "values", value: .tupleLiteral([_payload0.stateExpr]))])))
+        }
+    }
+
+    mutating func poll(_ route: Route) throws(Refusal) -> Poll {
+        try SwiftTLA._when(calls.tickets.count == 1 && calls.callers.count == 1, "expected one service site")
+        if !replies.ready.isEmpty { return .answered(replies.ready[0]) }
+        if !replies.waiting.isEmpty { return .waiting }
+        let call = try save(calls.tickets[0], for: calls.callers[0], route: route)
+        return .ask(call)
+    }
+
+    private mutating func save(_ ticket: Int, for caller: LeasePool.Caller, route: Route) throws(Refusal) -> LeasePool.Call {
         try SwiftTLA._when(replies.waiting.count + replies.ready.count < replies.capacity, "no continuation slot")
         let call = try calls.reserve(ticket, for: caller)
         // Aliases forward the original request directly, without a second ticket.
@@ -142,6 +172,9 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         if Route.self != Swift.Bool.self {
             return "ReplyEndpoint requires a value from its holder for \'route\'. Supply an @In domain to check it alone."
         }
+        if Route.self != Swift.Bool.self {
+            return "ReplyEndpoint requires a value from its holder for \'route\'. Supply an @In domain to check it alone."
+        }
         if Answer.self != Swift.Bool.self {
             return "ReplyEndpoint requires a value from its holder for \'value\'. Supply an @In domain to check it alone."
         }
@@ -153,6 +186,8 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         switch input {
         case .reserve:
             return Route.self != Swift.Bool.self
+        case .poll:
+            return Route.self != Swift.Bool.self
         case .complete:
             return Answer.self != Swift.Bool.self
         default:
@@ -162,6 +197,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     public enum StepInput: Sendable {
         case reserve(ticket: Int, for: LeasePool.Caller, route: Route)
+        case poll(route: Route)
         case retire(caller: LeasePool.Caller)
         case close
         case complete(call: LeasePool.Call, value: Answer)
@@ -170,6 +206,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     public enum StepReply: Sendable {
         case reserve(LeasePool.Call)
+        case poll(Poll)
         case retire
         case close
         case complete
@@ -190,6 +227,13 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
             return .reserve(try SwiftTLA._pickInPlace {
                 var _candidate = self
                 let _reply = try SwiftTLA._authoredResult(_candidate.`reserve`(_v0, for: _v1, route: _v2))
+                self = _candidate
+                    return _reply
+                })
+        case .poll(let _v0):
+            return .poll(try SwiftTLA._pickInPlace {
+                var _candidate = self
+                let _reply = try SwiftTLA._authoredResult(_candidate.`poll`(_v0))
                 self = _candidate
                     return _reply
                 })
@@ -226,7 +270,99 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ReplyEndpoint", "921a6222e3aa513e")
+        ("ReplyEndpoint", "e44a3e8666e54473")
+    }
+}
+
+extension ReplyEndpoint.Poll: SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, SwiftTLA.TypedExpression, SwiftTLA.StateExprConvertible, Swift.Hashable, Swift.Equatable where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+    static var defaultValue: Self {
+    func make<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self {
+        make(P0.defaultValue)
+    }
+    return make(Self.ask)
+    }
+    var tlaValue: SwiftTLA.TLAValue {
+        switch self {
+        case .ask(let _payload0):
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("ask")), .init("values", .tuple([_payload0.tlaValue]))]))
+    case .waiting:
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("waiting"))]))
+    case .answered(let _payload0):
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("answered")), .init("values", .tuple([_payload0.tlaValue]))]))
+        }
+    }
+    init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue, let rawTag = record.value(named: "tag"),
+              case .string(let tag) = rawTag else {
+        return nil
+    }
+        switch tag {
+        case "ask":
+        guard record.fields.count == 2 else {
+        return nil
+    }
+        guard let rawValues = record.value(named: "values"), case .tuple(let values) = rawValues, values.count == 1 else {
+        return nil
+    }
+    func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+            guard let payload0 = P0(formalValue: values[0]) else {
+            return nil
+        }
+            return make(payload0)
+        }
+        guard let value = decode(Self.ask) else {
+        return nil
+    }
+        self = value
+    case "waiting":
+        guard record.fields.count == 1 else {
+            return nil
+        }
+        self = .waiting
+    case "answered":
+        guard record.fields.count == 2 else {
+        return nil
+    }
+        guard let rawValues = record.value(named: "values"), case .tuple(let values) = rawValues, values.count == 1 else {
+        return nil
+    }
+    func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+            guard let payload0 = P0(formalValue: values[0]) else {
+            return nil
+        }
+            return make(payload0)
+        }
+        guard let value = decode(Self.answered) else {
+        return nil
+    }
+        self = value
+        default:
+        return nil
+        }
+    }
+    static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+    switch (lhs, rhs) {
+    case (.ask(let l0), .ask(let r0)):
+        l0 == r0
+    case (.waiting, .waiting):
+        true
+    case (.answered(let l0), .answered(let r0)):
+        l0 == r0
+    default:
+        false
+    }
+    }
+    func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        switch self {
+        case .ask(let p0):
+        hasher.combine(0)
+        hasher.combine(p0)
+    case .waiting:
+        hasher.combine(1)
+    case .answered(let p0):
+        hasher.combine(2)
+        hasher.combine(p0)
+        }
     }
 }
 

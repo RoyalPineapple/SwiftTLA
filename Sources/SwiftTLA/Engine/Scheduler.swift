@@ -535,13 +535,12 @@ package struct Scheduler {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.order = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -819,7 +818,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("fcc0b5e8efb31ebfa6b8286fc95723f338633ff9981e8005402510ea104a060d", _build, [])
+        return ("2c948e745e6b6486830a8c99bfebea1a58deeebb7cd44d2a8cf5e2d91637513e", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -768,12 +768,11 @@ package struct OrderedSelection {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                 committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                 schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                  deliver: _deliver)
@@ -1050,7 +1049,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("9155d2e6185fc1fcd4a5a39a6e0e319699598b9935a30727f4c708bb0e2a6a21", _build, [])
+        return ("4ca94c3f8da6a486750e4be4d430e5a749eed42bc66f8c778c086fcda16fac5a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1271,7 +1271,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("d84f23f61ddf67a9e38bf5687c236e85b79d6ffd2a51fe5fea78c2975600b94f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("f8e503b2f3b5bf804e0a3239509cd9879f82639e7b154aff73d2001d6df85ce8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

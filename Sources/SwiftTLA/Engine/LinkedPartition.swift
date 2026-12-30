@@ -923,7 +923,6 @@ package struct LinkedPartition {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
@@ -931,7 +930,7 @@ package struct LinkedPartition {
         self.next = []
         self.representatives = [:]
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
-                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1316,7 +1315,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("4b44a119dbb3f95e90c3265de65668fe3d43cc0c4b338091bcdfb0fbd3923fb8", _build, [])
+        return ("9bab93b4b08a09c011992193032845adc60c31896955153261f2dceb77f09ca2", _build, [])
     }
 
     @_documentation(visibility: internal)
