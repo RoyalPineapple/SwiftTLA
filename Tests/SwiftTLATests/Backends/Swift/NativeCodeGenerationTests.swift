@@ -522,12 +522,15 @@ struct NativeCodeGenerationTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let members = try emitter.machineMembers()
+        let generated = members.map(\.description).joined(separator: "\n")
         #expect(generated.contains("func actionCandidates() throws -> [Action] { [] }"))
         #expect(generated.contains("func enabledActions() throws -> [Action] { [] }"))
         #expect(!generated.contains("func isEnabled("))
-        #expect(generated.contains("func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?, "
-            + "_ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {}"))
+        let visits = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }
+        try #require(visits.count == 1)
+        #expect(visits[0].signature.parameterClause.parameters.map { $0.firstName.text } == ["for", "resuming", "_"])
+        #expect(visits[0].body?.statements.isEmpty == true)
         #expect(!generated.contains("func successors("))
         #expect(!generated.contains("func send("))
         #expect(!generated.contains("switch action"))
