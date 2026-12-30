@@ -311,6 +311,10 @@ struct ChildProcessCheckTests {
         }
         let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))
         #expect(offered.map(\.divisor) == [2, 1])
+        let safe = try await #check(BranchingStart.self, configuration: .init(order: [2]))
+        #expect(safe.outcome == .held)
+        #expect(safe.claims["nonUnit"] == .held)
+        #expect(safe.distinctStates == 1 && safe.transitions == 0)
         try await expectStartupCrash("[0/2]") {
             try await #check(BranchingStart.self, configuration: .init(order: [0, 1]))
         }
@@ -334,6 +338,10 @@ struct ChildProcessCheckTests {
             return
         }
         #expect(crash.during == "building the initial states \(prefix)")
+        #expect(crash.signal == "SIGTRAP" || crash.signal == "SIGILL")
+        if _isDebugAssertConfiguration() || crash.message != nil {
+            #expect(crash.message?.lowercased().contains("division by zero") == true)
+        }
         #expect(report?.distinctStates == nil)
         #expect(report?.transitions == nil)
         #expect(report?.depth == nil)
@@ -357,6 +365,10 @@ struct ChildProcessCheckTests {
             return
         }
         #expect(crash.during == "building the initial states")
+        #expect(crash.signal == "SIGTRAP" || crash.signal == "SIGILL")
+        if _isDebugAssertConfiguration() || crash.message != nil {
+            #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
+        }
         #expect(report?.distinctStates == nil)
     }
 

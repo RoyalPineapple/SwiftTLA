@@ -311,7 +311,7 @@ struct LoweringTests {
     ) throws where Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
         let check = CheckRequest<M>(name, checking: Set(Spec.Property.allCases), deadlock: nil)
-        let report = try check.checkReport(maximumStates: 100)
+        let report = try check.checkReport(maximumStates: states)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return
@@ -390,6 +390,15 @@ struct LoweringTests {
         let ready = try next(full, "relay_sink_receive")
         #expect(try next(drained, "submit") == ready)
         #expect(try next(ready, "relay_receive") == drained)
+    }
+
+    @Test(.enabled(if: pinnedTLCIsInstalled))
+    func linkedStartGraphs() throws {
+        // Each choice pair stays in the receiver through all seven physical turns.
+        try match(SharedStartPair.Interleaving.self, name: "SharedStartPair", states: 4 * 8, moves: 4 * 7,
+                  file: "SystemInitialProductFixtures")
+        try match(IndependentStartPairs.Interleaving.self, name: "IndependentStartPairs", states: 16 * 8, moves: 16 * 7,
+                  file: "SystemInitialProductFixtures")
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))

@@ -108,10 +108,13 @@ struct AuthoredStateLoadingTests {
             let machineStart = try DividingStartProcessModel.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
             precondition(machineStart.divisor == 1 && machineStart.quotient == 1 && machineStart.visits == 0)
             var machine = machineStart
+            precondition(machine.position == .arrive)
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {
                 let violated = try machine.violatedInvariants(atLevel: level + 1)
                 precondition(violated.isEmpty)
                 try machine.step(action)
+                precondition(machine.visits == level + 1)
+                precondition(machine.position == (level == 0 ? .depart : .finished))
             }
             let finished = try machine.violatedInvariants(atLevel: 3)
             precondition(finished.isEmpty)

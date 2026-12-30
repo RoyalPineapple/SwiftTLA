@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 @testable import SwiftTLA
 import Testing
@@ -21,6 +22,50 @@ struct RecordedInitialStateTests {
         func action(_ value: (any Sendable)?, at source: Int) {}
         func fairness(_ names: [String]) {}
         func temporal(_ property: any Sendable, at id: Int?) {}
+    }
+
+    @Test("Linked aliases share one start choice pair and independent receivers form the ordered product")
+    func linkedStartBindings() throws {
+        let choices: [Recorder.Event] = [
+            .binding(0, 2), .binding(0, 2), .binding(0, 2), .binding(1, 2),
+            .binding(1, 2), .binding(0, 2), .binding(1, 2), .binding(1, 2)
+        ]
+        func check<Spec: SystemSpecification>(
+            _ starts: () throws -> [SystemMachine<Spec>], picks: [Recorder.Event], rows: [[Int]],
+            reader: (Spec.Model) -> StartPairReader
+        ) throws {
+            let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
+            try CheckBreadcrumbs.$current.withValue(recorder) {
+                let roots = try starts()
+                try #require(roots.count == rows.count)
+                let events = recorder.events.withLock { $0 }
+                #expect(events.filter { $0 != .begin } == picks)
+                for (root, expected) in zip(roots, rows) {
+                    var cursor = root
+                    // Each call queues, serves and returns. The final turn completes the process.
+                    for _ in 0..<7 {
+                        let restored = SystemMachine<Spec>(snapshot: cursor.snapshot)
+                        let steps = try restored.steps()
+                        try #require(steps.count == 1)
+                        cursor = steps[0].machine
+                    }
+                    let done = reader(try cursor._systemModelForStep())
+                    #expect(done.finished)
+                    #expect([done.first, done.second] == expected)
+                    #expect(try cursor.steps().isEmpty)
+                }
+                let after = recorder.events.withLock { $0 }
+                #expect(after == events)
+            }
+        }
+        try check(
+            { try SharedStartPair.Interleaving.initialMachines() },
+            picks: choices, rows: (0..<4).map { [$0, $0] }, reader: { $0.reader }
+        )
+        try check(
+            { try IndependentStartPairs.Interleaving.initialMachines() },
+            picks: choices + choices, rows: (0..<16).map { [$0 / 4, $0 % 4] }, reader: { $0.reader }
+        )
     }
 
     @Test("The checked offer cursor ends on the first invalid binding even when a sibling succeeded")
