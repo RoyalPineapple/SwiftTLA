@@ -18,6 +18,7 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
         var attempts = 0
         var successes: [Success?] = []
         var failures: [_AuthoredAssertions.AssertionPlace] = []
+        var reported: [OwnedAssertion] = []
         var continuation: ChoiceScript.Run?
         var exhausted = false
     }
@@ -105,7 +106,7 @@ extension SystemMachine {
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
-        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], assertion: OwnedAssertion? = nil,
+        exhaustive: Bool = false, inspectedSites: [Int: Bool] = [:], question: ProcessQuestion? = nil,
         enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
         reception: (Int, Front) -> Void = { _, _ in }, inspected: ((WireStorage.Role, Int, Bool) -> Void)? = nil,
@@ -181,7 +182,7 @@ extension SystemMachine {
                             switch entries[key] {
                             case .consumed(let result): return result
                             case .pending(let prior):
-                                if let assertion, prior.failures.contains(where: assertion.matches) {
+                                if let assertion = question?.assertion, prior.failures.contains(where: assertion.matches) {
                                     throw OwnedAssertion.Finding.failed
                                 }
                                 if prior.exhausted || (!exhaustive && !prior.successes.isEmpty) {
@@ -231,7 +232,7 @@ extension SystemMachine {
                             if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(false) } }
                             return
                         }
-                        prefix = .init()
+                        prefix = .init(reported: prefix.reported)
                     }
                     // A suspended assertion can end on a rejected arm, after
                     // the last published success or before the very first one.
@@ -269,11 +270,15 @@ extension SystemMachine {
                                     }
                                 }
                                 if let failure {
-                                    guard let assertion, failure.owner == assertion.owner, let shared, let key else {
+                                    // A reported assertion rejects each matching arm,
+                                    // even after the consumer resumes a suspended row.
+                                    if prefix.reported.contains(where: { $0.matches(failure) }) { continue }
+                                    guard let assertion = question?.assertion, failure.owner == assertion.owner, let shared, let key else {
                                         throw failure.failure
                                     }
                                     prefix.failures.append(failure)
                                     if assertion.matches(failure) {
+                                        prefix.reported.append(assertion)
                                         prefix.continuation = script.run.withLock { $0 }
                                         shared.save(prefix, at: key)
                                         throw OwnedAssertion.Finding.failed
@@ -386,7 +391,7 @@ extension SystemMachine {
                 guard let action = Root._ownedAction(turn) as? Action else {
                     throw SystemMachineError.memberMismatch
                 }
-                guard inside == nil || inside == site.number, assertion?.selects(site) != false else { return }
+                guard inside == nil || inside == site.number, question?.selects(site) != false else { return }
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 if let replay, !qualified && replay.expectedSite != site.number { return }

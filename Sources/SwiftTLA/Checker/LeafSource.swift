@@ -196,7 +196,8 @@ public struct _AuthoredCursor: Sendable {
     ) throws -> Bool {
         guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
         if let enclosing = source.enclosing {
-            return try !enclosing.failed(action, OwnedAssertion(owner: ObjectIdentifier(Machine.self), site: site))
+            let assertion = OwnedAssertion(owner: ObjectIdentifier(Machine.self), site: site)
+            return try !enclosing.ask(action, .init(assertion: assertion))
         }
         return try !source.answer(.failed(site), for: action) { cursor, accept in
             try withoutActuallyEscaping(accept) { try produce(action, cursor, $0) }
@@ -212,6 +213,9 @@ public struct _AuthoredCursor: Sendable {
             return observed.enabled(action)
         }
         if let source = LeafSource.collecting(machine) {
+            if let enclosing = source.enclosing, !Machine._isInput(action) {
+                return try enclosing.ask(action, .init())
+            }
             return try source.answer(.enabled, for: action, produce)
         }
         do {
