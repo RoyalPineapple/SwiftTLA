@@ -91,12 +91,14 @@ struct CheckedOutputTLCTests {
     /// Keep TLC's values and action names. Two bad transfers can still give the right count.
     func graph(
         _ model: Model, count: Int, linked: LinkedEncoding? = nil, comparison: Bool = false,
+        configurationOverride: String? = nil,
         projecting stateValue: (Event.State) throws -> String = { $0.value }
     ) throws -> Set<String> {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let (status, stdout, events) = try runTLC(model, in: directory, linked: linked, comparison: comparison)
+        let (status, stdout, events) = try runTLC(model, in: directory, linked: linked, comparison: comparison,
+            configurationOverride: configurationOverride)
         let tla = try model.exported(linked: linked).tla
         try #require(status == 0, "\(stdout)\n\(tla)")
         try #require(stdout.contains(" \(count) distinct states found"), "\(stdout)")
