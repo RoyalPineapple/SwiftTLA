@@ -72,7 +72,7 @@ extension Driver: PhysicalDriver {
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
                          outbox: outbox, offers: offers, tickets: tickets, closed: closed, publicationPlan: plan)
-        let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
+        let assertions = cursor?.isApplication == true ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, receiving: demand, resuming: cursor, { driver in
             capture?.withLock { $0 = _TakenOutputs.Capture() }

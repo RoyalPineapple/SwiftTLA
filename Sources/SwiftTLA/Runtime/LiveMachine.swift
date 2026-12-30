@@ -145,10 +145,9 @@ struct MachineRun<Machine: LiveMachine> {
 
     func input(_ action: Machine.Action, to machine: Machine, admitted: Bool = false) throws -> Outcome where Machine: ScheduledSystem {
         let (step, reason) = try RefusalReasons.collecting {
-            try _AuthoredAssertions.$live.withValue(true) {
-                try Self.pick(using: picker) { accept in
-                    try machine.visitLive(action, inputOnly: true, services: services, admitted: admitted, accept)
-                }
+            try Self.pick(using: picker) { accept in
+                try machine.visitLive(action, inputOnly: true, resuming: .application,
+                                      services: services, admitted: admitted, accept)
             }
         }
         guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: reason) }
@@ -165,15 +164,13 @@ struct MachineRun<Machine: LiveMachine> {
         return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
             do {
-                let move = try _AuthoredAssertions.$live.withValue(true) {
-                    try Self.pick(using: picker) { accept in
-                        try machine.visitSite(number, for: nil, services: services) { event in
-                            guard case .step(let move) = event, move.visible else { return true }
-                            guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
-                                                          said: !move.outputs.isEmpty) else { return true }
-                            guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
-                            return try accept(move)
-                        }
+                let move = try Self.pick(using: picker) { accept in
+                    try machine.visitSite(number, for: nil, resuming: .application, services: services) { event in
+                        guard case .step(let move) = event, move.visible else { return true }
+                        guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
+                                                      said: !move.outputs.isEmpty) else { return true }
+                        guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
+                        return try accept(move)
                     }
                 }
                 guard let move else { return nil }

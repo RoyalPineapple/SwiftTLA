@@ -855,8 +855,9 @@ extension SystemMachine: SystemMemberMachine {
                           qualified: true, services: services, visit)
     }
 
-    func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try _visitSystemInside(number, for: selected, resuming: nil, services: services, room: { true }, visit)
+    func visitSite(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor? = nil,
+                   services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try _visitSystemInside(number, for: selected, resuming: cursor, services: services, room: { true }, visit)
     }
 
     public func _systemModel() throws -> Spec.Model {

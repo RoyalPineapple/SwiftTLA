@@ -199,6 +199,27 @@ extension NativeEnablednessTests {
 #endif
 
 extension NativeEnablednessTests {
+    @Test("Leaf enabledness searches past refusal independently of strict and live choices")
+    func isolatedLeafQuery() throws {
+        let machine = try EnabledChoiceLeaf.makeMachine()
+        let strict = ChoiceScript(single: true)
+        try ChoiceScript.$current.withValue(strict) {
+            #expect(try machine.isEnabled(.choose))
+            #expect(machine.ready)
+            #expect(!strict.ambiguous)
+            #expect(strict.run.withLock { $0.taken.isEmpty })
+        }
+        var seed = SeededGenerator(state: 119)
+        var controlSeed = seed
+        let live = ChoicePicker(using: &seed)
+        let control = ChoicePicker(using: &controlSeed)
+        try _picking(with: live) {
+            #expect(try machine.isEnabled(.choose))
+            #expect(machine.ready)
+        }
+        #expect(live.shuffled(16) == control.shuffled(16))
+    }
+
     @Test("An authored getter supplies its actual prefix to the declared or sampled visit", arguments: [false, true])
     func resumesLeafChoice(sampled: Bool) throws {
         let machine = try EnabledChoiceLeaf.makeMachine()
@@ -207,7 +228,7 @@ extension NativeEnablednessTests {
         var receipts: [RecordedChoice] = []
         try source.collect {
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-            let repeated = try _AuthoredCursor.enabled(on: machine, for: .choose) { _ in
+            let repeated = try _AuthoredCursor.enabled(on: machine, for: .choose) { _, _ in
                 Issue.record("The admission getter did not leave its first choice on this source")
             }
             #expect(repeated)
@@ -275,7 +296,7 @@ extension NativeEnablednessTests {
         }
         try PendingSource(machine).collect {
             for _ in 0..<2 {
-                let ready = try _AuthoredCursor.enabled(on: machine, for: .choose) { try produce(nil, $0) }
+                let ready = try _AuthoredCursor.enabled(on: machine, for: .choose, produce)
                 #expect(ready)
             }
             #expect(attempts == [0, 1])
@@ -336,7 +357,7 @@ extension NativeEnablednessTests {
         try next.send(.advance(amount: 2))
         let predicate = _TemporalPredicate<Machine> { before, after in
             func available(_ action: Machine.Action, on state: Machine) throws -> Bool {
-                try _AuthoredCursor.enabled(on: state, for: action) { _ in
+                try _AuthoredCursor.enabled(on: state, for: action) { _, _ in
                     Issue.record("A collected transition ran again")
                 }
             }

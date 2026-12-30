@@ -27,7 +27,8 @@ struct AssertingMemberTests {
                 Issue.record("The third delivery must reach the receiver assertion")
             } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
                 #expect(failure.action == delivery)
-                guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
+                guard case .assertionFailed(let place, _) = failure.reason else { Issue.record("Wrong evaluation fault"); return }
+                #expect(place.contains("AssertingMemberFixtures.swift:"))
             }
         }
         #expect(live.snapshot == before)
@@ -48,6 +49,45 @@ struct AssertingMemberTests {
     }
 
     #if os(macOS) || os(Linux)
+    @Test("The same queued receiver stops at its authored assertion with or without a picker")
+    func deliveryStopsAtItsAssertion() async throws {
+        let picked = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try QueuedAsserter.Interleaving.makeMachine()
+            for _ in 0..<3 { _ = try machine.send(.submit) }
+        }
+        let strict = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try QueuedAsserter.Interleaving.makeMachine()
+            for _ in 0..<3 { _ = try machine.sendTakingOnlyOutcome(.submit) }
+        }
+        for output in [picked.standardErrorContent, strict.standardErrorContent] {
+            let stderr = String(decoding: output, as: UTF8.self)
+            #expect(!stderr.contains("assert failed at"), "\(stderr)")
+            #expect(stderr.split(separator: "\n").contains {
+                $0.contains("AssertingMemberFixtures.swift:") && $0.contains("assert failed")
+            }, "\(stderr)")
+        }
+    }
+
+    @Test("An enabledness probe inside an application action stops at the original assertion")
+    func probeStopsAtItsAssertion() async throws {
+        let start = try ProbedAsserter.makeMachine()
+        do {
+            _ = try start.isEnabled(.target)
+            Issue.record("A checked query must report the target assertion")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("AssertingMemberFixtures.swift:"))
+        }
+        let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ProbedAsserter.makeMachine()
+            _ = try machine.send(.inspect)
+        }
+        let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
+        #expect(!stderr.contains("assert failed at") && !stderr.contains("isEnabled(_:) failed"), "\(stderr)")
+        #expect(stderr.split(separator: "\n").contains {
+            $0.contains("AssertingMemberFixtures.swift:") && $0.contains("assert failed")
+        }, "\(stderr)")
+    }
+
     /// The third turn writes 3 and then asserts `count < 3`: the program stops there, in place, in every build.
     @Test func falseAssertionStops() async throws {
         let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {

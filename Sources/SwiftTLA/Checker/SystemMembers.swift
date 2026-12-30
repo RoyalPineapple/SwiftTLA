@@ -435,9 +435,10 @@ extension SystemSpecification {
         }
     }
 
-    static func takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws {
+    static func takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, resuming cursor: _AuthoredCursor?,
+                              services: ServiceCalls?) throws {
         var moved = false
-        if _AuthoredAssertions.live {
+        if cursor?.isApplication == true {
             moved = try _takeOwnerTurn(turn, on: &model, services: services)
         } else {
             // Report the first failing assertion at its authored line, including during handler replay.

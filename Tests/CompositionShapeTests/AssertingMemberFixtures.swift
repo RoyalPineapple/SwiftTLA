@@ -84,6 +84,21 @@ struct HoldsFailingTurn {
 }
 
 @TLAModel
+struct ProbedAsserter {
+    private(set) var count = 0
+
+    @Action mutating func target() {
+        assert(count > 0)
+        count += 1
+    }
+
+    @Action mutating func inspect() throws {
+        try #when(isEnabled(.action(.target)))
+        count += 1
+    }
+}
+
+@TLAModel
 struct QueuedAsserter {
     @Linked var receiver = AssertInAction()
 

@@ -115,8 +115,8 @@ extension StateMachine {
                 guard case .step(let step) = event else { return true }
                 guard step.action == action else { throw RecordedChoiceError.mismatch }
                 if let cursor {
-                    guard step.inside == cursor.script.expectedSite,
-                          cursor.script.run.withLock({ $0.attempt == .delivered }) else {
+                    guard let replay = cursor.replay, step.inside == replay.expectedSite,
+                          replay.run.withLock({ $0.attempt == .delivered }) else {
                         throw RecordedChoiceError.mismatch
                     }
                 }

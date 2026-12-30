@@ -20,7 +20,7 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._readsEnabledness == true }
 
     static func collecting(_ value: Machine) -> Self? {
-        guard ChoicePicker.picking == nil, !_AuthoredAssertions.live else { return nil }
+        guard ChoicePicker.picking == nil else { return nil }
         return _AuthoredEnabledness.matching(Self.self) {
             $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
         }
@@ -56,17 +56,55 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
     }
 }
 
-/// A suspended row resumes the odometer. A recorded physical occurrence
-/// runs exactly one attempt. Neither cursor belongs to the model's identity.
+/// A suspended row resumes the odometer. A recorded occurrence runs exactly
+/// one attempt. An application starts a fresh attempt at each binding, even
+/// when it requires a single outcome and has no picker.
 @_documentation(visibility: internal)
-public struct _AuthoredCursor {
-    @usableFromInline let script: ChoiceScript
-    @usableFromInline var replay: ChoiceScript? { script.expectedSizes == nil ? nil : script }
+public struct _AuthoredCursor: Sendable {
+    private enum Source: Sendable {
+        case application
+        case probe
+        case resuming(ChoiceScript)
+    }
+
+    private let source: Source
+    private init(_ source: Source) { self.source = source }
+    init(script: ChoiceScript) { source = .resuming(script) }
+
+    static let application = Self(.application)
+    public enum Query: Sendable {
+        case observation
+        case authored
+    }
+
+    /// A nested question has its own diagnostic record if its caller is
+    /// collecting assertions. Otherwise assert still stops at the authored line.
+    @usableFromInline
+    static func assertions(for cursor: Self?, sites: [AuthoredBranchLocation]?) -> _AuthoredAssertions? {
+        switch cursor?.source {
+        case .application: return nil
+        case .probe: return _AuthoredAssertions.current.map { _ in _AuthoredAssertions(sites: sites) }
+        case .resuming, nil: return _AuthoredAssertions(sites: sites)
+        }
+    }
+
+    @usableFromInline var isApplication: Bool {
+        if case .application = source { return true }
+        return false
+    }
+
+    @usableFromInline var script: ChoiceScript? {
+        if case .resuming(let script) = source { return script }
+        return nil
+    }
+
+    @usableFromInline var replay: ChoiceScript? { script?.expectedSizes == nil ? nil : script }
+
     private enum Found: Error { case first }
 
     public static func enabled<Machine: StateMachine>(
-        on machine: Machine, for action: Machine.Action,
-        _ produce: ((Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
+        on machine: Machine, for action: Machine.Action, query: Query = .observation,
+        _ produce: (Self?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
     ) throws -> Bool {
         if let row = _AuthoredEnabledness.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
@@ -74,14 +112,22 @@ public struct _AuthoredCursor {
         }
         let source = LeafSource.collecting(machine)
         if let answer = source?.bindings.withLock({ $0[action]?.enabled }) { return answer }
+        func accept(_ next: Machine, _ reply: TransitionEffectObservation?) throws {
+            if let source {
+                guard let script = ChoiceScript.current else { throw ExplorationError.configurationMismatch }
+                let run = script.run.withLock { $0 }
+                source.bindings.withLock { $0[action] = .first(next, reply, run) }
+            }
+            throw Found.first
+        }
         do {
-            try produce { next, reply in
-                if let source {
-                    guard let script = ChoiceScript.current else { throw ExplorationError.configurationMismatch }
-                    let run = script.run.withLock { $0 }
-                    source.bindings.withLock { $0[action] = .first(next, reply, run) }
+            // Search the queried binding independently. Neither the strict
+            // single-outcome rule nor a live draw belongs to this question.
+            try withoutPicking {
+                try ChoiceScript.$current.withValue(nil) {
+                    let nested = source == nil && query == .authored
+                    try produce(nested ? Self(.probe) : nil, accept)
                 }
-                throw Found.first
             }
             source?.bindings.withLock { $0[action] = .answered(false) }
             return false

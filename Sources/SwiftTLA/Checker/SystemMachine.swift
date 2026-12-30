@@ -478,7 +478,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 }
                 try evaluating(action) {
                     try Spec.visitOwn(models, resuming: cursor, services: services, {
-                        try Spec.takeOwnerTurn(turn, on: &$0, services: services)
+                        try Spec.takeOwnerTurn(turn, on: &$0, resuming: cursor, services: services)
                     }) {
                         try publish($0, from: models, on: shape.routes, as: action, site: number,
                                 services: services, visit)
@@ -874,7 +874,8 @@ extension SystemMachine: LiveMachine {
     public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
 
     /// A replay can select a scheduled turn by its action. A send requires a declared input.
-    func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil, admitted: Bool = false,
+    func visitLive(_ action: Action, inputOnly: Bool, resuming cursor: _AuthoredCursor? = nil,
+                   services: ServiceCalls? = nil, admitted: Bool = false,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws {
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
             guard case .step(let step) = event, step.visible else { return true }
@@ -882,7 +883,7 @@ extension SystemMachine: LiveMachine {
         }
         do {
             guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-            try visitBindings(row, selected: action, room: { true }, source: admitted ? .bound : .external,
+            try visitBindings(row, selected: action, room: { true }, resuming: cursor, source: admitted ? .bound : .external,
                               inputsOnly: inputOnly, services: services, visit)
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }
@@ -917,9 +918,11 @@ struct SystemStepLayout: Sendable {
 }
 
 protocol ScheduledSystem: LiveMachine {
-    func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls?, admitted: Bool,
+    func visitLive(_ action: Action, inputOnly: Bool, resuming cursor: _AuthoredCursor?,
+                   services: ServiceCalls?, admitted: Bool,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws
-    func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
+    func visitSite(_ number: Int, for selected: Action?, resuming cursor: _AuthoredCursor?,
+                   services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
     func schedulingLayout(identifying: Bool) -> SystemStepLayout

@@ -13,10 +13,9 @@ public func _forEachAuthoredSuccessor<Model>(
     _ body: (inout Model) throws -> Void,
     _ visit: (Model) throws -> Void
 ) throws {
-    guard !_AuthoredAssertions.live else {
+    guard let log = _AuthoredCursor.assertions(for: cursor, sites: sites) else {
         return try forEachSuccessor(of: model, resuming: cursor, body, visit)
     }
-    let log = _AuthoredAssertions(sites: sites)
     try forEachSuccessor(of: model, resuming: cursor, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
 }
 
@@ -199,9 +198,6 @@ final class _AuthoredAssertions: Sendable {
     func knows(file: String, line: UInt, column: UInt) -> Bool {
         sites.map { $0.contains { $0.locates(file: file, line: line, column: column) } } ?? true
     }
-
-    /// Whether the app runs this step: a false assert stops the program there, with no record.
-    @TaskLocal @usableFromInline static var live = false
 
     struct AssertionPlace: Sendable {
         let file: String
