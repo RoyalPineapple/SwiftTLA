@@ -202,23 +202,25 @@ extension NativeEnablednessTests {
     @Test("Leaf enabledness searches past refusal independently of strict and live choices")
     func isolatedLeafQuery() throws {
         let machine = try EnabledChoiceLeaf.makeMachine()
-        let strict = ChoiceScript(single: true)
-        try ChoiceScript.$current.withValue(strict) {
-            let holds = try machine.isEnabled(.choose)
-            #expect(holds)
-            #expect(machine.ready)
-            #expect(!strict.ambiguous)
-            #expect(strict.run.withLock { $0.taken.isEmpty })
+        var answers: [Int] = []
+        func probe(_ picker: ChoicePicker?) throws {
+            try forEachSuccessor(of: machine, resuming: .init(picking: picker), { model, choices in
+                #expect(try model.isEnabled(.choose))
+                #expect(model.ready)
+                #expect(!choices.ambiguous)
+                #expect(choices.run.withLock { $0.taken.isEmpty })
+                // The caller's own next draw still obeys its original policy.
+                answers.append(try _oneOf(0...3, choices: choices))
+            }, { _, _ in })
         }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try probe(nil) }
+        #expect(answers.isEmpty)
         var seed = SeededGenerator(state: 119)
         var controlSeed = seed
         let live = ChoicePicker(using: &seed)
         let control = ChoicePicker(using: &controlSeed)
-        try ChoiceScript.$current.withValue(ChoiceScript(picker: live)) {
-            let holds = try machine.isEnabled(.choose)
-            #expect(holds)
-            #expect(machine.ready)
-        }
+        try probe(live)
+        #expect(answers == [control.shuffled(4)[0]])
         #expect(live.shuffled(16) == control.shuffled(16))
     }
 
@@ -237,7 +239,7 @@ extension NativeEnablednessTests {
             try machine.visitOutcomes(for: sampled ? .choose : nil, resuming: nil) { outcome in
                 if case .step(let step) = outcome {
                     values.append(step.successor.value)
-                    receipts.append(try #require(recordedChoice()))
+                    receipts.append(try #require(step.recordedBinding().choice))
                     #expect(try machine.isEnabled(.choose))
                 }
                 return true
@@ -255,14 +257,14 @@ extension NativeEnablednessTests {
                 try machine.visitOutcomes(for: .choose, resuming: cursor) { event in
                     if case .step(let step) = event {
                         #expect(step.successor.value == 2)
-                        #expect(recordedChoice() == last)
+                        #expect(step.recordedBinding().choice == last)
                     }
                     return true
                 }
             }
             var resumed: [RecordedChoice] = []
             try machine.visitOutcomes(for: .choose, resuming: nil) { event in
-                if case .step = event { resumed.append(try #require(recordedChoice())) }
+                if case .step(let step) = event { resumed.append(try #require(step.recordedBinding().choice)) }
                 return true
             }
             #expect(resumed == receipts)
@@ -270,10 +272,10 @@ extension NativeEnablednessTests {
         for (index, receipt) in receipts.enumerated() {
             var replay: [Int] = []
             try machine.replayOccurrence(.choose, choice: receipt, recording: false) { step in
-                #expect(recordedChoice() == receipt)
+                #expect(step.recordedBinding().choice == receipt)
                 let holds = try machine.isEnabled(.choose)
                 #expect(holds)
-                #expect(recordedChoice() == receipt)
+                #expect(step.recordedBinding().choice == receipt)
                 replay.append(step.successor.value)
                 return true
             }
@@ -289,13 +291,13 @@ extension NativeEnablednessTests {
         var attempts: [Int] = []
         var delivered: [[Int]] = []
         func produce(_ cursor: _AuthoredCursor?,
-                     _ emit: (EnabledChoiceLeaf, TransitionEffectObservation?) throws -> Void) throws {
-            try _forEachAuthoredSuccessor(of: machine, resuming: cursor, { _ in
-                let choice = try _oneOf(0...3)
+                     _ emit: (EnabledChoiceLeaf, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws {
+            try _forEachAuthoredSuccessor(of: machine, resuming: cursor, { _, choices, _ in
+                let choice = try _oneOf(0...3, choices: choices)
                 attempts.append(choice)
                 try _when(choice > 0, "first arm refuses")
                 if choice == 2 { throw NativeMachineEvaluationError.divisionByZero }
-            }, { try emit($0, nil) })
+            }, { try emit($0, nil, $1) })
         }
         try PendingSource(machine).collect {
             for _ in 0..<2 {
@@ -304,8 +306,8 @@ extension NativeEnablednessTests {
             }
             #expect(attempts == [0, 1])
             do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _ in
-                    delivered.append(try #require(recordedChoice()).taken)
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _, choices in
+                    delivered.append(try #require(choices.recorded()).taken)
                     if stop { throw Abort.stop }
                 }
                 Issue.record("Expected an early stop or the first evaluation fault")
@@ -331,18 +333,18 @@ extension NativeEnablednessTests {
         var attempts: [Int] = []
         var delivered: [[Int]] = []
         func produce(_ cursor: _AuthoredCursor?,
-                     _ emit: (EnabledChoiceLeaf, TransitionEffectObservation?) throws -> Void) throws {
-            try _forEachAuthoredSuccessor(of: machine, sites: [a, b], resuming: cursor, { _ in
-                let choice = try _oneOf(0...4)
+                     _ emit: (EnabledChoiceLeaf, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws {
+            try _forEachAuthoredSuccessor(of: machine, sites: [a, b], resuming: cursor, { _, choices, assertions in
+                let choice = try _oneOf(0...4, choices: choices)
                 attempts.append(choice)
                 if choice == 0 {
-                    _authoredAssertionFailed("A", file: "Controlled.swift", line: 1, column: 1)
-                    _authoredAssertionFailed("B", file: "Controlled.swift", line: 2, column: 1)
+                    _authoredAssertionFailed("A", file: "Controlled.swift", line: 1, column: 1, assertions: assertions)
+                    _authoredAssertionFailed("B", file: "Controlled.swift", line: 2, column: 1, assertions: assertions)
                     throw Refusal(reason: "after A")
                 }
-                if choice == 2 { _authoredAssertionFailed("B", file: "Controlled.swift", line: 2, column: 1) }
+                if choice == 2 { _authoredAssertionFailed("B", file: "Controlled.swift", line: 2, column: 1, assertions: assertions) }
                 if choice == 3 { throw NativeMachineEvaluationError.divisionByZero }
-            }, { try emit($0, nil) })
+            }, { try emit($0, nil, $1) })
         }
         func holds(_ site: AuthoredBranchLocation) throws -> Bool {
             try _AuthoredCursor.holds(at: site, on: machine, for: .choose) { _, cursor, emit in
@@ -358,8 +360,8 @@ extension NativeEnablednessTests {
             #expect(try !holds(a))
             #expect(attempts == [0, 1, 2])
             do {
-                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _ in
-                    delivered.append(try #require(recordedChoice()).taken)
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, produce) { _, _, choices in
+                    delivered.append(try #require(choices.recorded()).taken)
                     if stop { throw Stop.selected }
                 }
                 Issue.record("Expected an early stop or the first evaluation fault")
@@ -390,7 +392,7 @@ extension NativeEnablednessTests {
             #expect(LeafSource.collecting(other) == nil)
             try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, resuming: nil, { _, _ in
                 Issue.record("The exhausted finish binding ran again")
-            }, { _, _ in Issue.record("An unavailable finish succeeded") })
+            }, { _, _, _ in Issue.record("An unavailable finish succeeded") })
         }
         #expect(LeafSource.collecting(machine) == nil)
     }

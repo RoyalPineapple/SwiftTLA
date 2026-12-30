@@ -95,7 +95,7 @@ struct StoredReplayCorruptionTests {
         let arrive = Checker.StepInput.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
         func send(_ input: Checker.StepInput) throws {
             owner._said.removeAll()
-            _ = try owner._performStep(input)
+            _ = try owner._performStep(input, choices: nil, assertions: nil)
         }
         try send(.start)
         for _ in graph.initial {

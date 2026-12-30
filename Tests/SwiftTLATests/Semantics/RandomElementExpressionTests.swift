@@ -28,10 +28,10 @@ struct RandomElementExpressionTests {
     @Test("A second domain can depend on the first choice")
     func dependentChoices() throws {
         var successors: [(low: Int, drawn: Int)] = []
-        try _forEachAuthoredSuccessor(of: (low: 0, drawn: 0), { model in
-            model.low = try SwiftTLA._oneOf([0, 100])
-            model.drawn = try SwiftTLA._oneOf(Set(model.low...(model.low + 9)))
-        }, { successors.append($0) })
+        try _forEachAuthoredSuccessor(of: (low: 0, drawn: 0), { model, choices, _ in
+            model.low = try SwiftTLA._oneOf([0, 100], choices: choices)
+            model.drawn = try SwiftTLA._oneOf(Set(model.low...(model.low + 9)), choices: choices)
+        }, { model, _ in successors.append(model) })
         #expect(successors.count == 20)
         #expect(Set(successors.map(\.drawn)) == Set(0...9).union(100...109))
         #expect(successors.allSatisfy { ($0.low...($0.low + 9)).contains($0.drawn) })

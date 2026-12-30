@@ -25,7 +25,7 @@ struct ChoiceIdentityTests {
             guard case .step(let step) = event else { return true }
             outcomes.append(step.successor)
             let n = outcomes.count
-            receipts.append(.init(slot: n, visit: n, ordinal: n, script: try #require(recordedChoice())))
+            receipts.append(.init(slot: n, visit: n, ordinal: n, script: try #require(step.recordedBinding().choice)))
             return true
         }
         try #require(outcomes.count == 2)
@@ -55,8 +55,8 @@ struct ChoiceIdentityTests {
         let start = ParallelArms()
         var scripts: [RecordedChoice] = []
         try start.visitOutcomes(for: .advance, resuming: nil) { outcome in
-            guard case .step = outcome else { return true }
-            scripts.append(try #require(recordedChoice()))
+            guard case .step(let step) = outcome else { return true }
+            scripts.append(try #require(step.recordedBinding().choice))
             return true
         }
         try #require(scripts.map(\.taken) == [[2], [3], [4]])
@@ -104,14 +104,14 @@ private struct ParallelArms: StateMachine {
         guard try visit(.attempt(action)) else { return }
         guard action == .advance else { throw Failure.unexpectedBoundary }
         do {
-            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
-                let choice = try _oneOf(0...4)
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, choices, _ in
+                let choice = try _oneOf(0...4, choices: choices)
                 attempts.withLock { $0.append(choice) }
                 if choice < 2 { throw Refusal(reason: "closed") }
                 value = choice == 2 ? 2 : 1
-            }, { value in
+            }, { value, choices in
                 let next = Self(snapshot: value, attempts: attempts)
-                if try !visit(.step(.init(action: action, successor: next))) { throw Stop() }
+                if try !visit(.step(.init(action: action, successor: next, choices: choices))) { throw Stop() }
             })
         } catch is Stop {}
     }

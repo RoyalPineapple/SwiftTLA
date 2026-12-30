@@ -176,9 +176,9 @@ import SwiftSyntax
             var values: [Int] = []
             try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: nil, { _, _ in
                 Issue.record("Re-executed a completed binding")
-            }, { next, _ in
+            }, { next, _, choices in
                 values.append(next.value)
-                #expect(recordedChoice() == RecordedChoice(taken: [0], sizes: [2], values: [.int(2)]))
+                #expect(choices.recorded() == RecordedChoice(taken: [0], sizes: [2], values: [.int(2)]))
             })
             #expect(values == [3])
         }

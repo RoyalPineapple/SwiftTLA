@@ -70,8 +70,8 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
         guard snapshot == 0 else { return }
         guard try visit(.attempt(.advance)) else { return }
         var visitorFailed = false
-        func send(_ next: Self) throws -> Bool {
-            do { return try visit(.step(.init(action: .advance, successor: next))) }
+        func send(_ next: Self, choices: ChoiceScript? = nil) throws -> Bool {
+            do { return try visit(.step(.init(action: .advance, successor: next, choices: choices))) }
             catch {
                 visitorFailed = true
                 throw error
@@ -86,25 +86,25 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
             return
         }
         if refuseReply {
-            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _ in
-                if try !_oneOf([false, true]) {
-                    _ = try _serviceAnswer([false], site: "poll", services: nil) { _ in false }
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _, choices, _ in
+                if try !_oneOf([false, true], choices: choices) {
+                    _ = try _serviceAnswer([false], site: "poll", services: nil, choices: choices) { _ in false }
                     throw Refusal(reason: "wait")
                 }
-            }, { _ in _ = try send(self) })
+            }, { _, choices in _ = try send(self, choices: choices) })
             return
         }
         do {
-            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
-                value = try _oneOf(bindings)
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, choices, _ in
+                value = try _oneOf(bindings, choices: choices)
                 let chosen = value
                 attempts.withLock { $0.append(chosen) }
                 if value == 2 { throw NativeMachineEvaluationError.divisionByZero }
                 if value == 4 { throw NativeMachineEvaluationError.emptySequence }
-            }, { value in
+            }, { value, choices in
                 var successor = Self(snapshot: value, expansions: expansions, attempts: attempts)
                 successor.faultOnArrival = faultOnArrival
-                if try !send(successor) { throw Stop() }
+                if try !send(successor, choices: choices) { throw Stop() }
             })
         } catch is Stop {
             return

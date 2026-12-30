@@ -3,7 +3,7 @@ import os
 #else
 import Synchronization
 #endif
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 /// A running model takes `#oneOf` as `randomElement()` would, skipping a value a later `#when` refuses. The check tries
@@ -76,21 +76,25 @@ struct RandomChoiceTests {
     @Test("A guest value step cannot add choices to a raw outcome visitor")
     func visitorGuestStep() throws {
         let start = try RandomStop.makeMachine()
-        var stops: [Int] = []
+        var saved: [MachineStep<RandomStop>] = []
         try start.visitOutcomes(for: .drive) { event in
             if case .step(let step) = event {
-                stops.append(step.successor.stop)
-                #expect(recordedChoice() == nil)
+                #expect(step.sender == nil)
+                saved.append(step)
                 var guest = RepeatedPick()
                 try guest.step(.pick)
                 #expect(guest.value == 1 || guest.value == 2)
             }
             return true
         }
-        #expect(stops == [1, 2, 4, 5])
+        #expect(saved.map(\.successor.stop) == [1, 2, 4, 5])
+        let scripts = try saved.map { step in try #require(step.recordedBinding().choice) }
+        #expect(scripts == [1, 2, 4, 5].map {
+            RecordedChoice(taken: [$0 - 1], sizes: [5], values: [.int($0)])
+        })
         var delivered = 0
-        let found = try start.visitSuccessors(for: .drive) { _ in
-            #expect(recordedChoice() == nil)
+        let found = try start.visitSuccessors(for: .drive) { successor in
+            #expect(successor.stop == 1)
             delivered += 1
             return false
         }
@@ -104,7 +108,6 @@ struct RandomChoiceTests {
         var stops: [Int: Int] = [:]
         var edges: [[Int]] = []
         func visitGuest() throws {
-            try #require(recordedChoice() == nil)
             var guest = RepeatedPick()
             try guest.step(.pick)
             #expect(guest.value == 1 || guest.value == 2)

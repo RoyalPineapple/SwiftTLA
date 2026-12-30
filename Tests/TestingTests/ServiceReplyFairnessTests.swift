@@ -195,7 +195,7 @@ struct ServiceReplyFairnessTests {
         try start.visitOutcomes(for: nil, resuming: nil) { outcome in
             if case .step(let step) = outcome {
                 labels.append(step.action)
-                choices.append(try #require(recordedChoice(inside: step.inside)))
+                choices.append(try #require(step.recordedBinding().choice))
             }
             return true
         }

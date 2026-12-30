@@ -405,9 +405,11 @@ extension SharedDiscoveryTests {
     func unrelatedBinding() throws {
         let start = try #require(DiscoveryCuts.initialMachines().first)
         var bindings: [Int] = []
-        try _forEachAuthoredSuccessor(of: 0, { $0 = try _oneOf([7, 8]) }, { picked in
+        try _forEachAuthoredSuccessor(of: 0, { value, choices, _ in
+            value = try _oneOf([7, 8], choices: choices)
+        }, { picked, choices in
             bindings.append(picked)
-            let current = try #require(recordedChoice())
+            let current = try #require(choices.recorded())
             #expect(current.values == [.int(picked)])
             let receipt = TurnReceipt(taken: [], inside: nil, outputs: [])
             #expect(receipt.choice == nil)

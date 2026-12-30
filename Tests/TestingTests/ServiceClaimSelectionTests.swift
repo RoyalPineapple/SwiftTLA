@@ -13,10 +13,8 @@ struct ServiceClaimSelectionTests {
         for branch in [0, 1] {
             let script = ChoiceScript()
             script.start([branch, 0])
-            let (accepted, value, error) = try ChoiceScript.$current.withValue(script) {
-                try _serviceAttempt(replies(), failures(), site: "submit", services: nil) {
-                    _ async throws(Failure) -> Int in fatalError("A check cannot run the gateway")
-                }
+            let (accepted, value, error) = try _serviceAttempt(replies(), failures(), site: "submit", services: nil, choices: script) {
+                _ async throws(Failure) -> Int in fatalError("A check cannot run the gateway")
             }
             #expect(accepted == (branch == 0))
             #expect(value == 17 && error == .declined)
@@ -26,10 +24,8 @@ struct ServiceClaimSelectionTests {
 
         let script = ChoiceScript()
         script.start([1, 0])
-        let (finished, error) = try ChoiceScript.$current.withValue(script) {
-            try _serviceAttemptReturn(failures(), site: "cancel", services: nil) {
-                _ async throws(Failure) in fatalError("A check cannot run the gateway")
-            }
+        let (finished, error) = try _serviceAttemptReturn(failures(), site: "cancel", services: nil, choices: script) {
+            _ async throws(Failure) in fatalError("A check cannot run the gateway")
         }
         #expect(!finished && error == .declined)
         #expect(errors == 3)
@@ -150,15 +146,15 @@ private struct ReplyProbe: ServiceMachine {
     func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
                        _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard try visit(.attempt(.answer)) else { return }
-        try _forEachAuthoredSuccessor(of: self, resuming: cursor, { next in
+        try _forEachAuthoredSuccessor(of: self, resuming: cursor, { next, choices, _ in
             entries.withLock { $0 += 1 }
             if failOnAnswer {
-                let value = try _oneOf(0...1)
+                let value = try _oneOf(0...1, choices: choices)
                 try _when(value == 1, "first answer refused")
                 next.snapshot = value
             }
-        }, { next in
-            _ = try visit(.step(.init(action: .answer, successor: next, inside: 1)))
+        }, { next, choices in
+            _ = try visit(.step(.init(action: .answer, successor: next, inside: 1, choices: choices)))
         })
     }
 

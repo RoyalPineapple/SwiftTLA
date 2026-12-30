@@ -12,14 +12,16 @@ struct PickerCommitTests {
         var nested = start
         var seed = Seed()
         try standalone.step(.drive, using: &seed)
-        let strict = ChoiceScript(single: true)
-        try ChoiceScript.$current.withValue(strict) {
+        var visits = 0
+        try forEachSuccessor(of: start, resuming: .init(picking: nil), { _, strict in
             try nested.step(.drive, using: &seed)
-        }
+            #expect(strict.single)
+            #expect(!strict.ambiguous)
+            #expect(strict.run.withLock { $0.taken.isEmpty })
+        }, { _, _ in visits += 1 })
+        #expect(visits == 1)
         #expect(nested.snapshot == standalone.snapshot)
         #expect([1, 2, 4, 5].contains(nested.stop))
-        #expect(!strict.ambiguous)
-        #expect(strict.run.withLock { $0.taken.isEmpty })
     }
 
     @Test func aRejectionCannotChangeEitherFollowingDraw() throws {

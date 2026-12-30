@@ -105,17 +105,21 @@ extension OutputsHandlerTests {
         var rejected: [Int] = []
         var published: [Int] = []
         try _forEachAuthoredSuccessor(of: start, events: { event in
-            guard case .capacityRejected = event else { Issue.record("Unexpected event"); return }
-            rejected.append(try #require(attempts.last))
-        }, { panel in
-            let arm = try _oneOf([1, 2, 3, 4, 5])
+            guard case .capacityRejected(let sender) = event else { Issue.record("Unexpected event"); return }
+            let arm = try #require(attempts.last)
+            #expect(sender?.recorded() == RecordedChoice(taken: [arm - 1], sizes: [5], values: [.int(arm)]))
+            rejected.append(arm)
+        }, { panel, choices, assertions in
+            let arm = try _oneOf([1, 2, 3, 4, 5], choices: choices)
             attempts.append(arm)
-            try panel.press()
+            try panel.press(_swiftTLAChoices: choices, _swiftTLAAssertions: assertions)
             if arm == 2 { throw Refusal(reason: "discard all three sends") }
             if arm == 3 { throw Refusal.outboxFull(1) }
             if arm == 4 { _failOwnedOutputs(Refusal.outboxFull(1), in: &panel._swiftTLARequests) }
-        }, said: { _ in [] }, requests: { panel, requests in
-            published.append(try #require(attempts.last))
+        }, said: { _ in [] }, requests: { panel, requests, choices in
+            let arm = try #require(attempts.last)
+            #expect(choices.recorded() == RecordedChoice(taken: [arm - 1], sizes: [5], values: [.int(arm)]))
+            published.append(arm)
             #expect(panel._swiftTLARequests == nil)
             #expect(panel.bell.rings == 1 && panel.chime.heard == 1)
             #expect(requests.allSatisfy { $0.owner.isEmpty && $0.output.baseName == "_send_recorder" })

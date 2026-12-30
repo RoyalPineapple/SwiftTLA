@@ -4,70 +4,68 @@ import ModelRunSupport
 import Testing
 
 struct BoundRouteAdmissionTests {
+    /// A live send would stop the process at a false assertion. Observe the same
+    /// action through the checked row so the failure and its source are available.
+    private func reachesSenderAssertion<M: StateMachine>(_ machine: M, _ action: M.Action) throws {
+        do {
+            _ = try machine.visitOccurrences(for: action) { _ in
+                Issue.record("The failing action published a successor")
+                return false
+            }
+            Issue.record("An available inbox must let the sender reach its assertion")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
+        }
+    }
+
     @Test("An owner checks the nested physical destination before entering the callee")
     func heldRoom() throws {
         var machine = try OwnedRoom.Interleaving.makeMachine()
         try machine.step(.ring)
-        let assertions = _AuthoredAssertions(sites: [])
         #expect(try !machine.isEnabled(.ring))
         try machine.step(.post)
         let waiting = machine.snapshot
-        try _checkingAssertions(assertions) {
-            var offered = 0
-            try machine.visitLive(.post, inputOnly: true) { _ in offered += 1; return true }
-            #expect(offered == 0)
-        }
+        var offered = 0
+        try machine.visitLive(.post, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 0)
         #expect(machine.snapshot == waiting)
         try machine.step(._inside_hall(.deliver_self__send_sink))
         try machine.step(.ring)
         #expect(try machine._systemModelForStep().hall.$sink.member.received == 1)
         try machine.step(._inside_entry(.deliver_self__send_sink))
-        do {
-            try _checkingAssertions(assertions) { _ = try machine.isEnabled(.post) }
-            Issue.record("The admitted call must reach the assertion in the owned child")
-        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
-            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
-        }
+        try reachesSenderAssertion(machine, .post)
     }
 
     @Test("An owned turn reserves its sibling's one-slot inbox exactly once through the handler")
     func siblingRoom() throws {
         var machine = try SiblingRoom.Interleaving.makeMachine()
         try machine.step(._inside_chime(.first))
-        let assertions = _AuthoredAssertions(sites: [])
         typealias Action = SiblingRoom.Interleaving.Action
         let full = machine.snapshot
         let blocked = Action._inside_chime(.second)
         let drain = Action._inside_entry(.deliver_self__send_sink)
-        try _checkingAssertions(assertions) {
-            func check(_ selected: Action?, rejected: [Action], legal: [Action]) throws {
-                var rejections: [Action] = []
-                var steps: [Action] = []
-                try machine.visitOutcomes(for: selected) { event in
-                    switch event {
-                    case .attempt(let action): #expect(action != blocked)
-                    case .capacityRejected(let action): rejections.append(action)
-                    case .step(let step): steps.append(step.action)
-                    }
-                    return true
+        func check(_ selected: Action?, rejected: [Action], legal: [Action]) throws {
+            var rejections: [Action] = []
+            var steps: [Action] = []
+            try machine.visitOutcomes(for: selected) { event in
+                switch event {
+                case .attempt(let action): #expect(action != blocked)
+                case .capacityRejected(let action): rejections.append(action)
+                case .step(let step): steps.append(step.action)
                 }
-                #expect(rejections == rejected)
-                #expect(steps == legal)
-                #expect(machine.snapshot == full)
+                return true
             }
-            try check(nil, rejected: [blocked], legal: [drain])
-            try check(blocked, rejected: [blocked], legal: [])
-            try check(._inside_chime(.first), rejected: [], legal: [])
-            try check(drain, rejected: [], legal: [drain])
+            #expect(rejections == rejected)
+            #expect(steps == legal)
+            #expect(machine.snapshot == full)
         }
+        try check(nil, rejected: [blocked], legal: [drain])
+        try check(blocked, rejected: [blocked], legal: [])
+        try check(._inside_chime(.first), rejected: [], legal: [])
+        try check(drain, rejected: [], legal: [drain])
         try machine.step(._inside_entry(.deliver_self__send_sink))
         #expect(try machine._systemModelForStep().entry.$sink.member.received == 1)
-        do {
-            try _checkingAssertions(assertions) { try machine.step(._inside_chime(.second)) }
-            Issue.record("The second turn must reach the sibling's assertion after the drain")
-        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
-            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
-        }
+        try reachesSenderAssertion(machine, ._inside_chime(.second))
     }
 
     @Test("Direct and forwarded calls share the FIFO in the order the owner made them")
@@ -215,11 +213,8 @@ struct BoundRouteAdmissionTests {
         try machine.step(.deliver_self__send_relay)
         try machine.step(.submit)
         let full = machine.snapshot
-        let assertions = _AuthoredAssertions(sites: [])
-        try _checkingAssertions(assertions) {
-            let enabled = try machine.isEnabled(.deliver_self__send_relay)
-            #expect(!enabled)
-        }
+        let enabled = try machine.isEnabled(.deliver_self__send_relay)
+        #expect(!enabled)
         #expect(machine.snapshot == full)
         try machine.step(._inside_relay(.deliver_self__send_sink))
         // There is room now. Probing a deferred delivery even to count the
@@ -229,12 +224,7 @@ struct BoundRouteAdmissionTests {
         let run = MachineRun<AssertAtDelivery.Interleaving>()
         let waiting = try run.take(machine, schedule: &order, deferringLinked: true)
         #expect(waiting == nil && order.execution.committed == 0)
-        do {
-            try _checkingAssertions(assertions) { _ = try machine.isEnabled(.deliver_self__send_relay) }
-            Issue.record("Draining the nested link must expose the receiver's second-call assertion")
-        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
-            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
-        }
+        try reachesSenderAssertion(machine, .deliver_self__send_relay)
     }
 
     @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
@@ -335,24 +325,16 @@ struct BoundRouteAdmissionTests {
         try machine.step(.post)
         let full = machine.snapshot
         #expect(full.queues.map(\.pending.count) == [1])
-        let assertions = _AuthoredAssertions(sites: [])
-        try _checkingAssertions(assertions) {
-            let enabled = try machine.isEnabled(.post)
-            let inputs = try machine.enabledActions()
-            var offered = 0
-            try machine.visitLive(.post, inputOnly: true) { _ in offered += 1; return true }
-            #expect(!enabled)
-            #expect(inputs.isEmpty)
-            #expect(offered == 0)
-        }
+        let enabled = try machine.isEnabled(.post)
+        let inputs = try machine.enabledActions()
+        var offered = 0
+        try machine.visitLive(.post, inputOnly: true) { _ in offered += 1; return true }
+        #expect(!enabled)
+        #expect(inputs.isEmpty)
+        #expect(offered == 0)
         #expect(machine.snapshot == full)
         try machine.step(.deliver_self__send_sink)
-        do {
-            try _checkingAssertions(assertions) { _ = try machine.isEnabled(.post) }
-            Issue.record("Draining must admit the call and reach its assertion")
-        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
-            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
-        }
+        try reachesSenderAssertion(machine, .post)
     }
 
     @Test("A full copy stops the authored action at the addressed send")
@@ -366,28 +348,17 @@ struct BoundRouteAdmissionTests {
         try machine.step(.post(id: first))
         let waiting = machine.snapshot
         #expect(waiting.queues.map(\.pending.count) == [1, 0])
-        let assertions = _AuthoredAssertions(sites: [])
-        try _checkingAssertions(assertions) {
-            let enabled = try machine.isEnabled(.post(id: first))
-            var offered = 0
-            try machine.visitLive(.post(id: first), inputOnly: true) { _ in offered += 1; return true }
-            #expect(!enabled)
-            #expect(offered == 0)
-        }
+        let enabled = try machine.isEnabled(.post(id: first))
+        var offered = 0
+        try machine.visitLive(.post(id: first), inputOnly: true) { _ in offered += 1; return true }
+        #expect(!enabled)
+        #expect(offered == 0)
         #expect(machine.snapshot == waiting)
-        func reachesAssertion(_ id: MemberID<RoomSink>) throws {
-            do {
-                try _checkingAssertions(assertions) { _ = try machine.isEnabled(.post(id: id)) }
-                Issue.record("An available inbox must let the sender reach the assertion")
-            } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
-                #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
-            }
-        }
-        try reachesAssertion(second)
+        try reachesSenderAssertion(machine, .post(id: second))
         #expect(machine.snapshot == waiting)
         try machine.step(.deliver_self__send_sinks(first))
         #expect(machine.snapshot.queues.map(\.pending.count) == [0, 0])
-        try reachesAssertion(first)
+        try reachesSenderAssertion(machine, .post(id: first))
     }
 
     @Test("Equal FIFO states preserve both physical send orders, including duplicate sends")

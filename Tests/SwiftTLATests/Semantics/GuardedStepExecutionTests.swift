@@ -13,7 +13,9 @@ struct GuardedStepExecutionTests {
         let turn = try #require(held._turnList.first { GuardedProcesses._ownedAction($0) == action })
         let script = ChoiceScript()
         script.start(pick.map { [$0] } ?? [])
-        return ChoiceScript.$current.withValue(script) { held._take(turn) }
+        return _stepInPlace {
+            try held._take(turn, includeStutters: false, services: nil, choices: script, assertions: nil)
+        } == true
     }
 
     /// The two nine-step traces in Frames.tla, with the first return in either order.

@@ -6,10 +6,9 @@ struct RecordedChoiceTests {
     func typedSuccessor() throws {
         let start = try DuplicateUnionSuccessorModel.makeMachine()
         var observations: [RecordedChoice] = []
-        #expect(recordedChoice() == nil)
         try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
-            guard case .step = outcome else { return true }
-            observations.append(try #require(recordedChoice()))
+            guard case .step(let step) = outcome else { return true }
+            observations.append(try #require(step.recordedBinding().choice))
             return true
         }
         // The third and fifth outcomes repeat earlier snapshots, with independent scripts.
@@ -18,13 +17,12 @@ struct RecordedChoiceTests {
         for arm in 0..<5 {
             var selected: [RecordedChoice] = []
             let choice = RecordedChoice(taken: [arm], sizes: [5], values: [.int(arm + 1)])
-            try start.replayOccurrence(.pick, choice: choice, recording: false) { _ in
-                selected.append(try #require(recordedChoice()))
+            try start.replayOccurrence(.pick, choice: choice, recording: false) { step in
+                selected.append(try #require(step.recordedBinding().choice))
                 return true
             }
             #expect(selected == [choice])
         }
-        #expect(recordedChoice() == nil)
     }
 
     @Test("The selected run reaches neither earlier refused alternatives nor later siblings")
@@ -32,13 +30,13 @@ struct RecordedChoiceTests {
         var attempts: [[Int]] = []
         var visits: [RecordedChoice] = []
         func visit(_ cursor: _AuthoredCursor?) throws {
-            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
-                let first = try _oneOf(0...2)
-                let second = try _oneOf(0...first)
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, choices, _ in
+                let first = try _oneOf(0...2, choices: choices)
+                let second = try _oneOf(0...first, choices: choices)
                 attempts.append([first, second])
                 try _when(first != 1, "refused")
                 value = first + second
-            }, { _ in visits.append(try #require(recordedChoice())) })
+            }, { _, choices in visits.append(try #require(choices.recorded())) })
         }
         let chosen = RecordedChoice(taken: [2, 1], sizes: [3, 3], values: [.int(2), .int(1)])
         try withRecordedChoice(chosen) { try visit($0) }
@@ -61,18 +59,20 @@ struct RecordedChoiceTests {
     @Test("An equal-width permutation is rejected before the wrong arm can run")
     func staleOrder() throws {
         var tapes: [RecordedChoice] = []
-        try _forEachAuthoredSuccessor(of: 0, { $0 = try _oneOf([7, 9]) }, { _ in
-            tapes.append(try #require(recordedChoice()))
+        try _forEachAuthoredSuccessor(of: 0, { value, choices, _ in
+            value = try _oneOf([7, 9], choices: choices)
+        }, { _, choices in
+            tapes.append(try #require(choices.recorded()))
         })
         let first = try #require(tapes.first)
         #expect(first.values == [.int(7)])
         var consumed: [Int] = []
         #expect(throws: RecordedChoiceError.mismatch) {
             try withRecordedChoice(first) { cursor in
-                try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value in
-                    value = try _oneOf([9, 7])
+                try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, choices, _ in
+                    value = try _oneOf([9, 7], choices: choices)
                     consumed.append(value)
-                }, { _ in Issue.record("A different arm was delivered") })
+                }, { _, _ in Issue.record("A different arm was delivered") })
             }
         }
         #expect(consumed.isEmpty)
@@ -90,7 +90,9 @@ struct RecordedChoiceTests {
             var visits = 0
             #expect(throws: RecordedChoiceError.mismatch) {
                 try withRecordedChoice(tape) { cursor in
-                    try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { $0 = try _oneOf([7, 9]) }, { _ in visits += 1 })
+                    try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, choices, _ in
+                        value = try _oneOf([7, 9], choices: choices)
+                    }, { _, _ in visits += 1 })
                 }
             }
             #expect(visits == 0)
@@ -99,14 +101,16 @@ struct RecordedChoiceTests {
         #expect(throws: RecordedChoiceError.mismatch) { try withRecordedChoice(empty) { _ in } }
         var observed: RecordedChoice?
         try withRecordedChoice(empty) { cursor in
-            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { $0 = 1 }, { _ in observed = recordedChoice() })
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, _, _ in value = 1 }, { _, choices in
+                observed = choices.recorded()
+            })
         }
         #expect(observed == empty)
         var calls = 0
         #expect(throws: RecordedChoiceError.mismatch) {
             try withRecordedChoice(empty) { cursor in
                 for _ in 0..<2 {
-                    try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _ in calls += 1 }, { _ in })
+                    try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _, _, _ in calls += 1 }, { _, _ in })
                 }
             }
         }

@@ -100,7 +100,7 @@ struct LiveExecutionModelTests {
         }
         let calls = ServiceCalls()
         func reply() throws -> Int {
-            try _serviceAnswer([0, 1], site: "question", services: calls) { _ in 99 }
+            try _serviceAnswer([0, 1], site: "question", services: calls, choices: nil) { _ in 99 }
         }
         #expect(throws: Refusal.self) { try reply() }
         let question = try #require(calls.takeQuestions().first)

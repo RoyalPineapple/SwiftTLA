@@ -20,7 +20,7 @@ struct DuplicateSuccessorDeduplicationTests {
             #expect(step.action == .pick)
             #expect(step.branch != nil)
             reached.append(step.successor)
-            scripts.append(try #require(recordedChoice()))
+            scripts.append(try #require(step.recordedBinding().choice))
             return true
         }
         try #require(reached.count == 5)
@@ -101,8 +101,8 @@ struct DuplicateSuccessorDeduplicationTests {
         let start = try Model.makeMachine()
         var choices: [[Int]] = []
         try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
-            guard case .step = outcome else { return true }
-            choices.append(try #require(recordedChoice()).taken)
+            guard case .step(let step) = outcome else { return true }
+            choices.append(try #require(step.recordedBinding().choice).taken)
             return choices.count < 3
         }
         #expect(choices == [[0], [1], [2]])

@@ -94,7 +94,7 @@ struct GeneratedValidationReplyContractTests {
         try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             if case .step(let event) = outcome {
                 raw.append(event)
-                let recorded = try #require(recordedChoice())
+                let recorded = try #require(event.recordedBinding().choice)
                 picks.append(recorded.taken)
             }
             return true
