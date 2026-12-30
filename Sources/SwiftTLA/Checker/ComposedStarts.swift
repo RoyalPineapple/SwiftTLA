@@ -165,27 +165,6 @@ extension SystemSnapshot {
         guard try root.formalProjection(of: root.snapshot) == saved else { return nil }
         return root
     }
-
-    /// No candidate enumeration: an unrelated input domain could be the operation that trapped.
-    public func _recordedAction(_ call: FormalActionCall) throws -> Action? {
-        guard Spec._ownerRecord == nil,
-              Self._systemCopyRoles.allSatisfy({ snapshot.settings.pools.sizes[$0.model] != nil }) else { return nil }
-        var result = try Spec._recordedOwnerAction(call, pools: snapshot.settings.pools)
-        let parts = snapshot.members
-        let members = Spec.members
-        for (index, member) in members.enumerated() {
-            guard let action = try member.recordedAction(parts[index], call) else { continue }
-            guard result == nil else { return nil }
-            result = action
-        }
-        if Spec._hasLinkedMembers {
-            for wire in Self.wires(for: parts) where Self.deliveryCall(wire, in: members) == call {
-                guard result == nil else { return nil }
-                result = wire.delivery
-            }
-        }
-        return result
-    }
 }
 
 extension SystemSnapshot where Spec.Configuration == EmptyModelConfiguration {

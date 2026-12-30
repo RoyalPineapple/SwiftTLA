@@ -1,4 +1,25 @@
 extension SystemSnapshot {
+    /// No candidate enumeration: an unrelated input domain could be the operation that trapped.
+    public func _recordedAction(_ call: FormalActionCall) throws -> Action? {
+        guard Spec._ownerRecord == nil,
+              Self._systemCopyRoles.allSatisfy({ snapshot.settings.pools.sizes[$0.model] != nil }) else { return nil }
+        var result = try Spec._recordedOwnerAction(call, pools: snapshot.settings.pools)
+        let parts = snapshot.members
+        let members = Spec.members
+        for (index, member) in members.enumerated() {
+            guard let action = try member.recordedAction(parts[index], call) else { continue }
+            guard result == nil else { return nil }
+            result = action
+        }
+        if Spec._hasLinkedMembers {
+            for wire in Self.wires(for: parts) where Self.deliveryCall(wire, in: members) == call {
+                guard result == nil else { return nil }
+                result = wire.delivery
+            }
+        }
+        return result
+    }
+
     /// The model's input `action` as a message through a `@Linked` door names it: its public name and its values.
     public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
         if let own = Spec._ownAction(action) {
