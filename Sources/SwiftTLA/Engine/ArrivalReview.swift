@@ -1480,14 +1480,18 @@ struct ArrivalReview {
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<ClaimReview>.self, role: "review",
 
-                action: Action.`_inside_review`,
+                action: {
+                    Action.`_inside_review`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_review`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`review`)
+                property: {
+                    Property.`review`($0)
+                })
         ]
 
 
@@ -1909,7 +1913,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("7c176f396fd9b4070b9f8c89ceb11a0ef7113bb525d5c5262db94124650cfb5c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("10d625716eae978c7fbdd255c2590af7cb67fd5431930a325fc2b317c8101f91", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

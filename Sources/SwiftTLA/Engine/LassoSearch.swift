@@ -1916,24 +1916,32 @@ struct LassoSearch {
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<FairCycleSearch>.self, role: "cycles",
 
-                action: Action.`_inside_cycles`,
+                action: {
+                    Action.`_inside_cycles`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_cycles`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`cycles`),
+                property: {
+                    Property.`cycles`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<PathSearch>.self, role: "paths",
 
-                action: Action.`_inside_paths`,
+                action: {
+                    Action.`_inside_paths`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_paths`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`paths`)
+                property: {
+                    Property.`paths`($0)
+                })
         ]
 
 
@@ -2536,7 +2544,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("97552950009467f3357352da3d5c0d80859f635b5e9f8d55b0f5dadf458616bc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("7b1cebe8083da8e0c11a45f48c73f7ad61c55a9a62a8debd94ad866dc07f250f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -2088,26 +2088,34 @@ struct Explore {
                 configuration: { _configuration in
                     ExplorationControl.Configuration(budget: _configuration.`budget`)
                 },
-                action: Action.`_inside_exploration`,
+                action: {
+                    Action.`_inside_exploration`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_exploration`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`exploration`),
+                property: {
+                    Property.`exploration`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<ArrivalReview>.self, role: "arrival",
                 configuration: { _configuration in
                     ArrivalReview.Configuration(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`)
                 },
-                action: Action.`_inside_arrival`,
+                action: {
+                    Action.`_inside_arrival`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_arrival`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`arrival`)
+                property: {
+                    Property.`arrival`($0)
+                })
         ]
 
 
@@ -2701,7 +2709,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("e2eb19110c6894f833d18bea4b7be73cbd995fcd631f2eb8dad589ef18a811a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("085cc471526b57abae0444751685ab70cf2821ae24f4472f0389e6b96b70ce04", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

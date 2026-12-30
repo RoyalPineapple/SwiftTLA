@@ -3002,44 +3002,60 @@ struct Checker {
                 configuration: { _configuration in
                     Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`)
                 },
-                action: Action.`_inside_explore`,
+                action: {
+                    Action.`_inside_explore`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_explore`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`explore`),
+                property: {
+                    Property.`explore`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<PathSearch>.self, role: "paths",
 
-                action: Action.`_inside_paths`,
+                action: {
+                    Action.`_inside_paths`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_paths`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`paths`),
+                property: {
+                    Property.`paths`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<Replay>.self, role: "replay",
 
-                action: Action.`_inside_replay`,
+                action: {
+                    Action.`_inside_replay`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_replay`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`replay`),
+                property: {
+                    Property.`replay`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<TemporalJudge>.self, role: "judge",
 
-                action: Action.`_inside_judge`,
+                action: {
+                    Action.`_inside_judge`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_judge`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`judge`)
+                property: {
+                    Property.`judge`($0)
+                })
         ]
 
 
@@ -3882,7 +3898,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("6568ae5ef93c7a035d6fa8058e72d9565312b5fc17665b2d4108842c2c0182d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("04ebd1c417d9b153ad7d4fba9b51c1abc3b11b0614663877b3cd16ffe9ac7ba2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

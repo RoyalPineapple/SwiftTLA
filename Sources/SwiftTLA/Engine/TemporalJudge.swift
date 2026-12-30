@@ -2627,34 +2627,46 @@ struct TemporalJudge {
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<PathSearch>.self, role: "paths",
 
-                action: Action.`_inside_paths`,
+                action: {
+                    Action.`_inside_paths`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_paths`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`paths`),
+                property: {
+                    Property.`paths`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<FairLoopSearch>.self, role: "loops",
 
-                action: Action.`_inside_loops`,
+                action: {
+                    Action.`_inside_loops`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_loops`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`loops`),
+                property: {
+                    Property.`loops`($0)
+                }),
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<LassoSearch>.self, role: "lassos",
 
-                action: Action.`_inside_lassos`,
+                action: {
+                    Action.`_inside_lassos`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_lassos`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`lassos`)
+                property: {
+                    Property.`lassos`($0)
+                })
         ]
 
 
@@ -3346,7 +3358,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("e6638ffadd759200dc9d53a2eef8b435bfb3fb2afc55a04e65db3e72baf27e0d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("6005c6a9ed6ad3c0024e91196dee6fc6ffef6023eaba09226c2c396159540a45", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

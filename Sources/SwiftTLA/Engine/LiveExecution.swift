@@ -1407,14 +1407,18 @@ package struct LiveExecution {
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<Scheduler>.self, role: "scheduler",
 
-                action: Action.`_inside_scheduler`,
+                action: {
+                    Action.`_inside_scheduler`($0)
+                },
                 memberAction: { action in
                     guard case .`_inside_scheduler`(let memberAction) = action else {
                             return nil
                         }
                     return memberAction
                 },
-                property: Property.`scheduler`)
+                property: {
+                    Property.`scheduler`($0)
+                })
         ]
 
 
@@ -1797,7 +1801,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("877a838716c31a360befbbff96cf1356b5e9d6e5650d1185fb6a41c8b43922fb", _build, [Scheduler.self])
+        return ("2ea3682ed9011c6e6c4317f7d236eecc916b4a0ba34fbc6f42a4c3272f06783c", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)
