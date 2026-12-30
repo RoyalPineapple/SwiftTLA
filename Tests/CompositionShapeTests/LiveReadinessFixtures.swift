@@ -102,3 +102,25 @@ struct LastChoicePasses {
 struct HoldsLastChoice {
     @Owned private(set) var worker = LastChoicePasses()
 }
+
+@TLAModel
+struct LinkedOwnerPoll {
+    @Linked var lamp = OS_OwnLamp()
+    private(set) var armed = false
+    private(set) var posts = false
+
+    @Action mutating func arm(post: Bool) throws {
+        try #when(!armed)
+        armed = true
+        posts = post
+    }
+
+    @Process private static func run() async throws {
+        while true { try await poll() }
+    }
+
+    @Step private mutating func poll() throws {
+        try #when(armed)
+        if posts { try $lamp.send(.toggle) }
+    }
+}

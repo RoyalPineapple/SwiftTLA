@@ -480,7 +480,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     try Spec.visitOwn(models, resuming: cursor, services: services, {
                         try Spec.takeOwnerTurn(turn, on: &$0, resuming: cursor, services: services)
                     }) {
-                        try publish($0, from: models, on: shape.routes, as: action, site: number,
+                        try publish($0, from: models, on: shape.routes, as: action, site: number, ownerTurn: true,
                                 services: services, visit)
                     }
                 }
@@ -623,8 +623,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     func publish(_ event: SystemBoxEvent, from models: SystemModels, on routes: SystemRoutes<Spec>,
-                 as action: Action,
-                 site: Int?, outbox: Int? = nil, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                 as action: Action, site: Int?, ownerTurn: Bool = false, outbox: Int? = nil,
+                 services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfRow.stop }
         }
@@ -645,9 +645,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         return
                     }
                     let routed = try routing(settled, from: models, on: routes, delivered: delivered, leases: leases)
-                    // Network projections include explicit silent turns.
+                    // The owner's process can move through a handler or a queued send alone.
+                    // Keep raw successes for readiness and replay, and explicit member loops visible.
+                    let visible = !ownerTurn || SystemScheduling.isMove(
+                        changed: routed.member.snapshot != snapshot, said: !routed.outputs.isEmpty)
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
-                                                   outputs: routed.outputs, reply: step.reply, branch: branch)
+                                                   outputs: routed.outputs, reply: step.reply, branch: branch, visible: visible)
                     if _TakenOutputs.recording {
                         var posts = routed.posts
                         if let outbox, !step.published.isEmpty {

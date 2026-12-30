@@ -306,6 +306,50 @@ struct LiveReadinessTests {
         #expect(rows == [[false, false, true]])
     }
 
+    @Test("An enabled owner poll remains a raw turn even when it makes no move")
+    func linkedOwnerKeepsSilentTurns() throws {
+        typealias Machine = LinkedOwnerPoll.Interleaving
+        let poll = Machine.Action._inside_self(.poll)
+        let start = try Machine.makeMachine()
+        #expect(try start.isIdle)
+        var silent = start
+        try silent.send(.arm(post: false))
+        #expect(try !silent.isIdle)
+        #expect(try !silent.isEnabled(poll))
+        #expect(try silent.successors().isEmpty)
+
+        var choices: [RecordedChoice] = []
+        try silent.visitOutcomes(for: nil) { event in
+            if case .step(let step) = event {
+                #expect(step.action == poll && !step.visible)
+                #expect(step.successor.snapshot == silent.snapshot && step.outputs.isEmpty)
+                choices.append(try #require(recordedChoice(inside: step.inside)))
+            }
+            return true
+        }
+        let script = RecordedChoice(taken: [], sizes: [], inside: 2)
+        #expect(choices == [script])
+        var replayed = 0
+        try silent.replayOccurrence(poll, choice: script, recording: true) { step in
+            #expect(step.successor.snapshot == silent.snapshot && !step.visible)
+            #expect(step.inside == script.inside)
+            replayed += 1
+            return true
+        }
+        #expect(replayed == 1)
+
+        var posting = start
+        try posting.step(.arm(post: true))
+        #expect(try posting.isEnabled(poll))
+        try posting.step(poll)
+        #expect(posting.snapshot.queues.map(\.pending.count) == [1])
+        #expect(try !posting.isEnabled(poll))
+        let run = try CheckerRun.run(initialMachines: [start], maximumStates: 8,
+            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+        #expect(run.completion == .exhausted)
+        #expect(run.states == 6 && run.edges == 7)
+    }
+
     @Test("Each physical choice keeps its site and script with or without a recording")
     func equalLabelsAcrossSites() throws {
         var member = try ReadinessWitness.makeMachine()

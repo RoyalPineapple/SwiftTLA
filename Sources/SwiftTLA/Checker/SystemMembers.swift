@@ -372,7 +372,7 @@ public protocol SystemSpecification: Sendable {
 extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _OwnedTurn, Model._Action == Action {
     public static func _ownerAction(_ turn: _OwnedTurn) -> Action? { Model._ownedAction(turn) }
     public static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws -> Bool {
-        try model._take(turn, includeStutters: false, services: services)
+        try model._take(turn, includeStutters: true, services: services)
     }
 }
 
@@ -437,16 +437,16 @@ extension SystemSpecification {
 
     static func takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, resuming cursor: _AuthoredCursor?,
                               services: ServiceCalls?) throws {
-        var moved = false
+        var accepted = false
         if cursor?.isApplication == true {
-            moved = try _takeOwnerTurn(turn, on: &model, services: services)
+            accepted = try _takeOwnerTurn(turn, on: &model, services: services)
         } else {
             // Report the first failing assertion at its authored line, including during handler replay.
             try _checkingAssertions(_AuthoredAssertions(sites: [])) {
-                moved = try _takeOwnerTurn(turn, on: &model, services: services)
+                accepted = try _takeOwnerTurn(turn, on: &model, services: services)
             }
         }
-        guard moved else { throw Refusal(reason: "The process cannot take this turn") }
+        guard accepted else { throw Refusal(reason: "The process cannot take this turn") }
     }
 
     public static var _bindings: [SystemLinkReference] { [] }
