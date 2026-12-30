@@ -26,7 +26,7 @@ struct LinkedScopedGraphTests {
         .init(path: "inventory", index: 0, starts: [],
               route: .init(role: "inventory", producers: [], receives: true, handler: nil,
                            dropped: [], capacity: 2, operations: operations),
-              copies: false, selection: selection, children: [], reason: nil,
+              copies: false, bounds: [:], selection: selection, children: [], reason: nil,
               observations: { _, _ in .init(refused: [], failed: [], reached: [], idle: true) })
     }
 
