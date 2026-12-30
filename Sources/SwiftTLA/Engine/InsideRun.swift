@@ -150,15 +150,24 @@ package struct InsideRun {
         turns.map { turn in turn >= 0 }
     }
 
-    static func idle(graph: StateGraph, keeping: [Bool]) -> [Bool] {
-        (0..<graph.count).map { source in
+    /// The app can stop sending at any reached state. From there a fair run
+    /// of inside moves must always eventually reach an idle state.
+    static func cycleClaim(graph: StateGraph, keeping: [Bool]) -> TemporalNode {
+        let idle = (0..<graph.count).map { source in
             (graph.offsets[source]..<graph.offsets[(source + 1)]).allSatisfy { slot in !keeping[slot] }
         }
+        return TemporalNode(kind: .alwaysEventually, children: 0, states: idle, moves: [], trigger: [])
+    }
+
+    /// Ruling out a fair cycle still leaves an unbounded delay on the physical
+    /// cycle. A vacuous or unavailable judgment cannot decide either outcome.
+    static func hasFairCycle(_ status: TemporalStatus) -> Bool? {
+        status == .violated || status == .satisfied ? status == .violated : nil
     }
 
     /// The round robin guarantees progress for each turn only while the roster stays
     /// stable within a run. Inputs begin a fresh run and can change the roster.
-    static func obligations(graph: StateGraph, keeping: [Bool], counts: [Int], turns: Int) -> [Int] {
+    static func weakObligations(graph: StateGraph, keeping: [Bool], counts: [Int], turns: Int) -> [Int] {
         let steady = (0..<graph.count).allSatisfy { source in
             (graph.offsets[source]..<graph.offsets[(source + 1)]).allSatisfy { slot in
                 !keeping[slot] || counts[source] == counts[graph.targets[slot] - 1]
@@ -349,7 +358,7 @@ package struct InsideRun {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "916b390b3a7b1be36664ee6c7f5639dd6dfc6266aa99d0c708fedea12b50d374"
+        "dca7be809b0fda58e1544373441df15728fab24ab191aa3b621f1ec9470902f4"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -414,9 +423,9 @@ package struct InsideRun {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.finishedLengthsAreExact: .init(file: "InsideRun.swift", line: 142, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift"),
-            .cycleClosesOnAnActiveState: .init(file: "InsideRun.swift", line: 154, column: 5, endLine: 159, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift"),
-            .verdictUsesTheFirstMaximum: .init(file: "InsideRun.swift", line: 161, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift")]
+        [.finishedLengthsAreExact: .init(file: "InsideRun.swift", line: 151, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift"),
+            .cycleClosesOnAnActiveState: .init(file: "InsideRun.swift", line: 163, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift"),
+            .verdictUsesTheFirstMaximum: .init(file: "InsideRun.swift", line: 170, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -424,7 +433,7 @@ package struct InsideRun {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "916b390b3a7b1be36664ee6c7f5639dd6dfc6266aa99d0c708fedea12b50d374"
+        "dca7be809b0fda58e1544373441df15728fab24ab191aa3b621f1ec9470902f4"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -697,7 +706,7 @@ package struct InsideRun {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["advance": .init(file: "InsideRun.swift", line: 89, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift")]
+        ["advance": .init(file: "InsideRun.swift", line: 98, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/InsideRun.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -1678,16 +1687,16 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("288efd253fd026259aa93373e1fa00bd5a5e47d6c2c1380718b9d515ae797849", _build, [])
+        return ("f39a515e8709bb56b825249ce995b563e9ccde2959ef6d57cef2429047785e78", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("InsideRun", "d8170bacac8a3fd1")
+        ("InsideRun", "91d7cbed67ac848d")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "InsideRun", digest: "d8170bacac8a3fd1",
+        .init(name: "InsideRun", digest: "91d7cbed67ac848d",
               symmetry: .init(enums: [.init(cases: [.string("working"), .string("cycle"), .string("noBound"), .string("longest"), .string("pastGuard")], fixed: [0, 1, 2, 3, 4], claims: ["cycleClosesOnAnActiveState": [1], "finishedLengthsAreExact": [], "terminates": [], "verdictUsesTheFirstMaximum": [0, 1, 2, 4]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("advance"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "advance", "cycle", "longest", "noBound", "pastGuard", "working"]))
     }
 }
