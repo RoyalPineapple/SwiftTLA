@@ -78,6 +78,47 @@ struct DirectComposedStartTests {
         #expect(bell.button.presses == 2)
     }
 
+    private func checkWaitingRing(_ state: LiveDoorbell) throws {
+        var copy = state
+        #expect(copy.button.presses == 1)
+        #expect(try !copy.isEnabled(.press))
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A wire this step can send on is full")) {
+            try copy.send(.press)
+        }
+        #expect(copy.button.presses == 1)
+    }
+
+    @Test("An actor's model value retains the muted chime's pending ring")
+    func actorValueKeepsQueue() async throws {
+        let bell = try await LiveDoorbell.Actor()
+        try await bell.send(.mute)
+        try await bell.settle()
+        let before = try await bell.isEnabled(.press)
+        #expect(before)
+        try await bell.send(.press)
+        try await bell.settle()
+        let blocked = try await bell.isEnabled(.press)
+        #expect(!blocked)
+        let state = try await bell.model
+        try checkWaitingRing(state)
+    }
+
+    @MainActor
+    @Test("A session's output value retains the ring queued by that exact input")
+    func sessionValueKeepsQueue() throws {
+        let bell = try LiveDoorbell(configuredWith: .init())
+        var seen: [(LiveDoorbell.Output, LiveDoorbell)] = []
+        let session = try bell.connect { event, state in seen.append((event, state)) }
+        try session.send(.mute)
+        try session.send(.press)
+        session.close()
+        #expect(seen.map { $0.0 } == [.clicked])
+        let state = try #require(seen.first).1
+        try checkWaitingRing(state)
+        #expect(try bell.isEnabled(.press))
+        #expect(bell.button.presses == 0)
+    }
+
     @Test("Each newly opened checkout resumes with its own reply from one shared inventory")
     func addressedReplies() throws {
         let first = MemberID<LinkedProcedureCheckout>()
