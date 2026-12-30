@@ -131,8 +131,7 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(consumed)
             return true
         }
-        return try order.drive(input: apply != nil, oldestFirst: oldest) {
-            guard let apply else { throw ExplorationError.configurationMismatch }
+        return try order.drive(input: apply, oldestFirst: oldest) { apply in
             if let attempts {
                 return try attempts.take { trial in
                     try firstBinding(picking: trial, refusals: refusals) { try apply(&model, $0) }

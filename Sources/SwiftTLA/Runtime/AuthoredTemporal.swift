@@ -63,8 +63,11 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         let declaration = keys.count > 1 ? TemporalDeclaration() : nil
         let read: @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> [Bool] = { state, _, query in
             let values = try getter(state, query)
-            guard values.count == keys.count else { throw ExplorationError.configurationMismatch }
-            return keys.map { values[$0] }
+            guard values.count == keys.count else { throw ExplorationError.temporalDomainMismatch }
+            return try keys.map { key in
+                guard let value = values.storage[key] else { throw ExplorationError.temporalDomainMismatch }
+                return value
+            }
         }
         let members = keys.indices.map { index in
             word(Self(scope: .state, column: index, binding: declaration, needsReadiness: needsReadiness, read: read))

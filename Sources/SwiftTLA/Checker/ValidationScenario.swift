@@ -379,7 +379,7 @@ extension ModelValidationScenario {
             // Only claims every swap leaves unchanged come here: a claim over whole behaviors needs every state.
             guard !usesView, stateComparison == nil, plan == nil, capture == nil,
                   checking.properties.isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties))
-            else { throw ExplorationError.configurationMismatch }
+            else { throw ExplorationError.unsupportedSymmetryScope }
             run = CheckerRun.symmetricSearch(group, multipleMatches: multipleMatches, initial: initial, maximumStates: maximumStates)
         } else if let capture, !usesView, stateComparison == nil, plan?.needsProjection != true {
             run = CheckerRun.recordingSearch(capture, initial: initial, maximumStates: maximumStates)

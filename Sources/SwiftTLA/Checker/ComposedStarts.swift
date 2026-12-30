@@ -138,7 +138,9 @@ extension SystemSnapshot {
             try TLAStateProjection(validating: names.map { name in
                 let field = SystemFormalNames.variableName(role: role, field: name)
                 guard let token = TLAStateProjection.Token(validating: field), let value = saved.value(for: token),
-                      let local = TLAStateProjection.Token(validating: name) else { throw ExplorationError.configurationMismatch }
+                      let local = TLAStateProjection.Token(validating: name) else {
+                    throw ModelCompositionError.invalidProjection(model: role, field: field)
+                }
                 return .init(token: local, value: value)
             })
         }
@@ -147,7 +149,7 @@ extension SystemSnapshot {
         let parts = try boundMembers(pools: binding.pools) { member, supplied in
             let state = try fields(member.machineType._formalFieldNames, of: member.role)
             guard let part = try member.recordedStart(configuration, supplied, state) else {
-                throw ExplorationError.configurationMismatch
+                throw CounterexampleReplayError.snapshotMismatch(step: 0)
             }
             return part
         }

@@ -41,7 +41,7 @@ extension StateMachine {
         replay.recorded(occurrences: count)
         while true {
             guard replay._swiftTLAOutputs._said.count == 1, let request = replay._swiftTLAOutputs._said.first else {
-                throw ExplorationError.configurationMismatch
+                throw CounterexampleReplayError.malformedTrace(step: replay.step)
             }
             replay._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
             switch request {

@@ -4,6 +4,8 @@ import SwiftTLA
 
 package enum MachineValidationEvidenceError: Error, Equatable {
     case invalidPropertyName
+    case missingDiscoveryLevel
+    case inconsistentDiscovery(id: Int)
 }
 
 private struct MachineValidationProfile: Encodable {
@@ -89,7 +91,7 @@ package enum MachineValidationEvidence {
 
         func encode(_ snapshot: Scenario.Machine.Identity, observation: MachineValidationObservation<Scenario.Machine>,
                     sampled: Bool = false) throws -> [UInt8]? {
-            guard let level = observation.checkingLevel else { throw ExplorationError.configurationMismatch }
+            guard let level = observation.checkingLevel else { throw MachineValidationEvidenceError.missingDiscoveryLevel }
             let start = sampled ? DispatchTime.now().uptimeNanoseconds : 0
             var projectionTime: UInt64 = 0
             defer {
@@ -157,7 +159,9 @@ package enum MachineValidationEvidence {
             let event = observation.event
             switch event {
             case .state(let id, let snapshot, let isInitial, let predecessor, _):
-                guard id == stateEvents, isInitial == (predecessor == nil) else { throw ExplorationError.configurationMismatch }
+                guard id == stateEvents, isInitial == (predecessor == nil) else {
+                    throw MachineValidationEvidenceError.inconsistentDiscovery(id: id)
+                }
                 stateEvents += 1
                 let sampled = stateEvents % 256 == 1
                 let full = try encode(snapshot, observation: observation, sampled: sampled)

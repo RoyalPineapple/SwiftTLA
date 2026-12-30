@@ -100,16 +100,18 @@ package func checkReport<Machine: StateMachine>(
 /// The built-in claim's name, as a report gives it when the check could not decide it.
 let settleClaimName = "every input leads to idle"
 
+private enum SettlementError: Error { case missingRunEvidence }
+
 /// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
 /// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
 /// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
 private func settling<Running: ActorMachine, Subject: StateMachine>(
     _ report: CheckReport, _: Running.Type, starts: [Subject], evidence: inout RunEvidence<Subject>?,
     maximumStates: Int) throws -> CheckReport {
-    let machines = starts.compactMap { $0 as? Running }
-    guard let first = machines.first else { return report }
-    guard machines.count == starts.count, var captured = evidence.take() as? RunEvidence<Running> else {
-        throw ExplorationError.configurationMismatch
+    guard !starts.isEmpty else { return report }
+    guard let machines = starts as? [Running], let first = machines.first,
+          var captured = evidence.take() as? RunEvidence<Running> else {
+        throw SettlementError.missingRunEvidence
     }
     func trace(_ path: _SettleVerdict<Running>.Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
         var receipts: [Int: TurnReceipt] = [:]

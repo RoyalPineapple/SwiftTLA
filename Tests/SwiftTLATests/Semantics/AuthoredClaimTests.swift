@@ -4,6 +4,20 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct AuthoredClaimTests {
+    @Test("A keyed claim must cover its exact declared domain")
+    func keyedClaimDomain() throws {
+        let binding = _TemporalPredicate<Int>.keyed(ids: [1, 2], word: { .eventually($0) }) { upper, _ in
+            TotalMap(keys: [1, upper]) { $0 == 1 }
+        }
+        let leaf = try #require(binding.condition.predicates.first)
+        #expect(try leaf(2, 2, reading: .observation))
+        for upper in [1, 3] {
+            #expect(throws: ExplorationError.temporalDomainMismatch) {
+                try leaf(upper, upper, reading: .observation)
+            }
+        }
+    }
+
     @Test("The machine checks an invariant and a reachable claim by reading the author's property")
     func authoredProperties() throws {
         let swift = try compiledFixture(AuthoredClaimCounter.self, in: "AuthoredClaimFixtures.swift")

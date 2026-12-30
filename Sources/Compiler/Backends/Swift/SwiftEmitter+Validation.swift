@@ -194,7 +194,7 @@ extension SwiftEmitter {
             public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Self, Action>] {
                 switch group {
                 \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                default: throw SwiftTLA.ExplorationError.unknownFairnessGroup(group)
                 }
             }
             """)
@@ -209,14 +209,14 @@ extension SwiftEmitter {
             public static func _visitView(_ view: \(nativeIntType), _ visitor: some SwiftTLA._ViewVisitor<Self>) throws {
                 switch view {
                 \(viewVisits.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                default: throw SwiftTLA.ExplorationError.unknownView(view)
                 }
             }
             public func _viewProjection(_ view: \(nativeIntType), of snapshot: Self, atLevel level: \(nativeIntType))
                 throws -> SwiftTLA.TLAStateProjection {
                 switch view {
                 \(viewProjections.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                default: throw SwiftTLA.ExplorationError.unknownView(view)
                 }
             }
             """)

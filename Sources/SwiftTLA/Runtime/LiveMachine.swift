@@ -236,8 +236,7 @@ extension SystemSnapshot {
             self = taken.machine
             requests = taken.requests
         }
-        let accepted = try schedule.drive(input: input != nil, oldestFirst: Self._requiresOldestFirst) {
-            guard let input else { throw ExplorationError.configurationMismatch }
+        let accepted = try schedule.drive(input: input, oldestFirst: Self._requiresOldestFirst) { input in
             do {
                 try install(run.input(input, to: self, admitted: admitted))
                 return true
@@ -287,15 +286,17 @@ extension _TurnOrder {
 
     /// An accepted input commits before its outputs leave. Internal turns already
     /// commit in next(), which alone spends the budget and rotates the roster.
-    mutating func drive(input: Bool, oldestFirst: Bool, offer: () throws -> Bool,
-                        turn: (inout Self) throws -> Bool, publish: () throws -> Void,
-                        settle: (Bool) throws -> Void = { _ in }) throws -> Bool {
+    mutating func drive<Input>(
+        input: Input?, oldestFirst: Bool, offer: (Input) throws -> Bool,
+        turn: (inout Self) throws -> Bool, publish: () throws -> Void,
+        settle: (Bool) throws -> Void = { _ in }
+    ) throws -> Bool {
         var settling = false
         do {
             if !oldestFirst && !execution.scheduler.order.isEmpty {
                 try execution.prepare(count: execution.scheduler.order.count, previous: [])
             }
-            var demand: LiveExecution.Demand = input ? .offer : .settle
+            var demand: LiveExecution.Demand = input != nil ? .offer : .settle
             while true {
                 let moved: Bool
                 switch demand {
@@ -304,7 +305,8 @@ extension _TurnOrder {
                     try settle(execution.hasCommitted)
                     return demand == .finished
                 case .offer:
-                    moved = try offer()
+                    guard let input else { throw LiveExecutionError.missingInput }
+                    moved = try offer(input)
                     if moved { try execution.commitInput() }
                 case .settle:
                     moved = try turn(&self)
@@ -320,12 +322,17 @@ extension _TurnOrder {
     }
 }
 
+enum LiveExecutionError: Error, Equatable {
+    case missingInput
+    case turnOutsideRun
+}
+
 extension LiveExecution {
     /// Ask for one binding at a time in the model's order. A successful turn
     /// spends its budget only once, whether it ran on a value or a wire.
     mutating func next<Result>(count: Int, oldestFirst: Bool = false,
                                attempt: (Int, Bool) throws -> Result?) throws -> (number: Int, taken: Result)? {
-        guard phase == .running else { throw ExplorationError.configurationMismatch }
+        guard phase == .running else { throw LiveExecutionError.turnOutsideRun }
         if scheduler.order.count != count { try prepare(count: count, previous: []) }
         guard count > 0 else { return nil }
         let admitted = Self.stepAdmission(steps: committed, limit: stepLimit, cancelled: false) == .admit

@@ -16,7 +16,7 @@ struct LiveExecutionModelTests {
                 return replies[index]
             }
             let result = try order.withRun(.actor) { run in
-                try run.drive(input: input, oldestFirst: false, offer: { try answer(.offer) }) { active in
+                try run.drive(input: input ? () : nil, oldestFirst: false, offer: { _ in try answer(.offer) }) { active in
                     try active.execution.next(count: 1) { _, _ -> Int? in
                         try answer(.settle) ? 1 : nil
                     } != nil
@@ -45,7 +45,7 @@ struct LiveExecutionModelTests {
         var attempted = 0
         #expect(throws: Fault.delivery) {
             try order.withRun(.actor) { run in
-                try run.drive(input: input, oldestFirst: false, offer: { true }, turn: { active in
+                try run.drive(input: input ? () : nil, oldestFirst: false, offer: { _ in true }, turn: { active in
                     attempted += 1
                     return try active.execution.next(count: 1) { _, _ in 1 } != nil
                 }, publish: { throw Fault.delivery })
@@ -63,7 +63,7 @@ struct LiveExecutionModelTests {
         var order = _TurnOrder()
         #expect(throws: Fault.delivery) {
             try order.withRun(.session) { run in
-                try run.drive(input: false, oldestFirst: true, offer: { false }, turn: { active in
+                try run.drive(input: nil as Void?, oldestFirst: true, offer: { _ in false }, turn: { active in
                     try active.execution.next(count: 2, oldestFirst: true) { _, _ in 1 } != nil
                 }, publish: { throw Fault.delivery })
             }
@@ -72,7 +72,7 @@ struct LiveExecutionModelTests {
         #expect(order.execution.scheduler.order == [2, 1])
         var tried: [Int] = []
         let accepted = try order.withRun(.session) { run in
-            try run.drive(input: true, oldestFirst: true, offer: { true }, turn: { active in
+            try run.drive(input: (), oldestFirst: true, offer: { _ in true }, turn: { active in
                 try active.execution.next(count: 2, oldestFirst: true) { position, _ -> Int? in
                     tried.append(position)
                     return nil
@@ -109,7 +109,7 @@ struct LiveExecutionModelTests {
         var cleanups = 0
         do {
             _ = try order.withRun(.reply) { run in
-                try run.drive(input: false, oldestFirst: false, offer: { false }, turn: { active in
+                try run.drive(input: nil as Void?, oldestFirst: false, offer: { _ in false }, turn: { active in
                     try active.execution.next(count: 1) { _, _ in try reply() } != nil
                 }, publish: {
                     Issue.record("An invalid service answer committed")

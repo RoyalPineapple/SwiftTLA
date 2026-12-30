@@ -45,7 +45,7 @@ package struct FreezeTraversal {
         hitLevels = Array(repeating: 0, count: policy.fields.count)
         tokens = try policy.fields.map {
             guard let token = TLAStateProjection.Token(validating: $0.formalName) else {
-                throw ExplorationError.configurationMismatch
+                throw TLAStateProjectionDiagnostic.invalidKey(path: $0.formalName)
             }
             return token
         }
@@ -76,7 +76,7 @@ package struct FreezeTraversal {
         guard !changed.contains(true) else { return (changed, containsGoal) }
         for index in tokens.indices where FreezeRules.needsGoalObservation(hit: hitLevels[index]) {
             guard case .function(let values) = after.value(for: tokens[index]) else {
-                throw ExplorationError.configurationMismatch
+                throw TLAStateProjectionDiagnostic.invalidValue(path: policy.fields[index].formalName)
             }
             containsGoal[index] = values.values.contains(.int(policy.goal))
         }
