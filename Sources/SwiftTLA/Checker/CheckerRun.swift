@@ -254,6 +254,8 @@ public struct MachineValidationObservation<Machine: StateMachine>: Sendable {
     public let event: MachineValidationEvent<Machine>
     public let checkingLevel: Int?
     public let identity: ValidationCaptureIdentity?
+    /// The binding already captured for this retained edge, even if a later arm fails.
+    package fileprivate(set) var choice: RecordedChoice?
 
     public init(event: MachineValidationEvent<Machine>, checkingLevel: Int?, identity: ValidationCaptureIdentity?) {
         self.event = event
@@ -680,11 +682,13 @@ extension CheckedColumns: Sendable where State: Sendable, Move: Sendable {}
 /// A decisive result contains only the explored prefix; only `exhausted`
 /// establishes that all states and edges were visited within the limit.
 extension CheckerRun {
-    // Public callbacks can visit the same machine independently. They may read
-    // the current occurrence's receipt, but never consume the frontier's row.
+    // A callback may run another model. Neither its choices nor its readiness
+    // queries belong to the transition that delivered the observation.
     private static func observing<Result>(_ body: () throws -> Result) rethrows -> Result {
-        guard _AuthoredEnabledness.current != nil else { return try body() }
-        return try _AuthoredEnabledness.$current.withValue(nil, operation: body)
+        try _withIndependentChoices {
+            guard _AuthoredEnabledness.current != nil else { return try body() }
+            return try _AuthoredEnabledness.$current.withValue(nil, operation: body)
+        }
     }
 
     public static func run<Machine: StateMachine>(
@@ -699,7 +703,7 @@ extension CheckerRun {
         try CheckerRun.runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in machine.snapshot }, usesView: false,
-            emit: { event, _, _ in try observing { try emit(event) } }).summary
+            emit: { try emit($0.event) }).summary
     }
 
     /// The identity is a typed state function. Equal identities share one exploration node;
@@ -738,9 +742,9 @@ extension CheckerRun {
         try CheckerRun.runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness,
-            identity: { machine, level in try observing { try identity(machine, level) } },
+            identity: identity,
             usesView: true, generatedView: generatedView,
-            emit: { event, _, _ in try observing { try emit(event) } }).summary
+            emit: { try emit($0.event) }).summary
     }
 
 }
@@ -761,9 +765,9 @@ extension CheckerRun {
                     fairness: fairness, identity: { machine, _ in
                         guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
                         return try bound.key(snapshot, limit: maximumStates, report: discovery)
-                    }, usesView: false, linkedReduction: plan.needsProjection, capture: capture, retaining: retaining, emit: { event, level, _ in
-                        if case .state = event { admitted += 1 }
-                        try observe(.init(event: event, checkingLevel: level, identity: nil))
+                    }, usesView: false, linkedReduction: plan.needsProjection, capture: capture, retaining: retaining, emit: { observation in
+                        if case .state = observation.event { admitted += 1 }
+                        try observe(observation)
                     })
             } catch is LinkedPlanError {
                 throw LinkedProjectionFailure(admitted: admitted)
@@ -778,7 +782,7 @@ extension CheckerRun {
             try CheckerRun.runWithIdentity(initialMachines: initial, maximumStates: maximumStates, checking: checking,
                 stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
                 identity: { machine, _ in machine.snapshot }, usesView: false, capture: capture, retaining: retaining,
-                emit: { event, level, _ in try observe(.init(event: event, checkingLevel: level, identity: nil)) })
+                emit: observe)
         }
     }
 
@@ -792,7 +796,7 @@ extension CheckerRun {
                 stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
                 identity: { machine, _ in group.canonical(try machine.formalProjection(of: machine.snapshot)) },
                 usesView: true, searchIdentity: .symmetry, retaining: retaining,
-                emit: { event, level, _ in try observe(.init(event: event, checkingLevel: level, identity: nil)) })
+                emit: observe)
         }
     }
 
@@ -809,9 +813,7 @@ extension CheckerRun {
         try runWithIdentity(initialMachines: initialMachines,
             maximumStates: maximumStates, checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in machine.snapshot },
-            usesView: false, retaining: retaining, fairnessFailure: fairnessFailure) { event, level, _ in
-            try observe(.init(event: event, checkingLevel: level, identity: nil))
-        }
+            usesView: false, retaining: retaining, fairnessFailure: fairnessFailure, emit: observe)
     }
 
     package static func validate<Machine: StateMachine, Identity: Hashable & Sendable>(
@@ -826,9 +828,8 @@ extension CheckerRun {
         try runWithIdentity(initialMachines: initialMachines,
             maximumStates: maximumStates, checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, identity: identity, usesView: true,
-            generatedView: generatedView, retaining: retaining, fairnessFailure: fairnessFailure) { event, level, key in
-            try observe(.init(event: event, checkingLevel: level, identity: try key.flatMap { try project?($0) }))
-        }
+            generatedView: generatedView, retaining: retaining, fairnessFailure: fairnessFailure,
+            project: project, emit: observe)
     }
 
     fileprivate static func runWithIdentity<Machine: StateMachine, Identity: Hashable & Sendable>(
@@ -846,15 +847,24 @@ extension CheckerRun {
         capture: LinkedCapture<Machine>? = nil,
         retaining: Bool = false,
         fairnessFailure unresolved: (any Error)? = nil,
-        emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
+        project: ((Identity) throws -> ValidationCaptureIdentity)? = nil,
+        emit: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> Validation<Machine> {
         var writer: CheckedEvidence<Machine>? = retaining ? .init() : nil
         let directory = CheckBreadcrumbs.current?.beginSearch(retaining: retaining)
         var discovery: Discovery.Writer? = retaining ? .init(maximumStates: maximumStates, directory: directory) : nil
         return try search(initialMachines: initialMachines, request: (checking, maximumStates, capture),
             stopping: (stopOnViolation, stopOnReachability), scope: (fairness, unresolved),
-            identity: identity, projection: (usesView, generatedView, identityKind, linkedReduction),
-            evidence: &writer, discovery: &discovery, emit: emit)
+            identity: { machine, level in try observing { try identity(machine, level) } },
+            projection: (usesView, generatedView, identityKind, linkedReduction),
+            evidence: &writer, discovery: &discovery) { event, level, key, choice in
+            try observing {
+                var observation = MachineValidationObservation(event: event, checkingLevel: level,
+                    identity: try key.flatMap { try project?($0) })
+                observation.choice = choice
+                try emit(observation)
+            }
+        }
     }
 
     /// Synchronous visitors borrow the retained run's writer. No observer receives it.
@@ -867,7 +877,7 @@ extension CheckerRun {
         projection: (usesView: Bool, generatedView: Bool, kind: NativeSearchIdentity?, linkedReduction: Bool),
         evidence: inout CheckedEvidence<Machine>?,
         discovery: inout Discovery.Writer?,
-        emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
+        emit: (MachineValidationEvent<Machine>, Int?, Identity?, RecordedChoice?) throws -> Void
     ) throws -> Validation<Machine> {
         let (checking, maximumStates, capture) = request
         let (stopOnViolation, stopOnReachability) = stopping
@@ -988,9 +998,10 @@ extension CheckerRun {
                                               fingerprints: inspectedExclusionFingerprints.count), runEvidence: runs)
         }
 
-        func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
+        func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil,
+                       choice: RecordedChoice? = nil) throws {
             let started = eventTime.start()
-            try emit(event, level, identity)
+            try emit(event, level, identity, choice)
             eventTime.finish(started)
         }
         // While a composed model's source is expanded, its edge failures wait here: a shorter stop may replace them,
@@ -1250,7 +1261,7 @@ extension CheckerRun {
                 }
                 edgeCount += 1
                 runs?.retained(edgeCount, redirect: redirected ? pending : nil)
-                try emitEvent(.edge(source: predecessor, action: action, target: target))
+                try emitEvent(.edge(source: predecessor, action: action, target: target), choice: binding?.choice)
             }
             let question = try engine.review(changed: changed, containsGoal: goals, permitted: permitted, frozen: {
                 exclusions?.frozenCandidates += 1

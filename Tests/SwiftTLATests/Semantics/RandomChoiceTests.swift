@@ -98,6 +98,37 @@ struct RandomChoiceTests {
         #expect(delivered == 1)
     }
 
+    @Test("Guest steps in identity and edge callbacks leave the producer's choice order alone")
+    func independentCheckerVisitors() throws {
+        let start = try RandomStop.makeMachine()
+        var stops: [Int: Int] = [:]
+        var edges: [[Int]] = []
+        func visitGuest() throws {
+            try #require(recordedChoice() == nil)
+            var guest = RepeatedPick()
+            try guest.step(.pick)
+            #expect(guest.value == 1 || guest.value == 2)
+        }
+        let result = try CheckerRun.run(initialMachines: [start], maximumStates: 5,
+            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
+            identity: { machine in
+                try visitGuest()
+                return machine.stop
+            }) { event in
+                switch event {
+                case .state(let id, let snapshot, _, _, _):
+                    stops[id] = snapshot.stop
+                case .edge(let source, .drive, let target):
+                    try visitGuest()
+                    edges.append([try #require(stops[source]), try #require(stops[target])])
+                default: break
+                }
+            }
+        #expect(result.completion == .exhausted)
+        let allowed = [1, 2, 4, 5]
+        #expect(edges == ([0] + allowed).flatMap { source in allowed.map { [source, $0] } })
+    }
+
     @Test("a value the collection lists twice is picked twice as often")
     func repeatedValuesWeigh() throws {
         let start = try RepeatedPick.makeMachine()
