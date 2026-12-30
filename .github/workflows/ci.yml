@@ -302,34 +302,56 @@ jobs:
           "${verify[@]}" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-before.log"
           cp Package.swift Package.resolved "$evidence/"
           build_flags=(-c release -j "$jobs" --disable-automatic-resolution)
-          { time "${launch[@]}" test "${build_flags[@]}" --filter AccessoryResetPairTests; } 2>&1 | tee "$evidence/tests.log"
-          for test in MissingResetNoticeReplaysAndInstallingItRepairsThePair RejectedDeliveryLeavesBothParticipantsAndTheirQueuesUntouched SettledResetMatchesTheInterleavingAcrossThePendingNotice; do
-            grep -E "Test Case .*test${test}.* passed" "$evidence/tests.log"
-          done
-          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough.log"
-          for config in without-reservation with-reservation; do
-            test -n "$(find "TicketOfficeExports/$config" -name '*.tla' -type f -size +0c -print -quit)"
-            test -n "$(find "TicketOfficeExports/$config" -name '*.cfg' -type f -size +0c -print -quit)"
-          done
-          cp -R TicketOfficeExports "$evidence/"
-          model_source=Sources/TicketOfficeWalkthrough/TicketOffice.swift
-          cp "$model_source" "$RUNNER_TEMP/TicketOffice.swift"
-          trap 'cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"' EXIT
-          python3 -c 'from pathlib import Path; import sys
-          file = Path(sys.argv[1])
-          text = file.read_text()
-          assert text.count("state.booked.count") == 1
-          file.write_text(text.replace("state.booked.count", "state.bookd.count"))' "$model_source"
-          if "${launch[@]}" build "${build_flags[@]}" --product TicketOfficeWalkthrough > "$evidence/misspelled-field.log" 2>&1; then
+          run_client_tests() {
+            { time "${launch[@]}" test "${build_flags[@]}" --filter 'AccessoryResetPairTests|DoubleBookingWalkthrough' \
+                --event-stream-output-path "$evidence/$1.jsonl" --event-stream-version 0; } 2>&1 | tee "$evidence/$1.log"
+            python3 - "$repo/scripts/check-semantic-probes.py" "$evidence/$1.jsonl" <<'PYTHON'
+          from pathlib import Path
+          import runpy, sys
+          probes = runpy.run_path(sys.argv[1])
+          finished, skipped = probes["observed"](Path(sys.argv[2]), native=True)
+          expected = {
+              "AccessoryResetPairTests/missingResetNoticeBreaksThePolicy",
+              "AccessoryResetPairTests/installedResetNoticeKeepsThePolicy",
+              "DoubleBookingWalkthrough/findsTheDoubleBooking",
+              "DoubleBookingWalkthrough/paymentRace",
+              "DoubleBookingWalkthrough/holdTheSeatBeforePayment",
+          }
+          actual = {probes["selector"](test) for test in finished}
+          if skipped or len(finished) != len(expected) or actual != expected:
+              sys.exit(f"Unexpected client results {finished}, skipped {skipped}")
+          PYTHON
+          }
+          run_client_tests tests
+
+          # Reuse the gate tool SwiftPM just built from the verified remote revision.
+          exporter="$(find .build -type f \( -name swifttla-export -o -name swifttla-export-tool \) \
+            ! -path '*/checkouts/*' ! -path '*.dSYM/*' -print -quit)"
+          test -x "$exporter"
+          export_policy() {
+            local output="$evidence/TicketOfficeExports/$1"
+            "$exporter" --output "$output" --set "reserveFirst=$2" Sources/TicketOfficeWalkthrough/TicketOffice.swift
+            test -s "$output/TicketOffice.tla"
+            grep -F 'INVARIANT oneSeat' "$output/TicketOffice.cfg"
+            grep -F "CONSTANT reserveFirst = $3" "$output/TicketOffice.cfg"
+          }
+          export_policy without-reservation false FALSE
+          export_policy with-reservation true TRUE
+
+          # Compile a rejected consumer without editing any of the pinned source files.
+          invalid=Tests/TicketOfficeWalkthroughTests/MisspelledField.swift
+          trap 'rm -f "$invalid"' EXIT
+          printf '%s\n' 'import TicketOfficeWalkthrough' 'func count(_ office: TicketOffice) -> Int { office.bookd.count }' > "$invalid"
+          if "${launch[@]}" test "${build_flags[@]}" --filter DoubleBookingWalkthrough > "$evidence/misspelled-field.log" 2>&1; then
             echo 'The misspelled field compiled'
             exit 1
           fi
           python3 -c 'import re, sys; print(re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read()), end="")' \
             < "$evidence/misspelled-field.log" |
-            grep -E 'TicketOffice\.swift:[0-9]+:[0-9]+: error:.*bookd'
-          cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"
+            grep -E 'MisspelledField\.swift:[0-9]+:[0-9]+: error:.*has no member .*bookd'
+          rm "$invalid"
           trap - EXIT
-          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough-restored.log"
+          run_client_tests tests-restored
           "${verify[@]}" --unchanged-lockfile "$evidence/Package.resolved" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-after.log"
       - name: Retain the remote dependency, platform and client evidence
         if: always()
