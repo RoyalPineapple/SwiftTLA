@@ -4,7 +4,7 @@ import Observation
 // inputs (its actions), inside steps (the turns of its process; for a model with members, the deliveries on its wires
 // and its members' inside steps) and outputs (the effects of the top-level model).
 //
-//     var machine = try Home.Interleaving.makeMachine()
+//     var machine = try Home(configuredWith: .init())
 //     let outputs = try machine.send(.press)
 //
 //     let session = machine.connect { output, state in

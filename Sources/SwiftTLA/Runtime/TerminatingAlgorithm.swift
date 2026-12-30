@@ -6,7 +6,7 @@
 /// `extension MyAlgorithm: TerminatingAlgorithm {}` once its configuration states its step
 /// limit (`StepBoundedConfiguration`).
 public protocol TerminatingAlgorithm: ConfiguredGeneratedModel where Configuration: StepBoundedConfiguration {
-    static func makeMachine(configuration: Configuration) throws -> Self
+    init(configuredWith configuration: Configuration) throws
     mutating func runToCompletion(maximumSteps: Int) throws -> Int
 }
 
@@ -18,7 +18,7 @@ public protocol StepBoundedConfiguration {
 extension TerminatingAlgorithm {
     /// Runs the machine from `configuration` to its end and returns its final state.
     public static func run(_ configuration: Configuration) throws -> Self {
-        var machine = try makeMachine(configuration: configuration)
+        var machine = try Self(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         return machine
     }

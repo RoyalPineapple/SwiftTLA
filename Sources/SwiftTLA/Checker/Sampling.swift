@@ -56,8 +56,8 @@ package enum Sampling {
         // Order and termination belong to the generated control machine: admission, how many walks
         // run, how deep one goes, and how a walk and the run end. A step taken out of order throws.
         // The random source and evaluation of the author's machine stay here.
-        var control = try SimulationControl.makeMachine(
-            configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
+        var control = try SimulationControl(
+            configuredWith: .init(traceCount: traceCount, maximumDepth: maximumDepth))
         var exclusions: NativeConstraintExclusions? = onCompletion == nil ? nil : .init()
         do {
             let result = try sample(initialMachines, checking: checking, behavior: behavior, fairness: fairness,

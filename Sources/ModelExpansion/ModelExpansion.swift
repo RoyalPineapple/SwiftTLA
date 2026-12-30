@@ -199,6 +199,7 @@ extension ModelExpansion {
             lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
             if system != nil {
                 lexical.append("@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?")
+                lexical.append("var _swiftTLATransport: SwiftTLA.WireStorage?")
             }
         }
         // A template is a declaration, not a checked machine. Only a client

@@ -186,7 +186,7 @@ public func _anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Eleme
     if elements.isEmpty {
         preconditionFailure("#anyOf cannot construct a value from an empty domain.")
     } else {
-        preconditionFailure("#anyOf needs a selected starting value. Use makeMachine or supply the initial state.")
+        preconditionFailure("#anyOf needs a selected starting value. Use init(using:) or supply the initial state.")
     }
 }
 

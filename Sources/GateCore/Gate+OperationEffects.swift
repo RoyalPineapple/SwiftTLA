@@ -150,7 +150,7 @@ extension Gate.Result {
         memberRecords.compactMap { record -> String? in
             guard record.canNameMachine, let sites = enabledMembers[record.key], !sites.isEmpty else { return nil }
             return Gate.EnabledSite.selector(sites, named: record.enabledName(module: module),
-                action: record.name + ".Interleaving.Action")
+                action: "SwiftTLA._CheckedSubject<" + record.name + ">.Action")
         }.joined(separator: "\n")
     }
 }

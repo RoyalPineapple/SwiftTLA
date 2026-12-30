@@ -20,7 +20,6 @@ import SwiftTLACompilerSupport
 /// Only real children need member storage. The scheduler retains the formal role and site of each turn.
 extension SwiftBackend {
     /// The name of the system's checked machine.
-    static let systemMachineName = "Interleaving"
     /// The name of the generated specification type.
     static let systemSpecificationName = "_SwiftTLASystem"
     package typealias SystemSites = (handlers: [String: String], invariants: [String: String])
@@ -62,7 +61,7 @@ extension SwiftBackend {
             + ownedFormal(system) + finishedHolder(system) + "\n"
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
         guard let own else {
-            let surface = SwiftEmitter.noInputReceiver(action: "Interleaving.Action") + "\n"
+            let surface = SwiftEmitter.noInputReceiver(action: "_SwiftTLASystem.Action") + "\n"
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
             return try nativeDeclarations(surface + source + "\n" + fields + "\n" + SwiftEmitter.noCopyFamily)
@@ -117,11 +116,11 @@ extension SwiftBackend {
             \(StructModelSyntax.enablednessDeclarations(targetBinding: targetBinding, holder: true))
             fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self,
                                                      query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _selected: Interleaving.Action
+                let _selected: _SwiftTLASystem.Action
                 switch _action {
                 \(cases.joined(separator: "\n"))
                 }
-                return try Interleaving._ownedEnabled(_selected, on: _model, query: query)
+                return try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._ownedEnabled(_selected, on: _model, query: query)
             }
 
             """
@@ -141,7 +140,7 @@ extension SwiftBackend {
             operation = access + "typealias _OwnedOperation = " + receipt.record.enabledName(module: receipt.module)
         } else {
             guard !system.enabledMembers.isEmpty else { return "" }
-            operation = access + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "Interleaving.Action")
+            operation = access + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "_SwiftTLASystem.Action")
         }
         return """
             \(operation)
@@ -149,12 +148,12 @@ extension SwiftBackend {
 
             \(access)func isEnabled(_ _probe: _OwnedSelection, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
                                     _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _selected: Interleaving.Action
+                let _selected: _SwiftTLASystem.Action
                 switch _probe {
                 case .action(let _operation): _selected = _operation.selected
                 }
                 let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
-                return query.answer { try Interleaving._ownedEnabled(_selected, on: self, query: query) }
+                return query.answer { try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._ownedEnabled(_selected, on: self, query: query) }
             }
 
             """
@@ -767,7 +766,7 @@ extension SwiftBackend {
                                      hasTurnBindings: Bool, capacity: Capacity) throws -> String {
         let host = declaration.name
         let typeName = host.text
-        let specification = systemSpecificationName, checked = systemMachineName
+        let specification = systemSpecificationName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         // Generated code reaches a member through its storage, `_name`: a `@Linked` member's property locks its getter,
         // and an `@Owned` member's property hands the outputs of a call to the model's `@Outputs` method.
@@ -1162,11 +1161,7 @@ extension SwiftBackend {
             "authoredInvariantLocations", "[Property: SwiftTLA.AuthoredBranchLocation]", "[\(list(locations))]")
         let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? noOwnerInputs
         return observed.declarations + configurationType + accessors + "\n" + """
-        /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-        /// run, the order the engine model `SystemScheduling` picks.
-        public typealias \(checked) = SwiftTLA.SystemSnapshot<\(specification)>
-
-        public static var _checkerSubject: \(checked).Type { \(checked).self }
+        \(Gate.Record.applicationSurface(configured: configured))
 
         \(queries.owner)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
@@ -1493,7 +1488,7 @@ extension SwiftBackend {
             // The child action can be Never. Pass the case constructor itself so
             // an inert member does not generate an unreachable closure body.
             let action = "SwiftTLA._ownedMemberAction(\(member.typeName).self, _turn)"
-            let lift = "Interleaving.Action.`\(name)`"
+            let lift = "_SwiftTLASystem.Action.`\(name)`"
             let projected = member.isCopies ? "_turn._copyAction(\(action), using: \(lift))" : "\(action).map(\(lift))"
             cases.append("case \(index + first): return \(projected)")
             let value = "self.`\(system.storage(member.handle))`"
@@ -1511,7 +1506,7 @@ extension SwiftBackend {
                 }
             }
             @_documentation(visibility: internal)
-            public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
+            public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
                 switch _turn.box {
                 \((cases + ["default: return nil"]).joined(separator: "\n"))
                 }
@@ -1781,7 +1776,7 @@ extension SwiftBackend {
             """
         return """
             @_documentation(visibility: internal)
-            public typealias _Input = Interleaving.Action
+            public typealias _Input = _SwiftTLASystem.Action
             @_documentation(visibility: internal)
             public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(mayChoose) }
             @_documentation(visibility: internal)

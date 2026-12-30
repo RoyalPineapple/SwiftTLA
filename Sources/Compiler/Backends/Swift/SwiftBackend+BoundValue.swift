@@ -34,7 +34,7 @@ extension SwiftBackend {
         }
         return """
             \(identity)
-            public typealias _Input = Interleaving.Action
+            public typealias _Input = _SwiftTLASystem.Action
             public typealias _Turn = SwiftTLA._OwnedTurn
             public typealias _Said = Swift.Never
 
@@ -51,7 +51,7 @@ extension SwiftBackend {
             public var _said: [_Said] { get { [] } set {} }
             public static func _linkedName(_ turn: _Turn) -> Swift.String { _SwiftTLASystem._turnName(turn) }
             public func _turnIsCurrent(_ turn: _Turn) -> Swift.Bool { _SwiftTLASystem._turnIsCurrent(turn, on: self) }
-            public static func _ownedAction(_ turn: _Turn) -> Interleaving.Action? { _SwiftTLASystem._ownedAction(turn) }
+            public static func _ownedAction(_ turn: _Turn) -> _SwiftTLASystem.Action? { _SwiftTLASystem._ownedAction(turn) }
             public var _finished: Swift.Bool { _SwiftTLASystem._finished(self) }
             public func _turns<E: Swift.Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
                 try _SwiftTLASystem._turns(self, visit)

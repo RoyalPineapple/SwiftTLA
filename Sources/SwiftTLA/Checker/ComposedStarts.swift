@@ -84,16 +84,16 @@ extension SystemSnapshot {
     }
 
     /// Starts the model from one of its initial states, each equally likely when there are several.
-    public static func makeMachine(configuration: Spec.Configuration) throws -> Self {
+    public init(configuredWith configuration: Spec.Configuration) throws {
         var generator = SystemRandomNumberGenerator()
-        return try makeMachine(configuration: configuration, using: &generator)
+        try self.init(configuredWith: configuration, using: &generator)
     }
 
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-    public static func makeMachine(configuration: Spec.Configuration,
-                                   using generator: inout some RandomNumberGenerator) throws -> Self {
+    public init(configuredWith configuration: Spec.Configuration,
+                using generator: inout some RandomNumberGenerator) throws {
         var checking: _FixedConfiguration?
-        return try _randomNativeOutcome(_memberStarts(configuration: configuration, binding: .root, checking: &checking),
+        self = try _randomNativeOutcome(Self._memberStarts(configuration: configuration, binding: .root, checking: &checking),
                                         missing: .noInitialState, using: &generator)
     }
 
@@ -184,7 +184,9 @@ extension SystemSnapshot where Spec.Configuration == EmptyModelConfiguration {
         try initialMachines(configuration: EmptyModelConfiguration(), copies: bounds)
     }
 
-    public static func makeMachine() throws -> Self { try makeMachine(configuration: EmptyModelConfiguration()) }
+    public init(using generator: inout some RandomNumberGenerator) throws {
+        try self.init(configuredWith: EmptyModelConfiguration(), using: &generator)
+    }
 }
 
 /// A system without a Configuration starts as a member with nothing from the model holding it.

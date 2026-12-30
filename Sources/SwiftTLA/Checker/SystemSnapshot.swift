@@ -52,7 +52,8 @@ extension Mailbox: WireMailbox {
 /// the authoring struct. Keep only the pending calls and id pools
 /// that the struct cannot represent. Linked doors retain their own bound
 /// subjects and therefore need no entry here.
-struct WireStorage: Sendable {
+@_documentation(visibility: internal)
+public struct WireStorage: Sendable {
     struct Role: Hashable, Sendable {
         let index: Int
         let copy: Int?
@@ -130,6 +131,36 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     public var snapshot: Self { self }
     private(set) var owner: NetworkOwner
     private(set) var transport: WireStorage
+
+    /// The app keeps the installed wire metadata alongside its actual root. The
+    /// checker already owns it separately, so roots in its graph never carry it.
+    @_documentation(visibility: internal)
+    public func _applicationValue(_ field: WritableKeyPath<Spec.Model, WireStorage?>) -> Spec.Model {
+        guard var value = owner.value as? Spec.Model else {
+            preconditionFailure("An installed system must retain its declared root")
+        }
+        value[keyPath: field] = transport
+        return value
+    }
+
+    @_documentation(visibility: internal)
+    public static func _withValue<Result>(
+        _ value: inout Spec.Model,
+        transport field: WritableKeyPath<Spec.Model, WireStorage?>,
+        _ run: (inout Self) throws -> Result
+    ) throws -> Result {
+        var subject: Self
+        if let installed = value[keyPath: field] {
+            value[keyPath: field] = nil
+            subject = Self(owner: NetworkOwner(value), transport: installed)
+        } else {
+            // A plain Swift initializer supplies a complete value. Install its
+            // endpoints once without selecting a different starting value.
+            subject = try _ownedProjection(value, binding: .root)
+        }
+        defer { value = subject._applicationValue(field) }
+        return try run(&subject)
+    }
 
     /// A declared network can have no wires in a particular state, e.g.
     /// an empty family. Only entirely owned trees use the direct turn path.

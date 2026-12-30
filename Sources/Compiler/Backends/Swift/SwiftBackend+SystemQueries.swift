@@ -44,7 +44,7 @@ extension SwiftBackend {
             }
             if !accessible.isEmpty {
                 ownerParts.append(InvariantQueries.selector("Invariant", for: accessible, owner: ownerName,
-                    subject: ownerName + "." + systemMachineName, readable: true))
+                    subject: "SwiftTLA._CheckedSubject<" + ownerName + ">", readable: true))
                 ownerParts.append("""
                     public func satisfies(_ invariant: Invariant) -> \(nativeBoolType) {
                         invariant._read(self)
@@ -55,7 +55,7 @@ extension SwiftBackend {
                 let selector = accessible.count == invariants.count ? "Invariant" : "MachineInvariant"
                 if selector != "Invariant" {
                     ownerParts.append(InvariantQueries.selector(selector, for: invariants, owner: ownerName,
-                        subject: ownerName + "." + systemMachineName, readable: false))
+                        subject: "SwiftTLA._CheckedSubject<" + ownerName + ">", readable: false))
                 }
                 protocols.append("SwiftTLA._SystemInvariantQueries")
                 specParts.append("""

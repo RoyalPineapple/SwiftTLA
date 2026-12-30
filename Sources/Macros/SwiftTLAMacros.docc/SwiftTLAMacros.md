@@ -48,7 +48,7 @@ struct Counter {
     @Invariant var bounded: Bool { count <= 1 }
 }
 
-var counter = try Counter.makeMachine()
+var counter = try Counter(configuredWith: .init())
 try counter.send(.advance)
 ```
 

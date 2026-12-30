@@ -415,7 +415,7 @@ extension SwiftEmitter {
             let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
             let action = ".\(api.swiftIdentifier)" + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
             let request = holder ? "._input(\(action))" : action
-            let receiverAction = holder ? "Interleaving.Action" : "Action"
+            let receiverAction = holder ? "_SwiftTLASystem.Action" : "Action"
             return """
                 public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> \(receiverAction) {
                     \(request)
@@ -2257,7 +2257,7 @@ extension SwiftEmitter {
         if model.directOwner {
             domains += try fragments.declarations("""
             fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
-                                                         pools: SwiftTLA.MemberIDPools) throws -> Interleaving.Action? {
+                                                         pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
                 switch call.name {
                 \(uniqueCalls.joined(separator: "\n"))
                 default: return nil

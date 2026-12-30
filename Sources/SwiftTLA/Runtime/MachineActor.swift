@@ -42,13 +42,13 @@ public typealias NoServices = any Sendable
 
 /// A machine with no configuration: it starts from its declared state, or one of its initial states.
 public protocol UnconfiguredActorMachine: ActorMachine, PublicDispatchMachine {
-    static func makeMachine() throws -> Self
-    static func makeMachine(_ initial: Self) throws -> Self
+    init(configuredWith configuration: EmptyModelConfiguration) throws
+    init(validating initial: Self) throws
 }
 
 /// A machine with a configuration.
 public protocol ConfiguredActorMachine: ActorMachine, PublicDispatchMachine, ConfiguredGeneratedModel {
-    static func makeMachine(configuration: Configuration) throws -> Self
+    init(configuredWith configuration: Configuration) throws
 }
 
 /// Why a `MachineActor` refused an input or stopped.
@@ -272,49 +272,49 @@ extension MachineActor where Machine.Output == Never, Machine.Gateway == NoServi
 extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Output == Never, Machine.Gateway == NoServices {
     /// Starts the model from its declared state.
     public init() async throws {
-        try await self.init(machine: Machine.makeMachine(), handler: nil)
+        try await self.init(machine: Machine(configuredWith: .init()), handler: nil)
     }
 
     /// Starts the model from `initial`, which must be one of its initial states.
     public init(_ initial: Machine) async throws {
-        try await self.init(machine: Machine.makeMachine(initial), handler: nil)
+        try await self.init(machine: Machine(validating: initial), handler: nil)
     }
 }
 
 extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Gateway == NoServices {
     /// Starts the model from its declared state; `handler` receives its outputs.
     public init(_ handler: @escaping Handler) async throws {
-        try await self.init(machine: Machine.makeMachine(), handler: handler)
+        try await self.init(machine: Machine(configuredWith: .init()), handler: handler)
     }
 
     /// Starts the model from `initial`, which must be one of its initial states; `handler` receives its outputs.
     public init(_ initial: Machine, _ handler: @escaping Handler) async throws {
-        try await self.init(machine: Machine.makeMachine(initial), handler: handler)
+        try await self.init(machine: Machine(validating: initial), handler: handler)
     }
 }
 
 extension MachineActor where Machine: ConfiguredActorMachine, Machine.Output == Never, Machine.Gateway == NoServices {
     /// Starts the model with `configuration` from its declared state.
     public init(configuration: Machine.Configuration) async throws {
-        try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: nil)
+        try await self.init(machine: Machine(configuredWith: configuration), handler: nil)
     }
 
     /// Starts the model with `configuration` from `initial`, which must be one of its initial states.
     public init(_ initial: Machine, configuration: Machine.Configuration) async throws {
-        try await self.init(machine: Machine.makeMachine(initial, configuration: configuration), handler: nil)
+        try await self.init(machine: Machine(validating: initial, configuredWith: configuration), handler: nil)
     }
 }
 
 extension MachineActor where Machine: ConfiguredActorMachine, Machine.Gateway == NoServices {
     /// Starts the model with `configuration` from its declared state; `handler` receives its outputs.
     public init(configuration: Machine.Configuration, _ handler: @escaping Handler) async throws {
-        try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
+        try await self.init(machine: Machine(configuredWith: configuration), handler: handler)
     }
 
     /// Starts the model with `configuration` from `initial`, which must be one of its initial states.
     public init(_ initial: Machine, configuration: Machine.Configuration,
                 _ handler: @escaping Handler) async throws {
-        try await self.init(machine: Machine.makeMachine(initial, configuration: configuration), handler: handler)
+        try await self.init(machine: Machine(validating: initial, configuredWith: configuration), handler: handler)
     }
 }
 
@@ -351,26 +351,26 @@ extension MachineActor {
     /// has none, or the application does not read them).
     public init<Spec: SystemSpecification>(_ handler: Handler? = nil) async throws
         where Machine == SystemSnapshot<Spec>, Spec.Configuration == EmptyModelConfiguration, Spec.Gateway == NoServices {
-        try await self.init(machine: Machine.makeMachine(), handler: handler)
+        try await self.init(machine: Machine(configuredWith: .init()), handler: handler)
     }
 
     /// Makes the actor of a model with members and a configuration.
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, _ handler: Handler? = nil) async throws
         where Machine == SystemSnapshot<Spec>, Spec.Gateway == NoServices {
-        try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
+        try await self.init(machine: Machine(configuredWith: configuration), handler: handler)
     }
 
     /// Makes the actor of a model with members whose own part or members ask services. `services` is the app's one
     /// gateway: every member's requests go to it.
     public init<Spec: SystemSpecification>(services: Spec.Gateway, _ handler: Handler? = nil) async throws
         where Machine == SystemSnapshot<Spec>, Spec.Configuration == EmptyModelConfiguration {
-        try await self.init(machine: Machine.makeMachine(), gateway: services, handler: handler)
+        try await self.init(machine: Machine(configuredWith: .init()), gateway: services, handler: handler)
     }
 
     /// Makes the actor of a model with members and a configuration, with the app's one gateway.
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, services: Spec.Gateway,
                                            _ handler: Handler? = nil) async throws where Machine == SystemSnapshot<Spec> {
-        try await self.init(machine: Machine.makeMachine(configuration: configuration), gateway: services, handler: handler)
+        try await self.init(machine: Machine(configuredWith: configuration), gateway: services, handler: handler)
     }
 }
 
@@ -386,13 +386,13 @@ extension MachineActor where Machine: ServiceMachine {
 extension MachineActor where Machine: ServiceMachine & UnconfiguredActorMachine {
     /// Starts the model from its declared state, with the app's gateway to its services.
     public init(services: Machine.Gateway, _ handler: Handler? = nil) async throws {
-        try await self.init(machine: Machine.makeMachine(), gateway: services, handler: handler)
+        try await self.init(machine: Machine(configuredWith: .init()), gateway: services, handler: handler)
     }
 }
 
 extension MachineActor where Machine: ServiceMachine & ConfiguredActorMachine {
     /// Starts the model with `configuration`, with the app's gateway to its services.
     public init(configuration: Machine.Configuration, services: Machine.Gateway, _ handler: Handler? = nil) async throws {
-        try await self.init(machine: Machine.makeMachine(configuration: configuration), gateway: services, handler: handler)
+        try await self.init(machine: Machine(configuredWith: configuration), gateway: services, handler: handler)
     }
 }

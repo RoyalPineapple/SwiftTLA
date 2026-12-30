@@ -367,13 +367,13 @@ public protocol _ConfiguredStarts: StateMachine {
 }
 
 public protocol ConfiguredGeneratedModel: _ConfiguredStarts, GeneratedModelMachine {
-    static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self
+    init(validating initial: Self, configuredWith configuration: Configuration) throws
 }
 
 /// A generated machine that can be linked without binding any model parameters.
 public protocol ParameterlessGeneratedModel: ConfiguredGeneratedModel where Configuration == EmptyModelConfiguration {
     static func initialMachines() throws -> [Self]
-    static func makeMachine(_ initial: Self) throws -> Self
+    init(validating initial: Self) throws
 }
 
 // An unsupported machine cannot recover a root by running all its initializers.
@@ -392,7 +392,7 @@ extension _ConfiguredStarts {
 
 extension ParameterlessGeneratedModel {
     public static func initialMachines(configuration: Configuration) throws -> [Self] { try initialMachines() }
-    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self { try makeMachine(initial) }
+    public init(validating initial: Self, configuredWith _: Configuration) throws { try self.init(validating: initial) }
 }
 
 extension StateMachine {

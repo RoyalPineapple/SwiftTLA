@@ -211,8 +211,7 @@ extension Gate.Result.Binding {
                 \(members)
                 public typealias _SwiftTLASystem = \(parameter).\(role)Plan
                 public typealias Configuration = _SwiftTLASystem.Configuration
-                public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
-                public static var _checkerSubject: Interleaving.Type { Interleaving.self }
+                \(Gate.Record.applicationSurface(configured: true))
                 public nonisolated static var _swiftTLAReduction: SwiftTLA._ModelReduction<Self> { \(parameter).\(role)Reduction }
                 public nonisolated static var _boundReduction: SwiftTLA._ModelReduction<Self>? { _swiftTLAReduction }
             }
@@ -266,5 +265,35 @@ extension Gate {
         }
         let texts = model.valueTexts.map { "[\(list($0.sorted()) { String(reflecting: $0) })]" } ?? "nil"
         return ".init(enums: [\(enums.joined(separator: ", "))], texts: \(texts))"
+    }
+}
+
+extension Gate.Record {
+    /// Ordinary and specialized holders expose the same value to application code.
+    package static func applicationSurface(configured: Bool) -> String {
+        let subject = "SwiftTLA.SystemSnapshot<_SwiftTLASystem>"
+        let settings = "_SwiftTLASystem.Configuration"
+        let seeded = configured ? "configuredWith settings: \(settings), " : ""
+        let arguments = configured ? "configuredWith: settings, " : ""
+        return """
+        public static var _checkerSubject: \(subject).Type { \(subject).self }
+        public typealias Actor = SwiftTLA.MachineActor<\(subject)>
+
+        public init(configuredWith settings: \(settings)) throws {
+            self = try \(subject)(configuredWith: settings)._applicationValue(\\Self._swiftTLATransport)
+        }
+        public init(\(seeded)using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+            self = try \(subject)(\(arguments)using: &generator)._applicationValue(\\Self._swiftTLATransport)
+        }
+        @discardableResult
+        public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
+            try \(subject)._withValue(&self, transport: \\Self._swiftTLATransport) { try $0.send(input) }
+        }
+        @discardableResult
+        public mutating func send(_ input: _SwiftTLASystem.Action,
+                                  using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws -> [_SwiftTLASystem.Output] {
+            try \(subject)._withValue(&self, transport: \\Self._swiftTLATransport) { try $0.send(input, using: &generator) }
+        }
+        """
     }
 }

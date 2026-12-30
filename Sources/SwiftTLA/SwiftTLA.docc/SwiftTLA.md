@@ -17,7 +17,7 @@ The generated machine runs the model's own compiled methods. It does not
 compile the source model at runtime or use an expression interpreter.
 
 ```swift
-var machine = try IndependentCounter.makeMachine()
+var machine = try IndependentCounter(configuredWith: .init())
 try machine.send(.advance)
 ```
 

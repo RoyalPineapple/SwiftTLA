@@ -9,7 +9,7 @@ methods. The machine runs your own compiled methods.
 
 Generic code can use `ModelDefinition` for standalone models and `CheckableModel` for generic checking.
 
-- A standalone model is its own subject. A model with members runs as its `Interleaving`.
+- Use the model value directly for both standalone and composed models.
 - `Identity` includes control state and is the type of the subject’s `snapshot`.
 - `Action`: a typed action identity and typed parameters.
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
@@ -29,8 +29,8 @@ selects one concrete action with its payload.
 
 ## Direct generated-machine execution
 
-`Model.makeMachine()` selects the preferred start or picks a legal start at random.
-Pass a model value to `Model.makeMachine(_:)` to select a legal start.
+`Model(configuredWith: .init())` selects the preferred start or picks a legal start at random.
+Use `try Model(using: &rng)` for a reproducible draw or `try Model(validating: value)` to validate an explicit standalone start.
 
 `send(_:)` applies a typed input and runs inside steps. `isEnabled(_:)` reports whether one action
 is permitted in the current state. Both methods can throw. Read fields directly on the model. `snapshot` includes hidden control used during execution.

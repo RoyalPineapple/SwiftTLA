@@ -57,7 +57,7 @@ extension SwiftBackend {
                 case .state, .effects, .carried, .position: false
                 }
             }
-            return (receiver.handle, composed ? receiver.type + "." + systemMachineName : receiver.type)
+            return (receiver.handle, composed ? "SwiftTLA._CheckedSubject<" + receiver.type + ">" : receiver.type)
         }
         if let subject {
             surface.inside(WiredSystemSyntax.ownRole, machine: "OwnAction", index: nil)

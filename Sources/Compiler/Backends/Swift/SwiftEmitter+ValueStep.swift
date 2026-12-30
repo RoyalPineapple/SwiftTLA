@@ -139,7 +139,7 @@ extension SwiftEmitter {
         guard !inputs.isEmpty else {
             let hasCases = holder != nil || !model.api.actions.isEmpty || !model.surface.actionCases.isEmpty
             return try nativeDeclarations(Self.noInputReceiver(
-                action: holder == nil ? model.inputActionType : "Interleaving.Action", hasCases: hasCases))
+                action: holder == nil ? model.inputActionType : "_SwiftTLASystem.Action", hasCases: hasCases))
         }
         let allInputs = usesActionAsStepInput
         var steps = ValueStep()
@@ -199,7 +199,7 @@ extension SwiftEmitter {
             \(steps.dispatch())
             """)
         if holder != nil || !allInputs {
-            let action = holder == nil ? model.inputActionType : "Interleaving.Action"
+            let action = holder == nil ? model.inputActionType : "_SwiftTLASystem.Action"
             let unwrap = holder == nil ? "let own = action" :
                 "guard let own = _SwiftTLASystem._ownAction(action) else { throw SwiftTLA.SystemMachineError.memberMismatch }"
             members += try nativeDeclarations("""
