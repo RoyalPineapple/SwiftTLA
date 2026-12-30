@@ -1,7 +1,7 @@
-// The checker's view of a system: its initial states, its successors (the steps of SystemMachine.swift), its claims,
+// The checker's view of a system: its initial states, its successors (the steps of SystemSnapshot.swift), its claims,
 // its fairness and its reports. Built-in claims ask `SystemScheduling` too.
 
-extension SystemMachine {
+extension SystemSnapshot {
     @_documentation(visibility: internal)
     public static var _modelDeclarationName: String { Spec.name }
     @_documentation(visibility: internal)
@@ -17,7 +17,7 @@ extension SystemMachine {
     /// The check's bound on each of the model's dictionary members, by its path from this model: `kitchen.cooks` for
     /// the top model of the check, `cooks` for the kitchen itself. A running app's machine has none.
     public var copyBounds: [String: Int] {
-        let sizes = snapshot.configuration.pools.sizes
+        let sizes = snapshot.settings.pools.sizes
         let bounds = Self._systemCopyRoles.compactMap { role in sizes[role.model].map { (role.role, $0) } }
         return Dictionary(bounds, uniquingKeysWith: { first, _ in first })
     }
@@ -128,7 +128,7 @@ extension SystemMachine {
         var enabled = false
         // A live caller supplies a concrete ID. A bounded check still asks
         // whether this binding is in the check's declared roster.
-        if snapshot.configuration.pools.sizes.isEmpty, Self._isInput(action), !Self._systemCopyRoles.isEmpty {
+        if snapshot.settings.pools.sizes.isEmpty, Self._isInput(action), !Self._systemCopyRoles.isEmpty {
             try visitLive(action, inputOnly: true, resuming: .readiness) { _ in
                 enabled = true
                 return false
@@ -164,7 +164,7 @@ extension SystemMachine {
     // A bound generic owner's packed record has no inverse for its payload-only roles.
     public func _recordedConfiguration() throws -> TLAStateProjection? {
         guard Spec._ownerRecord == nil,
-              Self._systemCopyRoles.allSatisfy({ snapshot.configuration.pools.sizes[$0.model] != nil }) else { return nil }
+              Self._systemCopyRoles.allSatisfy({ snapshot.settings.pools.sizes[$0.model] != nil }) else { return nil }
         return try configuration.formalParameters()
     }
 
@@ -217,8 +217,8 @@ extension SystemMachine {
     /// No candidate enumeration: an unrelated input domain could be the operation that trapped.
     public func _recordedAction(_ call: FormalActionCall) throws -> Action? {
         guard Spec._ownerRecord == nil,
-              Self._systemCopyRoles.allSatisfy({ snapshot.configuration.pools.sizes[$0.model] != nil }) else { return nil }
-        var result = try Spec._recordedOwnerAction(call, pools: snapshot.configuration.pools)
+              Self._systemCopyRoles.allSatisfy({ snapshot.settings.pools.sizes[$0.model] != nil }) else { return nil }
+        var result = try Spec._recordedOwnerAction(call, pools: snapshot.settings.pools)
         let parts = snapshot.members
         let members = Spec.members
         for (index, member) in members.enumerated() {
@@ -405,7 +405,7 @@ extension SystemMachine {
         let row = (query.binding?.owner as? CompletedRow<Self>)?.observation(at: snapshot)
         if let root = snapshot.owned {
             var value = root
-            let machine = Self(snapshot: snapshot)
+            let machine = snapshot
             if case .owned(let observed) = row {
                 value._observeOwned(observed)
             } else {
@@ -415,7 +415,7 @@ extension SystemMachine {
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
         }
-        let source = Self(snapshot: snapshot)
+        let source = snapshot
         let models = snapshot.models
         let shape = source.shape(for: models.members)
         let idle: LinkedReadiness?
@@ -425,7 +425,7 @@ extension SystemMachine {
         case (.idle, _): idle = try source.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query, reception: reception)
         default: idle = nil
         }
-        return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
+        return try Spec.load(SystemModels(members: models.members, configuration: snapshot.settings, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
                 (wire.linkedMember, wire.carried == nil, wire.copyValue, models.queues[index].count)
             }, readiness: idle))
@@ -556,7 +556,7 @@ extension SystemMachine {
     /// Each wire is weakly fair: a message its receiver can take is delivered.
     /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
     public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
-        try Self._memberFairness(configuration: configuration, pools: snapshot.configuration.pools)
+        try Self._memberFairness(configuration: configuration, pools: snapshot.settings.pools)
     }
 
     @_documentation(visibility: internal)
@@ -674,7 +674,7 @@ extension SystemMachine {
 
     /// Each box's fields under its role, and each queue as `_queue_role_effect`.
     public func formalProjection(of snapshot: SystemSnapshot) throws -> TLAStateProjection {
-        try projection(of: snapshot, layout: .flat)
+        try snapshot.projection(layout: .flat)
     }
 
     private static func ownerRecord(at snapshot: SystemSnapshot) throws -> TLARecord? {
@@ -684,7 +684,7 @@ extension SystemMachine {
         return record
     }
 
-    func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
+    func projection(layout: SystemProjection) throws -> TLAStateProjection {
         try Self.project(snapshot, layout: layout, parts: Self.reportParts(snapshot))
     }
 
@@ -808,7 +808,7 @@ extension SystemMachine {
     }
 }
 
-extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
+extension SystemSnapshot where Spec.Configuration == EmptyModelConfiguration {
     /// Every combination of the boxes' initial states, with every queue empty.
     public static func _recordedInitial(_ saved: TLAStateProjection) throws -> Self? {
         try _recordedInitial(saved, configuration: .init())
@@ -829,18 +829,18 @@ extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
 }
 
 /// A system without a Configuration starts as a member with nothing from the model holding it.
-extension SystemMachine: _ConfiguredStarts {
+extension SystemSnapshot: _ConfiguredStarts {
     public typealias Configuration = Spec.Configuration
 }
 
-extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {
+extension SystemSnapshot: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {
     public static func _memberStarts(binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?) throws -> [Self] {
         try _memberStarts(configuration: EmptyModelConfiguration(), binding: binding, checking: &checking)
     }
 }
 
 /// A nested holder exposes only its own inputs and outputs to its parent.
-extension SystemMachine: SystemMemberMachine {
+extension SystemSnapshot: SystemMemberMachine {
     /// This holder's own declarations have been read during its start assembly.
     public static var _firstFixedAssumption: String? { nil }
 
@@ -910,7 +910,7 @@ extension SystemMachine: SystemMemberMachine {
     public func _systemStored(_ model: Spec.Model) throws -> Self {
         if snapshot.owned != nil {
             guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
-            return Self(owned: value, configuration: snapshot.configuration)
+            return Self(owned: value, configuration: snapshot.settings)
         }
         let models = snapshot.installed
         return try restoring(NetworkOwner(model), members: Spec.store(model, into: models), from: models.members)
@@ -940,8 +940,8 @@ enum SystemProjection {
 
 extension StateMachine {
     package func exportedProjection(of snapshot: Identity) throws -> TLAStateProjection {
-        if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
-            return try system.projection(of: state, layout: .exported)
+        if let system = snapshot as? any ScheduledSystem {
+            return try system.projection(layout: .exported)
         }
         return try formalProjection(of: snapshot)
     }
@@ -951,8 +951,8 @@ extension SystemMemberMachine {
     /// Keep a system's queues and nested records. Only the embedded own part
     /// uses the record spelling of a counter. Top-level projections keep the native layout.
     func exportedRecord() throws -> TLAValue {
-        if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
-            return _LinkedFormal.record(try system.projection(of: state, layout: .embedded))
+        if let system = snapshot as? any ScheduledSystem {
+            return _LinkedFormal.record(try system.projection(layout: .embedded))
         }
         let position = Self._embeddedPosition
         let value = _LinkedFormal.record(try formalProjection(of: snapshot),

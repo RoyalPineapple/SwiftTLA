@@ -34,7 +34,7 @@ public protocol _SystemInvariantQueries: SystemSpecification {
 @_documentation(visibility: internal)
 public protocol _SystemInvariantAggregate: SystemSpecification {}
 
-extension SystemMachine where Spec: _OwnedSystemProjection {
+extension SystemSnapshot where Spec: _OwnedSystemProjection {
     @_documentation(visibility: internal)
     public typealias _OwnedState = Spec._OwnedState
 
@@ -50,19 +50,19 @@ extension SystemMachine where Spec: _OwnedSystemProjection {
     }
 }
 
-extension SystemMachine where Spec: _OwnedSystemLoading {
+extension SystemSnapshot where Spec: _OwnedSystemLoading {
     @_documentation(visibility: internal)
     public static func _ownedModel(_ state: Spec._OwnedState) -> Spec.Model { Spec._ownedModel(state) }
 }
 
-extension SystemMachine where Spec: _SystemInvariantQueries {
+extension SystemSnapshot where Spec: _SystemInvariantQueries {
     /// Evaluate only the selected invariant at the current, settled snapshot.
     public func satisfies(_ invariant: Spec._Invariant) throws -> Bool {
         try violatedInvariants(checking: [Spec._property(invariant)], atLevel: 1).isEmpty
     }
 }
 
-extension SystemMachine where Spec: _SystemInvariantAggregate {
+extension SystemSnapshot where Spec: _SystemInvariantAggregate {
     /// Evaluate the parent and every owned role in the checker's normal order.
     public var satisfiesAll: Bool {
         get throws { try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty }

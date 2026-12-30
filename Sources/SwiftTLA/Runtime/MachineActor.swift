@@ -21,7 +21,7 @@
 //   and an input there is not a step the check took.
 
 /// A machine the library can run as an actor: a machine an application sends to, which says which inputs it takes
-/// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemMachine`) has it
+/// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemSnapshot`) has it
 /// from the library.
 public protocol ActorMachine: LiveMachine where Action: Sendable, Output: Sendable {
     /// What the app passes to start the actor so the model's service calls get replies: `any Model.Services`, where a
@@ -324,7 +324,7 @@ extension MachineActor where Machine: GeneratedModelMachine {
 }
 
 /// The actor runs owned handlers synchronously and schedules linked deliveries as later turns.
-extension SystemMachine: ActorMachine {
+extension SystemSnapshot: ActorMachine {
     public typealias Actor = MachineActor<Self>
     public typealias Gateway = Spec.Gateway
 
@@ -350,26 +350,26 @@ extension MachineActor {
     /// Makes the actor of a model with members and no configuration, with `handler` for its outputs (nil: the model
     /// has none, or the application does not read them).
     public init<Spec: SystemSpecification>(_ handler: Handler? = nil) async throws
-        where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration, Spec.Gateway == NoServices {
+        where Machine == SystemSnapshot<Spec>, Spec.Configuration == EmptyModelConfiguration, Spec.Gateway == NoServices {
         try await self.init(machine: Machine.makeMachine(), handler: handler)
     }
 
     /// Makes the actor of a model with members and a configuration.
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, _ handler: Handler? = nil) async throws
-        where Machine == SystemMachine<Spec>, Spec.Gateway == NoServices {
+        where Machine == SystemSnapshot<Spec>, Spec.Gateway == NoServices {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
     }
 
     /// Makes the actor of a model with members whose own part or members ask services. `services` is the app's one
     /// gateway: every member's requests go to it.
     public init<Spec: SystemSpecification>(services: Spec.Gateway, _ handler: Handler? = nil) async throws
-        where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+        where Machine == SystemSnapshot<Spec>, Spec.Configuration == EmptyModelConfiguration {
         try await self.init(machine: Machine.makeMachine(), gateway: services, handler: handler)
     }
 
     /// Makes the actor of a model with members and a configuration, with the app's one gateway.
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, services: Spec.Gateway,
-                                           _ handler: Handler? = nil) async throws where Machine == SystemMachine<Spec> {
+                                           _ handler: Handler? = nil) async throws where Machine == SystemSnapshot<Spec> {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), gateway: services, handler: handler)
     }
 }

@@ -14,9 +14,9 @@ extension Gate.Result {
     /// The comparison driver supplies both the checked declaration and its generated machine. The module encodes the
     /// linked tables when the selection and the model allow it, and is otherwise the concrete export, with the reason.
     package func comparisonExport<Spec: SystemSpecification>(
-        for machine: SystemMachine<Spec>.Type, checking selected: Set<SystemMachine<Spec>.Property>? = nil
+        for machine: SystemSnapshot<Spec>.Type, checking selected: Set<SystemSnapshot<Spec>.Property>? = nil
     ) throws -> ComparisonExport where Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
+        typealias M = SystemSnapshot<Spec>
         guard diagnostics.isEmpty, let root = M.declaration,
               let model = declarations.first(where: { $0.record.name == root.name && $0.record.digest == root.digest })?.model else {
             throw EvidenceFormatError.invalidField(record: Spec.name, field: "model declaration")

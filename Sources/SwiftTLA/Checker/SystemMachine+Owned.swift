@@ -11,14 +11,14 @@ extension SystemSnapshot {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     init(owned value: any _LinkedComposable, configuration: SystemConfiguration) {
         // Events live until the turn publishes. A restored business value
         // never carries an earlier publication into its next action.
         var stored = value
         stored._drainOwnedOutputs()
         let storage = WireStorage(leases: LinkedLeases(), configuration: configuration)
-        snapshot = SystemSnapshot(Spec.self, owner: NetworkOwner(stored), transport: storage)
+        self.init(owner: NetworkOwner(stored), transport: storage)
     }
 
     /// The absence of an owned root is a property of the declaration. An error

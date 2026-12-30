@@ -1,6 +1,6 @@
-// The plumbing that lets one `SystemMachine` hold members of different types: each member's generated machine behind
+// The plumbing that lets one `SystemSnapshot` hold members of different types: each member's generated machine behind
 // an existential, the wires between them, the system's claims, and what `@TLAModel` writes for a
-// system. Nothing here decides a step of the system; `SystemMachine.swift` takes the steps as the engine model
+// system. Nothing here decides a step of the system; `SystemSnapshot.swift` takes the steps as the engine model
 // `SystemScheduling` decides.
 //
 // See Documentation/CheckingMachinesTogether.md.
@@ -44,7 +44,7 @@ public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject:
 /// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes
 /// with no outside input. A model of `@Action` steps has no inside step; `@TLAModel` gives it the conformance and the
 /// defaults below give it the rest. A model with a `@Process` has one inside step for each turn of its process, which
-/// its generated machine declares. A wired model (`SystemMachine`) has its deliveries and its members' inside steps.
+/// its generated machine declares. A wired model (`SystemSnapshot`) has its deliveries and its members' inside steps.
 public protocol SystemMemberMachine: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
     /// Process obligations exist before a dictionary has any live copies.
@@ -123,11 +123,11 @@ public protocol SystemMemberMachine: StateMachine {
     @_documentation(visibility: internal)
     func isIdle(reading query: _AuthoredCursor.Query) throws -> Bool
     /// The inside steps that each `@Linked` member's actor takes, at any depth, one set for each member: see
-    /// `SystemMachine._systemLinkedRunners`.
+    /// `SystemSnapshot._systemLinkedRunners`.
     @_documentation(visibility: internal)
     static var _systemLinkedRunners: [Set<Int>] { get }
     /// The deliveries of `@Linked` members' outputs to `@Outputs` methods, at any depth: see
-    /// `SystemMachine._systemAnswerSteps`.
+    /// `SystemSnapshot._systemAnswerSteps`.
     @_documentation(visibility: internal)
     static var _systemAnswerSteps: Set<Int> { get }
     /// The dictionary members at any depth inside the model, by name and the model of their copies.
@@ -320,7 +320,7 @@ public protocol SystemSpecification: Sendable {
     static func _ownerLabels(_ action: OwnAction) -> [String]
     static func _ownerReplies(_ action: OwnAction) -> Bool
     static func _ownerLocation(_ name: String) -> AuthoredBranchLocation?
-    static func _ownerFairness(_ configuration: Configuration) throws -> [MachineFairnessCondition<SystemSnapshot, Action>]
+    static func _ownerFairness(_ configuration: Configuration) throws -> [MachineFairnessCondition<SystemSnapshot<Self>, Action>]
     static func _ownerFields(_ model: Model) -> [(name: String, value: String)]
     static var _ownerFieldNames: [String] { get }
     static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection
@@ -396,7 +396,7 @@ extension SystemSpecification {
     public static func _ownerLabels(_ action: OwnAction) -> [String] { [] }
     public static func _ownerReplies(_ action: OwnAction) -> Bool { false }
     public static func _ownerLocation(_ name: String) -> AuthoredBranchLocation? { nil }
-    public static func _ownerFairness(_ configuration: Configuration) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] { [] }
+    public static func _ownerFairness(_ configuration: Configuration) throws -> [MachineFairnessCondition<SystemSnapshot<Self>, Action>] { [] }
     public static func _ownerFields(_ model: Model) -> [(name: String, value: String)] { [] }
     public static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection { try _nativeFormalProjection([]) }
     public static var _ownerPosition: (field: String, constant: String?)? { nil }
@@ -564,7 +564,7 @@ extension SystemSpecification {
     static func updatedOwner(_ owner: NetworkOwner?, _ members: [SystemMemberState],
                              _ configuration: SystemConfiguration, queues: [any WireMailbox]) throws -> NetworkOwner {
         var models = SystemModels(members: members, configuration: configuration, owner: owner)
-        let wires = SystemMachine<Self>.wires(for: members)
+        let wires = SystemSnapshot<Self>.wires(for: members)
         guard queues.count == wires.count else { throw SystemMachineError.memberMismatch }
         for (wire, queue) in zip(wires, queues) {
             let role = WireStorage.Role(index: wire.linkedMember, copy: wire.copyNumber)
@@ -825,7 +825,7 @@ public struct SystemMemberState: Hashable, Sendable {
     /// A nested network also owes a check of its own queues.
     var turnsDecideIdleness: Bool {
         func local(_ member: any SystemMemberMachine) -> Bool {
-            member is any ModelDefinition || (member.snapshot as? SystemSnapshot)?.owned != nil
+            member is any ModelDefinition || (member as? any ScheduledSystem)?.owned != nil
         }
         if let base { return local(base) }
         return copies.allSatisfy { local($0.machine) }
@@ -913,7 +913,7 @@ public struct SystemModels: Sendable {
 
     private func load<Machine: SystemMemberMachine>(_ machine: Machine, at role: WireStorage.Role) throws -> Machine.SystemModel {
         guard let readiness = observed?.readiness else { return try machine._systemModelForStep() }
-        if let snapshot = machine.snapshot as? SystemSnapshot, var root = snapshot.owned {
+        if let snapshot = machine as? any ScheduledSystem, var root = snapshot.owned {
             let sites = readiness.children[role] ?? [:]
             root._observeOwned(try snapshot.observe(root, inspected: sites))
             guard let model = root as? Machine.SystemModel else { throw SystemMachineError.memberMismatch }
@@ -1206,7 +1206,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
     }
 
-    typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
+    typealias TemporalPredicate = @Sendable (SystemSnapshot<Spec>, SystemSnapshot<Spec>) throws -> Bool
 
     struct Claims: Sendable {
         // Preserve the child's allCases indices. An action-site assertion
@@ -1285,10 +1285,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let actionConstraintNames: [String]
     let allowsStep: (@Sendable (SystemMemberState, SystemMemberState, Int, _AuthoredCursor.Query) throws -> Bool)?
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
-        -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>]
+        -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot<Spec>>>]
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
-    let fairness: @Sendable (Spec.Configuration, MemberIDPools, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
+    let fairness: @Sendable (Spec.Configuration, MemberIDPools, Int) throws -> [MachineFairnessCondition<SystemSnapshot<Spec>, Spec.Action>]
     let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
     let describe: @Sendable (SystemMemberState, String) throws -> [String]
@@ -1454,11 +1454,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             guard Machine._systemInsideStepCount > 0 else { return [] }
             let conditions = try Machine._memberFairness(configuration: EmptyModelConfiguration(), pools: pools)
             return pools.ids(of: MemberID<Machine.SystemModel>.self).flatMap { id in
-                conditions.map { condition -> MachineFairnessCondition<SystemSnapshot, Spec.Action> in
+                conditions.map { condition -> MachineFairnessCondition<SystemSnapshot<Spec>, Spec.Action> in
                     let matches = condition.matches
                     // Without a projection of its own, a step makes progress when it changes any variable of the
                     // system, as the export's WF_vars says: its queues and the other members count too.
-                    let changes = condition.changes.map { projected -> @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool in
+                    let changes = condition.changes.map { projected -> @Sendable (SystemSnapshot<Spec>, SystemSnapshot<Spec>) throws -> Bool in
                         { before, after in
                             guard let first = before.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
                             else { return false }
@@ -1657,9 +1657,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         temporal = { state, checking, index in
             let selected = own(checking)
             guard !selected.isEmpty else { return [:] }
-            var result: [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
+            var result: [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot<Spec>>>] = [:]
             for (claim, condition) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
-                result[property(claim)] = condition.map { leaf -> _TemporalPredicate<SystemSnapshot> in
+                result[property(claim)] = condition.map { leaf -> _TemporalPredicate<SystemSnapshot<Spec>> in
                     leaf.project { start, end in
                         (try start.members[index].machine(as: Machine.self).snapshot,
                          try end.members[index].machine(as: Machine.self).snapshot)
@@ -1673,7 +1673,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             return Dictionary(ids.map { (property($0.key), $0.value) }) { first, _ in first }
         }
         fairness = { settings, pools, index in
-            typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
+            typealias Condition = MachineFairnessCondition<SystemSnapshot<Spec>, Spec.Action>
             return try Machine._memberFairness(configuration: configuration(settings), pools: pools).map { condition -> Condition in
                 let matches = condition.matches
                 // Without a projection of its own, a step makes progress when it changes any variable of the system,
@@ -1784,7 +1784,7 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
     mutating func bind(_ members: [SystemMemberState]) {
         inboxes.removeAll(keepingCapacity: true)
         publications.removeAll(keepingCapacity: true)
-        wires = SystemMachine<Spec>.wires(for: members) { index, wire in
+        wires = SystemSnapshot<Spec>.wires(for: members) { index, wire in
             let role = WireStorage.Role(index: wire.linkedMember, copy: wire.copyNumber)
             if wire.carried == nil { publications[role] = index } else { inboxes[role] = index }
         }
@@ -1975,7 +1975,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         case .invalid: throw SystemMachineError.memberMismatch
         case .retire: step = SystemBoxStep(members: [], requests: [])
         case .resume:
-            step = try SystemMachine<Spec>.returnStep(value, to: receipt.value, through: call.caller.path[...], models: models)
+            step = try SystemSnapshot<Spec>.returnStep(value, to: receipt.value, through: call.caller.path[...], models: models)
         }
         step.acknowledged = leases
         return step
@@ -2105,14 +2105,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool)
-        case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot, _AuthoredCursor.Query) throws -> Bool)
+        case move(swiftName: String, @Sendable (SystemSnapshot<Spec>, SystemSnapshot<Spec>, _AuthoredCursor.Query) throws -> Bool)
         case reachable(@Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool)
         case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)?,
                       @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)
         /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
         case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model, _AuthoredCursor.Query) throws
             -> [(id: String, formula: @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)])
-        case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, any _RefinementVisitor<SystemMachine<Spec>>) throws -> Void)
+        case refinement(swiftName: String, @Sendable (SystemSnapshot<Spec>, any _RefinementVisitor<SystemSnapshot<Spec>>) throws -> Void)
     }
 
     let property: Spec.Property
@@ -2132,7 +2132,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
                             _ holds: @escaping @Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after, query in
             try _authoredMove(from: before, to: after, load: { snapshot in
-                try SystemMachine<Spec>.model(at: snapshot, reading: query, observing: observesSystem)
+                try SystemSnapshot<Spec>.model(at: snapshot, reading: query, observing: observesSystem)
             }) { try holds($0, $1, query) }
         }, observesSystem: observesSystem)
     }

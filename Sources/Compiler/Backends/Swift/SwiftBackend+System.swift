@@ -8,7 +8,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// The members `@TLAModel` writes in a model with members: the specification that `SystemMachine` runs.
+/// The members `@TLAModel` writes in a model with members: the specification that `SystemSnapshot` runs.
 ///
 /// The model's own syntax gives the roles, the `@Outputs` methods and the claims. Everything a member declares is named
 /// through the member's checked subject (its actions, effects and properties), so Swift
@@ -83,12 +83,12 @@ extension SwiftBackend {
         return """
             @_documentation(visibility: internal)
             public static func _ownerFairness(_ configuration: Configuration) throws
-                -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+                -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action>] {
                 try Model._ownerConditions(configuration: configuration).map { condition
-                    -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+                    -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action> in
                     let matches = condition.matches
                     let changes = condition.changes.map { projected
-                        -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> \(nativeBoolType) in
+                        -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> \(nativeBoolType) in
                         { before, after in
                             try projected(before._model(as: Model.self), after._model(as: Model.self))
                         }
@@ -1134,7 +1134,7 @@ extension SwiftBackend {
         return observed.declarations + configurationType + ownedTakes + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
-        public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
+        public typealias \(checked) = SwiftTLA.SystemSnapshot<\(specification)>
 
         public static var _checkerSubject: \(checked).Type { \(checked).self }
 
@@ -1398,7 +1398,7 @@ extension SwiftBackend {
     /// appear in the formal record.
     static func ownedFormal(_ system: WiredSystemSyntax.System) -> String {
         // A lexical holder can lack the full formal model. Use the same compiled
-        // process layout as SystemMachine's embedded projection.
+        // process layout as SystemSnapshot's embedded projection.
         let frame = system.own?.hasProcess == true
             ? ", position: \(systemSpecificationName)._ownerPosition?.field, locals: \(systemSpecificationName)._ownerLocals"
             : ""

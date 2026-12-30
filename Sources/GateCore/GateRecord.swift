@@ -197,7 +197,7 @@ extension Gate.Result.Binding {
                 \(members)
                 public typealias _SwiftTLASystem = \(parameter).\(role)Plan
                 public typealias Configuration = _SwiftTLASystem.Configuration
-                public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
+                public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
                 public static var _checkerSubject: Interleaving.Type { Interleaving.self }
                 public nonisolated static var _swiftTLAReduction: SwiftTLA._ModelReduction<Self> { \(parameter).\(role)Reduction }
                 public nonisolated static var _boundReduction: SwiftTLA._ModelReduction<Self>? { _swiftTLAReduction }

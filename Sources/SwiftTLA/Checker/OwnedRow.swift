@@ -55,7 +55,7 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
 
 /// Checking enumerates the same operations that _ModelRun selects. Keep every
 /// occurrence here. The public successor visitor projects distinct transitions.
-extension SystemMachine {
+extension SystemSnapshot {
     enum Row {
         case value(any _LinkedComposable)
         case linked(SystemModels, Shape)
@@ -182,7 +182,7 @@ extension SystemMachine {
                 guard let action else { throw SystemMachineError.memberMismatch }
                 let observations = next._said.compactMap(Root._ownedObservation)
                 precondition(observations.count == next._said.count, "Missing public output observation")
-                let after = Self(owned: next, configuration: snapshot.configuration)
+                let after = Self(owned: next, configuration: snapshot.settings)
                 let moves = number == nil || SystemScheduling.isMove(
                     changed: after.snapshot != snapshot, said: !observations.isEmpty)
                 try replay?.verifyRecordedAttempt()
@@ -391,7 +391,7 @@ extension SystemMachine {
                    try !Spec._acceptsArguments(selected, on: snapshot._model(as: Spec.Model.self), refusals: cursor?.refusals) { return }
                 return try offer(selected)
             }
-            try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), pools: snapshot.configuration.pools, offer)
+            try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), pools: snapshot.settings.pools, offer)
         }
 
         func turns<Root: _LinkedComposable>(_ root: Root) throws {
@@ -474,8 +474,8 @@ extension SystemMachine {
                     if let readiness {
                         let idle = readiness.observed(models, on: shape).map { RowIdle.linked(.init(isIdle: $0, children: readiness.children)) }
                             ?? .incomplete { snapshot in
-                                let machine = Self(snapshot: snapshot)
-                                let models = snapshot.models
+                                guard let machine = snapshot as? Self else { throw ExplorationError.configurationMismatch }
+                                let models = machine.models
                                 let shape = machine.shape(for: models.members)
                                 return try readiness.complete(models, on: shape)
                             }

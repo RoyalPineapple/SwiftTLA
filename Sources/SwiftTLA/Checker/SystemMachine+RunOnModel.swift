@@ -1,4 +1,4 @@
-extension SystemMachine {
+extension SystemSnapshot {
     public static var _requiresOldestFirst: Bool {
         (Spec.Model.self as? any _TurnScheduling.Type)?._requiresOldestFirst == true
     }
@@ -12,7 +12,7 @@ extension SystemMachine {
                                     schedule: &schedule, deliver: deliver)
             return
         }
-        let configuration = snapshot.configuration
+        let configuration = snapshot.settings
         func execute<Model: _LinkedComposable>(_ model: Model) throws {
             guard Model.self == Spec.Model.self, Model._Input.self == Action.self, Model._Said.self == Spec.Output.self else {
                 throw SystemMachineError.memberMismatch

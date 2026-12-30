@@ -57,7 +57,7 @@ public struct _TurnOrder: Sendable {
     }
 }
 
-/// A machine an application runs: the generated machine of a model, or the `SystemMachine` of a model with members.
+/// A machine an application runs: the generated machine of a model, or the `SystemSnapshot` of a model with members.
 /// `@TLAModel` gives the conformance; the library gives `send(_:)` and `connect(_:isolation:)`.
 public protocol LiveMachine: StateMachine, _TurnScheduling {
     /// What leaves the model: its `@Outputs` enum, or, for a model with members, the generated `Output` enum.

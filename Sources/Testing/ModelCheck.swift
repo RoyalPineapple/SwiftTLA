@@ -73,7 +73,7 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
     maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
-    where Model._SwiftTLACheckerSubject == SystemMachine<Spec>
+    where Model._SwiftTLACheckerSubject == SystemSnapshot<Spec>
 
 /// Checks a model with members, one configuration and copies: `configuration:` as for `#check(_:configuration:)`,
 /// `copies:` as for `#check(_:copies:)`. The other arguments are those of `#check(_:)`.
@@ -82,7 +82,7 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     _ model: Model.Type, configuration: Spec.Configuration, copies: [PartialKeyPath<Model>: Int],
     claims: (Model) -> Any..., failing: (Model) -> Any..., maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
-    where Model._SwiftTLACheckerSubject == SystemMachine<Spec>
+    where Model._SwiftTLACheckerSubject == SystemSnapshot<Spec>
 
 /// Checks an assumption-only model: one with settings and `@Assumption` properties but no state or steps. The check
 /// runs the author's own getters, in declaration order, with the configuration given, as the app's Swift would run

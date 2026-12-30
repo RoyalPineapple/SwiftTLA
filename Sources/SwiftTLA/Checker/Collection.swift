@@ -120,22 +120,16 @@ package struct RunEvidence<M: StateMachine>: Sendable {
 
     package init(retaining: Bool = false) { collecting = retaining }
 
-    /// The generated subject is the stored value. A composed subject has a
-    /// value-only wrapper around the saved transport. Neither runs an initializer.
-    private static var projectsStoredValues: Bool {
-        (M.self == M.Identity.self && M.self is any GeneratedModelMachine.Type) || M.self is any ScheduledSystem.Type
-    }
+    /// Reuse a collected value whenever it is its own complete identity.
+    private static var projectsStoredValues: Bool { M.self == M.Identity.self }
 
     func machine(at id: Int) -> M {
         guard let rows, Self.projectsStoredValues else { return additional[id] }
         if id >= rows.values.count { return additional[id - rows.values.count] }
-        let value = rows.values[id]
-        if let direct = value as? M { return direct }
-        guard let system = M.self as? any ScheduledSystem.Type, let snapshot = value as? SystemSnapshot,
-              let restored = system.init(snapshot: snapshot) as? M else {
+        guard let value = rows.values[id] as? M else {
             preconditionFailure("An actor must match its own collected state")
         }
-        return restored
+        return value
     }
 
     mutating func admitted(_ machine: M, as id: Int, initial: Bool) throws {

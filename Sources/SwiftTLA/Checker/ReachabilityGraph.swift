@@ -1672,7 +1672,7 @@ extension SystemClaim {
     /// keeps its own control and nested queues. Deliveries belong to wires, independently of the
     /// order the two models declare their members.
     public static func refinement<Target: SystemSpecification>(
-        _ property: Spec.Property, name: String, swiftName: String, target: SystemMachine<Target>.Type,
+        _ property: Spec.Property, name: String, swiftName: String, target: SystemSnapshot<Target>.Type,
         behavior: ModelBehavior, roles: [String: String], mapping: @escaping @Sendable (Spec.Model) throws -> Target.Model
     ) -> Self {
         Self(property: property, name: name, kind: .refinement(swiftName: swiftName) { source, visitor in
@@ -1703,7 +1703,7 @@ extension SystemClaim {
             }
             let starts = start.snapshot.members
             try visitor.visit(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
-                let model = try mapping(SystemMachine<Spec>.model(at: snapshot))
+                let model = try mapping(SystemSnapshot<Spec>.model(at: snapshot))
                 guard Target._refinementConfiguration(of: model) == configuration else {
                     throw ExplorationError.configurationMismatch
                 }

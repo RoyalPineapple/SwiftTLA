@@ -5,9 +5,9 @@ import SwiftTLAMacros
 ///
 /// ## The system described by the model
 ///
-/// `SystemMachine` connects typed Swift machines through wires. One machine might send a request and another might handle it later. The wire holds the request in its queue until delivery occurs.
+/// `SystemSnapshot` connects typed Swift machines through wires. One machine might send a request and another might handle it later. The wire holds the request in its queue until delivery occurs.
 ///
-/// This model works with numeric IDs. Boxes (members of the system) have IDs from 1 through `boxes`. Wires have IDs from 1 through `senders.count`. `SystemMachine` keeps each member's actual state and the actual messages waiting on each wire. It calls generated functions from this model for decisions. The customer's state graph therefore needs the member states and message queues; the model's counting and scheduling evidence belongs to the engine model.
+/// This model works with numeric IDs. Boxes (members of the system) have IDs from 1 through `boxes`. Wires have IDs from 1 through `senders.count`. `SystemSnapshot` keeps each member's actual state and the actual messages waiting on each wire. It calls generated functions from this model for decisions. The customer's state graph therefore needs the member states and message queues; the model's counting and scheduling evidence belongs to the engine model.
 ///
 /// An inside step is a step the system can take without receiving an outside input. IDs 1 through the number of wires are deliveries on those wires. The remaining consecutive step IDs identify process turns, in member order. A member's turn can itself be a delivery within a nested wired system. The inside step IDs therefore span 1 through `wires + processes`.
 ///
@@ -90,7 +90,7 @@ struct SystemScheduling {
     /// What the last pick did.
     enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, processTurn }
 
-    /// The number of boxes. A check instance binds small values; `SystemMachine` binds the system's.
+    /// The number of boxes. A check instance binds small values; `SystemSnapshot` binds the system's.
     let boxes: Int
     /// For each wire, the box whose requests it carries.
     let senders: [Int]
@@ -164,7 +164,7 @@ struct SystemScheduling {
         progress = Array(repeating: false, count: processes)
     }
 
-    // MARK: The decisions `SystemMachine` calls
+    // MARK: The decisions `SystemSnapshot` calls
 
     /// A process that finished is not blocked. An action-only model still has an ordinary deadlock when a caller
     /// explicitly asks to check for it. `unfinishedProcess` includes all processes inside every nested member.

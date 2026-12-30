@@ -114,7 +114,7 @@ enum RowIdle: Sendable {
     case linked(LinkedReadiness)
     // Room may hide a receiver's local turn. Preserve the completed sites
     // and ask only about the missing member if the judge needs this state.
-    case incomplete(@Sendable (SystemSnapshot) throws -> LinkedReadiness)
+    case incomplete(@Sendable (any ScheduledSystem) throws -> LinkedReadiness)
 }
 
 private protocol ObservingIdle: CollectedEnabledness {
@@ -124,7 +124,7 @@ private protocol ObservingIdle: CollectedEnabledness {
 /// A concrete source, never its VIEW representative. The same synchronous
 /// binding answers getter demands and resumes the turn producer at expansion.
 struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
-    let machine: SystemMachine<Spec>
+    let machine: SystemSnapshot<Spec>
     let order: PendingOrder
     let observingIdle: Bool
     var turns = OwnedReadinessReuse<Spec>()
@@ -143,7 +143,7 @@ protocol LinkedIdleSource: CollectedEnabledness {
 /// An exhaustive idle query has demanded the inside sites, but not the outside
 /// inputs. Keep each demanded occurrence with its script until the source expands.
 struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle {
-    typealias Machine = SystemMachine<Spec>
+    typealias Machine = SystemSnapshot<Spec>
     let machine: Machine
     let order: PendingOrder
     var multipleMatches: Locked<Bool>?
@@ -307,7 +307,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
     }
 }
 
-extension SystemMachine: CollectingOwner {
+extension SystemSnapshot: CollectingOwner {
     fileprivate func enablednessBinding(
         order: PendingOrder, observingIdle: Bool, enclosing: OwnedProcess<Action>?, multipleMatches: Locked<Bool>?
     ) -> _AuthoredEnabledness.Binding? {
@@ -327,7 +327,7 @@ extension SystemMachine: CollectingOwner {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
         if let row = query.binding?.owner as? CompletedRow<Self> {
-            guard let observed = row.endpoint(where: { Self(snapshot: $0).configuration == configuration && $0.owner.matches(model) })
+            guard let observed = row.endpoint(where: { $0.configuration == configuration && $0.owner.matches(model) })
             else { throw ExplorationError.configurationMismatch }
             return observed.enabled(action)
         }

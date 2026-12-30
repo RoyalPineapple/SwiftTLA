@@ -2,7 +2,7 @@ extension LinkedReturnAddress {
     var caller: String { path.isEmpty ? "self" : path.joined(separator: ".") }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Resolve the exact chain of bindings even if a retired caller is no longer present.
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]? {
         // A terminal service belongs to this holder. Only real forwarding
@@ -50,7 +50,7 @@ extension SystemMachine {
         var members = models.members
         for change in step.members { members[change.box] = change.member }
         if let owner = step.owner {
-            return Self(members: members, configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
+            return Self(members: members, configuration: snapshot.settings, owner: owner, leases: snapshot.leases)
         }
         return try restoring(snapshot.owner, members: members, from: models.members)
     }
@@ -111,15 +111,15 @@ extension SystemSpecification {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Carry each installed driver's FIFO and the matching return endpoint together.
     /// A target may reorder or rename roles and change the declared capacities.
     func project<Source: SystemSpecification>(
-        _ model: Spec.Model, from source: SystemSnapshot, in _: Source.Type,
+        _ model: Spec.Model, from source: SystemSnapshot<Source>, in _: Source.Type,
         roles: [Int], sourceMembers: [SystemMemberState]
     ) throws -> Self {
         let owner = NetworkOwner(model)
-        let target = SystemModels(members: roles.map { sourceMembers[$0] }, configuration: snapshot.configuration, owner: owner)
+        let target = SystemModels(members: roles.map { sourceMembers[$0] }, configuration: snapshot.settings, owner: owner)
         let stored = try Spec.store(model, into: target)
         var leases = LinkedLeases()
         let queues = try Self.wires(for: stored).map { wire in
@@ -150,7 +150,7 @@ extension SystemMachine {
             }
             return queue.resized(to: wire.capacity)
         }
-        let installed = try Spec.updatedOwner(owner, stored, snapshot.configuration, queues: queues)
-        return Self(members: stored, configuration: snapshot.configuration, owner: installed, leases: leases)
+        let installed = try Spec.updatedOwner(owner, stored, snapshot.settings, queues: queues)
+        return Self(members: stored, configuration: snapshot.settings, owner: installed, leases: leases)
     }
 }

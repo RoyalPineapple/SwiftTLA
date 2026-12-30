@@ -1,4 +1,4 @@
-// SystemMachine binds the authored owner to its live member IDs, directed
+// SystemSnapshot binds the authored owner to its live member IDs, directed
 // routes and delivery sites. Every physical receiver holds one Driver with
 // its typed Mailboxes. The owner and its children commit their effects in
 // order. A check visits each legal binding. A live run uses LiveExecution
@@ -100,7 +100,7 @@ extension SystemSpecification {
     }
 
     fileprivate static func labels(_ parts: [SystemMemberState], _ storage: WireStorage) -> [WireLabels] {
-        let wires = SystemMachine<Self>.wires(for: parts)
+        let wires = SystemSnapshot<Self>.wires(for: parts)
         let queues = queues(parts)
         precondition(wires.count == queues.count)
         return zip(wires, queues).map { wire, queue in
@@ -137,15 +137,15 @@ extension SystemSpecification {
 
 /// One root value per system. Member lists are projections used by the
 /// selected input, process, claim or report. No snapshot owns a second tree.
-public struct SystemSnapshot: Hashable, Sendable {
+public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable {
+    public var snapshot: Self { self }
     private(set) var owner: NetworkOwner
-    private let specification: any SystemSpecification.Type
     private(set) var transport: WireStorage
 
     /// A declared network can have no wires in a particular state, e.g.
     /// an empty family. Only entirely owned trees use the direct turn path.
     var owned: (any _LinkedComposable)? {
-        guard !specification._hasLinkedMembers else { return nil }
+        guard !Spec._hasLinkedMembers else { return nil }
         guard let model = owner.value as? any _LinkedComposable else {
             preconditionFailure("An owned start must supply a model with turns")
         }
@@ -153,57 +153,53 @@ public struct SystemSnapshot: Hashable, Sendable {
     }
 
     func observe(_ root: any _LinkedComposable, inspected: [Int: Bool]) throws -> _OwnedReadiness {
-        func read<S: SystemSpecification>(_: S.Type) throws -> _OwnedReadiness {
-            try SystemMachine<S>(snapshot: self).observeOwned(root, exhaustive: true, inspectedSites: inspected)
-        }
-        return try read(specification)
+        try observeOwned(root, exhaustive: true, inspectedSites: inspected)
     }
 
     var installed: SystemModels {
-        SystemModels(members: members, configuration: configuration, owner: owner, leases: leases)
+        SystemModels(members: members, configuration: settings, owner: owner, leases: leases)
     }
 
     var models: SystemModels {
         var models = installed
-        models.queues = specification.queues(models.members)
+        models.queues = Spec.queues(models.members)
         return models
     }
 
     var members: [SystemMemberState] {
         do {
-            return try specification.installed(owner, transport)
+            return try Spec.installed(owner, transport)
         } catch {
             preconditionFailure("An installed root must project its declared members: \(error)")
         }
     }
 
     mutating func install(_ parts: [SystemMemberState]) throws {
-        guard specification._hasLinkedMembers else { throw SystemMachineError.memberMismatch }
-        owner = try specification.updatedOwner(owner, parts, configuration, queues: physicalQueues)
-        transport.child = specification.mount(parts)
+        guard Spec._hasLinkedMembers else { throw SystemMachineError.memberMismatch }
+        owner = try Spec.updatedOwner(owner, parts, settings, queues: physicalQueues)
+        transport.child = Spec.mount(parts)
     }
 
-    init(_ spec: any SystemSpecification.Type, owner: NetworkOwner, transport: WireStorage) {
+    init(owner: NetworkOwner, transport: WireStorage) {
         self.owner = owner
-        self.specification = spec
         self.transport = transport
     }
 
-    var physicalQueues: [any WireMailbox] { specification.queues(members) }
+    var physicalQueues: [any WireMailbox] { Spec.queues(members) }
 
     /// The enclosing roster reached each concrete site. Remaining local
     /// evidence consists of nested queues. A synchronous handler can hide
     /// its child's success, so that scope still needs its own observation.
-    fileprivate var afterObservedTurns: Bool? {
-        guard specification._hasLinkedMembers else { return true }
-        guard !specification.settlesMembers else { return nil }
+    var afterObservedTurns: Bool? {
+        guard Spec._hasLinkedMembers else { return true }
+        guard !Spec.settlesMembers else { return nil }
         let parts = members
-        if !SystemScheduling.isIdle(length: specification.queues(parts).map(\.count), enabled: [], membersIdle: true) {
+        if !SystemScheduling.isIdle(length: Spec.queues(parts).map(\.count), enabled: [], membersIdle: true) {
             return false
         }
         for state in parts {
             for member in state.machines {
-                guard let child = member.snapshot as? SystemSnapshot else { continue }
+                guard let child = member as? any ScheduledSystem else { continue }
                 let idle = child.afterObservedTurns
                 if idle != true { return idle }
             }
@@ -211,17 +207,17 @@ public struct SystemSnapshot: Hashable, Sendable {
         return true
     }
     var leases: LinkedLeases { transport.leases }
-    var configuration: SystemConfiguration { transport.configuration }
+    var settings: SystemConfiguration { transport.configuration }
 
     // Local ticket allocation order must not create new graph states.
     // Hash and compare in place. Only diagnostics materialize whole queues.
     private func labels(_ parts: [SystemMemberState]) -> [WireLabels] {
-        guard specification._hasLinkedMembers else { return [] }
-        return specification.labels(parts, transport)
+        guard Spec._hasLinkedMembers else { return [] }
+        return Spec.labels(parts, transport)
     }
 
     var queues: [Mailbox<TransitionEffectObservation>] {
-        guard specification._hasLinkedMembers else { return [] }
+        guard Spec._hasLinkedMembers else { return [] }
         return queues(for: members)
     }
 
@@ -230,11 +226,11 @@ public struct SystemSnapshot: Hashable, Sendable {
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        let linked = lhs.specification._hasLinkedMembers
-        guard linked == rhs.specification._hasLinkedMembers, lhs.owner == rhs.owner else { return false }
+        let linked = Spec._hasLinkedMembers
+        guard lhs.owner == rhs.owner else { return false }
         if !linked { return true }
         let left = lhs.members, right = rhs.members
-        guard lhs.specification.linkedParts(left).elementsEqual(rhs.specification.linkedParts(right)) else { return false }
+        guard Spec.linkedParts(left).elementsEqual(Spec.linkedParts(right)) else { return false }
         return lhs.labels(left).elementsEqual(rhs.labels(right)) {
             $0.capacity == $1.capacity && $0.pending.elementsEqual($1.pending)
         }
@@ -242,9 +238,9 @@ public struct SystemSnapshot: Hashable, Sendable {
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(owner)
-        if specification._hasLinkedMembers {
+        if Spec._hasLinkedMembers {
             let parts = members
-            for part in specification.linkedParts(parts) { hasher.combine(part) }
+            for part in Spec.linkedParts(parts) { hasher.combine(part) }
             let queues = labels(parts)
             hasher.combine(queues.count)
             for queue in queues {
@@ -267,23 +263,20 @@ struct SystemConfiguration: Hashable, Sendable {
     func hash(into _: inout Hasher) {}
 }
 
-/// The machine of a system: its boxes and its queues. Checked, it takes every order of the boxes' own steps and of
-/// the deliveries on the wires. Run, it takes the order `SystemScheduling` picks.
-public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
+extension SystemSnapshot {
     public typealias Action = Spec.Action
     public typealias Property = Spec.Property
 
     /// For each wire, the number of messages its queue holds: its `capacity:`, or 1.
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
-    public internal(set) var snapshot: SystemSnapshot
-    var wires: [SystemWire<Spec>] { snapshot.owned == nil ? shape(for: snapshot.members).wires : [] }
+    var wires: [SystemWire<Spec>] { self.owned == nil ? shape(for: self.members).wires : [] }
     var layout: SystemStepLayout { schedulingLayout(identifying: false) }
 
     func schedulingLayout(identifying: Bool) -> SystemStepLayout {
-        if let root = snapshot.owned { return SystemStepLayout.owned(root, identifying: identifying) }
-        guard identifying else { return shape(for: snapshot.members).layout }
-        let members = snapshot.members
+        if let root = self.owned { return SystemStepLayout.owned(root, identifying: identifying) }
+        guard identifying else { return shape(for: self.members).layout }
+        let members = self.members
         return Self.layout(members, Self.wires(for: members), identifying: true)
     }
 
@@ -316,14 +309,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return Shape(routes: routes, layout: Self.layout(members, routes.wires, identifying: identifying))
     }
 
-    init(snapshot: SystemSnapshot) {
-        self.snapshot = snapshot
-    }
-
     init(members: [SystemMemberState], configuration: SystemConfiguration,
          owner: NetworkOwner, leases: LinkedLeases = LinkedLeases()) {
         let storage = WireStorage(leases: leases, configuration: configuration, child: Spec.mount(members))
-        snapshot = SystemSnapshot(Spec.self, owner: owner, transport: storage)
+        self.init(owner: owner, transport: storage)
     }
 
     /// Bind the owner to the installed drivers after a start, restoration or turn.
@@ -335,7 +324,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// The model's own Configuration.
     public var configuration: Spec.Configuration {
         // `initialMachines(configuration:)` stores a `Spec.Configuration`, and every step keeps it.
-        snapshot.configuration.value as! Spec.Configuration // swiftlint:disable:this force_cast
+        settings.value as! Spec.Configuration // swiftlint:disable:this force_cast
     }
 
     /// Only a capacity rejection leaves receiver acceptance unresolved.
@@ -439,8 +428,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     func restoring(_ owner: NetworkOwner, members: [SystemMemberState], from before: [SystemMemberState]) throws -> Self {
         let parts = try Self.installingDrivers(in: members, from: before)
-        return try Self(loading: SystemModels(members: parts, configuration: snapshot.configuration, owner: owner,
-                                             leases: snapshot.leases))
+        return try Self(loading: SystemModels(members: parts, configuration: settings, owner: owner,
+                                             leases: self.leases))
     }
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
@@ -535,8 +524,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// bound, including a handler that happens to say nothing on this occurrence.
     @_documentation(visibility: internal)
     public func _hasDeliveryRoom(_ action: Action) throws -> Bool {
-        guard snapshot.owned == nil else { return true }
-        let models = snapshot.models
+        guard self.owned == nil else { return true }
+        let models = self.models
         return try admits(demand: Spec._sends(action), on: shape(for: models.members).wires, from: models)
     }
 
@@ -548,7 +537,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for destination in demand.nested {
             var members = models.members
             for box in destination.path.dropLast() {
-                guard members.indices.contains(box), let child = members[box].base?.snapshot as? SystemSnapshot else {
+                guard members.indices.contains(box), let child = members[box].base as? any ScheduledSystem else {
                     throw SystemMachineError.memberMismatch
                 }
                 members = child.members
@@ -634,7 +623,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
                 let wires = routes.wires
-                let leases = step.acknowledged ?? snapshot.leases
+                let leases = step.acknowledged ?? self.leases
                 let delivered = try step.driver.map { driver -> (SystemWire<Spec>, any PhysicalDriver) in
                     guard let site, wires.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
                     return (wires[site - 1], driver)
@@ -675,11 +664,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// apply the recorded sends at the enclosing recipient.
     func posting(_ requests: [_AuthoredRequest], includePosts: Bool) throws
         -> (member: any SystemMemberMachine, outputs: [TransitionEffectObservation], posts: [_WirePost]) {
-        let models = snapshot.installed
+        let models = self.installed
         let box = Spec.members.count
         let step = SystemBoxStep(members: [], requests: requests.map { SystemBoxRequest(box: box, made: $0) })
         let result = try routing(step, from: models, on: shape(for: models.members).routes,
-                                 delivered: nil, leases: snapshot.leases, includePosts: includePosts)
+                                 delivered: nil, leases: self.leases, includePosts: includePosts)
         return (result.member, result.outputs, result.posts)
     }
 
@@ -710,7 +699,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }
-        let parts = SystemModels(members: members, configuration: snapshot.configuration, owner: settled.owner ?? snapshot.owner, leases: leases)
+        let parts = SystemModels(members: members, configuration: settings, owner: settled.owner ?? self.owner, leases: leases)
         return try (Self(loading: parts), routed.outputs, routed.posts)
     }
 
@@ -722,10 +711,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Whether the system is idle, as the model decides it: no message waits on any of its wires, no inside step is
     /// enabled, and every member is idle, so no message waits at any depth inside it.
     public func isIdle(reading query: _AuthoredCursor.Query) throws -> Bool {
-        if let root = snapshot.owned {
+        if let root = self.owned {
             return try observeOwned(root, exhaustive: true, reuse: turns(for: query.binding)).isIdle
         }
-        let models = snapshot.models
+        let models = self.models
         return try idle(models, on: shape(for: models.members), reading: query)
     }
 
@@ -750,7 +739,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if successful { ready.insert(box) }
         }
 
-        mutating func observe(_ event: MachineOutcome<SystemMachine<Spec>>) {
+        mutating func observe(_ event: MachineOutcome<SystemSnapshot<Spec>>) {
             if case .step(let step) = event, let site = step.inside, enabled.last != site {
                 enabled.append(site)
             }
@@ -760,7 +749,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard seen[box] == shape.layout.memberCounts[box] || !Spec.members[box].hasProcess else { return nil }
             if !state.turnsDecideIdleness {
                 for member in state.machines {
-                    guard let nested = member.snapshot as? SystemSnapshot else { return nil }
+                    guard let nested = member as? any ScheduledSystem else { return nil }
                     let idle = nested.afterObservedTurns
                     if idle != true { return idle }
                 }
@@ -790,7 +779,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 // A surrounding room guard can skip a site. Only the missing
                 // sites still owe a local answer, independent of routing.
                 func local(_ machine: any SystemMemberMachine, copy: Int?) throws -> Bool {
-                    guard let child = machine.snapshot as? SystemSnapshot, let root = child.owned else {
+                    guard let child = machine as? any ScheduledSystem, let root = child.owned else {
                         throw SystemMachineError.memberMismatch
                     }
                     let role = WireStorage.Role(index: box, copy: copy)
@@ -882,7 +871,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 }
 
 /// A system as an application runs it. A handler receives the holder's outputs and authored value.
-extension SystemMachine: LiveMachine {
+extension SystemSnapshot: LiveMachine {
     public typealias Output = Spec.Output
 
     /// Only the holder's own inputs can be sent from outside.
@@ -934,7 +923,17 @@ struct SystemStepLayout: Sendable {
     }
 }
 
-protocol ScheduledSystem: LiveMachine {
+protocol ScheduledSystem: LiveMachine, Hashable where Identity == Self {
+    var owner: NetworkOwner { get }
+    var transport: WireStorage { get }
+    var members: [SystemMemberState] { get }
+    var owned: (any _LinkedComposable)? { get }
+    var queues: [Mailbox<TransitionEffectObservation>] { get }
+    var leases: LinkedLeases { get }
+    var settings: SystemConfiguration { get }
+    var afterObservedTurns: Bool? { get }
+    func observe(_ root: any _LinkedComposable, inspected: [Int: Bool]) throws -> _OwnedReadiness
+    mutating func install(_ parts: [SystemMemberState]) throws
     func visitLive(_ action: Action, inputOnly: Bool, resuming cursor: _AuthoredCursor?,
                    services: ServiceCalls?, admitted: Bool,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws
@@ -942,10 +941,9 @@ protocol ScheduledSystem: LiveMachine {
     func schedulingRow(identifying: Bool) -> (Row, SystemStepLayout)
     func visitSite(_ number: Int, on row: Row, for selected: Action?, resuming cursor: _AuthoredCursor?,
                    services: ServiceCalls?, room: () throws -> Bool, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
-    init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
     func schedulingLayout(identifying: Bool) -> SystemStepLayout
-    func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection
+    func projection(layout: SystemProjection) throws -> TLAStateProjection
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
     static var hasFixedShape: Bool { get }
@@ -953,7 +951,7 @@ protocol ScheduledSystem: LiveMachine {
     static var declaresInput: Bool { get }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     static var hasFixedShape: Bool { Spec.members.allSatisfy(\.hasFixedShape) }
 }
 
@@ -963,7 +961,7 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 /// Marks a system type whose shape changes with its copies, so it is built in each state.
 private struct Changing: Sendable {}
 
-extension SystemMachine: ScheduledSystem {
+extension SystemSnapshot: ScheduledSystem {
     static var declaresInput: Bool { !Spec._ownerInputs.isEmpty }
 }
 
@@ -999,7 +997,7 @@ private struct MemberSite {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     private func memberSite(box: Int, offset: Int, in parts: [SystemMemberState]) throws -> MemberSite {
         let member = Spec.members[box], state = parts[box]
         if member.isCopies {
@@ -1014,14 +1012,14 @@ extension SystemMachine {
 
     func routingSite(_ site: Int) throws -> _OwnedTurn? {
         guard site > 0 else { throw SystemMachineError.memberMismatch }
-        if let root = snapshot.owned {
+        if let root = self.owned {
             var selected: _OwnedTurn?
             _ = root._turnSites { turn in
                 if let owned = turn as? _OwnedTurn, owned.number == site { selected = owned }
             }
             return selected
         }
-        let parts = snapshot.members
+        let parts = self.members
         let shape = shape(for: parts)
         let wires = shape.wires
         if site <= wires.count {

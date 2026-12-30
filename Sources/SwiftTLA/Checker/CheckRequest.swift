@@ -195,7 +195,7 @@ extension CheckRequest {
         _ name: String, label: String? = nil, configuration: Spec.Configuration, checking: Set<Property>,
         expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
-    where Machine == SystemMachine<Spec> {
+    where Machine == SystemSnapshot<Spec> {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
                   checkingMode: checkingMode, behavior: behavior, parameters: { try configuration.formalParameters() },
                   starts: { _ in try Machine.initialMachines(configuration: configuration) })
@@ -207,7 +207,7 @@ extension CheckRequest {
         _ name: String, label: String? = nil, checking: Set<Property>,
         expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
-    where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+    where Machine == SystemSnapshot<Spec>, Spec.Configuration == EmptyModelConfiguration {
         self.init(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
                   expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
                   behavior: behavior)
