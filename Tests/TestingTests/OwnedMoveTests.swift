@@ -43,6 +43,27 @@ struct OwnedMoveTests {
         #expect(try !predicate(start.snapshot, target.snapshot))
     }
 
+    @Test func casePayloadAndSelectionLocalKeepTheirOwnBindings() throws {
+        let start = try ShadowedReply.Interleaving.makeMachine()
+        let edges = try start.successors()
+        try #require(edges.count == 1)
+        let before = start.snapshot
+        let after = edges[0].machine.snapshot
+        let claims = try start.temporalProperties(checking: [.oneAnswer, .neverEntersTwo])
+        guard case .always(let answer) = try #require(claims[.oneAnswer]),
+              case .always(let selected) = try #require(claims[.neverEntersTwo]) else {
+            Issue.record("Expected both move predicates")
+            return
+        }
+        // The payload has one item, while the source count is zero.
+        #expect(try answer(before, after))
+        #expect(try !answer(after, before))
+        // The selected Bool changes from false to true. A read of the
+        // successor field instead of the local would leave it false.
+        #expect(try !selected(before, after))
+        #expect(try selected(after, before))
+    }
+
     @Test func storedFieldMoveReadsBothEndpointsWithoutProbingAnotherTurn() throws {
         let start = try MoveReadiness.Interleaving.makeMachine()
         var value = try start._systemModelForStep()

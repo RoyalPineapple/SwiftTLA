@@ -63,3 +63,32 @@ struct MixedMoveRoom {
     private func tookOne(from before: Int) -> Bool { before == stock.left + 1 }
     @Invariant var consumed: Bool { tookOne(from: self.previous.stock.left) }
 }
+
+@TLAModel
+struct ShadowedReply {
+    enum Reply: Hashable, Sendable { case answer(items: [Int]), idle }
+
+    @Owned private(set) var stock = MoveStock()
+    private(set) var count = 0
+    private(set) var reply = Reply.idle
+
+    @Action mutating func answer() throws(Refusal) {
+        try stock.take()
+        count += 1
+        reply = .answer(items: [7])
+    }
+
+    @Invariant var oneAnswer: Bool {
+        if case .answer(let previous) = reply {
+            return previous.count == 1 && count == self.previous.count + 1
+        }
+        return false
+    }
+
+    @Temporal var neverEntersTwo: TemporalProperty {
+        .alwaysStep(on: [count].allSatisfy { item in
+            let count = item + 1
+            return count == 2
+        }) { before, after in before && !after }
+    }
+}

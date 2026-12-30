@@ -101,6 +101,24 @@ struct MoveClaimGateTests {
         #expect(try #require(result.models.first).claims.first?.role == .invariant)
     }
 
+    @Test(arguments: [
+        "if case .answer(let previous) = message { return previous.count == 1 }\nreturn true",
+        "guard case .answer(let previous) = message, previous.count > 0 else { return true }\nreturn previous.count == 1",
+        "switch message { case .answer(let previous): return previous.count == 1\ncase .idle: return true }",
+    ])
+    func payloadNamedPreviousStaysInItsOwnScope(body: String) throws {
+        let extra = """
+            enum Reply { case answer(items: [Int]), idle }
+            private(set) var message = Reply.idle
+            """
+        let source = Self.source("@Invariant var small: Bool { \(body) }", extra: extra)
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(model.claims.first?.role == .invariant)
+        #expect(try model.exported().configuration.contains("INVARIANT small"))
+    }
+
     @Test func aFieldNamedPreviousStaysWhenNoCheckReadsIt() throws {
         let result = Gate.check(source: """
             @TLAModel struct Log {
