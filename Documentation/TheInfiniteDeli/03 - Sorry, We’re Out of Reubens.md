@@ -139,9 +139,9 @@ failure = try await #check(StaleDeli.self, configuration: .init(menu: [.reuben])
 StaleDeli violated kitchen.neverOversold.
 ...
 Reached
-  Distinct states: 19
-  Transitions: 25
-  Depth: 7
+  Distinct states: 32
+  Transitions: 48
+  Depth: 8
 ```
 
 Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds two Reubens.
@@ -151,10 +151,12 @@ Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds tw
 3. I order a Reuben and get buzzer 3. The board is still empty.
 4. The kitchen takes slip 1. One Reuben is left.
 5. The kitchen takes slip 2. That was the last Reuben. The kitchen calls “86 the Reuben” and phones the van. The call has not reached the counter yet, and it doesn’t matter: I already have my buzzer.
-6. The kitchen takes my slip. There is nothing left to make it with.
+6. The van gets the call. That frees the one place in its inbox, which the kitchen needs before it can take another slip.
+7. The kitchen takes my slip. There is nothing left to make it with.
 
 ```text
-  6. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben), Slip(number: three, item: reuben)]
+  6. deliver to kitchen.van.call (Chapter03/Deli.swift:17:5): kitchen.van.called: false → true, kitchen.van.inputs waiting: [call] → []
+  7. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Any(number: one, item: reuben), Any(number: two, item: reuben)] → [Any(number: one, item: reuben), Any(number: two, item: reuben), Any(number: three, item: reuben)]
 ```
 
 The board was right when the cashier read it. It was wrong by the time it mattered.
@@ -326,8 +328,8 @@ Checked
   Left out: none
 ...
 Reached
-  Distinct states: 15889
-  Transitions: 46812
+  Distinct states: 14744
+  Transitions: 42803
   Depth: 44
 ```
 
