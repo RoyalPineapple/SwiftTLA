@@ -120,6 +120,11 @@ private struct Pass {
     private(set) var allowed: Set<SyntaxIdentifier> = []
     private var withoutAwaits: Set<SyntaxIdentifier> = []
 
+    init(model: StructDeclSyntax, nestedInModel: Bool) {
+        self.model = model
+        self.nestedInModel = nestedInModel
+    }
+
     private var functions: [FunctionDeclSyntax] {
         model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
     }

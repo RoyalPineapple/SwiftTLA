@@ -47,6 +47,11 @@ struct ClosedWorld {
     var libraries: Set<String> = []
     private(set) var refusals: [Refusal] = []
 
+    init(file: String, hasModel: Bool) {
+        self.file = file
+        self.hasModel = hasModel
+    }
+
     private func span(_ node: some SyntaxProtocol) -> SourceSpan {
         let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
         return SourceSpan(file: file, utf8: start..<max(start, node.endPositionBeforeTrailingTrivia.utf8Offset))
