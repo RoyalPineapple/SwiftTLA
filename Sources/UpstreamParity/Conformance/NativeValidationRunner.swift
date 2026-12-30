@@ -159,18 +159,15 @@ package enum NativeValidationRunner {
         guard let first = initial.first else { throw ExplorationError.noInitialStates }
         let invariant = Set(Scenario.Machine.invariantProperties)
         let reachability = Set(Scenario.Machine.reachabilityProperties)
-        let temporal = Set(try first.temporalProperties(checking: scenario.checking.properties).keys)
         let refinement = Set(Scenario.Machine.refinementProperties)
-        let supported = invariant.union(reachability).union(temporal).union(refinement)
-        if let property = scenario.checking.properties.subtracting(supported).first {
-            throw ExplorationError.unsupportedValidationProperty(names[property]!)
-        }
         let safety = scenario.checking.properties.intersection(invariant.union(reachability))
         let decisive = scenario.checkingMode == .decisiveCounterexample
         guard !decisive || (safety.count == 1 && scenario.checking.properties == safety) else {
             throw NativeValidationRunnerError.unavailable("decisive mode requires one selected safety check")
         }
-        let needsGraph = !scenario.checking.properties.intersection(temporal.union(refinement)).isEmpty
+        // Binding a quantified domain can run authored code. The collector binds
+        // and validates the selected non-safety properties together.
+        let needsGraph = safety != scenario.checking.properties
         var checking = ModelChecks(properties: scenario.checking.properties, checkDeadlock: scenario.checking.checkDeadlock,
             globalFreeze: scenario.checking.globalFreeze,
             stateComparison: stateComparison ?? scenario.checking.stateComparison)

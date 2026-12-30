@@ -53,10 +53,9 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     /// graph. Generated scenarios pass the value through unchanged, so a VIEW keeps working.
     package private(set) var retainsGraph = false
     package private(set) var capturesInvocationScope = false
-    /// Also used by graph consumers that stream through all evaluation failures.
+    /// Include identity coverage for retained graphs and reachability on a VIEW.
     package var capturesIdentityEvidence = false
     package var collectRuns = false
-    package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?
     /// A requested comparison for a generated identity (full snapshot or VIEW). Nil uses the default: fingerprints

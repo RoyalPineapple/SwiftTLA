@@ -5,7 +5,7 @@ import Testing
 private struct SafetyOccurrence: StateMachine {
     typealias Snapshot = Int
     enum Action: Hashable, Sendable { case stay }
-    enum Property: String, CaseIterable, Sendable { case finite, rawGoal }
+    enum Property: String, CaseIterable, Sendable { case finite, rawGoal, missing }
     let snapshot: Int
     let claim: TemporalCondition<@Sendable (Int, Int) throws -> Bool>
 
@@ -97,6 +97,17 @@ struct FiniteSafetyObservationTests {
     private func retained(_ claim: Claim) throws -> Graph {
         try Graph(initialMachines: [.init(snapshot: 0, claim: claim)], maximumStates: 2,
                   checking: .init(properties: [.finite], checkDeadlock: false))
+    }
+
+    @Test("Missing temporal bindings stop a retained check before its first transition")
+    func missingBinding() {
+        let observations = Locked<[SafetyOccurrence.Observation]>([])
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, _ in true }, arrival: .back, observations: observations)
+        #expect(throws: ExplorationError.unsupportedValidationProperty("missing")) {
+            _ = try Graph(initialMachines: [root], maximumStates: 2,
+                          checking: .init(properties: [.missing], checkDeadlock: false))
+        }
+        #expect(observations.withLock { $0.isEmpty })
     }
 
     @Test("A report names the failing outer member twice without rebinding the initial domain")

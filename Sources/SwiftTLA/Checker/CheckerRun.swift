@@ -874,12 +874,11 @@ extension CheckerRun {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let retainsGraph = checking.retainsGraph || retaining
-
-        let supported = Set(Machine.invariantProperties).union(Machine.reachabilityProperties)
-        if !retainsGraph, let unsupported = checking.properties.subtracting(supported)
-            .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
-            throw ExplorationError.unsupportedValidationProperty(unsupported)
-        }
+        let goalOrder = Machine.reachabilityProperties.filter(checking.properties.contains)
+        let reachability = Set(goalOrder)
+        let invariantOrder = Machine.invariantProperties.filter(checking.properties.contains)
+        let nonSafety = checking.properties.subtracting(reachability).subtracting(invariantOrder)
+        let temporalProbeSelection = retainsGraph ? nonSafety.subtracting(Machine.refinementProperties) : []
 
         // A full snapshot of a generated machine, or a VIEW value its generated code reads, has a generated hash.
         // Any other identity is the caller's, and its hash may cover less than its `==` does.
@@ -938,7 +937,6 @@ extension CheckerRun {
         var eventTime = SampledDuration()
         var successorCalls = 0
         var firstFairVisit = fairness.map { _ in [Int]() }
-        let reachability = Set(Machine.reachabilityProperties).intersection(checking.properties)
 
         func traversalCoverage() -> NativeTraversalCoverage? {
             exclusions.map { exclusions in
@@ -1011,17 +1009,19 @@ extension CheckerRun {
         let freeze = try checking.globalFreeze.map { try FreezeTraversal($0) }
         let frozenFields = checking.globalFreeze?.fields.count ?? 0
         let shorterStops = stopOnViolation && checking.checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
-        let goalOrder = Machine.reachabilityProperties.filter { reachability.contains($0) }
-        let invariantOrder = Machine.invariantProperties.filter(checking.properties.contains)
         let breadcrumbs = CheckBreadcrumbs.current
         breadcrumbs?.site("binding temporal claims")
         if let breadcrumbs {
             breadcrumbs.fairness(fairness.map { CheckReport<Machine>.FairnessScope($0).reportDescription })
         }
-        let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
         // A conditional belongs to the judge and cannot create an early finite counterexample.
         let bindings: [Machine.Property: FiniteSafety<Machine.Identity>] = try temporalProbeSelection.isEmpty
             ? [:] : first._temporalBindings(checking: temporalProbeSelection).mapValues { FiniteSafety(bound: $0.condition, ids: $0.ids) }
+        let required = retainsGraph ? temporalProbeSelection : nonSafety
+        if let unsupported = required.subtracting(bindings.keys)
+            .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
+            throw ExplorationError.unsupportedValidationProperty(unsupported)
+        }
         let declarationOrder = bindings.keys.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
