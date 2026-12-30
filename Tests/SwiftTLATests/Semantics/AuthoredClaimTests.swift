@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -20,6 +21,32 @@ struct AuthoredClaimTests {
         #expect(swift.contains("_model.`progress`"))
         #expect(swift.contains("_model.`available`"))
         #expect(!swift.contains("_temporal0_0"))
+    }
+
+    @Test("A generated TotalMap claim reads its member once per requested state, even in reverse ID order")
+    func keyedMemberReads() throws {
+        var machine = try NumberedDeli.makeMachine()
+        let bindings = try machine._temporalBindings(checking: [.everyoneEats])
+        let claim = try #require(bindings[.everyoneEats])
+        #expect(claim.ids == ["1", "2", "3"])
+        let waiting = machine.snapshot
+        try machine.step(.serve(guest: 1))
+        let states = [waiting, machine.snapshot]
+        let reads = Locked<[Int]>([])
+        let leaves = claim.condition.predicates.map { leaf -> _TemporalPredicate<Int> in
+            leaf.project { start, end in
+                reads.withLock { $0.append(start) }
+                return (states[start], states[end])
+            }
+        }
+        var readings = TemporalReadings()
+        for row in states.indices {
+            let answers = try leaves.reversed().map {
+                try readings.answer($0, at: row + 1, row, row, reading: .observation)
+            }
+            #expect(answers == [false, false, row == 1])
+            #expect(reads.withLock { $0 } == Array(0...row))
+        }
     }
 
     @Test("A projected member keeps the idle demand of its temporal declaration", arguments: [false, true])
