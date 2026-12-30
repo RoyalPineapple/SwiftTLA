@@ -206,7 +206,7 @@ private extension PathSearch {
 
 private extension Replay {
     func replacing(trace traceValue: Trace? = nil, step stepValue: Int? = nil) throws -> Self {
-        let altered = Self(trace: traceValue ?? trace, step: stepValue ?? step, replaying: replaying)
+        let altered = Self(trace: traceValue ?? trace, count: count, step: stepValue ?? step, replaying: replaying)
         return try Self._machineForRefinement(altered, carrying: _swiftTLACarried)
     }
 }
