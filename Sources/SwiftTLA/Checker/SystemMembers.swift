@@ -504,9 +504,10 @@ extension SystemSpecification {
                 request.copyNumber = nil
                 try states[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, driver in
                     guard let driver else { throw SystemMachineError.memberMismatch }
-                    return try wire.post(driver, request)
+                    guard let next = try wire.post(driver, request) else { return driver }
+                    if _TakenOutputs.recording { posts.append(wire.publication(request, in: members)) }
+                    return next
                 }
-                if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
             } else if door || request.address != nil {
                 // A send through an addressed door required a live copy. Removing
                 // that copy later in the turn also removed its entire inbox.
@@ -1793,16 +1794,15 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
             guard case .member(let box, _) = request.destination else { return nil }
             return inboxes[.init(index: box, copy: request.copyNumber)]
         }
-        guard request.destination == nil, let slot = outbox(for: sender, copy: request.copyNumber),
-              !wires[slot].dropped.contains(request.baseName) else { return nil }
-        return slot
+        return request.destination == nil ? outbox(for: sender, copy: request.copyNumber) : nil
     }
 }
 
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
-    typealias Post = @Sendable (any PhysicalDriver, TransitionEffectObservation) throws -> any PhysicalDriver
+    /// Only a publication discarded by the driver's output handler returns nil.
+    typealias Post = @Sendable (any PhysicalDriver, TransitionEffectObservation) throws -> (any PhysicalDriver)?
     typealias Install = @Sendable (any SystemMemberMachine, Int, Int) throws -> any PhysicalDriver
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
     private typealias Deliver = @Sendable (Self, SystemModels, ReceiverDemand, _AuthoredCursor?,
@@ -1816,16 +1816,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// A receiver process may also publish without taking an input.
     /// Both paths use the same typed outbox, including directed results.
     private static func publications<M: Model>(
-        of _: M.Type, reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
+        of _: M.Type, dropping dropped: Set<String> = [],
+        reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         receive: (@Sendable (SystemModels, M.Output, ReceiverDemand, _AuthoredCursor?, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
     ) -> (Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
         let post: Post = { physical, message in
-            guard var driver = physical as? Driver<M>, message.address == nil,
+            guard let driver = physical as? Driver<M>, message.address == nil,
                   driver.receiver._swiftTLAOutputs._said.isEmpty else { throw SystemMachineError.memberMismatch }
-            let event = try message.value(as: M.Output.self)
-            driver._swiftTLAWith_receiver(choices: nil, assertions: nil) { $0._swiftTLAOutputs._said.append(event) }
-            return driver
+            return try driver.publishing(message.value(as: M.Output.self), dropping: dropped)
         }
         let label: Label = { queue, index, endpoint, leases in
             guard let outbox = queue as? Outbox else { throw SystemMachineError.memberMismatch }
@@ -2062,7 +2061,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
-        (post, label, deliver) = Self.publications(of: receiver, reply: reply) { models, output, demand, cursor, services, visit in
+        (post, label, deliver) = Self.publications(of: receiver, dropping: dropped, reply: reply) { models, output, demand, cursor, services, visit in
             try Spec.visitOwn(models, receiving: demand, resuming: cursor, services: services, {
                 if _TakenOutputs.observer != nil {
                     _TakenOutputs.record(M._Outputs._observation(output), from: Spec.members[sender].role,

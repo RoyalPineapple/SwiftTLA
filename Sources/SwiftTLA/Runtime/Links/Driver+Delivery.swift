@@ -24,9 +24,22 @@ extension Driver: PhysicalDriver {
                  offers: [], tickets: [])
     }
 
+    private func binding(_ subject: M, plan: PublicationPlan) -> Self {
+        Self(receiver: subject, inbox: inbox, outbox: outbox, offers: offers,
+             tickets: tickets, closed: closed, publicationPlan: plan)
+    }
+
     func replacingReceiver(_ subject: any SystemMemberMachine) throws -> any PhysicalDriver {
-        try Self(receiver: Self.stored(subject), inbox: inbox, outbox: outbox,
-                 offers: offers, tickets: tickets, closed: closed, publicationPlan: .all)
+        try binding(Self.stored(subject), plan: .all)
+    }
+
+    /// The process already reserved its whole batch. Feed this occurrence to the
+    /// same receiver handler as delivery and report only a physical enqueue.
+    func publishing(_ event: M.Output, dropping dropped: Set<String>) -> Self? {
+        var next = dropped.isEmpty ? self : binding(receiver, plan: .retained(dropping: dropped, count: 1))
+        next._swiftTLAWith_receiver(choices: nil, assertions: nil) { $0._swiftTLAOutputs._said.append(event) }
+        guard next.outbox.pending.count != outbox.pending.count else { return nil }
+        return dropped.isEmpty ? next : next.binding(next.receiver, plan: .all)
     }
 
     /// Bind one physical recipient. A missing direction has zero capacity.
@@ -69,8 +82,7 @@ extension Driver: PhysicalDriver {
         var receiver = self.receiver
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
-        let start = Self(receiver: receiver, inbox: inbox,
-                         outbox: outbox, offers: offers, tickets: tickets, closed: closed, publicationPlan: plan)
+        let start = binding(receiver, plan: plan)
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, events: visit, receiving: demand, resuming: cursor, { driver, choices, assertions in
             capture?.withLock { $0 = _TakenOutputs.Capture() }
@@ -131,9 +143,7 @@ extension Driver: PhysicalDriver {
             }
             var step = SystemBoxStep(box: box, replacing(accepted, routed))
             step.choices = choices
-            step.driver = try Self(receiver: Self.stored(accepted), inbox: after.inbox,
-                                   outbox: after.outbox, offers: after.offers, tickets: after.tickets,
-                                   closed: after.closed, publicationPlan: .all)
+            step.driver = try after.replacingReceiver(accepted)
             step.published = labels
             step.acknowledged = answer?.leases
             let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(

@@ -128,15 +128,16 @@ struct LinkedNode: Sendable {
     let bounds: [String: Int]
     /// Positions in the member's Property.allCases, independent of the enclosing declaration.
     var selection: Set<Int>
-    var discarded: Set<String> = []
     var children: [LinkedNode]
     var reason: String?
     let observations: @Sendable (SystemMemberState, Set<Int>) throws -> LinkedObservation
 
+    var discarded: Set<String> { route?.dropped ?? [] }
+
     /// Only output cases the actual owner discards before enqueueing
     /// are invisible. Preserve addressed calls, retirement and ordered return batches.
     func visible(_ outputs: [TransitionEffectObservation]) -> [TransitionEffectObservation] {
-        guard !discarded.isEmpty else { return outputs }
+        guard let discarded = route?.dropped, !discarded.isEmpty else { return outputs }
         return outputs.filter { effect in
             effect.address != nil || effect.retirement != nil || LinkedDoorSend.isDoorMessage(effect)
                 || effect.baseName.hasPrefix("_return_") || !discarded.contains(effect.baseName)
@@ -232,7 +233,6 @@ extension SystemMachine: LinkedProvider {
             }
             guard member.isLinked || !children.isEmpty else { continue }
             let route = routes.first { $0.role == member.role }
-            let discarded = route?.dropped ?? []
             let waiting = member.isCopies && discovering && initial.isEmpty
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty && !waiting ? "no compatible starts" : nil)
             let readHead: LinkedNode.ReadHead?
@@ -251,7 +251,7 @@ extension SystemMachine: LinkedProvider {
                 readHead = nil
             }
             nodes.append(LinkedNode(readHead: readHead, path: path, index: index, starts: initial, route: route, copies: member.isCopies,
-                                    bounds: snapshot.configuration.pools.bounds, selection: selections, discarded: discarded,
+                                    bounds: snapshot.configuration.pools.bounds, selection: selections,
                                     children: children, reason: reason) { original, positions in
                 let selected = Set(try positions.map { index in
                     guard member.claims.properties.indices.contains(index), let claim = member.claims.properties[index] else {

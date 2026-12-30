@@ -83,23 +83,36 @@ struct BoundRouteAdmissionTests {
 
     @Test("The recipient binds one physical outbox for all retained events and one inbox for every alias")
     func uniqueRecipients() throws {
-        func publications<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>) throws -> [Bool] {
-            try SystemMachine<Spec>.validateRoutes(Spec._links)
-            let routes = subject.shape(for: subject.snapshot.members).routes
-            let receiver = try #require(Spec.members.firstIndex { $0.role == "pair" })
-            try #require(routes.wires.filter { $0.sender == receiver }.count == 1)
-            let slot = try #require(routes.outbox(for: receiver, copy: nil))
-            return [TwoPosts.Output.notice, .changed].map {
-                let message = TwoPosts._Outputs._observation($0)
-                let destination = routes.destination(of: message, sender: receiver, owner: Spec.members.count)
-                #expect(destination == nil || destination == slot)
-                return destination != nil
+        func publications<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>, _ outputs: [TwoPosts.Output]) throws -> [String] {
+            var members = subject.snapshot.members
+            var leases = subject.snapshot.leases
+            let routes = subject.shape(for: members).routes
+            let nodes = try subject.topology([subject.snapshot], selection: [], prefix: "")
+            let pair = try #require(nodes.first { $0.path == "pair" })
+            try #require(routes.wires.filter { $0.sender == pair.index }.count == 1)
+            let slot = try #require(routes.outbox(for: pair.index, copy: nil))
+            let events = outputs.map { TwoPosts._Outputs._observation($0) }
+            let requests = events.map { event in
+                #expect(routes.destination(of: event, sender: pair.index, owner: Spec.members.count) == slot)
+                return SystemBoxRequest(box: pair.index, made: _AuthoredRequest(output: event))
             }
+            let result = try TurnReceipt.recording {
+                try Spec.route(requests, into: &members, routes: routes, leases: &leases)
+            }
+            let driver = try #require(members[pair.index].driver(for: nil) as? Driver<TwoPosts>)
+            let queued = try driver.outbox.pending.indices.map {
+                try routes.wires[slot].read(driver.outbox, $0, leases).baseName
+            }
+            #expect(result.outputs.isEmpty)
+            #expect(result.posts.map(\.request.baseName) == queued)
+            #expect(pair.visible(events).map(\.baseName) == queued)
+            return queued
         }
-        let one = try publications(SelectOne.Interleaving.makeMachine())
-        let both = try publications(SelectBoth.Interleaving.makeMachine())
-        #expect(one == [false, true])
-        #expect(both == [true, true])
+        // The last ignored event reaches a full driver without using a slot.
+        let one = try publications(SelectOne.Interleaving.makeMachine(), [.notice, .changed, .notice])
+        let both = try publications(SelectBoth.Interleaving.makeMachine(), [.notice, .changed])
+        #expect(one == ["changed"])
+        #expect(both == ["notice", "changed"])
 
         func forwarded<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>) throws -> [String] {
             try SystemMachine<Spec>.validateRoutes(Spec._links)
