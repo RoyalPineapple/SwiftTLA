@@ -84,15 +84,27 @@ struct OwnedConstraintTests {
     @Test func ownerProbeThroughAGetterSelectsOnlyTheRequestedAction() throws {
         let machine = try _CheckedSubject<GetterFilteredPanel>(configuredWith: .init())
         #expect(try machine.satisfiesStateConstraint())
-        // A scheduled input must first settle the failing sibling. A guard query must not.
-        var scheduled = machine
-        #expect(throws: NativeMachineEvaluationError.self) { try scheduled.step(.press) }
-        #expect(scheduled.snapshot == machine.snapshot)
+        // The input and the sibling's turn compete. Only an idle observation needs to probe the sibling.
         var authored = try machine._systemModelForStep()
         try authored.press()
         let after = try machine._systemStored(authored)
-        #expect(try !after.satisfiesStateConstraint())
-        #expect(throws: NativeMachineEvaluationError.self) { _ = try after._systemModel() }
+        var scheduled = machine
+        try scheduled.step(.press)
+        #expect(scheduled.snapshot == after.snapshot)
+        let panel = try scheduled._systemModelForStep()
+        #expect(panel.lamp.on && !panel.other.finished)
+        #expect(try !scheduled.satisfiesStateConstraint())
+
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")) {
+            try scheduled.step(.press)
+        }
+        #expect(scheduled.snapshot == after.snapshot)
+        do {
+            _ = try scheduled._systemModel()
+            Issue.record("Observing idle must reach the sibling's failing finish step")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("OwnedMoveFixtures.swift"))
+        }
     }
 
     @Test func ownerProbeUsesTheCompleteHolder() throws {
