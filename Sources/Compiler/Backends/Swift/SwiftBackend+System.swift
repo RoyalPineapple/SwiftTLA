@@ -1015,9 +1015,15 @@ extension SwiftBackend {
         var constraints: [String] = []
         var temporalMoves: [String] = []
         let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
+            let readsEnabledness: Bool
+            if case .marked(_, let source?) = claim.kind {
+                readsEnabledness = system.reads.contains(claim.name) || system.reads.contains(Name.unescaped(source))
+            } else {
+                readsEnabledness = system.reads.contains(claim.name)
+            }
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: .\(claim.observesSystem.rawValue)"
-                + (system.reads.contains(claim.name) ? ", readsEnabledness: true" : "")
+                + (readsEnabledness ? ", readsEnabledness: true" : "")
             switch claim.kind {
             case .assumption:
                 assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")
