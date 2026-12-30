@@ -371,6 +371,16 @@ public func _pickingChoices<Result>(using generator: inout some RandomNumberGene
     try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
 }
 
+/// A public visitor or an application gateway can run its own model. Only
+/// authored handlers participate in the sending operation's choices.
+@_documentation(visibility: internal)
+public func _withIndependentChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
+    guard ChoiceScript.current != nil || ChoicePicker.current != nil else { return try body() }
+    return try ChoiceScript.$current.withValue(nil) {
+        try ChoicePicker.$current.withValue(nil, operation: body)
+    }
+}
+
 /// The default picker for a standalone authored step.
 @usableFromInline
 func _applicationPicker() -> ChoicePicker {

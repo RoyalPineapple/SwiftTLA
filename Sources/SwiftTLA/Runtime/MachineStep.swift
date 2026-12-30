@@ -54,13 +54,8 @@ extension StateMachine {
         // The script belongs to the operation, including its synchronous handlers.
         // An application visiting the result starts any guest operation independently.
         try visitOutcomes(for: selected, resuming: nil) { outcome in
-            try deliver(outcome, to: visit)
+            try _withIndependentChoices { try visit(outcome) }
         }
-    }
-
-    private func deliver<Value>(_ value: Value, to visit: (Value) throws -> Bool) rethrows -> Bool {
-        guard ChoiceScript.current != nil else { return try visit(value) }
-        return try ChoiceScript.$current.withValue(nil) { try visit(value) }
     }
 
     public func visitSuccessors(for action: Action, _ visit: (Self) throws -> Bool) throws -> Bool {
@@ -77,7 +72,7 @@ extension StateMachine {
         var seen = Set<MachineStepKey<Self>>()
         return try visitVisible(for: selected) { step in
             guard seen.insert(MachineStepKey(step)).inserted else { return true }
-            return try deliver(step, to: visit)
+            return try _withIndependentChoices { try visit(step) }
         }
     }
 

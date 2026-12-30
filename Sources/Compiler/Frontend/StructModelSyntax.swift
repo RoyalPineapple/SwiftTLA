@@ -364,7 +364,7 @@ package struct StructModelSyntax {
                 let call = "_gateway.\(requirement.name.text)(\(arguments.joined(separator: ", ")))"
                 let checked = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
                 body = """
-                    if let _gateway { return SwiftTLA._callService { \(call) } }
+                    if let _gateway { return SwiftTLA._withIndependentChoices { \(call) } }
                     \(checked)
                     """
             } else {

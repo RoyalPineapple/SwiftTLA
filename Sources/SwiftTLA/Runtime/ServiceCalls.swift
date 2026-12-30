@@ -304,15 +304,6 @@ extension CheckableModel {
 // The step calls it as Swift calls any method, and the reply is part of the same step. A check reads the call as a
 // choice of every reply, as `#oneOf` is. An app's gateway answers it directly, on the model's own field for it.
 
-/// The service may run another model of its own. Its choices cannot
-/// consume a draw or append a binding to the caller's current attempt.
-@_documentation(visibility: internal)
-public func _callService<Reply>(_ call: () -> Reply) -> Reply {
-    ChoiceScript.$current.withValue(nil) {
-        ChoicePicker.$current.withValue(nil, operation: call)
-    }
-}
-
 /// A request answered in place, in a check: any of `replies`, each a successor of the step.
 @_documentation(visibility: internal)
 public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
