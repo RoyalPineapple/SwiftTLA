@@ -51,13 +51,22 @@ private func _reportSorted<Item>(_ items: [Item], by id: (Item) -> Any) -> [Item
             (value as? AnyHashable).map { ($0, position) }
         }) { first, _ in first }
     }
-    let listed = items.first.flatMap { type(of: id($0)) as? any CaseIterable.Type }.map { positions($0) } ?? [:]
-    return items.map { item in
-        let id = id(item)
-        return (position: (id as? AnyHashable).flatMap { listed[$0] } ?? .max, text: _reportValue(id), item: item)
-    }.sorted { lhs, rhs in
-        lhs.position != rhs.position ? lhs.position < rhs.position : _reportOrder(lhs.text, rhs.text)
-    }.map(\.item)
+    let listed: [AnyHashable: Int]
+    if let first = items.first, let cases = type(of: id(first)) as? any CaseIterable.Type {
+        listed = positions(cases)
+    } else {
+        listed = [:]
+    }
+    var ranked: [(position: Int, text: String, item: Item)] = items.map { item in
+        let key = id(item)
+        let position = (key as? AnyHashable).flatMap { listed[$0] } ?? Int.max
+        return (position, _reportValue(key), item)
+    }
+    ranked.sort { lhs, rhs in
+        if lhs.position != rhs.position { return lhs.position < rhs.position }
+        return _reportOrder(lhs.text, rhs.text)
+    }
+    return ranked.map(\.item)
 }
 
 /// Numbers by value, so `2` comes before `10`; anything else by its text.

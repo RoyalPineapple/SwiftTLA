@@ -67,6 +67,16 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                   })
     }
 
+    private static func validTopology(_ graph: StateGraph, redirects: Set<Int>) -> Bool {
+        let offsets = graph.offsets
+        guard graph.count >= 0, !offsets.isEmpty, graph.count == offsets.count - 1,
+              offsets.first == 0, offsets.last == graph.targets.count else { return false }
+        for index in offsets.indices.dropFirst() where offsets[index - 1] > offsets[index] { return false }
+        for target in graph.targets where target <= 0 || target > graph.count { return false }
+        for slot in redirects where !graph.targets.indices.contains(slot) { return false }
+        return true
+    }
+
     /// Explore already numbered the states and stored each occurrence. A VIEW redirect
     /// stays in the public graph but cannot supply a concrete successor or a replay.
     package init(
@@ -76,11 +86,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         actionOrder: @escaping @Sendable (Action, Action) -> Bool,
         enabledness: ((Scope, Int) -> Bool)? = nil
     ) rethrows where State == Int {
-        let valid = graph.count >= 0 && graph.offsets.count > 0 && graph.count == graph.offsets.count - 1
-            && graph.offsets.first == 0 && graph.offsets.last == graph.targets.count
-            && graph.offsets.indices.dropFirst().allSatisfy { graph.offsets[$0 - 1] <= graph.offsets[$0] }
-            && graph.targets.allSatisfy { $0 > 0 && $0 <= graph.count }
-            && redirects.allSatisfy { graph.targets.indices.contains($0) }
+        let valid = Self.validTopology(graph, redirects: redirects)
         let known = graph.targets.count == actions.count
         let states = Array(0..<max(0, graph.count))
         let validStates = states.indices

@@ -65,9 +65,15 @@ extension Model {
         return result
     }
 
-    private var heldTypes: [ModelType] {
-        fields.map(\.type) + settings.map(\.type) + constants.map(\.type)
-            + (actions + memberOffers).flatMap { $0.parameters.map(\.type) } + locals.map(\.type)
+    fileprivate var heldTypes: [ModelType] {
+        var types = fields.map(\.type)
+        types.append(contentsOf: settings.lazy.map(\.type))
+        types.append(contentsOf: constants.lazy.map(\.type))
+        for group in [actions, memberOffers] {
+            for action in group { types.append(contentsOf: action.parameters.lazy.map(\.type)) }
+        }
+        types.append(contentsOf: locals.lazy.map(\.type))
+        return types
     }
 
     /// The plain enums in the types of the model's state, settings, constants, inputs and locals, in the order met.
@@ -165,10 +171,8 @@ private struct SymmetryReader {
     /// The model's own code: every action, step, delivery, helper it calls, start, constraint and fairness projection.
     mutating func program() -> Bool {
         // A swap rewrites the case's formal text wherever it appears, so no other value may have the same text.
-        let types = model.fields.map(\.type) + model.settings.map(\.type) + model.constants.map(\.type)
-            + (model.actions + model.memberOffers).flatMap { $0.parameters.map(\.type) } + model.locals.map(\.type)
         var others: Set<String> = []
-        for type in types {
+        for type in model.heldTypes {
             guard let texts = type.texts(otherThan: family) else { return false }
             others.formUnion(texts)
         }
