@@ -1946,7 +1946,7 @@ extension SwiftEmitter {
             }
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
-        let invoke = "_attempt.`\(name)`(\(attemptArguments(arguments)))"
+        let invoke = "_attempt.`\(name)`(\(Self.attemptArguments(arguments)))"
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep(\(invoke))"
         var pends = false
         let reply = returnsValue(name)

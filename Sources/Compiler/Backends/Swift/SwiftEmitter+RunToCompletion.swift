@@ -333,7 +333,7 @@ extension SwiftEmitter {
                 step.picks ? "try SwiftTLA._pickInPlace(choices: nil) { _choices in \(call) }" : call
             }
             guard let place = step.turn else {
-                let arguments = attemptArguments([], choices: choices, assertions: "nil")
+                let arguments = Self.attemptArguments([], choices: choices, assertions: "nil")
                 let take = selected("try SwiftTLA._authoredStep(_model.`\(step.method)`(\(arguments)))")
                 cases.append("""
                 \(pattern)

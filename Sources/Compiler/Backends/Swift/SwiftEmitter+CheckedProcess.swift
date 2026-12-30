@@ -108,7 +108,7 @@ extension SwiftEmitter {
     }
 
     /// The authored inputs followed by the choice script and assertion recorder.
-    func attemptArguments(_ values: [String], choices: String = "_choices", assertions: String = "_assertions") -> String {
+    static func attemptArguments(_ values: [String], choices: String = "_choices", assertions: String = "_assertions") -> String {
         (values + ["_swiftTLAChoices: \(choices)", "_swiftTLAAssertions: \(assertions)"]).joined(separator: ", ")
     }
 
@@ -224,7 +224,7 @@ extension SwiftEmitter {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
         let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
-        let step = "_attempt.`\(localTurnName(turn))`(\(attemptArguments(arguments)))"
+        let step = "_attempt.`\(localTurnName(turn))`(\(Self.attemptArguments(arguments)))"
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
 
@@ -281,7 +281,7 @@ extension SwiftEmitter {
         var invoke = ""
         if !receiving {
             let arguments = try turnArguments(call, slots: slots, binding: binding, services: services, read: initial)
-            let inputs = attemptArguments(arguments, choices: choices, assertions: assertions)
+            let inputs = Self.attemptArguments(arguments, choices: choices, assertions: assertions)
             invoke = "\(receiver).`\(localTurnName(call))`(\(inputs))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
