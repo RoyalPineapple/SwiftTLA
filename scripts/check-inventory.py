@@ -86,7 +86,7 @@ def check_gate(cache, client, out):
     # library. The plugin's own exporter checks the existing files without rewriting.
     tools = [p for p in cache.glob("**/swifttla-export*")
              if p.name in ("swifttla-export", "swifttla-export-tool")
-             and p.parent.name.lower() == "debug" and p.is_file()]
+             and re.fullmatch(r"debug(?:-linux-[a-z0-9_]+)?", p.parent.name.lower()) and p.is_file()]
     require(len(tools) == 1, f"expected one built gate exporter, got {tools}")
     sources = client / "Sources"
     for module in ("RelayKit", "DoorClient"):
@@ -112,10 +112,18 @@ def run(tree, out, cwd, name, selector, env):
         command = [tree / "scripts/local-validation.sh", "swiftpm-test", selector, "4"]
     else:
         cache = tree / ".build"
-        product = "SwiftTLATests" if cwd == tree else "DoorTests"
-        command = ["swift", "test", "--configuration", "debug", "--disable-automatic-resolution",
-                   "-Xswiftc", "-assert-config", "-Xswiftc", "Debug", "-Xswiftc", "-warnings-as-errors",
-                   "--scratch-path", cache, "--test-product", product, "--filter", selector, "-j", "4"]
+        flags = ["--configuration", "debug", "--disable-automatic-resolution",
+                 "-Xswiftc", "-assert-config", "-Xswiftc", "Debug", "-Xswiftc", "-warnings-as-errors",
+                 "--scratch-path", cache, "-j", "4"]
+        # The downstream packages have just one test target. For the root, build
+        # the Linux runner once before selecting its product across all subjects.
+        command = ["swift", "test", *flags, "--filter", selector]
+        if cwd == tree:
+            if name == "tlc-" + VERSIONS[0]:
+                with (out / "build-tests.log").open("w") as log:
+                    subprocess.run(["swift", "build", "--build-tests", *flags], cwd=cwd, env=env,
+                                   stdout=log, stderr=subprocess.STDOUT, check=True)
+            command += ["--skip-build", "--test-product", "SwiftTLATests"]
     path = out / (name + ".log")
     with path.open("w") as log:
         process = subprocess.run(command, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
