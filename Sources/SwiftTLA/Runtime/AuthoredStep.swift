@@ -269,9 +269,10 @@ public final class _AuthoredAssertions: Sendable {
 
     public func consumed<Binding: _OutputBinding>(
         _ output: Binding.Output, of _: Binding, from role: String, handler: String,
-        location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil
+        location: @autoclosure () -> AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil
     ) {
-        consumed(Binding._observation(output), from: role, handler: handler, location: location, copy: copy())
+        guard effects else { return }
+        consumed(Binding._observation(output), from: role, handler: handler, location: location(), copy: copy())
     }
 
     func consumed(_ value: @autoclosure () -> TransitionEffectObservation, from role: @autoclosure () -> String, handler: String,
