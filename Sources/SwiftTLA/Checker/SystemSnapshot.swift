@@ -144,8 +144,9 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     }
 
     @_documentation(visibility: internal)
-    public static func _installedValue(_ value: consuming Spec.Model,
+    public static func _installedValue(_ root: Spec.Model,
                                        transport field: WritableKeyPath<Spec.Model, WireStorage?>) throws -> Self {
+        var value = root
         guard let installed = value[keyPath: field] else {
             // A plain Swift initializer supplies a complete value. Install its
             // endpoints without selecting a different starting value.
