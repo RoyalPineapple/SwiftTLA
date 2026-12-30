@@ -197,7 +197,10 @@ jobs:
         run: |
           set -euo pipefail
           swift --version
-          swift test -j 3 --test-product "${{ matrix.chapter }}" --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
+          # SwiftPM 6.4 on Linux can build a selected product without its test runner.
+          export SWIFTTLA_DELI_CHAPTER="${{ matrix.chapter }}"
+          swift build --build-tests -j 3
+          swift test --skip-build --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
 
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client

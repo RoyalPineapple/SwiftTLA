@@ -15,10 +15,14 @@ let package = Package(
     ]
 )
 
+// Each CI job builds one chapter and its test runner. A normal checkout runs all four.
+let selected = Context.environment["SWIFTTLA_DELI_CHAPTER"]
 for chapter in ["01", "02", "03", "04"] {
+    let name = "Chapter" + chapter
+    if let selected, name != selected { continue }
     let menu: [Target.Dependency] = chapter == "01" ? [] : ["DeliMenu"]
     package.targets.append(.testTarget(
-        name: "Chapter" + chapter,
+        name: name,
         dependencies: menu + [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
