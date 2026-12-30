@@ -870,6 +870,7 @@ private enum NestedPolling: PollingNetwork {
 }
 
 private enum MixedPolling: PollingNetwork {
+    private static func lift<T>(_: T) -> Property { .field }
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: false,
                       action: { $0 }, memberAction: { $0 }, property: { $0 }),
@@ -877,7 +878,7 @@ private enum MixedPolling: PollingNetwork {
                       action: { $0.number * 10 + $1 },
                       memberAction: { $0 > 10 ? (MemberID(number: $0 / 10), $0 % 10) : nil }, property: { $0 }),
          SystemMember(StartingBell.self, role: "bell", linked: true,
-                      action: { _ in 3 }, memberAction: { _ in nil }, property: { _ in .field })]
+                      action: { _ in 3 }, memberAction: { _ in nil }, property: lift)]
     }
 
     static func load(_ models: SystemModels) throws -> SerialSites {
