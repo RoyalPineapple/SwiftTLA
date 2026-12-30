@@ -85,6 +85,9 @@ extension Gate.Result {
 struct Member {
     /// The member as the gate read it, with its `$effects` field when it has outputs.
     let model: Model
+    /// Retain the checked local admission of queried actions. The bodies in
+    /// model.actions are instead admitted by the enclosing operation.
+    var offers: [ActionID: Model.Action] = [:]
     /// The `$effects` field, if the member has outputs.
     let outputs: FieldID?
     /// The member's state as one value.
@@ -210,6 +213,9 @@ struct Held {
     let member: Member
     /// Where the member's helpers start in the holder's list.
     let helperBase: Int
+    var offerBase = 0
+    var offers: [ActionID: MemberOfferID] = [:]
+    var readingOffer = false
     /// A linked member's messages in flight: what the holder sent it, and what it said back.
     var queues: Queues?
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
@@ -278,6 +284,41 @@ struct Held {
         return value.moved(translation)
     }
 
+    /// Rebase only the relations selected by this member's predicates.
+    /// The member's own room checks stand. Its parent neither routes the
+    /// outputs nor runs a handler just to ask whether a local step can run.
+    mutating func bindOffers(into bound: inout [Model.Action], using reader: StmtReader, _ scope: inout Scope) throws(Refusal) {
+        let model = member.model
+        guard !member.offers.isEmpty || !model.memberOffers.isEmpty else { return }
+        guard copies == nil else {
+            throw Refusal(message: "An enabledness query in a copy requires a fixed receiver.", span: model.span)
+        }
+        offerBase = bound.count
+        let selected = member.offers.keys.sorted()
+        for (index, action) in selected.enumerated() {
+            offers[action] = MemberOfferID(offerBase + model.memberOffers.count + index)
+        }
+        var receiver = self
+        receiver.queues = nil
+        receiver.readingOffer = true
+        for action in model.memberOffers + selected.map({ member.offers[$0]! }) {
+            let parameters = action.parameters.map { parameter -> Model.Parameter in
+                guard case .members(let values) = parameter.domain else { return parameter }
+                return .init(name: parameter.name, type: parameter.type,
+                    domain: .members(carried(values, &scope)), span: parameter.span)
+            }
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                inner.parameters = parameters.map { ($0.name.swift, $0.type) }
+                let moved = try reader.carry(action, of: receiver, arguments: nil,
+                    returning: action.result.map { [$0] } ?? [], &inner)
+                guard let result = moved.values.first else { return moved.statements }
+                let local = inner.bind("offeredResult", result.type, at: result.span)
+                return moved.statements + [.local(local, result, result.span)]
+            }
+            bound.append(.init(name: action.name, parameters: parameters, fairness: .none, body: body, span: action.span))
+        }
+    }
+
     /// Deliveries and process turns use the same address. An absent copy has no enabled turn.
     func addressed(_ action: Model.Action) throws(Refusal) -> Model.Action {
         guard let copies else { return action }
@@ -327,7 +368,8 @@ struct Held {
                     try! Expr.recordField(held.state(at: span), positions[id.index]!, at: span)
                 },
                 constant: constant, setting: { id, _ in held.settings[id.index] },
-                parameter: parameter, local: local, helper: { HelperID(base + $0.index) })
+                parameter: parameter, local: local, helper: { HelperID(base + $0.index) },
+                enabled: { held.offers[$0]! }, memberEnabled: { MemberOfferID(held.offerBase + $0.index) })
         }
         return make()
     }
@@ -1135,6 +1177,12 @@ extension StmtReader {
                     if case .arrayLiteral(let items) = value.kind, items.isEmpty { continue }
                     guard case .apply(.arrayAppending, let operands) = value.kind, operands.count == 2 else {
                         throw Refusal(message: "The reader met an output it cannot hand on; this is a defect in SwiftTLA.", span: at)
+                    }
+                    if held.readingOffer {
+                        let output = operands[1].moved(move)
+                        let local = scope.bind("offeredOutput", output.type, at: at)
+                        result.append(.local(local, output, at))
+                        continue
                     }
                     if let outbox = held.queues?.outbox {
                         // A linked member's output waits in its outbox for the holder's later step.

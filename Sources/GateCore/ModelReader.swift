@@ -561,6 +561,7 @@ struct ModelReader {
             return parameters
         }
         var temporals: [Model.Temporal] = []
+        var memberOffers: [Model.Action] = []
         var refinements: [Model.Refinement] = []
         /// `@Refinement var name: Target { Target(setting: value, ..., field: value, ...) }`.
         var helpers: [Model.Helper?] = []
@@ -778,11 +779,16 @@ struct ModelReader {
                         claims.append(.init(name: label, role: .assumption, condition: condition, span: at))
                     }
                 }
-                guard !member.model.actions.contains(where: { !$0.queriedActions.isEmpty }),
-                    !member.model.helpers.contains(where: { !$0.value.queriedActions.isEmpty }),
-                    !member.model.claims.contains(where: { !$0.condition.queriedActions.isEmpty }) else {
+                // Only observation bindings move into a holder. A query
+                // reached by an operation would also affect its admission.
+                let queries = Model.helperQueries(member.model.helpers)
+                guard Model.actionQueries(member.model.actions, queries: queries).allSatisfy(\.isEmpty),
+                      member.model.claims.allSatisfy({ claim in
+                          claim.condition.queriedActions.isEmpty && claim.condition.calledHelpers.allSatisfy { queries[$0].isEmpty }
+                      }) else {
                     throw expressions.refuse(node, "A member that queries its own actions cannot move those queries into a holder.")
                 }
+                try held.bindOffers(into: &memberOffers, using: statements, &scope)
                 let outputs = member.outputs.map(\.index)
                 for (index, helper) in member.model.helpers.enumerated() {
                     guard !declared.copies else { throw expressions.refuse(node, "A member with helpers is not exported in copies yet.") }
@@ -2193,7 +2199,8 @@ struct ModelReader {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
-                    nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters)
+                    nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters,
+                    memberOffers: memberOffers)
             }
             for (index, action) in actions.enumerated() {
                 guard let request = StmtReader.firstRequest(in: action.body) else { continue }
@@ -2233,6 +2240,9 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            for predicate in model.helpers.map(\.value) + model.temporals.flatMap({ $0.shape.conditions }) {
+                for action in predicate.queriedActions { member.offers[ActionID(action)] = model.actions[action] }
+            }
             member.pairedCopies = try CopyLifetime.checkedPairs(roles, in: member)
             member.roomWaits = carriedWaits.union(scope.roomWaits)
             member.queries = queries
