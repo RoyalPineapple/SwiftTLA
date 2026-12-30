@@ -139,7 +139,7 @@ struct LiveExecutionModelTests {
         // reach running, successful completion and the four distinct failures.
         let report = try scenario.checkReport(maximumStates: 108)
         guard case .exhausted(let graph) = report.outcome else {
-            Issue.record(report.description)
+            Issue.record("Expected complete exploration, got \(report)")
             return
         }
         #expect(graph.states.count == 108)
