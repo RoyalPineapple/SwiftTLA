@@ -484,7 +484,15 @@ extension ParserSession {
                 declarationLocations.sentByHolder[action.swiftName, default: []].append(index)
             }
             do {
-                (domain, element) = try parameterDomain(parameter, model: model.typeName, holderSends: true)
+                if model.holdsMembers, parameter.domain != nil {
+                    // A holder binds an authored turn. Its @In function on the complete
+                    // owner supplies both enumeration and membership. There are no
+                    // independent values to enumerate from the owner's scalar layout.
+                    element = try sourceTypeResolver.resolve(parameter.type)
+                    domain = .value(.set([]))
+                } else {
+                    (domain, element) = try parameterDomain(parameter, model: model.typeName, holderSends: true)
+                }
             } catch {
                 components.diagnostics.append(error)
                 return false
