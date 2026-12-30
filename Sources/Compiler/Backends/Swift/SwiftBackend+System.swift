@@ -171,6 +171,10 @@ extension SwiftBackend {
             public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
                 try Model._networkRoots(_parts)
             }
+            public static func _recordedRoot(_ _parts: SwiftTLA.SystemModels, selecting _saved: SwiftTLA.TLAStateProjection) throws -> Model? {
+                let roots = try Model._networkRoots(_parts, restoring: _saved)
+                return roots.count == 1 ? roots.first : nil
+            }
             \(delivery)
             """
     }
@@ -459,15 +463,17 @@ extension SwiftBackend {
             """
         }
         let construction = """
-            fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+            fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels,
+                restoring _saved: SwiftTLA.TLAStateProjection? = nil) throws -> [Self] {
                 let _members = _SwiftTLAInitialMembers(\(reads.joined(separator: ", ")))
-                return try _holderStarts(configuration: \(settings)) { _ in _members }
+                return try _holderStarts(configuration: \(settings), restoring: _saved) { _ in _members }
             }
 
             private static func _holderStarts(configuration _configuration: \(configuration),
+                restoring _saved: SwiftTLA.TLAStateProjection? = nil,
                 selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
                 var result: [Self] = []
-                let _choices = SwiftTLA._InitialChoices(checking: true)
+                let _choices = SwiftTLA._InitialChoices(checking: _saved == nil)
                 repeat {
                     _choices.begin()
                     \(start)
@@ -647,6 +653,9 @@ extension SwiftBackend {
                 \(cases.joined(separator: "\n"))
                 \(cases.count < actionCount ? "default: return nil" : "")
                 }
+            }
+            public static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+                try Model._recordedOwnerAction(call)
             }
             public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
                 try Model._formalCall(for: action)

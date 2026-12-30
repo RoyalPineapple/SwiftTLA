@@ -163,6 +163,38 @@ struct RecoveryPathTests {
         #expect(path.cycleStart == nil)
     }
 
+    @Test("Recovery selects the committed owner and receiver, then replays both physical calls through the same endpoint")
+    func selectedLinkedPrefix() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(RecoveryAliases.self, maximumStates: 80)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("RecoveryAliases crashed in action overflow") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an overflow after both calls")
+            return
+        }
+        #expect(crash.during == "action overflow")
+        #expect(crash.signal == "SIGTRAP" || crash.signal == "SIGILL")
+        let path = try #require(report?.trace)
+        try #require(path.steps.count == 8)
+        let turns = try path.steps.map { try #require($0.turn) }
+        #expect(turns[0].call == nil)
+        #expect(turns.dropFirst().allSatisfy { $0.call != nil && $0.choice != nil })
+        #expect(turns.map { $0.events.pending.count } == [0, 1, 1, 0, 1, 1, 0, 0])
+        let delivered = turns.flatMap(\.events.delivered)
+        #expect(delivered == turns.flatMap(\.events.queued))
+        #expect(delivered.map(\.sender) == ["reader", "pair", "reader", "pair"])
+        #expect(delivered.map(\.receiver) == ["pair", "reader", "pair", "reader"])
+        #expect(delivered.map(\.arguments) == [[], [.int(2)], [], [.int(2)]])
+        let addresses = delivered.compactMap(\.address)
+        #expect(addresses.map(\.service) == ["primary", "primary", "secondary", "secondary"])
+        #expect(addresses.map(\.site) == [0, 0, 1, 1])
+        #expect(path.steps.last?.state["reader.first"] == "2")
+        #expect(path.steps.last?.state["reader.second"] == "2")
+    }
+
     @Test("The selected step may query a sibling's enabledness without spending the receipt twice")
     func enablednessDuringRecovery() async throws {
         var report: SwiftTLATesting.CheckReport?

@@ -51,6 +51,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// Only projection predicates read the concrete before/after values.
     @_documentation(visibility: internal)
     static func _memberFairness(configuration: Configuration, pools: MemberIDPools) throws -> [MachineFairnessCondition<Identity, Action>]
+    /// Select only the saved start of a physical role during isolated crash recovery.
+    @_documentation(visibility: internal)
+    static func _recordedMember(_ saved: TLAStateProjection, configuration: Configuration,
+                                binding: SystemLinkReference.Start) throws -> Self?
     /// Names in the flat formal projection, available even if no live value exists.
     @_documentation(visibility: internal)
     static var _formalFieldNames: [String] { get }
@@ -138,6 +142,9 @@ extension SystemMemberMachine {
             throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
         }
     }
+
+    public static func _recordedMember(_: TLAStateProjection, configuration _: Configuration,
+                                       binding _: SystemLinkReference.Start) throws -> Self? { nil }
 
     public static var _systemInsideStepCount: Int { 0 }
 
@@ -288,6 +295,8 @@ public protocol SystemSpecification: Sendable {
     static func output(_ request: TransitionEffectObservation) throws -> Output
     /// Operations and fields on the enclosing value have no member slot.
     static func _networkRoots(_ parts: SystemModels) throws -> [Model]
+    static func _recordedRoot(_ parts: SystemModels, selecting saved: TLAStateProjection) throws -> Model?
+    static func _recordedOwnerAction(_ call: FormalActionCall) throws -> Action?
     static func _receive(_ response: any Sendable, address: LinkedReturnAddress, on model: inout Model) throws
     /// Enumerate outside inputs in declaration and domain order. An owner with none emits an empty visitor.
     static func _visitOwnerInputs(_ model: Model, pools: MemberIDPools, _ visit: (Action) throws -> Void) throws
@@ -366,6 +375,8 @@ extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _Ow
 
 extension SystemSpecification {
     public static func _networkRoots(_: SystemModels) throws -> [Model] { throw SystemMachineError.memberMismatch }
+    public static func _recordedRoot(_: SystemModels, selecting _: TLAStateProjection) throws -> Model? { nil }
+    public static func _recordedOwnerAction(_: FormalActionCall) throws -> Action? { nil }
     public static func _receive(_: any Sendable, address _: LinkedReturnAddress, on _: inout Model) throws {
         throw SystemMachineError.memberMismatch
     }
@@ -1252,6 +1263,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let claims: Claims
     /// The member's starts, for the Configuration of the model holding it.
     let initial: @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [SystemMemberState]
+    let recordedStart: @Sendable (Spec.Configuration, SystemLinkReference.Start, TLAStateProjection) throws -> SystemMemberState?
+    let recordedAction: @Sendable (SystemMemberState, FormalActionCall) throws -> Spec.Action?
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
@@ -1317,6 +1330,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         hasProcess = Machine.hasProcess
         inputNames = Machine._inputNames
         isCopies = true
+        // A flat start alone cannot recover the copy pools or a retired identity.
+        recordedStart = { _, _, _ in nil }
+        recordedAction = { _, _ in nil }
         hasFixedShape = false
         machineType = Machine.self
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
@@ -1545,6 +1561,20 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         (claims, memberClaims) = Self.memberClaims(Machine.self, role: role, property: property)
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
+        }
+        recordedStart = { settings, binding, saved in
+            guard let start = try Machine._recordedMember(saved, configuration: configuration(settings), binding: binding),
+                  try start.formalProjection(of: start.snapshot) == saved else { return nil }
+            return try SystemMemberState(start._systemStep().member)
+        }
+        recordedAction = { state, call in
+            let prefix = role + "_"
+            guard call.name.hasPrefix(prefix) else { return nil }
+            let local = FormalActionCall(name: String(call.name.dropFirst(prefix.count)), arguments: call.arguments)
+            let machine = try state.machine(as: Machine.self)
+            guard let turn = try machine._recordedAction(local), !Machine._isInput(turn),
+                  try machine.formalCall(for: turn) == local else { return nil }
+            return action(turn)
         }
         initial = { settings, binding, checking in
             let alternatives = try starts(configuration(settings), binding, &checking)

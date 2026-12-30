@@ -53,19 +53,11 @@ extension SystemMachine {
     public static func _memberStarts(
         configuration: Spec.Configuration, binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?
     ) throws -> [Self] {
-        let required = Self.requiredLinks
-        guard required == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        guard requiredLinks == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
         let pools = binding.pools
         if let values = try ownedStarts(configuration: configuration, pools: pools, checking: &checking) { return values }
-        let targets = required.union(Spec._links.map(\.role))
-        let starts = try Spec.members.enumerated().map { index, member in
-            let bindings = Spec._bindings.filter { $0.box == index }
-            let names = Set(bindings.map(\.requirement))
-            guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
-                throw SystemMachineError.unresolvedLink(member.role)
-            }
-            let start = SystemLinkReference.Start(supplied: names, pools: pools)
-            return try member.initial(configuration, start, &checking)
+        let starts = try boundMembers(pools: pools) { member, start in
+            try member.initial(configuration, start, &checking)
         }
         let sizes = starts.map(\.count)
         var carried = SystemConfiguration(value: configuration)
@@ -145,11 +137,96 @@ extension SystemMachine {
         return enabled
     }
 
+    private static func boundMembers<Part>(
+        pools: MemberIDPools, _ read: (SystemMember<Spec>, SystemLinkReference.Start) throws -> Part
+    ) throws -> [Part] {
+        let targets = requiredLinks.union(Spec._links.map(\.role))
+        return try Spec.members.enumerated().map { index, member in
+            let bindings = Spec._bindings.filter { $0.box == index }
+            let names = Set(bindings.map(\.requirement))
+            guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
+                throw SystemMachineError.unresolvedLink(member.role)
+            }
+            return try read(member, .init(supplied: names, pools: pools))
+        }
+    }
+
+    // MARK: Recover a committed discovery prefix
+
+    // Copy pools and identities are not encoded in the formal parameters.
+    // A bound generic owner's packed record has no inverse for its payload-only roles.
+    public func _recordedConfiguration() throws -> TLAStateProjection? {
+        guard Self._systemCopyRoles.isEmpty, Spec._ownerRecord == nil else { return nil }
+        return try configuration.formalParameters()
+    }
+
+    public static func _recordedInitial(_ saved: TLAStateProjection, configuration: Configuration) throws -> Self? {
+        try _recordedMember(saved, configuration: configuration, binding: .root)
+    }
+
+    public static func _recordedMember(
+        _ saved: TLAStateProjection, configuration: Configuration, binding: SystemLinkReference.Start
+    ) throws -> Self? {
+        guard Self._systemCopyRoles.isEmpty, Spec._ownerRecord == nil, requiredLinks == binding.supplied else { return nil }
+        func fields(_ names: [String], of role: String) throws -> TLAStateProjection {
+            try TLAStateProjection(validating: names.map { name in
+                let field = SystemFormalNames.variableName(role: role, field: name)
+                guard let token = TLAStateProjection.Token(validating: field), let value = saved.value(for: token),
+                      let local = TLAStateProjection.Token(validating: name) else { throw ExplorationError.configurationMismatch }
+                return .init(token: local, value: value)
+            })
+        }
+
+        // Restore actual roles once, even when several requirements share the same receiver.
+        let parts = try boundMembers(pools: binding.pools) { member, supplied in
+            let state = try fields(member.machineType._formalFieldNames, of: member.role)
+            guard let part = try member.recordedStart(configuration, supplied, state) else {
+                throw ExplorationError.configurationMismatch
+            }
+            return part
+        }
+        let carried = SystemConfiguration(value: configuration, pools: binding.pools)
+        let models = SystemModels(members: parts, configuration: carried)
+        guard let owner = try Spec._recordedRoot(models, selecting: fields(Spec._ownerFieldNames, of: "self")) else { return nil }
+        let root: Self
+        if Spec._hasLinkedMembers {
+            let installed = try Self.installingDrivers(in: parts, from: nil)
+            root = try Self(loading: SystemModels(members: installed, configuration: carried, owner: NetworkOwner(owner)))
+        } else {
+            guard let value = owner as? any _LinkedComposable else { return nil }
+            root = Self(owned: value, configuration: carried)
+        }
+        guard try root.formalProjection(of: root.snapshot) == saved else { return nil }
+        return root
+    }
+
+    /// No candidate enumeration: an unrelated input domain could be the operation that trapped.
+    public func _recordedAction(_ call: FormalActionCall) throws -> Action? {
+        guard Self._systemCopyRoles.isEmpty, Spec._ownerRecord == nil else { return nil }
+        var result = try Spec._recordedOwnerAction(call)
+        let parts = snapshot.members
+        let members = Spec.members
+        for (index, member) in members.enumerated() {
+            guard let action = try member.recordedAction(parts[index], call) else { continue }
+            guard result == nil else { return nil }
+            result = action
+        }
+        if Spec._hasLinkedMembers {
+            for wire in Self.wires(for: parts) where Self.deliveryCall(wire, in: members) == call {
+                guard result == nil else { return nil }
+                result = wire.delivery
+            }
+        }
+        return result
+    }
+
     // MARK: Successors
 
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let consuming = selected == nil || _AuthoredEnabledness.owner?.order == .sampled
-        try visitBindings(row, selected: selected, room: { true }, reuse: consuming ? collectedTurns : nil,
+        let replay = selected != nil && ChoiceScript.selected != nil && ChoiceScript.current == nil
+        try visitBindings(row, selected: selected, room: { true }, source: replay ? .external : .roster,
+                          reuse: consuming ? collectedTurns : nil,
                           consuming: consuming, visit)
     }
 
@@ -193,6 +270,12 @@ extension SystemMachine {
         }
     }
 
+    private static func deliveryCall(_ wire: SystemWire<Spec>, in members: [SystemMember<Spec>]) -> FormalActionCall {
+        let sender = wire.carried == nil ? members[wire.linkedMember].role : "self"
+        return FormalActionCall(name: SystemFormalNames.deliveryStepName(from: sender, effect: wire.effect),
+                                arguments: wire.copyValue.map { [$0] } ?? [])
+    }
+
     /// Calls on the owner need no member projection. For a member or delivery,
     /// use the roster that existed before this particular occurrence.
     static func formalCall(for action: Action, at source: () -> ([SystemMemberState], [SystemWire<Spec>])) throws -> FormalActionCall {
@@ -203,13 +286,7 @@ extension SystemMachine {
         }
         let (parts, wires) = source()
         let members = Spec.members
-        for wire in wires {
-            let sender = wire.carried == nil ? members[wire.linkedMember].role : "self"
-            if action == wire.delivery {
-                return FormalActionCall(name: SystemFormalNames.deliveryStepName(from: sender, effect: wire.effect),
-                                        arguments: wire.copyValue.map { [$0] } ?? [])
-            }
-        }
+        for wire in wires where action == wire.delivery { return deliveryCall(wire, in: members) }
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(parts[index], action) { return call }
         }
@@ -697,6 +774,10 @@ extension SystemMachine {
 
 extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
     /// Every combination of the boxes' initial states, with every queue empty.
+    public static func _recordedInitial(_ saved: TLAStateProjection) throws -> Self? {
+        try _recordedInitial(saved, configuration: .init())
+    }
+
     public static func initialMachines() throws -> [Self] { try initialMachines(configuration: EmptyModelConfiguration()) }
 
     /// The starts of a check that bounds each dictionary member: see `initialMachines(configuration:copies:)`.

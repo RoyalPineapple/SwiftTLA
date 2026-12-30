@@ -1269,8 +1269,21 @@ extension SwiftEmitter {
         } else {
             candidateSource = "\(try self.expression(expression, state: "")).sorted(by: \(try ordering(type)))"
         }
-        if !holding, let field = stateMemberNames[id] {
-            let selecting = try selectedInitialRead(id, field: field)
+        if let field = stateMemberNames[id] {
+            let selecting: String
+            if holding {
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(id.ordinal))"
+                selecting = """
+                _saved.map { _start in
+                    guard let _value = _start._restoringField(\(token), as: \(try swiftType(type)).self) else {
+                        throw SwiftTLA.GeneratedMachineError.invalidInitialState
+                    }
+                    return _value
+                }
+                """
+            } else {
+                selecting = try selectedInitialRead(id, field: field)
+            }
             let membershipDomain = randomSubsetOperands?.domain ?? expression
             let membership = IRExpr(operation: .in, resultType: .bool, children: [
                 IRExpr(operation: .stateVariable(id), resultType: type, children: []),
@@ -1291,6 +1304,7 @@ extension SwiftEmitter {
             )
             """
         } else {
+            if holding { code += "guard _saved == nil else { throw SwiftTLA.GeneratedMachineError.invalidInitialState }\n" }
             code += "return " + candidateSource
         }
         return code
@@ -1388,7 +1402,16 @@ extension SwiftEmitter {
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
             let state = executionPublicState { "_decoded\($0.ordinal)" }
+            let recordedSettings = parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
+            let member = model.isSystemMember ? """
+            @_documentation(visibility: internal)
+            public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: \(recordedSettings),
+                                               binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+                try Self._recordedInitial(saved\(appendedArguments))
+            }
+            """ : ""
             declarations += try nativeDeclarations("""
+            \(member)
             @_documentation(visibility: internal)
             public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
                 guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
@@ -2119,8 +2142,20 @@ extension SwiftEmitter {
             }
             let formalName = action.renderedName
             let arguments = recordedArguments.isEmpty ? "" : "(" + recordedArguments.joined(separator: ", ") + ")"
-            let selection = "case \(String(reflecting: formalName)) where call.arguments.count == \(formalArguments.count):"
-            recordedCases.append((formalName, selection + " return .\(api.swiftIdentifier)\(arguments)"))
+            var recordedName = formalName
+            var decoded = ".\(api.swiftIdentifier)\(arguments)"
+            if model.directOwner {
+                if let input = model.inputActions.first(where: { $0.action.compiledAction == api.compiledAction }) {
+                    recordedName = input.method.name
+                    decoded = "._input(\(decoded))"
+                } else if model.insideTurnActions.contains(where: { $0.compiledAction == api.compiledAction }) {
+                    decoded = ".\(WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole))(\(decoded))"
+                } else {
+                    decoded = "nil"
+                }
+            }
+            let selection = "case \(String(reflecting: recordedName)) where call.arguments.count == \(formalArguments.count):"
+            recordedCases.append((recordedName, selection + " return " + decoded))
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let labels = action.bindings.map { String(reflecting: program.binderNames[$0.binder] ?? "") }
             labelCases.append("case .\(api.swiftIdentifier): [\(labels.joined(separator: ", "))]")
@@ -2201,6 +2236,12 @@ extension SwiftEmitter {
         """)
         if model.directOwner {
             domains += try fragments.declarations("""
+            fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall) throws -> Interleaving.Action? {
+                switch call.name {
+                \(uniqueCalls.joined(separator: "\n"))
+                default: return nil
+                }
+            }
             fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
                 switch action {
                 \(formalCases.joined(separator: "\n"))

@@ -44,3 +44,18 @@ struct EnabledPrefix {
         value += Int.max
     }
 }
+
+/// Two requirements share a single chosen receiver. The failure happens only
+/// after both answers have arrived, on a non-first owner and member binding.
+@TLAModel
+struct RecoveryAliases {
+    @Linked var pair = ChosenStartPair()
+    @Owned private(set) var reader = StartPairReader(primary: \Self.$pair, secondary: \Self.$pair)
+    private(set) var target: Int = #anyOf([3, 2])
+    private(set) var count = Int.max
+
+    @Action mutating func overflow() throws {
+        try #when(target == 2 && reader.finished && reader.first == target && reader.second == target)
+        count += 1
+    }
+}
