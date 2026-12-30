@@ -155,6 +155,8 @@ Use Swift 6.2 or newer. Add this checkout as a local SwiftPM dependency.
 .package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
+On Swift 6.2, write `@SwiftTLA.In(1...2) buyer: Int` on action and process parameters. That selects the parameter wrapper even when the `@In` configuration macro is also in scope.
+
 Add `SwiftTLA`, `SwiftTLAMacros` and the `SwiftTLAGate` build plugin to the target that declares your models. Add `SwiftTLATesting` to the test target.
 
 ```swift
