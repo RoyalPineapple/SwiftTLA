@@ -1,40 +1,54 @@
+// Int, Bool and Array are also formal expressions. Prefer Swift operators on
+// concrete values so the solver need not explore a symbolic branch for each
+// operand of a native predicate. An Expr operand or result still selects the DSL.
+
 // Integer arithmetic preserves its value type across every expression source.
+@_disfavoredOverload
 public func +(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
     Expr(.add(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func -(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
     Expr(.subtract(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func *(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
     Expr(.multiply(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func /(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
     Expr(.swiftQuotient(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func %(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
     Expr(.swiftRemainder(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public prefix func -(_ value: some TypedExpression<Int>) -> Expr<Int> {
     Expr(.negate(value.stateExpr))
 }
 
+@_disfavoredOverload
 public func <(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Bool> {
     Expr(.lessThan(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func <=(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Bool> {
     Expr(.lessOrEqual(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func >(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Bool> {
     Expr(.greaterThan(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func >=(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Bool> {
     Expr(.greaterOrEqual(lhs.stateExpr, rhs.stateExpr))
 }
@@ -116,14 +130,17 @@ public func !=<Element: NoneEncodedOptionalElement & TLAValueType>(_ lhs: some T
     Expr(.notEqual(.assertView(lhs.stateExpr, Element.presentValueShape), rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func &&(_ lhs: some TypedExpression<Bool>, _ rhs: some TypedExpression<Bool>) -> Expr<Bool> {
     Expr(.and(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public func ||(_ lhs: some TypedExpression<Bool>, _ rhs: some TypedExpression<Bool>) -> Expr<Bool> {
     Expr(.or(lhs.stateExpr, rhs.stateExpr))
 }
 
+@_disfavoredOverload
 public prefix func !(_ value: some TypedExpression<Bool>) -> Expr<Bool> {
     Expr(.not(value.stateExpr))
 }

@@ -1221,6 +1221,7 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
   }
 
   /// Reads a formal sequence at a one-based formal index.
+  @_disfavoredOverload
   public subscript(_ index: some TypedExpression<Int>) -> Expr<ExpressionValue.Element> {
     Expr(.tupleDynamicAccess(stateExpr, index.stateExpr))
   }
