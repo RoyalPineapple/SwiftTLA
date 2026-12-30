@@ -171,7 +171,7 @@ struct OwnedFrameTests {
         }
         let start = try projection(reader)
         #expect(start.value(for: stack) == .tuple([]))
-        let entered = try OwnedFrameCounter._heldTake(1, on: &reader)
+        let entered = try OwnedFrameCounter._heldTake(1, on: &reader, choices: nil, assertions: nil)
         try #require(entered == true)
         let waiting = try projection(reader)
         guard case .tuple(let frames)? = waiting.value(for: stack) else {
@@ -191,11 +191,11 @@ struct OwnedFrameTests {
         let applied = reader._apply(.setOffset(offset: 1))
         try #require(applied)
         #expect(try projection(reader).value(for: stack) == waiting.value(for: stack))
-        let wrote = try OwnedFrameCounter._heldTake(2, on: &reader)
+        let wrote = try OwnedFrameCounter._heldTake(2, on: &reader, choices: nil, assertions: nil)
         try #require(wrote == true)
         #expect(reader.recorded == 8)
         #expect(try projection(reader).value(for: stack) == .tuple([]))
-        let recorded = try OwnedFrameCounter._heldTake(3, on: &reader)
+        let recorded = try OwnedFrameCounter._heldTake(3, on: &reader, choices: nil, assertions: nil)
         try #require(recorded == true)
         #expect(reader.recorded == 9)
     }
