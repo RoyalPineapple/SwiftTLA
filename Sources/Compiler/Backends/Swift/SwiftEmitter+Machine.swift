@@ -2294,14 +2294,17 @@ extension SwiftEmitter {
             }
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
+            try _bindingEnabled(action, query: .observation)
+        }
+        func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType) {
             \(admitCases.isEmpty ? "" : "guard \(admits) else { return false }")
-            return try _hasOutcome(for: action)
+            return try _hasOutcome(for: action, query: query)
         }
         @_documentation(visibility: internal)
         public static var _readsEnabledness: \(nativeBoolType) { \(!enabledActionIDs.isEmpty) }
-        private func _hasOutcome(for action: Action) throws -> \(nativeBoolType) {
-            try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-                try _visitOutcomes(for: action\(checking), accept)
+        private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> \(nativeBoolType) {
+            try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+                try _visitOutcomes(for: action\(checking), resuming: probe, accept)
             }
         }
         public func actionCandidates() throws -> [Action] {

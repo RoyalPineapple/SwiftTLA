@@ -12,7 +12,7 @@ extension StructModelSyntax {
     static func enablednessDeclarations(targetBinding: Bool, holder: Bool) -> String {
         // A target-bound claim calls the selector from its original Swift file.
         let access = targetBinding ? "" : "private "
-        let answer = holder ? "Self._swiftTLAEnabled(action, on: self)" : "self.isEnabled(action)"
+        let answer = holder ? "Self._swiftTLAEnabled(action, on: self)" : "self._bindingEnabled(action, query: .authored)"
         return """
         \(access)enum _EnabledStep: Sendable {
             case action(Action)
