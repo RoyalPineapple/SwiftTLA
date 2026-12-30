@@ -27,11 +27,10 @@ struct OwnedAssertion: Sendable, Equatable {
 }
 
 extension OwnedSource {
-    func withMember<Member: SystemMemberMachine, Result>(
-        _ child: Member, box: Int, copy: Int?, action: @escaping @Sendable (Member.Action) -> Spec.Action,
-        _ body: () throws -> Result
-    ) rethrows -> Result {
-        guard PendingSource<Member>.readsBindings else { return try body() }
+    func member<Member: SystemMemberMachine>(
+        _ child: Member, box: Int, copy: Int?, action: @escaping @Sendable (Member.Action) -> Spec.Action
+    ) -> PendingSource<Member>? {
+        guard PendingSource<Member>.readsBindings || turns.multipleMatches != nil else { return nil }
         let process = OwnedProcess<Member.Action> { operation, assertion in
             var request = assertion
             // The owned turn roster reserves box zero for the holder's own
@@ -40,16 +39,14 @@ extension OwnedSource {
             request.path.append(.init(index: index, copy: copy))
             let lifted = action(operation)
             if let enclosing { return try enclosing.failed(lifted, request) }
-            return try _AuthoredEnabledness.$current.withValue(.owned(self)) {
-                do {
-                    try machine.visitBindings(machine.row, selected: lifted, room: { true }, inputs: false,
-                                              reuse: turns, exhaustive: true, assertion: request, enabled: { _ in }) { _ in true }
-                    return false
-                } catch OwnedAssertion.Finding.failed {
-                    return true
-                }
+            do {
+                try machine.visitBindings(machine.row, selected: lifted, room: { true }, inputs: false,
+                                          reuse: turns, exhaustive: true, assertion: request, enabled: { _ in }) { _ in true }
+                return false
+            } catch OwnedAssertion.Finding.failed {
+                return true
             }
         }
-        return try PendingSource(child, order: .member, enclosing: process, multipleMatches: turns.multipleMatches).collect(body)
+        return PendingSource(child, order: .member, enclosing: process, multipleMatches: turns.multipleMatches)
     }
 }

@@ -398,10 +398,11 @@ extension SystemMachine {
 
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
-    static func model(at snapshot: SystemSnapshot, observing: _SystemObservation = .idle, exhaustive: Bool = true,
+    static func model(at snapshot: SystemSnapshot, reading query: _AuthoredCursor.Query = .observation,
+                      observing: _SystemObservation = .idle, exhaustive: Bool = true,
                       reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
         guard observing != .fields else { return try modelForStep(at: snapshot) }
-        let row = (_AuthoredEnabledness.owner as? CompletedRow<Self>)?.observation(at: snapshot)
+        let row = (query.binding?.owner as? CompletedRow<Self>)?.observation(at: snapshot)
         if let root = snapshot.owned {
             var value = root
             let machine = Self(snapshot: snapshot)
@@ -409,7 +410,7 @@ extension SystemMachine {
                 value._observeOwned(observed)
             } else {
                 value._observeOwned(try machine.observeOwned(value, exhaustive: exhaustive,
-                                                             reuse: exhaustive ? machine.collectedTurns : nil))
+                                                             reuse: exhaustive ? machine.turns(for: query.binding) : nil))
             }
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
@@ -421,7 +422,7 @@ extension SystemMachine {
         switch (observing, row) {
         case (.idle, .linked(let observed)): idle = observed
         case (.idle, .incomplete(let complete)): idle = try complete(snapshot)
-        case (.idle, _): idle = try source.observeLinked(models, on: shape, exhaustive: exhaustive, reception: reception)
+        case (.idle, _): idle = try source.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query, reception: reception)
         default: idle = nil
         }
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
@@ -433,34 +434,38 @@ extension SystemMachine {
     private typealias ClaimModel = (value: Spec.Model, observed: _SystemObservation)
 
     /// An earlier field-only claim can end this evaluation before an idle query is needed.
-    private func model(observing system: _SystemObservation, loaded: inout ClaimModel?,
+    private func model(observing system: _SystemObservation, loaded: inout ClaimModel?, reading query: _AuthoredCursor.Query,
                        reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
         if let loaded, loaded.observed.rawValue >= system.rawValue { return loaded.value }
-        let value = try Self.model(at: snapshot, observing: system, reception: reception)
+        let value = try Self.model(at: snapshot, reading: query, observing: system, reception: reception)
         loaded = (value, system)
         return value
     }
 
-    public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
-        try withClaimSource { try evaluateInvariants(checking: checking, atLevel: level) }
+    /// A standalone read shares a single demand across its selected predicates.
+    /// The checker instead lends its source through admission and expansion.
+    private func claimQuery(_ query: _AuthoredCursor.Query) -> _AuthoredCursor.Query {
+        query.binding == nil && snapshot.owned != nil ? PendingSource(self).query : query
     }
 
-    private func evaluateInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    public func violatedInvariants(checking: Set<Property>, atLevel level: Int,
+                                   reading query: _AuthoredCursor.Query) throws -> [Property] {
+        let query = claimQuery(query)
         var violated: [Property] = []
         var loaded: ClaimModel?
         let unaccepted = Spec.unacceptedMessage.flatMap { checking.contains($0) ? $0 : nil }
         var fronts: [Int: Front] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             guard case .invariant(_, let holds) = claim.kind else { continue }
-            let value = try model(observing: claim.observesSystem, loaded: &loaded) { index, status in
+            let value = try model(observing: claim.observesSystem, loaded: &loaded, reading: query) { index, status in
                 if unaccepted != nil { fronts[index] = status }
             }
-            if try !holds(value) { violated.append(claim.property) }
+            if try !holds(value, query) { violated.append(claim.property) }
         }
         let models = snapshot.models
         let parts = models.members
         for (index, member) in Spec.members.enumerated() {
-            violated += try member.violated(parts[index], checking, level, index)
+            violated += try member.violated(parts[index], checking, level, index, query)
         }
         if !models.queues.isEmpty {
             let plan = shape(for: parts)
@@ -469,27 +474,25 @@ extension SystemMachine {
                 violated.append(overfill)
             }
             if let unaccepted {
-                if try refusesAFront(from: models, on: plan, checked: fronts) { violated.append(unaccepted) }
+                if try refusesAFront(from: models, on: plan, checked: fronts, reading: query) { violated.append(unaccepted) }
             }
         }
         return violated
     }
 
-    public func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
-        try withClaimSource { try evaluateReachability(checking: checking) }
-    }
-
-    private func evaluateReachability(checking: Set<Property>) throws -> [Property] {
+    public func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        let query = claimQuery(query)
         var matched: [Property] = []
         var loaded: ClaimModel?
         for claim in Spec.claims where checking.contains(claim.property) {
-            if case .reachable(let holds) = claim.kind, try holds(model(observing: claim.observesSystem, loaded: &loaded)) {
+            if case .reachable(let holds) = claim.kind,
+               try holds(model(observing: claim.observesSystem, loaded: &loaded, reading: query), query) {
                 matched.append(claim.property)
             }
         }
         let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            matched += try member.reached(parts[index], checking)
+            matched += try member.reached(parts[index], checking, index, query)
         }
         return matched
     }
@@ -601,14 +604,14 @@ extension SystemMachine {
 
     /// The holder's getter sees the same complete value as the author. A stored-field
     /// filter needs no probe of an unrelated process or delivery.
-    public func satisfiesStateConstraint() throws -> Bool {
+    public func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
         var loaded: ClaimModel?
         for constraint in Spec._stateConstraints {
-            if try !constraint.holds(model(observing: constraint.observesSystem, loaded: &loaded)) { return false }
+            if try !constraint.holds(model(observing: constraint.observesSystem, loaded: &loaded, reading: query), query) { return false }
         }
         let members = snapshot.members
         for (index, member) in Spec.members.enumerated() {
-            if try !member.holdsConstraints(members[index]) { return false }
+            if try !member.holdsConstraints(members[index], index, query) { return false }
         }
         return true
     }
@@ -621,21 +624,21 @@ extension SystemMachine {
         Spec.members.flatMap(\.actionConstraintNames) + Spec._actionConstraints.map(\.name)
     }
 
-    public func satisfiesActionConstraint(to successor: Self) throws -> Bool {
+    public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
         // A step in a sibling still has to satisfy an unchanged member's transition predicate.
         var endpoints: ([SystemMemberState], [SystemMemberState])?
         for (index, member) in Spec.members.enumerated() {
             guard let allows = member.allowsStep else { continue }
             let pair = endpoints ?? (snapshot.members, successor.snapshot.members)
             endpoints = pair
-            if try !allows(pair.0[index], pair.1[index]) { return false }
+            if try !allows(pair.0[index], pair.1[index], index, query) { return false }
         }
         var before: ClaimModel?
         var after: ClaimModel?
         for constraint in Spec._actionConstraints {
-            let from = try model(observing: constraint.observesSystem, loaded: &before)
-            let to = try successor.model(observing: constraint.observesSystem, loaded: &after)
-            if try !constraint.allows(from, to) { return false }
+            let from = try model(observing: constraint.observesSystem, loaded: &before, reading: query)
+            let to = try successor.model(observing: constraint.observesSystem, loaded: &after, reading: query)
+            if try !constraint.allows(from, to, query) { return false }
         }
         return true
     }
@@ -885,7 +888,11 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     public func _systemModel() throws -> Spec.Model {
-        try Self.model(at: snapshot)
+        try _systemModel(reading: .observation)
+    }
+
+    func _systemModel(reading query: _AuthoredCursor.Query) throws -> Spec.Model {
+        try Self.model(at: snapshot, reading: query)
     }
 
     /// Only a claim reads `isIdle`. Probing it here would take the member's turns again and

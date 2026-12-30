@@ -306,7 +306,7 @@ extension DependencyOrderTests {
             let prefix = Array(order.prefix(length))
             #expect(try raw(source, limit: length).map(\.inside) == prefix)
             let pending = PendingSource(source)
-            let idle = try pending.collect { try source.isIdle }
+            let idle = try source.isIdle(reading: pending.query)
             #expect(!idle)
             var seen: [Int?] = []
             try pending.visit { event in

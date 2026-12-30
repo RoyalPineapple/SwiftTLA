@@ -722,14 +722,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Whether the system is idle, as the model decides it: no message waits on any of its wires, no inside step is
     /// enabled, and every member is idle, so no message waits at any depth inside it.
-    public var isIdle: Bool {
-        get throws {
-            if let root = snapshot.owned {
-                return try observeOwned(root, exhaustive: true, reuse: collectedTurns).isIdle
-            }
-            let models = snapshot.models
-            return try idle(models, on: shape(for: models.members))
+    public func isIdle(reading query: _AuthoredCursor.Query) throws -> Bool {
+        if let root = snapshot.owned {
+            return try observeOwned(root, exhaustive: true, reuse: turns(for: query.binding)).isIdle
         }
+        let models = snapshot.models
+        return try idle(models, on: shape(for: models.members), reading: query)
     }
 
     /// A claim can demand missing readiness. Optional capture may only
@@ -782,12 +780,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
         }
 
-        func complete(_ models: SystemModels, on shape: Shape) throws -> LinkedReadiness {
+        func complete(_ models: SystemModels, on shape: Shape,
+                      reading query: _AuthoredCursor.Query = .observation) throws -> LinkedReadiness {
             var results = children
             let idle = try resolve(models, on: shape, lengths: models.queues.map(\.count)) { box, state in
                 let member = Spec.members[box]
                 guard !member.isLinked, member.provider != nil, state.turnsDecideIdleness else {
-                    return try member.idle(state)
+                    return try member.idle(state, box, query)
                 }
                 // A surrounding room guard can skip a site. Only the missing
                 // sites still owe a local answer, independent of routing.
@@ -818,18 +817,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     func idle(_ models: SystemModels, on shape: Shape, exhaustive: Bool = true,
+              reading query: _AuthoredCursor.Query = .observation,
               reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
-        try observeLinked(models, on: shape, exhaustive: exhaustive, reception: reception).isIdle
+        try observeLinked(models, on: shape, exhaustive: exhaustive, reading: query, reception: reception).isIdle
     }
 
-    func observeLinked(_ models: SystemModels, on shape: Shape, exhaustive: Bool,
+    func observeLinked(_ models: SystemModels, on shape: Shape, exhaustive: Bool, reading query: _AuthoredCursor.Query,
                        reception: (Int, Front) -> Void) throws -> LinkedReadiness {
         let lengths = models.queues.map(\.count)
         // A live read needs only one witness. In particular it must never deliver
         // a queued request to determine whether that same queue is empty.
         if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return .init(isIdle: false) }
-        let source = exhaustive ? linkedSource : nil
-        if exhaustive, let prior = source == nil ? previousLinkedObservation : source?.observation {
+        let source = exhaustive ? linkedSource(reading: query) : nil
+        if exhaustive, let prior = source == nil ? previousLinkedObservation(reading: query) : source?.observation {
             for (index, front) in prior.fronts { reception(index, front) }
             return prior.idle
         }
@@ -845,7 +845,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return exhaustive || readiness.enabled.isEmpty
         }
         if !exhaustive && !readiness.enabled.isEmpty { return .init(isIdle: false, children: readiness.children) }
-        let idle = try readiness.complete(models, on: shape)
+        let idle = try readiness.complete(models, on: shape, reading: query)
         demand?.idle = idle
         if let source, let complete = demand { source.demand.withLock { $0.prior = complete } }
         return idle
@@ -853,8 +853,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
     /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
-    func refusesAFront(from models: SystemModels, on shape: Shape, checked: [Int: Front] = [:]) throws -> Bool {
-        let source = linkedSource
+    func refusesAFront(from models: SystemModels, on shape: Shape, checked: [Int: Front] = [:],
+                       reading query: _AuthoredCursor.Query = .observation) throws -> Bool {
+        let source = linkedSource(reading: query)
         return try shape.wires.indices.contains { index in
             let queue = models.queues[index]
             guard queue.count > 0 else { return false }

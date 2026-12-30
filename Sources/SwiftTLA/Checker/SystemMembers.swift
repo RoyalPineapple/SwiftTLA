@@ -120,6 +120,8 @@ public protocol SystemMemberMachine: StateMachine {
     /// Whether the model is idle: no message waits on a wire at any depth inside it, and none of its inside steps is
     /// enabled. A model of `@Action` steps is always idle; a model with a `@Process` is idle when no turn can run.
     var isIdle: Bool { get throws }
+    @_documentation(visibility: internal)
+    func isIdle(reading query: _AuthoredCursor.Query) throws -> Bool
     /// The inside steps that each `@Linked` member's actor takes, at any depth, one set for each member: see
     /// `SystemMachine._systemLinkedRunners`.
     @_documentation(visibility: internal)
@@ -221,17 +223,19 @@ extension SystemMemberMachine {
     /// No wire is inside the model: it is idle when none of its inside steps, the turns of its process, can run, as
     /// the engine model `SystemScheduling` decides.
     public var isIdle: Bool {
-        get throws {
-            let enabled = try (1..<Self._systemInsideStepCount + 1).filter { number in
-                var found = false
-                try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
-                    if case .step = event { found = true }
-                    return true
-                }
-                return found
+        get throws { try isIdle(reading: .observation) }
+    }
+
+    public func isIdle(reading _: _AuthoredCursor.Query) throws -> Bool {
+        let enabled = try (1..<Self._systemInsideStepCount + 1).filter { number in
+            var found = false
+            try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
+                if case .step = event { found = true }
+                return true
             }
-            return SystemScheduling.isIdle(length: [], enabled: enabled, membersIdle: true)
+            return found
         }
+        return SystemScheduling.isIdle(length: [], enabled: enabled, membersIdle: true)
     }
 }
 
@@ -263,13 +267,13 @@ public enum _SystemObservation: Int, Sendable {
 /// A system's state filter is read on the whole authored value, independently of property selection.
 @_documentation(visibility: internal)
 public typealias SystemStateConstraint<Model> = (
-    name: String, observesSystem: _SystemObservation, holds: @Sendable (Model) throws -> Bool
+    name: String, observesSystem: _SystemObservation, holds: @Sendable (Model, _AuthoredCursor.Query) throws -> Bool
 )
 
 /// A check on both endpoints of a complete step, after synchronous handlers finish.
 @_documentation(visibility: internal)
 public typealias SystemActionConstraint<Model> = (
-    name: String, observesSystem: _SystemObservation, allows: @Sendable (Model, Model) throws -> Bool
+    name: String, observesSystem: _SystemObservation, allows: @Sendable (Model, Model, _AuthoredCursor.Query) throws -> Bool
 )
 
 /// What `@TLAModel` writes for a system: its members, its wires and its claims, in the order written.
@@ -1243,20 +1247,23 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         return (lifted, claims)
     }
 
-    private static func checkMember<Child: SystemMemberMachine>(
-        _ machine: Child, box: Int, copy: Int?, action: @escaping @Sendable (Child.Action) -> Spec.Action,
-        checking selected: Set<Child.Property>, atLevel level: Int
-    ) throws -> [Child.Property] {
-        func check() throws -> [Child.Property] {
-            try machine.violatedInvariants(checking: selected, atLevel: level)
+    /// Claims on an enclosing holder borrow the matching child at each
+    /// endpoint. A reduction already inspecting this child supplies its own row.
+    private static func memberQuery<Child: SystemMemberMachine>(
+        _ machine: Child, from previous: Child? = nil, box: Int, copy: Int?,
+        action: @escaping @Sendable (Child.Action) -> Spec.Action, reading query: _AuthoredCursor.Query
+    ) throws -> _AuthoredCursor.Query {
+        func pending(_ child: Child, in owner: any CollectedEnabledness) throws -> PendingSource<Child>? {
+            if let parent = owner as? OwnedSource<Spec> {
+                return parent.member(child, box: box, copy: copy, action: action)
+            }
+            return try (owner as? LinkedSource<Spec>)?.member(child, box: box, copy: copy)
         }
-        if let parent = OwnedSource<Spec>.current {
-            return try parent.withMember(machine, box: box, copy: copy, action: action, check)
+        guard let binding = query.binding, let member = try pending(machine, in: binding.owner) else { return query }
+        if let previous, case .move(let prior, _) = binding {
+            return try member.query(from: pending(previous, in: prior))
         }
-        if let parent = _AuthoredEnabledness.owner as? LinkedSource<Spec> {
-            if let member = try parent.member(machine, box: box, copy: copy) { return try member.collect(check) }
-        }
-        return try check()
+        return member.query
     }
 
     let role: String
@@ -1269,12 +1276,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let initial: @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [SystemMemberState]
     let recordedStart: @Sendable (Spec.Configuration, SystemLinkReference.Start, TLAStateProjection) throws -> SystemMemberState?
     let recordedAction: @Sendable (SystemMemberState, FormalActionCall) throws -> Spec.Action?
-    let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int, Int) throws -> [Spec.Property]
-    let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
-    let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
+    let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int, Int, _AuthoredCursor.Query) throws -> [Spec.Property]
+    let reached: @Sendable (SystemMemberState, Set<Spec.Property>, Int, _AuthoredCursor.Query) throws -> [Spec.Property]
+    let holdsConstraints: @Sendable (SystemMemberState, Int, _AuthoredCursor.Query) throws -> Bool
     let stateConstraintNames: [String]
     let actionConstraintNames: [String]
-    let allowsStep: (@Sendable (SystemMemberState, SystemMemberState) throws -> Bool)?
+    let allowsStep: (@Sendable (SystemMemberState, SystemMemberState, Int, _AuthoredCursor.Query) throws -> Bool)?
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
         -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>]
     /// The ids of the member's claims made once for each id, as a report shows them.
@@ -1299,7 +1306,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The call of the system's action that is an inside step of the member: the member's call under its role.
     let formalCall: @Sendable (SystemMemberState, Spec.Action) throws -> FormalActionCall?
     /// Whether the member is idle at its state.
-    let idle: @Sendable (SystemMemberState) throws -> Bool
+    let idle: @Sendable (SystemMemberState, Int, _AuthoredCursor.Query) throws -> Bool
     /// Whether the member is a `@Linked`: it runs on its own, so its inside steps and the deliveries on the wires that
     /// touch it are in flight.
     let isLinked: Bool
@@ -1347,6 +1354,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
+        @Sendable func reading(_ query: _AuthoredCursor.Query, for machine: Machine, box: Int, copy: Int,
+                               from previous: Machine? = nil) throws -> _AuthoredCursor.Query {
+            let id = MemberID<Machine.SystemModel>(number: copy)
+            return try Self.memberQuery(machine, from: previous, box: box, copy: copy, action: { action(id, $0) }, reading: query)
+        }
         /// A copy's name in a report: the member's role and the copy's id, `devices[Device1]`.
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
@@ -1377,30 +1389,30 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                   try machine.formalCall(for: turn) == local else { return nil }
             return action(id, turn)
         }
-        violated = { state, checking, level, box in
+        violated = { state, checking, level, box, query in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
             var violated: Set<Machine.Property> = []
             for copy in try state.copies(as: Machine.self) {
-                let id = MemberID<Machine.SystemModel>(number: copy.number)
-                violated.formUnion(try Self.checkMember(copy.machine, box: box, copy: copy.number,
-                    action: { action(id, $0) }, checking: selected, atLevel: level))
+                let demand = try reading(query, for: copy.machine, box: box, copy: copy.number)
+                violated.formUnion(try copy.machine.violatedInvariants(checking: selected, atLevel: level, reading: demand))
             }
             return Machine.Property.allCases.filter(violated.contains).map(property)
         }
-        reached = { state, checking in
+        reached = { state, checking, box, query in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
             var reached: Set<Machine.Property> = []
             for copy in try state.copies(as: Machine.self) {
-                reached.formUnion(try copy.machine.matchedReachabilityProperties(checking: selected))
+                let demand = try reading(query, for: copy.machine, box: box, copy: copy.number)
+                reached.formUnion(try copy.machine.matchedReachabilityProperties(checking: selected, reading: demand))
             }
             return Machine.Property.allCases.filter(reached.contains).map(property)
         }
         stateConstraintNames = Machine.stateConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
         actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
         if Machine.hasActionConstraint {
-            allowsStep = { before, after in
+            allowsStep = { before, after, box, query in
                 // The two rosters are sorted by ID. Only a surviving copy has a pair of endpoints.
                 var next = 0
                 for old in before.copies {
@@ -1410,7 +1422,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     guard let source = old.machine as? Machine, let target = after.copies[next].machine as? Machine else {
                         throw SystemMachineError.memberMismatch
                     }
-                    if try !source.satisfiesActionConstraint(to: target) { return false }
+                    let demand = try reading(query, for: target, box: box, copy: old.number, from: source)
+                    if try !source.satisfiesActionConstraint(to: target, reading: demand) { return false }
                     next += 1
                 }
                 return true
@@ -1418,9 +1431,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         } else {
             allowsStep = nil
         }
-        holdsConstraints = { state in
-            try state.copies(as: Machine.self).allSatisfy {
-                try $0.machine.satisfiesStateConstraint()
+        holdsConstraints = { state, box, query in
+            try state.copies(as: Machine.self).allSatisfy { copy in
+                try copy.machine.satisfiesStateConstraint(reading: reading(query, for: copy.machine, box: box, copy: copy.number))
             }
         }
         temporal = { _, checking, _ in
@@ -1525,7 +1538,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             return FormalActionCall(name: SystemFormalNames.stepName(role: role, label: call.name),
                                     arguments: [id.tlaValue] + call.arguments)
         }
-        idle = { state in try state.copies(as: Machine.self).allSatisfy { try $0.machine.isIdle } }
+        idle = { state, box, query in
+            try state.copies(as: Machine.self).allSatisfy { copy in
+                try copy.machine.isIdle(reading: reading(query, for: copy.machine, box: box, copy: copy.number))
+            }
+        }
         // A copy may have a link supplied by the holder. A sparse dictionary
         // is keyed by the stable MemberID, never by its iteration position.
     }
@@ -1604,29 +1621,36 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             try checking?.checkLeaf(alternatives)
             return try alternatives.map { SystemMemberState(try $0._systemStep().member) }
         }
-        violated = { state, checking, level, box in
+        violated = { state, checking, level, box, query in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
-            return try Self.checkMember(state.machine(as: Machine.self), box: box, copy: nil,
-                action: action, checking: selected, atLevel: level).map(property)
+            let machine = try state.machine(as: Machine.self)
+            let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
+            return try machine.violatedInvariants(checking: selected, atLevel: level, reading: demand).map(property)
         }
-        reached = { state, checking in
+        reached = { state, checking, box, query in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
-            return try state.machine(as: Machine.self).matchedReachabilityProperties(checking: selected).map(property)
+            let machine = try state.machine(as: Machine.self)
+            let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
+            return try machine.matchedReachabilityProperties(checking: selected, reading: demand).map(property)
         }
         stateConstraintNames = Machine.stateConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
         actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
         if Machine.hasActionConstraint {
-            allowsStep = { before, after in
-                try before.machine(as: Machine.self).satisfiesActionConstraint(to: after.machine(as: Machine.self))
+            allowsStep = { before, after, box, query in
+                let source = try before.machine(as: Machine.self)
+                let target = try after.machine(as: Machine.self)
+                let demand = try Self.memberQuery(target, from: source, box: box, copy: nil, action: action, reading: query)
+                return try source.satisfiesActionConstraint(to: target, reading: demand)
             }
         } else {
             allowsStep = nil
         }
-        holdsConstraints = { state in
+        holdsConstraints = { state, box, query in
             let machine = try state.machine(as: Machine.self)
-            return try machine.satisfiesStateConstraint()
+            let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
+            return try machine.satisfiesStateConstraint(reading: demand)
         }
         temporal = { state, checking, index in
             let selected = own(checking)
@@ -1700,8 +1724,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let call = try state.machine(as: Machine.self).formalCall(for: candidate)
             return FormalActionCall(name: SystemFormalNames.stepName(role: role, label: call.name), arguments: call.arguments)
         }
-        idle = { state in
-            try state.machine(as: Machine.self).isIdle
+        idle = { state, box, query in
+            let machine = try state.machine(as: Machine.self)
+            let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
+            return try machine.isIdle(reading: demand)
         }
     }
 }
@@ -2063,9 +2089,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 /// A claim over the full system, including its members and queued deliveries.
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
-        case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
+        case invariant(swiftName: String, @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool)
         case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot, _AuthoredCursor.Query) throws -> Bool)
-        case reachable(@Sendable (Spec.Model) throws -> Bool)
+        case reachable(@Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool)
         case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)?,
                       @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)
         /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
@@ -2080,7 +2106,8 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     private(set) var observesSystem: _SystemObservation = .idle
 
     public static func invariant(_ property: Spec.Property, name: String, swiftName: String? = nil,
-                                 observesSystem: _SystemObservation = .idle, _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
+                                 observesSystem: _SystemObservation = .idle,
+                                 _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds), observesSystem: observesSystem)
     }
 
@@ -2096,7 +2123,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     }
 
     public static func reachable(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
-                                 _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
+                                 _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .reachable(holds), observesSystem: observesSystem)
     }
 

@@ -238,12 +238,12 @@ struct OwnedReadinessReuseTests {
         let machine = try Machine._ownedProjection(root, binding: .root)
         let state = SystemMemberState(machine)
         let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false, bounds: [:],
-                              selection: [], children: [], reason: nil) { value, _ in
+                              selection: [], children: [], reason: nil) { value, _, query in
             let subject = try value.machine(as: Machine.self)
             let model = try subject._systemModelForStep()
-            _ = try model.enabled(3)
-            _ = try model.enabled(3)
-            return LinkedObservation(refused: [], failed: [], reached: [], idle: try subject.isIdle)
+            _ = try model.enabled(3, reading: query)
+            _ = try model.enabled(3, reading: query)
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try subject.isIdle(reading: query))
         }
         var names: [FormalActionCall: Int] = [:]
         let row = try memberRow(state, node: node, as: Machine.self, names: &names) { label, _ in
@@ -268,9 +268,9 @@ struct OwnedReadinessReuseTests {
                           owner: NetworkOwner(SerialSites(parts)))
         let state = SystemMemberState(owner)
         let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false, bounds: [:],
-                              selection: [], children: [], reason: nil) { value, _ in
+                              selection: [], children: [], reason: nil) { value, _, query in
             let machine = try value.machine(as: Owner.self)
-            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle)
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle(reading: query))
         }
         let call = try owner.formalCall(for: 1)
         var names: [FormalActionCall: Int] = [:]
@@ -323,7 +323,7 @@ struct OwnedReadinessReuseTests {
         let source = PendingSource(owner, observingIdle: true)
         #expect(root.attempts.isEmpty)
         if readBeforeExpansion {
-            let idle = try source.collect { try owner.isIdle }
+            let idle = try owner.isIdle(reading: source.query)
             #expect(idle)
             #expect(root.attempts == [1, 2])
         }
@@ -363,19 +363,18 @@ struct OwnedReadinessReuseTests {
             calls.withLock { $0.append(arm) }
         }
         let source = PendingSource(owner, observingIdle: true)
-        let before = try source.collect { try owner.isIdle }
+        let before = try owner.isIdle(reading: source.query)
         #expect(!before)
         #expect(calls.withLock { $0 } == [0, 1])
         var choices: [RecordedChoice] = []
         try source.visit { event in
             guard case .step(let step) = event else { return true }
             let target = PendingSource(step.successor, observingIdle: true)
-            try target.collect(from: source) { () throws in
-                #expect(try step.successor.isIdle)
-                #expect(try !owner.isIdle)
-                #expect(source.linkedIdle?.observedIdle == nil)
-                #expect(calls.withLock { $0 } == [0, 1])
-            }
+            let query = target.query(from: source)
+            #expect(try step.successor.isIdle(reading: query))
+            #expect(try !owner.isIdle(reading: query))
+            #expect(source.linkedIdle?.observedIdle == nil)
+            #expect(calls.withLock { $0 } == [0, 1])
             choices.append(try #require(step.recordedBinding().choice))
             return !stopping
         }
@@ -398,7 +397,7 @@ struct OwnedReadinessReuseTests {
         // reaches arm one. Reading the same claim again owes neither call.
         let probed = [binding(0), binding(0), binding(1)]
         for _ in 0..<2 {
-            let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
+            let failures = try owner.violatedInvariants(checking: [.field], atLevel: 1, reading: source.query)
             #expect(failures.isEmpty)
             #expect(calls.withLock { $0 } == probed)
         }
@@ -442,7 +441,7 @@ struct OwnedReadinessReuseTests {
             #expect(handlers.first?.output == turn.events.delivered.first)
         }
         for _ in 0..<2 {
-            let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
+            let failures = try owner.violatedInvariants(checking: [.field], atLevel: 1, reading: source.query)
             #expect(failures == (mode == .refused ? [.field] : []))
             #expect(calls.withLock { $0 } == (mode == .refused ? [0, 1, 2] : [0, 1]))
         }
@@ -529,7 +528,7 @@ struct OwnedReadinessReuseTests {
         capture.requestIdle()
         #expect(root.attempts.isEmpty && capture.observedIdle == nil)
         for _ in 0..<2 {
-            let idle = try source.collect { try owner.isIdle }
+            let idle = try owner.isIdle(reading: source.query)
             #expect(!idle)
             #expect(root.attempts == [1, 1, 2])
         }
@@ -575,9 +574,9 @@ struct OwnedReadinessReuseTests {
             let readiness = try #require(pending.completedIdle)
             let row = CompletedRow<Owner>(source: .init(snapshot: machine.snapshot, actions: [], omitted: [],
                                           readiness: readiness), destination: nil)
-            model = try _AuthoredEnabledness.$current.withValue(.owned(row)) { try machine._systemModel() }
+            model = try machine._systemModel(reading: .init(binding: .owned(row)))
         } else {
-            model = try pending.collect { try machine._systemModel() }
+            model = try machine._systemModel(reading: pending.query)
             try pending.visit { _ in true }
         }
         #expect(model.observedIdle == false)
@@ -602,7 +601,7 @@ struct OwnedReadinessReuseTests {
         #expect(try family([]).isIdle)
         let owner = family([.init(number: 1, machine: first), .init(number: 3, machine: last)])
         let source = PendingSource(owner)
-        let idle = try source.collect { try owner.isIdle }
+        let idle = try owner.isIdle(reading: source.query)
         #expect(!idle)
         #expect(left.attempts == [1, 1, 2])
         #expect(right.attempts == [1, 1, 2])
@@ -625,6 +624,35 @@ struct OwnedReadinessReuseTests {
         #expect(right.attempts == [1, 1, 2, 1, 1, 2])
     }
 
+    @Test("An enabledness filter and a lifted invariant borrow the same poll from each sparse copy")
+    func copiedClaimReads() throws {
+        func worker() throws -> Machine {
+            var root = try start()._systemModelForStep()
+            root.requiresEnabledPoll = true
+            return try Machine._ownedProjection(root, binding: .root)
+        }
+        let first = try worker(), last = try worker()
+        let left = try first._systemModelForStep(), right = try last._systemModelForStep()
+        let parts = [SystemMemberState(copies: [.init(number: 1, machine: first), .init(number: 3, machine: last)])]
+        let owner = SystemMachine<CopiedPolling>(members: parts, configuration: first.snapshot.configuration,
+                                                owner: NetworkOwner(SerialSites(parts)))
+        let source = PendingSource(owner)
+        try #require(try owner.satisfiesStateConstraint(reading: source.query))
+        #expect(try owner.violatedInvariants(checking: [.twice], atLevel: 1, reading: source.query).isEmpty)
+        for root in [left, right] {
+            #expect(root.answers == [true, true, true])
+            #expect(root.attempts == [1])
+        }
+        var actions: [Int] = []
+        try source.visit { event in
+            if case .step(let step) = event { actions.append(step.action) }
+            return true
+        }
+        #expect(actions == [11, 11, 31, 31])
+        #expect(left.attempts == [1, 1, 2])
+        #expect(right.attempts == [1, 1, 2])
+    }
+
     @Test("Action-scoped demand keeps copied polls separate when slots are drawn in reverse order")
     func sampledCopiedPolls() throws {
         typealias Owner = SystemMachine<CopiedPolling>
@@ -636,16 +664,14 @@ struct OwnedReadinessReuseTests {
         let source = PendingSource(owner, order: .sampled)
         var actions: [Int] = []
         var secondCopy: [RecordedChoice] = []
-        try source.collect {
-            try #require(try !owner.isIdle)
-            for action in [32, 31, 12, 11] {
-                let found = try owner.visitOccurrences(for: action, resuming: source.cursor) { step in
-                    if action == 31 { secondCopy.append(try #require(step.recordedBinding().choice)) }
-                    actions.append(step.action)
-                    return true
-                }
-                #expect(found == (action == 31 || action == 11))
+        try #require(try !owner.isIdle(reading: source.query))
+        for action in [32, 31, 12, 11] {
+            let found = try owner.visitOccurrences(for: action, resuming: source.cursor) { step in
+                if action == 31 { secondCopy.append(try #require(step.recordedBinding().choice)) }
+                actions.append(step.action)
+                return true
             }
+            #expect(found == (action == 31 || action == 11))
         }
         #expect(actions == [31, 31, 11, 11])
         #expect(left.attempts == [1, 1, 2])
@@ -1012,8 +1038,8 @@ private struct CountedTree: _LinkedComposable {
         return result
     }
 
-    func enabled(_ site: Int) throws -> Bool {
-        answer(try SystemMachine<Polling>._ownedEnabled(site, on: self))
+    func enabled(_ site: Int, reading query: _AuthoredCursor.Query) throws -> Bool {
+        answer(try SystemMachine<Polling>._ownedEnabled(site, on: self, query: query))
     }
 
     typealias _Said = Never
@@ -1069,21 +1095,21 @@ private enum Polling: SystemSpecification {
     enum Property: CaseIterable { case field, guarded, twice, disabled, observed, nestedReadiness, networkReadiness }
     static var claims: [SystemClaim<Self>] {
         [
-            .invariant(.field, name: "field", observesSystem: .fields) { $0.tree.left.witness.armed },
-            .invariant(.guarded, name: "guarded", observesSystem: .fields) { tree in
-                try tree.tree.left.witness.failAt == 0 || tree.enabled(1)
+            .invariant(.field, name: "field", observesSystem: .fields) { root, _ in root.tree.left.witness.armed },
+            .invariant(.guarded, name: "guarded", observesSystem: .fields) { tree, query in
+                try tree.tree.left.witness.failAt == 0 || tree.enabled(1, reading: query)
             },
-            .invariant(.twice, name: "twice", observesSystem: .fields) { tree in
-                try tree.enabled(1) && tree.enabled(1)
+            .invariant(.twice, name: "twice", observesSystem: .fields) { tree, query in
+                try tree.enabled(1, reading: query) && tree.enabled(1, reading: query)
             },
-            .invariant(.disabled, name: "disabled", observesSystem: .fields) { tree in
-                try !tree.enabled(2) && !tree.enabled(2)
+            .invariant(.disabled, name: "disabled", observesSystem: .fields) { tree, query in
+                try !tree.enabled(2, reading: query) && !tree.enabled(2, reading: query)
             },
-            .temporal(.nestedReadiness, name: "nestedReadiness", shape: .eventually(.state)) { root in
+            .temporal(.nestedReadiness, name: "nestedReadiness", shape: .eventually(.state)) { root, query in
                 let busy = root.answer(!root.tree.isIdle && !root.tree.left.isIdle && root.tree.right.isIdle)
-                return .eventually(try busy && root.enabled(1) && !root.enabled(2))
+                return .eventually(try busy && root.enabled(1, reading: query) && !root.enabled(2, reading: query))
             },
-            .invariant(.observed, name: "observed") { root in
+            .invariant(.observed, name: "observed") { root, _ in
                 root.answer(!root.tree.isIdle)
                     && root.answer(!root.tree.left.isIdle)
                     && !root.answer(!root.tree.right.isIdle)
@@ -1111,9 +1137,9 @@ private enum Polling: SystemSpecification {
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] {
         // The rejected root still owes its selected safety predicate.
-        [("admit", .fields, { value in
+        [("admit", .fields, { value, query in
             guard !value.excluded else { return false }
-            return try !value.requiresEnabledPoll || value.enabled(1)
+            return try !value.requiresEnabledPoll || value.enabled(1, reading: query)
         })]
     }
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
@@ -1132,7 +1158,7 @@ private enum LinkedPolling: PollingNetwork {
         SerialSites(models.members, observedIdle: models._isIdle)
     }
     static var claims: [SystemClaim<Self>] {
-        [.temporal(.networkReadiness, name: "networkReadiness", shape: .eventually(.state)) { root in
+        [.temporal(.networkReadiness, name: "networkReadiness", shape: .eventually(.state)) { root, _ in
             .eventually(root.observedIdle == false)
         }]
     }
@@ -1215,11 +1241,11 @@ extension PollingNetwork {
 /// The counted handler is the actual front of an authored driver's outbox.
 private enum QueuedPolling: PollingNetwork {
     static var _actionConstraints: [SystemActionConstraint<SerialSites>] {
-        [("excludeReceipt", .fields, { _, _ in false })]
+        [("excludeReceipt", .fields, { _, _, _ in false })]
     }
     static var claims: [SystemClaim<Self>] {
-        [.invariant(.observed, name: "stillQueued", observesSystem: .pending) {
-            $0.members[0].driver(for: nil)?.queues.outbox?.count == 1
+        [.invariant(.observed, name: "stillQueued", observesSystem: .pending) { root, _ in
+            root.members[0].driver(for: nil)?.queues.outbox?.count == 1
         }]
     }
     static var unacceptedMessage: Property? { .field }
