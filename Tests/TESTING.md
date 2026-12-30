@@ -214,6 +214,11 @@ to find the broken result and refused message in the mutated services.
   - `LinkedBoundaryTests` checks the reduced nested relay in TLC.
     `PublicActionExpectationTests` checks configured overflow, the fold
     outcomes and operand order with the same exports as the native tests.
+  - `LoweringTests` compares linked and hand-composed delivery graphs and
+    checks capacity and internal argument admission. `LinkedCopiesTests`
+    checks the copied inbox graph and a rejected delivery to an absent member.
+    `NestedBrokerTests` checks two concurrent requests through a nested broker.
+    `RetiringDeskTests` checks that the original receiver drains before replacement.
   - `CheckerSharingTests` exports the pre-topology Checker fixture and checks
     bounded exploration and the failing receipt under the pinned heap limit.
     `OwnerSharingTests` checks ordered deliveries and lazy evaluation of the

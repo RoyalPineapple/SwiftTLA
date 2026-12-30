@@ -2481,7 +2481,8 @@
         "entryRule": "Independent mutating action returns no value. Finite Bool and enum choices can omit a domain; an unbounded Int/String parameter needs its declared domain.",
         "sources": [
           "Sources/GateCore/Gate+ActionHeader.swift#ActionHeader",
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#parseActionMethod"
+          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerAction",
+          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#parameterDomain"
         ],
         "relatedConstructs": [
           "I3",
