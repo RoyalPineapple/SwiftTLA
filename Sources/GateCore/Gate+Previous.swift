@@ -24,7 +24,7 @@ extension Gate {
     /// The same lexical rule governs the claim classification and the native helper.
     package static func previousBase(_ base: ExprSyntax?) -> Bool {
         if let reference = base?.as(DeclReferenceExprSyntax.self) {
-            return reference.baseName.text == previous && !hasLocalBinding(reference.baseName)
+            return reference.baseName.text == previous && localBindingScope(reference.baseName) == nil
         }
         return explicitPrevious(base)
     }
@@ -51,13 +51,13 @@ extension Gate {
 
     /// SwiftSyntax orders bindings from the innermost scope out. Only bindings
     /// inside the model can take precedence over a member on the receiver.
-    static func hasLocalBinding(_ token: TokenSyntax) -> Bool {
-        guard let identifier = token.identifier else { return false }
+    static func localBindingScope(_ token: TokenSyntax) -> Syntax? {
+        guard let identifier = token.identifier else { return nil }
         for match in token.lookup(identifier) {
-            if case .lookForMembers = match { return false }
-            if !match.names.isEmpty { return true }
+            if case .lookForMembers = match { return nil }
+            if case .fromScope(let scope, let names) = match, !names.isEmpty { return scope }
         }
-        return false
+        return nil
     }
 
     /// Whether a check of the model reads `previous`.

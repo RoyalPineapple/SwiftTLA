@@ -94,7 +94,12 @@ private final class ReceiverReads: SyntaxRewriter {
         if node.baseName.tokenKind == .keyword(.self) {
             return ExprSyntax(node.with(\.baseName, .identifier(configuration)).with(\.trailingTrivia, node.trailingTrivia))
         }
-        guard fields.contains(field), !Gate.hasLocalBinding(node.baseName) else { return ExprSyntax(node) }
+        guard fields.contains(field) else { return ExprSyntax(node) }
+        // ModelInitializer requires each init parameter to supply the same-named setting unchanged.
+        // A nearer binding, such as a closure parameter, still shadows that setting.
+        if let scope = Gate.localBindingScope(node.baseName), !scope.is(InitializerDeclSyntax.self) {
+            return ExprSyntax(node)
+        }
         return ExprSyntax(MemberAccessExprSyntax(
             base: DeclReferenceExprSyntax(baseName: .identifier(configuration, leadingTrivia: node.leadingTrivia)),
             declName: DeclReferenceExprSyntax(baseName: .identifier("`\(field)`", trailingTrivia: node.trailingTrivia))))

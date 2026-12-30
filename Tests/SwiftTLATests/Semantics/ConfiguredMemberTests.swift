@@ -86,10 +86,17 @@ struct ConfiguredMemberTests {
         #expect(message.contains(expected), "\(message)", sourceLocation: sourceLocation)
     }
 
-    @Test(arguments: [0, 2])
+    @Test(arguments: [-1, 0, 2])
     func computedMemberConfiguration(_ limit: Int) throws {
         typealias M = ProjectedTicks.Interleaving
-        let report = try CheckRequest<M>("projected", configuration: .init(limit: limit),
+        let configuration = ProjectedTicks.Configuration(limit: limit)
+        var machine = try M.makeMachine(configuration: configuration)
+        for _ in 0..<(limit + 1) { try machine.send(.tick) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "count < limit does not hold")) {
+            try machine.send(.tick)
+        }
+
+        let report = try CheckRequest<M>("projected", configuration: configuration,
             checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("unexpected exploration result: \(report)")
