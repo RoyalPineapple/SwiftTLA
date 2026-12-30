@@ -681,6 +681,52 @@ struct OwnedReadinessReuseTests {
         }
     }
 
+    @Test("Settling resumes the concrete redirected start’s own readiness demand", arguments: [false, true])
+    func redirectedActorReadiness(lateFault: Bool) throws {
+        var root = try start()._systemModelForStep()
+        root.admission = Locked([])
+        var other = try start(failAt: lateFault ? 1 : 2)._systemModelForStep()
+        other.admission = Locked([])
+        other.requiresEnabledPoll = true
+        let first = try Machine._ownedProjection(root, binding: .root)
+        let redirected = try Machine._ownedProjection(other, binding: .root)
+        try #require(first.snapshot != redirected.snapshot)
+        var request = CheckRequest<Machine>("Polling", checking: [.twice], deadlock: nil,
+                                            starts: { _ in [first, redirected] })
+        request.collectRuns = true
+        let starts = try request.initialMachines()
+        let result = try CheckerRun.validate(initialMachines: starts, maximumStates: 2,
+            checking: request.checking.retainingGraph, stopOnViolation: true, stopOnReachability: false,
+            fairness: [], retaining: true, identity: { _, _ in 0 }) { _ in }
+        try #require(result.summary.completion == .exhausted)
+        let retained = try #require(result.graph)
+        #expect(retained.topology.count == 1 && retained.topology.targets == [1, 1])
+        #expect(root.answers == [true, true])
+        #expect(root.attempts == [1, 1, 2])
+        #expect(other.answers == [true])
+        #expect(other.firstWitness == binding(0))
+        #expect(other.attempts == [1])
+
+        // Both starts matter to the actor. Only the representative has a complete row.
+        var evidence = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
+        do {
+            let verdict = try Machine._checkSettling(from: starts, maximumStates: 2, evidence: &evidence)
+            #expect(!lateFault)
+            guard case .settles(longestRun: 0) = verdict else {
+                Issue.record("Both concrete starts have only silent turns")
+                return
+            }
+            #expect(other.attempts == [1, 1, 2])
+        } catch let failure as MachineActionEvaluationFailure<Int> {
+            #expect(lateFault && failure.action == 1)
+            guard case .assertionFailed = failure.reason else { throw failure }
+            #expect(other.attempts == [1, 1])
+            #expect(evidence.incomplete)
+        }
+        #expect(other.answers == [true])
+        #expect(root.attempts == [1, 1, 2])
+    }
+
     @Test func anExcludedCandidatePublishesNothingAndNeverResumes() throws {
         let machine = try start(failAt: 1, excluded: true)
         let root = try machine._systemModelForStep()
@@ -817,6 +863,7 @@ private enum Polling: SystemSpecification {
     static func _visitOwnerInputs(_ model: Model, pools _: MemberIDPools, _ visit: (Action) throws -> Void) throws {
         if model.admission != nil { try visit(3) }
     }
+    static var _ownerInputs: [String: String] { ["tryInput": "tryInput"] }
     static func _isInput(_ action: Action) -> Bool { action == 3 }
     @TaskLocal static var renders: Locked<[Int]>?
     static func _inputCall(_ action: Action) -> (FormalActionCall, [String])? {
