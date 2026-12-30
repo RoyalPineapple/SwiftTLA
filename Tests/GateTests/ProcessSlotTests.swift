@@ -45,8 +45,12 @@ import Testing
         let model = try #require(result.models.first)
         let plan = try #require(model.processes.first?.plan)
         #expect(plan.locals.isEmpty)
-        #expect(Set(plan.forwarded.values) == ["maxima", "nextMembers"])
-        #expect(!model.fields.contains { $0.name.swift.hasPrefix("process.") })
+        #expect(!plan.storesFrames)
+        let fields = ["numbers", "choosing", "unchecked", "maxima", "nextMembers"]
+        let locals = example == "Bakery" ? [] : ["previous"]
+        #expect(model.fields.map(\.name.swift) == fields + locals + ["position"])
+        let forwarded: Set<String> = example == "Bakery" ? ["nextMembers"] : []
+        #expect(Set(plan.forwarded.values) == forwarded)
         _ = try model.exported()
     }
 
