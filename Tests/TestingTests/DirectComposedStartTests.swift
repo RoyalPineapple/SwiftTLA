@@ -12,6 +12,15 @@ struct DirectComposedStartTests {
         }
     }
 
+    @Test("The complete owner supplies its member-dependent input domain")
+    func memberDomain() throws {
+        var owner = try FailingOwnerInputDomain(configuredWith: .init())
+        #expect(try owner.isEnabled(.select(number: 1)))
+        #expect(try !owner.isEnabled(.select(number: 2)))
+        try owner.send(.select(number: 1))
+        #expect(owner.counter.value == 1)
+    }
+
     @Test("The configured value runs the owned handler once per accepted input")
     func configuredOwner() throws {
         typealias Home = LimitedDoorbell
