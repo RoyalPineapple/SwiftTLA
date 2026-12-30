@@ -638,6 +638,49 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1])
     }
 
+    @Test("A VIEW redirect discards only the second start’s suspended choice", arguments: [false, true])
+    func redirectedDemand(representativeFails: Bool) throws {
+        let first = try start(failAt: representativeFails ? 1 : 2)
+        let root = try first._systemModelForStep()
+        var other = try start(failAt: representativeFails ? 2 : 1)._systemModelForStep()
+        // The second start must answer its constraint before the VIEW lookup.
+        other.requiresEnabledPoll = true
+        let redirected = try Machine._ownedProjection(other, binding: .root)
+        try #require(first.snapshot != redirected.snapshot)
+        var checking = ModelChecks<Claim>(properties: [.twice], checkDeadlock: false)
+        checking.capturesIdentityEvidence = true
+        var published: [Machine.Identity] = []
+        var receipts: [RecordedChoice] = []
+        let result = try CheckerRun.run(initialMachines: [first, redirected], maximumStates: 2,
+            checking: checking, stopOnViolation: true, identity: { _ in 0 }) { event in
+            switch event {
+            case .state(_, let snapshot, _, _, _): published.append(snapshot)
+            case .edge(let source, let action, let target):
+                #expect(source == target && action == 1)
+                receipts.append(try #require(recordedChoice(inside: action)))
+            default: break
+            }
+        }
+        #expect(result.identityEvidence?.omittedInitial == true)
+        #expect(published == [first.snapshot])
+        #expect(root.answers == [true, true])
+        #expect(other.answers == [true])
+        #expect(other.firstWitness == binding(0))
+        #expect(other.attempts == [1])
+        if representativeFails {
+            guard case .evaluationFailure(.assertionFailed) = result.completion else {
+                Issue.record("The representative must resume its failing second alternative")
+                return
+            }
+            #expect(root.attempts == [1, 1])
+            #expect(receipts == [binding(0)])
+        } else {
+            #expect(result.completion == .exhausted)
+            #expect(root.attempts == [1, 1, 2])
+            #expect(receipts == [binding(0), binding(1)])
+        }
+    }
+
     @Test func anExcludedCandidatePublishesNothingAndNeverResumes() throws {
         let machine = try start(failAt: 1, excluded: true)
         let root = try machine._systemModelForStep()
