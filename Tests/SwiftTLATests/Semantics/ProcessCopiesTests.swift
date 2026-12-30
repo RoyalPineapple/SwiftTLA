@@ -83,8 +83,7 @@ extension ProcessCopiesTests {
             var obligations = Set<String>()
             for _ in 0..<2 {
                 let turns = try machine.successors().filter { step in
-                    if case .hire = step.action { return false }
-                    return true
+                    !ids.contains { step.action == .hire(id: $0) }
                 }
                 try #require(turns.count == 1)
                 let turn = turns[0]
