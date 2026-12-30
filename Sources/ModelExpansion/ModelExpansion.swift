@@ -220,7 +220,12 @@ extension ModelExpansion {
                 system.targetBinding = true
                 access += services(of: model, system: system)
                 access += linkedStorage(system, targetBinding: true)
-                access += system.handlers.map { bindingMethod($0.declaration, visibility: "") }
+                // Owned handlers run inside the lexical accessor. Only wire deliveries
+                // call a handler from the generated extension in a different file.
+                let linked = Set(system.members.filter(\.isLinked).map(\.handle))
+                for handler in system.handlers where linked.contains(handler.memberHandle) {
+                    access.append(bindingMethod(handler.declaration, visibility: ""))
+                }
                 for role in system.members + system.requirements {
                     let type = role.isLinked
                         ? "SwiftTLA.\(role.isCopies ? "LinkedCopies" : "LinkedDoor")<\(role.typeName)>"
