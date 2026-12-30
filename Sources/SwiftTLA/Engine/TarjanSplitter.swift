@@ -396,7 +396,7 @@ struct TarjanSplitter {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -1242,8 +1242,12 @@ struct TarjanSplitter {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
 
-        return try _hasOutcome(for: action)
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -1251,9 +1255,9 @@ struct TarjanSplitter {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -2257,7 +2261,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("93567ca9c404052dd46e6481a0834b60552d89e44503c577364ae123000c8856", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("01d6e150bd2a99ac6effe2fe2304f2b119c51e01d0f73d76a3a56ad78b91e781", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -245,7 +245,7 @@ package struct NumericFold {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -804,8 +804,12 @@ package struct NumericFold {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
 
-        return try _hasOutcome(for: action)
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -813,9 +817,9 @@ package struct NumericFold {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -1590,7 +1594,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("2c1c54f9e2bfb0631c0dbc4eded604ba38fbdccdac53f0b74dc734726a909363", _build, [])
+        return ("105d8411492121f18652cab7c82e9a998248aa9c6ddb52da6f5794e5b1d76a73", _build, [])
     }
 
     @_documentation(visibility: internal)

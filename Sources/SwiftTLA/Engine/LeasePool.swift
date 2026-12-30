@@ -319,7 +319,7 @@ public struct LeasePool {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -727,10 +727,14 @@ public struct LeasePool {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
+
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard Self._admits(action, on: self) else {
             return false
         }
-        return try _hasOutcome(for: action)
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -738,9 +742,9 @@ public struct LeasePool {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -1456,7 +1460,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("b21c9306db98c79c4afb1b4d016dc5a61e2fbe23d5ce0121fd0c0f480f544b79", _build, [])
+        return ("8c2fedb5a912eb929f4356167d36156116f4cddab8455e1c3f10fc0324c15620", _build, [])
     }
 
     @_documentation(visibility: internal)

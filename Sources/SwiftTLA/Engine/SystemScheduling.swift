@@ -807,7 +807,7 @@ struct SystemScheduling {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -1585,10 +1585,14 @@ struct SystemScheduling {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
+
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard Self._admits(action, on: self) else {
             return false
         }
-        return try _hasOutcome(for: action)
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -1596,9 +1600,9 @@ struct SystemScheduling {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -3148,7 +3152,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("25f6d7493efd19bc3fdc7c16d833dae60093b3c0174a2a33896f803902fb2a45", _build, [])
+        return ("26ce834462a6696dc69c5199589f267bd27bc0af2d5e30148ffa4b3cb2e5cf89", _build, [])
     }
 
     @_documentation(visibility: internal)

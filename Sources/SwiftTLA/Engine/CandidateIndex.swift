@@ -384,7 +384,7 @@ package struct CandidateIndex {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -926,8 +926,12 @@ package struct CandidateIndex {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
 
-        return try _hasOutcome(for: action)
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -935,9 +939,9 @@ package struct CandidateIndex {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -1697,7 +1701,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("e154f55261c435f182272161ad7ddca89294e7f95db31f74ec6b5b38a7168b88", _build, [])
+        return ("094b2b3dc0a167d4e2f7d03d0092e39caadc76b0772e35c9d12051992c556827", _build, [])
     }
 
     @_documentation(visibility: internal)

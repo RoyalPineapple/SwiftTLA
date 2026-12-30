@@ -342,7 +342,7 @@ package struct ChoiceEnumeration {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -808,8 +808,12 @@ package struct ChoiceEnumeration {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
 
-        return try _hasOutcome(for: action)
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -817,9 +821,9 @@ package struct ChoiceEnumeration {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -1464,7 +1468,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("fdaf22ab6dcead110735b74921b07a07da2a2743496d395e0e2961e1a79c936a", _build, [])
+        return ("f96735d66daeafc97fd14acd8e9b2420e1ff7b85286e0f320a51c3282b577468", _build, [])
     }
 
     @_documentation(visibility: internal)

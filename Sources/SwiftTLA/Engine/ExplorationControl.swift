@@ -432,7 +432,7 @@ struct ExplorationControl {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -1257,10 +1257,14 @@ struct ExplorationControl {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
+
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard Self._admits(action, on: self) else {
             return false
         }
-        return try _hasOutcome(for: action)
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -1268,9 +1272,9 @@ struct ExplorationControl {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -2286,7 +2290,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("7ae8df8d815cb7bc68c61c31797bd39f747d018be74570a82752b33130da5d36", _build, [])
+        return ("0f0f79a53b07e1b7833817b249c00c532ded6bb889483d6645d9fd783f8829ed", _build, [])
     }
 
     @_documentation(visibility: internal)

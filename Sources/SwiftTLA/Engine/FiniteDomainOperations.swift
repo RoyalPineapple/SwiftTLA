@@ -403,7 +403,7 @@ package struct FiniteDomainOperations {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -896,10 +896,14 @@ package struct FiniteDomainOperations {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
+
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         guard Self._admits(action, on: self) else {
             return false
         }
-        return try _hasOutcome(for: action)
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -907,9 +911,9 @@ package struct FiniteDomainOperations {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -1654,7 +1658,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("916da7713fc85bbae968cf56dd7536cb00b1ac2928f14ac79034bc7d9677d4c2", _build, [])
+        return ("c1511ff040c1bbeb283a9372539565aaf2d27f71b22693afc216c01ef0b3d630", _build, [])
     }
 
     @_documentation(visibility: internal)

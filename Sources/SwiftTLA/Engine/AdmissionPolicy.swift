@@ -559,7 +559,7 @@ package struct AdmissionPolicy {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -1067,8 +1067,12 @@ package struct AdmissionPolicy {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
 
-        return try _hasOutcome(for: action)
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -1076,9 +1080,9 @@ package struct AdmissionPolicy {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -1952,7 +1956,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("91a751d88f83717314e146db08b20ec9cd691fe1e1852a7aca9aca7ccfe47ae9", _build, [])
+        return ("1aef54b05fd7307c08dd64cd95e54451c32b442d32f82160ee1ad80c0fe9051f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -554,7 +554,7 @@ package struct ShortestTraceSearch {
         switch step {
         case .action(let action):
             do {
-                return try self.isEnabled(action)
+                return try self._bindingEnabled(action, query: .authored)
             }
             catch {
                 Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
@@ -1428,8 +1428,12 @@ package struct ShortestTraceSearch {
     }
 
     public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
 
-        return try _hasOutcome(for: action)
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
     }
 
     @_documentation(visibility: internal)
@@ -1437,9 +1441,9 @@ package struct ShortestTraceSearch {
         false
     }
 
-    private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
-            try _visitOutcomes(for: action, accept)
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
         }
     }
 
@@ -2588,7 +2592,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("b9b67a44c17fcacde4a26a20d0a30ea6ce51ec425f7aceb03944dc246716dbd9", _build, [])
+        return ("3163d44bba537492f206d7c4a963f256bc181e04117d68c44caaefc0731b5970", _build, [])
     }
 
     @_documentation(visibility: internal)
