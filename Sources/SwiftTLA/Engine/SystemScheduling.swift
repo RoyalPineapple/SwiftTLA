@@ -2127,10 +2127,11 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
+        var result: [Property: SwiftTLA._TemporalBinding<Self>] = [:]
         if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
             var _temporalMembers16: [TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = []
+            var _temporalLabels16: [SwiftTLA.TLAValue.StringLiteralType] = []
             for ___binder_4_1_78_0_4_0_1_0_s0_109 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                 let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                 let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
@@ -2141,38 +2142,25 @@ struct SystemScheduling {
                     _temporalMembers16.append(SwiftTLA._TemporalPredicate<Self>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110] state, nextState, query in
                             try Self._temporal16(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110: ___binder_4_1_78_0_4_0_1_1_s0_110, reading: query)
                         })
+                    _temporalLabels16.append([SwiftTLA._reportValue(___binder_4_1_78_0_4_0_1_0_s0_109), SwiftTLA._reportValue(___binder_4_1_78_0_4_0_1_1_s0_110)].joined(separator: ", "))
                 }
             }
 
-            result[.enabledStepRuns] = .all(_temporalMembers16)
+            result[.enabledStepRuns] = (.all(_temporalMembers16), _temporalLabels16)
         }
         return result
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
     public func temporalPropertyIds(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: [SwiftTLA.TLAValue.StringLiteralType]] {
-        var result: [Property: [SwiftTLA.TLAValue.StringLiteralType]] = [:]
-        if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
-            var _ids: [SwiftTLA.TLAValue.StringLiteralType] = []
-            for ___binder_4_1_78_0_4_0_1_0_s0_109 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                return _arithmetic2
-                            }())))) {
-                for ___binder_4_1_78_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
-                    _ids.append([SwiftTLA._reportValue(___binder_4_1_78_0_4_0_1_0_s0_109), SwiftTLA._reportValue(___binder_4_1_78_0_4_0_1_1_s0_110)].joined(separator: ", "))
-                }
-            }
-
-            result[.enabledStepRuns] = _ids
+        try _temporalBindings(checking: checking).compactMapValues {
+            $0.ids
         }
-        return result
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
@@ -3181,7 +3169,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("3b8b67ac41877077150a0e0ca9d48c459b377c744925f511a8f5ae683b704d64", _build, [])
+        return ("f17df94dff75323009be1054b21a60bac79dd7691df1a2a6ee8187bd2fa2c403", _build, [])
     }
 
     @_documentation(visibility: internal)

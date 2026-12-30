@@ -1371,19 +1371,19 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
+        var result: [Property: SwiftTLA._TemporalBinding<Self>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
-                try Self._temporal5(in: state, nextState: nextState, configuration: configuration, reading: query)
-            }
+            result[.terminates] = (SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                    try Self._temporal5(in: state, nextState: nextState, configuration: configuration, reading: query)
+                }, nil)
         }
         return result
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -1969,7 +1969,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("57915a3e7e0dd25f9795d68c2dc75aac1b360c574c85bd74051431f90e4a1136", _build, [])
+        return ("769da759ff2ac8aba3607cd499ce732968582fd36385d28affc6740764e6605f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2233,13 +2233,13 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -3270,7 +3270,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("bb6fc3dfa6959e08c55398ae49e35be56959f5f2e58091c91a6843a2dd3dabd5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f27082c6ee0fbb4d28057faec60aad3510393b59903474fb166d62f459fdb14a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

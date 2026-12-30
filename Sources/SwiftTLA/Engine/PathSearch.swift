@@ -2080,13 +2080,13 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -3094,7 +3094,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("7fc2f46643c4ce4d6c66683586f1d69dbe3dc57fac5085976478c29fc27e3d35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fe677cdd5e4ab7407424007fdfdc07b9bc5cf5dd6f2ece862ef54a4de7f7747d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

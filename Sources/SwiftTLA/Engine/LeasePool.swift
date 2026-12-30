@@ -970,13 +970,13 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -1559,7 +1559,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("d309238d06bda0d6b31af407ef2d851ab953b7ac4767f7e3333dc5d73a78360d", _build, [])
+        return ("5d43bb82c1ec0dbdce6836c4fe26f9f396093415d28578a6b7f624d0a6c6fc6b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -488,13 +488,13 @@ package struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -864,7 +864,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f8a52bf91d0e737e570df345e5fa762a3659c8498e3f0aacea8459acaf4de179", _build, [])
+        return ("f0bef755f5e72cef749a4eaf9d89776dda9a8270aeb6ee72dec8a4a55817229c", _build, [])
     }
 
     @_documentation(visibility: internal)

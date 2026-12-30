@@ -698,13 +698,13 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -1186,7 +1186,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("32bf30a69aa216149c0df51bab475c1c71f1ca2b0495868022ae7842184bba9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("15fdac8ae836f0cf2b5afbdff5deec8ceada41abd8771e2ff36b85818bc611c1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

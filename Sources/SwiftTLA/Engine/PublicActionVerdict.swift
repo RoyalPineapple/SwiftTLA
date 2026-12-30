@@ -821,19 +821,19 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
+        var result: [Property: SwiftTLA._TemporalBinding<Self>] = [:]
         if SwiftTLA._nativeSetContains(checking, .terminates) {
-            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { state, nextState, query in
-                try Self._temporal3(in: state, nextState: nextState, reading: query)
-            }
+            result[.terminates] = (SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { state, nextState, query in
+                    try Self._temporal3(in: state, nextState: nextState, reading: query)
+                }, nil)
         }
         return result
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -1351,7 +1351,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8536ca6c2d0c00a59e453fa2974f117fbd355e84d1e41bcb6b1f10f2a3b978c8", _build, [])
+        return ("47c7c5e4ceb57b805d41b6d621e7797a4019629bdeb3401c8912e7c4df72d2d2", _build, [])
     }
 
     @_documentation(visibility: internal)

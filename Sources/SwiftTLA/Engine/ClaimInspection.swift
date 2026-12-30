@@ -915,13 +915,13 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -1576,7 +1576,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("36cf031afd8ba1e9b7de7688d5d3aef143ed70c77df2408dee803ee0852f3395", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c1eccc6340094f20e87ac9a94a406b7f67a289073fed8f46d4b4593128d27792", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

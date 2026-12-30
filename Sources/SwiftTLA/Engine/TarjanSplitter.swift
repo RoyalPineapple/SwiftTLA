@@ -1502,13 +1502,13 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
         return [:]
     }
 
     public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
         try _temporalBindings(checking: checking).mapValues {
-            $0._predicates()
+            $0.condition._predicates()
         }
     }
 
@@ -2307,7 +2307,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("bcddf4b4cd2b946bf909ff715ff6dc726982002841941d82095a3cf5b9a20c08", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0b7c7514f4957e2dc5b0ada43c122fde29d0df80c02e327a4e2f49e8500510d5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
