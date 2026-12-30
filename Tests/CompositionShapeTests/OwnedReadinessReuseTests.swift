@@ -729,9 +729,10 @@ struct OwnedReadinessReuseTests {
         let machine = try start()
         let root = try machine._systemModelForStep()
         var guest: [Int] = []
-        var edges: [RecordedChoice] = []
+        var edges: [Int] = []
         let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
             checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { event in
+            #expect(ChoiceScript.current == nil)
             switch event {
             case .state(_, _, true, _, _):
                 // The two enabledness reads have suspended the outer row at arm zero.
@@ -741,13 +742,14 @@ struct OwnedReadinessReuseTests {
                     return true
                 }
                 #expect(root.attempts == [1, 1, 1, 2])
-            case .edge(_, let action, _):
-                edges.append(try #require(recordedChoice(inside: action)))
+            case .edge(let source, let action, let target):
+                #expect(source == target)
+                edges.append(action)
             default: break
             }
         }
         #expect(guest == [1, 1])
-        #expect(edges == [binding(0), binding(1)])
+        #expect(edges == [1, 1])
         #expect(root.attempts == [1, 1, 1, 2, 1, 2])
         #expect(root.answers == [true, true])
         #expect(result.completion == .exhausted && result.states == 1 && result.edges == 2)
@@ -768,14 +770,17 @@ struct OwnedReadinessReuseTests {
         let root = try machine._systemModelForStep()
         var edges: [RecordedChoice] = []
         var faults: [Int] = []
-        let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
-            checking: .init(properties: [claim], checkDeadlock: false), stopOnViolation: true) { event in
+        let (result, _) = try CheckerRun.validate(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [claim], checkDeadlock: false), stopOnViolation: true,
+            stopOnReachability: false, fairness: [], retaining: true) { observation in
             guard connected || edges.isEmpty else { return }
-            switch event {
+            switch observation.event {
             case .edge(let source, let action, let target):
                 #expect(source == target && action == 1)
-                edges.append(try #require(recordedChoice(inside: action)))
-            case .evaluationFailure(_, let action, .assertionFailed): faults.append(action)
+                edges.append(try #require(observation.choice))
+            case .evaluationFailure(_, let action, .assertionFailed):
+                #expect(observation.choice == nil)
+                faults.append(action)
             default: break
             }
         }
@@ -827,13 +832,16 @@ struct OwnedReadinessReuseTests {
         checking.capturesIdentityEvidence = true
         var published: [Machine.Identity] = []
         var receipts: [RecordedChoice] = []
-        let result = try CheckerRun.run(initialMachines: [first, redirected], maximumStates: 2,
-            checking: checking, stopOnViolation: true, identity: { _ in 0 }) { event in
-            switch event {
-            case .state(_, let snapshot, _, _, _): published.append(snapshot)
+        let (result, _) = try CheckerRun.validate(initialMachines: [first, redirected], maximumStates: 2,
+            checking: checking, stopOnViolation: true, stopOnReachability: false, fairness: [], retaining: true,
+            identity: { _, _ in 0 }) { observation in
+            switch observation.event {
+            case .state(_, let snapshot, _, _, _):
+                #expect(observation.choice == nil)
+                published.append(snapshot)
             case .edge(let source, let action, let target):
                 #expect(source == target && action == 1)
-                receipts.append(try #require(recordedChoice(inside: action)))
+                receipts.append(try #require(observation.choice))
             default: break
             }
         }

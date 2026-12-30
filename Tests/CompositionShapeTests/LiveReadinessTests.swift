@@ -36,19 +36,22 @@ struct LiveReadinessTests {
         var steps: [ReadinessQuestions.Interleaving.Action] = []
         var receipts: [RecordedChoice] = []
         var faults: [ReadinessQuestions.Interleaving.Action] = []
-        let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
-            checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { event in
-            switch event {
+        let (result, _) = try CheckerRun.validate(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true,
+            stopOnReachability: false, fairness: [], retaining: true) { observation in
+            switch observation.event {
             case .edge(let source, let action, let target):
                 #expect(source == target)
                 steps.append(action)
-                receipts.append(try #require(recordedChoice()))
-            case .evaluationFailure(_, let action, .assertionFailed): faults.append(action)
+                receipts.append(try #require(observation.choice))
+            case .evaluationFailure(_, let action, .assertionFailed):
+                #expect(observation.choice == nil)
+                faults.append(action)
             default: break
             }
         }
         #expect(steps == [turn])
-        #expect(receipts == [RecordedChoice(taken: [0], sizes: [2], values: [.int(0)])])
+        #expect(receipts == [RecordedChoice(taken: [0], sizes: [2], values: [.int(0)], inside: 1)])
         #expect(faults == [turn])
         #expect(result.states == 1 && result.edges == 1)
         #expect(result.firstEvaluationFailure != nil)
