@@ -34,36 +34,40 @@ extension SwiftEmitter {
                 return authored.reads.expression(getter, on: "_model", query: "query") + ", "
             } ?? ""
             if mark.perId {
-                guard property.bindings.count == 1, let binding = property.bindings.first, let id = bound.first,
+                guard property.bindings.count == 1, let binding = property.bindings.first,
                       let key = program.bindingTypes[binding.binder] else {
                     throw unsupported("a per-id temporal mark without one bound domain")
                 }
+                // Both forms compute all IDs at once. Only the fixed map
+                // has a declared word. A changing domain also reports presence.
+                let keyType = try swiftType(key)
+                let resultType: String, word: String
                 if case .eventuallyIfEver = property.expression {
-                    // An id that ever shows up as a key is later a key whose Bool is true.
-                    read = "(\(read)[\(id)]).map { SwiftTLA.TemporalCondition.eventuallyIfEver(true, $0) } ?? .eventuallyIfEver(false, false)"
+                    resultType = "[\(keyType): \(nativeBoolType)]"
+                    word = ""
                 } else {
-                    // A fixed TotalMap computes all its Bool values at once. Bind the domain
-                    // now, but read the getter only when the judge asks for a state.
-                    let domain = try actionDomain(binding, state: "")
-                    let bind = needsQuery ? "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: state, reading: query)\n" : ""
-                    let captures = machineCaptures.isEmpty ? "" : "[\(machineCaptures.joined(separator: ", "))] "
-                    let declaration = """
-                    private static func \(function)(in state: Self\(configurationParameters),
-                        reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TotalMap<\(try swiftType(key)), \(nativeBoolType)> {
-                        \(bind)\(authoredModelRead(read))
-                    }
-                    """
-                    let check = """
-                    if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
-                        result[.\(propertyCase)] = SwiftTLA._TemporalPredicate<Self>.keyed(
-                            ids: \(domain), word: { .\(mark.word)($0) }
-                        ) { \(captures)state, query in
-                            try Self.\(function)(in: state\(arguments), reading: query)
-                        }
-                    }
-                    """
-                    return (declaration, check)
+                    resultType = "SwiftTLA.TotalMap<\(keyType), \(nativeBoolType)>"
+                    word = ", word: { .\(mark.word)($0) }"
                 }
+                let domain = try actionDomain(binding, state: "")
+                let bind = needsQuery ? "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: state, reading: query)\n" : ""
+                let captures = machineCaptures.isEmpty ? "" : "[\(machineCaptures.joined(separator: ", "))] "
+                let declaration = """
+                private static func \(function)(in state: Self\(configurationParameters),
+                    reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(resultType) {
+                    \(bind)\(authoredModelRead(read))
+                }
+                """
+                let check = """
+                if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
+                    result[.\(propertyCase)] = SwiftTLA._TemporalPredicate<Self>.keyed(
+                        ids: \(domain)\(word)
+                    ) { \(captures)state, query in
+                        try Self.\(function)(in: state\(arguments), reading: query)
+                    }
+                }
+                """
+                return (declaration, check)
             } else {
                 read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
             }
