@@ -3,20 +3,26 @@
 struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
     let predicates: [(predicate: _TemporalPredicate<Snapshot>, conjunct: Int?)]
     let remaining: TemporalCondition<_TemporalPredicate<Snapshot>>?
+    /// A later fair conjunct cannot outrank a failure in this leading finite portion.
+    let leadingCount: Int
     var entirelyFinite: Bool { remaining == nil }
 
     init(bound condition: TemporalCondition<_TemporalPredicate<Snapshot>>) {
         var leaves: [(_TemporalPredicate<Snapshot>, Int?)] = []
         var finite = true
+        var leading = 0
         func collect(_ clause: TemporalCondition<_TemporalPredicate<Snapshot>>, conjunct: Int? = nil) {
             switch clause {
-            case .always(let predicate): leaves.append((predicate, conjunct))
+            case .always(let predicate):
+                if finite { leading += 1 }
+                leaves.append((predicate, conjunct))
             case .all(let children):
                 for (index, child) in children.enumerated() { collect(child, conjunct: conjunct ?? index) }
             default: finite = false
             }
         }
         collect(condition)
+        leadingCount = leading
         predicates = leaves
         remaining = finite ? nil : condition
     }

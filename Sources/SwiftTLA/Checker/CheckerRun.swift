@@ -346,6 +346,8 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     // The summary is generic over the property alone. Only its concrete
     // producer and the matching typed request open the actor projection.
     package var runEvidence: (any Sendable)?
+    /// A terminal evaluation fault publishes prior findings without a graph.
+    package var partialFindings: (any Sendable)?
 }
 
 /// An excluded state is in no seen table, so the search remembers it apart to inspect it once.
@@ -510,7 +512,7 @@ public struct CheckerRun {
                          frozen: () -> Void = {}, account: () throws -> Void = {},
                          constraint: () throws -> Bool,
                          identity: () throws -> (index: Int?, moved: Bool),
-                         safetyProbe: () throws -> [Bool] = { [] },
+                         safetyProbe: () throws -> (failed: [Bool], leading: [Bool]) = { ([], []) },
                          goals: () throws -> [Bool] = { [] },
                          invariants: () throws -> [Bool] = { [] }) throws -> Checker.Output {
         var request = try ask(.arrive(changed: .init(members: changed), containsGoal: .init(members: containsGoal),
@@ -528,8 +530,9 @@ public struct CheckerRun {
                 let answer = try identity()
                 request = try ask(.identity(seen: (answer.index ?? -1) + 1, moved: answer.moved))
             case .probeTemporal, .temporal:
-                let failed = try safetyProbe()
-                request = try ask(failed.isEmpty ? .probed : .observedBoundary(failed: .init(members: failed)))
+                let probe = try safetyProbe()
+                request = try ask(probe.failed.isEmpty ? .probed :
+                    .observedBoundary(failed: .init(members: probe.failed), leading: .init(members: probe.leading)))
             case .reachability:
                 request = try ask(.observedGoals(found: .init(members: goals())))
             case .invariants:
@@ -1026,10 +1029,9 @@ extension CheckerRun {
         evidence?.claims = claims
         evidence?.conditions = bindings
         let ordered = declarationOrder.filter { bindings[$0]?.predicates.isEmpty == false }
-        // A mixed formula needs the judge's branch and fairness context. Only an
-        // unconditional, wholly finite claim can decide the current safety reply.
+        // A fair sibling preceding a failure must be judged before selecting its witness.
         let decisive = stopOnViolation && retaining ? Set(ordered.filter { property in
-            bindings[property]?.entirelyFinite == true
+            (bindings[property]?.leadingCount ?? 0) > 0
         }) : []
         var engine = CheckerRun(configuration: .init(budget: maximumStates, goals: goalOrder.count,
             invariants: invariantOrder.count + (decisive.isEmpty ? 0 : 1), usesView: usesView,
@@ -1155,8 +1157,9 @@ extension CheckerRun {
                 }
                 guard let failure else { continue }
                 evidence?.reject(property, leaf: failure.leaf, move: failure.move, level: level)
-                let broken = deciding && decisive.contains(property)
-                if !boundary && !broken && binding.entirelyFinite {
+                let leading = failure.leaf < binding.leadingCount
+                let broken = deciding && leading && decisive.contains(property)
+                if leading {
                     evidence?.observePrefix(property, snapshot: target.snapshot, predecessor: predecessor, action: action)
                 }
                 guard broken || (boundary && reported.insert(property).inserted) else { continue }
@@ -1285,7 +1288,12 @@ extension CheckerRun {
                 observedSafety = true
                 try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
                                   level: level, boundary: true, deciding: !initial)
-                return claims.map { evidence?.rejectedNow($0) == true }
+                let failures = claims.map { evidence?.rejectedLeaf($0) }
+                let leading = zip(claims, failures).map { claim, leaf in
+                    guard let leaf, let binding = bindings[claim] else { return false }
+                    return leaf < binding.leadingCount
+                }
+                return (failures.map { $0 != nil }, leading)
             }, goals: {
                 let matches = try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
                 if capture != nil { capturedGoals = matches }
@@ -1581,7 +1589,9 @@ extension CheckerRun {
                         case .reachability: return try settle(.decisiveReachability)
                         case .evaluationFailure:
                             guard let firstEvaluationFailure else { throw ExplorationError.configurationMismatch }
-                            return (summary(.evaluationFailure(firstEvaluationFailure)), nil)
+                            var failed = summary(.evaluationFailure(firstEvaluationFailure))
+                            failed.partialFindings = try finishEvidence()?.partialFindings()
+                            return (failed, nil)
                         case .stateLimit:
                             let scoped = try errorWithScope(.stateLimitExceeded(maximumStates))
                             throw scoped

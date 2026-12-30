@@ -505,7 +505,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let effectiveFairness: [FairnessScope]?
     public let publicActions: [PublicActionResult]
     public let description: String
-    package let goalReceipts: [Machine.Property: [Int: TurnReceipt]]
+    package let partialSafety: ReachabilityGraph<Machine>.ArrivalPaths
+    package let arrivalReceipts: [Machine.Property: [Int: TurnReceipt]]
     private let describeStartingSnapshot: @Sendable (Machine.Identity) throws -> String
     private let exhaustedStartsMatch: Bool
 
@@ -641,7 +642,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         let traceStart = dependsOnLevel ? "Observed traversal path from" : "From"
         if dependsOnLevel { lines.append("Checked transitions read the checking level") }
         var goals: [Machine.Property: Goal] = [:]
-        var goalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
+        var arrivalReceipts = partialFindings.receipts
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         var summary = CheckVerdict.Summary.noRequirements
@@ -681,7 +682,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
             if let path = partialFindings.goals[property] {
-                if let receipts = partialFindings.receipts[property] { goalReceipts[property] = receipts }
                 try appendReachedGoal(property, path: path, boundary: nil)
             } else if let path = partialFindings.temporalSafety[property], let first = path.first {
                 appendResult(property, observed: .violated, verdict: "VIOLATED · concrete safety prefix",
@@ -743,7 +743,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
                         let path = try graph.reportPath(to: state)
-                        if !path.receipts.isEmpty { goalReceipts[property] = path.receipts }
+                        if !path.receipts.isEmpty { arrivalReceipts[property] = path.receipts }
                         try appendReachedGoal(property, path: path.steps, boundary: !graph.contains(state))
                     case .unreachable:
                         goals[property] = .unreachable
@@ -911,7 +911,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         lines.append("Selected requirements · \(selectionSummary.label)")
         self.propertyResults = propertyResults
         self.goals = goals
-        self.goalReceipts = goalReceipts
+        self.partialSafety = partialFindings.temporalSafety
+        self.arrivalReceipts = arrivalReceipts
         description = lines.joined(separator: "\n")
     }
 }

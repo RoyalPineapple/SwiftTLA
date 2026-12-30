@@ -402,7 +402,7 @@ extension CheckReport {
         var witnesses = prior?.witnesses ?? [:]
         for (property, goal) in search.goals {
             if case .reached(let path, _) = goal {
-                witnesses[name(property)] = try traces.trace(path, receipts: search.goalReceipts[property] ?? [:])
+                witnesses[name(property)] = try traces.trace(path, receipts: search.arrivalReceipts[property] ?? [:])
             }
         }
         let traversal = swaps == nil ? coverage.context.traversal : nil
@@ -464,7 +464,8 @@ struct SearchTraces<Machine: StateMachine> {
             }
             return try finding(.invariant(property), in: graph)
         case .counterexample, .incomplete:
-            return nil
+            guard let path = search.partialSafety[property] else { return nil }
+            return try trace(path, receipts: search.arrivalReceipts[property] ?? [:])
         }
     }
 

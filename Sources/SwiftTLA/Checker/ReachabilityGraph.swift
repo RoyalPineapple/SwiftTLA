@@ -646,7 +646,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         // An exhaustive check ranks retained witnesses by the claim's order.
         // Partial results instead need the earliest concrete occurrence.
         if !engine.searchedAll {
-            for (claim, first) in firstPrefix { temporalProbeWitnesses[claim] = first }
+            temporalProbeWitnesses = firstPrefix
         }
         firstPrefix.removeAll()
         self.discovery = discovery
@@ -688,17 +688,17 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         rejected.append((property, leaf, move, level))
     }
 
-    func rejectedNow(_ property: Machine.Property) -> Bool {
-        rejected.contains { $0.property == property }
+    func rejectedLeaf(_ property: Machine.Property) -> Int? {
+        rejected.first { $0.property == property }?.leaf
     }
 
     /// Keep a single occurrence until we know whether this search completes.
-    /// A boundary observed earlier already owns the first prefix.
+    /// Only a failure preceding all fair siblings may decide a partial run.
     private var firstPrefix: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
 
     mutating func observePrefix(_ property: Machine.Property, snapshot: Machine.Identity,
                                 predecessor: Int?, action: Machine.Action?) {
-        guard firstPrefix[property] == nil, temporalProbeWitnesses[property] == nil else { return }
+        guard firstPrefix[property] == nil else { return }
         firstPrefix[property] = (snapshot, Arrival(source: predecessor, action: action,
                                                   occurrence: pendingMove, receipt: incomingReceipt))
     }
@@ -855,7 +855,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
                 firstBoundary[property] = currentVisit
                 temporalProbeWitnesses[property] = (snapshot, arrival)
             }
-            if decisive { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
+            if decisive && currentArrival == nil { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
         case .deadlock(let state):
             deadlocked.append(state)
             currentArrival = nil
@@ -1182,7 +1182,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         }
         let summary = result.summary
         guard let capture = result.graph else {
-            if case .evaluationFailure(let failure) = summary.completion { throw failure }
+            if case .evaluationFailure(let failure) = summary.completion {
+                if let partial = summary.partialFindings as? PartialFindings { onPartialFindings?(partial) }
+                throw failure
+            }
             throw ExplorationError.configurationMismatch
         }
         let decisiveFingerprint = summary.stateComparison == .fingerprint64
