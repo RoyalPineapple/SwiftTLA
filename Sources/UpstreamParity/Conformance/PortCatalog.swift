@@ -52,6 +52,7 @@ public struct CorpusEntry: Sendable {
     package let file: String
     package let declaration: String
     package let machine: ObjectIdentifier
+    package let owner: Any.Type
     package let scenarios: @Sendable () throws -> [any ModelValidationScenario]
 
     public init<Machine: StateMachine>(id: String, file: String, checks: @escaping @Sendable () throws -> [PortCheck<Machine>]) {
@@ -59,6 +60,7 @@ public struct CorpusEntry: Sendable {
         self.file = file
         declaration = Machine._modelDeclarationName
         machine = ObjectIdentifier(Machine.self)
+        owner = Machine.SystemModel.self
         scenarios = { try checks().map(\.request) }
     }
 
@@ -68,6 +70,7 @@ public struct CorpusEntry: Sendable {
         self.file = file
         declaration = Machine._modelDeclarationName
         machine = ObjectIdentifier(Machine.self)
+        owner = Machine.SystemModel.self
         self.scenarios = { try scenarios() }
     }
 }

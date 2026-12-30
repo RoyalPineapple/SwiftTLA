@@ -21,6 +21,9 @@ on:
       validation_runner:
         type: string
         default: ubuntu-24.04
+      validator_inputs_key:
+        type: string
+        required: true
       validator_toolchain_key:
         type: string
         required: true
@@ -48,3 +51,4 @@ jobs:
       focused_case: ${{ inputs.focused_case }}
       validation_runner: ${{ inputs.validation_runner }}
       validator_toolchain_key: ${{ inputs.validator_toolchain_key }}
+      validator_inputs_key: ${{ inputs.validator_inputs_key }}

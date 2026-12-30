@@ -58,22 +58,48 @@ private var modelRegistrations: [CorpusEntry] { fixtureModelRegistrations + upst
 
 package struct CorpusRenderBatch {
     let root: URL
+    private let comparisonRoot: URL
     private let catalog: PortCatalog
     private let registrations: [CorpusEntry]
     package init(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
         self.root = root
+        // An isolated host job receives the exact private tree paired with its validator.
+        // Never consult the checkout for a missing file in that tree.
+        comparisonRoot = ProcessInfo.processInfo.environment["SWIFTTLA_COMPARISON_ROOT"].map {
+            URL(fileURLWithPath: $0, isDirectory: true)
+        } ?? root
         catalog = PortCatalog.current
         registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
+    }
+
+    private func input(_ owner: Any.Type, declaration: String) throws -> (path: String, digest: String) {
+        let comparison = (owner as? any CheckableModel.Type)?._comparisonInput ?? (owner as? any AssumptionModel.Type)?._comparisonInput
+        guard let input = comparison else {
+            throw EvidenceFormatError.invalidField(record: declaration, field: "compiled comparison input")
+        }
+        return input
+    }
+
+    /// The host packages only inputs named by this executable, without constructing
+    /// a scenario or reading the original Swift files.
+    package func comparisonInputs() throws -> [String: String] {
+        var selected: [String: String] = [:]
+        func select(_ owner: Any.Type, _ name: String) throws {
+            let item = try input(owner, declaration: name)
+            if let prior = selected.updateValue(item.digest, forKey: item.path), prior != item.digest {
+                throw EvidenceFormatError.invalidField(record: name, field: "conflicting comparison input")
+            }
+        }
+        for entry in registrations { try select(entry.owner, entry.declaration) }
+        for entry in catalog.assumptions { try select(entry.owner, entry.declaration) }
+        return selected
     }
 
     /// The concrete owner selects its own artifact. Scenario selection
     /// specializes that checked model without opening Swift files again.
     private func model(_ owner: Any.Type, declaration: String, file: String) throws -> CheckedModel {
-        let comparison = (owner as? any CheckableModel.Type)?._comparisonInput ?? (owner as? any AssumptionModel.Type)?._comparisonInput
-        guard let input = comparison else {
-            throw EvidenceFormatError.invalidField(record: declaration, field: "compiled comparison input")
-        }
-        let artifact = try ComparisonArtifact.read(input, declaration: declaration, file: file, root: root)
+        let artifact = try ComparisonArtifact.read(input(owner, declaration: declaration), declaration: declaration,
+                                                   file: file, root: comparisonRoot)
         if let native = owner as? any CheckableModel.Type,
            native._swiftTLADeclaration?.digest != artifact.digest {
             throw EvidenceFormatError.invalidField(record: declaration, field: "compiled owner identity")
@@ -106,7 +132,7 @@ package struct CorpusRenderBatch {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding, path: scenario.name,
                 expected: owner, actual: String(reflecting: Scenario.Machine.self), nextSafeAction: "Supply a scenario from this model declaration.")
         }
-        let checked = try model(Scenario.Machine.SystemModel.self, declaration: owner, file: entry.file)
+        let checked = try model(entry.owner, declaration: owner, file: entry.file)
         return try CheckedGraphSpecification(checked: checked, declaration: owner, identity: .init(value: scenario.compilationIdentity),
                                              scenario: scenario)
     }

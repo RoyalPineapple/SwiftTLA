@@ -60,6 +60,7 @@ concurrency:
 env:
   # Package.swift builds the upstream ports only on request.
   SWIFTTLA_UPSTREAM_EXAMPLES: '1'
+  SWIFTTLA_COMPARISON_ROOT: ${{ github.workspace }}/.build/release/comparisons
   SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha || github.sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode || 'candidate' }}
 
@@ -75,6 +76,7 @@ jobs:
       batches: ${{ steps.cases.outputs.batches }}
       runner: ${{ steps.compiler.outputs.runner }}
       toolchain_key: ${{ steps.compiler.outputs.key }}
+      inputs_key: ${{ steps.compiler.outputs.inputs }}
       tier: ${{ steps.tier.outputs.tier }}
       sha: ${{ env.SWIFT_TLA_SHA }}
       admission_mode: ${{ env.ADMISSION_MODE }}
@@ -108,7 +110,7 @@ jobs:
           PREVIEW_XCODE: ${{ inputs.preview_xcode && 'true' || 'false' }}
           FOCUSED_CASE: ${{ inputs.case_id }}
           BATCH_CASES: ${{ inputs.case_ids }}
-          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Plugins/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
         run: |
           set -euo pipefail
           key=$(python3 scripts/validation-provenance.py compiler "$RUNNER_TEMP/validation-compiler.json")
@@ -129,7 +131,8 @@ jobs:
           path: |
             .build/release/tlc-validate
             .build/release/validator-origin.json
-          key: validation-binary-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ steps.compiler.outputs.inputs }}
+            .build/release/comparisons
+          key: validation-binary-v3-${{ env.SWIFT_TLA_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ steps.compiler.outputs.inputs }}
       - name: Build validator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
         env:
@@ -212,6 +215,8 @@ jobs:
           path: |
             .build/release/tlc-validate
             .build/release/validator-origin.json
+            .build/release/comparisons
+          include-hidden-files: true
           if-no-files-found: error
           overwrite: true
 
@@ -233,6 +238,7 @@ jobs:
       focused_case: ${{ inputs.case_id || '' }}
       validation_runner: ${{ needs.prepare.outputs.runner }}
       validator_toolchain_key: ${{ needs.prepare.outputs.toolchain_key }}
+      validator_inputs_key: ${{ needs.prepare.outputs.inputs_key }}
 
   temporal-symmetry-parity:
     name: Temporal and symmetry parity
@@ -242,6 +248,7 @@ jobs:
     timeout-minutes: 45
     env:
       VALIDATOR_TOOLCHAIN_KEY: ${{ needs.prepare.outputs.toolchain_key }}
+      VALIDATOR_INPUTS_KEY: ${{ needs.prepare.outputs.inputs_key }}
       FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
     steps:
       - uses: actions/checkout@v5
@@ -420,12 +427,13 @@ jobs:
           path: |
             .build/release/tlc-validate
             .build/release/validator-origin.json
-          key: validation-replay-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
+            .build/release/comparisons
+          key: validation-replay-v3-${{ env.SWIFT_TLA_SHA }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Plugins/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
       - name: Build comparator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
         env:
           BUILD_JOBS: ${{ runner.os == 'Linux' && 3 || 1 }}
-          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Plugins/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
           VALIDATOR_TOOLCHAIN_KEY: ${{ steps.compiler.outputs.key }}
         run: |
           set -euo pipefail
@@ -434,7 +442,7 @@ jobs:
           python3 scripts/validation-provenance.py seal .build/release/tlc-validate "$RUNNER_TEMP/validation-compiler.json"
       - name: Compare retained complete evidence
         env:
-          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Plugins/**/*.swift', 'Examples/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
           VALIDATOR_TOOLCHAIN_KEY: ${{ steps.compiler.outputs.key }}
         run: |
           set -o pipefail

@@ -6,6 +6,13 @@ public enum PortChecker {
     public static func run(_ arguments: [String], catalog: PortCatalog) -> Never {
         PortCatalog.$current.withValue(catalog) {
             switch arguments.first {
+            case "comparison-inputs" where arguments.count == 1:
+                do {
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+                    print(String(decoding: try encoder.encode(CorpusRenderBatch().comparisonInputs()), as: UTF8.self))
+                    exit(0)
+                } catch { writeDiagnostic("comparison-inputs: \(error)\n"); exit(2) }
             case "reference":
                 do { try runReference(arguments: Array(arguments.dropFirst())); exit(0) }
                 catch { writeDiagnostic("reference: \(error)\n"); exit(2) }
@@ -17,6 +24,7 @@ public enum PortChecker {
             default:
                 writeDiagnostic("""
                 Usage: tlc-validate <command>
+                  comparison-inputs
                   reference capture|compare --case <id> --module <root.tla> --config <model.cfg> --output <new-directory> [--native <directory>] [Importer=path/to/Import.tla ...]
                   native list | run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
                   native report --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64] [--all-starts]

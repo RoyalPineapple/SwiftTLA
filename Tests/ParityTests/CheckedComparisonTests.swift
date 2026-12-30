@@ -80,14 +80,26 @@ struct CheckedComparisonTests {
     @Test func onlyTheArtifactPairedWithThisOwnerCanDriveComparison() throws {
         let input = try #require(ActionReferencesModel._comparisonInput)
         #expect(!input.path.hasPrefix("/"))
-        let bytes = try Data(contentsOf: URL(fileURLWithPath: input.path))
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: file) }
+        let inputs = try CorpusRenderBatch().comparisonInputs()
+        #expect(inputs[input.path] == input.digest)
+        let source = URL(fileURLWithPath: input.path)
+        let original = try ComparisonArtifact.read(input, declaration: "ActionReferencesModel",
+                                                   file: "ValidationModels/ActionReferencesModel.swift")
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: directory) }
+        let file = directory.appendingPathComponent(source.lastPathComponent)
+        try manager.copyItem(at: source, to: file)
+        for name in original.outputs.keys {
+            let item = directory.appendingPathComponent(name)
+            try manager.createDirectory(at: item.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.copyItem(at: source.deletingLastPathComponent().appendingPathComponent(name), to: item)
+        }
         func read(_ name: String = "ActionReferencesModel", fileName: String = "ActionReferencesModel") throws -> ComparisonArtifact {
             try ComparisonArtifact.read((file.lastPathComponent, input.digest), declaration: name,
                                         file: "ValidationModels/\(fileName).swift", root: file.deletingLastPathComponent())
         }
-        try bytes.write(to: file)
         let checked = try read()
         #expect(checked.digest == ActionReferencesModel._swiftTLADeclaration?.digest)
         #expect(checked.inputs.count == 64)
@@ -100,18 +112,26 @@ struct CheckedComparisonTests {
             }
         }
         let other = try Data(contentsOf: URL(fileURLWithPath: #require(StringLiteralModel._comparisonInput).path))
-        for replacement: Data? in [bytes + Data([32]), other, nil] {
-            if let replacement {
-                try replacement.write(to: file)
-            } else {
-                try FileManager.default.removeItem(at: file)
+        func rejectChanges(to item: URL) throws {
+            let bytes = try Data(contentsOf: item)
+            for replacement: Data? in [bytes + Data([32]), other, nil] {
+                if let replacement {
+                    try replacement.write(to: item)
+                } else {
+                    try manager.removeItem(at: item)
+                }
+                do {
+                    _ = try read()
+                    Issue.record("A missing or changed file reused the compiled identity")
+                } catch let error as CompilationDiagnostic {
+                    #expect(error.code == .compilationIdentityMismatch)
+                }
             }
-            do {
-                _ = try read()
-                Issue.record("A missing or changed comparison reused the compiled identity")
-            } catch let error as CompilationDiagnostic {
-                #expect(error.code == .compilationIdentityMismatch)
-            }
+            try bytes.write(to: item)
         }
+        try rejectChanges(to: file)
+        let names = try #require(checked.outputs.keys.first { $0.hasSuffix(".names.json") })
+        try rejectChanges(to: directory.appendingPathComponent(names))
+        _ = try read()
     }
 }

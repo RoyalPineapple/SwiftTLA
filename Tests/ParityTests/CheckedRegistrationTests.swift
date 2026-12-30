@@ -37,6 +37,8 @@ extension CheckedRegistrationTests {
                                                   file: "SpecificationRefinement/AtomicCounter.swift")
         #expect(split.inputs == atomic.inputs)
         #expect(split.digest != atomic.digest)
+        let imported = try #require(atomic.outputs["abstract.tla"])
+        #expect(split.outputs["abstract.tla"] == imported)
         let scenarios = try #require(try modelValidationScenarios(for: "specification-refinement-bad"))
         let scenario = try #require(scenarios.first)
         var batch = CorpusRenderBatch()
