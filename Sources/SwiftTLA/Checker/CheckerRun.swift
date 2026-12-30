@@ -122,21 +122,18 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         for (index, machine) in initialMachines.enumerated() {
             guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
             try _FixedConfiguration.checkStart(machine, first: index == 0)
-            try discover(machine)
+            let pending = PendingSource(machine)
+            try discover(pending, reading: pending.query)
         }
         source = try engine.ask(.initialsDone)
     }
 
     /// The replay consumes raw moves before admitting them, with no selected claims.
-    private mutating func discover(_ machine: Machine, permitted: Bool = true) throws {
-        let pending = PendingSource(machine)
-        try pending.collect { try discover(pending, permitted: permitted) }
-    }
-
-    private mutating func discover(_ pending: PendingSource<Machine>, permitted: Bool) throws {
+    private mutating func discover(_ pending: PendingSource<Machine>, reading query: _AuthoredCursor.Query,
+                                   permitted: Bool = true) throws {
         let machine = pending.machine
         var lookup: SeenIdentities<Machine.Identity>.Lookup?
-        let outcome = try engine.review(permitted: permitted, constraint: { try machine.satisfiesStateConstraint() },
+        let outcome = try engine.review(permitted: permitted, constraint: { try machine.satisfiesStateConstraint(reading: query) },
             identity: {
                 let snapshot = machine.snapshot
                 let result = seen.lookup(snapshot, hash: snapshot.hashValue)
@@ -181,12 +178,14 @@ package struct ExplorationPrefix<Machine: StateMachine> {
                 let action = step.action
                 let next = step.successor
                 guard next.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
-                let permitted = try machine.satisfiesActionConstraint(to: next)
+                let arrival = PendingSource(next)
+                let query = arrival.query(from: pending)
+                let permitted = try machine.satisfiesActionConstraint(to: next, reading: query)
                 if try freeze?.permits(from: machine, to: next, successorLevel: level + 1) == false { return true }
                 moved = true
                 if requested && checkingDeadlock { return false }
                 try observe(action, next, permitted)
-                if !requested || !terminal { try discover(next, permitted: permitted) }
+                if !requested || !terminal { try discover(arrival, reading: query, permitted: permitted) }
                 return true
             }
             expanded[key] = moved
@@ -682,13 +681,6 @@ extension CheckedColumns: Sendable where State: Sendable, Move: Sendable {}
 /// A decisive result contains only the explored prefix; only `exhausted`
 /// establishes that all states and edges were visited within the limit.
 extension CheckerRun {
-    // A callback may run another model. Neither its choices nor its readiness
-    // queries belong to the transition that delivered the observation.
-    private static func observing<Result>(_ body: () throws -> Result) rethrows -> Result {
-        guard _AuthoredEnabledness.current != nil else { return try body() }
-        return try _AuthoredEnabledness.$current.withValue(nil, operation: body)
-    }
-
     public static func run<Machine: StateMachine>(
         initialMachines: [Machine],
         maximumStates: Int,
@@ -854,15 +846,13 @@ extension CheckerRun {
         var discovery: Discovery.Writer? = retaining ? .init(maximumStates: maximumStates, directory: directory) : nil
         return try search(initialMachines: initialMachines, request: (checking, maximumStates, capture, multipleMatches),
             stopping: (stopOnViolation, stopOnReachability), scope: (fairness, unresolved),
-            identity: { machine, level in try observing { try identity(machine, level) } },
+            identity: identity,
             projection: (usesView, generatedView, identityKind, linkedReduction),
             evidence: &writer, discovery: &discovery) { event, level, key, choice in
-            try observing {
-                var observation = MachineValidationObservation(event: event, checkingLevel: level,
-                    identity: try key.flatMap { try project?($0) })
-                observation.choice = choice
-                try emit(observation)
-            }
+            var observation = MachineValidationObservation(event: event, checkingLevel: level,
+                identity: try key.flatMap { try project?($0) })
+            observation.choice = choice
+            try emit(observation)
         }
     }
 
@@ -1081,11 +1071,12 @@ extension CheckerRun {
             if let rows = graph?.actorRows { try runs?.attach(rows) }
             return (summary(completion), graph)
         }
-        func constraintHolds(_ pending: PendingSource<Machine>, initial: Bool, predecessor: Int?) throws -> Bool {
+        func constraintHolds(_ pending: PendingSource<Machine>, initial: Bool, predecessor: Int?,
+                             reading query: _AuthoredCursor.Query) throws -> Bool {
             let started = constraintTime.start()
             breadcrumbs?.site("the state constraint")
             if let predecessor { breadcrumbs?.source(predecessor) }
-            let result = try pending.machine.satisfiesStateConstraint()
+            let result = try pending.machine.satisfiesStateConstraint(reading: query)
             constraintTime.finish(started)
             runs?.checked(pending, holds: result, initial: initial)
             if !result {
@@ -1122,7 +1113,8 @@ extension CheckerRun {
         }
 
         func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
-                             identity: Identity?, excluded: Bool, expandingSource: Bool) throws -> [Bool] {
+                             identity: Identity?, excluded: Bool, expandingSource: Bool,
+                             reading query: _AuthoredCursor.Query) throws -> [Bool] {
             let started = invariantTime.start()
             // The configured formal check tests the action-evaluation invariant before a user invariant.
             // The producer suspended on a self-edge owns the remaining bindings.
@@ -1141,7 +1133,7 @@ extension CheckerRun {
             breadcrumbs?.site("the invariants of an arrival")
             if let predecessor { breadcrumbs?.source(predecessor) }
             if Machine.readsCheckingLevel { dependsOnLevel = true }
-            let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
+            let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level, reading: query)
             if AdmissionPolicy.needsFailingArrivalEvaluation(excluded: excluded, failed: !failures.isEmpty,
                                                               stopOnViolation: stopOnViolation) {
                 try machine._checkArrivalEvaluation()
@@ -1161,13 +1153,13 @@ extension CheckerRun {
         @discardableResult
         func observeSafety(from source: Machine?, to target: Machine,
                            predecessor: Int?, action: Machine.Action?, level: Int, boundary: Bool,
-                           deciding: Bool = false) throws -> Bool {
+                           deciding: Bool = false, reading query: _AuthoredCursor.Query) throws -> Bool {
             guard !ordered.isEmpty else { return false }
             for property in ordered {
                 guard let binding = bindings[property] else { throw ExplorationError.configurationMismatch }
                 if !retaining && reported.contains(property) { continue }
                 breadcrumbs?.temporal(property, at: predecessor)
-                let failure = try binding.firstFailure(from: source?.snapshot, to: target.snapshot) {
+                let failure = try binding.firstFailure(from: source?.snapshot, to: target.snapshot, reading: query) {
                     evidence?.retainSiblings($0, of: property)
                 }
                 guard let failure else { continue }
@@ -1187,12 +1179,13 @@ extension CheckerRun {
             return false
         }
 
-        func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> [Bool] {
+        func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
+                               identity: Identity?, reading query: _AuthoredCursor.Query) throws -> [Bool] {
             guard !goalOrder.isEmpty else { return [] }
             let started = reachabilityTime.start()
             breadcrumbs?.site("the reachability claims of an arrival")
             if let predecessor { breadcrumbs?.source(predecessor) }
-            let matches = try machine.matchedReachabilityProperties(checking: checking.properties)
+            let matches = try machine.matchedReachabilityProperties(checking: checking.properties, reading: query)
             reachabilityTime.finish(started)
             for property in matches {
                 guard reachability.contains(property) else {
@@ -1211,19 +1204,9 @@ extension CheckerRun {
 
         // The visitor suspends between outcomes while the Checker reviews one arrival. An answer other
         // than admit, retain or skip hands control back to the source loop immediately.
-        func review(_ candidate: Machine, from prior: PendingSource<Machine>? = nil, predecessor: Int? = nil,
-                    action: Machine.Action? = nil, level: Int, permitted: Bool = true,
+        func review(_ pending: PendingSource<Machine>, reading query: _AuthoredCursor.Query, from parent: Machine? = nil,
+                    predecessor: Int? = nil, action: Machine.Action? = nil, level: Int, permitted: Bool = true,
                     binding: (receipt: TurnReceipt?, choice: RecordedChoice?)? = nil) throws -> Bool {
-            let pending = PendingSource(candidate, observingIdle: observeIdle, multipleMatches: multipleMatches)
-            return try pending.collect(from: prior) {
-                try reviewPending(pending, from: prior?.machine, predecessor: predecessor, action: action, level: level,
-                                  permitted: permitted, binding: binding)
-            }
-        }
-
-        func reviewPending(_ pending: PendingSource<Machine>, from parent: Machine?, predecessor: Int?,
-                           action: Machine.Action?, level: Int, permitted: Bool,
-                           binding: (receipt: TurnReceipt?, choice: RecordedChoice?)?) throws -> Bool {
             let candidate = pending.machine
             let initial = predecessor == nil
             evidence?.beginArrival(visit, host: engine.checkedVisit + 1, receipt: binding?.receipt)
@@ -1284,7 +1267,7 @@ extension CheckerRun {
                     boundary = .excludedByActionConstraint
                 }
             }, constraint: {
-                let holds = try constraintHolds(pending, initial: initial, predecessor: predecessor)
+                let holds = try constraintHolds(pending, initial: initial, predecessor: predecessor, reading: query)
                 if !holds { boundary = .excludedByStateConstraint }
                 return holds
             }, identity: {
@@ -1303,7 +1286,7 @@ extension CheckerRun {
             }, safetyProbe: {
                 observedSafety = true
                 try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
-                                  level: level, boundary: true, deciding: !initial)
+                                  level: level, boundary: true, deciding: !initial, reading: query)
                 let failures = claims.map { evidence?.rejectedLeaf($0) }
                 let leading = zip(claims, failures).map { claim, leaf in
                     guard let leaf, let binding = bindings[claim] else { return false }
@@ -1311,7 +1294,8 @@ extension CheckerRun {
                 }
                 return (failures.map { $0 != nil }, leading)
             }, goals: {
-                let matches = try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
+                let matches = try checkReachability(candidate, atLevel: level, predecessor: predecessor,
+                                                    action: action, identity: value, reading: query)
                 if capture != nil { capturedGoals = matches }
                 return matches
             }, invariants: {
@@ -1321,7 +1305,7 @@ extension CheckerRun {
                 var broken = repeated ? Array(repeating: false, count: invariantOrder.count)
                     : try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
                                           identity: value, excluded: boundary != nil,
-                                          expandingSource: boundary != nil && parent?.snapshot == snapshot)
+                                          expandingSource: boundary != nil && parent?.snapshot == snapshot, reading: query)
                 if capture != nil { capturedInvariants = broken }
                 // An arrival owes its finite observations before Explore can charge
                 // the state limit. Exclusions and VIEW aliases have their own probe.
@@ -1329,7 +1313,7 @@ extension CheckerRun {
                 if retaining && boundary == nil && !redirected && (!stopOnViolation || !broken.contains(true)) {
                     observedSafety = true
                     failed = try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
-                                               level: level, boundary: false, deciding: true)
+                                               level: level, boundary: false, deciding: true, reading: query)
                 }
                 if !decisive.isEmpty { broken.append(failed) }
                 return broken
@@ -1339,7 +1323,8 @@ extension CheckerRun {
             if retaining && !observedSafety && !redirected {
                 switch question {
                 case .admitted, .retained:
-                    try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, level: level, boundary: false)
+                    try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
+                                      level: level, boundary: false, reading: query)
                 default: break
                 }
             }
@@ -1474,6 +1459,8 @@ extension CheckerRun {
                 let processingStartedAt = processingTime.start()
                 defer { processingTime.finish(processingStartedAt) }
                 guard sameConfiguration(successor) else { throw ExplorationError.configurationMismatch }
+                let arrival = PendingSource(successor, observingIdle: observeIdle, multipleMatches: multipleMatches)
+                let query = arrival.query(from: pending)
                 var permitted = true
                 if Machine.hasActionConstraint {
                     let started = actionConstraintTime.start()
@@ -1481,7 +1468,7 @@ extension CheckerRun {
                         breadcrumbs.site("the action constraint on a step of " + _reportValue(action))
                         breadcrumbs.source(source)
                     }
-                    permitted = try machine.satisfiesActionConstraint(to: successor)
+                    permitted = try machine.satisfiesActionConstraint(to: successor, reading: query)
                     actionConstraintTime.finish(started)
                 }
                 let position = edgeCount
@@ -1489,7 +1476,7 @@ extension CheckerRun {
                 defer {
                     breadcrumbs?.action(action, at: source)
                 }
-                let proceed = try review(successor, from: pending, predecessor: source, action: action,
+                let proceed = try review(arrival, reading: query, from: machine, predecessor: source, action: action,
                                          level: successorLevel, permitted: permitted, binding: binding)
                 if retainEnabledness && proceed && position == edgeCount {
                     evidence?.omittedBindings[source, default: []].insert(action)
@@ -1539,7 +1526,8 @@ extension CheckerRun {
                     breadcrumbs?.site("checking the initial states")
                     guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
                     try _FixedConfiguration.checkStart(machine, first: visit == 1)
-                    _ = try review(machine, level: 1)
+                    let pending = PendingSource(machine, observingIdle: observeIdle, multipleMatches: multipleMatches)
+                    _ = try review(pending, reading: pending.query, level: 1)
                     defer { next = nil }
                     return next
                 }, expand: { id, probe in
