@@ -335,38 +335,60 @@ package struct StructModelSyntax {
         return header
     }
 
-    /// The protocols of the model's `@Service` properties, each once, in reading order.
-    /// The property's gateway field, and what its requests give in a check. The getter gives the gateway when the app
-    /// set one; otherwise `_SwiftTLAChoices_name`, whose requests answered in place give every reply, as `#oneOf` does.
-    /// Its awaited requests are never called: the gate makes each one a step of its own.
+    /// Synchronous calls use one typed witness. Only a real gateway leaves
+    /// the authored choice scope. A checked reply belongs to that same step.
     static func serviceAnswers(
         for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
     ) -> String {
         guard let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
             .first(where: { $0.name.text == property.requirement }) else { return "" }
+        let connected = "_swiftTLAConnected_\(property.name)"
+        let service = "(any \(property.requirement) & Swift.Sendable)?"
+        let witness = "_SwiftTLAChoices_\(property.name)"
         var witnesses: [String] = []
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
+            var signature = requirement.signature
             let body: String
             if let request = requests[requirement.name.text] {
-                body = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                // A protocol may omit local names. Keep external labels and
+                // bind the already evaluated values once, even for `_: T`.
+                var parameters = Array(signature.parameterClause.parameters)
+                var arguments: [String] = []
+                for index in parameters.indices {
+                    let label = parameters[index].firstName.text
+                    let value = "_argument\(index)"
+                    parameters[index].secondName = .identifier(value, leadingTrivia: .space)
+                    arguments.append(label == "_" ? value : "\(label): \(value)")
+                }
+                signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
+                let call = "_gateway.\(requirement.name.text)(\(arguments.joined(separator: ", ")))"
+                let checked = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                body = """
+                    if let _gateway { return SwiftTLA._callService { \(call) } }
+                    \(checked)
+                    """
             } else {
-                // Typed as `Never`, so a requirement that returns nothing needs no value either.
+                // Awaited requests are separate process steps.
                 body = "let _: Never = SwiftTLA._serviceProperty()"
             }
-            witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
+            let availability = requirement.attributes.compactMap { $0.as(AttributeSyntax.self) }
+                .filter { SourceDeclarationTypes.attributeName($0) == "available" }
+                .map { $0.trimmedDescription + " " }.joined()
+            witnesses.append("    \(availability)func \(requirement.name.text)\(signature.trimmedDescription) { \(body) }")
         }
+        let answers = requests.isEmpty ? "\(connected) ?? \(witness)()" : "\(witness)(_gateway: \(connected))"
         return """
-            /// The app's gateway for `\(property.name)`, set by the machine that runs the model; until then, what a check
-            /// answers. It is not part of the state.
-            \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) = _SwiftTLAChoices_\(property.name)()
-            /// What `\(property.name)` answers in a check.
-            struct _SwiftTLAChoices_\(property.name): \(property.requirement) {
+            \(access)var \(connected): \(service) = nil
+            \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) { \(answers) }
+            struct \(witness): \(property.requirement) {
+                \(requests.isEmpty ? "" : "let _gateway: \(service)")
             \(witnesses.joined(separator: "\n"))
             }
 
             """
     }
 
+    /// The protocols of the model's `@Service` properties, each once, in reading order.
     var serviceNeeds: [String] {
         var seen: Set<String> = []
         return Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }

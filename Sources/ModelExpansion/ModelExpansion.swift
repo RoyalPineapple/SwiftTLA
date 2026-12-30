@@ -611,9 +611,9 @@ extension ModelExpansion {
                     guard let _gateway = _calls.gateway(as: (any Services).self) else {
                         throw SwiftTLA.SystemMachineError.memberMismatch
                     }
-                    \(properties.map { "_model._swiftTLAGateway_\($0.name) = _gateway" }.joined(separator: "\n"))
+                    \(properties.map { "_model._swiftTLAConnected_\($0.name) = _gateway" }.joined(separator: "\n"))
                 } else {
-                    \(properties.map { "_model._swiftTLAGateway_\($0.name) = _SwiftTLAChoices_\($0.name)()" }.joined(separator: "\n"))
+                    \(properties.map { "_model._swiftTLAConnected_\($0.name) = nil" }.joined(separator: "\n"))
                 }
                 """)
         }

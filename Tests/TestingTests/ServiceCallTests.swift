@@ -166,8 +166,17 @@ struct ServiceCallTests {
         private let asked = Mutex([String]())
         #endif
         let open: Bool
-        init(open: Bool) { self.open = open }
-        func note(visit: Int) { record("note \(visit)") }
+        let onNote: @Sendable () -> Void
+
+        init(open: Bool, onNote: @escaping @Sendable () -> Void = {}) {
+            self.open = open
+            self.onNote = onNote
+        }
+
+        func note(visit: Int) {
+            record("note \(visit)")
+            onNote()
+        }
         func isOpen() -> Bool { record("open"); return open }
         func shelf(for genre: LibraryVisit.Genre) -> LibraryVisit.Shelf { record("shelf"); return .top }
         var calls: [String] { asked.withLock { $0 } }
@@ -182,7 +191,7 @@ struct ServiceCallTests {
         try await actor.send(.visit)
         let model = try await actor.model
         #expect(model.visits == 2 && model.found == open && !model.missed)
-        #expect(!(model.library is Shelves))
+        #expect(model._swiftTLAConnected_library == nil)
         #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
     }
 
@@ -201,13 +210,23 @@ struct ServiceCallTests {
         try await actor.send(.go)
         let state = try await actor.model
         #expect(state.visit.visits == 2 && state.visit.found == open && !state.visit.missed)
-        #expect(!(state.visit.library is Shelves))
+        #expect(state.visit._swiftTLAConnected_library == nil)
         #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
     }
 
     @Test("A sender, linked receiver and its process borrow one gateway without publishing it", arguments: [false, true])
     func mountedLibrary(open: Bool) throws {
-        let gateway = Shelves(open: open)
+        let gateway = Shelves(open: open) {
+            // The network runs in strict mode. Its gateway is free to run a
+            // different model with a choice and retry that model's refused arm.
+            var guest = BlockedRoll()
+            do {
+                try guest.step(.roll)
+                #expect(guest.value == 1 || guest.value == 3)
+            } catch {
+                Issue.record(error)
+            }
+        }
         let services = ServiceCalls(gateway: gateway)
         var machine = try LibraryNetwork.Interleaving.makeMachine()
         let box = try #require(LibraryNetwork._SwiftTLASystem.members.firstIndex { $0.role == "annex" })
@@ -217,7 +236,7 @@ struct ServiceCallTests {
             let local = try value._systemModelForStep().local
             let member = try value.snapshot.members[box].machine(as: LibraryAnnex.Interleaving.self)
             let annex = try member._systemModelForStep()
-            #expect(!(local.library is Shelves) && !(annex.reader.library is Shelves))
+            #expect(local._swiftTLAConnected_library == nil && annex.reader._swiftTLAConnected_library == nil)
             #expect(local.visits == 1 && local.found == open && !local.missed)
             #expect(annex.pending == (annex.reader.visits == 1))
             #expect(annex.reader.found == (open && annex.reader.visits > 0) && !annex.reader.missed)
