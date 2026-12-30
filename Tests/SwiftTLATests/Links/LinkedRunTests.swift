@@ -108,14 +108,14 @@ struct LinkedRunTests {
             let copies = try installed.copies(as: Element.self)
             precondition(copies.count == 1 && copies[0].number == 1)
             let actual = try copies[0].machine._systemModelForStep()
-            precondition(actual.value == 17)
+            precondition(actual.storedValue() == 17)
 
             let current = SystemModels(members: [installed], configuration: context.configuration)
             var retained = try current._doors(0, of: Element.self, role: "lamps")
             retained.insert(Element(value: 3), forKey: id)
             let same = try current.storedCopies(0, as: Element.self, retained)
             let previous = try same.copies(as: Element.self)[0].machine._systemModelForStep()
-            precondition(previous.value == 17)
+            precondition(previous.storedValue() == 17)
             var batch: _MemberRequests? = .init(accepting: false)
             retained._exchangeRequests(&batch)
             retained.removeValue(forKey: id)
@@ -125,7 +125,7 @@ struct LinkedRunTests {
             precondition(resets.count == 1 && resets[0].output.copyNumber == id.number)
             let replaced = try current.storedCopies(0, as: Element.self, retained)
             let replacement = try replaced.copies(as: Element.self)[0].machine._systemModelForStep()
-            precondition(replacement.value == -4)
+            precondition(replacement.storedValue() == -4)
         }
     }
 
