@@ -1201,8 +1201,8 @@ package struct LinkedPartition {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1381,7 +1381,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("f738e4bcd4e28e595f8885ee630f9edead2250b8d1585b742cb20eceb2320fc7", _build, [])
+        return ("54f8f785dda78cf77cff13f2d89e4eeb025c0aeb47df95abc1683d9fe021c31f", _build, [])
     }
 
     @_documentation(visibility: internal)

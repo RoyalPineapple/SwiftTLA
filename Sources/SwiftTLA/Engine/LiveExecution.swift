@@ -667,10 +667,10 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -696,8 +696,8 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1137,6 +1137,15 @@ package struct LiveExecution {
 
     public init(configuredWith settings: _SwiftTLASystem.Configuration, using generator: inout some SwiftTLA._NativeRandomNumberGenerator) throws {
         self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings, using: &generator)._applicationValue(\Self._swiftTLATransport)
+    }
+
+    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
+    }
+
+    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
+                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
     }
 
     @discardableResult
@@ -1589,7 +1598,7 @@ package struct LiveExecution {
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = LiveExecution._stepInput(_action) else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+                throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
@@ -1851,7 +1860,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("17126115a35dd9f0c0a949dc1e03c91af86dda34caca332df831270506aefc75", _build, [Scheduler.self])
+        return ("a0834f5136dff9dab6089523625b2e2c58ebed73017672136c44fc1b995abbb2", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

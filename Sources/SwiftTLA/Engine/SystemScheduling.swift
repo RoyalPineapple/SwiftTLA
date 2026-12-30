@@ -2870,8 +2870,8 @@ struct SystemScheduling {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -3232,7 +3232,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("f0f742f53247dccfb58b38df0b55fd7c45174a9c46eb5fd5e76940c420d8ae44", _build, [])
+        return ("028f1307e89ed5d5bc11f837ad7c025257695351a188b6e5cb717741975bc76d", _build, [])
     }
 
     @_documentation(visibility: internal)

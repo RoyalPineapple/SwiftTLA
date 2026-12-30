@@ -1271,10 +1271,10 @@ struct TemporalJudge {
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -1294,8 +1294,8 @@ struct TemporalJudge {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -2367,6 +2367,15 @@ struct TemporalJudge {
         self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
     }
 
+    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
+    }
+
+    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
+                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
+    }
+
     @discardableResult
     public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
         try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
@@ -2909,7 +2918,7 @@ struct TemporalJudge {
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = TemporalJudge._stepInput(_action) else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+                throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
@@ -3488,7 +3497,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("d02a921bf138c50990cb9ea4dd7b12f5889ca6aca5a34a9afae8c57bb0fd5f20", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("864cd12c4a4d55b44d941321148e42c34a23d25093e34b89b60fd995fe10dbca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

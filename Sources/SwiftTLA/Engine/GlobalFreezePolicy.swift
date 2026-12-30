@@ -941,8 +941,8 @@ package struct GlobalFreezePolicy {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1153,7 +1153,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("bfd402d4c2309c096c2477336d6bc9629794e102d56b23147cae6e633b48f72a", _build, [])
+        return ("b54daa6ac12deab3d9e50ab01ac438ae1cb60dbe8fb4d3d3f50ff06f873ac15f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -774,10 +774,10 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -807,8 +807,8 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1337,6 +1337,15 @@ struct ArrivalReview {
         self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(configuredWith: settings, using: &generator)._applicationValue(\Self._swiftTLATransport)
     }
 
+    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
+    }
+
+    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
+                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
+    }
+
     @discardableResult
     public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
         try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
@@ -1691,7 +1700,7 @@ struct ArrivalReview {
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = ArrivalReview._stepInput(_action) else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+                throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
@@ -2027,7 +2036,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("e8c04cca9c575f3d3ce1db64188d25e7e45ac288356cab3b511393e1cfae7ca4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("1bc8eb59df5022a04711b11cb8efa8450f1677ec8d4b2b1b08971c93b4fd9a6e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

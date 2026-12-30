@@ -2323,7 +2323,7 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2633,7 +2633,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("5df242b7c51b6c3b553445a7197187bb11ae29fe4311a1e704b830136da6ae13", _build, [])
+        return ("7003a65d487bf70de96ad428b2048e78059b6e3c7a60f7fc27526e61b8cbd7fa", _build, [])
     }
 
     @_documentation(visibility: internal)

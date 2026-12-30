@@ -2088,8 +2088,8 @@ struct ExplorationControl {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -2396,7 +2396,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("cfe650a18f0646f160fa37fb7c205107398cf6331fd87ba8e30aff37fdf37572", _build, [])
+        return ("93d37f6fa33c00738fdbecf538ca925d7b8e52ba6c0c3fe28e2a6464eb1b9213", _build, [])
     }
 
     @_documentation(visibility: internal)

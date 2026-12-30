@@ -1486,8 +1486,8 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1714,7 +1714,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("c90b0c55759e0ef1647b9e7e9153a0d6f53923ce8bac54ba13b5962cdb2c67b2", _build, [])
+        return ("3b2a6707496cfca44a33b33446fa9512f7650fd437d0f00b075569a3aa1bd39c", _build, [])
     }
 
     @_documentation(visibility: internal)

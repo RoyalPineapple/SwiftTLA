@@ -2020,7 +2020,7 @@ struct TarjanSplitter {
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
         let own = action
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -2036,8 +2036,8 @@ struct TarjanSplitter {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -2364,7 +2364,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("9b633cb7986024577351c22c571a3b341d0ff8dfccff7539378d37604afca191", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d330f142922a4b89c6679b42dad3bfc3261fc7defba916bccbfbb9e3b8ac36c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

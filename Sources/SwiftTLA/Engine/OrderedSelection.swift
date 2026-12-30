@@ -922,8 +922,8 @@ package struct OrderedSelection {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1094,7 +1094,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("6ddc4a40277ee1ca1ad56b45aba22b677a54e66336c877bf565c7ec67cd9bff0", _build, [])
+        return ("177e8a1e7cba50f2cb8ab889fac8fd00101224cfe0e935be6f575cdf29f29bf9", _build, [])
     }
 
     @_documentation(visibility: internal)

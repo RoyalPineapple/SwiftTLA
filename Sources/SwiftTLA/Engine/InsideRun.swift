@@ -1518,7 +1518,7 @@ package struct InsideRun {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -1742,7 +1742,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("2dd311ae98c07a157b26a321403856059c54bf72a8d9f65a4ec51430b1ecccd6", _build, [])
+        return ("b7257f2ad724e2c6a380bcbbaa46faf02de25d958472f668d7b7a37b9b9353dd", _build, [])
     }
 
     @_documentation(visibility: internal)

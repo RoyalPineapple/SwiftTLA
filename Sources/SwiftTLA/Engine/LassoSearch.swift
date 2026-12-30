@@ -881,10 +881,10 @@ struct LassoSearch {
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: _SwiftTLASystem.Action) throws -> StepInput {
         guard let own = _SwiftTLASystem._ownAction(action) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -902,8 +902,8 @@ struct LassoSearch {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1694,6 +1694,15 @@ struct LassoSearch {
         self = try SwiftTLA.SystemSnapshot<_SwiftTLASystem>(using: &generator)._applicationValue(\Self._swiftTLATransport)
     }
 
+    public func isEnabled(_ input: _SwiftTLASystem.Action) throws -> Swift.Bool {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).isEnabled(input)
+    }
+
+    public func connect(_ receive: @escaping (_SwiftTLASystem.Output, Self) -> Swift.Void,
+                        isolation: isolated any Swift.Actor = #isolation) throws -> SwiftTLA.MachineSession<SwiftTLA.SystemSnapshot<_SwiftTLASystem>> {
+        try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._installedValue(self, transport: \Self._swiftTLATransport).connect(receive, isolation: isolation)
+    }
+
     @discardableResult
     public mutating func send(_ input: _SwiftTLASystem.Action) throws -> [_SwiftTLASystem.Output] {
         try SwiftTLA.SystemSnapshot<_SwiftTLASystem>._withValue(&self, transport: \Self._swiftTLATransport) {
@@ -2157,7 +2166,7 @@ struct LassoSearch {
                                    choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
             throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = LassoSearch._stepInput(_action) else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+                throw SwiftTLA.ModelCompositionError.unsupportedInput(Model.self, _action)
             }
             _ = try _model._performStep(_request, choices: _choices, assertions: _assertions)
             return nil
@@ -2655,7 +2664,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("fc67b899f3987694d003c41b9d59440a7d0130f4b0aad952537ed992abc474bc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("0e95b07f97659fbd70afee95029dfc1e70c4bfa083d66e25d46e4e32ebf42212", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

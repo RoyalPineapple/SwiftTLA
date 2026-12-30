@@ -1839,7 +1839,7 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2126,7 +2126,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("eb9ddd6129abfe9e560832cfe652e5b2eb3b11bb9820a6f528041745e5fb79cf", _build, [])
+        return ("c104a9a44aa6f161fca7206637cf778f2a73b34ad924ac931a51c8e9cd411c4e", _build, [])
     }
 
     @_documentation(visibility: internal)

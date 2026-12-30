@@ -1155,8 +1155,8 @@ package struct PublicActionVerdict {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1366,7 +1366,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8ce94c9496619fa927f180182e5349d2b8ba226da0aa6232f4e4bb9d60e041bd", _build, [])
+        return ("9dd3861f44f80d7e8b6fc47f034313554ab912deddbdb78ae89f08d8673d5c13", _build, [])
     }
 
     @_documentation(visibility: internal)

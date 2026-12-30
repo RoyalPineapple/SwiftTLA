@@ -1844,7 +1844,7 @@ package struct DependencyOrder {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2112,7 +2112,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("0a28fca86bdb1af345e1f8b665ac199a2a2a19af8efdd49c435905d623c5835f", _build, [])
+        return ("accd723b983217a7fcb2b145fc80d693c2de0a7324d9fa65d430f1a79d50a743", _build, [])
     }
 
     @_documentation(visibility: internal)

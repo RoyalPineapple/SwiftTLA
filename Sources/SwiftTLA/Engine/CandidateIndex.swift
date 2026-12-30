@@ -1520,8 +1520,8 @@ package struct CandidateIndex {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1760,7 +1760,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("1a4e491508d16176a885529657efeff53b2b975b69b499bf2ac8eb81b09315f7", _build, [])
+        return ("e2eca236921509020037f583707eadf904349711784cd50ce67f06d484160369", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1319,19 +1319,19 @@ public struct LeasePool {
         switch reply {
         case .reserve(let _value):
             let operation = Self._LinkedOperation_reserve
-            guard requested == nil || requested == operation else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+            if let requested, requested != operation {
+                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
             }
             return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
         case .consume(let _value):
             let operation = Self._LinkedOperation_consume
-            guard requested == nil || requested == operation else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+            if let requested, requested != operation {
+                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: operation)
             }
             return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
         default:
-            guard requested == nil else {
-                throw SwiftTLA.SystemMachineError.memberMismatch
+            if let requested {
+                throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
             }
             return nil
         }
@@ -1574,7 +1574,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("383196e16c70159f14c9501d142e95a02931444ef049c0db1909a95820a8df8b", _build, [])
+        return ("7fe97e947e76c6b686a634c246100d424a7194e66fff9037527460d27205c116", _build, [])
     }
 
     @_documentation(visibility: internal)

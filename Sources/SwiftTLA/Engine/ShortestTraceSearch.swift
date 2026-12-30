@@ -2282,7 +2282,7 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2617,7 +2617,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("12bfab0115adc27d796ad9619c2513791ba5f76fcabf9e2e357a7aecfa3a11ed", _build, [])
+        return ("ff52a0ece91f21a8a620c39bd7f57407d6b96b0804ff03dbe7997d24089c00f4", _build, [])
     }
 
     @_documentation(visibility: internal)

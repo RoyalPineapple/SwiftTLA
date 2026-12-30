@@ -1905,7 +1905,7 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2185,7 +2185,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("3e29290a883fdcfa9245e03366c1390596428f2cad9a2dc08a3a9c2d627e79e6", _build, [])
+        return ("2e40c126244ac90e8054c88dfff0c77baee22e8ffa6365d19b8b4576e485c3a2", _build, [])
     }
 
     @_documentation(visibility: internal)

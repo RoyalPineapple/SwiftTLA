@@ -1404,7 +1404,7 @@ package struct NumericFold {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -1620,7 +1620,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("b52f7ce8d760ca8d96c1cc713f78ec48deaa6de00b61a39195c0d5af21e1af5e", _build, [])
+        return ("835297f9cb02a77a9cef83ed4212c175360be42eaf4d62ff12ed4751acfd75bd", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1896,8 +1896,8 @@ package struct CheckVerdict {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -2222,7 +2222,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("bed44705fee455897e2195278c7c5759553f58004a3fb5972d959dfa30c07ed0", _build, [])
+        return ("318a6762b16f323df32aa075aa9d1bd4eee1542671acf07c2ac55df23627811a", _build, [])
     }
 
     @_documentation(visibility: internal)

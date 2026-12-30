@@ -1764,7 +1764,7 @@ package struct InitializationCertificate {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2009,7 +2009,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("d50efdf3051ed8ba1c910161d84dfca59ccf5b2cb97a06bf5df69cd0d790eb2f", _build, [])
+        return ("257bc9419227f0048f82a613c1019533832f775f3d8f7125b404fb743d10a486", _build, [])
     }
 
     @_documentation(visibility: internal)

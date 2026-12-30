@@ -2143,8 +2143,8 @@ package struct ProjectionReview {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -2552,7 +2552,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("a2852cd8b24fc8c5ce61b60f0b97eb8f98809b5b13b102c249c6c3e37c6537dd", _build, [])
+        return ("f231056fe82c86356ea022e0d361828c54784a44fcbd3991a94130d9c64dac38", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2087,7 +2087,7 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2395,7 +2395,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2088eb831561180c5643a9a502a14fc2b7f80dc5eb894cd6f3a820a82510f7bd", _build, [])
+        return ("4f087699a9d669b4a04af8c96ee1287cf02c31f212af0d96d94c6884136cd0a0", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1362,8 +1362,8 @@ struct ClaimInspection {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1615,7 +1615,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("ede91b56a393958d049926414eb6bc09ae27331386fa31f78f3bd0e636563449", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9e3f4c09220192d68b7fadfe6f1228bf0fdb383f537b9b7fd364f6cd393766ae", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

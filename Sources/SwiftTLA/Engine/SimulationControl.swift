@@ -2727,8 +2727,8 @@ struct SimulationControl {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -3117,7 +3117,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("6885cfbd7f355473ae1ccc4169105660fa6a9a444616c5887338c165e768e5c0", _build, [])
+        return ("6930eb0f8b691c95b95c8d2ee66502351ecc21ac76d31241e8a0274ac1a4271e", _build, [])
     }
 
     @_documentation(visibility: internal)

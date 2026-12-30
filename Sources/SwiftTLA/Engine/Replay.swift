@@ -1249,8 +1249,8 @@ struct Replay {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1472,7 +1472,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("7487744dafe17c109eb59add894afd0c8cc893277a204011d773eacc81511c31", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bbb2c132c473694fe11d6abd84c7e6df740d4b356ef2f31d4e23e0b692a8183d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

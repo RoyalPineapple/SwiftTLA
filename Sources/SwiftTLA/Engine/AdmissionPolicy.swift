@@ -1686,8 +1686,8 @@ package struct AdmissionPolicy {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -2000,7 +2000,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("6206e121e2efe2c681281132a92340c1eeef065663e7e1e202e974d169fca8a4", _build, [])
+        return ("4c6ba856a44b90b85b4b8ebe64babc1c0424eda63c00db16d814db0a6da65a0c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1926,7 +1926,7 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
     }
 
     @_documentation(visibility: internal)
@@ -2191,7 +2191,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("3ac2ee64530f144b8c21ec440819d309834c625a57372d3df1a990e56f6e9c96", _build, [])
+        return ("5b807b840f3fb2caefb9e1d9d11fb10c5d295ba30f91c569fac1d4c913931ef6", _build, [])
     }
 
     @_documentation(visibility: internal)

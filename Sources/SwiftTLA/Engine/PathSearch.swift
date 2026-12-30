@@ -2818,7 +2818,7 @@ struct PathSearch {
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
         let own = action
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -2842,8 +2842,8 @@ struct PathSearch {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -3170,7 +3170,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("d61c10e2aa1a8a4275ef69aa76b1a3908e32cd984057a60ac97d4b66c9767450", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("cb26d7e42b440e950f7341cb4ed8fa0e715c1a3397df1428bd6d7b1d56d4884e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -716,8 +716,8 @@ package struct Scheduler {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -864,7 +864,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("d4f4a78a856e6f5e063e2a4ebe0bfe01fe4ceb1d97c4dc7702cddb062d16f5af", _build, [])
+        return ("51d926decaa492f18b8127e6f2fd547e6c3b46de3b69c6013fa57e0aff10148d", _build, [])
     }
 
     @_documentation(visibility: internal)

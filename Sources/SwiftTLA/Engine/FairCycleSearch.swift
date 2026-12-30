@@ -2883,7 +2883,7 @@ struct FairCycleSearch {
     public static func _deliveryInput(_ action: Action) throws -> StepInput {
         let own = action
         guard let input = Self._stepInput(own) else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            throw SwiftTLA.ModelCompositionError.unsupportedInput(Self.self, action)
         }
         return input
     }
@@ -2899,8 +2899,8 @@ struct FairCycleSearch {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -3348,7 +3348,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("4c4ed8cc5a1e715925c2f971bac572e7fd5705de3dedfe0565c96747f3e31bf0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9bfd3ecff456afe8c16ddfcaab9fd70d420d9eb11b2ef91283679bca9733e967", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

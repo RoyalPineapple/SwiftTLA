@@ -1227,8 +1227,8 @@ package struct OutcomeDispatch {
     @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
-        guard requested == nil else {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+        if let requested {
+            throw SwiftTLA.ModelCompositionError.wrongReply(expected: requested, actual: nil)
         }
         return nil
     }
@@ -1439,7 +1439,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("9b1e4c6b69fd537d47890272f2aedc07fa57757fc058bd1d14fb310a33e2287f", _build, [])
+        return ("bfe27d125900598d3f100d586d73a9740787e7348a4ba8dd8081ca6649583cf5", _build, [])
     }
 
     @_documentation(visibility: internal)
