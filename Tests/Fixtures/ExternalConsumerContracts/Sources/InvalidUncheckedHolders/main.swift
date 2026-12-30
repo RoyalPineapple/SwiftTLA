@@ -24,7 +24,7 @@ struct UnrecordedCopiesHolder {
 
 // A self-contained leaf can run, but cannot supply the concrete reduction
 // required by #check without the checked target.
-let _: _ModelReduction<UnrecordedLamp> = UnrecordedLamp._swiftTLAReduction
+let _: _ModelReduction<UnrecordedLamp> = ._requireGate(UnrecordedLamp._swiftTLAReduction)
 
 enum Scope {
     @TLAModel

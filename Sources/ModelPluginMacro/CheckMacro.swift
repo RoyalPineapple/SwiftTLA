@@ -100,7 +100,8 @@ public struct CheckMacro: ExpressionMacro {
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
-        let admission = "owner: \(model).self, reduction: \(model)._swiftTLAReduction, sentByHolder: \(model)._swiftTLASentByHolder"
+        let admission = "owner: \(model).self, reduction: ._requireGate(\(model)._swiftTLAReduction), "
+            + "sentByHolder: \(model)._swiftTLASentByHolder"
         #if compiler(>=6.3)
         // A copy bound expression belongs to startup only. Replay consumes the actual resolved counts.
         let replayCaptures = copies == nil ? captures : try Self.captures(for: replayInputs, in: context)
@@ -266,7 +267,7 @@ public struct AssumptionCheckMacro: ExpressionMacro {
             SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
                 return try await SwiftTLATesting._checkModel(named: \(name), failing: [], maximumStates: 0, location: .init(\(place)),
-                    owner: \(model).self, reduction: \(model)._swiftTLAReduction, sentByHolder: nil, checking: {
+                    owner: \(model).self, reduction: ._requireGate(\(model)._swiftTLAReduction), sentByHolder: nil, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {\(childParameters)
                         \(child)
                     }

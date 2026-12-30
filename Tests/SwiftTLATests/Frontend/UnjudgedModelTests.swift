@@ -18,8 +18,8 @@ struct UnjudgedModelTests {
         let missing = "'resolving' is unavailable: This model needs whole-target validation. Add the SwiftTLAGate plugin to its target."
         #expect(result.output.contains("error: " + missing), "\(result.output)")
         // The self-contained leaf can still run without the plugin, but cannot supply a checking proof.
-        #expect(result.output.contains("value of optional type"), "\(result.output)")
-        #expect(result.output.contains("_ModelReduction"), "\(result.output)")
+        let ungated = "'_requireGate' is unavailable: Add the SwiftTLAGate plugin to the target that declares the model before using #check."
+        #expect(result.output.contains("error: " + ungated), "\(result.output)")
     }
 
     private static func members(_ source: String, module: String = "Fixtures") throws -> String {

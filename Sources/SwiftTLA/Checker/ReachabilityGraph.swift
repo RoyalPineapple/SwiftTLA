@@ -305,6 +305,13 @@ public struct _ModelReduction<Owner>: Sendable {
         self.symmetry = symmetry
     }
 
+    /// A standalone leaf may run without the plugin. At the check site, distinguish its
+    /// optional proof from the concrete one supplied by the target that declares the model.
+    public static func _requireGate(_ proof: Self) -> Self { proof }
+
+    @available(*, unavailable, message: "Add the SwiftTLAGate plugin to the target that declares the model before using #check.")
+    public static func _requireGate(_ proof: Self?) -> Self { fatalError("Missing SwiftTLAGate binding") }
+
     /// The target supplies a more specific overload for the exact source
     /// signature. An unbound model never gets a default reduction.
     public static func resolving(_ signature: Any) -> Self? { nil }
