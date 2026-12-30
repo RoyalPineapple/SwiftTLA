@@ -34,7 +34,8 @@ public struct Driver<M: Model> {
 
     /// A closed service admits no new work but continues servicing its
     /// accepted FIFO. The slot is free only after the final publication.
-    @Action public mutating func close() {
+    @Action public mutating func close() throws(Refusal) {
+        try #when(!closed, "receiver closed")
         closed = true
     }
 

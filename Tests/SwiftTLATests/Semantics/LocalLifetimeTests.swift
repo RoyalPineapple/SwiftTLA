@@ -374,7 +374,10 @@ struct LocalLifetimeTests {
         try driver.post(.take, ticket: b.address.ticket)
         let held = try #require(driver.inbox.pending.first)
         server.close()
-        driver.close()
+        try driver.close()
+        let draining = driver.structuralIdentity
+        #expect(throws: Refusal(reason: "receiver closed")) { try driver.close() }
+        #expect(driver.structuralIdentity == draining)
         #expect(!server.calls.reusable && !driver.reusable)
         #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first, route: 9) }
         #expect(held.ticket == a.address.ticket)
@@ -404,6 +407,8 @@ struct LocalLifetimeTests {
         }
         #expect(server.calls.pending.isEmpty)
         #expect(driver.inbox.pending.isEmpty && driver.outbox.pending.isEmpty)
+        #expect(throws: Refusal(reason: "receiver closed")) { try driver.step(.close) }
+        #expect(driver.reusable)
     }
     @Test("A pending service poll cannot issue twice or spend an uncommitted false reply")
     func pollUntilCommitted() throws {

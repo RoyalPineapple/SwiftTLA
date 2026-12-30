@@ -53,8 +53,7 @@ struct RetiringDesk {
     }
 
     @Step private mutating func retire() throws(Refusal) {
-        try #when(!original.closed)
-        original.close()
+        try original.close()
     }
 
     @Process private static func replacements() async throws {
