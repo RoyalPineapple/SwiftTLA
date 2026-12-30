@@ -157,7 +157,11 @@ struct GeneratorDriverAgreementTests {
         typealias Holder = AdmissionHolder<Int>
         let start = try _CheckedSubject<Holder>(configuredWith: .init(keys: [2, 5]))
         let initial = try start._systemModel()
-        let smaller = try _CheckedSubject<Holder>(configuredWith: .init(keys: [2]))._systemModel()
+        var live = try Holder(configuredWith: .init(keys: [2, 5]))
+        #expect(try !live.isEnabled(.begin(key: 3, flag: true)))
+        try live.send(.begin(key: 5, flag: true))
+        #expect(live.ran && live.child.entered)
+        let smaller = try Holder(configuredWith: .init(keys: [2]))
         #expect(initial.structuralIdentity != smaller.structuralIdentity)
         #expect(try _heldFormal(Holder.self, initial) == _heldFormal(Holder.self, smaller))
 

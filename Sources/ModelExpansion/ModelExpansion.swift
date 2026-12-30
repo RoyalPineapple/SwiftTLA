@@ -199,9 +199,6 @@ extension ModelExpansion {
             lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
             if system != nil {
                 lexical.append("@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?")
-                if model.genericParameterClause == nil {
-                    lexical.append("var _swiftTLATransport: SwiftTLA._InstalledTransport?")
-                }
             }
         }
         // A template is a declaration, not a checked machine. Only a client
@@ -219,6 +216,9 @@ extension ModelExpansion {
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
             return lexical + storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
                 target: links.target != nil, binding: receipt)
+        }
+        if system != nil {
+            lexical.append("var _swiftTLATransport: SwiftTLA._InstalledTransport?")
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
            let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
