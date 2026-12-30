@@ -140,7 +140,7 @@ enum RowIdle: Sendable {
     case linked(LinkedReadiness)
     // Room may hide a receiver's local turn. Preserve the completed sites
     // and ask only about the missing member if the judge needs this state.
-    case incomplete([WireStorage.Role: [Int: Bool]], @Sendable (any ScheduledSystem) throws -> LinkedReadiness)
+    case incomplete([WireStorage.Role: [Int: Bool]], @Sendable (any ScheduledSystem, _AuthoredCursor.Query) throws -> LinkedReadiness)
     // The local site numbers of a scalar member projected out of a network row.
     case carried([Int: Bool])
 

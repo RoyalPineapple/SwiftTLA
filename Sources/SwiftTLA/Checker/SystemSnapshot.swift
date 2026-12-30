@@ -805,11 +805,13 @@ extension SystemSnapshot {
                     let role = WireStorage.Role(index: box, copy: copy)
                     let known = results[role] ?? [:]
                     if known.count == width { return !known.values.contains(true) }
-                    guard let child = machine as? any ScheduledSystem, let root = child.owned else {
-                        return try machine.localIdle(inspected: known)
-                    }
                     let parent = query.binding?.owner as? LinkedSource<Spec>
                     let pending = try parent?.member(machine, box: box, copy: copy)
+                    guard let child = machine as? any ScheduledSystem, let root = child.owned else {
+                        return try machine.localIdle(inspected: known, resuming: pending?.cursor) { site, enabled in
+                            results[role, default: [:]][site] = enabled
+                        }
+                    }
                     let answer = try child.observe(root, inspected: known, reading: pending?.query ?? query)
                     let enabled = Set(answer.turns.map(\.number))
                     for site in 1..<(width + 1) { results[role, default: [:]][site] = enabled.contains(site) }

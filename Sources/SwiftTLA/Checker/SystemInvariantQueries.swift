@@ -145,7 +145,8 @@ extension SystemSnapshot {
                       observing: _SystemObservation = .idle, exhaustive: Bool = true,
                       reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
         guard observing != .fields else { return try snapshot._systemModelForStep() }
-        let row = (query.binding?.owner as? CompletedRow<Self>)?.observation(at: snapshot)
+        let endpoint = (query.binding?.owner as? CompletedRow<Self>)?.endpoint { $0 == snapshot }
+        let row = endpoint?.readiness
         if let root = snapshot.owned {
             var value = root
             if case .owned(let observed) = row {
@@ -163,15 +164,23 @@ extension SystemSnapshot {
         let idle: LinkedReadiness?
         // An actor constraint reads the completed source after the raw row has established busy.
         // The destination may still have outstanding work, so match the exact prior endpoint.
-        var readiness = row
-        if observing == .idle, exhaustive, readiness == nil, case .move(let prior, _) = query.binding,
-           let source = prior as? LinkedSource<Spec>, source.machine.snapshot == snapshot,
-           source.machine.hasSameConfiguration(as: snapshot) {
-            readiness = source.completedIdle
+        var network: LinkedSource<Spec>?
+        if observing == .idle {
+            if case .incomplete = row, let endpoint {
+                network = try endpoint.network(for: snapshot)
+            } else if exhaustive, row == nil, case .move(let prior, _) = query.binding,
+                      let source = prior as? LinkedSource<Spec>, source.machine.snapshot == snapshot,
+                      source.machine.hasSameConfiguration(as: snapshot) {
+                network = source
+            }
         }
-        switch (observing, readiness) {
+        switch (observing, network?.completedIdle ?? row) {
         case (.idle, .linked(let observed)): idle = observed
-        case (.idle, .incomplete(_, let complete)): idle = try complete(snapshot)
+        case (.idle, .incomplete(_, let complete)):
+            guard let network else { throw ExplorationError.configurationMismatch }
+            let result = try complete(snapshot, .init(binding: .owned(network)))
+            network.demand.withLock { $0.idle = .linked(result) }
+            idle = result
         case (.idle, _):
             idle = try snapshot.observeLinked(models, on: shape, exhaustive: exhaustive, reading: query,
                                               inspectedSites: row?.inspected ?? [:], reception: reception)

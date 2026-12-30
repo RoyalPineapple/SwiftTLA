@@ -473,11 +473,11 @@ extension SystemSnapshot {
                     }
                     if let readiness {
                         let idle = readiness.observed(models, on: shape).map { RowIdle.linked(.init(isIdle: $0, children: readiness.children)) }
-                            ?? .incomplete(readiness.children) { snapshot in
+                            ?? .incomplete(readiness.children) { snapshot, query in
                                 guard let machine = snapshot as? Self else { throw ExplorationError.configurationMismatch }
                                 let models = machine.models
                                 let shape = machine.shape(for: models.members)
-                                return try readiness.complete(models, on: shape)
+                                return try readiness.complete(models, on: shape, reading: query)
                             }
                         source?.demand.withLock { $0.idle = idle }
                     }

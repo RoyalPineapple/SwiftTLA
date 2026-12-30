@@ -225,7 +225,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             guard let endpoint = row.endpoint(where: { $0 == parent && $0.hasSameConfiguration(as: parent) }) else {
                 throw ExplorationError.configurationMismatch
             }
-            return try .init(child, readiness: parent.memberReadiness(endpoint.readiness, at: box), parent: endpoint, box: box, lift: action)
+            var readiness = endpoint.readiness
+            var pending: PendingSource<Child>?
+            if case .incomplete = readiness {
+                // A root idle read can demand this same room-hidden site.
+                let network = try endpoint.network(for: parent)
+                readiness = network.completedIdle ?? readiness
+                pending = try network.member(child, box: box, copy: nil)
+            }
+            return try .init(child, readiness: parent.memberReadiness(readiness, at: box), parent: endpoint,
+                             box: box, pending: pending, lift: action)
         }
         let source = try project(start, previous)
         let destination = try sameChild ? nil : project(end, machine)

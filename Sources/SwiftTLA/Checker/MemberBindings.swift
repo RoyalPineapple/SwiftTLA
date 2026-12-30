@@ -197,14 +197,16 @@ extension SystemMemberMachine {
         try localIdle(inspected: [:])
     }
 
-    func localIdle(inspected: [Int: Bool]) throws -> Bool {
+    func localIdle(inspected: [Int: Bool], resuming cursor: _AuthoredCursor? = nil,
+                   record: (Int, Bool) -> Void = { _, _ in }) throws -> Bool {
         let enabled = try (1..<Self._systemInsideStepCount + 1).filter { number in
             if let known = inspected[number] { return known }
             var found = false
-            try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
+            try _visitSystemInside(number, for: nil, resuming: cursor, services: nil, room: { true }) { event in
                 if case .step = event { found = true }
                 return true
             }
+            record(number, found)
             return found
         }
         return SystemScheduling.isIdle(length: [], enabled: enabled, membersIdle: true)

@@ -103,7 +103,7 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
         let readiness: RowIdle?
         private enum Bindings: Sendable {
             case row(ArraySlice<Machine.Action>, Set<Machine.Action>)
-            case member(Machine, @Sendable (Machine.Action) -> Bool?)
+            case member(Machine, PendingSource<Machine>?, @Sendable (Machine.Action) -> Bool?)
         }
         private let bindings: Bindings
         private let demands: PendingMembers<ProjectedRole>
@@ -119,14 +119,15 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
         }
 
         init<Parent: StateMachine>(_ child: Machine, readiness: RowIdle?, parent: CompletedRow<Parent>.Endpoint,
-                                   box: Int, lift: @escaping @Sendable (Machine.Action) -> Parent.Action) {
+                                   box: Int, pending: PendingSource<Machine>?,
+                                   lift: @escaping @Sendable (Machine.Action) -> Parent.Action) {
             snapshot = child.snapshot
             self.readiness = readiness
             demands = parent.demands
             var role = parent.path
             role.boxes.append(box)
             path = role
-            bindings = .member(child) { parent.enabled(lift($0)) }
+            bindings = .member(child, pending) { parent.enabled(lift($0)) }
         }
 
         // A private input is a local question, not a refusal inferred from
@@ -134,7 +135,7 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
         func enabled(_ action: Machine.Action, memberSite: () -> Int? = { nil }) -> Bool? {
             switch bindings {
             case .row(let actions, let omitted): return actions.contains(action) || omitted.contains(action)
-            case .member(_, let answer):
+            case .member(_, _, let answer):
                 // An absent site was hidden by the enclosing room guard. Only
                 // an actual local attempt can answer this process question.
                 if case .carried(let sites) = readiness, let site = memberSite() { return sites[site] }
@@ -142,14 +143,35 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
             }
         }
 
+        func network<Spec: SystemSpecification>(for machine: SystemSnapshot<Spec>) throws -> LinkedSource<Spec>
+        where Machine == SystemSnapshot<Spec> {
+            let demand = try pending(for: machine)
+            guard let network = machine.linkedSource(reading: demand.query) else { throw ExplorationError.configurationMismatch }
+            return network
+        }
+
+        private func pending(for machine: Machine) throws -> PendingSource<Machine> {
+            let pending = try demands.source(machine, at: path)
+            guard pending.machine.snapshot == snapshot, pending.machine.hasSameConfiguration(as: machine) else {
+                throw ExplorationError.configurationMismatch
+            }
+            return pending
+        }
+
+        // Only a network with an unfinished idle observation can still
+        // consume the first successful arm while draining this leaf.
+        var leaf: LeafSource<Machine>? {
+            get throws {
+                guard var source = try local?.leaf else { return nil }
+                if case .member(_, nil, _) = bindings { source.retaining = false }
+                return source
+            }
+        }
+
         var local: PendingSource<Machine>? {
             get throws {
-                guard case .member(let child, _) = bindings else { return nil }
-                let pending = try demands.source(child, at: path)
-                guard pending.machine.snapshot == snapshot, pending.machine.hasSameConfiguration(as: child) else {
-                    throw ExplorationError.configurationMismatch
-                }
-                return pending
+                guard case .member(let child, let shared, _) = bindings else { return nil }
+                return try shared ?? pending(for: child)
             }
         }
     }
@@ -363,9 +385,7 @@ public struct _AuthoredCursor: Sendable {
         if let row = query.binding?.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
             if let answer = observed.enabled(action, memberSite: memberSite) { return answer }
-            if var source = try observed.local?.leaf {
-                // A sealed row needs the answer but will never expand this child.
-                source.retaining = false
+            if let source = try observed.leaf {
                 return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
             }
         }

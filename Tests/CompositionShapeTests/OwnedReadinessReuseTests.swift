@@ -1158,8 +1158,7 @@ struct OwnedReadinessReuseTests {
         #expect(root.firstWitness == binding(0))
     }
 
-    @Test("Two delayed predicates share the same room-hidden poll across the completed row")
-    func delayedBlockedTurnAcrossClaims() throws {
+    private func blockedNetwork() throws -> (SystemSnapshot<BlockedPolling>, CountedTree) {
         let child = try start()
         let root = try child._systemModelForStep()
         let bell = StartingBell()
@@ -1167,6 +1166,67 @@ struct OwnedReadinessReuseTests {
         let parts = [SystemMemberState(child), SystemMemberState(bell, driver: driver)]
         let owner = SystemSnapshot<BlockedPolling>(members: parts, configuration: child.settings,
                                                    owner: NetworkOwner(SerialSites(parts)))
+        return (owner, root)
+    }
+
+    @Test("Completing an empty network row for root claims shares the hidden poll with its member",
+          arguments: [false, true])
+    func delayedBlockedRoot(includeMember: Bool) throws {
+        let (owner, root) = try blockedNetwork()
+        var claims: Set<Claim> = [.networkReadiness, .networkDrains]
+        if includeMember { claims.insert(.enabledOnly) }
+        let graph = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
+            checking: .init(properties: claims, checkDeadlock: false))
+        // No routed move and no queued message. The worker's hidden left poll
+        // is the only evidence distinguishing this network from an idle one.
+        #expect(graph.stateCount == 1 && graph.edgeCount == 0)
+        #expect(graph.temporalResults[.networkReadiness]?.status == .satisfied)
+        #expect(graph.temporalResults[.networkDrains]?.status == .violated)
+        if includeMember { #expect(graph.temporalResults[.enabledOnly]?.status == .satisfied) }
+        #expect(root.answers == (includeMember ? [true, true, false] : []))
+        #expect(root.attempts == [2, 1, 1])
+        #expect(root.firstWitness == binding(0))
+    }
+
+    @Test("A leaf behind a room guard lends its first success to idle, or receives the completed sites",
+          arguments: [false, true])
+    func delayedBlockedLeaf(memberFirst: Bool) throws {
+        typealias Owner = LeafRoomListener.Interleaving
+        var owner = try Owner.makeMachine()
+        try owner.step(._inside_sender(.first))
+        try owner.step(.deliver_sender_outputs)
+        // The output queue is empty. Deny room at the surrounding boundary
+        // so the queue itself cannot settle idle before the publisher runs.
+        let source = PendingSource(owner, observingIdle: true)
+        let fronts = try #require(owner.linkedSource(reading: source.query))
+        var rejected: [Owner.Action] = []
+        try owner.visitBindings(owner.row, selected: nil, room: { false }, consuming: true, fronts: fronts) { event in
+            if case .capacityRejected(let action) = event { rejected.append(action) }
+            if case .step = event { Issue.record("The enclosing boundary has no room") }
+            return true
+        }
+        #expect(rejected == [._inside_sender(.publish)])
+        let readiness = try #require(source.completedIdle)
+        let row = CompletedRow<Owner>(source: .init(snapshot: owner, actions: [], omitted: [], readiness: readiness),
+                                      destination: nil)
+        let query = _AuthoredCursor.Query(binding: .owned(row))
+        let claims = try owner._temporalBindings(checking: [.sender(.ready)])
+        let ready = try #require(claims[.sender(.ready)]?.condition.predicates.first)
+        if memberFirst { #expect(try ready(owner, owner, reading: query)) }
+        let model = try owner._systemModel(reading: query)
+        #expect(!model.isIdle)
+        let network = try row.source.network(for: owner)
+        guard case .linked(let result) = network.completedIdle else {
+            Issue.record("The complete local sites must be available to the next claim")
+            return
+        }
+        #expect(result.children[.init(index: 0, copy: nil)] == [1: false, 2: true])
+        #expect(try ready(owner, owner, reading: query))
+    }
+
+    @Test("Two delayed predicates share the same room-hidden poll across the completed row")
+    func delayedBlockedTurnAcrossClaims() throws {
+        let (owner, root) = try blockedNetwork()
         let graph = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
             checking: .init(properties: [.enabledOnly, .nestedReadiness], checkDeadlock: false))
         #expect(graph.stateCount == 1 && graph.edgeCount == 0)
@@ -1323,7 +1383,9 @@ private enum Polling: SystemSpecification {
     typealias Action = Int
     typealias Output = Never
     typealias SystemEffects = NoWiredEffects
-    enum Property: CaseIterable { case field, guarded, twice, disabled, observed, nestedReadiness, networkReadiness, enabledOnly }
+    enum Property: CaseIterable {
+        case field, guarded, twice, disabled, observed, nestedReadiness, networkReadiness, enabledOnly, networkDrains
+    }
     static var claims: [SystemClaim<Self>] {
         [
             .invariant(.field, name: "field", observesSystem: .fields) { root, _ in root.tree.left.witness.armed },
@@ -1413,6 +1475,20 @@ private enum LinkedPolling: PollingNetwork {
 
 /// Only the left poll reserves two slots in the bell's one-place inbox.
 private enum BlockedPolling: PollingNetwork {
+    static func load(_ models: SystemModels) throws -> SerialSites {
+        SerialSites(models.members, observedIdle: models._isIdle)
+    }
+    static var claims: [SystemClaim<Self>] {
+        [
+            .temporal(.networkReadiness, name: "networkReadiness", shape: .eventually(.state)) { root, _ in
+                .eventually(root.observedIdle == false)
+            },
+            .temporal(.networkDrains, name: "networkDrains", shape: .eventually(.state)) { root, _ in
+                .eventually(root.observedIdle == true)
+            }
+        ]
+    }
+
     private static func lift<T>(_: T) -> Property { .field }
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemSnapshot<Polling>.self, role: "worker", linked: false,
