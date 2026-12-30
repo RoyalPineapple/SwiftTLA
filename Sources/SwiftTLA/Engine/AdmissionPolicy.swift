@@ -1942,7 +1942,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("bff5f66bfe86ad311f34b52c6af9398c1bcca844be98928ad0a948a296d143e0", _build, [])
+        return ("7e86f92e2fff04f52dd8abbd05ea77f2eb990b69caaae7227e0e5344c9a89c4e", _build, [])
     }
 
     @_documentation(visibility: internal)

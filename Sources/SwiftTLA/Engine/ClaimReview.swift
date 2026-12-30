@@ -1125,7 +1125,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("729896bd84f77875c607b0a0639001b1a13e97a315ded76c3548c57b3b2f9f83", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("7788ea521bf57eed30352118292798283368da9185fb7558b3d21e959c08d322", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

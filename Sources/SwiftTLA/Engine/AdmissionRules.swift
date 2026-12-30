@@ -44,51 +44,6 @@ package enum DrainWake: String, CaseIterable, Hashable, Sendable {
         [.launch, .keep, .park]
     }
 }
-package enum CallerReview: String, CaseIterable, Hashable, Sendable {
-    case refuse, inspect, preserve
-
-    private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-        switch self {
-        case .refuse:
-            return 0
-        case .inspect:
-            return 1
-        case .preserve:
-            return 2
-        }
-    }
-
-    public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-        lhs._formalSetIndex == rhs._formalSetIndex
-    }
-
-    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-        hasher.combine(_formalSetIndex)
-    }
-
-    public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-        lhs._formalSetIndex == rhs._formalSetIndex
-    }
-
-    public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-        hasher.combine(value._formalSetIndex)
-    }
-
-    private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-        SwiftTLA._FormalHash.inputs(of: [.refuse, .inspect, .preserve] as [Self])
-
-    public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-        SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-    }
-
-    public static var defaultValue: Self {
-        .refuse
-    }
-
-    public static var finiteValues: [Self] {
-        [.refuse, .inspect, .preserve]
-    }
-}
 
 /// Decisions shared by the bounded engine models and the running app.
 package enum AdmissionRules {
@@ -122,12 +77,6 @@ package enum AdmissionRules {
         operationMatches && recipientMatches
     }
 
-    /// Rebinding preserves retired tickets until they drain. Only live
-    /// processes may issue a request or compete for a new wait.
-    package static func callerReview(retired: Bool, capacity: Int, projecting: Bool) -> CallerReview {
-        projecting ? (retired ? .preserve : .inspect) : (retired || capacity <= 0 ? .refuse : .inspect)
-    }
-
     /// Check one physical request or saved answer. A different suspension
     /// site or service does not make this a different process.
     package static func permitsWait(live: Bool, samePath: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {
@@ -149,10 +98,4 @@ extension DrainWake: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionEle
 }
 
 extension DrainWake: SwiftTLA.TLAValueType {
-}
-
-extension CallerReview: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
-}
-
-extension CallerReview: SwiftTLA.TLAValueType {
 }

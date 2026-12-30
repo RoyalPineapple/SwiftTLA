@@ -818,7 +818,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("2c948e745e6b6486830a8c99bfebea1a58deeebb7cd44d2a8cf5e2d91637513e", _build, [])
+        return ("3783a3b0ddad630543daf241f62a2831fe066e787c238218a3065e1a9235c68f", _build, [])
     }
 
     @_documentation(visibility: internal)
