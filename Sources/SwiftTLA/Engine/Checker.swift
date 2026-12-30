@@ -3360,9 +3360,9 @@ struct Checker {
         self.retainGraph = retainGraph
         self.temporalClaims = temporalClaims
         if let _selected = _swiftTLAMembers?._explore {
-            explore = _selected
+            self.explore = _selected
         } else {
-            explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
+            self.explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
                                   frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
                                   stopOnReachability: stopOnReachability, retainGraph: retainGraph)
         }
@@ -3608,7 +3608,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("fa5c1afaeb44a09212a15fb8b212348b23c2e4eb6457cc16ac64a7659d7d2c79", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("ae71066df3334d302e4832d27703ddadde650d1e22dd8a7ea6c172fb4e99e975", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

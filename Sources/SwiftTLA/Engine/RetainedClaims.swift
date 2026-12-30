@@ -1307,9 +1307,9 @@ struct RetainedClaims {
         self.scope = scope
         self.fairnessUnavailable = fairnessUnavailable
         if let _selected = _swiftTLAMembers?._review {
-            review = _selected
+            self.review = _selected
         } else {
-            review = ProjectionReview(initialAllowed: initialAllowed, offsets: offsets, targets: targets,
+            self.review = ProjectionReview(initialAllowed: initialAllowed, offsets: offsets, targets: targets,
                     redirects: redirects, projections: projections, fairnessCount: fairnessCount, scope: scope,
                     fairnessUnavailable: fairnessUnavailable)
         }
@@ -1323,7 +1323,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("38a28732c2a2633ebabdc632f6692a19b11cff887934039b4a0787e76b17bb13", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("ea1687f1dee8a2c512f00d063c13d2f5385eafb98207340d6e9703e6c794861a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

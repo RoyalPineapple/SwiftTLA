@@ -2429,14 +2429,14 @@ struct Explore {
         self.stopOnReachability = stopOnReachability
         self.retainGraph = retainGraph
         if let _selected = _swiftTLAMembers?._exploration {
-            exploration = _selected
+            self.exploration = _selected
         } else {
-            exploration = ExplorationControl(budget: budget)
+            self.exploration = ExplorationControl(budget: budget)
         }
         if let _selected = _swiftTLAMembers?._arrival {
-            arrival = _selected
+            self.arrival = _selected
         } else {
-            arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
+            self.arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
         }
     }
 
@@ -2552,7 +2552,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("589442b4beddd6a71e7fe9fbd17b41c3b8ab31a473e00e74fb7680a9cb3b0823", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("8ef593067167a8e85873701022d9ea8f50e0e0c78bf16d7bab08e57967042656", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)
