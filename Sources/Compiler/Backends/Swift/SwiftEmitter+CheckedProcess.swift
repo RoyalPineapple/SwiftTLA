@@ -160,21 +160,24 @@ extension SwiftEmitter {
         } ?? ""
         let request = hasServiceReplies ? ", requesting: { _ in nil }" : ""
         let answer = """
-        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(argument)) { action, cursor, accept in
+        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(argument),
+                                          query: query) { action, cursor, accept in
             try state._visitOutcomes(for: action\(request), resuming: cursor, accept)
         }
         """
         let waiting = waits.joined(separator: ", ")
+        let signature = "private static func \(function)(in state: Self\(configurationParameters), "
+            + "reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType)"
         guard let binding else {
             return """
-            private static func \(function)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
+            \(signature) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { return true }")
                 return \(answer)
             }
             """
         }
         return """
-        private static func \(function)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
+        \(signature) {
             for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "state").values) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { continue }")
                 let _holds = \(answer)

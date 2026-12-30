@@ -1,4 +1,5 @@
 import SwiftTLA
+import struct SwiftTLACheckedModel.Name
 
 extension SwiftEmitter {
     /// The compiler supplies the checked nesting and scope of each predicate.
@@ -18,15 +19,23 @@ extension SwiftEmitter {
             ", \(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
         }.joined()
         let boundArguments = bound.map { ", \($0): \($0)" }.joined()
-        var read = "_model.`\(name)`"
+        let inputs: String?
         if let labels = declared.flatMap({ authored.temporalLabels[$0] }) ?? authored.temporalLabels[property.name] {
             guard labels.count == bound.count else { throw unsupported("a temporal method whose parameters are not its domains") }
-            read += "(" + zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
-                .joined(separator: ", ") + ")"
+            inputs = zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
+                .joined(separator: ", ")
+        } else {
+            inputs = nil
         }
+        var read = authored.reads.expression(name, on: "_model", query: "query", arguments: inputs)
+        var needsQuery = authored.reads.contains(name)
         // A property marked with a temporal word is the formula's Bool leaf.
         if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
-            let source = mark.source.map { "_model.`\($0)`, " } ?? ""
+            let source = mark.source.map { source in
+                let getter = Name.unescaped(source)
+                if authored.reads.contains(getter) { needsQuery = true }
+                return authored.reads.expression(getter, on: "_model", query: "query") + ", "
+            } ?? ""
             // A claim per id reads the Bool of the one id the machine asks about.
             if mark.perId, let id = bound.first {
                 if case .eventuallyIfEver = property.expression {
@@ -47,12 +56,12 @@ extension SwiftEmitter {
         let move = declared.flatMap({ authored.temporalMoves[$0] }) ?? authored.temporalMoves[property.name]
         if moves {
             observation = """
-            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0 }) {
-                $1._swiftTLAPrevious_\(name)($0)
+            return .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0 }) {
+                $1._swiftTLAPrevious_\(name)($0, reading: query)
             })
             """
         } else if let move {
-            let inputs = (["nextState"] + bound).joined(separator: ", ")
+            let inputs = (["nextState"] + bound + ["reading: query"]).joined(separator: ", ")
             let step = authoredModelRead("_model.\(move)(\(inputs))")
             observation = """
             if state == nextState {
@@ -63,10 +72,12 @@ extension SwiftEmitter {
         } else {
             observation = body
         }
+        let receiver = moves ? "nextState" : "state"
+        let bind = needsQuery ? "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: \(receiver), reading: query)\n" : ""
         let declaration = """
-        private static func \(function)(in state: Self, nextState: Self\(configurationParameters)\(boundParameters)) \
-        throws -> TemporalCondition<\(nativeBoolType)> {
-            \(observation)
+        private static func \(function)(in state: Self, nextState: Self\(configurationParameters)\(boundParameters),
+            reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<\(nativeBoolType)> {
+            \(bind)\(observation)
         }
         """
         let captures = machineCaptures + bound
@@ -76,8 +87,8 @@ extension SwiftEmitter {
             if case .stutteringStep = leaf.expression.computation.operation { return ".move" }
             return ".state"
         })
-        let condition = "SwiftTLA._TemporalPredicate<Self>.bind(\(shape)) { \(captureList)state, nextState in "
-            + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }"
+        let condition = "SwiftTLA._TemporalPredicate<Self>.bind(\(shape)) { \(captureList)state, nextState, query in "
+            + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments), reading: query) }"
         let propertyCase = propertyCases[property.id]!
         guard !property.bindings.isEmpty else {
             return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = \(condition) }", nil)
