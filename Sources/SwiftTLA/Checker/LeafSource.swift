@@ -116,10 +116,14 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
 
         // A private input is a local question, not a refusal inferred from
         // its absence in the enclosing row. Borrow the same demand on repeats.
-        func enabled(_ action: Machine.Action) -> Bool? {
+        func enabled(_ action: Machine.Action, memberSite: () -> Int? = { nil }) -> Bool? {
             switch bindings {
-            case .row(let actions, let omitted): actions.contains(action) || omitted.contains(action)
-            case .member(_, let answer): Machine._isInput(action) ? nil : answer(action)
+            case .row(let actions, let omitted): return actions.contains(action) || omitted.contains(action)
+            case .member(_, let answer):
+                // An absent site was hidden by the enclosing room guard. Only
+                // an actual local attempt can answer this process question.
+                if case .carried(let sites) = readiness, let site = memberSite() { return sites[site] }
+                return Machine._isInput(action) ? nil : answer(action)
             }
         }
 
@@ -332,12 +336,12 @@ public struct _AuthoredCursor: Sendable {
     }
 
     public static func enabled<Machine: StateMachine>(
-        on machine: Machine, for action: Machine.Action, query: Query = .observation,
+        on machine: Machine, for action: Machine.Action, query: Query = .observation, memberSite: () -> Int? = { nil },
         _ produce: (Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
         if let row = query.binding?.owner as? CompletedRow<Machine> {
             guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
-            if let answer = observed.enabled(action) { return answer }
+            if let answer = observed.enabled(action, memberSite: memberSite) { return answer }
             if let source = observed.local?.leaf {
                 return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
             }

@@ -1028,7 +1028,9 @@ extension CheckerRun {
         }
         let claims: [Machine.Property] = retaining ? declarationOrder : []
         let retainEnabledness = retaining && PendingSource<Machine>.readsBindings && bindings.values.contains { !$0.entirelyFinite }
-        let retainReadiness = retainEnabledness && bindings.values.contains { $0.remaining?.predicates.contains(where: \.needsReadiness) == true }
+        // A standalone leaf has no enclosing room guard and no holder roster.
+        let retainReadiness = retainEnabledness && Machine.self is any ScheduledSystem.Type
+            && bindings.values.contains { $0.remaining?.predicates.contains(where: \.needsReadiness) == true }
         evidence?.claims = claims
         evidence?.conditions = bindings
         let ordered = declarationOrder.filter { bindings[$0]?.predicates.isEmpty == false }

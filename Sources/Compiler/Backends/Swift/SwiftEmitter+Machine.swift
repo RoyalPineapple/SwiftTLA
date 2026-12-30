@@ -2278,6 +2278,21 @@ extension SwiftEmitter {
         let request = hasServiceReplies ? ", requesting _request: (\(nativeStringType)) throws -> SwiftTLA.ServiceCalls?" : ""
         let forward = hasServiceReplies ? ", requesting: _request" : ""
         let checking = hasServiceReplies ? ", requesting: { _ in nil }" : ""
+        // A scalar enabledness selector names one checked turn. Use the
+        // inside dispatcher’s numbering, including intervening family sites.
+        let queriedSites = model.insideTurnActions.enumerated().compactMap { index, turn -> String? in
+            guard turn.bindings.isEmpty, enabledActionIDs.contains(turn.compiledAction) else { return nil }
+            return "case .\(turn.swiftIdentifier): \(index + 1)"
+        }
+        let otherSites = hasUnmodeledCases || queriedSites.count < model.api.actions.count
+        let memberSite = queriedSites.isEmpty ? "" : """
+        , memberSite: {
+            switch action {
+            \(queriedSites.joined(separator: "\n"))
+            \(otherSites ? "default: nil" : "")
+            }
+        }
+        """
         let declarations = try fragments.declarations("""
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -2322,7 +2337,7 @@ extension SwiftEmitter {
             \(!enabledActionIDs.isEmpty || authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false })
         }
         private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> \(nativeBoolType) {
-            try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query\(memberSite)) { probe, accept in
                 try _visitOutcomes(for: action\(checking), resuming: probe, accept)
             }
         }

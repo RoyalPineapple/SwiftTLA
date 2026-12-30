@@ -26,6 +26,10 @@ extension SwiftEmitter {
         }
         var read = authored.reads.expression(name, on: "_model", query: "query", arguments: inputs)
         var needsQuery = authored.reads.contains(name)
+        let readsTurn = property.expression.predicates.contains { predicate in
+            model.insideTurnActions.contains { predicate.enabledActions.contains($0.compiledAction) }
+        }
+        let readiness = readsTurn ? ", needsReadiness: true" : ""
         // A property marked with a temporal word is the formula's Bool leaf.
         if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
             let source = mark.source.map { source in
@@ -61,7 +65,7 @@ extension SwiftEmitter {
                 let check = """
                 if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
                     result[.\(propertyCase)] = SwiftTLA._TemporalPredicate<Self>.keyed(
-                        ids: \(domain)\(word)
+                        ids: \(domain)\(readiness)\(word)
                     ) { \(captures)state, query in
                         try Self.\(function)(in: state\(arguments), reading: query)
                     }
@@ -115,7 +119,7 @@ extension SwiftEmitter {
             if case .stutteringStep = leaf.expression.computation.operation { return ".move" }
             return ".state"
         })
-        let condition = "SwiftTLA._TemporalPredicate<Self>.bind(\(shape)) { \(captureList)state, nextState, query in "
+        let condition = "SwiftTLA._TemporalPredicate<Self>.bind(\(shape)\(readiness)) { \(captureList)state, nextState, query in "
             + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments), reading: query) }"
         guard !property.bindings.isEmpty else {
             return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = (\(condition), nil) }")

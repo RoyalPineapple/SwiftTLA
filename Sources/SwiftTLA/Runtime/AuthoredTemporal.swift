@@ -75,10 +75,11 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
     /// A dynamic @Eventually dictionary supplies both presence and satisfaction
     /// for each possible key. Missing keys make neither predicate true.
     public static func keyed<IDs: Sequence>(
-        ids: IDs, _ getter: @escaping @Sendable (Snapshot, _AuthoredCursor.Query) throws -> [IDs.Element: Bool]
+        ids: IDs, needsReadiness: Bool = false,
+        _ getter: @escaping @Sendable (Snapshot, _AuthoredCursor.Query) throws -> [IDs.Element: Bool]
     ) -> _TemporalBinding<Snapshot> where IDs.Element: Hashable & Sendable {
         let keys = _claimIds(Set(ids))
-        let condition = bind(.all(keys.map { _ in .eventuallyIfEver(.state, .state) })) { state, _, query in
+        let condition = bind(.all(keys.map { _ in .eventuallyIfEver(.state, .state) }), needsReadiness: needsReadiness) { state, _, query in
             let values = try getter(state, query)
             return .all(keys.map { key in
                 guard let value = values[key] else { return .eventuallyIfEver(false, false) }
