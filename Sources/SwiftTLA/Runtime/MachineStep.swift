@@ -7,7 +7,25 @@ public struct MachineStep<M: StateMachine>: Sendable {
     public let outputs: [TransitionEffectObservation]
     public let reply: TransitionEffectObservation?
     public let branch: NativeBranchYield?
-    let visible: Bool
+    // A named step can be visible even when the actor stays put. An owner
+    // turn already tests the entire settled value to establish visibility.
+    private enum Visibility: Sendable { case explicit(Bool), ownerTurn(Bool) }
+    private var visibility: Visibility
+    var visible: Bool {
+        switch visibility {
+        case .explicit(let value), .ownerTurn(let value): value
+        }
+    }
+
+    func movesActor(from source: M) -> Bool {
+        if case .ownerTurn(let moved) = visibility { return moved }
+        return SystemScheduling.isMove(changed: source.snapshot != successor.snapshot, said: !outputs.isEmpty)
+    }
+
+    mutating func settleOwnerTurn(from source: M) {
+        visibility = .ownerTurn(movesActor(from: source))
+    }
+
     // A settled, suspended turn keeps either the full report or just its
     // immutable replay choice. A live yield still borrows its producer.
     enum Binding: Sendable {
@@ -41,7 +59,7 @@ public struct MachineStep<M: StateMachine>: Sendable {
         self.outputs = outputs
         self.reply = reply
         self.branch = branch
-        self.visible = visible
+        visibility = .explicit(visible)
     }
 }
 

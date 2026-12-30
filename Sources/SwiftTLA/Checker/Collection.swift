@@ -296,8 +296,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         defer { retainedSlot = 0 }
         // A self-loop moves the actor only if this occurrence sent an output.
         // Reading effects off the arrival could pick up an earlier turn.
-        guard SystemScheduling.isMove(changed: machine.snapshot != step.successor.snapshot,
-                                      said: !step.outputs.isEmpty) else { return }
+        guard step.movesActor(from: machine) else { return }
         let site = scheduled ? step.inside : M._isInput(step.action) ? nil : sources[source].turnCount
         if collecting {
             turns.append(.init(inside: site, slot: retainedSlot))

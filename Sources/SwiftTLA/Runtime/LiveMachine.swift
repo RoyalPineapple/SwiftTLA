@@ -162,9 +162,7 @@ struct MachineRun<Machine: LiveMachine> {
                 let move = try Self.pick(using: picker) { trial, accept in
                     try machine.visitSite(number, on: row, for: nil, resuming: .init(picking: trial),
                                           services: services, room: { true }) { event in
-                        guard case .step(let move) = event, move.visible else { return true }
-                        guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
-                                                      said: !move.outputs.isEmpty) else { return true }
+                        guard case .step(let move) = event, move.visible, move.movesActor(from: machine) else { return true }
                         guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
                         return try accept(move)
                     }

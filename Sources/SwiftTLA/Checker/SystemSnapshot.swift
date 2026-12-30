@@ -628,11 +628,10 @@ extension SystemSnapshot {
                     let routed = try routing(settled, from: models, on: routes, delivered: delivered, leases: leases, includePosts: checked)
                     // The owner's process can move through a handler or a queued send alone.
                     // Keep raw successes for readiness and replay, and explicit member loops visible.
-                    let visible = !ownerTurn || SystemScheduling.isMove(
-                        changed: routed.member.snapshot != snapshot, said: !routed.outputs.isEmpty)
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
                                                    outputs: routed.outputs, reply: step.reply, branch: branch,
-                                                   visible: visible, choices: settled.choices)
+                                                   choices: settled.choices)
+                    if ownerTurn { result.settleOwnerTurn(from: self) }
                     if checked {
                         var posts = routed.posts
                         if let outbox, !step.published.isEmpty {

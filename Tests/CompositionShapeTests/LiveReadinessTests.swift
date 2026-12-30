@@ -313,6 +313,7 @@ struct LiveReadinessTests {
         try silent.visitOutcomes(for: nil, resuming: nil) { event in
             if case .step(let step) = event {
                 #expect(step.action == poll && !step.visible)
+                #expect(!step.movesActor(from: silent))
                 #expect(step.successor.snapshot == silent.snapshot && step.outputs.isEmpty)
                 choices.append(try #require(step.recordedBinding().choice))
             }
@@ -365,6 +366,7 @@ struct LiveReadinessTests {
         #expect(tapes.map(\.taken) == [[0], [1], [0], [1]])
         #expect(steps.allSatisfy { $0.action == first.action && $0.outputs.isEmpty })
         #expect(steps.allSatisfy { $0.successor.snapshot == start.snapshot })
+        #expect(steps.allSatisfy { $0.visible && !$0.movesActor(from: start) })
         var child: [[Int]] = []
         try member.visitOutcomes(for: first.action, resuming: nil) { event in
             if case .step(let step) = event { child.append(try #require(step.recordedBinding().choice).taken) }

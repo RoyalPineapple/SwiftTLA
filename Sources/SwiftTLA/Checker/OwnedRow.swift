@@ -183,11 +183,10 @@ extension SystemSnapshot {
                 let observations = next._said.compactMap(Root._ownedObservation)
                 precondition(observations.count == next._said.count, "Missing public output observation")
                 let after = Self(owned: next, configuration: snapshot.settings)
-                let moves = number == nil || SystemScheduling.isMove(
-                    changed: after.snapshot != snapshot, said: !observations.isEmpty)
                 try replay?.verifyRecordedAttempt()
                 var step = MachineStep<Self>(action: action, successor: after, inside: number,
-                                             outputs: observations, reply: reply, visible: moves, choices: script)
+                                             outputs: observations, reply: reply, choices: script)
+                if number != nil { step.settleOwnerTurn(from: self) }
                 if let taken {
                     step.binding = .live(script, .init(taken: taken, inside: number, outputs: observations, reply: reply,
                                                choice: script.recorded(inside: number)))
