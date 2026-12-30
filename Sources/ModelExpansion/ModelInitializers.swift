@@ -125,6 +125,14 @@ extension ModelExpansion {
 
         let roles = Set(held.filter(\.supplied).map(\.handle))
         let settings = fields.filter { $0.setting || roles.contains($0.name.sourceIdentifierName) }
+        let start = StartArguments(stored, initializer: authored.first)
+        let selected = !start.labels.isEmpty
+        if selected {
+            projection.append(start.constructor(authored.first, initialized: initialized, fields: fields, settings: settings,
+                linked: Set(held.filter(\.isLinked).map(\.handle)), targetBinding: targetBinding))
+        }
+        let arguments = settings.map { "\($0.name.text): \($0.name.text)" }
+        let forward = "self.init(" + (start.labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
         // Moving defaults to backing slots suppresses Swift's ordinary memberwise initializer.
         // Preserve its omitted arguments in declaration order, without evaluating supplied fields.
         let memberwiseDefaults = needsExplicitStart ? Set<String>() : Set(initialized.map(\.name))
@@ -134,8 +142,9 @@ extension ModelExpansion {
                 let value = memberwiseDefaults.contains(name) ? " = \(model.name.text)._swiftTLAStart_\(name)" : ""
                 return "\(field.name.text): \(field.type)\(value)"
             }.joined(separator: ", ")
-            let starts = parameters.count == settings.count ? defaults : []
-            let assignments = (starts + parameters.map(\.assignment)).joined(separator: "\n")
+            let starting = parameters.count == settings.count
+            let starts = starting ? defaults : []
+            let assignments = starting && selected ? forward : (starts + parameters.map(\.assignment)).joined(separator: "\n")
             // The settings-only start is the one another module builds the struct with (`outsideAccess`).
             let start = links.isEmpty && parameters.map(\.name.text) == settings.map(\.name.text)
             let access = start || executable ? outsideAccess(model).map { $0 + " " } ?? "" : ""
@@ -153,8 +162,8 @@ extension ModelExpansion {
         let parameters = settings.map { "\($0.name.text): \($0.type)" } + links.map {
             "\($0.handle): Swift.KeyPath<_Owner, SwiftTLA.LinkedDoor<\($0.typeName)>>"
         }
-        let body = authored.isEmpty ? (defaults + settings.map(\.assignment)).joined(separator: "\n")
-            : "self.init(" + settings.map { "\($0.name.text): \($0.name.text)" }.joined(separator: ", ") + ")"
+        let body = authored.isEmpty && !selected ? (defaults + settings.map(\.assignment)).joined(separator: "\n")
+            : "self.init(" + arguments.joined(separator: ", ") + ")"
         let bound: DeclSyntax = "init<_Owner>(\(raw: parameters.joined(separator: ", "))) { \(raw: body) }"
         if targetBinding { return needed.map(initializer) + [bound] + projection }
         return needed.map { parameters -> DeclSyntax in
@@ -249,5 +258,95 @@ extension ModelExpansion {
         case .keyword(.public), .keyword(.open): 4
         default: -1
         }
+    }
+}
+
+/// The start cursor supplies selected values by name. Both the public initializer
+/// and the enumerator enter the same body, including its original assignment order.
+struct StartArguments {
+    let members: Set<String>
+    let choices: [String]
+    var labels: [String] {
+        (members.isEmpty ? [] : ["_swiftTLAMembers"]) + choices.map { "_swiftTLAChoice_" + $0 }
+    }
+
+    init(_ stored: [Gate.StoredProperty], initializer: InitializerDeclSyntax?) {
+        var assigned: [String: ExprSyntax] = [:]
+        for item in initializer?.body?.statements ?? [] {
+            if let (name, _, value) = Self.assignment(item) { assigned[name] = value }
+        }
+        members = Set(stored.filter {
+            $0.isMember && ($0.binding.initializer != nil || assigned[$0.name] != nil)
+        }.map(\.name))
+        choices = stored.compactMap { field in
+            let value = field.binding.initializer?.value ?? assigned[field.name]
+            return value?.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" ? field.name : nil
+        }
+    }
+
+    private static func assignment(_ item: CodeBlockItemSyntax) -> (String, ExprSyntax, ExprSyntax)? {
+        guard let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression,
+              let assignment = Gate.splitAssignment(expression),
+              let name = Gate.explicitField(assignment.target) ?? assignment.target.as(DeclReferenceExprSyntax.self)?.baseName
+        else { return nil }
+        return (name.sourceIdentifierName, assignment.target, assignment.value)
+    }
+
+    static func forward(_ labels: [String], parameters: FunctionParameterListSyntax) -> String {
+        let arguments = parameters.map { parameter in
+            let label = parameter.firstName.text
+            return (label == "_" ? "" : label + ": ") + (parameter.secondName ?? parameter.firstName).text
+        }
+        return "self.init(" + (labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+    }
+
+    private func selection(_ name: String) -> String? {
+        if members.contains(name) { return "_swiftTLAMembers?._" + name }
+        if choices.contains(name) { return "_swiftTLAChoice_" + name }
+        return nil
+    }
+
+    fileprivate func constructor(
+        _ authored: InitializerDeclSyntax?, initialized: [Gate.StoredProperty], fields: [InitializerField],
+        settings: [InitializerField], linked: Set<String>, targetBinding: Bool
+    ) -> DeclSyntax {
+        var inputs = members.isEmpty ? [] : ["_swiftTLAMembers: _SwiftTLAInitialMembers?"]
+        for field in fields where choices.contains(field.name.sourceIdentifierName) {
+            inputs.append("_swiftTLAChoice_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)>")
+        }
+        var body = initialized.map { field -> String in
+            let fallback = "Self._swiftTLAStart_\(field.name)"
+            let target = "self.\(field.backingName) = "
+            guard var selected = selection(field.name) else { return target + fallback }
+            if linked.contains(field.name) {
+                selected = "_swiftTLAMembers.map { .init($0._\(field.name), role: Self._swiftTLALink_\(field.name)) }"
+            }
+            return target + selected + " ?? " + fallback
+        }
+        if let authored {
+            inputs += authored.signature.parameterClause.parameters.map {
+                $0.with(\.defaultValue, nil).with(\.trailingComma, nil).trimmedDescription
+            }
+            let reads = StartReads(Dictionary(uniqueKeysWithValues: initialized.filter { !$0.isMember }.map { ($0.name, $0.backingName) }))
+            for original in authored.body?.statements ?? [] {
+                let item = reads.visit(original)
+                guard let (name, target, _) = Self.assignment(item), let selected = selection(name) else {
+                    body.append(item.trimmedDescription)
+                    continue
+                }
+                body.append("""
+                    if let _selected = \(selected) {
+                        \(target.trimmedDescription) = _selected
+                    } else {
+                        \(item.trimmedDescription)
+                    }
+                    """)
+            }
+        } else {
+            inputs += settings.map { "\($0.name.text): \($0.type)" }
+            body += settings.map(\.assignment)
+        }
+        let access = targetBinding ? "" : "private "
+        return "\(raw: access)init(\(raw: inputs.joined(separator: ", "))) { \(raw: body.joined(separator: "\n")) }"
     }
 }

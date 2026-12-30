@@ -80,11 +80,7 @@ package enum ModelWord: String, CaseIterable, Sendable {
     func expression(of node: some FreestandingMacroExpansionSyntax) -> ExprSyntax {
         if self == .when { return "SwiftTLA._when(\(raw: WhenReason.arguments(node.arguments)))" }
         if self == .oneOf { return "SwiftTLA._oneOf(\(raw: WhenReason.oneOfArguments(node.arguments)))" }
-        // A start already checked this domain. The conditional leaves the expression unevaluated,
-        // including a domain which reads an earlier field before self is fully initialized.
-        if self == .anyOf {
-            return "(SwiftTLA._hasInitialBindings(Self.self) ? SwiftTLA._takeInitialBinding() : SwiftTLA._anyOf(\(node.arguments.trimmed)))"
-        }
+        if self == .anyOf { return "SwiftTLA._anyOf(\(node.arguments.trimmed))" }
         let members = node.arguments.first
         let test = node.trailingClosure.map { ExprSyntax($0) } ?? node.arguments.dropFirst().first?.expression
         return "SwiftTLA._choose(from: \(members?.expression.trimmed ?? "[]"), where: \(test?.trimmed ?? "{ _ in false }"))"

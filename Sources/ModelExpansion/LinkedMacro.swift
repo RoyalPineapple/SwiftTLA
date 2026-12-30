@@ -93,7 +93,9 @@ extension ModelExpansion {
             return "let _\(member.handle): \(type)"
         }
         let visibility = targetBinding ? "" : "private "
-        defaults.append("\(raw: visibility)struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        if !fields.isEmpty {
+            defaults.append("\(raw: visibility)struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        }
         for member in system.members {
             let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value.trimmed
             let name = member.handle
@@ -101,20 +103,17 @@ extension ModelExpansion {
             // The chosen value is the actual member. Use the same typed door
             // and declaration role for checked and ordinary construction.
             let value = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
-            let selected = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(name)"
             if let expression {
                 let storage: String, build: String
                 if member.isLinked {
                     let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
                     storage = "SwiftTLA.\(wrapper)<\(type)>"
-                    build = ".init(\(selected) ?? \(expression), role: Self._swiftTLALink_\(name))"
+                    build = ".init(\(expression), role: Self._swiftTLALink_\(name))"
                 } else {
                     storage = value
-                    build = "\(selected) ?? \(expression)"
+                    build = "\(expression)"
                 }
                 defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: storage) { \(raw: build) }")
-            } else {
-                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: value)? { \(raw: selected) }")
             }
         }
         return defaults + (system.members + system.requirements).compactMap { member in
@@ -246,42 +245,32 @@ extension StartMembersExpansion {
         providingBodyFor declaration: some DeclSyntaxProtocol & WithOptionalCodeBlockSyntax,
         in context: some MacroExpansionContext
     ) throws -> [CodeBlockItemSyntax] {
-        guard let original = declaration.body else { return [] }
-        guard let entries = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
-            .as(DictionaryExprSyntax.self)?.content.as(DictionaryElementListSyntax.self) else { return [] }
+        guard let initializer = declaration.as(InitializerDeclSyntax.self), let original = declaration.body,
+              let arguments = node.arguments?.as(LabeledExprListSyntax.self) else { return [] }
+        if let labels = arguments.last?.expression.as(ArrayExprSyntax.self), !labels.elements.isEmpty {
+            let inputs = labels.elements.compactMap { $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue }
+            let call = StartArguments.forward(inputs, parameters: initializer.signature.parameterClause.parameters)
+            return ["\(raw: call)"]
+        }
         var storage: [String: String] = [:]
-        var supplied: Set<String> = []
         var defaults: [CodeBlockItemSyntax] = []
-        for entry in entries {
-            guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                  let field = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return [] }
-            if field.isEmpty { supplied.insert(name); continue }
-            defaults.append("self.\(raw: field) = Self._swiftTLAStart_\(raw: name)")
-            if field.hasPrefix("_swiftTLAState_") { storage[name] = field }
+        if let entries = arguments.first?.expression.as(DictionaryExprSyntax.self)?.content.as(DictionaryElementListSyntax.self) {
+            for entry in entries {
+                guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                      let field = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return [] }
+                defaults.append("self.\(raw: field) = Self._swiftTLAStart_\(raw: name)")
+                storage[name] = field
+            }
         }
         let fields = StartReads(storage)
-        return defaults + original.statements.map { item -> CodeBlockItemSyntax in
-            let read = fields.visit(item)
-            guard !supplied.isEmpty,
-                  let expression = read.item.as(ExprSyntax.self) ?? read.item.as(ExpressionStmtSyntax.self)?.expression,
-                  let assignment = Gate.splitAssignment(expression),
-                  let role = Gate.explicitField(assignment.target) ?? assignment.target.as(DeclReferenceExprSyntax.self)?.baseName,
-                  supplied.contains(role.sourceIdentifierName) else { return read }
-            return """
-            if let _selected = Self._swiftTLAStart_\(raw: role.sourceIdentifierName) {
-                \(assignment.target) = _selected
-            } else {
-                \(read)
-            }
-            """
-        }
+        return defaults + original.statements.map { fields.visit($0) }
     }
 }
 
 /// An initializer can read a default before it sets its last field. Access the
 /// backing slot directly while Swift still forbids a computed getter on self.
 /// Gate admits only field assignments and parameters named for settings here.
-private final class StartReads: SyntaxRewriter {
+final class StartReads: SyntaxRewriter {
     let names: [String: String]
 
     init(_ names: [String: String]) {

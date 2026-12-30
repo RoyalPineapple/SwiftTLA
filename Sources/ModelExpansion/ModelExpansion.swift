@@ -58,15 +58,16 @@ extension ModelExpansion {
             }
             return []
         }
-        if member.is(InitializerDeclSyntax.self) {
-            let names = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field -> String? in
-                // A role initialized in the body takes its checked argument at the
-                // written assignment, rather than installing a stored default.
-                guard field.binding.initializer != nil || field.isMember else { return nil }
-                let storage = field.binding.initializer == nil ? "" : field.backingName
-                return String(reflecting: field.name) + ": " + String(reflecting: storage)
+        if let initializer = member.as(InitializerDeclSyntax.self) {
+            let stored = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init)
+            let inputs = StartArguments(stored, initializer: initializer).labels
+            let names = inputs.isEmpty ? stored.filter { $0.binding.initializer != nil }.map {
+                String(reflecting: $0.name) + ": " + String(reflecting: $0.backingName)
+            } : []
+            if !names.isEmpty || !inputs.isEmpty {
+                let storage = names.isEmpty ? ":" : names.joined(separator: ", ")
+                return ["@_TLAStartMembers([\(raw: storage)], selecting: \(literal: inputs))"]
             }
-            if !names.isEmpty { return ["@_TLAStartMembers([\(raw: names.joined(separator: ", "))])"] }
         }
         if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
            !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
