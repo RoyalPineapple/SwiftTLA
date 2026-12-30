@@ -146,11 +146,9 @@ struct ServicePickerCommitTests {
         if answered { _ = reference.index(below: 2) }
         var run = _ModelRun(model: ReplyTurn())
         var publications = 0
-        let accepted = try _picking(with: live) {
-            try run.drive(services: calls,
-                          take: { $0._take($1, includeStutters: false, services: calls) },
-                          publish: { _ in publications += 1 }, settle: { _, _ in })
-        }
+        let accepted = try run.drive(services: calls, picking: live,
+                                     take: { $0._take($1, includeStutters: false, services: calls) },
+                                     publish: { _ in publications += 1 }, settle: { _, _ in })
         #expect(accepted)
         let committed = run.schedule.execution.committed
         #expect(committed == (answered ? 1 : 0))

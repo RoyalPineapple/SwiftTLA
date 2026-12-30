@@ -2,7 +2,7 @@
 /// restore the last committed value on every exit, including a failed callback.
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
-    _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false,
+    _ machine: inout Machine, input: Author._Input?, cursor: _AuthoredCursor, admitted: Bool = false, everyStep: Bool = false,
     schedule: inout _TurnOrder, services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Author._Said], Machine) throws -> Void
 ) throws {
@@ -22,7 +22,7 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
         if let restored = try? publish(run.model, moved: false) { machine = restored }
         throw error
     }
-    try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep,
+    try run.run(&machine, input: input, picking: cursor.picker, admitted: admitted, everyStep: everyStep,
                 services: services, store: publish, deliver: deliver)
 }
 
@@ -33,7 +33,7 @@ struct _ModelRun<Model: _LinkedModel> {
     /// Fixed for the lifetime of this run. A dynamic population supplies nil.
     var fixedTurns: [Model._Turn]? = Model._fixedTurns
 
-    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool,
+    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, picking picker: ChoicePicker?, admitted: Bool, everyStep: Bool,
                                             services: ServiceCalls?, store: (Model, Bool) throws -> Machine,
                                             deliver: ([Model._Said], Machine) throws -> Void) throws {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
@@ -48,7 +48,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 return ran
             }
         }
-        let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, services: services, apply: apply, take: {
+        let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, picking: picker, services: services, apply: apply, take: {
             try $0._take($1, includeStutters: false, services: services)
         }, publish: { model in
             let said = !model._said.isEmpty
@@ -71,18 +71,18 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
-    mutating func drive(services: ServiceCalls? = nil,
+    mutating func drive(services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
                         apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         try schedule.withRun(.actor) { active in
-            try Self.advance(&model, fixed: fixedTurns, order: &active, services: services,
+            try Self.advance(&model, fixed: fixedTurns, order: &active, picking: picker, services: services,
                              apply: apply, take: take, publish: step, settle: settle)
         }
     }
 
     private static func advance(_ model: inout Model, fixed: [Model._Turn]?, order: inout _TurnOrder,
-                                services: ServiceCalls?, apply: ((inout Model) throws -> Bool)?,
+                                picking picker: ChoicePicker?, services: ServiceCalls?, apply: ((inout Model) throws -> Bool)?,
                                 take: (inout Model, Model._Turn) throws -> Bool,
                                 publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixed)
@@ -97,7 +97,7 @@ struct _ModelRun<Model: _LinkedModel> {
         }
         // A run without a picker, as the checker runs its engine models, takes only steps with one outcome: a step that
         // had several stops the run before it, with `ambiguousAction`.
-        let attempts = ChoicePicker.picking.map(ChoicePicker.Attempts.init)
+        let attempts = picker.map(ChoicePicker.Attempts.init)
         lazy var strict = ChoiceScript(single: true)
         func taking(_ step: (inout Model) throws -> Bool) throws -> Bool {
             if let attempts { return try attempts.take { try step(&model) } }

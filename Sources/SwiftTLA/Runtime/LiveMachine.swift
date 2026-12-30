@@ -73,7 +73,7 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     static func _sentByHolder(_ action: Action) -> Bool
     /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
-    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
+    mutating func _liveRunOnModel(_ action: Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                                   schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws
     /// One request that left the model, as the application receives it.
@@ -206,17 +206,15 @@ struct MachineRun<Machine: LiveMachine> {
             if services == nil, picker != nil, (Machine.self as? any ActorMachine.Type)?.needsGateway == true {
                 throw ServiceWithoutGateway(call: "\(Machine.self)")
             }
-            try ChoicePicker.$current.withValue(picker) {
-                try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep,
-                                            schedule: &active, deliver: deliver)
-            }
+            try machine._liveRunOnModel(input, cursor: .init(picking: picker), services: services,
+                                        admitted: admitted, everyStep: everyStep, schedule: &active, deliver: deliver)
         }
     }
 
     /// The input and binding operations of a live value that owns its transport.
-    static func bindings(_ machine: inout Machine, input: Machine.Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
+    static func bindings(_ machine: inout Machine, input: Machine.Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                          schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
-        let run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services)
+        let run = MachineRun<Machine>(picking: cursor.picker, services: services)
         var refusal = RefusalReasons.unexplained
         var requests: [TransitionEffectObservation] = []
         func install(_ taken: Outcome) {

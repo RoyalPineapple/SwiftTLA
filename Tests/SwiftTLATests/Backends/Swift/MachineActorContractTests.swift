@@ -27,10 +27,10 @@ private struct InterruptedCountdown: ActorMachine {
         }
     }
 
-    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
+    mutating func _liveRunOnModel(_ action: Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                                   schedule: inout _TurnOrder, deliver: ([Output], Self) throws -> Void) throws {
         let log = reads
-        try countdown._liveRunOnModel(action, services: services, admitted: admitted, everyStep: everyStep,
+        try countdown._liveRunOnModel(action, cursor: cursor, services: services, admitted: admitted, everyStep: everyStep,
                                       schedule: &schedule) { batch, after in
             try deliver(batch, Self(countdown: after, reads: log))
         }

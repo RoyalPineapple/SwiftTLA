@@ -126,7 +126,7 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
 @_documentation(visibility: internal)
 public struct _AuthoredCursor: Sendable {
     private enum Source: Sendable {
-        case application
+        case application(ChoicePicker?)
         case probe
         case resuming(ChoiceScript)
         case inspecting(ChoiceScript, @Sendable (_AuthoredAssertions.AssertionPlace) throws -> Void)
@@ -136,7 +136,16 @@ public struct _AuthoredCursor: Sendable {
     private init(_ source: Source) { self.source = source }
     init(script: ChoiceScript) { source = .resuming(script) }
 
-    static let application = Self(.application)
+    static let application = Self(.application(nil))
+
+    /// Only the run driver receives the committed picker. Observers run outside
+    /// the attempted choice and cannot consume the next draw.
+    init(picking picker: ChoicePicker?) { source = .application(picker) }
+
+    var picker: ChoicePicker? {
+        guard case .application(let picker) = source else { return nil }
+        return picker
+    }
     public enum Query: Sendable {
         case observation
         case authored

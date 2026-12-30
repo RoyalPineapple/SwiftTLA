@@ -186,7 +186,7 @@ private struct ReplyProbe: ServiceMachine {
     func _acceptsArguments(_ action: Action) throws -> Bool { false }
     func isEnabled(_ action: Action) throws -> Bool { true }
     func enabledActions() throws -> [Action] { [] }
-    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
+    mutating func _liveRunOnModel(_ action: Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                                   schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws {
         throw Fault.replayed
