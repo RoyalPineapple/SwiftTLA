@@ -206,6 +206,10 @@ extension ProcessControl {
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
         if let assignment = expression.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self),
            let invocation = Gate.AwaitedCall(assignment.rightOperand) {
+            // The assignment below is detached from the source file when it becomes a resumed region.
+            if assignment.leftOperand.is(DiscardAssignmentExprSyntax.self) {
+                throw expressions.refuse(assignment.leftOperand, "Keep or test the awaited result instead of discarding it.")
+            }
             let kept = generatedBinding(for: invocation)
             let update = assignment.with(\.rightOperand, ExprSyntax(DeclReferenceExprSyntax(baseName: kept.identifier)))
             // Make the assignment part of the resumed region, which may also

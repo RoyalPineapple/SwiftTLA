@@ -51,6 +51,42 @@ extension DirectedCallExportTests {
         #expect(!result.models.contains { $0.name.swift == "Store" })
     }
 
+    @Test func discardedReplyPointsToAuthoredAssignment() throws {
+        func source(_ destination: String) -> String {
+            """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel struct Vault {
+                private(set) var closed = false
+                @Action mutating func arm() -> Bool {
+                    closed = true
+                    return true
+                }
+            }
+
+            @TLAModel struct Panel {
+                @Linked var vault = Vault()
+                private(set) var armed = false
+                @Process private mutating func start() async throws {
+                    \(destination) = try await vault.arm()
+                }
+            }
+            """
+        }
+
+        let accepted = Gate.check(source: source("armed"), file: "Panel.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        #expect(accepted.models.contains { $0.name.swift == "Panel" })
+
+        let input = source("_")
+        let rejected = Gate.check(source: input, file: "Panel.swift")
+        let issue = try #require(rejected.diagnostics.first)
+        #expect(issue.message.contains("discarding"))
+        #expect(String(decoding: Array(input.utf8)[issue.span.utf8], as: UTF8.self) == "_")
+        #expect(!rejected.models.contains { $0.name.swift == "Panel" })
+    }
+
     @Test func capacityOnRequirement() throws {
         let input = try String(contentsOf: Self.source, encoding: .utf8)
             .replacingOccurrences(of: "@Linked var inventory: Inventory", with: "@Linked(capacity: 2) var inventory: Inventory")
