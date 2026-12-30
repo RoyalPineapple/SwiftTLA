@@ -61,7 +61,9 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
         if faultOnArrival { throw NativeMachineEvaluationError.noMatchingCase }
         return [.allowed]
     }
-    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        checking.contains(.reachedTerminal) && snapshot == 3 ? [.reachedTerminal] : []
+    }
 
     func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
                        _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -218,6 +220,54 @@ struct OrderedValidationVisitorTests {
         #expect(!summary.deadlockFound)
         #expect(root.attempts.withLock { $0 } == [2])
         #expect(root.expansions.withLock { $0 } == [0])
+    }
+
+    @Test("First-goal search stops at whichever comes first, the fault or the goal",
+          arguments: [false, true], [false, true])
+    func firstGoalAndFault(goalFirst: Bool, retaining: Bool) throws {
+        var root = start()
+        root.bindings = goalFirst ? [1, 3, 2] : [1, 2, 3]
+        if retaining {
+            func witness() throws -> [(action: OrderedChoiceProbe.Action?, state: Int)]? {
+                try ReachabilityGraph<OrderedChoiceProbe>.reachabilityWitness(
+                    initialMachines: [root], property: .reachedTerminal, maximumStates: 3)
+            }
+            if goalFirst {
+                let path = try #require(try witness())
+                #expect(path.map(\.state) == [0, 3])
+                #expect(path.map(\.action) == [nil, .advance])
+            } else {
+                #expect(throws: NativeMachineEvaluationError.divisionByZero) { _ = try witness() }
+            }
+        } else {
+            var terminal: [Result<Int, NativeMachineEvaluationError>] = []
+            let summary = try CheckerRun.run(initialMachines: [root], maximumStates: 3,
+                checking: .init(properties: [.reachedTerminal], checkDeadlock: false),
+                stopOnViolation: false, stopOnReachability: true) { event in
+                switch event {
+                case .reachability(let property, let state, let predecessor, let action):
+                    #expect(property == .reachedTerminal && predecessor == 0 && action == .advance)
+                    terminal.append(.success(state))
+                case .evaluationFailure(let source, let action, let reason):
+                    #expect(source == 0 && action == .advance)
+                    terminal.append(.failure(reason))
+                default: break
+                }
+            }
+            #expect(summary.states == 2 && summary.edges == 1)
+            #expect(!summary.deadlockFound)
+            if goalFirst {
+                #expect(terminal == [.success(3)])
+                #expect(summary.completion == .decisiveReachability)
+                #expect(summary.reachedProperties == [.reachedTerminal])
+            } else {
+                #expect(terminal == [.failure(.divisionByZero)])
+                #expect(summary.completion == .evaluationFailure(.divisionByZero))
+                #expect(summary.reachedProperties.isEmpty)
+            }
+        }
+        #expect(root.expansions.withLock { $0 } == [0])
+        #expect(root.attempts.withLock { $0 } == (goalFirst ? [1, 3] : [1, 2]))
     }
 
     @Test("An effective admission limit prevents the next attempt",
