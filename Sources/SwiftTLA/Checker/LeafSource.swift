@@ -194,7 +194,9 @@ public struct _AuthoredCursor: Sendable {
         _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
     ) throws -> Bool {
         guard let source = LeafSource.collecting(machine) else { throw ExplorationError.configurationMismatch }
-        return try !source.answer(.failed(site), for: action) { try produce(action, $0, $1) }
+        return try !source.answer(.failed(site), for: action) { cursor, accept in
+            try produce(action, cursor) { next, reply in try accept(next, reply) }
+        }
     }
 
     public static func enabled<Machine: StateMachine>(
