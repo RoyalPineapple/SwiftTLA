@@ -458,40 +458,38 @@ func memberRow<M: SystemMemberMachine>(
     // A holder streams one declared roster. A leaf takes only the bindings
     // selected by this route, just like a sampled visit to a concrete source.
     let source = PendingSource(machine, order: system == nil ? .sampled : .declared)
-    return try source.collect {
-        var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
-        func input(_ value: any Sendable) throws -> FormalActionCall? {
-            guard let action = value as? M.Action else { throw LinkedPlanError.invalid }
-            let call = try M._systemFormalCall(for: action)
-            guard node.route?.operations?.contains(call.name) != false else { return nil }
-            if let other = names[call], other != action { throw LinkedPlanError.unsupported }
-            names[call] = action
-            try LaneCancellation.check()
-            row.observation.refused.insert(call)
-            return call
-        }
-        func append(_ label: LinkedInteraction, _ next: SystemMemberState) throws {
-            try LaneCancellation.check()
-            if case .input(let call) = label.move { row.observation.refused.remove(call) }
-            row.edges.append(try edge(label, next))
-        }
-        if let system {
-            try system.visitReduction(resuming: source.cursor, allowing: input, append)
-        } else {
-            guard M._systemInsideStepCount == 0 else { throw LinkedPlanError.unsupported }
-            for action in try machine.actionCandidates() {
-                guard let call = try input(action) else { continue }
-                try source.visit(for: action) { event in
-                    guard case .step(let step) = event else { return true }
-                    let outcome = try step.memberResult()
-                    try append(.init(role: "", copy: nil, move: .input(call), outputs: outcome.requests),
-                               SystemMemberState(outcome.member))
-                    return true
-                }
+    var row = LinkedGraph.Row(observation: try node.observe(state, reading: source.query), edges: [])
+    func input(_ value: any Sendable) throws -> FormalActionCall? {
+        guard let action = value as? M.Action else { throw LinkedPlanError.invalid }
+        let call = try M._systemFormalCall(for: action)
+        guard node.route?.operations?.contains(call.name) != false else { return nil }
+        if let other = names[call], other != action { throw LinkedPlanError.unsupported }
+        names[call] = action
+        try LaneCancellation.check()
+        row.observation.refused.insert(call)
+        return call
+    }
+    func append(_ label: LinkedInteraction, _ next: SystemMemberState) throws {
+        try LaneCancellation.check()
+        if case .input(let call) = label.move { row.observation.refused.remove(call) }
+        row.edges.append(try edge(label, next))
+    }
+    if let system {
+        try system.visitReduction(resuming: source.cursor, allowing: input, append)
+    } else {
+        guard M._systemInsideStepCount == 0 else { throw LinkedPlanError.unsupported }
+        for action in try machine.actionCandidates() {
+            guard let call = try input(action) else { continue }
+            try source.visit(for: action) { event in
+                guard case .step(let step) = event else { return true }
+                let outcome = try step.memberResult()
+                try append(.init(role: "", copy: nil, move: .input(call), outputs: outcome.requests),
+                           SystemMemberState(outcome.member))
+                return true
             }
         }
-        return row
     }
+    return row
 }
 
 extension SystemMachine {

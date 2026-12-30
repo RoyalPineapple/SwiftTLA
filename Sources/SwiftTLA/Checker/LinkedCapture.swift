@@ -71,14 +71,16 @@ package final class LinkedCapture<Machine: StateMachine> {
         }
         let route = SystemLink(role: "", producers: [], receives: true, handler: nil, dropped: [], capacity: 1, operations: names)
         node = LinkedNode(path: "", index: 0, starts: starts, route: route, copies: false, bounds: [:],
-                          selection: selection, children: [], reason: nil) { state, positions in
+                          selection: selection, children: [], reason: nil) { state, positions, query in
             let machine = try state.machine(as: M.self)
             let properties = Array(M.Property.allCases)
             let checks = Set(positions.map { properties[$0] })
+            let failed = try machine.violatedInvariants(checking: checks, atLevel: 1, reading: query)
+            let reached = try machine.matchedReachabilityProperties(checking: checks, reading: query)
             return LinkedObservation(refused: [],
-                failed: Set(try machine.violatedInvariants(checking: checks, atLevel: 1).compactMap { properties.firstIndex(of: $0) }),
-                reached: Set(try machine.matchedReachabilityProperties(checking: checks).compactMap { properties.firstIndex(of: $0) }),
-                idle: try machine.isIdle, unfinished: try machine._hasUnfinishedProcess,
+                failed: Set(failed.compactMap { properties.firstIndex(of: $0) }),
+                reached: Set(reached.compactMap { properties.firstIndex(of: $0) }),
+                idle: try machine.isIdle(reading: query), unfinished: try machine._hasUnfinishedProcess,
                 queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
         }
         for state in starts { _ = try admit(state) }
@@ -146,7 +148,7 @@ package final class LinkedCapture<Machine: StateMachine> {
                 queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
             // Clearing pending effects changes the state. Only that distinct
             // value needs a separate comparison with the admitted facts.
-            if !step.requests.isEmpty, try node.observe(state) != observation {
+            if !step.requests.isEmpty, try node.observe(state, reading: pending.query) != observation {
                 throw LinkedPlanError.unsupported
             }
             pending.linkedIdle?.requestIdle()

@@ -130,7 +130,7 @@ struct LinkedNode: Sendable {
     var selection: Set<Int>
     var children: [LinkedNode]
     var reason: String?
-    let observations: @Sendable (SystemMemberState, Set<Int>) throws -> LinkedObservation
+    let observations: @Sendable (SystemMemberState, Set<Int>, _AuthoredCursor.Query) throws -> LinkedObservation
 
     var discarded: Set<String> { route?.dropped ?? [] }
 
@@ -144,8 +144,8 @@ struct LinkedNode: Sendable {
         }
     }
 
-    func observe(_ state: SystemMemberState) throws -> LinkedObservation {
-        try observations(state, selection)
+    func observe(_ state: SystemMemberState, reading query: _AuthoredCursor.Query) throws -> LinkedObservation {
+        try observations(state, selection, query)
     }
 }
 
@@ -252,7 +252,7 @@ extension SystemMachine: LinkedProvider {
             }
             nodes.append(LinkedNode(readHead: readHead, path: path, index: index, starts: initial, route: route, copies: member.isCopies,
                                     bounds: snapshot.configuration.pools.bounds, selection: selections,
-                                    children: children, reason: reason) { original, positions in
+                                    children: children, reason: reason) { original, positions, query in
                 let selected = Set(try positions.map { index in
                     guard member.claims.properties.indices.contains(index), let claim = member.claims.properties[index] else {
                         throw LinkedPlanError.invalid
@@ -264,11 +264,11 @@ extension SystemMachine: LinkedProvider {
                     // Child predicates are pointwise. Only the owner sees addresses and lifecycle.
                     state = SystemMemberState(copies: [SystemMemberCopy(number: 1, machine: base)])
                 }
-                guard try member.holdsConstraints(state) else { throw LinkedPlanError.unsupported }
+                guard try member.holdsConstraints(state, index, query) else { throw LinkedPlanError.unsupported }
                 return LinkedObservation(refused: [],
-                    failed: Set(try member.violated(state, selected, 1, index).compactMap { member.claims.properties.firstIndex(of: $0) }),
-                    reached: Set(try member.reached(state, selected).compactMap { member.claims.properties.firstIndex(of: $0) }),
-                    idle: try member.idle(state), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
+                    failed: Set(try member.violated(state, selected, 1, index, query).compactMap { member.claims.properties.firstIndex(of: $0) }),
+                    reached: Set(try member.reached(state, selected, index, query).compactMap { member.claims.properties.firstIndex(of: $0) }),
+                    idle: try member.idle(state, index, query), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
                     queues: (state.base?.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
             })
         }

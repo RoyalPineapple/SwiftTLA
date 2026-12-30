@@ -159,13 +159,16 @@ struct LinkedPreparationBenchmarkTests {
                 let route = SystemLink(role: path, producers: [], receives: true, handler: nil,
                                        dropped: [], capacity: 1, returns: true, operations: operations)
                 let node = LinkedNode(path: path, index: result.count, starts: [SystemMemberState(machine)],
-                                      route: route, copies: false, bounds: [:], selection: selection, children: [], reason: nil) { state, positions in
+                                      route: route, copies: false, bounds: [:], selection: selection,
+                                      children: [], reason: nil) { state, positions, query in
                     let leaf = try state.machine(as: Machine.self)
                     let checking = Set(positions.map { properties[$0] })
+                    let failed = try leaf.violatedInvariants(checking: checking, atLevel: 1, reading: query)
+                    let reached = try leaf.matchedReachabilityProperties(checking: checking, reading: query)
                     return LinkedObservation(refused: [],
-                        failed: Set(try leaf.violatedInvariants(checking: checking, atLevel: 1).compactMap { properties.firstIndex(of: $0) }),
-                        reached: Set(try leaf.matchedReachabilityProperties(checking: checking).compactMap { properties.firstIndex(of: $0) }),
-                        idle: try leaf.isIdle)
+                        failed: Set(failed.compactMap { properties.firstIndex(of: $0) }),
+                        reached: Set(reached.compactMap { properties.firstIndex(of: $0) }),
+                        idle: try leaf.isIdle(reading: query))
                 }
                 result.append(LocalScope(spec: spec, node: node))
             }

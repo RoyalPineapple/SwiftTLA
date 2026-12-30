@@ -109,7 +109,7 @@ struct ReductionStateTests {
         typealias Machine = ReductionConfiguredLeaf
         let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: false))
         let node = LinkedNode(path: "leaf", index: 0, starts: [SystemMemberState(start)], route: nil,
-                              copies: false, bounds: [:], selection: [], children: [], reason: nil) { _, _ in
+                              copies: false, bounds: [:], selection: [], children: [], reason: nil) { _, _, _ in
             .init(refused: [], failed: [], reached: [], idle: true)
         }
         let children = try LinkedSearch()

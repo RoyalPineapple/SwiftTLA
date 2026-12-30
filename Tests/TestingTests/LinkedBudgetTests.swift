@@ -67,9 +67,9 @@ struct LinkedBudgetTests {
         let route = SystemLink(role: "owner", producers: [], receives: true, handler: nil,
                                dropped: [], capacity: 1, returns: true, operations: ["post"])
         let node = LinkedNode(path: "owner", index: 0, starts: starts.map { SystemMemberState($0) },
-                              route: route, copies: false, bounds: [:], selection: [], children: [], reason: nil) { state, _ in
+                              route: route, copies: false, bounds: [:], selection: [], children: [], reason: nil) { state, _, query in
             let machine = try state.machine(as: Machine.self)
-            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle,
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle(reading: query),
                                      unfinished: try machine._hasUnfinishedProcess, queues: machine.snapshot.queues.map(\.pending))
         }
         let rebind = try LinkedSearch([node], limit: limit, storage: storage)
