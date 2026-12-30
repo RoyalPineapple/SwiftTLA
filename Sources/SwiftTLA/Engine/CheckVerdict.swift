@@ -1803,6 +1803,18 @@ package struct CheckVerdict {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .finish:
+            return 1
+        case .record:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case record
         case finish
@@ -2162,7 +2174,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b2a2c1f332e50553f04cb897d8144c480877c07b38764a9ebce3dfdb08bd9891", _build, [])
+        return ("fd0063736b9127967722b0df3e1d053f35347f3c94aeeff367413d638b6df943", _build, [])
     }
 
     @_documentation(visibility: internal)

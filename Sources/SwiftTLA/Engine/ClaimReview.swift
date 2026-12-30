@@ -262,6 +262,20 @@ struct ClaimReview {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .begin:
+            return 0
+        case .observedGoal:
+            return 1
+        case .probed:
+            return 2
+        case .safety:
+            return 3
+        }
+    }
+
     public enum StepReply: Sendable {
         case begin
         case observedGoal
@@ -1207,7 +1221,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("310f083e10322df5dc1c3e6f7d65f970f835e97eff31044d8fa793a5a8624b02", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("5d7beb335962b1d2bc5b5472cb9d5173d15a27681d7b5ee638a2d9a76ec2b1d1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

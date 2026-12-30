@@ -1370,6 +1370,10 @@ package struct NumericFold {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -1592,7 +1596,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("c8aa9ed474c627bbb30965c89fe4e2dda33000ca2afe7c029da973f07cbbf938", _build, [])
+        return ("8a769a7a4a68f25be822fe212c4c33db8ec026fcd037c6b1c9dbab6151df136d", _build, [])
     }
 
     @_documentation(visibility: internal)

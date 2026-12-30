@@ -1205,6 +1205,18 @@ struct TemporalJudge {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .collected:
+            return 0
+        case .evaluated:
+            return 1
+        case .judge:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case judge
         case collected
@@ -3334,7 +3346,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("41fd3f85d33f148114d5ee20a9474627affdf6ce6df425d27fb45b449f815d84", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("ff19508779d3165dc38f535aaba7240ff14115d134d26b5ef267f622ab24a896", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

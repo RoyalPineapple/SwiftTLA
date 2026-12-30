@@ -413,6 +413,18 @@ public struct Driver<M: Model> {
         case drain
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .close:
+            return 0
+        case .drain:
+            return 1
+        case .post:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case close
         case post

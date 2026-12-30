@@ -1838,6 +1838,10 @@ package struct PostOrderClosure {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -2124,7 +2128,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("f445c9006ed0e1561ce8d0ebfab93a6575b994899520791eb65acb1d4541feef", _build, [])
+        return ("97926922b4241bba04753b452b0db7dcf6666912ee2427c059d13696237ec857", _build, [])
     }
 
     @_documentation(visibility: internal)

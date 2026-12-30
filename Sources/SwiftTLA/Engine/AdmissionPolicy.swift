@@ -1593,6 +1593,14 @@ package struct AdmissionPolicy {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .decide:
+            return 0
+        }
+    }
+
     public enum StepReply: Sendable {
         case decide
     }
@@ -1932,7 +1940,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("197e1dd440a9c7261f03c9a3d689299c63f5c12a3451e42bc39165ff0318387b", _build, [])
+        return ("963a25b6a2130762285d72f7c8766a1fa04c62094397e0d3274ea4e009e9e57d", _build, [])
     }
 
     @_documentation(visibility: internal)

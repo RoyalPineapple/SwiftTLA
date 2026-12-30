@@ -677,6 +677,16 @@ package struct Scheduler {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .reconcile:
+            return 0
+        case .record:
+            return 1
+        }
+    }
+
     public enum StepReply: Sendable {
         case reconcile
         case record
@@ -854,7 +864,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f894d5a3782b0fdb922aac991371fcaaa1ad28997e022ba326ca2cd01928ccd3", _build, [])
+        return ("f8a52bf91d0e737e570df345e5fa762a3659c8498e3f0aacea8459acaf4de179", _build, [])
     }
 
     @_documentation(visibility: internal)

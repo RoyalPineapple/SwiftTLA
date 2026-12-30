@@ -2218,6 +2218,10 @@ package struct ShortestTraceSearch {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -2559,7 +2563,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("9dee368917d98a0c9554f3d61967891810007b3b74a125a4b9e2b7628d674592", _build, [])
+        return ("e8aa914c8b0461751a218cac2063904b5a140c23105220fe3a6db41649b0c496", _build, [])
     }
 
     @_documentation(visibility: internal)

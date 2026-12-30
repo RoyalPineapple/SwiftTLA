@@ -1714,6 +1714,10 @@ package struct InitializationCertificate {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -1965,7 +1969,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("50cb7ccbae09f17565bed725145c608efb7f1c3934362586d973244a459bf2e1", _build, [])
+        return ("57915a3e7e0dd25f9795d68c2dc75aac1b360c574c85bd74051431f90e4a1136", _build, [])
     }
 
     @_documentation(visibility: internal)

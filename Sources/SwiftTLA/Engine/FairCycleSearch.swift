@@ -2771,6 +2771,14 @@ struct FairCycleSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .find:
+            return 0
+        }
+    }
+
     public enum StepReply: Sendable {
         case find
     }
@@ -3262,7 +3270,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("b5e40e81e1f1fd875c5f350a57861618874a5ad32c502fb51fccbb2b350f0812", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bb6fc3dfa6959e08c55398ae49e35be56959f5f2e58091c91a6843a2dd3dabd5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

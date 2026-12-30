@@ -1932,6 +1932,46 @@ struct ExplorationControl {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .admitInitial:
+            return 0
+        case .arrivalViolation:
+            return 1
+        case .discoverSuccessor:
+            return 2
+        case .evaluationFailed:
+            return 3
+        case .exhaust:
+            return 4
+        case .finishAdmission:
+            return 5
+        case .finishSource:
+            return 6
+        case .initialOverBudget:
+            return 7
+        case .initialReachability:
+            return 8
+        case .initialViolation:
+            return 9
+        case .noInitialStates:
+            return 10
+        case .noStop:
+            return 11
+        case .startLayer:
+            return 12
+        case .successorOverBudget:
+            return 13
+        case .successorReachability:
+            return 14
+        case .successorViolation:
+            return 15
+        case .takeSource:
+            return 16
+        }
+    }
+
     public enum StepReply: Sendable {
         case admitInitial
         case initialOverBudget
@@ -2329,7 +2369,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("d6f266314209c34a2859565268d5b95fcb6dfa5744d731e224445b2f64e96687", _build, [])
+        return ("42de9db2d38fedb22ab10d8685d681e87ce7c56455f33d8da12ea97d5c3d3727", _build, [])
     }
 
     @_documentation(visibility: internal)

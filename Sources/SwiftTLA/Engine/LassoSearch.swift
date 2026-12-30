@@ -827,6 +827,16 @@ struct LassoSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .find:
+            return 0
+        case .reuse:
+            return 1
+        }
+    }
+
     public enum StepReply: Sendable {
         case find
         case reuse
@@ -2526,7 +2536,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("6c28c99da40b5b6c911130fddca91887afce6270a6950cfa71fb794b489358da", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("c45f2af0765968ea0adbb82e897e3d5ffd75349db41213d0299eb7c24ebb9c7d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

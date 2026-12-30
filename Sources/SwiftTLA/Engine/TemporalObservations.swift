@@ -146,15 +146,17 @@ package enum TemporalObservations {
         view ? .view : (traversal || fingerprint ? .traversal : .unreachable)
     }
 
-    /// The caller needs only evaluate safety predicates when an outside-graph finite witness already proves a
-    /// violation. If the behavior depends on traversal context, it cannot evaluate a retained temporal formula.
-    package static func request(traversal: Bool, hasBoundary: Bool) -> TemporalRequest {
-        traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)
+    /// A leading raw failure rules out any fair witness with higher priority.
+    /// Traversal-dependent evidence cannot support graph analysis.
+    package static func request(traversal: Bool, hasBoundary: Bool, leading: Bool) -> TemporalRequest {
+        traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary && leading ? .safetyOnly : .evaluate)
     }
 
-    package static func decision(hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int,
+    package static func decision(hasBoundary: Bool, boundaryLength: Int, leafDifference: Int,
+                                 earlierFairFailure: Bool, hasRetainedSafety: Bool, retainedLength: Int,
                                  satisfiedOrVacuous: Bool, view: Bool, fingerprint: Bool) -> TemporalDecision {
-        hasBoundary && (!hasRetainedSafety || retainedLength > boundaryLength) ? .retainBoundary
+        let earlier = leafDifference < 0 || (leafDifference == 0 && retainedLength <= boundaryLength)
+        return hasBoundary && !earlierFairFailure && (!hasRetainedSafety || !earlier) ? .retainBoundary
             : (satisfiedOrVacuous && view ? .viewOmitted
                 : (satisfiedOrVacuous && fingerprint ? .fingerprintOmitted : .retainResult))
     }

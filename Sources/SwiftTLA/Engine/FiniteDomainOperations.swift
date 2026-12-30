@@ -1399,6 +1399,24 @@ package struct FiniteDomainOperations {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .begin:
+            return 1
+        case .draw:
+            return 2
+        case .enumerate:
+            return 3
+        case .finishEnumeration:
+            return 4
+        case .finishSample:
+            return 5
+        }
+    }
+
     public enum StepReply: Sendable {
         case begin
         case enumerate
@@ -1672,7 +1690,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("fc3ae56be3092e06eb55138bde6755dc7f96b1eec088818d9c87b5af4d06a1f3", _build, [])
+        return ("e1fe020737a671ec633404647033f10ce6230d50df8b037e63ba3a0a01ce48ce", _build, [])
     }
 
     @_documentation(visibility: internal)

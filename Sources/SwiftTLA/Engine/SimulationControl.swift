@@ -2556,6 +2556,50 @@ struct SimulationControl {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .admitInitial:
+            return 0
+        case .continueRun:
+            return 1
+        case .deadEnd:
+            return 2
+        case .deadlock:
+            return 3
+        case .finishAdmission:
+            return 4
+        case .finishFailure:
+            return 5
+        case .finishInconclusive:
+            return 6
+        case .initialFailure:
+            return 7
+        case .initialViolation:
+            return 8
+        case .inspectAction:
+            return 9
+        case .noInitialStates:
+            return 10
+        case .reachMaximumDepth:
+            return 11
+        case .reportFailure:
+            return 12
+        case .returnResult:
+            return 13
+        case .startTrace:
+            return 14
+        case .step:
+            return 15
+        case .successorViolation:
+            return 16
+        case .temporalViolation:
+            return 17
+        case .walkFailure:
+            return 18
+        }
+    }
+
     public enum StepReply: Sendable {
         case admitInitial
         case initialViolation
@@ -3043,7 +3087,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("9f817971efa33b3c738db4a7cc2738c352d30d632d82b2704fc85e0d0924a5c5", _build, [])
+        return ("8b867c42010f61d6f91efb034ad5edc9ff4e4bbc963bae987ab54bafb7b4bc21", _build, [])
     }
 
     @_documentation(visibility: internal)

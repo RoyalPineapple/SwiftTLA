@@ -1222,6 +1222,18 @@ package struct ChoiceEnumeration {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .ask:
+            return 1
+        case .endRun:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case ask
         case endRun
@@ -1479,7 +1491,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5063c9891adaa01b9f1bdf911899ebab52fbe607b18eeefdf37f6878cda4b197", _build, [])
+        return ("7f9bd7b0cf540637b18b4d189b52c9bdba157bebeb6655468c23b7fc7d5cfd9f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1698,6 +1698,22 @@ package struct ReplayControl {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .answerBranch:
+            return 0
+        case .answerConfiguration:
+            return 1
+        case .answerDispatch:
+            return 2
+        case .answerShape:
+            return 3
+        case .answerSnapshot:
+            return 4
+        }
+    }
+
     public enum StepReply: Sendable {
         case answerShape
         case answerBranch
@@ -2073,7 +2089,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("ffa05b191b1b245988576d2e208028df20f614e6fc9cecf2b558389be254f966", _build, [])
+        return ("6e9a4e69212dd088ef62178d64236ca95bf81cf7ddacbb2b23626d98858ddaab", _build, [])
     }
 
     @_documentation(visibility: internal)

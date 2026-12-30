@@ -598,6 +598,24 @@ package struct LiveExecution {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .begin:
+            return 0
+        case .commit:
+            return 1
+        case .commitInput:
+            return 2
+        case .fail:
+            return 3
+        case .finish:
+            return 4
+        case .prepare:
+            return 5
+        }
+    }
+
     public enum StepReply: Sendable {
         case begin
         case commitInput
@@ -1779,7 +1797,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("1a7c5df67b85e25bb238385f53a91f8f881ff9e63c8c6670567369aa392b9845", _build, [Scheduler.self])
+        return ("4c22aea3062d991348dee7100291c7270e73a2ee36f3d256e52adc53426b31c8", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

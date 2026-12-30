@@ -874,6 +874,16 @@ package struct OrderedSelection {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .scan:
+            return 1
+        }
+    }
+
     public enum StepReply: Sendable {
         case scan
         case Terminating
@@ -1075,7 +1085,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("b16919cfdf9be15ad67c68aba5da6756d159e5ebb7c7269095cfe80ace117318", _build, [])
+        return ("858d6640949bebb770503f4913075be2848ede562ea4ca20e59564bc76ad684b", _build, [])
     }
 
     @_documentation(visibility: internal)

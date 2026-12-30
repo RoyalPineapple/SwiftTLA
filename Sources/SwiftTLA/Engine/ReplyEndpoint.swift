@@ -276,6 +276,24 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         case consume(call: LeasePool.Call)
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .close:
+            return 0
+        case .complete:
+            return 1
+        case .consume:
+            return 2
+        case .poll:
+            return 3
+        case .reserve:
+            return 4
+        case .retire:
+            return 5
+        }
+    }
+
     public enum StepReply: Sendable {
         case reserve(LeasePool.Call)
         case poll(Poll)

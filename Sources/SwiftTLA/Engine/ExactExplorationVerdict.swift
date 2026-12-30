@@ -1099,6 +1099,16 @@ package struct ExactExplorationVerdict {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .assess:
+            return 1
+        }
+    }
+
     public enum StepReply: Sendable {
         case assess
         case Terminating
@@ -1338,7 +1348,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9ad684558405931bf53a6fbb796acc3aef7131cde55d83dbcee4ab69b9abaf55", _build, [])
+        return ("74346eb932a863127d97a70046f76abe38506d8f60bcf8b3413002ce4e95a10c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -987,6 +987,36 @@ struct Explore {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .arrive:
+            return 0
+        case .checkedStop:
+            return 1
+        case .constraint:
+            return 2
+        case .evaluationFailed:
+            return 3
+        case .expanded:
+            return 4
+        case .identity:
+            return 5
+        case .initialsDone:
+            return 6
+        case .observedGoals:
+            return 7
+        case .probed:
+            return 8
+        case .reviewMove:
+            return 9
+        case .safety:
+            return 10
+        case .start:
+            return 11
+        }
+    }
+
     public enum StepReply: Sendable {
         case start
         case arrive
@@ -2671,7 +2701,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("c05736ac644087145dc530fb5d00832ede993d88858db6906f0b8fe6d3e37241", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("4983653d520a846433ff25f334ed953592c9dfabec7941260263cb99d771d315", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1463,6 +1463,10 @@ package struct InsideRun {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -1693,7 +1697,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("1787bebd0c8929fbb08d979e783197b1f242df12ed1dbd6fc3620e43243be705", _build, [])
+        return ("81b9539015b0a3e0fca4b94ee657ba76ba45a8612bbe4c77ec61643d032bf0f8", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -240,6 +240,18 @@ package struct TemporalResult: Hashable, Sendable {
     }
 }
 
+/// A raw prefix has no physical edge in the retained row. Keep its confirmation
+/// receipt together with the scope of any siblings preceding that predicate.
+package struct BoundaryReceipt: Hashable, Sendable {
+    package let visit: Int
+    package let source: Int
+    package let leading: Bool
+
+    package static func expression(`visit` _field0: some SwiftTLA.TypedExpression<Int>, `source` _field1: some SwiftTLA.TypedExpression<Int>, `leading` _field2: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "visit", value: _field0.stateExpr), .init(name: "source", value: _field1.stateExpr), .init(name: "leading", value: _field2.stateExpr)])))
+    }
+}
+
 extension TemporalKind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
@@ -730,4 +742,70 @@ extension TemporalResult: SwiftTLA._GeneratedRecordValue {
 }
 
 extension TemporalResult: SwiftTLA.TLAValueType {
+}
+
+extension BoundaryReceipt: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`visit`, rhs.`visit`) && SwiftTLA._formalValuesEqual(lhs.`source`, rhs.`source`) && SwiftTLA._formalValuesEqual(lhs.`leading`, rhs.`leading`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x98a7e2d309c016c9, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`leading`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`source`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`visit`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x98a7e2d309c016c9)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`visit` {
+        return "visit"
+    }
+    if keyPath == \Self.`source` {
+        return "source"
+    }
+    if keyPath == \Self.`leading` {
+        return "leading"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(visit: Self._formalRecordDefault(for: \Self.`visit`), source: Self._formalRecordDefault(for: \Self.`source`), leading: Self._formalRecordDefault(for: \Self.`leading`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "visit", shape: Self._formalRecordShape(for: \Self.`visit`)), .init(name: "source", shape: Self._formalRecordShape(for: \Self.`source`)), .init(name: "leading", shape: Self._formalRecordShape(for: \Self.`leading`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("visit", self.`visit`.tlaValue), .init("source", self.`source`.tlaValue), .init("leading", self.`leading`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 3,
+    record.fields[0].name.utf8.elementsEqual("leading".utf8),
+    record.fields[1].name.utf8.elementsEqual("source".utf8),
+    record.fields[2].name.utf8.elementsEqual("visit".utf8),
+    let raw0 = record.value(named: "visit"), let value0 = Self._formalRecordValue(raw0, for: \Self.`visit`),
+    let raw1 = record.value(named: "source"), let value1 = Self._formalRecordValue(raw1, for: \Self.`source`),
+    let raw2 = record.value(named: "leading"), let value2 = Self._formalRecordValue(raw2, for: \Self.`leading`) else {
+        return nil
+    }
+        self.init(visit: value0, source: value1, leading: value2)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`visit` == rhs.`visit` && lhs.`source` == rhs.`source` && lhs.`leading` == rhs.`leading`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`visit`)
+    hasher.combine(`source`)
+    hasher.combine(`leading`)
+    }
+}
+
+extension BoundaryReceipt: SwiftTLA.TLAValueType {
 }

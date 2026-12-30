@@ -2023,6 +2023,24 @@ package struct ProjectionReview {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .answerFairBehavior:
+            return 1
+        case .answerFairness:
+            return 2
+        case .answerTransition:
+            return 3
+        case .scanEdge:
+            return 4
+        case .scanInitial:
+            return 5
+        }
+    }
+
     public enum StepReply: Sendable {
         case scanInitial
         case scanEdge
@@ -2477,7 +2495,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("baca2e5d04f7d0e8f4b793404242f9395330adfb8f8f07979ee78a7547c1e4fc", _build, [])
+        return ("4fbc6941b54aff8db82963490b9d13153128872e724a87292b96d0fa86b61c75", _build, [])
     }
 
     @_documentation(visibility: internal)

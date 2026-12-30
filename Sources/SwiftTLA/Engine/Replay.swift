@@ -1105,6 +1105,18 @@ struct Replay {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .replay:
+            return 0
+        case .retire:
+            return 1
+        case .stepped:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case replay
         case retire
@@ -1330,7 +1342,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("4742ac12d61bf5f75d3f402a010c90c17b2b37924bd07f6e60e6250bce2bd179", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ee41db11a7a62ca03d73f39b35b310dd6260a7a668b10401dc06b1eebeca2651", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

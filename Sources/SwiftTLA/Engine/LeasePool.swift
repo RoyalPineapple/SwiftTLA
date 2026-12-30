@@ -133,6 +133,62 @@ public struct LeasePool {
         }
     }
 
+    enum ReceiverReview: String, CaseIterable, Sendable {
+        case keep, revoke, replace, invalid
+
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
+            switch self {
+            case .keep:
+                return 0
+            case .revoke:
+                return 1
+            case .replace:
+                return 2
+            case .invalid:
+                return 3
+            }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            hasher.combine(_formalSetIndex)
+        }
+
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.keep, .revoke, .replace, .invalid] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        public static var defaultValue: Self {
+            .keep
+        }
+
+        public static var finiteValues: [Self] {
+            [.keep, .revoke, .replace, .invalid]
+        }
+    }
+
+    /// Removing a dictionary entry revokes its one-way traffic, including
+    /// sends earlier in that turn. A later entry at the same key starts empty.
+    /// Directed work must instead drain after close, even for retired callers.
+    static func receiverReview(copy: Bool, present: Bool, reset: Bool, directed: Bool) -> ReceiverReview {
+        present && !reset ? ReceiverReview.keep
+            : (!copy || directed ? ReceiverReview.invalid : (present ? ReceiverReview.replace : ReceiverReview.revoke))
+    }
+
     /// A new request must come from a live process and have a ticket domain.
     static func requestReview(retired: Bool, capacity: Int) -> CallerReview {
         retired || capacity <= 0 ? .refuse : .inspect
@@ -390,7 +446,7 @@ public struct LeasePool {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.accounted: .init(file: "LeasePool.swift", line: 138, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
+        [.accounted: .init(file: "LeasePool.swift", line: 150, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -536,10 +592,10 @@ public struct LeasePool {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["close": .init(file: "LeasePool.swift", line: 108, column: 5, endLine: 110, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
-            "consume": .init(file: "LeasePool.swift", line: 128, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
-            "reserve": .init(file: "LeasePool.swift", line: 88, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
-            "retire": .init(file: "LeasePool.swift", line: 100, column: 5, endLine: 106, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
+        ["close": .init(file: "LeasePool.swift", line: 120, column: 5, endLine: 122, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
+            "consume": .init(file: "LeasePool.swift", line: 140, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
+            "reserve": .init(file: "LeasePool.swift", line: 100, column: 5, endLine: 108, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
+            "retire": .init(file: "LeasePool.swift", line: 112, column: 5, endLine: 118, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -1196,6 +1252,20 @@ public struct LeasePool {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .close:
+            return 0
+        case .consume:
+            return 1
+        case .reserve:
+            return 2
+        case .retire:
+            return 3
+        }
+    }
+
     public enum StepReply: Sendable {
         case reserve(_LinkedResult_reserve)
         case retire
@@ -1489,16 +1559,16 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("69584e99b4c3c8527fe8641c21917e79cc5d599d73805f767e7cc15c40bf4312", _build, [])
+        return ("d309238d06bda0d6b31af407ef2d851ab953b7ac4767f7e3333dc5d73a78360d", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LeasePool", "3476b57a68b15cba")
+        ("LeasePool", "c36a8438cc111bad")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "LeasePool", digest: "3476b57a68b15cba",
+        .init(name: "LeasePool", digest: "c36a8438cc111bad",
               symmetry: .init(enums: [.init(cases: [.string("resume"), .string("retire"), .string("invalid")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["close", "consume", "invalid", "reserve", "resume", "retire"]))
     }
 }
@@ -1696,6 +1766,9 @@ extension LeasePool.Disposition: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalC
 }
 
 extension LeasePool.CallerReview: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension LeasePool.ReceiverReview: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension LeasePool.Configuration: SwiftTLA.GeneratedModelConfiguration {

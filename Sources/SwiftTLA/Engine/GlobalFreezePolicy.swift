@@ -890,6 +890,14 @@ package struct GlobalFreezePolicy {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .decide:
+            return 0
+        }
+    }
+
     public enum StepReply: Sendable {
         case decide
     }
@@ -1127,7 +1135,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("31ed3185a6cdf7ffd72ac2f2db822d1f60cb5087ab8502ac1b10246786f4a644", _build, [])
+        return ("bc35db7dbd857766e905d2d93b31287e4520724f67b1c873d353fd9109ad8916", _build, [])
     }
 
     @_documentation(visibility: internal)

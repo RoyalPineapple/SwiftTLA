@@ -2744,6 +2744,28 @@ struct SystemScheduling {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .accept:
+            return 0
+        case .answer:
+            return 1
+        case .disable:
+            return 2
+        case .enable:
+            return 3
+        case .input:
+            return 4
+        case .pick:
+            return 5
+        case .refuse:
+            return 6
+        case .routeReturn:
+            return 7
+        }
+    }
+
     public enum StepReply: Sendable {
         case input
         case accept
@@ -3159,7 +3181,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("9da864c0ce9ba6510ddd57ccd1f72bcd4689f5d59b0bb9ccc0a6fe1bad28b27c", _build, [])
+        return ("3b8b67ac41877077150a0e0ca9d48c459b377c744925f511a8f5ae683b704d64", _build, [])
     }
 
     @_documentation(visibility: internal)

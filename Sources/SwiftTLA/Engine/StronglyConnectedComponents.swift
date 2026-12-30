@@ -1789,6 +1789,10 @@ package struct StronglyConnectedComponents {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -2082,7 +2086,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("c46a188a49838f74f534839d27e4130562df7e787c3d4e0b3b8fc1c664e782af", _build, [])
+        return ("93f09dc2537888b397d2fb5dfda2e3212d9280c3b7cd46a7abb2a269eb40f6d6", _build, [])
     }
 
     @_documentation(visibility: internal)

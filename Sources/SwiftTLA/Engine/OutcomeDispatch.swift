@@ -1170,6 +1170,18 @@ package struct OutcomeDispatch {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .finish:
+            return 1
+        case .visit:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case visit
         case finish
@@ -1415,7 +1427,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("fa6a99bd9033c66eca53af06e4001e54840851ca6bde75f8b92e324001cc0003", _build, [])
+        return ("57fc34e99c1ffa7d57b4fa4a5cfc9d7c298c2cdb64ab9f8e1c90ab0a4e0cc84f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2684,6 +2684,22 @@ struct PathSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .find:
+            return 0
+        case .nearest:
+            return 1
+        case .prefix:
+            return 2
+        case .reach:
+            return 3
+        case .reuse:
+            return 4
+        }
+    }
+
     public enum StepReply: Sendable {
         case find
         case reach
@@ -3078,7 +3094,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("053e46662049c99efa75c2a0e17471477f87ec2e21d91d02227a36c56b78bb0f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7fc2f46643c4ce4d6c66683586f1d69dbe3dc57fac5085976478c29fc27e3d35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

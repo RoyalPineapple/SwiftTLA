@@ -291,6 +291,18 @@ struct RetainedClaims {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .answerBehavior:
+            return 0
+        case .answerCondition:
+            return 1
+        case .answerTransition:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case answerTransition
         case answerCondition
@@ -1357,7 +1369,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("5e0c1943e3642a792ddf6fd0e9adea234208e1abc1f3c17af3b106fa193f0bed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("1e232a11c7fd004991ebc93ac5d350ee60639e5b56aa6c3ac1934531993c8a2b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

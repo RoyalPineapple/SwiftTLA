@@ -2261,6 +2261,10 @@ package struct ValueNumbering {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -2577,7 +2581,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("f8e2a236e9f110282165b143f7beec470a042bba05ee8ecdad3938bbb2c5debb", _build, [])
+        return ("abb22a387af0d27b384a2ac64f5886911e3dd56dddd6cf70e1e1ba02a7ef2ecd", _build, [])
     }
 
     @_documentation(visibility: internal)

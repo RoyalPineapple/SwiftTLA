@@ -1426,6 +1426,26 @@ package struct CandidateIndex {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .append:
+            return 1
+        case .begin:
+            return 2
+        case .place:
+            return 3
+        case .probe:
+            return 4
+        case .rebuild:
+            return 5
+        case .scan:
+            return 6
+        }
+    }
+
     public enum StepReply: Sendable {
         case begin
         case scan
@@ -1715,7 +1735,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b4c16d6818d1100b42890b0000dc6a8bf040174b11297fb5785dcfee4b872ae6", _build, [])
+        return ("aa20837617935f71be6b55ee92869b2abc5aa6e8a613e54bf5d190c1db47d108", _build, [])
     }
 
     @_documentation(visibility: internal)

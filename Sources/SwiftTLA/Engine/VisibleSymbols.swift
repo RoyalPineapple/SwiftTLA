@@ -2010,6 +2010,10 @@ package struct VisibleSymbols {
     public enum StepReply: Sendable {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+    }
+
     public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
                               _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
     }
@@ -2324,7 +2328,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("b8ce57bd79db583b7ccecef467af437d3b263735a854cc40141e20aae285e59b", _build, [])
+        return ("1588c3ab963a7bb7decbf61e53f7ed30d24aa8d36050ee254998a3b294158104", _build, [])
     }
 
     @_documentation(visibility: internal)

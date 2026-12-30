@@ -1929,6 +1929,14 @@ struct TarjanSplitter {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .split:
+            return 0
+        }
+    }
+
     public enum StepReply: Sendable {
         case split
     }
@@ -2299,7 +2307,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("541ccb300983441e1d3db569abb42dbdee2f159397b8d441056c0dde527ec8b3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bcddf4b4cd2b946bf909ff715ff6dc726982002841941d82095a3cf5b9a20c08", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

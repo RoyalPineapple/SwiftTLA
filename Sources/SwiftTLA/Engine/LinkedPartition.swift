@@ -1135,6 +1135,18 @@ package struct LinkedPartition {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .Terminating:
+            return 0
+        case .classify:
+            return 1
+        case .finishRound:
+            return 2
+        }
+    }
+
     public enum StepReply: Sendable {
         case classify
         case finishRound
@@ -1348,7 +1360,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("7b3916b348be0754ca78ee9126a040748733034da02d5213da41f43e9d79b59f", _build, [])
+        return ("614d33a2e40ae95edb66e1a2724eb26497d3f0f642fd8cd99c5c6cd16ceccf1a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -436,6 +436,14 @@ struct FairLoopSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .search:
+            return 0
+        }
+    }
+
     public enum StepReply: Sendable {
         case search
     }
@@ -1707,7 +1715,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("81572be739f4b56e02ca6ff0d5c5fd10b12404673f634f0996801e3b4a662728", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("824d0b736e417323fef58a87f20a71442dc7cc860641c18b543ee8ef7a46f59c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

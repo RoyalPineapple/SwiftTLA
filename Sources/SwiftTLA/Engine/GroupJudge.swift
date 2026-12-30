@@ -999,6 +999,16 @@ struct GroupJudge {
         _action
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> Swift.Int {
+        switch input {
+        case .judge:
+            return 0
+        case .load:
+            return 1
+        }
+    }
+
     public enum StepReply: Sendable {
         case load
         case judge
@@ -1176,7 +1186,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("9b84f0feda54b6068af263328015cfe73990b1d86671231775deaa083e44e690", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("32bf30a69aa216149c0df51bab475c1c71f1ca2b0495868022ae7842184bba9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
