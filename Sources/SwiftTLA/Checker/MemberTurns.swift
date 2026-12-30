@@ -224,8 +224,14 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             return try memberQuery(machine, from: sameChild ? nil : previous, box: box, copy: nil, action: action, reading: query)
         }
         func project(_ parent: SystemSnapshot<Spec>, _ child: Child) throws -> CompletedRow<Child>.Endpoint {
-            guard let endpoint = row.endpoint(where: { $0 == parent && $0.hasSameConfiguration(as: parent) }) else {
-                throw ExplorationError.configurationMismatch
+            var matched = false
+            guard let endpoint = row.endpoint(where: {
+                guard $0 == parent else { return false }
+                matched = true
+                return $0.hasSameConfiguration(as: parent)
+            }) else {
+                if matched { throw ExplorationError.configurationMismatch }
+                throw ReadinessError.missingRowEndpoint
             }
             var readiness = endpoint.readiness
             var pending: PendingSource<Child>?

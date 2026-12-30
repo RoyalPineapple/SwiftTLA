@@ -493,7 +493,7 @@ extension SystemSnapshot {
                     if let readiness {
                         let idle = readiness.observed(models, on: shape).map { RowIdle.linked(.init(isIdle: $0, children: readiness.children)) }
                             ?? .incomplete(readiness.children) { snapshot, query in
-                                guard let machine = snapshot as? Self else { throw ExplorationError.configurationMismatch }
+                                guard let machine = snapshot as? Self else { throw ReadinessError.wrongSnapshotType }
                                 let models = machine.models
                                 let shape = machine.shape(for: models.members)
                                 return try readiness.complete(models, on: shape, reading: query)
@@ -606,11 +606,10 @@ extension SystemSnapshot {
         switch source {
         case let owner as OwnedSource<Spec>: stored = owner.machine
         case let network as LinkedSource<Spec>: stored = network.machine
-        default: throw ExplorationError.configurationMismatch
+        default: throw ReadinessError.wrongSourceType
         }
-        guard stored == self, stored.hasSameConfiguration(as: self) else {
-            throw ExplorationError.configurationMismatch
-        }
+        guard stored == self else { throw ReadinessError.sourceSnapshotMismatch }
+        guard stored.hasSameConfiguration(as: self) else { throw ExplorationError.configurationMismatch }
     }
 
     public func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,

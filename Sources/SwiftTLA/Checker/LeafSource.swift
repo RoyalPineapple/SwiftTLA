@@ -81,9 +81,13 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
         }
     }
 
-    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding?) -> Self? {
+    static func collecting(_ value: Machine, in binding: _AuthoredEnabledness.Binding?,
+                           configurationMismatch: () -> Void = {}) -> Self? {
         binding?.matching(Self.self) {
-            $0.machine.snapshot == value.snapshot && $0.machine.hasSameConfiguration(as: value)
+            guard $0.machine.snapshot == value.snapshot else { return false }
+            if $0.machine.hasSameConfiguration(as: value) { return true }
+            configurationMismatch()
+            return false
         }
     }
 }
@@ -146,15 +150,13 @@ struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
         func network<Spec: SystemSpecification>(for machine: SystemSnapshot<Spec>) throws -> LinkedSource<Spec>
         where Machine == SystemSnapshot<Spec> {
             let demand = try local ?? pending(for: machine)
-            guard let network = machine.linkedSource(reading: demand.query) else { throw ExplorationError.configurationMismatch }
-            return network
+            return try machine.requireLinkedSource(reading: demand.query)
         }
 
         private func pending(for machine: Machine) throws -> PendingSource<Machine> {
             let pending = try demands.source(machine, at: path)
-            guard pending.machine.snapshot == snapshot, pending.machine.hasSameConfiguration(as: machine) else {
-                throw ExplorationError.configurationMismatch
-            }
+            guard pending.machine.snapshot == snapshot else { throw ReadinessError.sourceSnapshotMismatch }
+            guard pending.machine.hasSameConfiguration(as: machine) else { throw ExplorationError.configurationMismatch }
             return pending
         }
 
@@ -369,7 +371,11 @@ public struct _AuthoredCursor: Sendable {
         at site: AuthoredBranchLocation?, on machine: Machine, for action: Machine.Action, query: Query,
         _ produce: (Machine.Action, Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
-        guard let source = LeafSource.collecting(machine, in: query.binding) else { throw ExplorationError.configurationMismatch }
+        var wrongConfiguration = false
+        guard let source = LeafSource.collecting(machine, in: query.binding, configurationMismatch: { wrongConfiguration = true }) else {
+            if wrongConfiguration { throw ExplorationError.configurationMismatch }
+            throw ReadinessError.missingAssertionSource
+        }
         if let enclosing = source.enclosing {
             return try !enclosing.failed(action, OwnedAssertion(owner: ObjectIdentifier(Machine.self), site: site))
         }
@@ -383,7 +389,7 @@ public struct _AuthoredCursor: Sendable {
         _ produce: (Self?, (Machine, TransitionEffectObservation?, ChoiceScript) throws -> Void) throws -> Void
     ) throws -> Bool {
         if let row = query.binding?.owner as? CompletedRow<Machine> {
-            guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ExplorationError.configurationMismatch }
+            guard let observed = row.endpoint(where: { $0 == machine.snapshot }) else { throw ReadinessError.missingRowEndpoint }
             if let answer = observed.enabled(action, memberSite: memberSite) { return answer }
             if let source = try observed.leaf {
                 return try source.answer(.enabled, for: action, refusals: query.refusals, produce)
@@ -407,8 +413,9 @@ public struct _AuthoredCursor: Sendable {
     ) throws {
         try withoutActuallyEscaping(visit) { visit in
             guard let pending = cursor?.collection else { return try produce(cursor, visit) }
-            guard let source = pending as? LeafSource<Machine>, source.machine.snapshot == machine.snapshot,
-                  source.machine.hasSameConfiguration(as: machine) else { throw ExplorationError.configurationMismatch }
+            guard let source = pending as? LeafSource<Machine> else { throw ReadinessError.wrongSourceType }
+            guard source.machine.snapshot == machine.snapshot else { throw ReadinessError.sourceSnapshotMismatch }
+            guard source.machine.hasSameConfiguration(as: machine) else { throw ExplorationError.configurationMismatch }
             if selected && source.order == .declared { return try produce(nil, visit) }
             let prior = source.bindings.withLock { bindings in
                 let prior = bindings[action]
@@ -434,7 +441,7 @@ public struct _AuthoredCursor: Sendable {
             let script = ChoiceScript(reading: .owned(source), multipleMatches: source.multipleMatches)
             guard let prior else { return try remaining(script) }
             guard !prior.consumed else {
-                if enabled { throw ExplorationError.configurationMismatch }
+                if enabled { throw ReadinessError.bindingAlreadyConsumed }
                 return
             }
             for (next, reply, run) in prior.successes {

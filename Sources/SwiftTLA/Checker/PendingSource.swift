@@ -1,3 +1,15 @@
+package enum ReadinessError: Error, Equatable, Sendable {
+    case wrongSourceType
+    case wrongSnapshotType
+    case sourceSnapshotMismatch
+    case missingRowEndpoint
+    case missingMemberSource
+    case missingLinkedSource
+    case missingAssertionSource
+    case missingSample
+    case bindingAlreadyConsumed
+}
+
 /// The frontier owns only evidence demanded before the source was admitted.
 /// A skipped arrival drops its demand with the local entry. The checker removes
 /// an admitted entry from the queue before consuming its occurrences.
@@ -314,10 +326,8 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
             state.sample?.missing = missing
             guard state.idle == nil else { return }
             state.idle = .incomplete([:]) { snapshot, query in
-                guard let machine = snapshot as? Machine, let source = machine.linkedSource(reading: query) else {
-                    throw ExplorationError.configurationMismatch
-                }
-                return try source.completeSample(reading: query)
+                guard let machine = snapshot as? Machine else { throw ReadinessError.wrongSnapshotType }
+                return try machine.requireLinkedSource(reading: query).completeSample(reading: query)
             }
         }
     }
@@ -367,7 +377,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
                                       qualified: true, consuming: true, fronts: self) { _ in true }
         }
         let inspected = try demand.withLock { state throws -> [Int: Bool] in
-            guard let sample = state.sample else { throw ExplorationError.configurationMismatch }
+            guard let sample = state.sample else { throw ReadinessError.missingSample }
             return sample.sites.compactMapValues { $0 == .blocked ? nil : $0 == .enabled }
         }
         var readiness = Machine.RowReadiness(models)
@@ -499,8 +509,15 @@ extension SystemSnapshot: CollectingOwner {
         }
         let configuration = Spec._refinementConfiguration(of: model)
         if let row = query.binding?.owner as? CompletedRow<Self> {
-            guard let observed = row.endpoint(where: { $0.configuration == configuration && $0.owner.matches(model) })
-            else { throw ExplorationError.configurationMismatch }
+            var configured = false
+            guard let observed = row.endpoint(where: {
+                guard $0.configuration == configuration else { return false }
+                configured = true
+                return $0.owner.matches(model)
+            }) else {
+                if !configured { throw ExplorationError.configurationMismatch }
+                throw ReadinessError.missingRowEndpoint
+            }
             // The enclosing network can mask a local turn for lack of room.
             // Use this member’s inspected sites, including any sites its idle
             // observation just completed, rather than the enclosing verdict.
@@ -508,7 +525,7 @@ extension SystemSnapshot: CollectingOwner {
                 return try observed.snapshot._ownedEnabled(action, query: query)
             }
             if let answer = observed.enabled(action) { return answer }
-            guard let local = try observed.local else { throw ExplorationError.configurationMismatch }
+            guard let local = try observed.local else { throw ReadinessError.missingMemberSource }
             return try local.machine._ownedEnabled(action, query: local.query)
         }
         if let source = query.binding?.matching(OwnedSource<Spec>.self, where: {
@@ -530,6 +547,12 @@ extension SystemSnapshot: CollectingOwner {
         } catch let failure as MachineActionEvaluationFailure<Action> {
             throw failure.reason
         }
+    }
+
+    func requireLinkedSource(reading query: _AuthoredCursor.Query) throws -> LinkedSource<Spec> {
+        guard let source = query.binding?.owner as? LinkedSource<Spec> else { throw ReadinessError.missingLinkedSource }
+        try validateCollection(source)
+        return source
     }
 
     func linkedSource(reading query: _AuthoredCursor.Query) -> LinkedSource<Spec>? {

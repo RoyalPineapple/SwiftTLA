@@ -1,3 +1,12 @@
+package enum CollectionError: Error, Equatable, Sendable {
+    case retainedStateMismatch
+    case outOfOrderAdmission
+    case sourceCountMismatch
+    case actionCountMismatch
+    case unexpectedStopProbe
+    case unknownExpansionSource
+}
+
 extension CheckerRun {
     /// Only the authored Checker schedules sources. Stream each response back
     /// before asking for another start or expanding another source. Return the
@@ -49,7 +58,7 @@ extension CheckerRun {
             index[key] = id
             return id
         case .retained(let assigned):
-            guard let known, known == assigned.number - 1 else { throw ExplorationError.configurationMismatch }
+            guard let known, known == assigned.number - 1 else { throw CollectionError.retainedStateMismatch }
             return known
         case .finished(.stateLimit):
             throw ExplorationError.stateLimitExceeded(checker.budget)
@@ -136,7 +145,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
 
     mutating func admitted(_ machine: M, as id: Int, initial: Bool) throws {
         guard collecting else { return }
-        guard id == sources.count else { throw ExplorationError.configurationMismatch }
+        guard id == sources.count else { throw CollectionError.outOfOrderAdmission }
         if !Self.projectsStoredValues { additional.append(machine) }
         sources.append(.init(admission: .checked(true)))
         if initial {
@@ -156,10 +165,10 @@ package struct RunEvidence<M: StateMachine>: Sendable {
 
     mutating func attach(_ rows: Rows) throws {
         guard collecting else { return }
-        guard rows.graph.count == sources.count, rows.values.count == sources.count,
-              rows.actions.count == rows.graph.targets.count else {
-            throw ExplorationError.configurationMismatch
+        guard rows.graph.count == sources.count, rows.values.count == sources.count else {
+            throw CollectionError.sourceCountMismatch
         }
+        guard rows.actions.count == rows.graph.targets.count else { throw CollectionError.actionCountMismatch }
         self.rows = rows
         collecting = false
         // A redirect is a concrete actor arrival, never a move to the representative.
@@ -429,7 +438,8 @@ extension CheckerRun {
                 }
                 return nil
             }, expand: { source, probe in
-                guard !probe, sources.indices.contains(source) else { throw ExplorationError.configurationMismatch }
+                guard !probe else { throw CollectionError.unexpectedStopProbe }
+                guard sources.indices.contains(source) else { throw CollectionError.unknownExpansionSource }
                 let raw = sources[source]
                 let state = evidence.machine(at: raw)
                 try turns.observe(raw, from: state, evidence: &evidence) { position, turn, move in

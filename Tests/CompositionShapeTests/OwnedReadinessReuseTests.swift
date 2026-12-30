@@ -28,6 +28,35 @@ struct OwnedReadinessReuseTests {
         #expect(arms == [[0], [1]])
     }
 
+    @Test func aMemberCannotDeliverAnEnabledBindingTwice() throws {
+        var guest = try ReadinessWitness(configuredWith: .init())
+        try guest.step(.arm(failAt: 2))
+        let pending = PendingSource(guest, order: .member)
+        var arms: [[Int]] = []
+        func deliver() throws {
+            try pending.visit(for: .poll) { event in
+                if case .step(let step) = event {
+                    arms.append(try #require(step.recordedBinding().choice).taken)
+                }
+                return true
+            }
+        }
+        try deliver()
+        #expect(arms == [[0], [1]])
+        #expect(throws: ReadinessError.bindingAlreadyConsumed) { try deliver() }
+        #expect(arms == [[0], [1]])
+    }
+
+    @Test func actorAdmissionRejectsASkippedSourceBeforeRecordingIt() throws {
+        let machine = try start()
+        var evidence = RunEvidence<Machine>(retaining: true)
+        #expect(throws: CollectionError.outOfOrderAdmission) {
+            try evidence.admitted(machine, as: 1, initial: true)
+        }
+        try evidence.admitted(machine, as: 0, initial: true)
+        #expect(evidence.sources.count == 1)
+    }
+
     @Test func enumeratingAnInputSuppliesItsAdmission() throws {
         let log = Locked<[Bool]>([])
         var root = try start()._systemModelForStep()
@@ -1211,7 +1240,7 @@ struct OwnedReadinessReuseTests {
         let prior = PendingSource(before), current = PendingSource(after)
         let claims = try after._temporalBindings(checking: [.nestedReadiness])
         let leaf = try #require(claims[.nestedReadiness]?.condition.predicates.first)
-        #expect(throws: ExplorationError.configurationMismatch) {
+        #expect(throws: ReadinessError.sourceSnapshotMismatch) {
             try leaf(after, after, reading: prior.query)
         }
         #expect(root.attempts.isEmpty && quiet.attempts.isEmpty)

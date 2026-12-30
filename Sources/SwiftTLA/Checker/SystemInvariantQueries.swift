@@ -181,7 +181,7 @@ extension SystemSnapshot {
         switch (observing, network?.completedIdle ?? row) {
         case (.idle, .linked(let observed)): idle = observed
         case (.idle, .incomplete(_, let complete)):
-            guard let network else { throw ExplorationError.configurationMismatch }
+            guard let network else { throw ReadinessError.missingLinkedSource }
             let result = try complete(snapshot, .init(binding: .owned(network)))
             network.demand.withLock { $0.idle = .linked(result) }
             idle = result
