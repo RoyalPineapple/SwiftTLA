@@ -83,16 +83,17 @@ package struct TurnReceipt: Equatable, Sendable {
 extension MachineStep {
     /// A leaf has no handler cascade. Preserve its selected bindings at the
     /// same callback as an enclosing holder, before the next odometer advance.
-    func recordedBinding() -> (receipt: TurnReceipt?, choice: RecordedChoice?) {
+    func recordedBinding(retainEmpty: Bool = false) -> (receipt: TurnReceipt?, choice: RecordedChoice?) {
         let script: RecordedChoice?
         switch binding {
         case .observed(let receipt), .live(_, let receipt?): return (receipt, receipt.choice)
         case .settled(let choice): script = choice
         case .live(let choices, nil): script = choices?.recorded(inside: inside)
         }
-        guard let choice = script,
-              !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, script) }
-        return (TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice), choice)
+        if !retainEmpty {
+            guard let script, !script.taken.isEmpty || !outputs.isEmpty || reply != nil else { return (nil, script) }
+        }
+        return (TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: script), script)
     }
 
     package func recordedReceipt() -> TurnReceipt? {

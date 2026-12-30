@@ -499,7 +499,58 @@ public enum NativeCounterexampleAdmission: Equatable, Sendable {
 /// A decisive safety result. Other selected properties have no established verdict.
 public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     public let violations: [SafetyViolation<Machine.Property>]
-    public let trace: [(action: Machine.Action?, state: Machine.Identity)]
+    private enum Path: Sendable {
+        case checked([(action: Machine.Action?, state: Machine.Identity)], [Int: TurnReceipt])
+        case sampled([SampledStep<Machine>])
+    }
+    private let path: Path
+
+    init(violations: [SafetyViolation<Machine.Property>], trace: [(action: Machine.Action?, state: Machine.Identity)],
+         checking: ModelChecks<Machine.Property>, configurationSource: Machine, receipts: [Int: TurnReceipt] = [:]) {
+        self.violations = violations
+        self.checking = checking
+        self.configurationSource = configurationSource
+        path = .checked(trace, receipts)
+    }
+
+    init(violations: [SafetyViolation<Machine.Property>], sampled: [SampledStep<Machine>],
+         checking: ModelChecks<Machine.Property>, configurationSource: Machine) {
+        self.violations = violations
+        self.checking = checking
+        self.configurationSource = configurationSource
+        path = .sampled(sampled)
+    }
+
+    public var trace: [(action: Machine.Action?, state: Machine.Identity)] {
+        switch path {
+        case .checked(let steps, _): steps
+        case .sampled(let steps): steps.map { (action: $0.action, state: $0.state) }
+        }
+    }
+
+    func entry(at index: Int) -> (action: Machine.Action?, state: Machine.Identity) {
+        switch path {
+        case .checked(let steps, _): steps[index]
+        case .sampled(let steps): (steps[index].action, steps[index].state)
+        }
+    }
+
+    /// The original sampled path, including any decisive successor outside the admitted graph.
+    public var sampledTrace: [SampledStep<Machine>]? {
+        guard case .sampled(let steps) = path else { return nil }
+        return steps
+    }
+
+    package var turnReceipts: [Int: TurnReceipt] {
+        switch path {
+        case .checked(_, let receipts): return receipts
+        case .sampled(let steps):
+            var receipts: [Int: TurnReceipt] = [:]
+            for (index, step) in steps.enumerated() { receipts[index] = step.receipt }
+            return receipts
+        }
+    }
+
     public let checking: ModelChecks<Machine.Property>
     /// A check can probe a state that the traversal does not admit. This says nothing about public send.
     public internal(set) var admission: NativeCounterexampleAdmission = .unclassified
@@ -508,7 +559,6 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     package var locations: [Int: AuthoredBranchLocation] = [:]
     package var branchEvidence: [Int: ObservedBranchEvidence] = [:]
     package var slots: [Int: Int] = [:]
-    package var turnReceipts: [Int: TurnReceipt] = [:]
     package var reached: ReachabilityGraph<Machine>.ArrivalPaths = [:]
 
     package func reachabilityWitness(for property: Machine.Property)
@@ -1279,7 +1329,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             let path = try capture.facts.trace(to: finding, observing: summary.branchEvidence)
             var witness = SafetyCounterexample<Machine>(violations: violations, trace: path.steps, checking: checking,
-                                                        configurationSource: initialMachine)
+                                                        configurationSource: initialMachine, receipts: path.receipts)
             if case .deadlock = finding {
                 witness.admission = .admitted
             } else if let admission {
@@ -1287,7 +1337,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             witness.locations = Machine.authoredBranchLocations
             witness.slots = Dictionary(uniqueKeysWithValues: zip(1..., path.prefix.edges))
-            witness.turnReceipts = path.receipts
             let partial = try capture.partialFindings()
             witness.reached = partial.goals
             witness.branchEvidence = path.branches

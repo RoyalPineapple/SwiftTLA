@@ -412,9 +412,18 @@ package enum NativeValidationRunner {
         struct Step: Codable, Equatable {
             let action: Action?
             let state: [String: TLAValue]
+            let slot: Int?
+            let ordinal: Int
+            let inside: Int?
+            let choice: RecordedChoice?
+            let outputs: [TLAValue]
+            let reply: TLAValue?
+            let events: RecordedTurn.Events?
 
             static func == (lhs: Self, rhs: Self) -> Bool {
-                lhs.action == rhs.action &&
+                lhs.action == rhs.action && lhs.slot == rhs.slot && lhs.ordinal == rhs.ordinal &&
+                    lhs.inside == rhs.inside && lhs.choice == rhs.choice && lhs.outputs == rhs.outputs &&
+                    lhs.reply == rhs.reply && lhs.events == rhs.events &&
                     TLARecord(lhs.state.map { .init($0.key, $0.value) }) ==
                     TLARecord(rhs.state.map { .init($0.key, $0.value) })
             }
@@ -478,7 +487,7 @@ package enum NativeValidationRunner {
         func retain(_ sampled: NativeSimulationResult<Scenario.Machine>) throws {
             let kind: SampledWitness.Kind
             let property: String
-            let trace: [(action: Scenario.Machine.Action?, state: Scenario.Machine.Identity)]
+            let trace: [SampledStep<Scenario.Machine>]
             switch sampled {
             case .counterexample(let witness):
                 kind = witness.violations.contains(.deadlock) ? .deadlock : .violation
@@ -486,7 +495,10 @@ package enum NativeValidationRunner {
                     if case .invariant(let selected) = violation { return names[selected] }
                     return nil
                 }.sorted().first ?? ""
-                trace = witness.trace
+                guard let sampledTrace = witness.sampledTrace else {
+                    throw NativeValidationRunnerError.invalidCoverage("missing sampled occurrences")
+                }
+                trace = sampledTrace
             case .temporalCounterexample(let selected, _, let sampledTrace):
                 kind = .temporalViolation
                 property = names[selected]!
@@ -496,16 +508,20 @@ package enum NativeValidationRunner {
                 property = ""
                 trace = sampledTrace
             }
+            var previous: Scenario.Machine.Identity?
             let steps = try trace.map { step -> SampledWitness.Step in
+                defer { previous = step.state }
+                let turn = try first._recordedTurn(step.action, from: previous, to: step.state, receipt: step.receipt)
                 let action = try step.action.map { selected -> SampledWitness.Action in
-                    let call = try first.formalCall(for: selected)
+                    let call = try turn?.call ?? first.formalCall(for: selected)
                     return .init(name: call.name, arguments: call.arguments)
                 }
-                let projection = try first.formalProjection(of: step.state)
-                return .init(action: action,
-                    state: Dictionary(uniqueKeysWithValues: projection.entries.map {
-                        ($0.token.description, $0.value)
-                    }))
+                let fields = try turn?.state.map { ($0.name, $0.value) }
+                    ?? first.formalProjection(of: step.state).entries.map { ($0.token.description, $0.value) }
+                return .init(action: action, state: Dictionary(uniqueKeysWithValues: fields),
+                    slot: step.slot, ordinal: step.ordinal, inside: step.inside, choice: step.receipt?.choice,
+                    outputs: try step.outputs.map { try $0.formalValue }, reply: try step.reply?.formalValue,
+                    events: turn?.events)
             }
             let witness = SampledWitness(schema: "swifttla.native-sampled-trace", caseID: caseID,
                 kind: kind, property: property, seed: SampleGenerator.seed,

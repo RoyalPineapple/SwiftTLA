@@ -27,18 +27,18 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
     }
 
     /// The starting snapshot, when the trace has an initial entry.
-    public var initialSnapshot: Machine.Identity? { witness.trace.first?.state }
+    public var initialSnapshot: Machine.Identity? { endIndex > 0 ? witness.entry(at: 0).state : nil }
 
-    public var startIndex: Int { Swift.min(1, witness.trace.endIndex) }
-    public var endIndex: Int { witness.trace.endIndex }
-    public func index(after index: Int) -> Int { witness.trace.index(after: index) }
-    public func index(before index: Int) -> Int { witness.trace.index(before: index) }
+    public var startIndex: Int { Swift.min(1, endIndex) }
+    public var endIndex: Int { witness.sampledTrace?.count ?? witness.trace.count }
+    public func index(after index: Int) -> Int { index + 1 }
+    public func index(before index: Int) -> Int { index - 1 }
 
     public subscript(position: Int) -> Element {
         precondition(position >= startIndex && position < endIndex)
-        let arrival = witness.trace[position]
+        let arrival = witness.entry(at: position)
         let evidence = witness.branchEvidence[position]
-        return Element(id: position, action: arrival.action, before: witness.trace[position - 1].state, after: arrival.state,
+        return Element(id: position, action: arrival.action, before: witness.entry(at: position - 1).state, after: arrival.state,
             sourceLocation: witness.branch(at: position), recordedYields: evidence?.yields ?? [],
             hasCompleteYieldEvidence: evidence?.isPartial == false)
     }
@@ -91,8 +91,8 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
     package var reply: Message?
 
     package struct Field: Codable, Equatable, Sendable {
-        let name: String
-        let value: TLAValue
+        package let name: String
+        package let value: TLAValue
 
         init(_ entry: TLAStateProjection.Entry) {
             name = entry.token.description
