@@ -17,7 +17,6 @@ extension SwiftBackend {
         var ingress: [String] = []
         var admission: [String] = []
         var apply: [String] = []
-        var perform: [String] = []
         var calls: [String] = []
         for (index, input) in inputs.enumerated() {
             let header = binding.actionMethods[index].action
@@ -69,13 +68,11 @@ extension SwiftBackend {
             ingress.append("case \(exposed("")): return true")
             let check = admitted.isEmpty ? "true" : admitted.joined(separator: " && ")
             admission.append("case \(exposed(pattern)): return \(check)")
-            let invocation = "_ = try _model._performStep(.\(name)\(arguments))"
             apply.append("""
                 case \(exposed(pattern)):
-                    \(invocation)
+                    _ = try _model._performStep(.\(name)\(arguments))
                     return true
                 """)
-            perform.append("case .\(name)\(pattern): \(invocation); return nil")
             let actual = names.map { $0 + ".tlaValue" }.joined(separator: ", ")
             let labels = header.parameters.map { String(reflecting: $0.label) }.joined(separator: ", ")
             let label = String(reflecting: input.name.tla ?? name)
@@ -85,7 +82,6 @@ extension SwiftBackend {
         let exhaustive = binding.receivers.isEmpty && binding.owner.sites.isEmpty
         let missed = exhaustive ? "" : "default: return false"
         let uncaught = exhaustive ? "" : "default: return nil"
-        let unmatched = "default: throw SwiftTLA.SystemMachineError.memberMismatch"
         let dispatch = apply.isEmpty ? "return false" : """
             guard _admitted || _acceptsArguments(_action, on: _model) else { return false }
             return SwiftTLA._stepInPlace {
@@ -95,7 +91,6 @@ extension SwiftBackend {
                 }
             } == true
             """
-        if !binding.owner.sites.isEmpty { perform.append(unmatched) }
         return """
             public static var _ownerInputs: [Swift.String: Swift.String] {
                 [\(declarations.isEmpty ? ":" : declarations.joined(separator: ", "))]
@@ -117,11 +112,6 @@ extension SwiftBackend {
             }
             public static func _apply(_ _action: Action, on _model: inout Model, admitted _admitted: Swift.Bool) -> Swift.Bool {
                 \(dispatch)
-            }
-            public static func perform(_ _action: OwnAction, on _model: inout Model) throws -> SwiftTLA.TransitionEffectObservation? {
-                switch _action {
-                \(perform.joined(separator: "\n"))
-                }
             }
             public static func _inputCall(_ action: Action) -> (SwiftTLA.FormalActionCall, [Swift.String])? {
                 switch action {
