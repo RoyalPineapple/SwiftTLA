@@ -18,7 +18,8 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     do {
         try bind?(&run.model, services)
     } catch {
-        machine = try publish(run.model, moved: false)
+        // Unbinding cannot replace the original gateway error.
+        if let restored = try? publish(run.model, moved: false) { machine = restored }
         throw error
     }
     try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep,
@@ -56,7 +57,13 @@ struct _ModelRun<Model: _LinkedModel> {
             if said { last = after }
             let outputs = model._said
             model._said.removeAll(keepingCapacity: true)
-            if let after { try deliver(outputs, after) }
+            if let after {
+                do { try deliver(outputs, after) } catch {
+                    // Reuse even a silent, observed snapshot if its observer failed.
+                    last = after
+                    throw error
+                }
+            }
         }, settle: { model, moved in
             machine = try last ?? store(model, moved)
         })

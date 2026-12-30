@@ -305,7 +305,8 @@ extension _TurnOrder {
                 demand = LiveExecution.following(demand, moved: moved)
             }
         } catch {
-            if !settling { try settle(execution.hasCommitted) }
+            // Cleanup may also fail. Classify and report the original error.
+            if !settling { try? settle(execution.hasCommitted) }
             throw error
         }
     }

@@ -106,14 +106,24 @@ struct LiveExecutionModelTests {
         let question = try #require(calls.takeQuestions().first)
         try #require(calls.give(99, for: question))
         var order = _TurnOrder()
+        var cleanups = 0
         do {
-            _ = try order.withRun(.reply) { active in
-                try active.execution.next(count: 1) { _, _ in try reply() }
+            _ = try order.withRun(.reply) { run in
+                try run.drive(input: false, oldestFirst: false, offer: { false }, turn: { active in
+                    try active.execution.next(count: 1) { _, _ in try reply() } != nil
+                }, publish: {
+                    Issue.record("An invalid service answer committed")
+                }, settle: { moved in
+                    #expect(!moved)
+                    cleanups += 1
+                    throw Fault.loading
+                })
             }
             Issue.record("The invalid reply was accepted")
         } catch let error as ServiceReplyOutsideDomain {
             #expect(error.site == "question" && error.reply == "99")
         }
+        #expect(cleanups == 1)
         #expect(order.execution.failure == .invalidReply && order.execution.phase == .stopped)
         #expect(!order.execution.hasCommitted)
         #expect(throws: Refusal.self) { try order.withRun(.actor) { _ in Issue.record("Stopped run was entered") } }

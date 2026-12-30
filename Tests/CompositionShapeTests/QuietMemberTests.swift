@@ -87,6 +87,28 @@ struct QuietMemberTests {
         #expect(settled.open && settled.shelf.stock == 1)
     }
 
+    @Test func failedObserverKeepsTheSingleStoredInputBeforeAnyTurn() throws {
+        enum Fault: Error { case observer, duplicateStore }
+        let start = try StartupStore.Interleaving.makeMachine()
+        var machine = start
+        var stores = 0
+        var order = _TurnOrder()
+        #expect(throws: Fault.observer) {
+            try order.withRun(.actor) { active in
+                try _runOnModel(&machine, input: .unlock, everyStep: true,
+                                schedule: &active, services: nil, loaded: StartupStore(),
+                                store: { model in
+                                    stores += 1
+                                    if stores > 1 { throw Fault.duplicateStore }
+                                    return try start._systemStored(model)
+                                }, deliver: { _, _ in throw Fault.observer })
+            }
+        }
+        let held = try machine._systemModelForStep()
+        #expect(stores == 1 && held.open && held.shelf.stock == 0)
+        #expect(order.execution.phase == .stopped && order.execution.inputCommitted && order.execution.committed == 0)
+    }
+
     @Test func silentAndPendingOutputsDistinguishOtherwiseEqualHolders() {
         let silent = NestedMiddle()
         var pending = silent
