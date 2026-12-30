@@ -536,7 +536,7 @@ struct PathSearch {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2985,7 +2985,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("366a7f8185a1d5d81d2c8e656843e1dff5b623c3832ab34551cbcc491f18ddbf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f5d02ecb61aaceda7c8c94d2b8c614db40554b88532209aae6dfc656dd70e7a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

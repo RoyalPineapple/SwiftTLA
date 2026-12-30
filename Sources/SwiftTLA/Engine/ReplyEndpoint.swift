@@ -22,7 +22,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_calls._swiftTLARequests, from: "calls")
+                        _swiftTLARequests?.take(&_calls._swiftTLARequests, from: Self._swiftTLAMember_calls)
                     }
                 }
                 yield &_calls
@@ -51,7 +51,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_replies._swiftTLARequests, from: "replies")
+                        _swiftTLARequests?.take(&_replies._swiftTLARequests, from: Self._swiftTLAMember_replies)
                     }
                 }
                 yield &_replies
@@ -161,6 +161,14 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         self._calls = calls
         self._replies = replies
         self._swiftTLAState_requests = requests
+    }
+
+    public static var _swiftTLAMember_calls: Swift.Int {
+        0
+    }
+
+    public static var _swiftTLAMember_replies: Swift.Int {
+        1
     }
 
     private var _swiftTLAState_requests: [Int: Route]

@@ -557,7 +557,7 @@ package struct ShortestTraceSearch {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2592,7 +2592,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("cbd498e6daf6bd48e68e3c1348206270f06d03060623fa9c917e35bb2cf8f088", _build, [])
+        return ("d92aa9e8a961f2d89e7606ae68e16a9f7d6a57fcae23312564ad9e561ae7d0ba", _build, [])
     }
 
     @_documentation(visibility: internal)

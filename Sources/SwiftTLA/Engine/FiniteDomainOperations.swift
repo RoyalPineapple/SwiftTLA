@@ -406,7 +406,7 @@ package struct FiniteDomainOperations {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1658,7 +1658,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("70dd89a6bf3edb9c8673762476e5fc4abd642a2e8bb75dc84cd5064431237272", _build, [])
+        return ("ef379bac324c8aeafbd7540c9e38c72d863fc8286bee0e5bb5e4d660158af107", _build, [])
     }
 
     @_documentation(visibility: internal)

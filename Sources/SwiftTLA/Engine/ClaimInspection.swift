@@ -241,7 +241,7 @@ struct ClaimInspection {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1547,7 +1547,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("694cc3b64b1f12b1c6f04d31b19603825d75cc3ebb0eea300c3a10cd01814d47", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6cfd558c8a66830f1cc6795b67569841cb6a6ea71812c4a6b377b054eb861167", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

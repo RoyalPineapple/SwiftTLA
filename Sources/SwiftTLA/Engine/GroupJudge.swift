@@ -159,7 +159,7 @@ struct GroupJudge {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1148,7 +1148,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("9189b4cf42daf67b1a74b3573fa0942a662ce167a8510b417a9abdf54d84748a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3894cd8865aa48fb336612b6cdce7e36bde63e716e649f805092a93cb3d143f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

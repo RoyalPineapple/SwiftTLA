@@ -615,7 +615,7 @@ package struct CheckVerdict {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2171,7 +2171,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4cff008419c621f114564d8ed66af949e683c615a672d582f22095891e9bb58e", _build, [])
+        return ("2b62a3b091350c3aec00909c8170f3194414e5f93024373c8561cf034957b51e", _build, [])
     }
 
     @_documentation(visibility: internal)

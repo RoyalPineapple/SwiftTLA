@@ -99,7 +99,7 @@ struct RetainedClaims {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: "review")
+                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
                     }
                 }
                 yield &_review
@@ -698,7 +698,7 @@ struct RetainedClaims {
                 return try Self._swiftTLAEnabled(action, on: self)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1310,6 +1310,10 @@ struct RetainedClaims {
         self._swiftTLAState_published = published
     }
 
+    public static var _swiftTLAMember_review: Swift.Int {
+        0
+    }
+
     private var _swiftTLAState_published: SwiftTLA.TLAValue.BooleanLiteralType
 
     private static var _swiftTLAStart_published: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1324,7 +1328,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("c4ca5e9184fe9c23cfba94a5f6ad355b14b167d0689e3d1cf76fac87bad41a60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("35dc27d429d48e4eb4f762bb1bafcdf5b396d7cb93add6fe4216acfc2b66ac60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

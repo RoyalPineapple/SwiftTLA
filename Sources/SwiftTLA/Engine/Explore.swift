@@ -268,7 +268,7 @@ struct Explore {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_exploration._swiftTLARequests, from: "exploration")
+                        _swiftTLARequests?.take(&_exploration._swiftTLARequests, from: Self._swiftTLAMember_exploration)
                     }
                 }
                 yield &_exploration
@@ -297,7 +297,7 @@ struct Explore {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_arrival._swiftTLARequests, from: "arrival")
+                        _swiftTLARequests?.take(&_arrival._swiftTLARequests, from: Self._swiftTLAMember_arrival)
                     }
                 }
                 yield &_arrival
@@ -1688,6 +1688,7 @@ struct Explore {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -1700,6 +1701,7 @@ struct Explore {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2035,11 +2037,10 @@ struct Explore {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<ArrivalReview>.self,
-                method: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`reviewed`(_output))
-                },
-                dropping: [])
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`arrival`._swiftTLAOutputs._said = _batch
+                })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             Explore._swiftTLAValueSymmetry
@@ -2340,6 +2341,14 @@ struct Explore {
         self._swiftTLAState_overBudget = overBudget
     }
 
+    public static var _swiftTLAMember_exploration: Swift.Int {
+        0
+    }
+
+    public static var _swiftTLAMember_arrival: Swift.Int {
+        1
+    }
+
     private var _swiftTLAState_phase: Phase
 
     private static var _swiftTLAStart_phase: Phase {
@@ -2554,7 +2563,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("8150f412edceb87b8bdc7133ce2cbb48fe585249b496bda2dad1856f6ed158fd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("aeb219502dd082b556c9adf7f6b7953b8c87dc95a47f770b4ce46d5e7da78977", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

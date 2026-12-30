@@ -390,7 +390,7 @@ package struct DependencyOrder {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2073,7 +2073,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("f808284e1392c1c1ff18b050a5ad55cff4ec1dba239a4718127fd114c81530b0", _build, [])
+        return ("b533b50dce8a34495fb94418e9a797c0d9c64ff2658f4c15c0c214532c69590b", _build, [])
     }
 
     @_documentation(visibility: internal)

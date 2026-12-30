@@ -308,7 +308,7 @@ struct Checker {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_explore._swiftTLARequests, from: "explore")
+                        _swiftTLARequests?.take(&_explore._swiftTLARequests, from: Self._swiftTLAMember_explore)
                     }
                 }
                 yield &_explore
@@ -334,7 +334,7 @@ struct Checker {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: "paths")
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
                 }
                 yield &_paths
@@ -360,7 +360,7 @@ struct Checker {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_replay._swiftTLARequests, from: "replay")
+                        _swiftTLARequests?.take(&_replay._swiftTLARequests, from: Self._swiftTLAMember_replay)
                     }
                 }
                 yield &_replay
@@ -386,7 +386,7 @@ struct Checker {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: "judge")
+                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
                     }
                 }
                 yield &_judge
@@ -2249,6 +2249,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`explored`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2261,6 +2262,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`explored`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2284,6 +2286,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`found`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2296,6 +2299,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`found`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2319,6 +2323,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`replayed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2331,6 +2336,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`replayed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2354,6 +2360,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`analyzed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2366,6 +2373,7 @@ struct Checker {
                 try SwiftTLA._authoredStep(`analyzed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2826,29 +2834,25 @@ struct Checker {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 3, SwiftTLA._CheckedSubject<TemporalJudge>.self,
-                method: "analyzed", location: .init(file: "Checker.swift", line: 223, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`analyzed`(_output))
-                },
-                dropping: []),
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`judge`._swiftTLAOutputs._said = _batch
+                }),
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<Explore>.self,
-                method: "explored", location: .init(file: "Checker.swift", line: 283, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`explored`(_output))
-                },
-                dropping: []),
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`explore`._swiftTLAOutputs._said = _batch
+                }),
             SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<PathSearch>.self,
-                method: "found", location: .init(file: "Checker.swift", line: 427, column: 5, endLine: 434, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`found`(_output))
-                },
-                dropping: []),
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`paths`._swiftTLAOutputs._said = _batch
+                }),
             SwiftTLA.SystemHandler(from: 2, SwiftTLA._CheckedSubject<Replay>.self,
-                method: "replayed", location: .init(file: "Checker.swift", line: 436, column: 5, endLine: 456, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`replayed`(_output))
-                },
-                dropping: [])
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`replay`._swiftTLAOutputs._said = _batch
+                })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             Checker._swiftTLAValueSymmetry
@@ -3281,6 +3285,22 @@ struct Checker {
         self._swiftTLAState_temporalTrace = temporalTrace
     }
 
+    public static var _swiftTLAMember_explore: Swift.Int {
+        0
+    }
+
+    public static var _swiftTLAMember_paths: Swift.Int {
+        1
+    }
+
+    public static var _swiftTLAMember_replay: Swift.Int {
+        2
+    }
+
+    public static var _swiftTLAMember_judge: Swift.Int {
+        3
+    }
+
     private var _swiftTLAState_claim: SwiftTLA.TLAValue.IntegerLiteralType
 
     private static var _swiftTLAStart_claim: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -3593,7 +3613,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("e86881ab059f0f03d1e6a89e1e217ef1539f825c5ddac87b7230488fa2a66882", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("ee9a225a8588e84101790d275d1d9e0d522c8d32c3cf869e87dcc2c3e79deb9b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

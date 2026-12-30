@@ -47,7 +47,7 @@ package struct Scheduler {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -830,7 +830,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f268a07ef792b7228963ca7f27a4d4da21b002eb316d8a1a5ee218655e36e087", _build, [])
+        return ("2a7f166a76b5c924472316ea53aa313a785b9238b1b6e85025a6b4020c19e22c", _build, [])
     }
 
     @_documentation(visibility: internal)

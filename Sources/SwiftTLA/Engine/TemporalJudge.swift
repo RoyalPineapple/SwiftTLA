@@ -155,7 +155,7 @@ struct TemporalJudge {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: "paths")
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
                 }
                 yield &_paths
@@ -181,7 +181,7 @@ struct TemporalJudge {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_loops._swiftTLARequests, from: "loops")
+                        _swiftTLARequests?.take(&_loops._swiftTLARequests, from: Self._swiftTLAMember_loops)
                     }
                 }
                 yield &_loops
@@ -207,7 +207,7 @@ struct TemporalJudge {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_lassos._swiftTLARequests, from: "lassos")
+                        _swiftTLARequests?.take(&_lassos._swiftTLARequests, from: Self._swiftTLAMember_lassos)
                     }
                 }
                 yield &_lassos
@@ -2054,6 +2054,7 @@ struct TemporalJudge {
                 try SwiftTLA._authoredStep(`walked`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2066,6 +2067,7 @@ struct TemporalJudge {
                 try SwiftTLA._authoredStep(`walked`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2089,6 +2091,7 @@ struct TemporalJudge {
                 try SwiftTLA._authoredStep(`grouped`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2101,6 +2104,7 @@ struct TemporalJudge {
                 try SwiftTLA._authoredStep(`grouped`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2124,6 +2128,7 @@ struct TemporalJudge {
                 try SwiftTLA._authoredStep(`selected`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -2136,6 +2141,7 @@ struct TemporalJudge {
                 try SwiftTLA._authoredStep(`selected`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -2603,23 +2609,20 @@ struct TemporalJudge {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<FairLoopSearch>.self,
-                method: "grouped", location: .init(file: "TemporalJudge.swift", line: 304, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`grouped`(_output))
-                },
-                dropping: []),
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`loops`._swiftTLAOutputs._said = _batch
+                }),
             SwiftTLA.SystemHandler(from: 2, SwiftTLA._CheckedSubject<LassoSearch>.self,
-                method: "selected", location: .init(file: "TemporalJudge.swift", line: 477, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`selected`(_output))
-                },
-                dropping: []),
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`lassos`._swiftTLAOutputs._said = _batch
+                }),
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<PathSearch>.self,
-                method: "walked", location: .init(file: "TemporalJudge.swift", line: 495, column: 5, endLine: 537, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`walked`(_output))
-                },
-                dropping: [])
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`paths`._swiftTLAOutputs._said = _batch
+                })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             TemporalJudge._swiftTLAValueSymmetry
@@ -3046,6 +3049,18 @@ struct TemporalJudge {
         self._swiftTLAState_result = result
     }
 
+    public static var _swiftTLAMember_paths: Swift.Int {
+        0
+    }
+
+    public static var _swiftTLAMember_loops: Swift.Int {
+        1
+    }
+
+    public static var _swiftTLAMember_lassos: Swift.Int {
+        2
+    }
+
     private var _swiftTLAState_phase: Phase
 
     private static var _swiftTLAStart_phase: Phase {
@@ -3235,7 +3250,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("75d626a8afd364a5f0ed24f13e6987eec7eb86db6cd96d2db3a2792f2b145535", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("055023f87ba83562a4dc75d6db11ddbebd1d4cf2ecf9b1789c8b40159a1716e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

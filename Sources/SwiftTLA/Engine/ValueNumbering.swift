@@ -529,7 +529,7 @@ package struct ValueNumbering {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2577,7 +2577,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("cea901e764b831c0a667188ccc58c9def06b17fdfed5e2575d7ef65f56eee9e1", _build, [])
+        return ("fd428b30fd0bddb9e8305a6f4f36efc9d31c8689ded42e767c1860afde3bb480", _build, [])
     }
 
     @_documentation(visibility: internal)

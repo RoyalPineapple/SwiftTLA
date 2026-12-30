@@ -251,7 +251,7 @@ package struct PublicActionVerdict {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1334,7 +1334,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("bcb658929c496f3deb2fdc86126c58f0f89d3ac1bb432181b868f21c7d81db7e", _build, [])
+        return ("f5717875a6ae5e2a3826e11b057dc14e025ccd45e57140656e4f4b99a9d8871f", _build, [])
     }
 
     @_documentation(visibility: internal)

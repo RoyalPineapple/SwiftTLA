@@ -479,7 +479,7 @@ package struct ReplayControl {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2082,7 +2082,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("5c51c24ff91e6682328fda6a4d9bfc477af5c7cab4b539259377bdf8c29c11fa", _build, [])
+        return ("2879e3a866419cc3d44bf0b5ebf00df9d20f517b57662cca02bcdfd58aefba51", _build, [])
     }
 
     @_documentation(visibility: internal)

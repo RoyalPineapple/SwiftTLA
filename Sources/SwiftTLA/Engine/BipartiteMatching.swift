@@ -417,7 +417,7 @@ struct BipartiteMatching {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2136,7 +2136,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("9420e7328e06dad28626a93b19a5f9e890fa7f402b8fe9c1d4c0d16f7950a718", _build, [])
+        return ("2ed09962c898321f5f51a4959f7661aa05de14d82c61ad20bc83d95ab30e666a", _build, [])
     }
 
     @_documentation(visibility: internal)

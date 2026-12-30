@@ -639,7 +639,7 @@ package struct ProjectionReview {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2525,7 +2525,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("263896d1822d1ca512d8139a64731f26626c0f90e19295c9476f81cab39d8d30", _build, [])
+        return ("39266a824b4048384c74e170f0ec4ed777ccb45bfee67a9f2c627ca911a13205", _build, [])
     }
 
     @_documentation(visibility: internal)

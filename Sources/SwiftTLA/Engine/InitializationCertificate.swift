@@ -370,7 +370,7 @@ package struct InitializationCertificate {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1950,7 +1950,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("796eb21c7051282c923e617a3857225c0ff284dbbb1e3bcada0a819633b42a44", _build, [])
+        return ("eb3edc3cd8280127f00949d0697d3109e9f4890c02222a4ce5360a3e37c02577", _build, [])
     }
 
     @_documentation(visibility: internal)

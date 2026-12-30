@@ -322,7 +322,7 @@ public struct LeasePool {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1460,7 +1460,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("749f207ae290bb0da311bf5f7ad80ce5e1c6a692342ac7c8cb194ff7846d60b8", _build, [])
+        return ("9cf31edb5c433d256ab3398ac89174e21c3dd9481b32b6d6e7c6cc418befab1d", _build, [])
     }
 
     @_documentation(visibility: internal)

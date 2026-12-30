@@ -808,7 +808,7 @@ struct FairCycleSearch {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -3281,7 +3281,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("c80fc9cf0324f152167728deef81e222fd3e859b7d757ce489f761fee7c1120e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2e8d6392d94702e658590213a52458eb0da58cc423dacb2616a3e3f1c3b0de19", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

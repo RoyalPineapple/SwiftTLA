@@ -810,7 +810,7 @@ struct SystemScheduling {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -3152,7 +3152,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("900b2b5a2e93dfead71642a6636a98e6b39c14b39566ff32f958f6e02d52a03d", _build, [])
+        return ("3aeaa143e25391ba905c9e9ca8e5bba39669d0483ebd7eb7cc4f0b063739892f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -435,7 +435,7 @@ struct ExplorationControl {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2290,7 +2290,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("e6f9c9b613fc150bd243bbca6d292212c6e12ef3176e281be4b45134ad00ebe8", _build, [])
+        return ("51676611253cb9ee08bda35bc14f52ca61766d31ed2d9a64a92c666a869df417", _build, [])
     }
 
     @_documentation(visibility: internal)

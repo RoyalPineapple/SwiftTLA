@@ -455,7 +455,7 @@ package struct PostOrderClosure {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2134,7 +2134,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("9c86747004fdf0c7384d8da7a8c703bb9c761bd08a4b19e296592f5309fd5dd8", _build, [])
+        return ("1771e11ef397bd2880c4eca18a1954cd9ac491bd298fe4cc4d243aa78a850fc9", _build, [])
     }
 
     @_documentation(visibility: internal)

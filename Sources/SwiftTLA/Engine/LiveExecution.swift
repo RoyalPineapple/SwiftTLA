@@ -340,7 +340,7 @@ package struct LiveExecution {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: "scheduler")
+                        _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: Self._swiftTLAMember_scheduler)
                     }
                 }
                 yield &_scheduler
@@ -1005,7 +1005,7 @@ package struct LiveExecution {
                 return try Self._swiftTLAEnabled(action, on: self)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1655,6 +1655,10 @@ package struct LiveExecution {
         self._swiftTLAState_everStopped = everStopped
     }
 
+    public static var _swiftTLAMember_scheduler: Swift.Int {
+        0
+    }
+
     private var _swiftTLAState_phase: Phase
 
     private static var _swiftTLAStart_phase: Phase {
@@ -1733,7 +1737,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("64fcd6c3e6992f7e8eb18e8c3a951dd2f8688f33a39c2b58975ad3dbea060410", _build, [Scheduler.self])
+        return ("3a512b3d123abe8c4f86e164202d6a90e4bc4a15469c97b09c5cfc7c352a7fed", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

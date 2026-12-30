@@ -492,7 +492,7 @@ package struct StronglyConnectedComponents {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2147,7 +2147,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("a09005c725b976d91aa533c3f3b3a7bc095224aa91bb154af09d444d3197df6e", _build, [])
+        return ("bcdd849b67a4b776bd84716350eab64f8137dc82487feb8067c831a403782658", _build, [])
     }
 
     @_documentation(visibility: internal)

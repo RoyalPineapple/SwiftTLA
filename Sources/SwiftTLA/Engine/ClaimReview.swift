@@ -98,7 +98,7 @@ struct ClaimReview {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_inspection._swiftTLARequests, from: "inspection")
+                        _swiftTLARequests?.take(&_inspection._swiftTLARequests, from: Self._swiftTLAMember_inspection)
                     }
                 }
                 yield &_inspection
@@ -583,6 +583,7 @@ struct ClaimReview {
                 try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -595,6 +596,7 @@ struct ClaimReview {
                 try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -843,11 +845,10 @@ struct ClaimReview {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<ClaimInspection>.self,
-                method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`inspected`(_output))
-                },
-                dropping: [])
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`inspection`._swiftTLAOutputs._said = _batch
+                })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             ClaimReview._swiftTLAValueSymmetry
@@ -1086,6 +1087,10 @@ struct ClaimReview {
         self._swiftTLAState_stopOnReachability = stopOnReachability
     }
 
+    public static var _swiftTLAMember_inspection: Swift.Int {
+        0
+    }
+
     private var _swiftTLAState_stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType
 
     private static var _swiftTLAStart_stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1162,7 +1167,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("26f4ab15f2f9a35280628dfec50a6b9794a5b45f4c39eb56e4a9fb50ce4d7ba7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("5e035315f7fc0eee1fc2dec7fc885f8636f2f8c2da21621470fd19bfcd3b5335", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

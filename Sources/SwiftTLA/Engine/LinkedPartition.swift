@@ -227,7 +227,7 @@ package struct LinkedPartition {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1325,7 +1325,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("239a46a72f990c4c499d03d74698e17cf2d53affa0da199a85c37d6214914e02", _build, [])
+        return ("68c7d8a576854995a8e640a746ac1db97e6a85c900d2aa9dd1fbebac5312e0a9", _build, [])
     }
 
     @_documentation(visibility: internal)

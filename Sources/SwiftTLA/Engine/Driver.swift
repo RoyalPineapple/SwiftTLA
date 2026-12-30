@@ -59,7 +59,7 @@ public struct Driver<M: Model> {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: "receiver")
+                        _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: Self._swiftTLAMember_receiver)
                     }
                 }
                 yield &_receiver
@@ -88,7 +88,7 @@ public struct Driver<M: Model> {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: "inbox")
+                        _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: Self._swiftTLAMember_inbox)
                     }
                 }
                 yield &_inbox
@@ -117,7 +117,7 @@ public struct Driver<M: Model> {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: "outbox")
+                        _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: Self._swiftTLAMember_outbox)
                     }
                 }
                 yield &_outbox
@@ -245,6 +245,18 @@ public struct Driver<M: Model> {
         self._swiftTLAState_publicationPlan = publicationPlan
     }
 
+    public static var _swiftTLAMember_receiver: Swift.Int {
+        0
+    }
+
+    public static var _swiftTLAMember_inbox: Swift.Int {
+        1
+    }
+
+    public static var _swiftTLAMember_outbox: Swift.Int {
+        2
+    }
+
     private var _swiftTLAState_closed: SwiftTLA.TLAValue.BooleanLiteralType
 
     private static var _swiftTLAStart_closed: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -272,6 +284,7 @@ public struct Driver<M: Model> {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -284,6 +297,7 @@ public struct Driver<M: Model> {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)

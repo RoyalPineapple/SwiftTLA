@@ -259,7 +259,7 @@ package struct ExactExplorationVerdict {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1319,7 +1319,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("def3c6ebabe10b50e96a98efc954da8eb251e47b85c1aca11ffd06e1466334ed", _build, [])
+        return ("ddc39d3dccb5bdc12fee7e7d5652f9f80015d3840232ee57a9518a715b41da77", _build, [])
     }
 
     @_documentation(visibility: internal)

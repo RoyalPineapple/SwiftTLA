@@ -322,7 +322,7 @@ package struct InsideRun {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1677,7 +1677,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("f086e983cdabcc89333dd18f36f8d9363437c2e416130e00c5d5228a392380b2", _build, [])
+        return ("a07fd3c31e5155786cea1139341ec7dbf8196bfc19ca13eda0423b9b915ba54a", _build, [])
     }
 
     @_documentation(visibility: internal)

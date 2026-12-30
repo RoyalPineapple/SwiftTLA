@@ -174,7 +174,7 @@ package struct OrderedSelection {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1061,7 +1061,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("13889623a75fc766b9d2b80cc4eb81f395a91f364d20bd7f4616f1e3b8490b0c", _build, [])
+        return ("7a9a3685ddd3b0d507328d10363cd94a0e862be207c43b6c0a6f74ad54fc3977", _build, [])
     }
 
     @_documentation(visibility: internal)

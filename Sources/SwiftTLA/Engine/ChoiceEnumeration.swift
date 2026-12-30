@@ -345,7 +345,7 @@ package struct ChoiceEnumeration {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1468,7 +1468,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("dc9289361a80d452a7dd379a8958b71318c1b96fc3c2d06591565531b4e7847b", _build, [])
+        return ("f8bd893044c6a37017cd8d1eb6520ef13942b6532d8e781ba2e3c9252a8283d9", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -256,7 +256,7 @@ struct ArrivalReview {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: "review")
+                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
                     }
                 }
                 yield &_review
@@ -1142,6 +1142,7 @@ struct ArrivalReview {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -1154,6 +1155,7 @@ struct ArrivalReview {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1441,11 +1443,10 @@ struct ArrivalReview {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<ClaimReview>.self,
-                method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`reviewed`(_output))
-                },
-                dropping: [])
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`review`._swiftTLAOutputs._said = _batch
+                })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             ArrivalReview._swiftTLAValueSymmetry
@@ -1702,6 +1703,10 @@ struct ArrivalReview {
         self._swiftTLAState_seenState = seenState
     }
 
+    public static var _swiftTLAMember_review: Swift.Int {
+        0
+    }
+
     private var _swiftTLAState_phase: Phase
 
     private static var _swiftTLAStart_phase: Phase {
@@ -1818,7 +1823,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("7f6ba6bb1930db9c3f261c9928cc2127bcdc08c08b4bbbeabe2ce96116307546", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("8aee0d71c99c3ebbfc1f05663b36e16b0478d97039965fd2d8136e41b2dd9232", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

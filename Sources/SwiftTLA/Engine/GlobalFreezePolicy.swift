@@ -158,7 +158,7 @@ package struct GlobalFreezePolicy {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1136,7 +1136,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a77f8b1c9085a862971cd12ef2ea6b7692bb6c48542f5cf886997717cbf6f4d9", _build, [])
+        return ("2ac26eb7ffdbf4c342720c9627a22efcf07a51687481f5c8d64bd127dc1e1e17", _build, [])
     }
 
     @_documentation(visibility: internal)

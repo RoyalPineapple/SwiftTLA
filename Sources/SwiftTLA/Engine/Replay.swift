@@ -183,7 +183,7 @@ struct Replay {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1308,7 +1308,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("7152f708f2da81fd0dc06b397c37eae931ac348603e1419ae0f410aeb6b29b1f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("df036b62016fec0be477bdd62bfd561f2332f99d893b614e59d7f733b6464a57", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

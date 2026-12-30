@@ -537,7 +537,7 @@ package struct VisibleSymbols {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2316,7 +2316,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("e6c5382f72f5f03d4bde90153d562ea8b6a4093f1df305016382404bea2ef33e", _build, [])
+        return ("af4f84c30a0078322204dda9a078babb3283e21d7a437df41a12b701ea46d804", _build, [])
     }
 
     @_documentation(visibility: internal)

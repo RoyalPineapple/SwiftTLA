@@ -399,7 +399,7 @@ struct TarjanSplitter {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -2261,7 +2261,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("4fcd757d1d2b70e26f8f87888279b5adaa0c177a87412ec172c03df2ffeb101e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("261f2b2509ff86ea76e73e54874c242ad8f542094b5ea134066c25f1f4eb959c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

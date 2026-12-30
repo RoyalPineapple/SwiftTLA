@@ -126,7 +126,7 @@ struct LassoSearch {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_cycles._swiftTLARequests, from: "cycles")
+                        _swiftTLARequests?.take(&_cycles._swiftTLARequests, from: Self._swiftTLAMember_cycles)
                     }
                 }
                 yield &_cycles
@@ -152,7 +152,7 @@ struct LassoSearch {
                 defer {
                     SwiftTLA._leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: "paths")
+                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
                 }
                 yield &_paths
@@ -1416,7 +1416,7 @@ struct LassoSearch {
                 return try Self._swiftTLAEnabled(action, on: self)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1458,6 +1458,7 @@ struct LassoSearch {
                 try SwiftTLA._authoredStep(`answered`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -1470,6 +1471,7 @@ struct LassoSearch {
                 try SwiftTLA._authoredStep(`answered`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1493,6 +1495,7 @@ struct LassoSearch {
                 try SwiftTLA._authoredStep(`received`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
             return
         }
@@ -1505,6 +1508,7 @@ struct LassoSearch {
                 try SwiftTLA._authoredStep(`received`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error, in: &_swiftTLARequests)
+                return
             }
         }
         _said.removeAll(keepingCapacity: true)
@@ -1902,17 +1906,15 @@ struct LassoSearch {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<FairCycleSearch>.self,
-                method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`answered`(_output))
-                },
-                dropping: []),
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`cycles`._swiftTLAOutputs._said = _batch
+                }),
             SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<PathSearch>.self,
-                method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`received`(_output))
-                },
-                dropping: [])
+                dropping: [],
+                install: { _model, _batch in
+                    _model.`paths`._swiftTLAOutputs._said = _batch
+                })
         ]
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             LassoSearch._swiftTLAValueSymmetry
@@ -2279,6 +2281,14 @@ struct LassoSearch {
         self._swiftTLAState_best = best
     }
 
+    public static var _swiftTLAMember_cycles: Swift.Int {
+        0
+    }
+
+    public static var _swiftTLAMember_paths: Swift.Int {
+        1
+    }
+
     private var _swiftTLAState_phase: Phase
 
     private static var _swiftTLAStart_phase: Phase {
@@ -2448,7 +2458,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("05a64fdca942807bf9f5e30fa487dc861aa308b22de208ba9b3f9615247985fd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("d96eb59febaf3b0ded04df17fcb2bee701750fb5599a7fc295ad29a133dd514f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

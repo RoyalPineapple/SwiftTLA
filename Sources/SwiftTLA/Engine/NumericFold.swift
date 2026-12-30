@@ -248,7 +248,7 @@ package struct NumericFold {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1594,7 +1594,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("0b3dd00b10a366a08ef9cf4d3becffed5d3a5fc75fa5a63f7141b337b8452ed0", _build, [])
+        return ("9dd8c91e3da6b2a6bf809dcfc67479889335b05cb78a499e000a22767a113af9", _build, [])
     }
 
     @_documentation(visibility: internal)

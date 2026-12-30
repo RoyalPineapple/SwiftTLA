@@ -562,7 +562,7 @@ package struct AdmissionPolicy {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1956,7 +1956,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("693573374ef057bfd180a49b20cff7fb5f9c7a6d26684dbd880776aa913ea063", _build, [])
+        return ("07d2c6da607f5a242ea9a1e89c976ecd5829a67b6ec1d9cda972bd908fc4009a", _build, [])
     }
 
     @_documentation(visibility: internal)

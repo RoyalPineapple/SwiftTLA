@@ -387,7 +387,7 @@ package struct CandidateIndex {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1701,7 +1701,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("440d71f7050bbb6f8deb6e7a3d216268bca66454e8862cf026682d324c280e7c", _build, [])
+        return ("804f6c46e8a892af92e4f92cc34d02ff26c87dccf944658d6e11fbcf1bfcecae", _build, [])
     }
 
     @_documentation(visibility: internal)

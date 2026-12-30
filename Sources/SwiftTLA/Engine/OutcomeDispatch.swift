@@ -298,7 +298,7 @@ package struct OutcomeDispatch {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -1411,7 +1411,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("4260ca107473312120fd9b40b2558b62be1df2221120b8473813ddb5145e96bb", _build, [])
+        return ("d68fae5e0941f9a638da2d05237796f457db529dbab3b9c79874b02fdf92a028", _build, [])
     }
 
     @_documentation(visibility: internal)

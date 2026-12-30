@@ -765,7 +765,7 @@ struct SimulationControl {
                 return try self._bindingEnabled(action, query: .authored)
             }
             catch {
-                Swift.preconditionFailure("isEnabled(_:) failed: \(error)")
+                preconditionFailure("isEnabled(_:) failed: \(error)")
             }
         }
     }
@@ -3049,7 +3049,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("afd989893c4294e9bbce8fa1e5b27414f30063e607a024981fdc8e723c58167a", _build, [])
+        return ("38c214af6f9f7252b1abad126dca688539709d9635988f1c99ae6e77e4f736c6", _build, [])
     }
 
     @_documentation(visibility: internal)
