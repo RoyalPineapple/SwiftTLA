@@ -18,8 +18,8 @@ struct FiniteArrivalTests {
             #expect(run.checker._sameTurnState(as: before))
             #expect(run.checker._said.isEmpty)
         }
-        refused(.scopes(finite: .init(members: [true]), moves: false))
-        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: false))
+        refused(.scopes(finite: .init(members: [true]), moves: .init(members: [false])))
+        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: .init(members: [false, false])))
         _ = try run.send(.start)
         refused(.arrive(changed: empty, containsGoal: fields, permitted: true))
         refused(.arrive(changed: fields, containsGoal: empty, permitted: true))
@@ -153,9 +153,9 @@ struct FiniteArrivalTests {
         let pass = Checker.StepInput.safety(broken: .init(members: [false, false]))
         let stateFailure = Checker.StepInput.safety(broken: .init(members: [true, false]))
         #expect(throws: ComposedRefusal.self) {
-            _ = try run.send(.scopes(finite: .init(members: [false]), moves: true))
+            _ = try run.send(.scopes(finite: .init(members: [false]), moves: .init(members: [true])))
         }
-        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: true), .start, arrival,
+        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: .init(members: [true])), .start, arrival,
                       .constraint(holds: true), .observedGoals(found: .init(members: [])), pass,
                       .identity(seen: 0, moved: false), .initialsDone, arrival] {
             _ = try run.send(reply)
@@ -180,7 +180,7 @@ struct FiniteArrivalTests {
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let allowed = GoalSet(members: [true])
-        _ = try run.send(.scopes(finite: allowed, moves: false))
+        _ = try run.send(.scopes(finite: allowed, moves: .init(members: [false])))
         _ = try run.send(.start)
         _ = try run.send(.arrive(changed: empty, containsGoal: empty, permitted: true))
         let excluded = try run.send(.constraint(holds: false))
@@ -253,7 +253,7 @@ struct FiniteArrivalTests {
         var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 2))
-        _ = try run.send(.scopes(finite: .init(members: [false, true]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [false, true]), moves: .init(members: [false, false])))
         _ = try run.send(.start)
         for failed in [false, true] {
             _ = try run.send(.arrive(changed: empty, containsGoal: empty, permitted: true))
@@ -294,7 +294,7 @@ struct FiniteArrivalTests {
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: false), .start, arrival,
+        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: .init(members: [false])), .start, arrival,
                       .constraint(holds: true), .identity(seen: 0, moved: false),
                       .observedGoals(found: .init(members: [false])), .safety(broken: .init(members: [false])),
                       .initialsDone] {
@@ -338,7 +338,7 @@ struct FiniteArrivalTests {
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        _ = try run.send(.scopes(finite: .init(members: [true]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [true]), moves: .init(members: [false])))
         _ = try run.send(.start)
         _ = try run.send(arrival)
         _ = try run.send(.constraint(holds: false))
@@ -363,7 +363,7 @@ struct FiniteArrivalTests {
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 2))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: .init(members: [false, false])))
         _ = try run.send(.start)
         for admitted in [false, true] {
             _ = try run.send(arrival)

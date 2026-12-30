@@ -76,7 +76,7 @@ struct ArrivalReviewTests {
                 switch output {
                 case .checkConstraint: outputs = try review.send(.constraint(holds: arrival.holds))
                 case .lookUpIdentity: outputs = try review.send(.identity(state: arrival.seen ? 1 : 0, moved: arrival.moved))
-                case .probeTemporal, .temporal: outputs = try review.send(.probed)
+                case .probeTemporal, .temporal: outputs = try review.send(.probed(violation: false))
                 case .reachability: outputs = try review.send(.observedGoal(found: arrival.found))
                 case .invariants: outputs = try review.send(.safety(violation: arrival.violated))
                 case .skip, .retain, .admit, .violation, .goal: outputs = []

@@ -1503,7 +1503,8 @@ extension CheckerRun {
 
         if !claims.isEmpty {
             let finite = claims.map { !(bindings[$0]?.predicates.isEmpty ?? true) }
-            guard try engine.send(.scopes(finite: .init(members: finite), moves: !decisive.isEmpty)).isEmpty else {
+            let moves = claims.map(decisive.contains)
+            guard try engine.send(.scopes(finite: .init(members: finite), moves: .init(members: moves))).isEmpty else {
                 throw ExplorationError.configurationMismatch
             }
         }

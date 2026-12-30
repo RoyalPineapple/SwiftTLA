@@ -19,7 +19,7 @@ struct ManagedCheckerTests {
         #expect(waiting.stopOnViolation && !waiting.stopOnReachability)
         #expect(try engine.formalProjection(of: engine.snapshot) == macro.formalProjection(of: macro.snapshot))
         let previous = macro.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "phase == .temporal does not hold")) { try macro.send(.probed) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "phase == .temporal does not hold")) { try macro.send(.probed(violation: false)) }
         #expect(macro.snapshot == previous)
     }
 
@@ -49,14 +49,14 @@ struct ManagedCheckerTests {
             var result = try send(.safety(violation: failed))
             if excluded || redirected {
                 #expect(result == [.temporal])
-                result = try send(.probed)
+                result = try send(.probed(violation: false))
             }
             if failed && stopViolation { #expect(result == [.violation]) }
             else if reached && stopGoal { #expect(result == [.goal]) }
             else { #expect(result == [.keepGoing]) }
             let finished = worker.snapshot
             #expect(try worker._liveState.inspection.phase == .idle)
-            #expect(throws: refused) { try worker.step(.probed) }
+            #expect(throws: refused) { try worker.step(.probed(violation: false)) }
             #expect(throws: refused) { try worker.step(.observedGoal(found: reached)) }
             #expect(throws: refused) { try worker.step(.safety(violation: failed)) }
             #expect(worker.snapshot == finished)

@@ -132,12 +132,12 @@ struct ArrivalReview {
     }
 
     /// The temporal safety probe asked by a moved identity, or by the claim review.
-    @Action mutating func probed() throws {
+    @Action mutating func probed(@In([false, true]) violation: Bool) throws {
         try #when(phase == .probing || phase == .claims)
         if phase == .probing {
-            decide(.retain)
+            decide(violation && stopOnViolation ? .violation : .retain)
         } else {
-            try review.probed()
+            try review.probed(violation: violation)
         }
     }
 

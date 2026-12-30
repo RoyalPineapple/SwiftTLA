@@ -72,7 +72,7 @@ struct Checker {
     /// A fair-only body and every unclassified claim require a closed behavior.
     private(set) var acceptsFinite: [Bool] = []
     /// A stopping check can reserve the last safety answer for unconditional finite failures.
-    private(set) var checksMoves = false
+    private(set) var decisiveMoves: [Bool] = []
     /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
     private(set) var boundaryVisit: [Int] = []
     private(set) var boundarySource: [Int] = []
@@ -112,11 +112,14 @@ struct Checker {
 
     /// The author selects the root kind before the first arrival. Missing scope admits only fair evidence.
     @Action mutating func scopes(@In([GoalSet(members: [false]), GoalSet(members: [true])]) finite: GoalSet,
-                                 @In([false, true]) moves: Bool) throws {
+                                 @In([GoalSet(members: [false]), GoalSet(members: [true])]) moves: GoalSet) throws {
         try #when(explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty
                   && finite.members.count == temporalClaims)
-        try #when(!moves || (stopOnViolation && invariants > 0 && finite.members.contains(true)))
-        checksMoves = moves
+        try #when(moves.members.count == temporalClaims)
+        try #when((0..<temporalClaims).allSatisfy { claim in
+            !moves.members[claim] || (stopOnViolation && invariants > 0 && finite.members[claim])
+        })
+        decisiveMoves = moves.members
         acceptsFinite = finite.members
         boundaryVisit = (0..<temporalClaims).map { _ in 0 }
         boundarySource = boundaryVisit
@@ -134,7 +137,7 @@ struct Checker {
     }
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        if checksMoves && seen > 0 && !moved && !explore.arrival.initial {
+        if decisiveMoves.contains(true) && seen > 0 && !moved && !explore.arrival.initial {
             try explore.reviewMove(seen: seen)
         } else {
             try explore.identity(seen: seen, moved: moved)
@@ -142,7 +145,7 @@ struct Checker {
     }
     @Action mutating func probed() throws {
         try #when(acceptsFinite.isEmpty)
-        try explore.probed()
+        try explore.probed(violation: false)
     }
 
     /// The probe reads the root's safety predicates at the actual endpoint, before projection.
@@ -152,7 +155,11 @@ struct Checker {
                   && failed.members.count == temporalClaims
                   && (0..<temporalClaims).allSatisfy { claim in !failed.members[claim] || acceptsFinite[claim] })
         let source = explore.arrival.initial ? 0 : explore.exploration.head
-        try explore.probed()
+        // Excluded starts still need the independent root confirmation.
+        let broken = !explore.arrival.initial && (0..<temporalClaims).contains { claim in
+            failed.members[claim] && decisiveMoves[claim]
+        }
+        try explore.probed(violation: broken)
         boundarySource = (0..<temporalClaims).map { claim in
             failed.members[claim] && boundaryVisit[claim] == 0 ? source : boundarySource[claim]
         }
