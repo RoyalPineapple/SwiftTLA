@@ -24,6 +24,22 @@ struct RunawayPump {
     }
 }
 
+/// After delivery the inbox is empty, but the pump can stroke forever.
+@TLAModel
+struct LinkedPumpStation {
+    @Linked(capacity: 1) var pump = RunawayPump()
+    private(set) var started = false
+
+    @Action mutating func begin() throws {
+        try #when(!started)
+        started = true
+        try $pump.send(.start)
+    }
+
+    @Invariant var idleOnlyAtStart: Bool { isIdle == !started }
+    @Reachable var pumping: Bool { started && pendingDeliveries.isEmpty && !isIdle }
+}
+
 /// The same pump with a stroke count: each `start` runs three strokes and the pump stops.
 @TLAModel
 struct MeteredPump {

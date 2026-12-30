@@ -115,6 +115,7 @@ struct LinkedRefinementFailure: Error, CustomStringConvertible {
 enum LinkedPlanError: Error, CustomStringConvertible {
     case incomplete
     case unsupported
+    case missingDependency(String)
     case invalid
     case outsideDomain
     case replay
@@ -125,6 +126,7 @@ enum LinkedPlanError: Error, CustomStringConvertible {
         switch self {
         case .incomplete: "incomplete"
         case .unsupported: "unsupported"
+        case .missingDependency(let reason): reason
         case .invalid: "invalid"
         case .outsideDomain: "outsideDomain"
         case .replay: "replay"

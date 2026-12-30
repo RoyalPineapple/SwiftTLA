@@ -104,6 +104,8 @@ package final class LinkedCapture<Machine: StateMachine> {
             return .capture(try LinkedCapture(first, initial: initial, selection: selection, plan: plan, limit: maximumStates))
         } catch let refusal as Refusal {
             return .unavailable(refusal.reason)
+        } catch LinkedPlanError.missingDependency(let reason) {
+            return .unavailable(reason)
         } catch {
             return .unavailable("its starting states could not be recorded")
         }

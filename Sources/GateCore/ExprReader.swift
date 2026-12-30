@@ -359,7 +359,7 @@ struct ExprReader {
     }
 
     private func idleOnWires(_ node: some SyntaxProtocol, _ scope: inout Scope) throws(Refusal) -> Expr {
-        guard scope.onlyLocalDeliveries, let wires = scope.pendingDeliveryQueues else {
+        guard let turns = scope.idleTurns, let wires = scope.pendingDeliveryQueues else {
             throw refuse(node, "Checking isIdle here also requires the enabled process turns or nested queues.")
         }
         let at = span(node)
@@ -368,6 +368,13 @@ struct ExprReader {
             let count = try deliveryLength(wire.field, node, &scope)
             let empty = try apply(.equal, [count, .int(0, at: at)], node, at)
             idle = try apply(.and, [idle, empty], node, at)
+        }
+        // An empty wire cannot rule out work local to a linked actor. Its
+        // offered turn is independent of the enclosing outbox reservation.
+        scope.readsIdle = true
+        for turn in turns {
+            let disabled = try apply(.not, [.memberEnabled(turn, [], at: at)], node, at)
+            idle = try apply(.and, [idle, disabled], node, at)
         }
         return idle
     }

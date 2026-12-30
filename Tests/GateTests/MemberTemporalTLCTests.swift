@@ -27,6 +27,19 @@ extension CheckedOutputTLCTests {
 }
 
 extension CheckedOutputTLCTests {
+    @Test func aLinkedPumpKeepsAnEmptyStationBusy() throws {
+        let file = CompositionShapeTLCTests.tests.appendingPathComponent("CheckFixtures/EveryInputLeadsToIdleFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        let model = try #require(result.models.first { $0.name.swift == "LinkedPumpStation" }, "\(result.diagnostics)")
+        let checks = try model.exported().checks.selecting([TLAName("idleOnlyAtStart")!], checkDeadlock: true)
+        try #require(checks.contains("INVARIANT idleOnlyAtStart\n"))
+        let found = try graph(model, count: 5, configurationOverride: checks)
+        #expect(found.count == 6)
+        #expect(found.filter { $0.contains(" -begin-> ") }.count == 1)
+        #expect(found.filter { $0.contains(" -pump_receive-> ") }.count == 1)
+        #expect(found.filter { $0.contains(" -pump_stroke-> ") }.count == 3)
+    }
+
     @Test func aMemberChecksItsOwnStepEvenWhenTheOutboxIsFull() throws {
         let file = CompositionShapeTLCTests.tests.appendingPathComponent("CompositionShapeTests/LeafRoomFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)

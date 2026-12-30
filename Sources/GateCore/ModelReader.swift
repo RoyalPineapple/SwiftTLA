@@ -1326,10 +1326,31 @@ struct ModelReader {
         }
 
         let pendingFields = localWires.isEmpty ? nil : localWires
-        // Every delivery needs a queued message. No member can have private
-        // work at an empty root if it has neither turns nor nested queues.
-        scope.onlyLocalDeliveries = !localWires.isEmpty && checkedShapes.isEmpty && requirements.isEmpty
-            && owned.allSatisfy { $0.member.model.processes.isEmpty && $0.member.model.takes.isEmpty }
+        // A fixed linked process without its own queues has exactly the same
+        // local guard here as in its standalone model. Reuse an existing offer
+        // where the member itself queries the site. Reserve any others now,
+        // but only carry their bodies when a claim actually asks for idle.
+        var idleOffers: [(Held, Model.Action)] = []
+        if !localWires.isEmpty, checkedShapes.isEmpty, requirements.isEmpty,
+           inheritedTakes.allSatisfy({ $0.1.isEmpty }),
+           carriedTurns.allSatisfy({ held, process, _ in
+               held.queues != nil && held.copies == nil && held.member.queues.isEmpty && held.member.requirements.isEmpty
+                   && process.path.isEmpty && process.family == nil && process.copy == nil
+                   && process.steps.allSatisfy { held.member.model.actions[$0].parameters.isEmpty }
+           }) {
+            var turns: [MemberOfferID] = []
+            for (held, process, _) in carriedTurns {
+                for step in process.steps {
+                    if let id = held.offers[ActionID(step)] {
+                        turns.append(id)
+                    } else {
+                        turns.append(MemberOfferID(memberOffers.count + idleOffers.count))
+                        idleOffers.append((held, held.member.model.actions[step]))
+                    }
+                }
+            }
+            scope.idleTurns = turns
+        }
 
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
@@ -1615,6 +1636,14 @@ struct ModelReader {
         }
         for (function, check) in temporalFunctions {
             do { try readTemporal(function, check) } catch { refusals.append(error) }
+        }
+
+        if scope.readsIdle {
+            do throws(Refusal) {
+                for (held, action) in idleOffers {
+                    try held.appendOffers([action], into: &memberOffers, using: statements, &scope)
+                }
+            } catch { refusals.append(error) }
         }
 
         // Resolve synchronous cycles at the responsible handler before carrying its body.

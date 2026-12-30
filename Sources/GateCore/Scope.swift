@@ -13,8 +13,9 @@ struct Scope {
 
     /// A claim's actual local physical wires, supplied by the resolved owner layout.
     var pendingDeliveryQueues: [Holding.Wire]?
-    /// True only when the owner layout proves that all internal work is on these wires.
-    var onlyLocalDeliveries = false
+    /// Nil when some internal work is outside the checked wires and fixed local turns.
+    var idleTurns: [MemberOfferID]?
+    var readsIdle = false
     var library: String?
     var parameters: [(name: String, type: ModelType)] = []
     /// A helper as its callers see it. `labels` is `nil` for a computed property.

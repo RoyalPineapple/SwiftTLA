@@ -6,12 +6,13 @@ extension LinkedSearch {
     enum Boundary: Sendable {
         case linked(Data, [SystemMemberState: Int])
         case owned(LinkedSearch)
-        case unavailable
+        case unavailable(String)
 
-        init(_ table: Table?) {
-            guard let table, let behavior = table.evidence,
+        init(_ analysis: Analysis, role: String) {
+            guard let table = analysis.table, let behavior = table.evidence,
                   table.ordered.count == behavior.classes.count else {
-                self = .unavailable
+                let reason = analysis.fallback ?? "no validated reduction evidence"
+                self = .unavailable("linked member \(role) requires concrete states (\(reason))")
                 return
             }
             self = .linked(behavior.data, Dictionary(uniqueKeysWithValues: zip(table.ordered, behavior.classes)))
@@ -23,7 +24,8 @@ extension LinkedSearch {
             switch boundaries[index] {
             case .linked(let data, _): return [data]
             case .owned(let children): return try children.dependencies()
-            default: throw LinkedPlanError.unsupported
+            case .unavailable(let reason): throw LinkedPlanError.missingDependency(reason)
+            case nil: throw LinkedPlanError.invalid
             }
         }
     }

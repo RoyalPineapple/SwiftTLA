@@ -25,6 +25,39 @@ struct EveryInputLeadsToIdleTests {
         #expect(trace.steps.last?.state == trace.steps[cycleStart].state)
     }
 
+    @Test("A linked private cycle keeps the owner busy after its last delivery")
+    func linkedPump() async throws {
+        var reports: [SwiftTLATesting.CheckReport] = []
+        try await withKnownIssue {
+            reports.append(try await #check(LinkedPumpStation.self))
+            reports.append(try await #check(LinkedPumpStation.self, maximumStates: 6))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("LinkedPumpStation never goes idle") }
+        }
+        try #require(reports.count == 2)
+        for report in reports {
+            #expect(report.outcome == .neverIdle)
+            #expect(report.distinctStates == 5 && report.transitions == 5)
+            #expect(report.claims["idleOnlyAtStart"] == .held)
+            #expect(report.claims["pumping"] == .reached)
+            let steps = try #require(report.witnesses["pumping"]?.steps)
+            try #require(steps.count == 3)
+            #expect(steps[1].turn?.events.pending.count == 1)
+            #expect(steps[2].turn?.events.pending.isEmpty == true)
+            #expect(steps[2].turn?.events.delivered.first?.receiver == "pump")
+            let trace = try #require(report.trace)
+            let start = try #require(trace.cycleStart)
+            #expect(trace.steps.count - 1 - start == 3)
+            #expect(trace.steps.last?.state == trace.steps[start].state)
+            #expect(report.reduction == nil)
+        }
+        #expect(reports[0].linkedRoles?.map(\.name) == ["pump"])
+        #expect(reports[0].linkedRoles?.first?.fallback == "process scheduling")
+        #expect(reports[0].reductionUnavailable == "linked member pump requires concrete states (process scheduling)")
+        #expect(reports[1].reductionUnavailable == "a state limit was given")
+        #expect(reports[0].witnesses["pumping"] == reports[1].witnesses["pumping"])
+    }
+
     @Test("A process that stops after each input holds, and the report gives its longest run")
     func meteredProcess() async throws {
         let report = try await #check(MeteredPump.self)

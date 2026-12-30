@@ -313,10 +313,15 @@ struct Held {
         for (index, action) in selected.enumerated() {
             offers[action] = MemberOfferID(offerBase + model.memberOffers.count + index)
         }
+        try appendOffers(model.memberOffers + selected.map { member.offers[$0]! }, into: &bound, using: reader, &scope)
+    }
+
+    func appendOffers(_ actions: [Model.Action], into bound: inout [Model.Action], using reader: StmtReader,
+                      _ scope: inout Scope) throws(Refusal) {
         var receiver = self
         receiver.queues = nil
         receiver.readingOffer = true
-        for action in model.memberOffers + selected.map({ member.offers[$0]! }) {
+        for action in actions {
             let bindings = action.parameters.map { Model.Helper.Parameter(name: $0.name, type: $0.type) }
             let parameters = action.parameters.map { parameter -> Model.Parameter in
                 guard case .members(let values) = parameter.domain else { return parameter }

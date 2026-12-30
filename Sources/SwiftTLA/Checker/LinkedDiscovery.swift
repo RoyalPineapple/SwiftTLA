@@ -199,7 +199,7 @@ package struct LinkedSearch: Sendable {
                     discoveryStates += result.discovered ?? 0
                     analyses += 1
                 }
-                boundaries[node.index] = Boundary(result.table)
+                boundaries[node.index] = Boundary(result, role: node.path)
                 table = result.fallback == nil ? result.table : nil
                 let dependencies = children.roles.filter { $0.fallback == nil }.map(\.name)
                 roles.append(.init(name: node.path, states: result.states, edges: result.edges,
