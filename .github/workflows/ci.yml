@@ -415,9 +415,9 @@ jobs:
           path: .build
           # One saved copy per dependency set. A checkout gives every source file of this package a new
           # modification time, so SwiftPM rebuilds this package's targets and reuses only the dependencies.
-          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.suite == 'ordinary-temporal' && 'release' || 'debug' }}-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
           # A change to this file or the dependencies still starts from the last saved dependency builds.
-          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.suite == 'ordinary-temporal' && 'release' || 'debug' }}-
 
       # The dependency cache may include diagnostics from a previous build.
       - name: Identify the qualification tree
@@ -570,8 +570,8 @@ jobs:
           fi
           if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
             python3 scripts/check-semantic-probes.py --liveness .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
-            for test in 'every three-state graph' 'on four-state graphs'; do
-              grep -F "$test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
+            for test in 'on every three-state graph' 'on four-state graphs'; do
+              grep -F "shortest possible prefix $test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
             done
           fi
           # A filter or skip list that matches nothing must not pass.

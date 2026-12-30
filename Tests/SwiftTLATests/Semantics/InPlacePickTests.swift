@@ -79,11 +79,16 @@ struct InPlacePickTests {
     }
 
     /// Every state a check reaches from `start`.
-    func reached<Machine: StateMachine>(from start: Machine) throws -> Set<Machine.Identity> {
+    func reached<Machine: StateMachine>(
+        from start: Machine,
+        inspect: (Machine, [(action: Machine.Action, machine: Machine)]) throws -> Void = { _, _ in }
+    ) throws -> Set<Machine.Identity> {
         var reached: Set<Machine.Identity> = [start.snapshot]
         var frontier = [start]
         while let machine = frontier.popLast() {
-            for next in try machine.successors() where reached.insert(next.machine.snapshot).inserted {
+            let row = try machine.successors()
+            try inspect(machine, row)
+            for next in row where reached.insert(next.machine.snapshot).inserted {
                 frontier.append(next.machine)
             }
         }
@@ -114,8 +119,15 @@ struct InPlacePickTests {
     @Test("a looping turn that picks and comes back to the same place with only an output is a step")
     func loopWithOutputIsAStep() throws {
         let start = try _CheckedSubject<LoopBellDesk>(configuredWith: .init())
-        let reached = try reached(from: start)
-        // Even while the bell keeps ringing, the desk input can run at every tone and count.
+        let reached = try reached(from: start) { source, row in
+            let before = try source.snapshot._systemModelForStep()
+            let rings = row.filter { $0.action == .ring }
+            #expect(rings.count == (before.rings == 0 ? 1 : 0))
+            for move in rings {
+                let after = try move.machine.snapshot._systemModelForStep()
+                #expect(after.rings == 1 && after.heard == before.heard && after.last == before.last)
+            }
+        }
         let states = try reached.map { snapshot in
             let desk = try snapshot._systemModelForStep()
             return [desk.rings, desk.heard, desk.last]
