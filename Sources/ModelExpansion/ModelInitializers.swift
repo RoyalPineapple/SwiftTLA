@@ -83,7 +83,8 @@ extension ModelExpansion {
                 input = type
                 value = name.text
             }
-            if member == nil, var start = binding.initializer?.value {
+            if member == nil, let value = binding.initializer?.value {
+                var start = StartReads([:]).visit(value)
                 if let macro = start.as(MacroExpansionExprSyntax.self), macro.macroName.text == "anyOf" {
                     start = ModelWord.anyOf.expression(of: macro)
                 }

@@ -103,7 +103,8 @@ extension ModelExpansion {
             // The chosen value is the actual member. Use the same typed door
             // and declaration role for checked and ordinary construction.
             let value = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
-            if let expression {
+            if let original = expression {
+                let expression = StartReads([:]).visit(original)
                 let storage: String, build: String
                 if member.isLinked {
                     let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
@@ -296,6 +297,16 @@ final class StartReads: SyntaxRewriter {
     init(_ names: [String: String]) {
         self.names = names
         super.init(viewMode: .sourceAccurate)
+    }
+
+    // A word in a generated initializer loses its enclosing model in Swift's
+    // macro context. Expand deterministic choices here, including nested ones.
+    override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {
+        let visited = super.visit(node)
+        guard node.macroName.text == ModelWord.choose.rawValue, ModelWord.hasChoiceArguments(node),
+              let choice = visited.as(MacroExpansionExprSyntax.self) else { return visited }
+        return ModelWord.choose.expression(of: choice)
+            .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {

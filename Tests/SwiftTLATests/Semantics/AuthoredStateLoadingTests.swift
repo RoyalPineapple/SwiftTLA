@@ -5,6 +5,13 @@ import Testing
 /// where the model starts.
 @Suite("Loading a state into the author's struct")
 struct AuthoredStateLoadingTests {
+    @Test("A nested deterministic choice in init selects one key for each enumerated start")
+    func choiceInStartRecord() throws {
+        let starts = try ChosenStartRecord.initialMachines(configuration: .init(keys: [4, 1, 3]))
+        #expect(starts.map(\.order) == [2, 1])
+        #expect(starts.map(\.entry.key) == [3, 3])
+    }
+
     @Test("The first checked domain failure stops the traversal and retains only its own prefix",
           arguments: [[1, 0], [0, 1], [1, 0, 2]])
     func firstOfferFault(order: [Int]) throws {

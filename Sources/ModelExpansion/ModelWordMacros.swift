@@ -70,11 +70,15 @@ package enum ModelWord: String, CaseIterable, Sendable {
         if let problem = placementProblem(in: contexts) {
             context.diagnose(Diagnostic(node: Syntax(node), message: ModelWordMessage(message: problem)))
         }
-        if self == .choose, node.arguments.first?.label?.text != "from" || node.arguments.count != 1
-            || node.trailingClosure == nil || !node.additionalTrailingClosures.isEmpty {
+        if self == .choose, !Self.hasChoiceArguments(node) {
             context.diagnose(Diagnostic(node: Syntax(node), message: ModelWordMessage(
                 message: "Write the test as a trailing closure: `#choose(from: members) { $0 > 1 }`.")))
         }
+    }
+
+    static func hasChoiceArguments(_ node: some FreestandingMacroExpansionSyntax) -> Bool {
+        node.arguments.count == 1 && node.arguments.first?.label?.text == "from"
+            && node.trailingClosure != nil && node.additionalTrailingClosures.isEmpty
     }
 
     /// Freestanding words and the process type-checking witness have no active
