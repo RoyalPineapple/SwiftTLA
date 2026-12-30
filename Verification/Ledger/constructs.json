@@ -3407,10 +3407,10 @@
         "family": "Linkage",
         "placement": "Models held as members of one model (wiring)",
         "entryDisposition": "supported",
-        "entryRule": "A model with members runs each member's own machine; a wire queues an effect of one member for an action of another, and a step that would overfill a wire is no step.",
+        "entryRule": "Each owned member runs on its authored value. Linked requests enter the recipient driver’s mailbox. A step that would overfill a destination is refused before execution.",
         "sources": [
           "Sources/Compiler/Frontend/WiredSystemSyntax.swift#read",
-          "Sources/SwiftTLA/Checker/SystemMachine.swift#SystemMachine"
+          "Sources/SwiftTLA/Checker/SystemSnapshot.swift#SystemSnapshot"
         ],
         "relatedConstructs": [],
         "testLeads": [

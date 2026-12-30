@@ -121,7 +121,9 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     package init(retaining: Bool = false) { collecting = retaining }
 
     /// Reuse a collected value whenever it is its own complete identity.
-    private static var projectsStoredValues: Bool { M.self == M.Identity.self }
+    private static var projectsStoredValues: Bool {
+        M.self == M.Identity.self && (M.self is any GeneratedModelMachine.Type || M.self is any ScheduledSystem.Type)
+    }
 
     func machine(at id: Int) -> M {
         guard let rows, Self.projectsStoredValues else { return additional[id] }

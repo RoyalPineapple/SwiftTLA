@@ -26,7 +26,7 @@ For a linked provider with stop-on-violation and deadlock checking enabled and n
 
 ## Directed calls and retirement
 
-[SystemMachine](../Sources/SwiftTLA/Checker/SystemMachine.swift) checks the bound operation's demand against the current destination queues. [Driver](../Sources/EngineModels/Driver.swift) owns the receiver and its inbox and outbox. Before running the receiver it checks space for the retained publications, including any directed reply. [Mailbox](../Sources/EngineModels/Mailbox.swift) uses [AdmissionRules.hasRoom](../Sources/EngineModels/AdmissionRules.swift) to account for queued items, reserved slots and new writes. A later removal gives no credit.
+[SystemSnapshot](../Sources/SwiftTLA/Checker/SystemSnapshot.swift) checks the bound operation's demand against the current destination queues. [Driver](../Sources/EngineModels/Driver.swift) owns the receiver and its inbox and outbox. Before running the receiver it checks space for the retained publications, including any directed reply. [Mailbox](../Sources/EngineModels/Mailbox.swift) uses [AdmissionRules.hasRoom](../Sources/EngineModels/AdmissionRules.swift) to account for queued items, reserved slots and new writes. A later removal gives no credit.
 
 [LinkedLeases](../Sources/SwiftTLA/Runtime/Links/LinkedLeases.swift) checks for an outstanding wait by the same caller and binds the return route to a ticket at the physical endpoint. Aliases share a [ReplyEndpoint](../Sources/EngineModels/ReplyEndpoint.swift), which owns a [LeasePool](../Sources/EngineModels/LeasePool.swift) and [Continuations](../Sources/EngineModels/Continuations.swift). [LinkedReturn](../Sources/SwiftTLA/Checker/LinkedReturn.swift) follows the saved path and handles copy removal. A retired caller's answer cannot resume a replacement with the same application key.
 
@@ -42,7 +42,7 @@ The bounded [CallRouting](../Sources/EngineModels/SelfChecks/CallRoutingFixtures
 
 [LinkedTopology](../Sources/SwiftTLA/Checker/LinkedTopology.swift) walks the composition from its root before exploring a leaf. It checks the physical wires against the declarations and records legal starts, producer paths, handlers, capacities and selected claims. Direct sends and forwarded bindings contribute their formal operation names at the actual owner. An unresolved producer widens the input set to all operations. Each retained operation still ranges over its finite typed arguments.
 
-When Checkout and Warehouse bind Store's Inventory, the checker needs one scope containing both `reserve` and `remove`. The two callers compete for one unit through the same inbox. When Store constructs two inventories, each has its own current position and queues. [SystemMembers](../Sources/SwiftTLA/Checker/SystemMembers.swift) attaches the actual request address to each return. [LinkedReturn](../Sources/SwiftTLA/Checker/LinkedReturn.swift) follows that caller's binding path on delivery.
+When Checkout and Warehouse bind Store's Inventory, the checker needs one scope containing both `reserve` and `remove`. The two callers compete for one unit through the same inbox. When Store constructs two inventories, each has its own current position and queues. [LinkedRoutes](../Sources/SwiftTLA/Checker/LinkedRoutes.swift) attaches the actual request address to each return. [LinkedReturn](../Sources/SwiftTLA/Checker/LinkedReturn.swift) follows that caller's binding path on delivery.
 
 ### Strategy A shares discovery and partitions each distinct scope
 

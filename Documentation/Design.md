@@ -53,7 +53,10 @@ for requests and publications. Clients sharing that recipient share its
 queues. `ReplyEndpoint` keeps the caller's lease and continuation until
 the corresponding reply is consumed.
 
-`SystemMachine` binds the live role and copy IDs to the delivery sites.
+A holder’s `Interleaving` is a `SystemSnapshot<Spec>`. The same value
+binds live role and copy IDs to delivery sites and serves as the graph
+identity. A collected turn can therefore be replayed from its stored
+source without constructing a new holder.
 `SystemScheduling` supplies the route precedence, turn order and idle rule.
 `LiveExecution` coordinates input and settlement. Applications and checks
 use the same authored operations. The compiler also runs Swift generated
