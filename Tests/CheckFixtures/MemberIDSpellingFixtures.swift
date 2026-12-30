@@ -12,15 +12,16 @@ import SwiftTLAMacros
 }
 
 @TLAModel struct MemberIDSpellingOwner {
-    @Owned private(set) var children: [SwiftTLA.MemberID /* key */ <MemberIDSpellingChild>: MemberIDSpellingChild] = [:]
+    // The copy storage and the generated assertion argument otherwise share the name _assertions.
+    @Owned private(set) var assertions: [SwiftTLA.MemberID /* key */ <MemberIDSpellingChild>: MemberIDSpellingChild] = [:]
 
     @Action mutating func add(_ id: MemberID /* input */ <MemberIDSpellingChild>) throws {
-        try #when(children[id] == nil)
-        children[id] = MemberIDSpellingChild()
+        try #when(assertions[id] == nil)
+        assertions[id] = MemberIDSpellingChild()
     }
 
     @Action mutating func invoke(_ id: SwiftTLA.MemberID /* input */ <MemberIDSpellingChild>) throws {
-        try #when(children[id] != nil)
-        children[id]?.set(1, by: 99)
+        try #when(assertions[id] != nil)
+        assertions[id]?.set(1, by: 99)
     }
 }

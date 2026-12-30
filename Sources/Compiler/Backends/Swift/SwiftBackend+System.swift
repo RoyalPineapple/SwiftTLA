@@ -1263,7 +1263,7 @@ extension SwiftBackend {
     static func copiesTakes(
         _ member: WiredSystemSyntax.System.Member, handler: WiredSystemSyntax.Handler?, location: String?
     ) -> String {
-        let machine = member.typeName + "._checkerSubject", storage = "_" + member.handle
+        let machine = member.typeName + "._checkerSubject", storage = "self._" + member.handle
         guard let handler else {
             return """
 
