@@ -129,15 +129,19 @@ struct SwiftRecordOperationTests {
 
     @Test("Swift refuses record constructors with wrong identities, fields, and field types")
     func rejectsInvalidConstructors() throws {
-        let replacements = [
-            "Other(count: 1, ready: true)",
-            "Packet(count: true, ready: true)",
-            "Packet(count: 1)",
-            "Packet(count: 1, ready: true, extra: 2)",
-            "Packet(count: 1, count: 2, ready: true)"
-        ]
-        let accepted = try writesSwiftAccepts(replacements.map { ("packet", $0) })
-        #expect(accepted == [])
+        let source = "import SwiftTLA\nimport SwiftTLAMacros\n" + swiftRecordSource()
+        try checkRecordWrites(model: source, setup: """
+            typealias Packet = RecordMachine.Packet
+            typealias Other = RecordMachine.Other
+            var packet = Packet(count: 0, ready: false)
+            packet = Packet(count: 1, ready: true)
+            """, writes: [
+                ("packet = Other(count: 1, ready: true)", ["cannot assign value of type", "Other", "Packet"]),
+                ("packet = Packet(count: true, ready: true)", ["cannot convert value of type 'Bool'", "type 'Int'"]),
+                ("packet = Packet(count: 1)", ["missing argument for parameter 'ready'"]),
+                ("packet = Packet(count: 1, ready: true, extra: 2)", ["extra argument 'extra'"]),
+                ("packet = Packet(count: 1, count: 2, ready: true)", ["extra argument 'count'"])
+            ])
     }
 
     @Test("checked record updates and reads preserve the original nominal type")

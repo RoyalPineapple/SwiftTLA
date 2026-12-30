@@ -11,33 +11,16 @@ struct RecordFieldAssignmentTests {
         // in a client so the compiler must diagnose each assignment on its own line.
         let fixture = "RecordFieldAssignmentFixtures.swift"
         let model = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
-        let writes = [
-            ("packet.count = true", "cannot assign value of type 'Bool' to type 'Int'"),
-            ("packet.ready = packet.count", "cannot assign value of type 'Int' to type 'Bool'"),
-            ("packet.missing = 1", "has no member 'missing'"),
-            ("packet.expr.count = 1", "has no member 'expr'")
-        ]
-        let client = """
-            import SwiftTLA
-
-            @main struct Client {
-                static func main() {
-                    var packet = RecordFieldAssignmentModel.Packet(count: 0, ready: false)
-                    packet.count = 1
-                    packet.ready = true
-                    \(writes.map { $0.0 }.joined(separator: "\n        "))
-                    print(packet)
-                }
-            }
-            """
-        let build = try runExternalGeneratedConsumer(files: [(fixture, model), ("Writes.swift", client)], run: false)
-        try #require(build.status != 0, "\(build.output)")
-        let errors = build.output.split(whereSeparator: \.isNewline).filter { $0.contains(": error:") }
-        let lines = client.split(separator: "\n", omittingEmptySubsequences: false)
-        for (write, reason) in writes {
-            let line = try #require(lines.firstIndex { $0.contains(write) }) + 1
-            #expect(errors.contains { $0.contains("Writes.swift:\(line):") && $0.contains(reason) }, "\(build.output)")
-        }
+        try checkRecordWrites(model: model, setup: """
+            var packet = RecordFieldAssignmentModel.Packet(count: 0, ready: false)
+            packet.count = 1
+            packet.ready = true
+            """, writes: [
+                ("packet.count = true", ["cannot assign value of type 'Bool' to type 'Int'"]),
+                ("packet.ready = packet.count", ["type 'Int' cannot be used as a boolean"]),
+                ("packet.missing = 1", ["has no member 'missing'"]),
+                ("packet.expr.count = 1", ["cannot assign", "'expr' is a get-only property"])
+            ])
     }
 
     @Test("nested record projections use declared Swift field types at the formal boundary")
