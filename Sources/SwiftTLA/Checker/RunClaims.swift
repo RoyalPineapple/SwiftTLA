@@ -94,9 +94,6 @@ struct SettlingGraph<Machine: LiveMachine> {
     let turnCount: Int
     let leavesScope: Bool
 
-    /// The verdict on the explored states. The claim is "always eventually idle" over the inside steps alone, from
-    /// every reached state (a point where the app stops sending), with each turn weakly fair, as the run's round robin
-    /// keeps it. The checker's own liveness search decides it and builds the cycle.
     func verdict() throws -> _SettleVerdict<Machine> {
         guard counts.count == graph.count, turns.count == graph.targets.count else { throw SettleCheckError.noWitness }
         let keeping = InsideRun.inside(turns)
@@ -113,29 +110,20 @@ struct SettlingGraph<Machine: LiveMachine> {
             return .runsPastGuard(path: try steps(prefix(to: run.origin - 1)), steps: run.steps, guard: limit)
         case .longest: return .settles(longestRun: run.steps)
         }
-        let states = Array(0..<graph.count)
-        let obligations = InsideRun.obligations(graph: graph, keeping: keeping, counts: counts, turns: turnCount)
-        let idle = InsideRun.idle(graph: graph, keeping: keeping)
+        let weak = InsideRun.weakObligations(graph: graph, keeping: keeping, counts: counts, turns: turnCount)
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
             graph: graph, actions: turns, redirects: Set(keeping.indices.filter { !keeping[$0] }),
-            fairness: obligations.map { (scope: $0, isStrong: false) },
+            fairness: weak.map { (scope: $0, isStrong: false) },
             takes: { slot, _, scope in InsideRun.progresses(turn: turns[slot], obligation: scope) },
             actionOrder: { $0 < $1 })
-        let (analysis, trace) = try liveness.evaluate(.alwaysEventually { state, _ in idle[state] },
-                                                     initialStates: states, renderScope: { "turn \($0)" })
-        switch analysis.status {
-        case .satisfied:
-            return .noBound
-        case .violated:
-            guard let first = trace.path.first, !trace.loop.isEmpty else { throw SettleCheckError.noWitness }
-            let start = try prefix(to: first - 1)
-            let witness = Trace(path: start.path + trace.path.dropFirst(), loop: trace.loop, edges: start.edges + trace.edges)
-            let path = try steps(witness)
-            return .runsForever(path: path, cycleStart: witness.path.count - 1)
-        case .unavailable, .vacuous:
-            // Every reached state starts a fair behavior (an idle state stutters), so neither can happen here.
-            throw SettleCheckError.unavailable(analysis.reason)
-        }
+        let (status, trace) = try liveness.evaluateEverywhere(InsideRun.cycleClaim(graph: graph, keeping: keeping))
+        guard let forever = InsideRun.hasFairCycle(status) else { throw SettleCheckError.unavailable(status) }
+        guard forever else { return .noBound }
+        guard let first = trace.path.first, !trace.loop.isEmpty else { throw SettleCheckError.noWitness }
+        let start = try prefix(to: first - 1)
+        let witness = Trace(path: start.path + trace.path.dropFirst(), loop: trace.loop, edges: start.edges + trace.edges)
+        let path = try steps(witness)
+        return .runsForever(path: path, cycleStart: witness.path.count - 1)
     }
 
     /// Reuse the exact input or turn that first reached the arrival, even for two actions with the same target.
@@ -178,7 +166,7 @@ struct SettlingGraph<Machine: LiveMachine> {
 enum SettleCheckError: Error {
     case incomplete
     case noWitness
-    case unavailable(TemporalDiagnosticReason)
+    case unavailable(TemporalStatus)
 }
 
 extension InsideRun: TerminatingAlgorithm {}

@@ -264,10 +264,28 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         }
         let collected = checkSafetyPrefixes && finiteSafety != nil && result.trace.loop.isEmpty
         let report = try analysis(result, collected: collected, enabledActions: result.reportsFairness ? scopeNames() : [:])
-        let trace = result.trace
-        guard !collected, let slots else { return (report, trace) }
+        return (report, collected ? result.trace : physical(result.trace))
+    }
+
+    /// A single state predicate already observed in graph order, with every state a root.
+    func evaluateEverywhere(_ leaf: TemporalNode) throws -> (status: TemporalStatus, trace: Trace) {
+        guard invalidGraph(initialStates: ordered, isComplete: true) == nil,
+              leaf.kind == .eventually || leaf.kind == .alwaysEventually || leaf.kind == .eventuallyAlways,
+              leaf.children == 0, leaf.states.count == ordered.count, leaf.moves.isEmpty, leaf.trigger.isEmpty
+        else { throw ExplorationError.configurationMismatch }
+        var run = CheckerRun.forGraph()
+        let result = try judge(ordered, using: &run, formula: [.init(kind: leaf.kind, children: 0)]) { index, region, safety, trigger in
+            guard index == 1, !safety, !trigger, region.members.count == ordered.count, !region.members.contains(false)
+            else { throw ExplorationError.configurationMismatch }
+            return leaf
+        }
+        return (result.status, physical(result.trace))
+    }
+
+    private func physical(_ trace: Trace) -> Trace {
+        guard let slots else { return trace }
         let moves = trace.edges.map { edge in edge == 0 ? 0 : slots[edge - 1] + 1 }
-        return (report, Trace(path: trace.path, loop: trace.loop, edges: moves))
+        return Trace(path: trace.path, loop: trace.loop, edges: moves)
     }
 
     package func hasFairBehavior(initialStates: [State]) throws -> Bool {

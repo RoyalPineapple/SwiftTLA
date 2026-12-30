@@ -51,15 +51,24 @@ package struct InsideRun {
         turns.map { turn in turn >= 0 }
     }
 
-    static func idle(graph: StateGraph, keeping: [Bool]) -> [Bool] {
-        (0..<graph.count).map { source in
+    /// The app can stop sending at any reached state. From there a fair run
+    /// of inside moves must always eventually reach an idle state.
+    static func cycleClaim(graph: StateGraph, keeping: [Bool]) -> TemporalNode {
+        let idle = (0..<graph.count).map { source in
             (graph.offsets[source]..<graph.offsets[(source + 1)]).allSatisfy { slot in !keeping[slot] }
         }
+        return TemporalNode(kind: .alwaysEventually, children: 0, states: idle, moves: [], trigger: [])
+    }
+
+    /// Ruling out a fair cycle still leaves an unbounded delay on the physical
+    /// cycle. A vacuous or unavailable judgment cannot decide either outcome.
+    static func hasFairCycle(_ status: TemporalStatus) -> Bool? {
+        status == .violated || status == .satisfied ? status == .violated : nil
     }
 
     /// The round robin guarantees progress for each turn only while the roster stays
     /// stable within a run. Inputs begin a fresh run and can change the roster.
-    static func obligations(graph: StateGraph, keeping: [Bool], counts: [Int], turns: Int) -> [Int] {
+    static func weakObligations(graph: StateGraph, keeping: [Bool], counts: [Int], turns: Int) -> [Int] {
         let steady = (0..<graph.count).allSatisfy { source in
             (graph.offsets[source]..<graph.offsets[(source + 1)]).allSatisfy { slot in
                 !keeping[slot] || counts[source] == counts[graph.targets[slot] - 1]
