@@ -59,7 +59,7 @@ import Testing
 }
 
 @Test func lastBackFirstOut() throws {
-    var deli = try _CheckedSubject<Deli>(configuredWith: .init(menu: [.blt]))
+    var deli = try Deli(configuredWith: .init(menu: [.blt]))
     for _ in Buzzer.allCases { _ = try deli.send(.order(item: .blt)) }
     _ = try deli.send(.pickup(number: .two))
     _ = try deli.send(.pickup(number: .three))

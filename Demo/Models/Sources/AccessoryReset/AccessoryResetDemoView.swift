@@ -4,7 +4,7 @@ import SwiftUI
 /// Drive a hub and an accessory, and see when the shared reset policy fails.
 @MainActor
 public struct AccessoryResetDemoView: View {
-    @State private var demo = Result { try AccessoryResetDemo() }
+    @State private var demo = Result { try AccessoryResetPair(configuredWith: .init()) }
     @State private var message: String?
 
     public init() {}
@@ -16,15 +16,15 @@ public struct AccessoryResetDemoView: View {
                     Text("Accessory reset").font(.title2.bold())
                     Spacer()
                     Button("Start over") {
-                        demo = Result { try AccessoryResetDemo() }
+                        demo = Result { try AccessoryResetPair(configuredWith: .init()) }
                         message = nil
                     }
                 }
 
                 switch demo {
-                case .success(let session):
-                    pair(session)
-                    controls(session)
+                case .success(let state):
+                    pair(state)
+                    controls(state)
                     if let message {
                         Label(message, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.secondary)
@@ -40,38 +40,35 @@ public struct AccessoryResetDemoView: View {
         }
     }
 
-    @ViewBuilder
-    private func pair(_ session: AccessoryResetDemo) -> some View {
-        if let state = try? session.pair, let accepted = try? session.policyAccepts {
-            GroupBox("Current state") {
-                VStack(alignment: .leading, spacing: 8) {
-                    LabeledContent("Hub", value: state.hub.powered ? "Powered" : "Off")
-                    LabeledContent("Accessory", value: state.accessory.connected ? "Connected" : "Disconnected")
-                    LabeledContent("Reset notice", value: state.hub.sendsResetNotice ? "Installed" : "Missing")
-                    LabeledContent("Reset policy", value: accepted ? "Accepted" : "Connected without power")
-                }
-                .padding(.vertical, 4)
+    private func pair(_ state: AccessoryResetPair) -> some View {
+        GroupBox("Current state") {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledContent("Hub", value: state.hub.powered ? "Powered" : "Off")
+                LabeledContent("Accessory", value: state.accessory.connected ? "Connected" : "Disconnected")
+                LabeledContent("Reset notice", value: state.hub.sendsResetNotice ? "Installed" : "Missing")
+                LabeledContent("Reset policy", value: state.policyAccepts ? "Accepted" : "Connected without power")
             }
+            .padding(.vertical, 4)
         }
     }
 
-    private func controls(_ session: AccessoryResetDemo) -> some View {
+    private func controls(_ state: AccessoryResetPair) -> some View {
         HStack {
-            Button("Power on hub") { send(.powerOn) }
-                .disabled(!session.canSend(.powerOn))
-            Button("Reset hub") { send(.reset) }
-                .disabled(!session.canSend(.reset))
-            Button("Connect accessory") { send(.connect) }
-                .disabled(!session.canSend(.connect))
-            Button("Install reset notice") { send(.installResetNotice) }
-                .disabled(!session.canSend(.installResetNotice))
+            Button("Power on hub") { send("powerOn") { try $0.send(.powerOn) } }
+                .disabled((try? state.isEnabled(.powerOn)) != true)
+            Button("Reset hub") { send("reset") { try $0.send(.reset) } }
+                .disabled((try? state.isEnabled(.reset)) != true)
+            Button("Connect accessory") { send("connect") { try $0.send(.connect) } }
+                .disabled((try? state.isEnabled(.connect)) != true)
+            Button("Install reset notice") { send("installResetNotice") { try $0.send(.installResetNotice) } }
+                .disabled((try? state.isEnabled(.installResetNotice)) != true)
         }
     }
 
-    private func send(_ action: AccessoryResetDemo.Machine.Action) {
+    private func send(_ action: String, _ apply: (inout AccessoryResetPair) throws -> Void) {
         guard case .success(var next) = demo else { return }
         do {
-            try next.send(action)
+            try apply(&next)
             message = nil
         } catch {
             message = "Sending \(action) failed. \(error.localizedDescription)"
