@@ -64,8 +64,8 @@ public protocol StateMachine: Sendable {
     /// The names of the model's `@ActionConstraint` methods, in source order. Empty when the machine names none.
     static var actionConstraintNames: [String] { get }
     func assumptionsHold() throws -> Bool
-    func satisfiesStateConstraint() throws -> Bool
-    func satisfiesActionConstraint(to successor: Self) throws -> Bool
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool
+    func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool
     /// A nil change predicate selects `_moves`.
     func fairnessConditions() throws -> [MachineFairnessCondition<Identity, Action>]
     /// Whether a step from `before` to `after` is a move for fairness: it changes the state other than the requests
@@ -79,11 +79,11 @@ public protocol StateMachine: Sendable {
     /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
     func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
     /// `level` is the behavior length: 1 for an initial state, then one per transition.
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property]
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property]
     static var invariantProperties: [Property] { get }
     static var reachabilityProperties: [Property] { get }
     static var refinementProperties: [Property] { get }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property]
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property]
     /// Hands each selected refinement claim to `visitor`, which checks it.
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws
     func successors() throws -> [(action: Action, machine: Self)]
@@ -408,7 +408,23 @@ extension StateMachine {
 
     public static var hasActionConstraint: Bool { false }
 
+    public func satisfiesStateConstraint() throws -> Bool {
+        try satisfiesStateConstraint(reading: .observation)
+    }
+
     public func satisfiesActionConstraint(to successor: Self) throws -> Bool {
+        try satisfiesActionConstraint(to: successor, reading: .observation)
+    }
+
+    public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+        try violatedInvariants(checking: checking, atLevel: level, reading: .observation)
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+        try matchedReachabilityProperties(checking: checking, reading: .observation)
+    }
+
+    public func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
         guard !Self.hasActionConstraint, Self.actionConstraintNames.isEmpty else { throw ExplorationError.configurationMismatch }
         return true
     }

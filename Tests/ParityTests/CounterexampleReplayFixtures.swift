@@ -36,16 +36,16 @@ struct CounterexampleReplayProbe: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { mode == other.mode }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
         if snapshot == .outside { throw Failure.outsideFrontier }
         return true
     }
     static var hasActionConstraint: Bool { true }
-    func satisfiesActionConstraint(to successor: Self) throws -> Bool {
+    func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
         mode != .constrained || (successor.snapshot != .side && successor.snapshot != .outside)
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}

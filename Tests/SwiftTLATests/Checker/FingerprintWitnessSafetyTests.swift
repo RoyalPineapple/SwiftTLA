@@ -107,14 +107,16 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { try generated.formalProjection(of: snapshot.complete) }
     func formalCall(for action: Action) throws -> FormalActionCall { try generated.formalCall(for: action) }
     func assumptionsHold() throws -> Bool { try generated.assumptionsHold() }
-    func satisfiesStateConstraint() throws -> Bool { try generated.satisfiesStateConstraint() }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        try generated.satisfiesStateConstraint(reading: query)
+    }
 
     func actionCandidates() throws -> [Action] { try generated.actionCandidates() }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
-        try generated.matchedReachabilityProperties(checking: checking)
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try generated.matchedReachabilityProperties(checking: checking, reading: query)
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
-        try generated.violatedInvariants(checking: checking, atLevel: level)
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try generated.violatedInvariants(checking: checking, atLevel: level, reading: query)
     }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<Predicate>] {
         try generated.temporalProperties(checking: checking).mapValues { condition in

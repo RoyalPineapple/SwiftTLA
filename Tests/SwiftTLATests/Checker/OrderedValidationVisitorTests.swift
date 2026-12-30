@@ -46,22 +46,22 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
         stateReads.withLock { $0.append(snapshot) }
         return true
     }
-    func satisfiesActionConstraint(to successor: Self) throws -> Bool {
+    func satisfiesActionConstraint(to successor: Self, reading query: _AuthoredCursor.Query) throws -> Bool {
         guard parallel else { return true }
         let accepts = successor.admitted
         decisions.withLock { $0.append(accepts) }
         return accepts
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         guard checking.contains(.allowed) && snapshot == 1 else { return [] }
         if faultOnArrival { throw NativeMachineEvaluationError.noMatchingCase }
         return [.allowed]
     }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
 
     func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
                        _ visit: (MachineOutcome<Self>) throws -> Bool) throws {

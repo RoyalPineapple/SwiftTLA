@@ -28,12 +28,12 @@ private struct SampledOrder: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { actions == other.actions && schedule == other.schedule }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { true }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { true }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         if checking.contains(.level) { levels.withLock { $0.append(level) } }
         return []
     }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
         [("either", false, { _ in true }, nil)]

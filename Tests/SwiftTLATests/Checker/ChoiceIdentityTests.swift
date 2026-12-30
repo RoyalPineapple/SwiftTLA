@@ -128,11 +128,11 @@ private struct ParallelArms: StateMachine {
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func hasSameConfiguration(as other: Self) -> Bool { attempts === other.attempts }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { snapshot != 2 }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { snapshot != 2 }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         []
     }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { snapshot == 0 ? [.advance] : [] }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.unexpectedBoundary }
     func formalProjection(of snapshot: Int) throws -> TLAStateProjection { throw Failure.unexpectedBoundary }

@@ -20,7 +20,7 @@ private struct FairVisit: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { snapshot != 2 }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { snapshot != 2 }
 
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
         promisesOutside ? [("outside", false, { @Sendable in $0 == 4 }, nil)] : []
@@ -29,8 +29,8 @@ private struct FairVisit: StateMachine {
         checking.contains(.reachesOne) ? [.reachesOne: .eventually { _, after in after == 1 }] : [:]
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { produced == nil ? [4, 9, 2, 1] : [4, 1] }
     func successors() throws -> [(action: Action, machine: Self)] { throw VisitFault.replayed }
 

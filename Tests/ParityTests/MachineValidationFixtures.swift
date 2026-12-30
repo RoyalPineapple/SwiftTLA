@@ -23,19 +23,21 @@ struct CollidingReachabilityMachine: StateMachine {
     static var propertyDisplayNames: [Property: String] { ReachabilityExportModel.propertyDisplayNames }
     static var checksDeadlock: Bool { ReachabilityExportModel.checksDeadlock }
     func assumptionsHold() throws -> Bool { try base.assumptionsHold() }
-    func satisfiesStateConstraint() throws -> Bool { try base.satisfiesStateConstraint() }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        try base.satisfiesStateConstraint(reading: query)
+    }
     func fairnessConditions() throws -> [(name: String, isStrong: Bool, matches: @Sendable (Action) -> Bool,
         changes: (@Sendable (Snapshot, Snapshot) throws -> Bool)?)] { [] }
     func temporalProperties(checking: Set<Property>) throws
         -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
-        try base.violatedInvariants(checking: checking, atLevel: level)
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try base.violatedInvariants(checking: checking, atLevel: level, reading: query)
     }
     static var invariantProperties: [Property] { ReachabilityExportModel.invariantProperties }
     static var reachabilityProperties: [Property] { ReachabilityExportModel.reachabilityProperties }
     static var refinementProperties: [Property] { ReachabilityExportModel.refinementProperties }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
-        try base.matchedReachabilityProperties(checking: checking)
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try base.matchedReachabilityProperties(checking: checking, reading: query)
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func successors() throws -> [(action: Action, machine: Self)] {

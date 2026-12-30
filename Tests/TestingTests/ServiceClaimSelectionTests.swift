@@ -158,14 +158,14 @@ private struct ReplyProbe: ServiceMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { true }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { true }
     func fairnessConditions() throws -> [MachineFairnessCondition<Int, Action>] { [] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         stateQueries.withLock { $0.append("invariant") }
         return snapshot == 0 ? [] : [.safe]
     }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
         stateQueries.withLock { $0.append("goal") }
         return checking.contains(.startsHere) ? [.startsHere] : []
     }

@@ -62,10 +62,10 @@ struct LinkedCopiesTests {
         }
         try expand(PendingSource(owner))
         let pending = PendingSource(owner)
-        let failures = try pending.collect { try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5) }
+        let failures = try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5, reading: pending.query)
         #expect(failures.isEmpty)
         let wire = try #require(owner.wires.firstIndex { $0.delivery == .deliver_self__send_hub })
-        let source = try #require(pending.collect { owner.linkedSource })
+        let source = try #require(owner.linkedSource(reading: pending.query))
         let receipt = try #require(source.demand.withLock { $0.fronts[wire] })
         #expect(receipt.accepted)
         guard case .capacityRejected(.some)? = receipt.first else {

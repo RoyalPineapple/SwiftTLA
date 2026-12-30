@@ -22,14 +22,16 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { false }
     func assumptionsHold() throws -> Bool { try machine.assumptionsHold() }
-    func satisfiesStateConstraint() throws -> Bool { try machine.satisfiesStateConstraint() }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        try machine.satisfiesStateConstraint(reading: query)
+    }
     func fairnessConditions() throws -> [(name: String, isStrong: Bool, matches: @Sendable (Action) -> Bool, changes: (@Sendable (Snapshot, Snapshot) throws -> Bool)?)] {
         try machine.fairnessConditions()
     }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] {
         [:]
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         let node = machine.node
         let expectedLevel = node == 256 ? 3 : Int.bitWidth - node.leadingZeroBitCount
         guard level == expectedLevel else { throw Failure.wrongLevel }
@@ -38,7 +40,7 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
     static var invariantProperties: [Property] { [.depth] }
     static var reachabilityProperties: [Property] { [] }
     static var refinementProperties: [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
 
     func actionCandidates() throws -> [Action] { try machine.actionCandidates() }

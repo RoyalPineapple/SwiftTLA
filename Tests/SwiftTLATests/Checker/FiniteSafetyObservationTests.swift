@@ -27,15 +27,15 @@ private struct SafetyOccurrence: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { tail != .excluded || snapshot != 2 }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { tail != .excluded || snapshot != 2 }
 
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         checking.contains(.finite) ? [.finite: claim] : [:]
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
         checking.contains(.rawGoal) && snapshot == 2 ? [.rawGoal] : []
     }
     func actionCandidates() throws -> [Action] { [.stay] }

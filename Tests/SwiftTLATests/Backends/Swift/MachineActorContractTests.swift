@@ -50,14 +50,20 @@ private struct InterruptedCountdown: ActorMachine {
     static var refinementProperties: [Property] { [] }
     func hasSameConfiguration(as other: Self) -> Bool { countdown.start == other.countdown.start }
     func assumptionsHold() throws -> Bool { throw Fault.unexpectedCheck }
-    func satisfiesStateConstraint() throws -> Bool { throw Fault.unexpectedCheck }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        throw Fault.unexpectedCheck
+    }
     func fairnessConditions() throws -> [MachineFairnessCondition<Int, Action>] { throw Fault.unexpectedCheck }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         throw Fault.unexpectedCheck
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws { throw Fault.unexpectedCheck }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { throw Fault.unexpectedCheck }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { throw Fault.unexpectedCheck }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        throw Fault.unexpectedCheck
+    }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        throw Fault.unexpectedCheck
+    }
     func actionCandidates() throws -> [Action] { throw Fault.unexpectedCheck }
     func successors() throws -> [(action: Action, machine: Self)] { throw Fault.unexpectedCheck }
     func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
