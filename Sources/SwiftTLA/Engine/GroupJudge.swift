@@ -514,7 +514,7 @@ struct GroupJudge {
         }
     }
 
-    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
@@ -600,25 +600,23 @@ struct GroupJudge {
         return result
     }
 
-    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, visit)
+            try _visitOutcomes(for: action, resuming: _cursor, visit)
         }
     }
 
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        try SwiftTLA._pickingChoices(using: &generator) {
-            try _step(action)
-        }
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
     }
 
-    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-    /// is part of, and throws `ambiguousAction` in a check.
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
     }
 
     @_documentation(visibility: internal)
@@ -1149,7 +1147,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("617c90f12270039169d25785aa82181004c4fdc450cb8d9ba0eda6162c897536", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f761d72c8d5a606acd6de3da9e62e8edcffa18c6907d702f44f2fa66ea54f9db", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

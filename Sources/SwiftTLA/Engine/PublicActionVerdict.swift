@@ -616,7 +616,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
@@ -706,27 +706,25 @@ package struct PublicActionVerdict {
         return result
     }
 
-    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
         guard Self._admits(action, on: self) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, visit)
+            try _visitOutcomes(for: action, resuming: _cursor, visit)
         }
     }
 
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        try SwiftTLA._pickingChoices(using: &generator) {
-            try _step(action)
-        }
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
     }
 
-    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-    /// is part of, and throws `ambiguousAction` in a check.
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
     }
 
     public typealias Output = Never
@@ -1335,7 +1333,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("71f5f26f10bc8c6b23ea76a18a2b6e3867e83840eece7c0c08498abf3aefd259", _build, [])
+        return ("7801a0d25c867b3750930b9dbf14dae8de121981a6e49d1520cb76be76faf393", _build, [])
     }
 
     @_documentation(visibility: internal)

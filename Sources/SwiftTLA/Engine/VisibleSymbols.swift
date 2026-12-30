@@ -1322,7 +1322,7 @@ package struct VisibleSymbols {
         }
     }
 
-    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .nextModule:
@@ -1414,10 +1414,11 @@ package struct VisibleSymbols {
         return result
     }
 
-    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
 
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, visit)
+            try _visitOutcomes(for: action, resuming: _cursor, visit)
         }
     }
 
@@ -1425,23 +1426,18 @@ package struct VisibleSymbols {
     /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
     @_disfavoredOverload
     public mutating func step(_ action: Action) throws {
-        try SwiftTLA._pickingChoices {
-            try _step(action)
-        }
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random()))
     }
 
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        try SwiftTLA._pickingChoices(using: &generator) {
-            try _step(action)
-        }
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
     }
 
-    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-    /// is part of, and throws `ambiguousAction` in a check.
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
     }
 
     /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
@@ -2317,7 +2313,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("176298e3baa70221153ae9a248b89f066429b6f414e728c279ba4338e5d9fc2a", _build, [])
+        return ("ff5afb649632c07dec0f7a36f5628ec1b9cfc7c207aa1d9aed4ddd6b5f9d60c0", _build, [])
     }
 
     @_documentation(visibility: internal)

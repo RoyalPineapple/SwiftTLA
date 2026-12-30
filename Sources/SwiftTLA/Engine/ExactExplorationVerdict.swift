@@ -654,7 +654,7 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .assess(reason: let _reason_14):
@@ -744,27 +744,25 @@ package struct ExactExplorationVerdict {
         return result
     }
 
-    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
         guard Self._admits(action, on: self) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, visit)
+            try _visitOutcomes(for: action, resuming: _cursor, visit)
         }
     }
 
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        try SwiftTLA._pickingChoices(using: &generator) {
-            try _step(action)
-        }
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
     }
 
-    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-    /// is part of, and throws `ambiguousAction` in a check.
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
     }
 
     public typealias Output = Never
@@ -1320,7 +1318,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4e286a0599e723952bd1507eb85080de856072842cd5fa6ae9891d0d80e2b079", _build, [])
+        return ("bfe94be0700713f30c1a2761ec7519e1b4b0b4ab00c60ce83dc9b4d5eb59f4cf", _build, [])
     }
 
     @_documentation(visibility: internal)

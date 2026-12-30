@@ -308,7 +308,7 @@ package struct Scheduler {
         }
     }
 
-    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .reconcile(present: let _present_1, in: let _previous_3):
@@ -398,27 +398,25 @@ package struct Scheduler {
         return result
     }
 
-    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
         guard Self._admits(action, on: self) else {
             return .none
         }
         return try SwiftTLA._nativeCollectSendOutcome { visit in
-            try _visitOutcomes(for: action, visit)
+            try _visitOutcomes(for: action, resuming: _cursor, visit)
         }
     }
 
     /// Selects a checked action or process turn using `generator` for its random choices.
     public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
         throws {
-        try SwiftTLA._pickingChoices(using: &generator) {
-            try _step(action)
-        }
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: SwiftTLA._AuthoredCursor.random(using: &generator)))
     }
 
-    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-    /// is part of, and throws `ambiguousAction` in a check.
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
     public mutating func _step(_ action: Action) throws {
-        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, resuming: nil))
     }
 
     public typealias Output = Never
@@ -831,7 +829,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("63a2c28666e8cc587f58b77efffd7fc5e1db1ad08619d25bb3409c8dda789c93", _build, [])
+        return ("97bcb9135ba1ba95a3b1d4f96b1152df223fd145d9b3431a36d70efbfb86d5ef", _build, [])
     }
 
     @_documentation(visibility: internal)
