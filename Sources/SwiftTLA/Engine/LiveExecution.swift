@@ -1435,7 +1435,7 @@ package struct LiveExecution {
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
-                    try projected(before._model(as: Model.self), after._model(as: Model.self))
+                    try projected(before._systemModelForStep(), after._systemModelForStep())
                 }
             }
             return (name: "self." + condition.name, isStrong: condition.isStrong,
@@ -1797,7 +1797,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("8c2178d1faaf6d81896c2c2a87644fc424c0e4adfe3c4b4efc56edd3cea1f05a", _build, [Scheduler.self])
+        return ("9eba4654baedd65b6da2dcd172de65487389f07c5d24550c26013d30dbe1f0d6", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

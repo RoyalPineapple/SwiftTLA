@@ -1038,7 +1038,7 @@ struct RetainedClaims {
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
-                    try projected(before._model(as: Model.self), after._model(as: Model.self))
+                    try projected(before._systemModelForStep(), after._systemModelForStep())
                 }
             }
             return (name: "self." + condition.name, isStrong: condition.isStrong,
@@ -1369,7 +1369,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("341ee458e91690c63f2d9778948449a4cc013322d2c395beb6876ee768665150", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("7813aef880ada825a1e7355d318065975609025b2481382b7238cf6069bc58af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

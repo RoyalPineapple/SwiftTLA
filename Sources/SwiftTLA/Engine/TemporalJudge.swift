@@ -2675,7 +2675,7 @@ struct TemporalJudge {
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
-                    try projected(before._model(as: Model.self), after._model(as: Model.self))
+                    try projected(before._systemModelForStep(), after._systemModelForStep())
                 }
             }
             return (name: "self." + condition.name, isStrong: condition.isStrong,
@@ -3346,7 +3346,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("257895d9d8fc8c55f0f8b5494e6a87fc4937c6f2e3c09003bde1051ac18e2c49", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("d5a1b0d44274ce626fa7b3fbc14ae8664c2ef31670a5986045fba8f5f593d478", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

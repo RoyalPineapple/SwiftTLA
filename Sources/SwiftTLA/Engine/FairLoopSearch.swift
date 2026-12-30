@@ -1294,7 +1294,7 @@ struct FairLoopSearch {
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
-                    try projected(before._model(as: Model.self), after._model(as: Model.self))
+                    try projected(before._systemModelForStep(), after._systemModelForStep())
                 }
             }
             return (name: "self." + condition.name, isStrong: condition.isStrong,
@@ -1715,7 +1715,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("efc5f7d0a4c23f1ae410d954f83a32b1d35cc3edc3323353860afcac31a87e21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("c7ec0549ae36e6e76153222c3ec88e1690113c4f811a8de1c662f9e868a56382", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)
