@@ -133,10 +133,8 @@ package enum Sampling {
             try _FixedConfiguration.checkStart(machine, first: index == 0)
             let source = PendingSource(machine, order: .sampled)
             var readings: [Machine.Property: TemporalReadings] = [:]
-            let failures = try source.collect {
-                try candidateFailures(from: nil, to: machine, checking: checking.properties,
-                    level: 1, temporalSafety: safety, readings: &readings).map(SafetyViolation.invariant)
-            }
+            let failures = try candidateFailures(from: nil, to: machine, checking: checking.properties,
+                level: 1, temporalSafety: safety, readings: &readings, reading: source.query).map(SafetyViolation.invariant)
             if AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: true) == .violation {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
@@ -146,7 +144,7 @@ package enum Sampling {
                 try control.step(.returnResult)
                 return result
             }
-            if try source.collect({ try machine.satisfiesStateConstraint() }) {
+            if try machine.satisfiesStateConstraint(reading: source.query) {
                 try control.step(.admitInitial)
                 eligibleInitial.append((source, index, readings))
             } else {
@@ -200,7 +198,7 @@ package enum Sampling {
 
         init(_ source: PendingSource<Machine>) throws {
             self.source = source
-            actions = try source.collect { try source.machine.actionCandidates() }
+            actions = try source.machine.actionCandidates()
         }
 
         /// One stream supplies the draw and any later demand for a previously
@@ -252,28 +250,28 @@ package enum Sampling {
         var eligible: [Arrival<Machine>] = []
         var failure: (Machine.Identity, [Machine.Property])?
         var admitted = Set<MachineStepKey<Machine>>()
-        let machine = visit.machine
+        let source = visit.source
+        let machine = source.machine
         let hasRawSuccessor = try visit.collect(slot, retain: retain) { step, ordinal in
             // Silent turns still supply raw stop and fairness evidence.
             guard step.visible else { return true }
             let successor = step.successor
-            let permitted = try machine.satisfiesActionConstraint(to: successor)
+            let arrival = PendingSource(successor, order: .sampled)
+            let query = arrival.query(from: source)
+            let permitted = try machine.satisfiesActionConstraint(to: successor, reading: query)
             if !permitted { exclusions?.actionCandidates += 1 }
             guard successor.hasSameConfiguration(as: configurationSource) else {
                 throw ExplorationError.configurationMismatch
             }
-            let arrival = PendingSource(successor, order: .sampled)
             var readings: [Machine.Property: TemporalReadings] = [:]
-            let failures = try arrival.collect {
-                try candidateFailures(from: machine, to: successor, checking: properties,
-                    level: successorLevel, temporalSafety: temporalSafety, readings: &readings)
-            }
+            let failures = try candidateFailures(from: machine, to: successor, checking: properties,
+                level: successorLevel, temporalSafety: temporalSafety, readings: &readings, reading: query)
             switch AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: permitted) {
             case .violation:
                 failure = (successor.snapshot, failures)
                 return false
             case .stateConstraint:
-                if try arrival.collect({ try successor.satisfiesStateConstraint() }) {
+                if try successor.satisfiesStateConstraint(reading: query) {
                     // Each binding gets its own observations, but only distinct steps get a draw.
                     if admitted.insert(MachineStepKey(step)).inserted { eligible.append((arrival, ordinal, readings)) }
                 } else {
