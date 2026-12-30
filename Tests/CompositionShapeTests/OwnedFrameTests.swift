@@ -6,7 +6,7 @@ struct FamilyCounterProjectionTests {
         func reader(_ machine: _CheckedSubject<FamilyCounterHolder>) throws -> TLARecord {
             guard case .record(let state) = try machine.exportedRecord(),
                   case .record(let nested)? = state.value(named: "reader") else {
-                throw SystemMachineError.memberMismatch
+                throw SystemMachineError.invalidProjection(model: "FamilyCounterHolder", field: "reader")
             }
             #expect(nested.value(named: "pc") == nil)
             #expect(nested.value(named: "process_round") == nil)

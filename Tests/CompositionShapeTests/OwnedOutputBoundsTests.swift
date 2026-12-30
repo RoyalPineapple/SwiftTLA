@@ -14,7 +14,7 @@ struct OwnedOutputBoundsTests {
         try machine.visitLive(.add(id: ids[0]), inputOnly: true) { _ in offered += 1; return true }
         #expect(offered == 0)
         #expect(machine.snapshot == waiting)
-        #expect(throws: SystemMachineError.memberMismatch) {
+        #expect(throws: SystemMachineError.invalidInboxPath([0, 100])) {
             _ = try machine.admits(demand: LinkSlots([], nested: [.init([0, 100], 1)]),
                                    on: machine.wires, from: waiting.models)
         }

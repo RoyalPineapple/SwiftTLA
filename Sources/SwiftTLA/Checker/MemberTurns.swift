@@ -381,7 +381,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
             var violated: Set<Machine.Property> = []
-            for copy in try state.copies(as: Machine.self) {
+            for copy in try state.copies(as: Machine.self, role: role) {
                 let demand = try reading(query, for: copy.machine, box: box, copy: copy.number)
                 violated.formUnion(try copy.machine.violatedInvariants(checking: selected, atLevel: level, reading: demand))
             }
@@ -391,7 +391,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
             var reached: Set<Machine.Property> = []
-            for copy in try state.copies(as: Machine.self) {
+            for copy in try state.copies(as: Machine.self, role: role) {
                 let demand = try reading(query, for: copy.machine, box: box, copy: copy.number)
                 reached.formUnion(try copy.machine.matchedReachabilityProperties(checking: selected, reading: demand))
             }
@@ -407,8 +407,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     while next < after.copies.count && after.copies[next].number < old.number { next += 1 }
                     guard next < after.copies.count else { break }
                     guard old.number == after.copies[next].number else { continue }
-                    guard let source = old.machine as? Machine, let target = after.copies[next].machine as? Machine else {
-                        throw SystemMachineError.memberMismatch
+                    guard let source = old.machine as? Machine else {
+                        throw SystemMachineError.typeMismatch("\(path(old.number)) before", Machine.self, type(of: old.machine))
+                    }
+                    guard let target = after.copies[next].machine as? Machine else {
+                        throw SystemMachineError.typeMismatch("\(path(old.number)) after", Machine.self, type(of: after.copies[next].machine))
                     }
                     let demand = try reading(query, for: target, box: box, copy: old.number, from: source)
                     if try !source.satisfiesActionConstraint(to: target, reading: demand) { return false }
@@ -420,7 +423,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             allowsStep = nil
         }
         holdsConstraints = { state, box, query in
-            try state.copies(as: Machine.self).allSatisfy { copy in
+            try state.copies(as: Machine.self, role: role).allSatisfy { copy in
                 try copy.machine.satisfiesStateConstraint(reading: reading(query, for: copy.machine, box: box, copy: copy.number))
             }
         }
@@ -461,7 +464,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         projection = { state, layout in
-            let copies = try state.copies(as: Machine.self)
+            let copies = try state.copies(as: Machine.self, role: role)
             if layout != .flat {
                 var values: [TLAValue: TLAValue] = [:]
                 for copy in copies {
@@ -488,12 +491,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         describe = { state, prefix in
-            let copies = try state.copies(as: Machine.self)
+            let copies = try state.copies(as: Machine.self, role: role)
             guard !copies.isEmpty else { return [prefix + role + ": [:]"] }
             return try copies.flatMap { try $0.machine._systemDescription(at: prefix + path($0.number)) }
         }
         fields = { state in
-            try state.copies(as: Machine.self).flatMap { copy in
+            try state.copies(as: Machine.self, role: role).flatMap { copy in
                 try copy.machine.describeFieldsForReport(copy.machine.snapshot).map {
                     (name: path(copy.number) + "." + $0.name, value: $0.value)
                 }
@@ -514,7 +517,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         candidates = { state in
             guard Machine._systemInsideStepCount > 0 else { return [] }
-            return try state.copies(as: Machine.self).flatMap { copy in
+            return try state.copies(as: Machine.self, role: role).flatMap { copy in
                 try copy.machine.actionCandidates().map { action(MemberID(number: copy.number), $0) }
             }
         }
@@ -526,7 +529,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                                     arguments: [id.tlaValue] + call.arguments)
         }
         idle = { state, box, query in
-            try state.copies(as: Machine.self).allSatisfy { copy in
+            try state.copies(as: Machine.self, role: role).allSatisfy { copy in
                 try copy.machine.isIdle(reading: reading(query, for: copy.machine, box: box, copy: copy.number))
             }
         }
@@ -598,7 +601,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let prefix = role + "_"
             guard call.name.hasPrefix(prefix) else { return nil }
             let local = FormalActionCall(name: String(call.name.dropFirst(prefix.count)), arguments: call.arguments)
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             guard let turn = try machine._recordedAction(local), !Machine._isInput(turn),
                   try machine.formalCall(for: turn) == local else { return nil }
             return action(turn)
@@ -611,14 +614,14 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         violated = { state, checking, level, box, query in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
             return try machine.violatedInvariants(checking: selected, atLevel: level, reading: demand).map(property)
         }
         reached = { state, checking, box, query in
             let selected = own(checking)
             guard !selected.isEmpty else { return [] }
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
             return try machine.matchedReachabilityProperties(checking: selected, reading: demand).map(property)
         }
@@ -626,8 +629,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
         if Machine.hasActionConstraint {
             allowsStep = { before, after, box, query in
-                let source = try before.machine(as: Machine.self)
-                let target = try after.machine(as: Machine.self)
+                let source = try before.machine(as: Machine.self, role: role)
+                let target = try after.machine(as: Machine.self, role: role)
                 let demand = try Self.memberQuery(target, from: source, box: box, copy: nil, action: action, reading: query)
                 return try source.satisfiesActionConstraint(to: target, reading: demand)
             }
@@ -635,7 +638,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             allowsStep = nil
         }
         holdsConstraints = { state, box, query in
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
             return try machine.satisfiesStateConstraint(reading: demand)
         }
@@ -643,11 +646,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let selected = own(checking)
             guard !selected.isEmpty else { return [:] }
             var result: [Spec.Property: _TemporalBinding<SystemSnapshot<Spec>>] = [:]
-            for (claim, binding) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
+            for (claim, binding) in try state.machine(as: Machine.self, role: role)._temporalBindings(checking: selected) {
                 let projected = binding.condition.map { leaf -> _TemporalPredicate<SystemSnapshot<Spec>> in
                     leaf.project { start, end, query in
-                        let before = try start.members[index].machine(as: Machine.self)
-                        let after = try end.members[index].machine(as: Machine.self)
+                        let before = try start.members[index].machine(as: Machine.self, role: role)
+                        let after = try end.members[index].machine(as: Machine.self, role: role)
                         let reading = try Self.temporalQuery(after, from: before, box: index, start: start, end: end,
                                                              action: action, reading: query)
                         return (before.snapshot, after.snapshot, reading)
@@ -665,8 +668,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 // as the export's WF_vars says: an owned member or a queued output counts as well as this member.
                 let changes = condition.changes.map { projected -> TemporalPredicate in
                     { current, next in
-                        try projected(current.members[index].machine(as: Machine.self).snapshot,
-                            next.members[index].machine(as: Machine.self).snapshot)
+                        try projected(current.members[index].machine(as: Machine.self, role: role).snapshot,
+                            next.members[index].machine(as: Machine.self, role: role).snapshot)
                     }
                 }
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
@@ -674,7 +677,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         projection = { state, layout in
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             if layout != .flat {
                 return [try layout.entry(role, value: machine.exportedRecord())]
             }
@@ -687,16 +690,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         describe = { state, prefix in
-            try state.machine(as: Machine.self)._systemDescription(at: prefix + role)
+            try state.machine(as: Machine.self, role: role)._systemDescription(at: prefix + role)
         }
         fields = { state in
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
         }
         inside = { state, box, number, selected, cursor, services, parent, room, visit in
             let turn = selected.flatMap(memberAction)
             guard selected == nil || turn != nil else { return }
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             try Self.visitTurn(machine, site: (box, nil, number, parent), for: turn, resuming: cursor,
                                   services: services, room: room, as: action, replacing: {
                 SystemMemberStep(member: SystemMemberState($0), requests: $1)
@@ -704,15 +707,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         candidates = { state in
             guard Machine._systemInsideStepCount > 0 || !Machine._systemCopyRoles.isEmpty else { return [] }
-            return try state.machine(as: Machine.self).actionCandidates().map(action)
+            return try state.machine(as: Machine.self, role: role).actionCandidates().map(action)
         }
         formalCall = { state, selected in
             guard let candidate = memberAction(selected) else { return nil }
-            let call = try state.machine(as: Machine.self).formalCall(for: candidate)
+            let call = try state.machine(as: Machine.self, role: role).formalCall(for: candidate)
             return FormalActionCall(name: SystemFormalNames.stepName(role: role, label: call.name), arguments: call.arguments)
         }
         idle = { state, box, query in
-            let machine = try state.machine(as: Machine.self)
+            let machine = try state.machine(as: Machine.self, role: role)
             let demand = try Self.memberQuery(machine, box: box, copy: nil, action: action, reading: query)
             return try machine.isIdle(reading: demand)
         }

@@ -20,14 +20,16 @@ extension SystemSnapshot {
     static func returnStep(_ message: any Sendable, to address: LinkedReturnAddress, through boxes: ArraySlice<Int>,
                            models: SystemModels) throws -> SystemBoxStep {
         guard let hop = address.hops.first else {
-            guard boxes.isEmpty else { throw SystemMachineError.memberMismatch }
+            guard boxes.isEmpty else { throw SystemMachineError.invalidReturnPath(address) }
             var model = try models._root(as: Spec.Model.self)
             try Spec._receive(message, address: address, on: &model)
             var step = SystemBoxStep(members: [], requests: [])
             step.owner = NetworkOwner(model)
             return step
         }
-        guard let index = boxes.first, models.members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
+        guard let index = boxes.first, models.members.indices.contains(index) else {
+            throw SystemMachineError.invalidReturnPath(address)
+        }
         var rest = address
         rest.hops.removeFirst()
         let member = models.members[index]
@@ -36,7 +38,9 @@ extension SystemSnapshot {
             changed = try SystemMemberState(base.returning(message, to: rest, through: boxes.dropFirst()))
         } else {
             guard let copy = member.copies.firstIndex(where: { $0.number == hop.copy }),
-                  let child = member.copies[copy].machine as? any LinkedProvider else { throw SystemMachineError.memberMismatch }
+                  let child = member.copies[copy].machine as? any LinkedProvider else {
+                throw SystemMachineError.invalidReturnPath(address)
+            }
             let next = try child.returning(message, to: rest, through: boxes.dropFirst())
             changed = member.replacing(copy, with: next, requests: []).member
         }
@@ -63,15 +67,21 @@ extension SystemSpecification {
                            states: inout [SystemMemberState], leases: inout LinkedLeases,
                            outputs: inout [TransitionEffectObservation]) throws {
         guard let number = reset.copyNumber, case .member(let box, _) = reset.destination,
-              members.indices.contains(box), members[box].isLinked else { throw SystemMachineError.memberMismatch }
+              members.indices.contains(box), members[box].isLinked else {
+            throw SystemMachineError.unresolvedLink(reset.destination?.name ?? reset.baseName)
+        }
         let wire = routes.receiver(for: box, copy: number)
         let retained = leases.hasOutstanding(at: SystemWire<Self>.endpoint(for: box, copy: number))
         switch LeasePool.receiverReview(copy: members[box].isCopies, present: wire != nil, reset: true, directed: retained) {
         case .replace:
-            guard let wire else { throw SystemMachineError.memberMismatch }
-            try states[box].updateDriver(for: number) { subject, _ in try wire.start(subject, with: routes.wires) }
+            guard let wire else {
+                throw SystemMachineError.invalidWire(role: members[box].role, copy: number, problem: .missingInbox)
+            }
+            try states[box].updateDriver(for: number, role: members[box].role) { subject, _ in
+                try wire.start(subject, with: routes.wires)
+            }
         case .revoke: break
-        case .keep, .invalid: throw SystemMachineError.memberMismatch
+        case .keep, .invalid: throw SystemMachineError.invalidWire(role: members[box].role, copy: number, problem: .invalidRetirement)
         }
         retireCaller(box: box, number: number, leases: &leases, outputs: &outputs)
     }
@@ -124,25 +134,29 @@ extension SystemSnapshot {
         var leases = LinkedLeases()
         let queues = try Self.wires(for: stored).map { wire in
             let box = wire.linkedMember
-            guard let driver = sourceMembers[roles[box]].driver(for: wire.copyNumber) else { throw SystemMachineError.memberMismatch }
+            guard let driver = sourceMembers[roles[box]].driver(for: wire.copyNumber) else {
+                throw SystemMachineError.invalidWire(role: Spec.members[box].role, copy: wire.copyNumber, problem: .missingDriver)
+            }
             let pair = driver.queues
-            guard let queue = wire.carried == nil ? pair.outbox : pair.inbox else { throw SystemMachineError.memberMismatch }
+            guard let queue = wire.carried == nil ? pair.outbox : pair.inbox else {
+                throw SystemMachineError.unknownWire(member: roles[box], output: wire.carried == nil)
+            }
             if wire.carried != nil {
                 let receiver = Spec.members[box].role
                 guard let endpoint = SystemWire<Source>.endpoint(for: roles[box], copy: wire.copyNumber) else {
-                    throw SystemMachineError.memberMismatch
+                    throw SystemMachineError.invalidWire(role: receiver, copy: wire.copyNumber, problem: .invalidEndpoint)
                 }
                 try leases.carry(from: source.leases, endpoint: endpoint, to: wire.endpoint) { address in
                     var hops = address.hops
                     if let first = hops.first {
                         guard let role = roles.firstIndex(where: { Source.members[$0].role == first.role }) else {
-                            throw SystemMachineError.memberMismatch
+                            throw SystemMachineError.invalidReturnPath(address)
                         }
                         hops[0] = .init(role: Spec.members[role].role, requirement: first.requirement, copy: first.copy)
                     }
                     let service = hops.isEmpty ? receiver : address.service
                     guard let path = Self.recipient(hops[...], service: service, from: receiver) else {
-                        throw SystemMachineError.memberMismatch
+                        throw SystemMachineError.invalidReturnPath(address)
                     }
                     return (.init(hops: hops, family: address.family, process: address.process, site: address.site,
                                   service: service, operation: address.operation, retired: address.retired), path)

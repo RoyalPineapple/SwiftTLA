@@ -252,7 +252,10 @@ struct ServiceCallTests {
         var machine = try _CheckedSubject<LibraryNetwork>(configuredWith: .init())
         let original = machine.snapshot
         var schedule = _TurnOrder()
-        #expect(throws: SystemMachineError.memberMismatch) {
+        let error = SystemMachineError.wrongType(site: "service gateway for \(String(reflecting: LibraryVisit.self))",
+                                                 expected: String(reflecting: (any LibraryVisit.Library).self),
+                                                 actual: String(reflecting: InstantTimer.self))
+        #expect(throws: error) {
             try MachineRun.run(&machine, input: .go, schedule: &schedule, services: ServiceCalls(gateway: InstantTimer())) { _, _ in }
         }
         #expect(machine.snapshot == original && !schedule.execution.hasCommitted)

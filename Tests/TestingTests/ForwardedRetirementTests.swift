@@ -125,7 +125,9 @@ struct ForwardedRetirementTests {
         var forged = sent
         forged.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
         var pending = machine.snapshot.leases
-        #expect(throws: SystemMachineError.memberMismatch) { try pending.complete(lease, at: forged) }
+        #expect(throws: SystemMachineError.invalidLease(endpoint: lease.address.endpoint, ticket: lease.address.ticket, problem: .wrongRoute)) {
+            try pending.complete(lease, at: forged)
+        }
         try pending.complete(lease, at: sent)
         #expect(pending.completion(lease) == sent)
 

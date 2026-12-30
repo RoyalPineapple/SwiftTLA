@@ -15,7 +15,10 @@ extension Driver: PhysicalDriver {
 
     /// Read the stored subject without evaluating idle or any other claim.
     private static func stored(_ machine: some SystemMemberMachine) throws -> M {
-        guard let receiver = try machine._systemModelForStep() as? M else { throw SystemMachineError.memberMismatch }
+        let model = try machine._systemModelForStep()
+        guard let receiver = model as? M else {
+            throw SystemMachineError.typeMismatch("driver receiver", M.self, type(of: model))
+        }
         return receiver
     }
 
@@ -47,7 +50,9 @@ extension Driver: PhysicalDriver {
     init(_ subject: any SystemMemberMachine, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
         func mailbox<T: Sendable>(_ queue: (any WireMailbox)?) throws -> Mailbox<T> {
             guard let queue else { return Mailbox(capacity: 0) }
-            guard let typed = queue as? Mailbox<T> else { throw SystemMachineError.memberMismatch }
+            guard let typed = queue as? Mailbox<T> else {
+                throw SystemMachineError.typeMismatch("driver mailbox", Mailbox<T>.self, type(of: queue))
+            }
             return typed
         }
         try self.init(receiver: Self.stored(subject), inbox: mailbox(inbox), outbox: mailbox(outbox), offers: [], tickets: [])
@@ -63,7 +68,7 @@ extension Driver: PhysicalDriver {
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
-        guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
+        guard let request = inbox.pending.first else { throw SystemMachineError.emptyMailbox(member: box, output: false) }
         let selected = try action(request.input)
         let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
         let plan: PublicationPlan
@@ -88,7 +93,9 @@ extension Driver: PhysicalDriver {
         }, said: { _ in [] }, requests: { after, effects, choices, handlers in
             try demand.accepted()
             let outgoing = try effects.map { effect -> _AuthoredRequest in
-                guard effect.owner.first == Self._swiftTLAMember_receiver else { throw SystemMachineError.memberMismatch }
+                guard effect.owner.first == Self._swiftTLAMember_receiver else {
+                    throw SystemMachineError.invalidSender(expected: Self._swiftTLAMember_receiver, actual: effect.owner.first)
+                }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
             }
             // The driver has written this exact suffix. A directed result follows
@@ -96,7 +103,8 @@ extension Driver: PhysicalDriver {
             var additions = after.outbox.pending.dropFirst(outbox.pending.count)
             let answer = try route.map { call, address -> (leases: LinkedLeases, label: TransitionEffectObservation?) in
                 guard case .reply(let ticket, let value)? = additions.popLast(), ticket == request.ticket else {
-                    throw SystemMachineError.memberMismatch
+                    throw SystemMachineError.invalidLease(endpoint: call.address.endpoint, ticket: call.address.ticket,
+                                                          problem: .noMatchingCompletion)
                 }
                 // Validate the case against the reserved operation even when no
                 // observer needs to see the payload or the caller's address.
@@ -110,7 +118,7 @@ extension Driver: PhysicalDriver {
             var labels: [TransitionEffectObservation] = []
             if handlers != nil {
                 for publication in additions {
-                    guard case .event(let event) = publication else { throw SystemMachineError.memberMismatch }
+                    guard case .event(let event) = publication else { throw SystemMachineError.unexpectedReply(member: box) }
                     labels.append(M._Outputs._observation(event))
                 }
                 if let label = answer?.label { labels.append(label) }
@@ -132,7 +140,9 @@ extension Driver: PhysicalDriver {
             } else {
                 guard let owner = next as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
                 let result = try owner.posting(outgoing, includePosts: handlers != nil)
-                guard let subject = result.member as? Receiver else { throw SystemMachineError.memberMismatch }
+                guard let subject = result.member as? Receiver else {
+                    throw SystemMachineError.typeMismatch("routed member \(box)", Receiver.self, type(of: result.member))
+                }
                 (accepted, routed, posts) = (subject, result.outputs, result.posts)
             }
             var step = SystemBoxStep(box: box, replacing(accepted, routed))

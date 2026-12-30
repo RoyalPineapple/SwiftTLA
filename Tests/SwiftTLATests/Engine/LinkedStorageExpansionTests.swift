@@ -301,7 +301,7 @@ extension LinkedStorageExpansionTests {
         let entry = try #require(functions.first { $0.name.text == "perform" })
         let body = try #require(entry.body)
         let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(tokens.contains("guardlet_request=Owner._stepInput(_action)else{throwSwiftTLA.SystemMachineError.memberMismatch}"))
+        #expect(tokens.contains("guardlet_request=Owner._stepInput(_action)else{throw"))
         #expect(tokens.contains("try_model._performStep(_request,choices:_choices,assertions:_assertions)"))
         let inputs = try #require(functions.first { $0.name.text == "_visitOwnerInputs" })
         let offered = inputs.tokens(viewMode: .sourceAccurate).map(\.text).joined()

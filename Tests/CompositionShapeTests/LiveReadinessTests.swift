@@ -504,7 +504,9 @@ extension AliasedSites {
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
-    static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
+    static func output(_: TransitionEffectObservation) throws -> Output {
+        throw SystemMachineError.missingBinding(Model.self, "output")
+    }
     static func load(_ models: SystemModels) throws -> Model { SerialSites(models.members) }
     static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
 }

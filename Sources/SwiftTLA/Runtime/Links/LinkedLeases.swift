@@ -10,9 +10,14 @@ struct LinkedLeases: Sendable {
 
     /// Bind each ticket in its own pool. During projection the destination
     /// also includes the prefix already rebound but not yet published.
-    private func checkWait(_ address: LinkedReturnAddress, review: LeasePool.CallerReview, carrying prefix: Projection? = nil) throws {
+    private func checkWait(_ address: LinkedReturnAddress, review: LeasePool.CallerReview,
+                           reservation: (endpoint: Int, capacity: Int)? = nil, carrying prefix: Projection? = nil) throws {
         switch review {
-        case .refuse: throw SystemMachineError.memberMismatch
+        case .refuse:
+            if let reservation, !address.retired {
+                throw SystemMachineError.invalidLeaseCapacity(endpoint: reservation.endpoint, capacity: reservation.capacity)
+            }
+            throw SystemMachineError.invalidCaller(address)
         case .preserve: return
         case .inspect: break
         }
@@ -21,7 +26,7 @@ struct LinkedLeases: Sendable {
                 let samePath = address.hops.elementsEqual(route.hops) { $0.role == $1.role && $0.copy == $1.copy }
                 guard AdmissionRules.permitsWait(live: pool.liveCaller(ticket) != nil, samePath: samePath,
                                                  sameProcess: address.process == route.process, sameFamily: address.family == route.family)
-                else { throw SystemMachineError.memberMismatch }
+                else { throw SystemMachineError.callerAlreadyWaiting(address) }
             }
             for (ticket, route) in routes { try check(ticket, route) }
             for item in completions { try check(item.request.address.ticket, item.value) }
@@ -34,7 +39,8 @@ struct LinkedLeases: Sendable {
     /// same ticket while changing queues, including on the quiet reply path.
     mutating func reserve(_ address: LinkedReturnAddress, on endpoint: Int, through boxes: [Int],
                           capacity: Int) throws -> LeasePool.Call {
-        try checkWait(address, review: LeasePool.requestReview(retired: address.retired, capacity: capacity))
+        try checkWait(address, review: LeasePool.requestReview(retired: address.retired, capacity: capacity),
+                      reservation: (endpoint, capacity))
         if endpoints[endpoint] == nil {
             endpoints[endpoint] = ReplyEndpoint(
                 calls: LeasePool(endpoint: endpoint, tickets: Array(1...capacity), callers: []),
@@ -47,7 +53,7 @@ struct LinkedLeases: Sendable {
         // duration of its lease. It cannot be reused by a replacement.
         let caller = LeasePool.caller(path: boxes, key: address.copy ?? 0, lifetime: ticket, process: ticket, site: address.site)
         guard let call = try endpoints[endpoint]?.reserve(ticket, for: caller, route: address) else {
-            throw SystemMachineError.memberMismatch
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .unreserved)
         }
         return call
     }
@@ -57,12 +63,14 @@ struct LinkedLeases: Sendable {
     mutating func carry(from source: Self, endpoint: Int, to target: Int,
                         rebind: (LinkedReturnAddress) throws -> (LinkedReturnAddress, [Int])) throws {
         guard let slot = source.endpoints[endpoint] else { return }
-        guard endpoints[target] == nil else { throw SystemMachineError.memberMismatch }
+        guard endpoints[target] == nil else { throw SystemMachineError.duplicateEndpoint(target) }
         var pending: [Int: LeasePool.Caller] = [:]
         var requests: [Int: LinkedReturnAddress] = [:]
         var ready: [Completion] = []
         func translated(_ address: LinkedReturnAddress, ticket: Int) throws -> LinkedReturnAddress {
-            guard let prior = slot.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
+            guard let prior = slot.calls.pending[ticket] else {
+                throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .notPending)
+            }
             let (next, boxes) = try rebind(address)
             let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
             try checkWait(next, review: slot.calls.projectionReview(ticket), carrying: (slot.calls, requests, ready))
@@ -71,7 +79,9 @@ struct LinkedLeases: Sendable {
         }
         func call(_ original: LeasePool.Call) throws -> LeasePool.Call {
             let ticket = original.address.ticket
-            guard original.address.endpoint == endpoint, let caller = pending[ticket] else { throw SystemMachineError.memberMismatch }
+            guard original.address.endpoint == endpoint, let caller = pending[ticket] else {
+                throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .wrongEndpoint)
+            }
             return .init(address: .init(endpoint: target, ticket: ticket), caller: caller)
         }
         for (ticket, route) in slot.requests { requests[ticket] = try translated(route, ticket: ticket) }
@@ -120,11 +130,16 @@ struct LinkedLeases: Sendable {
     /// delivery. Transfer its saved route only when its answer is committed.
     mutating func complete(_ call: LeasePool.Call, at address: LinkedReturnAddress) throws {
         let endpoint = call.address.endpoint
-        guard endpoints[endpoint]?.requests[call.address.ticket] == address else { throw SystemMachineError.memberMismatch }
+        guard let request = endpoints[endpoint]?.requests[call.address.ticket] else {
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: call.address.ticket, problem: .noRequest)
+        }
+        guard request == address else {
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: call.address.ticket, problem: .wrongRoute)
+        }
         do {
             try endpoints[endpoint]?.complete(call, value: address)
         } catch {
-            throw SystemMachineError.memberMismatch
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: call.address.ticket, problem: .wrongCaller)
         }
     }
 
@@ -138,12 +153,16 @@ struct LinkedLeases: Sendable {
     }
 
     func call(at endpoint: Int, ticket: Int) throws -> LeasePool.Call {
-        guard let caller = endpoints[endpoint]?.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
+        guard let caller = endpoints[endpoint]?.calls.pending[ticket] else {
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .notPending)
+        }
         return .init(address: .init(endpoint: endpoint, ticket: ticket), caller: caller)
     }
 
     func request(at endpoint: Int, ticket: Int) throws -> (LeasePool.Call, LinkedReturnAddress) {
-        guard let route = endpoints[endpoint]?.requests[ticket] else { throw SystemMachineError.memberMismatch }
+        guard let route = endpoints[endpoint]?.requests[ticket] else {
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .noRequest)
+        }
         return (try call(at: endpoint, ticket: ticket), route)
     }
 
@@ -153,7 +172,9 @@ struct LinkedLeases: Sendable {
 
     mutating func consume(_ call: LeasePool.Call) throws -> ReplyEndpoint<LinkedReturnAddress, LinkedReturnAddress>.Receipt {
         let endpoint = call.address.endpoint
-        guard let receipt = try? endpoints[endpoint]?.consume(call) else { throw SystemMachineError.memberMismatch }
+        guard let receipt = try? endpoints[endpoint]?.consume(call) else {
+            throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: call.address.ticket, problem: .noMatchingCompletion)
+        }
         if endpoints[endpoint]?.calls.pending.isEmpty == true { endpoints.removeValue(forKey: endpoint) }
         return receipt
     }

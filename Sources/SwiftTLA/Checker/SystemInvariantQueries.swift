@@ -158,7 +158,9 @@ extension SystemSnapshot {
                                                              reuse: exhaustive ? snapshot.turns(for: query.binding) : nil,
                                                              inspectedSites: row?.inspected ?? [:]))
             }
-            guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            guard let model = value as? Spec.Model else {
+                throw SystemMachineError.typeMismatch("invariant owner", Spec.Model.self, type(of: value))
+            }
             return model
         }
         let models = snapshot.models

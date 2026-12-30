@@ -1762,7 +1762,7 @@ extension SystemClaim {
                       let index = concrete.firstIndex(where: { $0.role == role && $0.isLinked == member.isLinked }),
                       concrete[index].isCopies == member.isCopies,
                       !member.isCopies || concrete[index].copyRoles.first?.model == member.copyRoles.first?.model else {
-                    throw SystemMachineError.memberMismatch
+                    throw SystemMachineError.invalidRefinementRole(target: member.role, source: roles[member.role])
                 }
                 return index
             }
@@ -1771,7 +1771,9 @@ extension SystemClaim {
             for wire in Target.wires {
                 guard wires.contains(where: {
                     $0.linkedMember == members[wire.linkedMember] && ($0.carried == nil) == (wire.carried == nil)
-                }) else { throw SystemMachineError.memberMismatch }
+                }) else {
+                    throw SystemMachineError.unknownWire(member: members[wire.linkedMember], output: wire.carried == nil)
+                }
             }
             let starts = start.snapshot.members
             try visitor.visit(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
@@ -1785,7 +1787,7 @@ extension SystemClaim {
                     case let (.some(actual), .some(expected)):
                         try checkConfiguration(actual, against: expected)
                     case (nil, nil): break
-                    default: throw SystemMachineError.memberMismatch
+                    default: throw SystemMachineError.invalidRefinementRole(target: Target.members[index].role, source: concrete[member].role)
                     }
                 }
                 if !Target._hasLinkedMembers { return try start._systemStored(model) }
@@ -1795,7 +1797,9 @@ extension SystemClaim {
     }
 
     private static func checkConfiguration<Member: SystemMemberMachine>(_ member: Member, against target: any SystemMemberMachine) throws {
-        guard let target = target as? Member else { throw SystemMachineError.memberMismatch }
+        guard let target = target as? Member else {
+            throw SystemMachineError.typeMismatch("refinement target", Member.self, type(of: target))
+        }
         guard member.hasSameConfiguration(as: target) else { throw ExplorationError.configurationMismatch }
     }
 }

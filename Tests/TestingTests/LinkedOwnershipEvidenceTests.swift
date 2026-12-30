@@ -73,6 +73,19 @@ extension LinkedOwnershipEvidenceTests {
 }
 
 extension LinkedOwnershipEvidenceTests {
+    @Test("A missing member and a mismatched owner configuration identify the requested slot and type")
+    func malformedStorage() throws {
+        typealias Machine = CountRelay.Interleaving
+        let relay = try Machine.makeMachine()
+        let parts = relay.models
+        #expect(throws: SystemMachineError.missingMember(index: 1, available: 1)) {
+            try parts.model(1, as: _CheckedSubject<FiniteChime>.self)
+        }
+        let mismatch = SystemMachineError.wrongType(site: "owner configuration", expected: String(reflecting: Int.self),
+                                                    actual: String(reflecting: Machine.Configuration.self))
+        #expect(throws: mismatch) { try parts._configuration(as: Int.self) }
+    }
+
     @Test("A foreign child is rejected before it can invalidate the enclosing projection")
     func staleChild() throws {
         typealias Machine = _CheckedSubject<ThreeLevels>
@@ -87,7 +100,9 @@ extension LinkedOwnershipEvidenceTests {
         var replaced = relay
         var parts = replaced.snapshot.members
         parts[leaf.index] = SystemMemberState(try LastUnit(configuredWith: .init()))
-        #expect(throws: SystemMachineError.memberMismatch) { try replaced.install(parts) }
+        let mismatch = SystemMachineError.wrongType(site: "chime", expected: String(reflecting: _CheckedSubject<FiniteChime>.self),
+                                                    actual: String(reflecting: _CheckedSubject<LastUnit>.self))
+        #expect(throws: mismatch) { try replaced.install(parts) }
         #expect(replaced.snapshot == relay.snapshot)
         #expect(try plan.key(root.snapshot) == root.snapshot)
     }

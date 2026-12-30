@@ -96,7 +96,9 @@ struct PendingMembers<Role: Hashable & Sendable>: Sendable {
                                      multipleMatches: Locked<Bool>? = nil) throws -> PendingSource<Child> {
         try members.withLock { children -> PendingSource<Child> in
             if let stored = children[role] {
-                guard let pending = stored as? PendingSource<Child> else { throw SystemMachineError.memberMismatch }
+                guard let pending = stored as? PendingSource<Child> else {
+                    throw SystemMachineError.typeMismatch("pending \(role)", PendingSource<Child>.self, type(of: stored))
+                }
                 return pending
             }
             let pending = PendingSource(child, order: .member, multipleMatches: multipleMatches)
@@ -452,7 +454,7 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle 
 
         mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws -> Bool {
             for index in entries.indices {
-                guard let event = entries[index] else { throw SystemMachineError.memberMismatch }
+                guard let event = entries[index] else { throw SystemMachineError.consumedOccurrence(slot: index) }
                 entries[index] = nil
                 if try !visit(event) { return false }
             }
@@ -492,7 +494,9 @@ extension SystemSnapshot: CollectingOwner {
     /// has no frontier entry and leaves no evidence behind.
     @_documentation(visibility: internal)
     public static func _ownedEnabled(_ action: Action, on model: Spec.Model, query: _AuthoredCursor.Query = .observation) throws -> Bool {
-        guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+        guard let root = model as? any _LinkedComposable else {
+            throw SystemMachineError.missingBinding(Spec.Model.self, "owned execution")
+        }
         let configuration = Spec._refinementConfiguration(of: model)
         if let row = query.binding?.owner as? CompletedRow<Self> {
             guard let observed = row.endpoint(where: { $0.configuration == configuration && $0.owner.matches(model) })
@@ -518,7 +522,7 @@ extension SystemSnapshot: CollectingOwner {
 
     @_documentation(visibility: internal)
     public func _ownedEnabled(_ action: Action, query: _AuthoredCursor.Query = .observation) throws -> Bool {
-        guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
+        guard let root = snapshot.owned else { throw SystemMachineError.missingBinding(Spec.Model.self, "owned enabledness") }
         do {
             let row = query.binding?.owner as? CompletedRow<Self>
             return try hasOwnedBinding(root, selected: action, reuse: turns(for: query.binding),

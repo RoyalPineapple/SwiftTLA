@@ -13,7 +13,7 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
         self.dropped = dropped
         run = { models, messages, services, senderChoices, cursor, visit in
             guard let number = messages.first?.copyNumber, messages.allSatisfy({ $0.copyNumber == number }) else {
-                throw SystemMachineError.memberMismatch
+                throw SystemMachineError.mixedCopyBatch(member: sender, copies: messages.map(\.copyNumber))
             }
             let outputs = try messages.map(Sender._liveOutput)
             let id = MemberID<Sender.SystemModel>(number: number)
@@ -53,7 +53,7 @@ enum ReceiverDemand {
         guard !target.droppedIndices.isEmpty else { self = .delivery; return }
         guard let port = target.outputPort, port >= 0,
               bounds.counts.isEmpty || bounds.counts.indices.contains(port) else {
-            throw SystemMachineError.memberMismatch
+            throw SystemMachineError.invalidPublicationPort(member: target.linkedMember, port: target.outputPort, available: bounds.counts.count)
         }
         let count = bounds[port]
         guard count >= 0 && count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
@@ -144,18 +144,29 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) -> (Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
         let post: Post = { physical, message in
-            guard let driver = physical as? Driver<M>, message.address == nil,
-                  driver.receiver._swiftTLAOutputs._said.isEmpty else { throw SystemMachineError.memberMismatch }
+            guard let driver = physical as? Driver<M> else {
+                throw SystemMachineError.typeMismatch("publishing driver", Driver<M>.self, type(of: physical))
+            }
+            if let address = message.address { throw SystemMachineError.invalidReturnPath(address) }
+            guard driver.receiver._swiftTLAOutputs._said.isEmpty else {
+                throw SystemMachineError.undrainedOutputs(receiver: String(reflecting: M.self))
+            }
             return try driver.publishing(message.value(as: M.Output.self), dropping: dropped)
         }
         let label: Label = { queue, index, endpoint, leases in
-            guard let outbox = queue as? Outbox else { throw SystemMachineError.memberMismatch }
+            guard let outbox = queue as? Outbox else {
+                throw SystemMachineError.typeMismatch("outbox \(endpoint)", Outbox.self, type(of: queue))
+            }
             switch outbox.pending[index] {
             case .event(let event): return M._Outputs._observation(event)
             case .reply(let ticket, let value):
                 let call = try leases.call(at: endpoint, ticket: ticket)
-                guard let address = leases.completion(call), var message = try reply(value, address.operation, true)
-                else { throw SystemMachineError.memberMismatch }
+                guard let address = leases.completion(call) else {
+                    throw SystemMachineError.invalidLease(endpoint: endpoint, ticket: ticket, problem: .noMatchingCompletion)
+                }
+                guard var message = try reply(value, address.operation, true) else {
+                    throw SystemMachineError.wrongReply(expected: address.operation, actual: nil)
+                }
                 message.lease = call
                 message.address = address
                 return message
@@ -163,12 +174,16 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         }
         let deliver: Deliver = { wire, models, demand, cursor, services, visit in
             guard var driver = models.members[wire.linkedMember].driver(for: wire.copyNumber) as? Driver<M> else {
-                throw SystemMachineError.memberMismatch
+                throw SystemMachineError.invalidWire(role: Spec.members[wire.linkedMember].role, copy: wire.copyNumber, problem: .missingDriver)
             }
-            guard let publication = driver.outbox.pending.first else { throw SystemMachineError.memberMismatch }
+            guard let publication = driver.outbox.pending.first else {
+                throw SystemMachineError.emptyMailbox(member: wire.linkedMember, output: true)
+            }
             switch publication {
             case .event(let output):
-                guard let receive else { throw SystemMachineError.memberMismatch }
+                guard let receive else {
+                    throw SystemMachineError.invalidWire(role: Spec.members[wire.linkedMember].role, copy: wire.copyNumber, problem: .missingHandler)
+                }
                 // The handler owns this turn's choices. Drain only the candidate.
                 switch demand {
                 case .acceptance: break
@@ -256,7 +271,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     var endpoint: Int {
         get throws {
-            guard let id = Self.endpoint(for: linkedMember, copy: copyNumber) else { throw SystemMachineError.memberMismatch }
+            guard let id = Self.endpoint(for: linkedMember, copy: copyNumber) else {
+                throw SystemMachineError.invalidWire(role: Spec.members[linkedMember].role, copy: copyNumber, problem: .invalidEndpoint)
+            }
             return id
         }
     }
@@ -277,7 +294,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         var leases = models.leases
         let receipt = try leases.consume(call)
         switch receipt.disposition {
-        case .invalid: throw SystemMachineError.memberMismatch
+        case .invalid: throw SystemMachineError.invalidLease(endpoint: call.address.endpoint, ticket: ticket, problem: .wrongCaller)
         case .retire: step = SystemBoxStep(members: [], requests: [])
         case .resume:
             step = try SystemSnapshot<Spec>.returnStep(value, to: receipt.value, through: call.caller.path[...], models: models)
@@ -320,15 +337,19 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.port = copy == nil ? port : nil
         install = Driver<M>.install
         receiving = { queue in
-            guard let inbox = queue as? Mailbox<Driver<M>.Request>, let head = inbox.pending.first else {
-                throw SystemMachineError.memberMismatch
+            guard let inbox = queue as? Mailbox<Driver<M>.Request> else {
+                throw SystemMachineError.typeMismatch(role, Mailbox<Driver<M>.Request>.self, type(of: queue))
             }
+            guard let head = inbox.pending.first else { throw SystemMachineError.emptyMailbox(member: receiver, output: false) }
             return operation(head.input)
         }
         post = { physical, message in
             let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             let bound = try input(sent)
-            guard try action(bound) == sent, var driver = physical as? Driver<M> else { throw SystemMachineError.memberMismatch }
+            guard try action(bound) == sent else { throw SystemMachineError.unsupportedInput(M.self, sent) }
+            guard var driver = physical as? Driver<M> else {
+                throw SystemMachineError.typeMismatch(role, Driver<M>.self, type(of: physical))
+            }
             // The producer reserved this slot before writing, at input admission
             // or at the addressed send. A broken promise is a fault, never a veto.
             do {
@@ -339,7 +360,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             return driver
         }
         label = { queue, index, endpoint, leases in
-            guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
+            guard let inbox = queue as? Mailbox<Driver<M>.Request> else {
+                throw SystemMachineError.typeMismatch(role, Mailbox<Driver<M>.Request>.self, type(of: queue))
+            }
             let request = inbox.pending[index]
             let sent = try action(request.input)
             var message = try TransitionEffectObservation.door(sent, to: .member(receiver, role), call: Receiver._systemFormalCall(for: sent))
@@ -359,16 +382,23 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         deliver = { wire, models, demand, cursor, services, visit in
             // Bind the receiver and its FIFO at the same live roster index.
             let state = models.members[receiver]
-            guard copy?.number == wire.copyNumber else { throw SystemMachineError.memberMismatch }
+            guard copy?.number == wire.copyNumber else {
+                throw SystemMachineError.copyMismatch(role: role, expected: copy?.number, actual: wire.copyNumber)
+            }
             let index = try copy.map { id in
                 guard let slot = state.copies.firstIndex(where: { $0.number == id.number }) else {
-                    throw SystemMachineError.memberMismatch
+                    throw SystemMachineError.missingCopy(role: role, id: id.description)
                 }
                 return slot
             }
-            guard let machine = (index.map { state.copies[$0].machine } ?? state.base) as? Receiver,
-                  let driver = (index.map { state.copies[$0].driver } ?? state.driver) as? Driver<M> else {
-                throw SystemMachineError.memberMismatch
+            guard let value = index.map({ state.copies[$0].machine }) ?? state.base else {
+                throw SystemMachineError.expectedSingle(role: role)
+            }
+            guard let machine = value as? Receiver else {
+                throw SystemMachineError.typeMismatch(role, Receiver.self, type(of: value))
+            }
+            guard let driver = (index.map { state.copies[$0].driver } ?? state.driver) as? Driver<M> else {
+                throw SystemMachineError.invalidWire(role: role, copy: wire.copyNumber, problem: .missingDriver)
             }
             try driver.visitDelivery(machine, box: receiver, demand: demand, resuming: cursor, services: services,
                 action: action, returnPath: ({ try wire.endpoint }, models.leases), reply: reply,

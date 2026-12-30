@@ -62,7 +62,10 @@ struct RetiredCallerTests {
         let originalHop = try #require(sent.hops.first)
         forged.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
         var pendingLeases = machine.snapshot.leases
-        #expect(throws: SystemMachineError.memberMismatch) { try pendingLeases.complete(original, at: forged) }
+        #expect(throws: SystemMachineError.invalidLease(endpoint: original.address.endpoint, ticket: original.address.ticket,
+                                                        problem: .wrongRoute)) {
+            try pendingLeases.complete(original, at: forged)
+        }
         try pendingLeases.complete(original, at: sent)
         #expect(pendingLeases.completion(original) == sent)
 
@@ -71,7 +74,7 @@ struct RetiredCallerTests {
         let received = try Inventory._stepResponse(response, matching: sent.operation, recording: false)
         #expect(received == nil)
         for recording in [false, true] {
-            #expect(throws: SystemMachineError.memberMismatch) {
+            #expect(throws: SystemMachineError.wrongReply(expected: sent.operation, actual: Inventory._LinkedOperation_remove)) {
                 try Inventory._stepResponse(.remove(true), matching: sent.operation, recording: recording)
             }
         }
@@ -135,11 +138,17 @@ struct RetiredCallerTests {
         // A projected label marks retirement. The saved continuation
         // belongs only to its original caller, even on a stale reply.
         var leases = machine.snapshot.leases
-        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(current) }
+        #expect(throws: SystemMachineError.invalidLease(endpoint: current.address.endpoint, ticket: current.address.ticket,
+                                                        problem: .noMatchingCompletion)) {
+            _ = try leases.consume(current)
+        }
         let owner = original.caller
         let wrongOwner = LeasePool.Call(address: original.address, caller: LeasePool.caller(
             path: owner.path + [0], key: owner.key, lifetime: owner.lifetime, process: owner.process, site: owner.site))
-        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(wrongOwner) }
+        #expect(throws: SystemMachineError.invalidLease(endpoint: wrongOwner.address.endpoint, ticket: wrongOwner.address.ticket,
+                                                        problem: .noMatchingCompletion)) {
+            _ = try leases.consume(wrongOwner)
+        }
         let receipt = try leases.consume(original)
         #expect(receipt.value == sent && receipt.disposition == .retire)
         #expect(leases.disposition(current) == .resume)

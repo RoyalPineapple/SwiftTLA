@@ -29,15 +29,22 @@ private extension ManualRoot {
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
-    static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
-    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
+    static func output(_: TransitionEffectObservation) throws -> Output {
+        throw SystemMachineError.missingBinding(Model.self, "output")
+    }
+    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.missingBinding(Model.self, "load") }
     static func perform(_: Never, on _: inout Model, choices _: ChoiceScript?,
                         assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {}
-    static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { throw SystemMachineError.memberMismatch }
+    static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] {
+        throw SystemMachineError.missingBinding(Model.self, "store")
+    }
 }
 
 private enum MissingOwnedStart: ManualRoot { typealias Model = LampRoom }
 private enum UnsupportedOwner: ManualRoot {
+    static func _ownedInitialValues(configuration _: EmptyModelConfiguration, checking _: inout _FixedConfiguration?) throws -> [Model] {
+        [Model()]
+    }
     // This value has a structural identity but no executable turns.
     struct Model: _HeldFields, Sendable {
         static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws(Visitor.Failure) {}
@@ -69,12 +76,14 @@ private enum BadInitializer: ManualRoot {
 struct OwnedStartBoundaryTests {
     @Test func missingTypedStartRefusesPureTree() {
         typealias Manual = SystemSnapshot<MissingOwnedStart>
-        #expect(throws: SystemMachineError.memberMismatch) { try Manual.initialMachines() }
+        #expect(throws: SystemMachineError.missingBinding(LampRoom.self, "owned initial values")) { try Manual.initialMachines() }
     }
 
     @Test func absentAuthorConformanceRefusesPureTree() {
         typealias Manual = SystemSnapshot<UnsupportedOwner>
-        #expect(throws: SystemMachineError.memberMismatch) { try Manual.initialMachines() }
+        #expect(throws: SystemMachineError.missingBinding(UnsupportedOwner.Model.self, "owned execution")) {
+            try Manual.initialMachines()
+        }
     }
 
     @Test func typedResultsAreFinal() throws {

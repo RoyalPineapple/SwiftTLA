@@ -190,6 +190,12 @@ public final class ServiceCalls: Sendable {
         gateway as? Services
     }
 
+    @_documentation(visibility: internal)
+    public func _gatewayMismatch(_ model: Any.Type, expected: Any.Type) -> SystemMachineError {
+        .wrongType(site: "service gateway for \(String(reflecting: model))", expected: String(reflecting: expected),
+                   actual: gateway.map { String(reflecting: Swift.type(of: $0)) } ?? "nil")
+    }
+
     /// Network roles erase the concrete owner type. Recover its generated
     /// gateway binding only during live execution, before entering the operation.
     func binding<Value>(for type: Value.Type) throws -> (@Sendable (inout Value, ServiceCalls?) throws -> Void)? {
@@ -197,7 +203,7 @@ public final class ServiceCalls: Sendable {
         func resolve<Owner: _LinkedModel>(_ owner: Owner.Type) throws -> (@Sendable (inout Value, ServiceCalls?) throws -> Void)? {
             guard let binding = owner._bindServices else { return nil }
             guard let typed = binding as? (@Sendable (inout Value, ServiceCalls?) throws -> Void) else {
-                throw SystemMachineError.memberMismatch
+                throw SystemMachineError.typeMismatch("service binding", Value.self, Owner.self)
             }
             return typed
         }

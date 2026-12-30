@@ -143,7 +143,9 @@ extension StateMachine {
         guard let receipt else { return nil }
         func project<P: LinkedProvider>(_: P.Type) throws -> RecordedTurn {
             guard let source = before as? SystemSnapshot<P.Declaration>, let destination = after as? SystemSnapshot<P.Declaration>,
-                  let selected = action as? P.Declaration.Action else { throw SystemMachineError.memberMismatch }
+                  let selected = action as? P.Declaration.Action else {
+                throw SystemMachineError.invalidEvidence(owner: P.Declaration.name, site: receipt.inside, problem: .incompatibleTurn)
+            }
             return try RecordedTurn.project(P.Declaration.self, selected, from: source, to: destination, receipt: receipt)
         }
         return try project(owner)
@@ -215,7 +217,9 @@ private extension RecordedTurn.Events {
         }
         if let delivery {
             guard source.wires[delivery].delivery == action, source.queues.indices.contains(delivery),
-                  !source.queues[delivery].pending.isEmpty else { throw SystemMachineError.memberMismatch }
+                  !source.queues[delivery].pending.isEmpty else {
+                throw SystemMachineError.invalidEvidence(owner: S.name, site: delivery + 1, problem: .incompleteDelivery)
+            }
         }
         let wire = delivery.map { source.wires[$0] }
         let head = delivery.flatMap { source.queues[$0].pending.first }
@@ -249,7 +253,9 @@ private extension RecordedTurn.Events {
             } else if let selected, let target = actionCopy(selected) {
                 copy = target
             } else {
-                guard wire == nil, selected == nil, receipt == nil else { throw SystemMachineError.memberMismatch }
+                guard wire == nil, selected == nil, receipt == nil else {
+                    throw SystemMachineError.invalidEvidence(owner: member.role, site: receipt?.inside, problem: .missingCopy)
+                }
                 copy = nil
             }
             // The occurrence belongs only to the selected copy. Pending queues
@@ -257,7 +263,7 @@ private extension RecordedTurn.Events {
             var remaining = after?.copies[...] ?? []
             if let copy {
                 guard let source = before?.copies.first(where: { $0.number == copy.number }) else {
-                    throw SystemMachineError.memberMismatch
+                    throw SystemMachineError.missingCopy(role: member.role, id: String(copy.number))
                 }
                 var destination: SystemMemberCopy?
                 if let index = remaining.firstIndex(where: { $0.number == copy.number }) {
@@ -296,9 +302,13 @@ private extension RecordedTurn.Events {
             // child once to read its own declaration and the recorded events.
             func nested<P: LinkedProvider>(_: P.Type) throws -> Self {
                 typealias Child = SystemSnapshot<P.Declaration>
-                guard before == nil || before is Child, after == nil || after is Child else { throw SystemMachineError.memberMismatch }
+                guard before == nil || before is Child, after == nil || after is Child else {
+                    throw SystemMachineError.invalidEvidence(owner: role, site: receipt?.inside, problem: .incompatibleTurn)
+                }
                 let selected = try input.map { input in
-                    guard let selected = input as? P.Declaration.Action else { throw SystemMachineError.memberMismatch }
+                    guard let selected = input as? P.Declaration.Action else {
+                        throw SystemMachineError.typeMismatch(role, P.Declaration.Action.self, type(of: input))
+                    }
                     return selected
                 }
                 return try Self(P.Declaration.self, selected, from: Child.reportParts(before as? Child),

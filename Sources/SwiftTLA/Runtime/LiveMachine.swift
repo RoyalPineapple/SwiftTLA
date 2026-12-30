@@ -219,7 +219,8 @@ extension SystemSnapshot {
             let configuration = settings
             func execute<Model: _LinkedComposable>(_ model: Model) throws {
                 guard Model.self == Spec.Model.self, Model._Input.self == Action.self, Model._Said.self == Spec.Output.self else {
-                    throw SystemMachineError.memberMismatch
+                    throw SystemMachineError.typeMismatch("live model, input and output", (Spec.Model, Action, Spec.Output).self,
+                                                         (Model, Model._Input, Model._Said).self)
                 }
                 try _runOnModel(&self, input: input.map { $0 as! Model._Input }, cursor: cursor, admitted: admitted, everyStep: everyStep,
                                 schedule: &schedule, services: services, loaded: model,
