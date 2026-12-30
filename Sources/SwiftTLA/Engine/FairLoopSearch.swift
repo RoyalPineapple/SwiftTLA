@@ -348,21 +348,21 @@ struct FairLoopSearch {
     subscript(_swiftTLAChild_splitter _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> TarjanSplitter {
         get {
-            _splitter
+            self._splitter
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _splitter._swiftTLARequests = _swiftTLARequests?.child
+                    self._splitter._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("splitter")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_splitter._swiftTLARequests, from: Self._swiftTLAMember_splitter)
+                        _swiftTLARequests?.take(&self._splitter._swiftTLARequests, from: Self._swiftTLAMember_splitter)
                     }
                 }
-                yield &_splitter
+                yield &self._splitter
             }
             _swiftTLATakeOutputs_splitter(choices: _choices, assertions: _assertions)
         }
@@ -371,21 +371,21 @@ struct FairLoopSearch {
     subscript(_swiftTLAChild_judge _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> GroupJudge {
         get {
-            _judge
+            self._judge
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _judge._swiftTLARequests = _swiftTLARequests?.child
+                    self._judge._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("judge")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
+                        _swiftTLARequests?.take(&self._judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
                     }
                 }
-                yield &_judge
+                yield &self._judge
             }
             _swiftTLATakeOutputs_judge(choices: _choices, assertions: _assertions)
         }
@@ -919,12 +919,12 @@ struct FairLoopSearch {
     private mutating func _swiftTLATakeOutputs_splitter(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_splitter._swiftTLAOutputs._said.isEmpty else {
+        guard !self._splitter._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _splitter._swiftTLAOutputs._said.count == 1 {
-            let _output = _splitter._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
+        if self._splitter._swiftTLAOutputs._said.count == 1 {
+            let _output = self._splitter._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._splitter._swiftTLAOutputs, from: "splitter",
         handler: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -934,10 +934,10 @@ struct FairLoopSearch {
             }
             return
         }
-        var _said = _splitter._swiftTLAOutputs._said
-        _splitter._swiftTLAOutputs._said = []
+        var _said = self._splitter._swiftTLAOutputs._said
+        self._splitter._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
+            _assertions?.consumed(_output, of: self._splitter._swiftTLAOutputs, from: "splitter",
         handler: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -947,8 +947,8 @@ struct FairLoopSearch {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _splitter._swiftTLAOutputs._said.isEmpty {
-            _splitter._swiftTLAOutputs._said = _said
+        if self._splitter._swiftTLAOutputs._said.isEmpty {
+            self._splitter._swiftTLAOutputs._said = _said
         }
     }
 
@@ -958,12 +958,12 @@ struct FairLoopSearch {
     private mutating func _swiftTLATakeOutputs_judge(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_judge._swiftTLAOutputs._said.isEmpty else {
+        guard !self._judge._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _judge._swiftTLAOutputs._said.count == 1 {
-            let _output = _judge._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
+        if self._judge._swiftTLAOutputs._said.count == 1 {
+            let _output = self._judge._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._judge._swiftTLAOutputs, from: "judge",
         handler: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -973,10 +973,10 @@ struct FairLoopSearch {
             }
             return
         }
-        var _said = _judge._swiftTLAOutputs._said
-        _judge._swiftTLAOutputs._said = []
+        var _said = self._judge._swiftTLAOutputs._said
+        self._judge._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
+            _assertions?.consumed(_output, of: self._judge._swiftTLAOutputs, from: "judge",
         handler: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -986,8 +986,8 @@ struct FairLoopSearch {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _judge._swiftTLAOutputs._said.isEmpty {
-            _judge._swiftTLAOutputs._said = _said
+        if self._judge._swiftTLAOutputs._said.isEmpty {
+            self._judge._swiftTLAOutputs._said = _said
         }
     }
 
@@ -1715,7 +1715,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("c7ec0549ae36e6e76153222c3ec88e1690113c4f811a8de1c662f9e868a56382", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("10338d68ee40a88aac041277bab644c290fd50d317995033cdbafc8967209ac6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -736,21 +736,21 @@ struct LassoSearch {
     subscript(_swiftTLAChild_cycles _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> FairCycleSearch {
         get {
-            _cycles
+            self._cycles
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _cycles._swiftTLARequests = _swiftTLARequests?.child
+                    self._cycles._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("cycles")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_cycles._swiftTLARequests, from: Self._swiftTLAMember_cycles)
+                        _swiftTLARequests?.take(&self._cycles._swiftTLARequests, from: Self._swiftTLAMember_cycles)
                     }
                 }
-                yield &_cycles
+                yield &self._cycles
             }
             _swiftTLATakeOutputs_cycles(choices: _choices, assertions: _assertions)
         }
@@ -759,21 +759,21 @@ struct LassoSearch {
     subscript(_swiftTLAChild_paths _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> PathSearch {
         get {
-            _paths
+            self._paths
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                    self._paths._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("paths")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
+                        _swiftTLARequests?.take(&self._paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
                 }
-                yield &_paths
+                yield &self._paths
             }
             _swiftTLATakeOutputs_paths(choices: _choices, assertions: _assertions)
         }
@@ -1513,12 +1513,12 @@ struct LassoSearch {
     private mutating func _swiftTLATakeOutputs_cycles(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_cycles._swiftTLAOutputs._said.isEmpty else {
+        guard !self._cycles._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _cycles._swiftTLAOutputs._said.count == 1 {
-            let _output = _cycles._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _cycles._swiftTLAOutputs, from: "cycles",
+        if self._cycles._swiftTLAOutputs._said.count == 1 {
+            let _output = self._cycles._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._cycles._swiftTLAOutputs, from: "cycles",
         handler: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`answered`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1528,10 +1528,10 @@ struct LassoSearch {
             }
             return
         }
-        var _said = _cycles._swiftTLAOutputs._said
-        _cycles._swiftTLAOutputs._said = []
+        var _said = self._cycles._swiftTLAOutputs._said
+        self._cycles._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _cycles._swiftTLAOutputs, from: "cycles",
+            _assertions?.consumed(_output, of: self._cycles._swiftTLAOutputs, from: "cycles",
         handler: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`answered`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1541,8 +1541,8 @@ struct LassoSearch {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _cycles._swiftTLAOutputs._said.isEmpty {
-            _cycles._swiftTLAOutputs._said = _said
+        if self._cycles._swiftTLAOutputs._said.isEmpty {
+            self._cycles._swiftTLAOutputs._said = _said
         }
     }
 
@@ -1552,12 +1552,12 @@ struct LassoSearch {
     private mutating func _swiftTLATakeOutputs_paths(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_paths._swiftTLAOutputs._said.isEmpty else {
+        guard !self._paths._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _paths._swiftTLAOutputs._said.count == 1 {
-            let _output = _paths._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        if self._paths._swiftTLAOutputs._said.count == 1 {
+            let _output = self._paths._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
         handler: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`received`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1567,10 +1567,10 @@ struct LassoSearch {
             }
             return
         }
-        var _said = _paths._swiftTLAOutputs._said
-        _paths._swiftTLAOutputs._said = []
+        var _said = self._paths._swiftTLAOutputs._said
+        self._paths._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
+            _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
         handler: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`received`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1580,8 +1580,8 @@ struct LassoSearch {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _paths._swiftTLAOutputs._said.isEmpty {
-            _paths._swiftTLAOutputs._said = _said
+        if self._paths._swiftTLAOutputs._said.isEmpty {
+            self._paths._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2536,7 +2536,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("6df8f3ab1da8da73e1f9b70f4feb78f009605d3cf0b6e92824b4f340f566d808", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("0144da8724cbb7bef90e38888891d158b9bf12cc0c89eade40140d02076d8faf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

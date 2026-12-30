@@ -1102,21 +1102,21 @@ struct Checker {
     subscript(_swiftTLAChild_explore _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Explore {
         get {
-            _explore
+            self._explore
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _explore._swiftTLARequests = _swiftTLARequests?.child
+                    self._explore._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("explore")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_explore._swiftTLARequests, from: Self._swiftTLAMember_explore)
+                        _swiftTLARequests?.take(&self._explore._swiftTLARequests, from: Self._swiftTLAMember_explore)
                     }
                 }
-                yield &_explore
+                yield &self._explore
             }
             _swiftTLATakeOutputs_explore(choices: _choices, assertions: _assertions)
         }
@@ -1125,21 +1125,21 @@ struct Checker {
     subscript(_swiftTLAChild_paths _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> PathSearch {
         get {
-            _paths
+            self._paths
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                    self._paths._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("paths")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
+                        _swiftTLARequests?.take(&self._paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
                 }
-                yield &_paths
+                yield &self._paths
             }
             _swiftTLATakeOutputs_paths(choices: _choices, assertions: _assertions)
         }
@@ -1148,21 +1148,21 @@ struct Checker {
     subscript(_swiftTLAChild_replay _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Replay {
         get {
-            _replay
+            self._replay
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _replay._swiftTLARequests = _swiftTLARequests?.child
+                    self._replay._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("replay")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_replay._swiftTLARequests, from: Self._swiftTLAMember_replay)
+                        _swiftTLARequests?.take(&self._replay._swiftTLARequests, from: Self._swiftTLAMember_replay)
                     }
                 }
-                yield &_replay
+                yield &self._replay
             }
             _swiftTLATakeOutputs_replay(choices: _choices, assertions: _assertions)
         }
@@ -1171,21 +1171,21 @@ struct Checker {
     subscript(_swiftTLAChild_judge _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> TemporalJudge {
         get {
-            _judge
+            self._judge
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _judge._swiftTLARequests = _swiftTLARequests?.child
+                    self._judge._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("judge")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
+                        _swiftTLARequests?.take(&self._judge._swiftTLARequests, from: Self._swiftTLAMember_judge)
                     }
                 }
-                yield &_judge
+                yield &self._judge
             }
             _swiftTLATakeOutputs_judge(choices: _choices, assertions: _assertions)
         }
@@ -2461,12 +2461,12 @@ struct Checker {
     private mutating func _swiftTLATakeOutputs_explore(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_explore._swiftTLAOutputs._said.isEmpty else {
+        guard !self._explore._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _explore._swiftTLAOutputs._said.count == 1 {
-            let _output = _explore._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _explore._swiftTLAOutputs, from: "explore",
+        if self._explore._swiftTLAOutputs._said.count == 1 {
+            let _output = self._explore._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._explore._swiftTLAOutputs, from: "explore",
         handler: "explored", location: .init(file: "Checker.swift", line: 286, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2476,10 +2476,10 @@ struct Checker {
             }
             return
         }
-        var _said = _explore._swiftTLAOutputs._said
-        _explore._swiftTLAOutputs._said = []
+        var _said = self._explore._swiftTLAOutputs._said
+        self._explore._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _explore._swiftTLAOutputs, from: "explore",
+            _assertions?.consumed(_output, of: self._explore._swiftTLAOutputs, from: "explore",
         handler: "explored", location: .init(file: "Checker.swift", line: 286, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2489,8 +2489,8 @@ struct Checker {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _explore._swiftTLAOutputs._said.isEmpty {
-            _explore._swiftTLAOutputs._said = _said
+        if self._explore._swiftTLAOutputs._said.isEmpty {
+            self._explore._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2500,12 +2500,12 @@ struct Checker {
     private mutating func _swiftTLATakeOutputs_paths(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_paths._swiftTLAOutputs._said.isEmpty else {
+        guard !self._paths._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _paths._swiftTLAOutputs._said.count == 1 {
-            let _output = _paths._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        if self._paths._swiftTLAOutputs._said.count == 1 {
+            let _output = self._paths._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
         handler: "found", location: .init(file: "Checker.swift", line: 430, column: 5, endLine: 437, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2515,10 +2515,10 @@ struct Checker {
             }
             return
         }
-        var _said = _paths._swiftTLAOutputs._said
-        _paths._swiftTLAOutputs._said = []
+        var _said = self._paths._swiftTLAOutputs._said
+        self._paths._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
+            _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
         handler: "found", location: .init(file: "Checker.swift", line: 430, column: 5, endLine: 437, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2528,8 +2528,8 @@ struct Checker {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _paths._swiftTLAOutputs._said.isEmpty {
-            _paths._swiftTLAOutputs._said = _said
+        if self._paths._swiftTLAOutputs._said.isEmpty {
+            self._paths._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2539,12 +2539,12 @@ struct Checker {
     private mutating func _swiftTLATakeOutputs_replay(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_replay._swiftTLAOutputs._said.isEmpty else {
+        guard !self._replay._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _replay._swiftTLAOutputs._said.count == 1 {
-            let _output = _replay._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _replay._swiftTLAOutputs, from: "replay",
+        if self._replay._swiftTLAOutputs._said.count == 1 {
+            let _output = self._replay._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._replay._swiftTLAOutputs, from: "replay",
         handler: "replayed", location: .init(file: "Checker.swift", line: 439, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2554,10 +2554,10 @@ struct Checker {
             }
             return
         }
-        var _said = _replay._swiftTLAOutputs._said
-        _replay._swiftTLAOutputs._said = []
+        var _said = self._replay._swiftTLAOutputs._said
+        self._replay._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _replay._swiftTLAOutputs, from: "replay",
+            _assertions?.consumed(_output, of: self._replay._swiftTLAOutputs, from: "replay",
         handler: "replayed", location: .init(file: "Checker.swift", line: 439, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2567,8 +2567,8 @@ struct Checker {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _replay._swiftTLAOutputs._said.isEmpty {
-            _replay._swiftTLAOutputs._said = _said
+        if self._replay._swiftTLAOutputs._said.isEmpty {
+            self._replay._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2578,12 +2578,12 @@ struct Checker {
     private mutating func _swiftTLATakeOutputs_judge(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_judge._swiftTLAOutputs._said.isEmpty else {
+        guard !self._judge._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _judge._swiftTLAOutputs._said.count == 1 {
-            let _output = _judge._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
+        if self._judge._swiftTLAOutputs._said.count == 1 {
+            let _output = self._judge._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._judge._swiftTLAOutputs, from: "judge",
         handler: "analyzed", location: .init(file: "Checker.swift", line: 222, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`analyzed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2593,10 +2593,10 @@ struct Checker {
             }
             return
         }
-        var _said = _judge._swiftTLAOutputs._said
-        _judge._swiftTLAOutputs._said = []
+        var _said = self._judge._swiftTLAOutputs._said
+        self._judge._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _judge._swiftTLAOutputs, from: "judge",
+            _assertions?.consumed(_output, of: self._judge._swiftTLAOutputs, from: "judge",
         handler: "analyzed", location: .init(file: "Checker.swift", line: 222, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`analyzed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2606,8 +2606,8 @@ struct Checker {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _judge._swiftTLAOutputs._said.isEmpty {
-            _judge._swiftTLAOutputs._said = _said
+        if self._judge._swiftTLAOutputs._said.isEmpty {
+            self._judge._swiftTLAOutputs._said = _said
         }
     }
 
@@ -3882,7 +3882,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("abae3d74753650f209e9ab2a62758f768dd79de30c27dd784d8d5e320c32bb82", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("4cfac85e819db8ffe0598ecfc060dcd07e61b733b0af45e7ac058d6be6788e0a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

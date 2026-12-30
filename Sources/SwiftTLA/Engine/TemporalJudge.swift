@@ -1081,21 +1081,21 @@ struct TemporalJudge {
     subscript(_swiftTLAChild_paths _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> PathSearch {
         get {
-            _paths
+            self._paths
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _paths._swiftTLARequests = _swiftTLARequests?.child
+                    self._paths._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("paths")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
+                        _swiftTLARequests?.take(&self._paths._swiftTLARequests, from: Self._swiftTLAMember_paths)
                     }
                 }
-                yield &_paths
+                yield &self._paths
             }
             _swiftTLATakeOutputs_paths(choices: _choices, assertions: _assertions)
         }
@@ -1104,21 +1104,21 @@ struct TemporalJudge {
     subscript(_swiftTLAChild_loops _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> FairLoopSearch {
         get {
-            _loops
+            self._loops
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _loops._swiftTLARequests = _swiftTLARequests?.child
+                    self._loops._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("loops")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_loops._swiftTLARequests, from: Self._swiftTLAMember_loops)
+                        _swiftTLARequests?.take(&self._loops._swiftTLARequests, from: Self._swiftTLAMember_loops)
                     }
                 }
-                yield &_loops
+                yield &self._loops
             }
             _swiftTLATakeOutputs_loops(choices: _choices, assertions: _assertions)
         }
@@ -1127,21 +1127,21 @@ struct TemporalJudge {
     subscript(_swiftTLAChild_lassos _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> LassoSearch {
         get {
-            _lassos
+            self._lassos
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _lassos._swiftTLARequests = _swiftTLARequests?.child
+                    self._lassos._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("lassos")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_lassos._swiftTLARequests, from: Self._swiftTLAMember_lassos)
+                        _swiftTLARequests?.take(&self._lassos._swiftTLARequests, from: Self._swiftTLAMember_lassos)
                     }
                 }
-                yield &_lassos
+                yield &self._lassos
             }
             _swiftTLATakeOutputs_lassos(choices: _choices, assertions: _assertions)
         }
@@ -2125,12 +2125,12 @@ struct TemporalJudge {
     private mutating func _swiftTLATakeOutputs_paths(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_paths._swiftTLAOutputs._said.isEmpty else {
+        guard !self._paths._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _paths._swiftTLAOutputs._said.count == 1 {
-            let _output = _paths._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        if self._paths._swiftTLAOutputs._said.count == 1 {
+            let _output = self._paths._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
         handler: "walked", location: .init(file: "TemporalJudge.swift", line: 495, column: 5, endLine: 537, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`walked`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2140,10 +2140,10 @@ struct TemporalJudge {
             }
             return
         }
-        var _said = _paths._swiftTLAOutputs._said
-        _paths._swiftTLAOutputs._said = []
+        var _said = self._paths._swiftTLAOutputs._said
+        self._paths._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _paths._swiftTLAOutputs, from: "paths",
+            _assertions?.consumed(_output, of: self._paths._swiftTLAOutputs, from: "paths",
         handler: "walked", location: .init(file: "TemporalJudge.swift", line: 495, column: 5, endLine: 537, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`walked`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2153,8 +2153,8 @@ struct TemporalJudge {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _paths._swiftTLAOutputs._said.isEmpty {
-            _paths._swiftTLAOutputs._said = _said
+        if self._paths._swiftTLAOutputs._said.isEmpty {
+            self._paths._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2164,12 +2164,12 @@ struct TemporalJudge {
     private mutating func _swiftTLATakeOutputs_loops(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_loops._swiftTLAOutputs._said.isEmpty else {
+        guard !self._loops._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _loops._swiftTLAOutputs._said.count == 1 {
-            let _output = _loops._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _loops._swiftTLAOutputs, from: "loops",
+        if self._loops._swiftTLAOutputs._said.count == 1 {
+            let _output = self._loops._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._loops._swiftTLAOutputs, from: "loops",
         handler: "grouped", location: .init(file: "TemporalJudge.swift", line: 304, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`grouped`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2179,10 +2179,10 @@ struct TemporalJudge {
             }
             return
         }
-        var _said = _loops._swiftTLAOutputs._said
-        _loops._swiftTLAOutputs._said = []
+        var _said = self._loops._swiftTLAOutputs._said
+        self._loops._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _loops._swiftTLAOutputs, from: "loops",
+            _assertions?.consumed(_output, of: self._loops._swiftTLAOutputs, from: "loops",
         handler: "grouped", location: .init(file: "TemporalJudge.swift", line: 304, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`grouped`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2192,8 +2192,8 @@ struct TemporalJudge {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _loops._swiftTLAOutputs._said.isEmpty {
-            _loops._swiftTLAOutputs._said = _said
+        if self._loops._swiftTLAOutputs._said.isEmpty {
+            self._loops._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2203,12 +2203,12 @@ struct TemporalJudge {
     private mutating func _swiftTLATakeOutputs_lassos(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_lassos._swiftTLAOutputs._said.isEmpty else {
+        guard !self._lassos._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _lassos._swiftTLAOutputs._said.count == 1 {
-            let _output = _lassos._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _lassos._swiftTLAOutputs, from: "lassos",
+        if self._lassos._swiftTLAOutputs._said.count == 1 {
+            let _output = self._lassos._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._lassos._swiftTLAOutputs, from: "lassos",
         handler: "selected", location: .init(file: "TemporalJudge.swift", line: 477, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`selected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2218,10 +2218,10 @@ struct TemporalJudge {
             }
             return
         }
-        var _said = _lassos._swiftTLAOutputs._said
-        _lassos._swiftTLAOutputs._said = []
+        var _said = self._lassos._swiftTLAOutputs._said
+        self._lassos._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _lassos._swiftTLAOutputs, from: "lassos",
+            _assertions?.consumed(_output, of: self._lassos._swiftTLAOutputs, from: "lassos",
         handler: "selected", location: .init(file: "TemporalJudge.swift", line: 477, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"))
             do {
                 try SwiftTLA._authoredStep(`selected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -2231,8 +2231,8 @@ struct TemporalJudge {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _lassos._swiftTLAOutputs._said.isEmpty {
-            _lassos._swiftTLAOutputs._said = _said
+        if self._lassos._swiftTLAOutputs._said.isEmpty {
+            self._lassos._swiftTLAOutputs._said = _said
         }
     }
 
@@ -3346,7 +3346,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("d5a1b0d44274ce626fa7b3fbc14ae8664c2ef31670a5986045fba8f5f593d478", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("bf0a40df08d972c2a9d74fc762b11e7d7408d4ef41f09403b29fe112c6ffb431", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

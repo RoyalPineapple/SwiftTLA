@@ -211,21 +211,21 @@ struct ClaimReview {
     subscript(_swiftTLAChild_inspection _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ClaimInspection {
         get {
-            _inspection
+            self._inspection
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _inspection._swiftTLARequests = _swiftTLARequests?.child
+                    self._inspection._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("inspection")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_inspection._swiftTLARequests, from: Self._swiftTLAMember_inspection)
+                        _swiftTLARequests?.take(&self._inspection._swiftTLARequests, from: Self._swiftTLAMember_inspection)
                     }
                 }
-                yield &_inspection
+                yield &self._inspection
             }
             _swiftTLATakeOutputs_inspection(choices: _choices, assertions: _assertions)
         }
@@ -617,12 +617,12 @@ struct ClaimReview {
     private mutating func _swiftTLATakeOutputs_inspection(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_inspection._swiftTLAOutputs._said.isEmpty else {
+        guard !self._inspection._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _inspection._swiftTLAOutputs._said.count == 1 {
-            let _output = _inspection._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
+        if self._inspection._swiftTLAOutputs._said.count == 1 {
+            let _output = self._inspection._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._inspection._swiftTLAOutputs, from: "inspection",
         handler: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -632,10 +632,10 @@ struct ClaimReview {
             }
             return
         }
-        var _said = _inspection._swiftTLAOutputs._said
-        _inspection._swiftTLAOutputs._said = []
+        var _said = self._inspection._swiftTLAOutputs._said
+        self._inspection._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
+            _assertions?.consumed(_output, of: self._inspection._swiftTLAOutputs, from: "inspection",
         handler: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -645,8 +645,8 @@ struct ClaimReview {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _inspection._swiftTLAOutputs._said.isEmpty {
-            _inspection._swiftTLAOutputs._said = _said
+        if self._inspection._swiftTLAOutputs._said.isEmpty {
+            self._inspection._swiftTLAOutputs._said = _said
         }
     }
 
@@ -1221,7 +1221,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("884370166a154e914f71deab0b9d0634fcb3d8c2fb41a8e6cd800dd401585a9a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("041cd8699e2b7c78933fadd174243e8ece158080ef1120e7788321874188ea23", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

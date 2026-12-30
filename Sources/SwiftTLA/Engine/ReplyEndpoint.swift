@@ -152,21 +152,21 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     subscript(_swiftTLAChild_calls _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> LeasePool {
         get {
-            _calls
+            self._calls
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _calls._swiftTLARequests = _swiftTLARequests?.child
+                    self._calls._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("calls")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_calls._swiftTLARequests, from: Self._swiftTLAMember_calls)
+                        _swiftTLARequests?.take(&self._calls._swiftTLARequests, from: Self._swiftTLAMember_calls)
                     }
                 }
-                yield &_calls
+                yield &self._calls
             }
             _swiftTLATakeOutputs_calls(choices: _choices, assertions: _assertions)
         }
@@ -175,21 +175,21 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     subscript(_swiftTLAChild_replies _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Continuations<Answer> {
         get {
-            _replies
+            self._replies
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _replies._swiftTLARequests = _swiftTLARequests?.child
+                    self._replies._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("replies")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_replies._swiftTLARequests, from: Self._swiftTLAMember_replies)
+                        _swiftTLARequests?.take(&self._replies._swiftTLARequests, from: Self._swiftTLAMember_replies)
                     }
                 }
-                yield &_replies
+                yield &self._replies
             }
             _swiftTLATakeOutputs_replies(choices: _choices, assertions: _assertions)
         }
@@ -226,13 +226,13 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     private mutating func _swiftTLATakeOutputs_calls(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_calls)
+        SwiftTLA._dropOwnedOutputs(&self._calls)
     }
 
     private mutating func _swiftTLATakeOutputs_replies(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_replies)
+        SwiftTLA._dropOwnedOutputs(&self._replies)
     }
 
     public typealias Output = Swift.Never

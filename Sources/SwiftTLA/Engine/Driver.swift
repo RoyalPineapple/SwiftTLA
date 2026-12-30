@@ -209,21 +209,21 @@ public struct Driver<M: Model> {
     subscript(_swiftTLAChild_receiver _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> M {
         get {
-            _receiver
+            self._receiver
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _receiver._swiftTLARequests = _swiftTLARequests?.child
+                    self._receiver._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("receiver")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_receiver._swiftTLARequests, from: Self._swiftTLAMember_receiver)
+                        _swiftTLARequests?.take(&self._receiver._swiftTLARequests, from: Self._swiftTLAMember_receiver)
                     }
                 }
-                yield &_receiver
+                yield &self._receiver
             }
             _swiftTLATakeOutputs_receiver(choices: _choices, assertions: _assertions)
         }
@@ -232,21 +232,21 @@ public struct Driver<M: Model> {
     subscript(_swiftTLAChild_inbox _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Mailbox<Request> {
         get {
-            _inbox
+            self._inbox
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _inbox._swiftTLARequests = _swiftTLARequests?.child
+                    self._inbox._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("inbox")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_inbox._swiftTLARequests, from: Self._swiftTLAMember_inbox)
+                        _swiftTLARequests?.take(&self._inbox._swiftTLARequests, from: Self._swiftTLAMember_inbox)
                     }
                 }
-                yield &_inbox
+                yield &self._inbox
             }
             _swiftTLATakeOutputs_inbox(choices: _choices, assertions: _assertions)
         }
@@ -255,21 +255,21 @@ public struct Driver<M: Model> {
     subscript(_swiftTLAChild_outbox _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Mailbox<Publication> {
         get {
-            _outbox
+            self._outbox
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _outbox._swiftTLARequests = _swiftTLARequests?.child
+                    self._outbox._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("outbox")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_outbox._swiftTLARequests, from: Self._swiftTLAMember_outbox)
+                        _swiftTLARequests?.take(&self._outbox._swiftTLARequests, from: Self._swiftTLAMember_outbox)
                     }
                 }
-                yield &_outbox
+                yield &self._outbox
             }
             _swiftTLATakeOutputs_outbox(choices: _choices, assertions: _assertions)
         }
@@ -327,12 +327,12 @@ public struct Driver<M: Model> {
     private mutating func _swiftTLATakeOutputs_receiver(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_receiver._swiftTLAOutputs._said.isEmpty else {
+        guard !self._receiver._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _receiver._swiftTLAOutputs._said.count == 1 {
-            let _output = _receiver._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
+        if self._receiver._swiftTLAOutputs._said.count == 1 {
+            let _output = self._receiver._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._receiver._swiftTLAOutputs, from: "receiver",
         handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -342,10 +342,10 @@ public struct Driver<M: Model> {
             }
             return
         }
-        var _said = _receiver._swiftTLAOutputs._said
-        _receiver._swiftTLAOutputs._said = []
+        var _said = self._receiver._swiftTLAOutputs._said
+        self._receiver._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
+            _assertions?.consumed(_output, of: self._receiver._swiftTLAOutputs, from: "receiver",
         handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -355,21 +355,21 @@ public struct Driver<M: Model> {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _receiver._swiftTLAOutputs._said.isEmpty {
-            _receiver._swiftTLAOutputs._said = _said
+        if self._receiver._swiftTLAOutputs._said.isEmpty {
+            self._receiver._swiftTLAOutputs._said = _said
         }
     }
 
     private mutating func _swiftTLATakeOutputs_inbox(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_inbox)
+        SwiftTLA._dropOwnedOutputs(&self._inbox)
     }
 
     private mutating func _swiftTLATakeOutputs_outbox(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_outbox)
+        SwiftTLA._dropOwnedOutputs(&self._outbox)
     }
 
     @_spi(SwiftTLABinding) public var _swiftTLAPosition_delivery: Swift.Int = 0

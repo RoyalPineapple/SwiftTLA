@@ -914,21 +914,21 @@ struct Explore {
     subscript(_swiftTLAChild_exploration _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ExplorationControl {
         get {
-            _exploration
+            self._exploration
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _exploration._swiftTLARequests = _swiftTLARequests?.child
+                    self._exploration._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("exploration")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_exploration._swiftTLARequests, from: Self._swiftTLAMember_exploration)
+                        _swiftTLARequests?.take(&self._exploration._swiftTLARequests, from: Self._swiftTLAMember_exploration)
                     }
                 }
-                yield &_exploration
+                yield &self._exploration
             }
             _swiftTLATakeOutputs_exploration(choices: _choices, assertions: _assertions)
         }
@@ -937,21 +937,21 @@ struct Explore {
     subscript(_swiftTLAChild_arrival _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ArrivalReview {
         get {
-            _arrival
+            self._arrival
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _arrival._swiftTLARequests = _swiftTLARequests?.child
+                    self._arrival._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("arrival")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_arrival._swiftTLARequests, from: Self._swiftTLAMember_arrival)
+                        _swiftTLARequests?.take(&self._arrival._swiftTLARequests, from: Self._swiftTLAMember_arrival)
                     }
                 }
-                yield &_arrival
+                yield &self._arrival
             }
             _swiftTLATakeOutputs_arrival(choices: _choices, assertions: _assertions)
         }
@@ -1762,7 +1762,7 @@ struct Explore {
     private mutating func _swiftTLATakeOutputs_exploration(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_exploration)
+        SwiftTLA._dropOwnedOutputs(&self._exploration)
     }
 
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
@@ -1771,12 +1771,12 @@ struct Explore {
     private mutating func _swiftTLATakeOutputs_arrival(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_arrival._swiftTLAOutputs._said.isEmpty else {
+        guard !self._arrival._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _arrival._swiftTLAOutputs._said.count == 1 {
-            let _output = _arrival._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _arrival._swiftTLAOutputs, from: "arrival",
+        if self._arrival._swiftTLAOutputs._said.count == 1 {
+            let _output = self._arrival._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._arrival._swiftTLAOutputs, from: "arrival",
         handler: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1786,10 +1786,10 @@ struct Explore {
             }
             return
         }
-        var _said = _arrival._swiftTLAOutputs._said
-        _arrival._swiftTLAOutputs._said = []
+        var _said = self._arrival._swiftTLAOutputs._said
+        self._arrival._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _arrival._swiftTLAOutputs, from: "arrival",
+            _assertions?.consumed(_output, of: self._arrival._swiftTLAOutputs, from: "arrival",
         handler: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1799,8 +1799,8 @@ struct Explore {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _arrival._swiftTLAOutputs._said.isEmpty {
-            _arrival._swiftTLAOutputs._said = _said
+        if self._arrival._swiftTLAOutputs._said.isEmpty {
+            self._arrival._swiftTLAOutputs._said = _said
         }
     }
 
@@ -2701,7 +2701,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("398451edfed1b6b5033f115056fe1457fd10659bdb55bc7911d69a0d6ec696a9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("592f15b470be411906dbcf25c75142ea669b1eadd0b8f8fec7486d1c493206f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

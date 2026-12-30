@@ -547,21 +547,21 @@ package struct LiveExecution {
     subscript(_swiftTLAChild_scheduler _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> Scheduler {
         get {
-            _scheduler
+            self._scheduler
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _scheduler._swiftTLARequests = _swiftTLARequests?.child
+                    self._scheduler._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("scheduler")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_scheduler._swiftTLARequests, from: Self._swiftTLAMember_scheduler)
+                        _swiftTLARequests?.take(&self._scheduler._swiftTLARequests, from: Self._swiftTLAMember_scheduler)
                     }
                 }
-                yield &_scheduler
+                yield &self._scheduler
             }
             _swiftTLATakeOutputs_scheduler(choices: _choices, assertions: _assertions)
         }
@@ -1102,7 +1102,7 @@ package struct LiveExecution {
     private mutating func _swiftTLATakeOutputs_scheduler(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_scheduler)
+        SwiftTLA._dropOwnedOutputs(&self._scheduler)
     }
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -1797,7 +1797,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("9eba4654baedd65b6da2dcd172de65487389f07c5d24550c26013d30dbe1f0d6", _build, [Scheduler.self])
+        return ("f65c6585b8484aee3a9870aa002e943277d2482f1657c949f192e4a417e40dd8", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

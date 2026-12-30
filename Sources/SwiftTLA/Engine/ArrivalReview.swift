@@ -575,21 +575,21 @@ struct ArrivalReview {
     subscript(_swiftTLAChild_review _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ClaimReview {
         get {
-            _review
+            self._review
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _review._swiftTLARequests = _swiftTLARequests?.child
+                    self._review._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("review")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
+                        _swiftTLARequests?.take(&self._review._swiftTLARequests, from: Self._swiftTLAMember_review)
                     }
                 }
-                yield &_review
+                yield &self._review
             }
             _swiftTLATakeOutputs_review(choices: _choices, assertions: _assertions)
         }
@@ -1199,12 +1199,12 @@ struct ArrivalReview {
     private mutating func _swiftTLATakeOutputs_review(
             choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
         ) {
-        guard !_review._swiftTLAOutputs._said.isEmpty else {
+        guard !self._review._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        if _review._swiftTLAOutputs._said.count == 1 {
-            let _output = _review._swiftTLAOutputs._said.removeLast()
-            _assertions?.consumed(_output, of: _review._swiftTLAOutputs, from: "review",
+        if self._review._swiftTLAOutputs._said.count == 1 {
+            let _output = self._review._swiftTLAOutputs._said.removeLast()
+            _assertions?.consumed(_output, of: self._review._swiftTLAOutputs, from: "review",
         handler: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1214,10 +1214,10 @@ struct ArrivalReview {
             }
             return
         }
-        var _said = _review._swiftTLAOutputs._said
-        _review._swiftTLAOutputs._said = []
+        var _said = self._review._swiftTLAOutputs._said
+        self._review._swiftTLAOutputs._said = []
         for _output in _said {
-            _assertions?.consumed(_output, of: _review._swiftTLAOutputs, from: "review",
+            _assertions?.consumed(_output, of: self._review._swiftTLAOutputs, from: "review",
         handler: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1227,8 +1227,8 @@ struct ArrivalReview {
             }
         }
         _said.removeAll(keepingCapacity: true)
-        if _review._swiftTLAOutputs._said.isEmpty {
-            _review._swiftTLAOutputs._said = _said
+        if self._review._swiftTLAOutputs._said.isEmpty {
+            self._review._swiftTLAOutputs._said = _said
         }
     }
 
@@ -1909,7 +1909,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("24af8d8eea54e9922be5fe692228bb83902516e9b9ffc7508d1ff67e61a4e327", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("58751732ccd7c835f334079c2c9481345490f0a56d1beaca4e3bd776649af8a5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -231,21 +231,21 @@ struct RetainedClaims {
     subscript(_swiftTLAChild_review _choices: SwiftTLA.ChoiceScript?,
                       assertions _assertions: SwiftTLA._AuthoredAssertions?) -> ProjectionReview {
         get {
-            _review
+            self._review
         }
         _modify {
             do {
                 if _swiftTLARequests != nil {
-                    _review._swiftTLARequests = _swiftTLARequests?.child
+                    self._review._swiftTLARequests = _swiftTLARequests?.child
                 }
                 _assertions?.enterOwned("review")
                 defer {
                     _assertions?.leaveOwned()
                     if _swiftTLARequests != nil {
-                        _swiftTLARequests?.take(&_review._swiftTLARequests, from: Self._swiftTLAMember_review)
+                        _swiftTLARequests?.take(&self._review._swiftTLARequests, from: Self._swiftTLAMember_review)
                     }
                 }
-                yield &_review
+                yield &self._review
             }
             _swiftTLATakeOutputs_review(choices: _choices, assertions: _assertions)
         }
@@ -783,7 +783,7 @@ struct RetainedClaims {
     private mutating func _swiftTLATakeOutputs_review(
         choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?
     ) {
-        SwiftTLA._dropOwnedOutputs(&_review)
+        SwiftTLA._dropOwnedOutputs(&self._review)
     }
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -1369,7 +1369,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("7813aef880ada825a1e7355d318065975609025b2481382b7238cf6069bc58af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("49122f73304ee02816863085ea456552812e361843a2d4a0569a9bb248a5fe71", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)
