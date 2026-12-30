@@ -8,7 +8,7 @@
 /// For example, the initial state is at level one. Its new successors are at level two, and their new successors are at level three.
 /// This order gives shortest paths from the initial states and keeps the search budget consistent with the number of admitted states.
 ///
-/// `MachineValidation.swift` uses the generated `ExplorationControl` for this search. `ExplorationPrefix` uses it when replay needs an initial part of a search.
+/// `Explore` owns this control. Both the exhaustive checker and `ExplorationPrefix` drive it through `CheckerRun`.
 /// The driver owns the Swift machine objects, the identity table, the property results and the actual successors.
 /// The model decides which search step can occur next. Admission and boundary decisions use `AdmissionPolicy`.
 ///
@@ -33,7 +33,7 @@
 /// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
 /// The driver reports the appropriate observation to the model. No step refuses: a holder calls them from inside its own
 /// steps, where nothing may refuse after a write. A call out of order breaks the invariants below, and the holder's check
-/// (`Explore`, `MachineValidation`'s driver) catches it there.
+/// (`Explore`) catches it there.
 ///
 /// ## What the invariants check
 ///

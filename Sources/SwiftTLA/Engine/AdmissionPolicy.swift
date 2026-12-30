@@ -14,7 +14,7 @@
 ///
 /// ## Inputs and decisions
 ///
-/// `ArrivalReview` owns the exhaustive admission protocol. The driver in `MachineValidation.swift` supplies the observations
+/// `ArrivalReview` owns the exhaustive admission protocol. The driver in `CheckerRun.swift` supplies the observations
 /// and calls this model’s identity and evaluation helpers. `decide` checks the full policy for one set of observations.
 /// `Sampling.swift` also uses the helper for the order of its sampled claims and to decide whether to test the state constraint.
 ///
