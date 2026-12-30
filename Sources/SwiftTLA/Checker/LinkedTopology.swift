@@ -304,7 +304,6 @@ extension SystemSnapshot {
         return types
     }
 
-    func queues(for members: [SystemMemberState]) -> [Mailbox<TransitionEffectObservation>]
     func ownerFields() throws -> [TLARecord.Field] {
         let model = try Self.model(at: self, observing: .fields)
         return try Spec._ownerProjection(model, exported: false).entries.map {
