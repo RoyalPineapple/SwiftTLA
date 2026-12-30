@@ -35,10 +35,7 @@ extension _TurnScheduling {
 public struct _TurnOrder: Sendable {
     var execution: LiveExecution
 
-    private let session: Bool
-
-    init(guarded: Bool = true, session: Bool = false) {
-        self.session = session
+    init(guarded: Bool = true) {
         execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
     }
 
@@ -200,21 +197,23 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     static func run(_ machine: inout Machine, input: Machine.Action?, schedule: inout _TurnOrder,
-                    services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
+                    entry: _TurnOrder.Entry = .actor, services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
-        if let input, !Machine._isInput(input) {
-            throw Machine._notAnInput(input)
-        }
-        // An application run must supply the service capability before the
-        // model is loaded. A refused send cannot even begin a turn.
-        if services == nil, picker != nil, (Machine.self as? any ActorMachine.Type)?.needsGateway == true {
-            throw ServiceWithoutGateway(call: "\(Machine.self)")
-        }
-        try ChoicePicker.$current.withValue(picker) {
-            try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep,
-                                        schedule: &schedule, deliver: deliver)
+        try schedule.withRun(entry) { active in
+            // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
+            if let input, !Machine._isInput(input) {
+                throw Machine._notAnInput(input)
+            }
+            // An application run must supply the service capability before the
+            // model is loaded. A refused send cannot even begin a turn.
+            if services == nil, picker != nil, (Machine.self as? any ActorMachine.Type)?.needsGateway == true {
+                throw ServiceWithoutGateway(call: "\(Machine.self)")
+            }
+            try ChoicePicker.$current.withValue(picker) {
+                try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep,
+                                            schedule: &active, deliver: deliver)
+            }
         }
     }
 
@@ -251,12 +250,38 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension _TurnOrder {
+    enum Entry {
+        case actor, session, drain, reply
+
+        func failure(_ error: any Error) -> LiveExecution.Failure {
+            switch self {
+            case .actor: .actor
+            case .session: .session
+            case .drain: .drain
+            case .reply: error is ServiceReplyOutsideDomain ? .invalidReply : .actor
+            }
+        }
+    }
+
+    /// Enclose loading as well as stepping so an early error never inherits the
+    /// preceding run's commitment, even when no turn could be requested.
+    mutating func withRun<Result>(_ entry: Entry, _ body: (inout Self) throws -> Result) throws -> Result {
+        try execution.begin(inDomain: true)
+        do {
+            let result = try body(&self)
+            try execution.finish()
+            return result
+        } catch {
+            try execution.fail(cause: entry.failure(error))
+            throw error
+        }
+    }
+
     /// An accepted input commits before its outputs leave. Internal turns already
     /// commit in next(), which alone spends the budget and rotates the roster.
     mutating func drive(input: Bool, oldestFirst: Bool, offer: () throws -> Bool,
                         turn: (inout Self) throws -> Bool, publish: () throws -> Void,
                         settle: (Bool) throws -> Void = { _ in }) throws -> Bool {
-        try execution.begin(inDomain: true)
         var settling = false
         do {
             if !oldestFirst && !execution.scheduler.order.isEmpty {
@@ -269,7 +294,6 @@ extension _TurnOrder {
                 case .finished, .refused:
                     settling = true
                     try settle(execution.hasCommitted)
-                    try execution.finish()
                     return demand == .finished
                 case .offer:
                     moved = try offer()
@@ -281,7 +305,6 @@ extension _TurnOrder {
                 demand = LiveExecution.following(demand, moved: moved)
             }
         } catch {
-            try execution.fail(session: session)
             if !settling { try settle(execution.hasCommitted) }
             throw error
         }
@@ -373,7 +396,7 @@ public final class MachineSession<Machine: LiveMachine> {
     public private(set) var machine: Machine
     @ObservationIgnored private var receive: Receive?
     @ObservationIgnored private var running = false
-    @ObservationIgnored private var schedule = _TurnOrder(session: true)
+    @ObservationIgnored private var schedule = _TurnOrder()
 
     init(machine: Machine, receive: @escaping Receive) {
         self.machine = machine
@@ -402,7 +425,7 @@ public final class MachineSession<Machine: LiveMachine> {
         // The run works on a copy, so a handler may read `machine`, which is already the machine after its step.
         var current = machine
         defer { machine = current }
-        try MachineRun.run(&current, input: action, schedule: &schedule,
+        try MachineRun.run(&current, input: action, schedule: &schedule, entry: .session,
                            picking: ChoicePicker(using: &generator)) { outputs, after in
             machine = after
             let state = try after._liveState

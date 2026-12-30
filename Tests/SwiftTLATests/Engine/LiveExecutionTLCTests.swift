@@ -8,7 +8,8 @@ struct LiveExecutionTLCTests {
         typealias Machine = SwiftTLAEngineModels.LiveExecution.Interleaving
         let scenario = CheckRequest<Machine>("commitment", configuration: .init(stepLimit: 2),
             checking: Set(Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "LiveExecution", id: "live-execution",
-                                 importing: ["AdmissionRules", "Scheduler"])
+        let report = try compareEngineWithTLC(scenario, declaration: "LiveExecution", id: "live-execution",
+                                              importing: ["AdmissionRules", "Scheduler"])
+        #expect(report.states == 84)
     }
 }

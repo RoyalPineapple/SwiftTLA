@@ -73,12 +73,14 @@ struct QuietMemberTests {
         var machine = start
         var stores = 0
         var schedule = _TurnOrder()
-        try _runOnModel(
-            &machine, input: .unlock, schedule: &schedule, services: nil, loaded: StartupStore(),
-            store: { model in
-                stores += 1
-                return try start._systemStored(model)
-            }, deliver: { _, _ in })
+        try schedule.withRun(.actor) { active in
+            try _runOnModel(
+                &machine, input: .unlock, schedule: &active, services: nil, loaded: StartupStore(),
+                store: { model in
+                    stores += 1
+                    return try start._systemStored(model)
+                }, deliver: { _, _ in })
+        }
         #expect(schedule.execution.inputCommitted && schedule.execution.committed == 2)
         #expect(stores == 1)
         let settled = try machine._systemModelForStep()

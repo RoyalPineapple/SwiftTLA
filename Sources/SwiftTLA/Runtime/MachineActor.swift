@@ -156,12 +156,10 @@ public actor MachineActor<Machine: ActorMachine> {
     /// refusal). In both cases nothing changed and no output was made. After a committed step, any error stops the
     /// actor (`stopped`).
     public func send(_ action: Machine.Action) throws {
-        let inDomain = stopReason == nil ? try machine._acceptsArguments(action) : false
-        switch LiveExecution.actorAdmission(stopped: stopReason != nil, inDomain: inDomain) {
+        let inDomain = !stopped ? try machine._acceptsArguments(action) : false
+        switch LiveExecution.actorAdmission(stopped: stopped, inDomain: inDomain) {
         case .admit: try run(action)
-        case .stopped:
-            guard let stopReason else { preconditionFailure("The actor has no stop reason.") }
-            throw MachineActorError.stopped(stopReason)
+        case .stopped: throw stoppedError
         case .outOfDomain: throw MachineActorError.outOfDomain
         }
     }
@@ -169,7 +167,7 @@ public actor MachineActor<Machine: ActorMachine> {
     /// Waits for queued deliveries and all the work they enable. External services can still be in flight.
     public func settle() async throws {
         while let pending { await pending.value }
-        if let stopReason { throw MachineActorError.stopped(stopReason) }
+        if stopped { throw stoppedError }
     }
 
     /// The task is both the wake reservation and the completion that settle waits for. The final quiet
@@ -181,19 +179,20 @@ public actor MachineActor<Machine: ActorMachine> {
         case .launch:
             pending = Task {
                 defer { wake(work: false) }
-                guard stopReason == nil else { return }
-                do { try run(nil, draining: true) } catch { _ = stop(error) }
+                guard !stopped else { return }
+                do { try run(nil, entry: .drain) } catch {} // run recorded the terminal cause for settle().
             }
         }
     }
 
     /// Input runs leave linked sites in flight. The deferred run gives the same scheduler all sites,
     /// including any parent handler made ready by a delivery. A turn is never replayed to publish it.
-    private func run(_ input: Machine.Action?, draining: Bool = false) throws {
+    private func run(_ input: Machine.Action?, entry: _TurnOrder.Entry = .actor) throws {
+        let draining = entry == .drain
         var before = observer == nil ? nil : machine.snapshot
         var cause = input
         do {
-            try MachineRun.run(&machine, input: input, schedule: &schedule, services: services, picking: picker,
+            try MachineRun.run(&machine, input: input, schedule: &schedule, entry: entry, services: services, picking: picker,
                                admitted: !draining, everyStep: observer != nil) { outputs, after in
                 if let observer, let from = before {
                     let to = after.snapshot
@@ -208,7 +207,7 @@ public actor MachineActor<Machine: ActorMachine> {
                 wake(work: work)
             }
         } catch {
-            guard schedule.execution.phase == .stopped else { throw error }
+            guard stopped else { throw error }
             throw stop(error)
         }
 
@@ -220,14 +219,16 @@ public actor MachineActor<Machine: ActorMachine> {
                 guard acceptingServices else { return }
                 let answer = await question.ask(gateway)
                 guard acceptingServices, services.give(answer, for: question) else { return }
-                do {
-                    try run(nil)
-                } catch let error as ServiceReplyOutsideDomain {
-                    // A reply outside the checked domain stops even a run that made no progress.
-                    _ = stop(error)
-                } catch {} // run already stopped the actor if it had committed a step.
+                do { try run(nil, entry: .reply) } catch {} // The execution model decided whether the actor stopped.
             }
         }
+    }
+
+    private var stopped: Bool { schedule.execution.phase == .stopped }
+
+    private var stoppedError: MachineActorError {
+        guard let stopReason else { preconditionFailure("The actor has no stop reason.") }
+        return .stopped(stopReason)
     }
 
     private func stop(_ error: any Error) -> MachineActorError {
@@ -242,7 +243,7 @@ public actor MachineActor<Machine: ActorMachine> {
     }
 
     private var acceptingServices: Bool {
-        LiveExecution.actorAdmission(stopped: stopReason != nil, inDomain: true) == .admit
+        LiveExecution.actorAdmission(stopped: stopped, inDomain: true) == .admit
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {

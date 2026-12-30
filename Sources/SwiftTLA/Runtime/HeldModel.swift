@@ -47,7 +47,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 return ran
             }
         }
-        let accepted = try drive(services: services, apply: apply, take: {
+        let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, services: services, apply: apply, take: {
             try $0._take($1, includeStutters: false, services: services)
         }, publish: { model in
             let said = !model._said.isEmpty
@@ -68,10 +68,18 @@ struct _ModelRun<Model: _LinkedModel> {
                         apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
-        var roster = TurnRoster(model, fixed: fixedTurns)
+        try schedule.withRun(.actor) { active in
+            try Self.advance(&model, fixed: fixedTurns, order: &active, services: services,
+                             apply: apply, take: take, publish: step, settle: settle)
+        }
+    }
+
+    private static func advance(_ model: inout Model, fixed: [Model._Turn]?, order: inout _TurnOrder,
+                                services: ServiceCalls?, apply: ((inout Model) throws -> Bool)?,
+                                take: (inout Model, Model._Turn) throws -> Bool,
+                                publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
+        var roster = TurnRoster(model, fixed: fixed)
         let oldest = Model._requiresOldestFirst
-        var active = schedule
-        defer { schedule = active }
         func publish() throws {
             try step(&model)
             // An input or an internal turn can replace a copy without changing
@@ -113,7 +121,7 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(consumed)
             return true
         }
-        return try active.drive(input: apply != nil, oldestFirst: oldest) {
+        return try order.drive(input: apply != nil, oldestFirst: oldest) {
             guard let apply else { throw ExplorationError.configurationMismatch }
             return try taking(apply)
         } turn: { active in

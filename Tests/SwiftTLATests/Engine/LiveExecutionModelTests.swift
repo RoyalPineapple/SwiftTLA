@@ -15,12 +15,14 @@ struct LiveExecutionModelTests {
                 try #require(index < replies.count)
                 return replies[index]
             }
-            let result = try order.drive(input: input, oldestFirst: false, offer: { try answer(.offer) }) { active in
-                try active.execution.next(count: 1) { _, _ -> Int? in
-                    try answer(.settle) ? 1 : nil
-                } != nil
-            } publish: {
-                publications.append(requests.count - 1)
+            let result = try order.withRun(.actor) { run in
+                try run.drive(input: input, oldestFirst: false, offer: { try answer(.offer) }) { active in
+                    try active.execution.next(count: 1) { _, _ -> Int? in
+                        try answer(.settle) ? 1 : nil
+                    } != nil
+                } publish: {
+                    publications.append(requests.count - 1)
+                }
             }
             let moved = replies.indices.filter { replies[$0] }
             #expect(publications == moved)
@@ -42,10 +44,12 @@ struct LiveExecutionModelTests {
         var order = _TurnOrder()
         var attempted = 0
         #expect(throws: Fault.delivery) {
-            try order.drive(input: input, oldestFirst: false, offer: { true }, turn: { active in
-                attempted += 1
-                return try active.execution.next(count: 1) { _, _ in 1 } != nil
-            }, publish: { throw Fault.delivery })
+            try order.withRun(.actor) { run in
+                try run.drive(input: input, oldestFirst: false, offer: { true }, turn: { active in
+                    attempted += 1
+                    return try active.execution.next(count: 1) { _, _ in 1 } != nil
+                }, publish: { throw Fault.delivery })
+            }
         }
         #expect(attempted == (input ? 0 : 1))
         #expect(order.execution.inputCommitted == input)
@@ -56,24 +60,55 @@ struct LiveExecutionModelTests {
 
     @Test func interruptedSessionRetainsSchedulerAge() throws {
         enum Fault: Error { case delivery }
-        var order = _TurnOrder(session: true)
+        var order = _TurnOrder()
         #expect(throws: Fault.delivery) {
-            try order.drive(input: false, oldestFirst: true, offer: { false }, turn: { active in
-                try active.execution.next(count: 2, oldestFirst: true) { _, _ in 1 } != nil
-            }, publish: { throw Fault.delivery })
+            try order.withRun(.session) { run in
+                try run.drive(input: false, oldestFirst: true, offer: { false }, turn: { active in
+                    try active.execution.next(count: 2, oldestFirst: true) { _, _ in 1 } != nil
+                }, publish: { throw Fault.delivery })
+            }
         }
         #expect(order.execution.phase == .idle && order.execution.failure == .session)
         #expect(order.execution.scheduler.order == [2, 1])
         var tried: [Int] = []
-        let accepted = try order.drive(input: true, oldestFirst: true, offer: { true }, turn: { active in
-            try active.execution.next(count: 2, oldestFirst: true) { position, _ -> Int? in
-                tried.append(position)
-                return nil
-            } != nil
-        }, publish: {})
+        let accepted = try order.withRun(.session) { run in
+            try run.drive(input: true, oldestFirst: true, offer: { true }, turn: { active in
+                try active.execution.next(count: 2, oldestFirst: true) { position, _ -> Int? in
+                    tried.append(position)
+                    return nil
+                } != nil
+            }, publish: {})
+        }
         #expect(accepted && tried == [2, 1])
         #expect(order.execution.inputCommitted && order.execution.committed == 0)
         #expect(order.execution.phase == .idle && order.execution.failure == .none)
+    }
+
+    @Test func firstFailureClearsPriorCommitmentAndIdentifiesTheEntry() throws {
+        enum Fault: Error { case loading }
+        let entries: [(_TurnOrder.Entry, LiveExecution.Failure)] = [
+            (.actor, .actor), (.drain, .drain), (.reply, .actor), (.session, .session)
+        ]
+        for (entry, expected) in entries {
+            var order = _TurnOrder()
+            try order.withRun(.actor) { try $0.execution.commitInput() }
+            #expect(throws: Fault.loading) {
+                try order.withRun(entry) { _ in throw Fault.loading }
+            }
+            #expect(order.execution.failure == expected && !order.execution.hasCommitted)
+            #expect(order.execution.phase == (entry == .drain ? .stopped : .idle))
+        }
+        var order = _TurnOrder()
+        do {
+            try order.withRun(.reply) { _ -> Void in throw ServiceReplyOutsideDomain(site: "question", reply: "99") }
+            Issue.record("The invalid reply was accepted")
+        } catch let error as ServiceReplyOutsideDomain {
+            #expect(error.site == "question" && error.reply == "99")
+        }
+        #expect(order.execution.failure == .invalidReply && order.execution.phase == .stopped)
+        #expect(!order.execution.hasCommitted)
+        #expect(throws: Refusal.self) { try order.withRun(.actor) { _ in Issue.record("Stopped run was entered") } }
+        #expect(order.execution.failure == .invalidReply)
     }
 
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
@@ -81,14 +116,20 @@ struct LiveExecutionModelTests {
         typealias Machine = LiveExecution.Interleaving
         let scenario = CheckRequest<Machine>("commitment", configuration: .init(stepLimit: 3),
             checking: Set(Machine.Property.allCases), deadlock: nil)
-        let report = try scenario.checkReport(maximumStates: 100)
+        // Three initial orders and two per nonzero budget count. Both input flags
+        // reach running, successful completion and the four distinct failures.
+        let report = try scenario.checkReport(maximumStates: 108)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record(report.description)
             return
         }
+        #expect(graph.states.count == 108)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
         let states = try graph.states.map { try $0._model(as: LiveExecution.self) }
+        for failure in [LiveExecution.Failure.drain, .invalidReply] {
+            #expect(states.contains { $0.failure == failure && !$0.inputCommitted && $0.committed == 0 && $0.phase == .stopped })
+        }
         #expect(states.contains { $0.failure == .actor && !$0.inputCommitted && $0.committed == 0 && $0.phase == .idle })
         #expect(states.contains { $0.failure == .actor && $0.inputCommitted && $0.committed == 0 && $0.phase == .stopped })
         #expect(states.contains { $0.failure == .session && $0.inputCommitted && $0.committed == 0 && $0.phase == .idle })
