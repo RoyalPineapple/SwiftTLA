@@ -328,9 +328,13 @@ extension SwiftEmitter {
                 cases.append(([pattern] + lines.filter { !$0.isEmpty }).joined(separator: "\n"))
                 continue
             }
+            let choices = step.picks ? "_choices" : "nil"
+            func selected(_ call: String) -> String {
+                step.picks ? "try SwiftTLA._pickInPlace(choices: nil) { _choices in \(call) }" : call
+            }
             guard let place = step.turn else {
-                let call = "try SwiftTLA._authoredStep(_model.`\(step.method)`())"
-                let take = step.picks ? "try SwiftTLA._pickInPlace { \(call) }" : call
+                let arguments = attemptArguments([], choices: choices, assertions: "nil")
+                let take = selected("try SwiftTLA._authoredStep(_model.`\(step.method)`(\(arguments)))")
                 cases.append("""
                 \(pattern)
                     \(admit)
@@ -343,9 +347,10 @@ extension SwiftEmitter {
             }
             var saved: [VariableID: String] = [:]
             let turn = try checkedTurn(checked.turns[place.index], process: place.process, binding: nil,
-                here: self.location(ofTurn: place), on: "_model", storage: [:], services: "nil", kept: &saved)
+                here: self.location(ofTurn: place), on: "_model", storage: [:], services: "nil",
+                choices: choices, assertions: "nil", kept: &saved)
             guard saved.isEmpty else { throw unsupported("a standalone in-place turn with suspended locals") }
-            let call = step.picks ? "try SwiftTLA._pickInPlace { \(turn.call) }" : turn.call
+            let call = selected(turn.call)
             cases.append("""
             \(pattern)
                 \(admit)

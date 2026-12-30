@@ -107,11 +107,16 @@ extension SwiftEmitter {
         }
     }
 
+    /// The authored inputs followed by the choice script and assertion recorder.
+    func attemptArguments(_ values: [String], choices: String = "_choices", assertions: String = "_assertions") -> String {
+        (values + ["_swiftTLAChoices: \(choices)", "_swiftTLAAssertions: \(assertions)"]).joined(separator: ", ")
+    }
+
     /// The arguments of a turn, read from the state the turn starts in.
     private func turnArguments(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, slots: [FieldID: VariableID], binding: BinderID?,
         services: String, read: (VariableID) throws -> String
-    ) throws -> String {
+    ) throws -> [String] {
         let arguments = try call.arguments { value, bound in
             try processValue(value, bound: bound, slots: slots, binding: binding) { field in
                 guard let slot = slots[field] else { throw unsupported("a process argument outside the saved locals") }
@@ -121,7 +126,7 @@ extension SwiftEmitter {
         guard let arguments else { throw unsupported("a process turn missing a checked argument") }
         var values = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
         if call.isServiceReply { values.append("_swiftTLACalls: " + services) }
-        return values.joined(separator: ", ")
+        return values
     }
 
     /// Only a process waiting at this site demands its binding. The ordinary
@@ -214,12 +219,12 @@ extension SwiftEmitter {
         return model.surface.targetBinding && !turn.isImplicit ? Gate.Record.stepAccess(name) : name
     }
 
-    /// The author's method of turn `place`, called on `$0` with the turn's arguments.
+    /// The author's method of turn `place`, called on the current candidate with the turn's arguments.
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?, result: String) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
         let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
-        let step = "$0.`\(localTurnName(turn))`(\(arguments))"
+        let step = "_attempt.`\(localTurnName(turn))`(\(attemptArguments(arguments)))"
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
 
@@ -228,8 +233,9 @@ extension SwiftEmitter {
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
-        binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "$0",
-        storage: [VariableID: String]? = nil, services: String, kept: inout [VariableID: String]
+        binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "_attempt",
+        storage: [VariableID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
+        kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
@@ -275,7 +281,8 @@ extension SwiftEmitter {
         var invoke = ""
         if !receiving {
             let arguments = try turnArguments(call, slots: slots, binding: binding, services: services, read: initial)
-            invoke = "\(receiver).`\(localTurnName(call))`(\(arguments))"
+            let inputs = attemptArguments(arguments, choices: choices, assertions: assertions)
+            invoke = "\(receiver).`\(localTurnName(call))`(\(inputs))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty

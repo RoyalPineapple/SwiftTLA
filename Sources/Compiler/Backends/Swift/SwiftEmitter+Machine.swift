@@ -1926,10 +1926,10 @@ extension SwiftEmitter {
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.id) else { return nil }
         let turn = place.map { authoredProcesses[$0.process].turns[$0.index] }
-        let arguments = turn != nil ? "" : zip(labels, action.bindings).map { label, binding in
+        let arguments = turn != nil ? [] : zip(labels, action.bindings).map { label, binding in
             let value = binder(binding.binder)
             return label.map { "\($0): \(value)" } ?? value
-        }.joined(separator: ", ")
+        }
         // What the successor snapshot holds for each variable outside State.
         var kept: [VariableID: String] = [:]
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
@@ -1946,12 +1946,13 @@ extension SwiftEmitter {
             }
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
-        var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
+        let invoke = "_attempt.`\(name)`(\(attemptArguments(arguments)))"
+        var entry = "", destination = "", call = "try SwiftTLA._authoredStep(\(invoke))"
         var pends = false
         let reply = returnsValue(name)
         if reply {
             entry = "var _reply: SwiftTLA.TransitionEffectObservation?"
-            call = "_reply = try SwiftTLA._linkedResult($0.`\(name)`(\(arguments)), operation: \(String(reflecting: action.renderedName)))"
+            call = "_reply = try SwiftTLA._linkedResult(\(invoke), operation: \(String(reflecting: action.renderedName)))"
         }
         let counters = authoredProcesses.indices.compactMap { ordinal in counter(of: ordinal).map { (ordinal, $0) } }
         if !counters.isEmpty {
@@ -2023,17 +2024,18 @@ extension SwiftEmitter {
             if let effects, stateMemberNames[effects.id] != nil { throw unsupported("requests kept in State") }
             waits = "\nif case .pending = _turn, \(same.joined(separator: ", ")) { return }"
         }
-        let visited = reply ? "candidate, _reply" : "candidate, nil"
-        let visitor = effects == nil ? ") { _next in" : """
-            , said: { SwiftTLA._takeSaid(&$0) }, effects: { _next, _effects in
+        let visitor = effects == nil ? ") { _next, _choices in" : """
+            , said: { SwiftTLA._takeSaid(&$0) }, effects: { _next, _effects, _choices in
             """
         return """
         \(entry)
         let _model = state
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion)resuming: _cursor, { \(call) }\(visitor)
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion)resuming: _cursor, { _attempt, _choices, _assertions in
+            \(call)
+        }\(visitor)
             \(destination)
             let candidate = \(successor)\(waits)
-            try visit(\(visited))
+            try visit(candidate, \(reply ? "_reply" : "nil"), _choices)
         }\(effects == nil ? "" : ")")
         """
     }
@@ -2049,8 +2051,10 @@ extension SwiftEmitter {
         let start = "from state: Self\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters)"
         let request = isServiceReply(action.id) ? ", _request: (\(nativeStringType)) throws -> SwiftTLA.ServiceCalls?" : ""
         return DeclSyntax(stringLiteral: """
-        private static func _visitSuccessors\(action.id.ordinal)(\(start)\(request), resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors\(action.id.ordinal)(
+            \(start)\(request), resuming _cursor: SwiftTLA._AuthoredCursor?,
+            _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+        ) throws {
             \(body)
         }
         """)
@@ -2299,7 +2303,7 @@ extension SwiftEmitter {
         \(sentByHolder)
         \(replyTransport)
         private func _visitOutcomes(for action: Action\(request), resuming _cursor: SwiftTLA._AuthoredCursor?,
-                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
             switch action {
                 \(visitorCases.joined(separator: "\n"))
             }
@@ -2335,11 +2339,11 @@ extension SwiftEmitter {
                         \(selectedAdmission)
                         try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
                             try _visitOutcomes(for: action\(checking), resuming: cursor, accept)
-                        }, { next, reply in
+                        }, { next, reply, _choices in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
                                 guard try visit(.step(.init(action: action, successor: next, outputs: \(effects),
-                                    reply: reply, branch: branch))) else {
+                                    reply: reply, branch: branch, choices: _choices))) else {
                                     throw _StopSuccessorTraversal()
                                 }
                             } catch {
@@ -2366,7 +2370,7 @@ extension SwiftEmitter {
                                   resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
             \(sendAdmission)
             return try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action\(forward), resuming: _cursor, visit)
+                try _visitOutcomes(for: action\(forward), resuming: _cursor) { next, reply, _ in visit(next, reply) }
             }
         }
         """)
