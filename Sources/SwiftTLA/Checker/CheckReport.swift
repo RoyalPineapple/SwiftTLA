@@ -684,7 +684,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 if let receipts = partialFindings.receipts[property] { goalReceipts[property] = receipts }
                 try appendReachedGoal(property, path: path, boundary: nil)
             } else if let path = partialFindings.temporalSafety[property], let first = path.first {
-                appendResult(property, observed: .violated, verdict: "VIOLATED · outside the retained graph",
+                appendResult(property, observed: .violated, verdict: "VIOLATED · concrete safety prefix",
                     temporalReason: .violatingSafetyPrefix)
                 lines.append(try "\(traceStart) \(describeTraceState(first.state))")
                 for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }

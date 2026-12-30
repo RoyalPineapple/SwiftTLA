@@ -643,6 +643,12 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
                   !claims.isEmpty else { throw ExplorationError.configurationMismatch }
             continuation = (copy engine, question)
         }
+        // An exhaustive check ranks retained witnesses by the claim's order.
+        // Partial results instead need the earliest concrete occurrence.
+        if !engine.searchedAll {
+            for (claim, first) in firstPrefix { temporalProbeWitnesses[claim] = first }
+        }
+        firstPrefix.removeAll()
         self.discovery = discovery
         return try CheckedGraph(self, sharingActorRows: sharingActorRows)
     }
@@ -680,6 +686,21 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool, level: Int) {
         rejected.append((property, leaf, move, level))
+    }
+
+    func rejectedNow(_ property: Machine.Property) -> Bool {
+        rejected.contains { $0.property == property }
+    }
+
+    /// Keep a single occurrence until we know whether this search completes.
+    /// A boundary observed earlier already owns the first prefix.
+    private var firstPrefix: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
+
+    mutating func observePrefix(_ property: Machine.Property, snapshot: Machine.Identity,
+                                predecessor: Int?, action: Machine.Action?) {
+        guard firstPrefix[property] == nil, temporalProbeWitnesses[property] == nil else { return }
+        firstPrefix[property] = (snapshot, Arrival(source: predecessor, action: action,
+                                                  occurrence: pendingMove, receipt: incomingReceipt))
     }
 
     /// The arrival now has a committed slot. Fold by declaration and breadth-first rank.

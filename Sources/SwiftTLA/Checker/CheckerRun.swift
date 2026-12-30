@@ -510,7 +510,7 @@ public struct CheckerRun {
                          frozen: () -> Void = {}, account: () throws -> Void = {},
                          constraint: () throws -> Bool,
                          identity: () throws -> (index: Int?, moved: Bool),
-                         safetyProbe: (_ visit: Int) throws -> [Bool] = { _ in [] },
+                         safetyProbe: () throws -> [Bool] = { [] },
                          goals: () throws -> [Bool] = { [] },
                          invariants: () throws -> [Bool] = { [] }) throws -> Checker.Output {
         var request = try ask(.arrive(changed: .init(members: changed), containsGoal: .init(members: containsGoal),
@@ -528,7 +528,7 @@ public struct CheckerRun {
                 let answer = try identity()
                 request = try ask(.identity(seen: (answer.index ?? -1) + 1, moved: answer.moved))
             case .probeTemporal, .temporal:
-                let failed = try safetyProbe(checkedVisit)
+                let failed = try safetyProbe()
                 request = try ask(failed.isEmpty ? .probed : .observedBoundary(failed: .init(members: failed)))
             case .reachability:
                 request = try ask(.observedGoals(found: .init(members: goals())))
@@ -1156,6 +1156,9 @@ extension CheckerRun {
                 guard let failure else { continue }
                 evidence?.reject(property, leaf: failure.leaf, move: failure.move, level: level)
                 let broken = deciding && decisive.contains(property)
+                if !boundary && !broken && binding.entirelyFinite {
+                    evidence?.observePrefix(property, snapshot: target.snapshot, predecessor: predecessor, action: action)
+                }
                 guard broken || (boundary && reported.insert(property).inserted) else { continue }
                 let finding = MachineValidationEvent<Machine>.temporalSafetyProbeFailure(
                     property: property, snapshot: target.snapshot, predecessor: predecessor, action: action)
@@ -1278,10 +1281,11 @@ extension CheckerRun {
                     recordRedirect(to: id, identity: key)
                 }
                 return (probe.id, redirected)
-            }, safetyProbe: { visit in
+            }, safetyProbe: {
                 observedSafety = true
-                try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, level: level, boundary: true)
-                return claims.map { evidence?.boundaryVisit(for: $0) == visit }
+                try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
+                                  level: level, boundary: true, deciding: !initial)
+                return claims.map { evidence?.rejectedNow($0) == true }
             }, goals: {
                 let matches = try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
                 if capture != nil { capturedGoals = matches }
@@ -1295,17 +1299,15 @@ extension CheckerRun {
                                           identity: value, excluded: boundary != nil,
                                           expandingSource: boundary != nil && parent?.snapshot == snapshot)
                 if capture != nil { capturedInvariants = broken }
-                // Admission, budget and the shorter-stop rule stay with Explore. Only a
-                // concrete arrival in scope can break the extra finite safety bit.
-                if !decisive.isEmpty {
-                    var failed = false
-                    if boundary == nil && !redirected && !broken.contains(true) {
-                        observedSafety = true
-                        failed = try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
-                                                   level: level, boundary: false, deciding: true)
-                    }
-                    broken.append(failed)
+                // An arrival owes its finite observations before Explore can charge
+                // the state limit. Exclusions and VIEW aliases have their own probe.
+                var failed = false
+                if retaining && boundary == nil && !redirected && (!stopOnViolation || !broken.contains(true)) {
+                    observedSafety = true
+                    failed = try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
+                                               level: level, boundary: false, deciding: true)
                 }
+                if !decisive.isEmpty { broken.append(failed) }
                 return broken
             })
             // The engine probes exclusions and redirects during review. Bind every
