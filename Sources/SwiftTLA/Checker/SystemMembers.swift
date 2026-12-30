@@ -194,11 +194,6 @@ extension SystemMemberMachine {
     }
 
     @_documentation(visibility: internal)
-    public func _visitSystemTurn(of turn: Action, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        if selected == nil || selected == turn { try visitOutcomes(for: turn, visit) }
-    }
-
-    @_documentation(visibility: internal)
     public func _visitSystemTurn(of turn: Action, for selected: Action?, room: () throws -> Bool,
                                  current: @autoclosure () -> Bool, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard selected == nil || selected == turn else { return }
