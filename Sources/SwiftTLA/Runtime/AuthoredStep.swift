@@ -212,7 +212,7 @@ public final class _AuthoredAssertions: Sendable {
 
     /// Whether the assert in `file` (its `#fileID`) at `line` and `column` has a claim of its own.
     func knows(file: String, line: UInt, column: UInt) -> Bool {
-        sites.map { $0.contains { $0.locates(file: file, line: line, column: column, assertions: nil) } } ?? true
+        sites.map { $0.contains { $0.locates(file: file, line: line, column: column) } } ?? true
     }
 
     struct AssertionPlace: Sendable {
