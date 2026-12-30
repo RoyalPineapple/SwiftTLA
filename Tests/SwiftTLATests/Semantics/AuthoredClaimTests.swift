@@ -56,7 +56,7 @@ struct AuthoredClaimTests {
         #expect(calls.withLock { $0 } == [0, 1])
     }
 
-    @Test("A requested Swift getter constructs arguments eagerly and skips stuttering relations")
+    @Test("One move observation constructs both arguments but skips unchanged selections")
     func selectedMoves() throws {
         let entries = Locked(0)
         let relations = Locked(0)
@@ -64,21 +64,19 @@ struct AuthoredClaimTests {
             let value: Int
             let entries: Locked<Int>
             let relations: Locked<Int>
-            var property: TemporalProperty {
+            func property(next: Int) -> TemporalProperty {
                 entries.withLock { $0 += 1 }
-                return .all([.alwaysStep(on: value) { old, new in
+                return .all([._alwaysStep(on: value, next: next) { old, new in
                     relations.withLock { $0 += 1 }
                     return new > old
-                }, .alwaysStep(on: value % 2) { _, _ in
+                }, ._alwaysStep(on: value % 2 == 0, next: next % 2 == 0) { _, _ in
                     relations.withLock { $0 += 1 }
                     return false
                 }])
             }
         }
         let formula = _TemporalPredicate<Int>.bind(.all([.always(.move), .always(.move)])) { start, end in
-            _withTemporalSelections([end, end % 2]) {
-                Pair(value: start, entries: entries, relations: relations).property
-            }
+            Pair(value: start, entries: entries, relations: relations).property(next: end)
         }
         let finite = FiniteSafety(bound: formula)
         #expect(try finite.firstFailure(from: nil, to: 0) == nil)

@@ -863,9 +863,19 @@ struct ModelReader {
                         case .leadsTo(let from, let to): return .leadsTo(moved(from), moved(to))
                         case .eventuallyIfEver(let from, let to): return .eventuallyIfEver(moved(from), moved(to))
                         case .conditional(let test, let yes, let no): return .conditional(moved(test), then: try carried(yes), else: try carried(no))
-                        case .alwaysStep:
-                            throw expressions.refuse(node, "`\(temporal.name.swift)` of `\(name)` looks at steps; "
-                                + "a member's claim about steps is not exported to TLA+ yet.")
+                        case .alwaysStep(let selected, let before, let after, let predicate):
+                            if let outputs, selected.readFields.contains(outputs) {
+                                throw expressions.refuse(node, "\(temporal.name.swift) of \(name) selects outputs consumed by the holder.")
+                            }
+                            // The two argument slots belong to this particular occurrence.
+                            // Allocate both even when the closure ignores one of them.
+                            let used = Stmt.locals(in: [.when(predicate, predicate.span)])
+                            let names = Held.fresh([before, after] + used, of: member.model, &scope)
+                            let move = held.move(parameter: { id, span in
+                                .parameter(id, parameters[id.index].type, at: span)
+                            }, local: { names[$0]! })
+                            return .alwaysStep(on: moved(selected), before: names[before]!, after: names[after]!,
+                                               predicate: predicate.moved(move))
                         }
                     }
                     let domains = temporal.parameters.map { parameter -> Model.Parameter in

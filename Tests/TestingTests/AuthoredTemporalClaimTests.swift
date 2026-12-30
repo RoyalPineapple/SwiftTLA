@@ -23,6 +23,35 @@ struct AuthoredTemporalClaimTests {
         #expect(report.claims["climbs"] == .held)
     }
 
+    @Test("The leaf selects each endpoint with its own offset and reads the predicate on the source")
+    func selectedLeaf() throws {
+        var machine = try TypedStepLeaf.makeMachine()
+        let ids = try machine.temporalPropertyIds(checking: [.shiftedBounds])
+        #expect(ids[.shiftedBounds] == ["1", "2"])
+        let formulas = try machine.temporalProperties(checking: [.shiftedBounds])
+        let tests = try #require(formulas[.shiftedBounds]).predicates
+        let zero = machine.snapshot
+        try machine.step(.advance)
+        let one = machine.snapshot
+        try machine.step(.advance)
+        let two = machine.snapshot
+        let first = try tests.map { try $0(zero, one) }
+        let second = try tests.map { try $0(one, two) }
+        #expect(first == [true, true, true, true])
+        // The Bool stays true. Only the second shifted value reaches four.
+        #expect(second == [true, true, true, false])
+    }
+
+    @Test("A holder skips the unchanged Bool on its first move and rejects the second")
+    func selectedHolder() async throws {
+        let report = try await #check(TypedStepHolder.self, claims: \.finishesEarly, failing: \.finishesEarly)
+        #expect(report.outcome == .violated("finishesEarly"))
+        #expect(report.claims == ["finishesEarly": .violated])
+        let trace = try #require(report.trace)
+        #expect(trace.cycleStart == nil)
+        #expect(trace.steps.map { $0.turn?.events.moves.first?.action } == [nil, "advance", "advance"])
+    }
+
     @Test("a step claim that a step breaks fails")
     func stepClaimFails() async throws {
         var report: CheckReport?
