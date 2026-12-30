@@ -484,7 +484,10 @@ extension ParserSession {
                 declarationLocations.sentByHolder[action.swiftName, default: []].append(index)
             }
             do throws(SourceParseDiagnostic) {
-                if model.holdsMembers, parameter.domain != nil {
+                if let written = parameter.domain,
+                   let property = Gate.modelPropertyName(in: written, model: model.typeName),
+                   model.memberGetters.contains(property.sourceIdentifierName),
+                   let input = action.input, input.fairness != .weakEach, input.fairness != .strongEach {
                     // A holder binds an authored turn. Its @In function on the complete
                     // owner supplies both enumeration and membership. There are no
                     // independent values to enumerate from the owner's scalar layout.

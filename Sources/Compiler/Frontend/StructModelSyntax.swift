@@ -85,6 +85,7 @@ package struct StructModelSyntax {
     var throwingMethods: Set<String> = []
     let procedures: [FunctionDeclSyntax]
     let effectDeclaration: String?
+    let memberGetters: Set<String>
     /// Whether the model holds members (`@Owned` or `@Linked`). Such a model keeps no outputs in its state: what it says
     /// leaves it, so it has no `lastOutputs` a claim could read.
     let holdsMembers: Bool
@@ -521,13 +522,20 @@ package struct StructModelSyntax {
         let identity = processes.isEmpty && holder == nil ? nil
             : GeneratedSwiftDigest.hash(type: model.name.text, declaration: holder?.declaration ?? model,
                 members: [], dependencies: checked.libraryBodies)
+        let memberGetters = Set(model.memberBlock.members.enumerated().compactMap { index, item -> String? in
+            guard holder?.layout.contains(index) == false,
+                  let binding = item.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                  binding.accessorBlock != nil else { return nil }
+            return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
+        })
         return Self(model: model, layoutMembers: members.map(\.element), state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
             enabledSites: checked.enabledSites.filter { holder == nil || $0.site.path.isEmpty },
             checkedModel: fieldOwner, actionOwner: checked.model,
             checkedInputs: checked.authoredInputs,
             libraryBodies: checked.libraryBodies, turnIdentity: identity,
-            procedures: procedures, effectDeclaration: effects?.name, holdsMembers: holder != nil || header.isSystem,
+            procedures: procedures, effectDeclaration: effects?.name, memberGetters: memberGetters,
+            holdsMembers: holder != nil || header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)

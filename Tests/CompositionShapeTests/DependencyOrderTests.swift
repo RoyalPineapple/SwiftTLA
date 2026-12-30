@@ -259,8 +259,7 @@ extension DependencyOrderTests {
             if armed { try member.step(.arm(failAt: 2)) }
             return SystemMemberState(member)
         }
-        return .init(members: members,
-                     configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
+        return .init(configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
     }
 
     @Test("The same live roster supplies every input and turn in one visit")
@@ -340,8 +339,7 @@ extension DependencyOrderTests {
                 return SystemMemberState(stored)
             }
             let members = [SystemMemberState(witness)] + others
-            let source = Network(members: members,
-                                 configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
+            let source = Network(configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
             var seen: [Int?] = []
             do {
                 try source.visitOutcomes(for: nil) { event in
