@@ -33,7 +33,7 @@ extension SwiftBackend {
                 guard let member = owner.claimIndices.first(where: { $0.value == claim.index })?.key,
                       let declaration = header.checks[member], declaration.name == claim.name else { throw unsupported() }
                 property = ".`\(spelling)`"
-                getter = "$0._swiftTLAInvariant_" + spelling
+                getter = "_model._swiftTLAInvariant_" + spelling
             case .member(let field, let child, _, let origin):
                 let role = model.fields[field.index].name.unescapedSwift
                 if role == receiver { continue }
@@ -44,7 +44,7 @@ extension SwiftBackend {
                 // actual storage ID. Strip only that verified role's prefix.
                 let local = String(spelling.dropFirst(role.count + 1))
                 property = ".`\(role)`(.`\(local)`)"
-                getter = "$0.`\(role)`._swiftTLAInvariant_" + local
+                getter = "_model.`\(role)`._swiftTLAInvariant_" + local
             case .scheduler:
                 throw unsupported()
             }
@@ -53,7 +53,7 @@ extension SwiftBackend {
             }
             let formal = String(reflecting: claim.name.tla ?? spelling)
             rows.append(".invariant(\(property), name: \(formal), swiftName: \(String(reflecting: spelling)), "
-                + "observesSystem: .fields) { \(getter) }")
+                + "observesSystem: .fields) { _model, _ in \(getter) }")
         }
         return """
             public static var claims: [SwiftTLA.SystemClaim<Self>] {
