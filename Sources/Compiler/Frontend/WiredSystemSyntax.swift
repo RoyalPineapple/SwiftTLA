@@ -156,6 +156,8 @@ package enum WiredSystemSyntax {
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
+        /// Configuration is stored in field order. An authored init may take those labels in a different order.
+        package let startParameters: [String]
     }
 
     /// The role of the model's own part, as a box of its system: `self`.
@@ -435,6 +437,8 @@ package enum WiredSystemSyntax {
         do { built = try header.initialization(in: system) } catch {
             throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
+        let startParameters = built.initializer?.signature.parameterClause.parameters.map { $0.firstName.sourceIdentifierName }
+            ?? configuration.map(\.field.name)
         let members = try marked.map {
             try member($0.variable, binding: $0.binding, name: $0.name, role: $0.role,
                 copiesOf: header.copyType(of: $0.name), in: system, built: built.members[$0.name], supplied: $0.supplied)
@@ -447,7 +451,7 @@ package enum WiredSystemSyntax {
             }
             return System(members: members, requirements: [], handlers: handlers, sendSites: [:],
                 sentOperations: [:], header: header, claims: claims, actionConstraints: actionConstraints,
-                own: nil, configuration: configuration.map(\.field))
+                own: nil, configuration: configuration.map(\.field), startParameters: startParameters)
         }
         let requirements = members.filter(\.requiresLink)
         let instances = members.filter { !$0.requiresLink }
@@ -521,7 +525,7 @@ package enum WiredSystemSyntax {
             header: header, claims: claims, actionConstraints: actionConstraints,
             queriesOwnTurn: queried.contains { $0.site.path.isEmpty },
             enabledMembers: queried.filter { !$0.site.path.isEmpty }, needsEnabledReceipt: !pending.isEmpty, own: own,
-            configuration: configuration.map(\.field))
+            configuration: configuration.map(\.field), startParameters: startParameters)
     }
 
     /// The case of a system's `Action` that holds an inside step of the member `handle`, as the member's own action.

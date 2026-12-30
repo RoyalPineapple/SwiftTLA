@@ -460,7 +460,7 @@ extension SwiftBackend {
         if let initial = try ownerStart((selected, arguments)) {
             start = initial
         } else {
-            let inputs = arguments + system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }
+            let inputs = arguments + system.startParameters.map { "\($0): _configuration.`\($0)`" }
             start = """
             \(selected)
             result.append(Self(\(inputs.joined(separator: ", "))))

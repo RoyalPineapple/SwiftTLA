@@ -162,8 +162,8 @@ extension ModelExpansion {
         let parameters = settings.map { "\($0.name.text): \($0.type)" } + links.map {
             "\($0.handle): Swift.KeyPath<_Owner, SwiftTLA.LinkedDoor<\($0.typeName)>>"
         }
-        let body = authored.isEmpty && !selected ? (defaults + settings.map(\.assignment)).joined(separator: "\n")
-            : "self.init(" + arguments.joined(separator: ", ") + ")"
+        let call = authored.first.map { StartArguments.forward([], parameters: $0.signature.parameterClause.parameters) }
+        let body = call ?? (selected ? forward : (defaults + settings.map(\.assignment)).joined(separator: "\n"))
         let bound: DeclSyntax = "init<_Owner>(\(raw: parameters.joined(separator: ", "))) { \(raw: body) }"
         if targetBinding { return needed.map(initializer) + [bound] + projection }
         return needed.map { parameters -> DeclSyntax in
@@ -330,15 +330,19 @@ struct StartArguments {
             let reads = StartReads(Dictionary(uniqueKeysWithValues: initialized.filter { !$0.isMember }.map { ($0.name, $0.backingName) }))
             for original in authored.body?.statements ?? [] {
                 let item = reads.visit(original)
-                guard let (name, target, _) = Self.assignment(item), let selected = selection(name) else {
+                guard let (name, target, value) = Self.assignment(item), let selected = selection(name) else {
                     body.append(item.trimmedDescription)
                     continue
                 }
+                let field = target.as(DeclReferenceExprSyntax.self).map { "self." + $0.baseName.text } ?? target.trimmedDescription
+                let expression = value.as(MacroExpansionExprSyntax.self).flatMap {
+                    $0.macroName.text == "anyOf" ? ModelWord.anyOf.expression(of: $0) : nil
+                } ?? value
                 body.append("""
                     if let _selected = \(selected) {
-                        \(target.trimmedDescription) = _selected
+                        \(field) = _selected
                     } else {
-                        \(item.trimmedDescription)
+                        \(field) = \(expression.trimmedDescription)
                     }
                     """)
             }

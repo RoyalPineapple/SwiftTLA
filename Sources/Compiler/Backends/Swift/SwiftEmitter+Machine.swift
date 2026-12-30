@@ -1055,7 +1055,7 @@ extension SwiftEmitter {
     /// Swift executes stored defaults before the written init body. The IR also contains
     /// compiler-owned control cells, which are initialized only after projecting the authored state.
     private mutating func initialStateSource(
-        fragments: NativeExpressionFragments, roles: (select: String, arguments: [String])? = nil
+        fragments: NativeExpressionFragments, roles: (select: String, arguments: [String])? = nil, parameters: [String]? = nil
     ) throws -> String {
         let facts = model.surface.authoredStruct
         let names = model.api.variables
@@ -1148,7 +1148,7 @@ extension SwiftEmitter {
         }
 
         guard request.isEmpty else { throw unsupported("a Swift choice has no checked offer") }
-        let settings = (facts?.startParameters ?? []).map { "\($0): configuration.`\($0)`" }
+        let settings = (parameters ?? facts?.startParameters ?? []).map { "\($0): configuration.`\($0)`" }
         // Offers follow Swift's evaluation order. The initializer takes the
         // resulting fields in declaration order, even when init assigns them in reverse.
         let choices = Set(ordered)
@@ -1326,7 +1326,7 @@ extension SwiftEmitter {
         let configuration = system.configuration.isEmpty ? "" : "let configuration = _configuration"
         let sampling = hasRandomSubsetInitializer ? "let _sampleRandomSubset = false" : ""
         let source = try SwiftBackend.initialValuesSource(system, memberSettings: memberSettings) { roles in
-            let initial = try initialStateSource(fragments: fragments, roles: roles)
+            let initial = try initialStateSource(fragments: fragments, roles: roles, parameters: system.startParameters)
             return configuration + "\n" + sampling + "\n" + initial
         }
         return try fragments.declarations(source)
