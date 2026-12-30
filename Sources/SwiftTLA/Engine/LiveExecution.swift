@@ -1107,7 +1107,7 @@ package struct LiveExecution {
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
     /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
+    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
 
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
@@ -1428,12 +1428,12 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ configuration: Configuration) throws
-        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action>] {
         try Model._ownerConditions(configuration: configuration).map { condition
-            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
-                -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
                     try projected(before._model(as: Model.self), after._model(as: Model.self))
                 }
@@ -1797,7 +1797,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("ad008041a024f5e4773b65f81b981d819621eaa3f14ae6a3db7e2432719bd9ee", _build, [Scheduler.self])
+        return ("8c2178d1faaf6d81896c2c2a87644fc424c0e4adfe3c4b4efc56edd3cea1f05a", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

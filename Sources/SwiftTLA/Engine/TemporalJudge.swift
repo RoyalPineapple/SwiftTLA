@@ -2238,7 +2238,7 @@ struct TemporalJudge {
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
     /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
+    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
 
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
@@ -2668,12 +2668,12 @@ struct TemporalJudge {
         }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ configuration: Configuration) throws
-        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action>] {
         try Model._ownerConditions(configuration: configuration).map { condition
-            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
-                -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
                     try projected(before._model(as: Model.self), after._model(as: Model.self))
                 }
@@ -3346,7 +3346,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("45881a673f996fbf96eef6b677d155b2fa0e3f4873744751cc17ade7763f3375", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("257895d9d8fc8c55f0f8b5494e6a87fc4937c6f2e3c09003bde1051ac18e2c49", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

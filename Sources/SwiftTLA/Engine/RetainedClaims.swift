@@ -788,7 +788,7 @@ struct RetainedClaims {
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
     /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
+    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
 
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
@@ -1031,12 +1031,12 @@ struct RetainedClaims {
         }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ configuration: Configuration) throws
-        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action>] {
         try Model._ownerConditions(configuration: configuration).map { condition
-            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
-                -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
                     try projected(before._model(as: Model.self), after._model(as: Model.self))
                 }
@@ -1369,7 +1369,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("2518b1b38f1633283e44a861c04f3e1fe1bec14ba1fcbdc9e07c49c8e70cfb9d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("341ee458e91690c63f2d9778948449a4cc013322d2c395beb6876ee768665150", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

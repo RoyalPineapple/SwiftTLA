@@ -1587,7 +1587,7 @@ struct LassoSearch {
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
     /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
+    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
 
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
@@ -1947,12 +1947,12 @@ struct LassoSearch {
         }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ configuration: Configuration) throws
-        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action>] {
         try Model._ownerConditions(configuration: configuration).map { condition
-            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot<Self>, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
-                -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                -> @Sendable (SwiftTLA.SystemSnapshot<Self>, SwiftTLA.SystemSnapshot<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 { before, after in
                     try projected(before._model(as: Model.self), after._model(as: Model.self))
                 }
@@ -2536,7 +2536,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("e26b0ebe0506e08a7566708ac45648080f1102dad3b8b1efc1ecb7e00a5e76cb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("2f9c16daadaabf3b98c3b80bfa197143b5a2964d5278d94e0c99138045801d35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

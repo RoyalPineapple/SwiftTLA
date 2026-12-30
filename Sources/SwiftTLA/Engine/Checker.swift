@@ -2613,7 +2613,7 @@ struct Checker {
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
     /// run, the order the engine model `SystemScheduling` picks.
-    public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
+    public typealias Interleaving = SwiftTLA.SystemSnapshot<_SwiftTLASystem>
 
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
@@ -3882,7 +3882,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("da98564566cf88bdacb5dd0490b5fc10a5ae14873f4597bec3943e790b31ed48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("abae3d74753650f209e9ab2a62758f768dd79de30c27dd784d8d5e320c32bb82", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)
