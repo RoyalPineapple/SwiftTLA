@@ -54,8 +54,8 @@ public struct CheckMacro: ExpressionMacro {
                 copies = "copies: " + (try copyBounds(argument.expression))
                 inputs.append(argument.expression)
             default:
-                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `fairness:`, "
-                    + "`maximumStates:` and `copies:`.")
+                throw CheckMacroError("`#check` takes the model, then `configuration:`, `copies:`, `claims:`, `failing:`, "
+                    + "`fairness:` and `maximumStates:`.")
             }
         }
         func literals(_ names: [String]) -> String {

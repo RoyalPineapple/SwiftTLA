@@ -25,7 +25,8 @@ struct ComposedInputAdmissionTests {
         var presses = 0
         try machine.visitLive(.press, inputOnly: true) { step in
             presses += 1
-            #expect(try step.successor._systemModel().doorbell.lamp.lit)
+            let successor = try step.successor._systemModel()
+            #expect(successor.doorbell.lamp.lit)
             return true
         }
         #expect(presses == 1)

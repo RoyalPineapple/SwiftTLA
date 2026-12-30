@@ -12,11 +12,11 @@ struct DeliTests {
     /// The steps of the walk, each run once and kept, in the order the chapter tells them.
     private actor Reports {
         static let shared = Reports()
-        private var done: [String: CheckReport] = [:]
+        private var done: [String: SwiftTLATesting.CheckReport] = [:]
 
-        func report(_ step: String, _ run: () async throws -> CheckReport) async throws -> CheckReport {
+        func report(_ step: String, _ run: () async throws -> SwiftTLATesting.CheckReport) async throws -> SwiftTLATesting.CheckReport {
             if let report = done[step] { return report }
-            var report: CheckReport?
+            var report: SwiftTLATesting.CheckReport?
             await withKnownIssue(isIntermittent: true) { report = try await run() }
             let found = try #require(report)
             done[step] = found
@@ -25,7 +25,7 @@ struct DeliTests {
         }
     }
 
-    private static func steps() async throws -> [CheckReport] {
+    private static func steps() async throws -> [SwiftTLATesting.CheckReport] {
         let reports = Reports.shared
         return [
             try await reports.report("invariant") { try await #check(Deli.self, claims: \.servesInOrder) },

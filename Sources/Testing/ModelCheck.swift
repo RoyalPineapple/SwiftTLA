@@ -12,17 +12,17 @@ import Testing
 ///
 /// ```swift
 /// @Test func holds() async throws {
-///     let report = try await #check(TicketOffice.self)
+///     let report = try await #check(TicketOffice.self, configuration: .init(reserveFirst: true))
 ///     #expect(report.outcome == .held)
 /// }
 ///
-/// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
+/// let report = try await #check(TicketOffice.self, configuration: .init(reserveFirst: false), failing: \.oneSeat)
 /// ```
 ///
-/// The arguments come in this order, each optional: `claims:`, `failing:`, `fairness:`, `maximumStates:`.
+/// After the model, supply any configuration and copy counts before `claims:`, `failing:`, `fairness:` and `maximumStates:`.
 ///
-/// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
-///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
+/// - `claims:` names the claims to check, as key paths to their properties (`\.oneSeat`, `\.phone.paired` for a
+///   member's claim) or as the model's methods (`Model.respondsToEveryone` for a `@Temporal func`). The others
 ///   are left out: they are not evaluated at all, and the report lists them. Omit both lists to check every claim.
 /// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
 ///   claim that is not reached. These are selected even when omitted from the first list. `#check` records an
