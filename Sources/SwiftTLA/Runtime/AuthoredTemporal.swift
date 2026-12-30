@@ -15,14 +15,14 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
     let observesIdle: Bool
     let column: Int
     fileprivate let binding: TemporalDeclaration?
-    let read: @Sendable (Snapshot, Snapshot) throws -> [Bool]
+    let read: @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> [Bool]
 
-    public init(_ predicate: @escaping @Sendable (Snapshot, Snapshot) throws -> Bool) {
-        self.init(scope: .predicate, column: 0, binding: nil) { [try predicate($0, $1)] }
+    public init(_ predicate: @escaping @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> Bool) {
+        self.init(scope: .predicate, column: 0, binding: nil) { [try predicate($0, $1, $2)] }
     }
 
     private init(scope: _TemporalScope, column: Int, binding: TemporalDeclaration?, observesIdle: Bool = false,
-                 read: @escaping @Sendable (Snapshot, Snapshot) throws -> [Bool]) {
+                 read: @escaping @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> [Bool]) {
         self.scope = scope
         self.observesIdle = observesIdle
         self.column = column
@@ -32,14 +32,14 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
 
     public static func bind(
         _ shape: TemporalCondition<_TemporalScope>, observesIdle: Bool = false,
-        _ getter: @escaping @Sendable (Snapshot, Snapshot) throws -> TemporalProperty
+        _ getter: @escaping @Sendable (Snapshot, Snapshot, _AuthoredCursor.Query) throws -> TemporalProperty
     ) -> TemporalCondition<Self> {
         let declaration = shape.predicates.count > 1 ? TemporalDeclaration() : nil
         var index = 0
         return shape.map { scope in
             defer { index += 1 }
-            return Self(scope: scope, column: index, binding: declaration, observesIdle: observesIdle) { start, end in
-                try getter(start, end).predicates
+            return Self(scope: scope, column: index, binding: declaration, observesIdle: observesIdle) { start, end, query in
+                try getter(start, end, query).predicates
             }
         }
     }
@@ -48,18 +48,15 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         collecting owner: (@Sendable (Root, Root) -> _AuthoredEnabledness.Binding?)? = nil,
         _ values: @escaping @Sendable (Root, Root) throws -> (Snapshot, Snapshot)
     ) -> _TemporalPredicate<Root> {
-        _TemporalPredicate<Root>(scope: scope, column: column, binding: binding) { start, end in
-            func answer() throws -> [Bool] {
-                let pair = try values(start, end)
-                return try read(pair.0, pair.1)
-            }
-            guard let binding = owner?(start, end) else { return try answer() }
-            return try _AuthoredEnabledness.$current.withValue(binding, operation: answer)
+        _TemporalPredicate<Root>(scope: scope, column: column, binding: binding) { start, end, query in
+            let reading = owner.map { _AuthoredCursor.Query(binding: $0(start, end)) } ?? query
+            let pair = try values(start, end)
+            return try read(pair.0, pair.1, reading)
         }
     }
 
-    public func callAsFunction(_ before: Snapshot, _ after: Snapshot) throws -> Bool {
-        try read(before, after)[column]
+    public func callAsFunction(_ before: Snapshot, _ after: Snapshot, reading query: _AuthoredCursor.Query) throws -> Bool {
+        try read(before, after, query)[column]
     }
 }
 
@@ -73,11 +70,11 @@ struct TemporalReadings: Sendable {
     var isEmpty: Bool { values.isEmpty }
 
     mutating func answer<State: Sendable>(_ predicate: _TemporalPredicate<State>, at row: Int,
-                                          _ before: State, _ after: State) throws -> Bool {
-        guard let declaration = predicate.binding else { return try predicate(before, after) }
+                                          _ before: State, _ after: State, reading query: _AuthoredCursor.Query) throws -> Bool {
+        guard let declaration = predicate.binding else { return try predicate(before, after, reading: query) }
         let key = ObjectIdentifier(declaration)
         if let columns = values[row]?[key] { return columns[predicate.column] }
-        let columns = try predicate.read(before, after)
+        let columns = try predicate.read(before, after, query)
         values[row, default: [:]][key] = columns
         return columns[predicate.column]
     }
@@ -93,13 +90,13 @@ struct TemporalReadings: Sendable {
 extension TemporalCondition {
     package func bound<Value: Sendable>() -> TemporalCondition<_TemporalPredicate<Value>>
         where Expression == @Sendable (Value, Value) throws -> Bool {
-        map { _TemporalPredicate($0) }
+        map { predicate in _TemporalPredicate { before, after, _ in try predicate(before, after) } }
     }
 
     @_documentation(visibility: internal)
     public func _predicates<Value: Sendable>() -> TemporalCondition<@Sendable (Value, Value) throws -> Bool>
         where Expression == _TemporalPredicate<Value> {
-        map { predicate in { @Sendable first, second in try predicate(first, second) } }
+        map { predicate in { @Sendable first, second in try predicate(first, second, reading: .observation) } }
     }
 }
 

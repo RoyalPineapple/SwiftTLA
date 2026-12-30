@@ -506,12 +506,12 @@ extension SystemMachine {
         for claim in Spec.claims where checking.contains(claim.property) {
             switch claim.kind {
             case .move(_, let holds):
-                result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1)) }
+                result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1, $2)) }
             case .temporal(let shape, let move, let formula):
                 result[claim.property] = Self.condition(shape, formula, move: move, observing: claim.observesSystem)
             case .temporalPerId(let shape, let ids):
-                let model = try Self.model(at: snapshot, observing: claim.observesSystem)
-                result[claim.property] = .all(try ids(model).map {
+                let model = try Self.model(at: snapshot, reading: .observation, observing: claim.observesSystem)
+                result[claim.property] = .all(try ids(model, .observation).map {
                     Self.condition(shape, $0.formula, observing: claim.observesSystem)
                 })
             case .invariant, .reachable, .refinement: continue
@@ -525,14 +525,14 @@ extension SystemMachine {
     }
 
     private static func condition(
-        _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty,
-        move: (@Sendable (Spec.Model, Spec.Model) throws -> TemporalProperty)? = nil, observing: _SystemObservation
+        _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty,
+        move: (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)? = nil, observing: _SystemObservation
     ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
-        _TemporalPredicate.bind(shape, observesIdle: observing == .idle) { state, nextState in
-            let model = try Self.model(at: state, observing: observing)
-            guard let move, nextState != state else { return try formula(model) }
-            let next = try Self.model(at: nextState, observing: observing)
-            return try move(model, next)
+        _TemporalPredicate.bind(shape, observesIdle: observing == .idle) { state, nextState, query in
+            let model = try Self.model(at: state, reading: query, observing: observing)
+            guard let move, nextState != state else { return try formula(model, query) }
+            let next = try Self.model(at: nextState, reading: query, observing: observing)
+            return try move(model, next, query)
         }
     }
 
@@ -540,7 +540,8 @@ extension SystemMachine {
         var result: [Property: [String]] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             guard case .temporalPerId(_, let ids) = claim.kind else { continue }
-            result[claim.property] = try ids(Self.model(at: snapshot, observing: claim.observesSystem)).map(\.id)
+            let model = try Self.model(at: snapshot, reading: .observation, observing: claim.observesSystem)
+            result[claim.property] = try ids(model, .observation).map(\.id)
         }
         let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {

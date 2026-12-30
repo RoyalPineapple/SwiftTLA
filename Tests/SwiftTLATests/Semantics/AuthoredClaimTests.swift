@@ -36,12 +36,12 @@ struct AuthoredClaimTests {
         }
         let formula = _TemporalPredicate<Int>.bind(.all([
             .always(.state), .conditional(.state, then: .leadsTo(.state, .state), else: .eventually(.state))
-        ])) { state, _ in Counter(value: state, calls: calls).progress }
+        ])) { state, _, _ in Counter(value: state, calls: calls).progress }
         let finite = FiniteSafety(bound: formula)
         var receipt = FiniteSafetyReceipt()
         #expect(calls.withLock { $0.isEmpty })
         for state in 0...1 {
-            let failure = try finite.firstFailure(from: state == 0 ? nil : 0, to: state) {
+            let failure = try finite.firstFailure(from: state == 0 ? nil : 0, to: state, reading: .observation) {
                 receipt.readings.admit($0, state: state + 1, move: state == 0 ? nil : 1)
             }
             #expect(failure == nil)
@@ -75,16 +75,16 @@ struct AuthoredClaimTests {
                 }])
             }
         }
-        let formula = _TemporalPredicate<Int>.bind(.all([.always(.move), .always(.move)])) { start, end in
+        let formula = _TemporalPredicate<Int>.bind(.all([.always(.move), .always(.move)])) { start, end, _ in
             Pair(value: start, entries: entries, relations: relations).property(next: end)
         }
         let finite = FiniteSafety(bound: formula)
-        #expect(try finite.firstFailure(from: nil, to: 0) == nil)
+        #expect(try finite.firstFailure(from: nil, to: 0, reading: .observation) == nil)
         #expect(entries.withLock { $0 } == 0)
-        #expect(try finite.firstFailure(from: 0, to: 2) == nil)
+        #expect(try finite.firstFailure(from: 0, to: 2, reading: .observation) == nil)
         #expect(entries.withLock { $0 } == 1)
         #expect(relations.withLock { $0 } == 1)
-        let failure = try finite.firstFailure(from: 2, to: 1)
+        let failure = try finite.firstFailure(from: 2, to: 1, reading: .observation)
         #expect(failure?.leaf == 0)
         #expect(failure?.move == true)
         #expect(entries.withLock { $0 } == 2)

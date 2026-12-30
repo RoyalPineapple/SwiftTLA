@@ -73,16 +73,17 @@ package enum Sampling {
 
     private static func candidateFailures<Machine: StateMachine>(
         from source: Machine?, to successor: Machine, checking properties: Set<Machine.Property>, level: Int,
-        temporalSafety: TemporalSafety<Machine>, readings: inout [Machine.Property: TemporalReadings]
+        temporalSafety: TemporalSafety<Machine>, readings: inout [Machine.Property: TemporalReadings],
+        reading query: _AuthoredCursor.Query
     ) throws -> [Machine.Property] {
         var failures: [Machine.Property] = []
         for claim in AdmissionPolicy.sampledClaims() {
             switch claim {
             case .invariant:
-                failures.append(contentsOf: try successor.violatedInvariants(checking: properties, atLevel: level))
+                failures.append(contentsOf: try successor.violatedInvariants(checking: properties, atLevel: level, reading: query))
             case .temporal:
                 for (property, finite) in temporalSafety {
-                    let failure = try finite.firstFailure(from: source?.snapshot, to: successor.snapshot) {
+                    let failure = try finite.firstFailure(from: source?.snapshot, to: successor.snapshot, reading: query) {
                         readings[property] = $0
                     }
                     if failure != nil { failures.append(property) }

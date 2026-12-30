@@ -383,7 +383,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                          safety: Bool, triggerOnly: Bool, readings: inout TemporalReadings) throws -> TemporalNode {
         let clause = property.clause
         func point(_ predicate: Predicate, _ slot: Int) throws -> Bool {
-            predicate.scope == .move ? true : try readings.answer(predicate, at: slot + 1, ordered[slot], ordered[slot])
+            predicate.scope == .move ? true : try readings.answer(predicate, at: slot + 1, ordered[slot], ordered[slot], reading: .observation)
         }
         func bits(_ predicate: Predicate) throws -> [Bool] {
             try ordered.indices.map { slot in
@@ -408,7 +408,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                     // A state predicate on an outgoing move reads its source.
                     // A move predicate keeps the actual edge ordinal, even on a self loop.
                     moves[edge] = predicate.scope == .state ? states[slot]
-                        : try readings.answer(predicate, at: ~(slots?[edge] ?? edge), source, state(targets[edge]))
+                        : try readings.answer(predicate, at: ~(slots?[edge] ?? edge), source, state(targets[edge]), reading: .observation)
                     if safety && !moves[edge] { break }
                 }
                 if !safety && predicate.scope != .state { states[slot] = try point(predicate, slot) }

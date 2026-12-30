@@ -29,15 +29,15 @@ struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
 
     /// A root supplies one state observation per leaf. A move supplies the arriving state
     /// and then the explicit transition. Stop at the first false answer, as for a throwing leaf.
-    func firstFailure(from predecessor: Snapshot?, to successor: Snapshot,
+    func firstFailure(from predecessor: Snapshot?, to successor: Snapshot, reading query: _AuthoredCursor.Query,
                       retaining retain: (TemporalReadings) -> Void = { _ in }) throws -> (leaf: Int, move: Bool)? {
         var readings = TemporalReadings()
         defer { if !entirelyFinite && !readings.isEmpty { retain(readings) } }
         for (leaf, (predicate, _)) in predicates.enumerated() {
-            if predicate.scope != .move, try !readings.answer(predicate, at: 0, successor, successor) {
+            if predicate.scope != .move, try !readings.answer(predicate, at: 0, successor, successor, reading: query) {
                 return (leaf, false)
             }
-            if predicate.scope != .state, let predecessor, try !readings.answer(predicate, at: 1, predecessor, successor) {
+            if predicate.scope != .state, let predecessor, try !readings.answer(predicate, at: 1, predecessor, successor, reading: query) {
                 return (leaf, true)
             }
         }

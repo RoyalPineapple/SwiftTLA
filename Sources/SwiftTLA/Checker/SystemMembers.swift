@@ -2064,13 +2064,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
-        case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool)
+        case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot, _AuthoredCursor.Query) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
-        case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model, Spec.Model) throws -> TemporalProperty)?,
-                      @Sendable (Spec.Model) throws -> TemporalProperty)
+        case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)?,
+                      @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)
         /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
-        case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model) throws
-            -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
+        case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model, _AuthoredCursor.Query) throws
+            -> [(id: String, formula: @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)])
         case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, any _RefinementVisitor<SystemMachine<Spec>>) throws -> Void)
     }
 
@@ -2087,11 +2087,11 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     /// The typed predicate reads the destination with the complete source bound as `previous`. A field read
     /// does not probe any other enabled turn at either end of the move.
     public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: _SystemObservation,
-                            _ holds: @escaping @Sendable (Spec.Model, Spec.Model) throws -> Bool) -> Self {
-        Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after in
+                            _ holds: @escaping @Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> Bool) -> Self {
+        Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after, query in
             try _authoredMove(from: before, to: after, load: { snapshot in
-                try SystemMachine<Spec>.model(at: snapshot, observing: observesSystem)
-            }, holds)
+                try SystemMachine<Spec>.model(at: snapshot, reading: query, observing: observesSystem)
+            }) { try holds($0, $1, query) }
         }, observesSystem: observesSystem)
     }
 
@@ -2103,8 +2103,8 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     /// The checked shape binds the getter without asking it for an initial truth value.
     public static func temporal(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
                                 shape: TemporalCondition<_TemporalScope>,
-                                move: (@Sendable (Spec.Model, Spec.Model) throws -> TemporalProperty)? = nil,
-                                _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
+                                move: (@Sendable (Spec.Model, Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty)? = nil,
+                                _ formula: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TemporalProperty) -> Self {
         Self(property: property, name: name, kind: .temporal(shape, move, formula), observesSystem: observesSystem)
     }
 
@@ -2112,13 +2112,13 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     public static func temporal<Key: Hashable & Sendable>(
         _ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
         eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
-        _ holds: @escaping @Sendable (Spec.Model) throws -> TotalMap<Key, Bool>
+        _ holds: @escaping @Sendable (Spec.Model, _AuthoredCursor.Query) throws -> TotalMap<Key, Bool>
     ) -> Self {
-        Self(property: property, name: name, kind: .temporalPerId(word(false).map { _ in .state }, { model in
-            let keys = try holds(model).keys
+        Self(property: property, name: name, kind: .temporalPerId(word(false).map { _ in .state }, { model, query in
+            let keys = try holds(model, query).keys
             return _claimIds(keys).map { key in
-                (id: _reportValue(key), formula: { model in
-                    let current = try holds(model)
+                (id: _reportValue(key), formula: { model, reading in
+                    let current = try holds(model, reading)
                     precondition(current.count == keys.count, "The ids of '\(name)' must be the same in every state.")
                     return word(current[key])
                 })
