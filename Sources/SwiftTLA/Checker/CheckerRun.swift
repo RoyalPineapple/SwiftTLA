@@ -1164,13 +1164,13 @@ extension CheckerRun {
                 if leading {
                     evidence?.observePrefix(property, snapshot: target.snapshot, predecessor: predecessor, action: action)
                 }
-                guard broken || boundary else { continue }
-                let publish = broken || reported.insert(property).inserted
-                guard publish || failure.leaf < (evidence?.boundaryLeaf(for: property) ?? 0) else { continue }
+                // Publication is once per property. The checker selects the concrete
+                // witness after receiving the full boundary observation.
+                guard broken || (boundary && reported.insert(property).inserted) else { continue }
                 let finding = MachineValidationEvent<Machine>.temporalSafetyProbeFailure(
                     property: property, snapshot: target.snapshot, predecessor: predecessor, action: action)
-                evidence?.record(finding, decisive: broken)
-                if publish { try reportFailure(finding) }
+                if broken { evidence?.record(finding) }
+                try reportFailure(finding)
                 if broken { return true }
             }
             return false
@@ -1312,6 +1312,9 @@ extension CheckerRun {
                 if !decisive.isEmpty { broken.append(failed) }
                 return broken
             })
+            if boundary != nil || redirected {
+                try evidence?.bindBoundary(engine.checker.boundaries, snapshot: snapshot, predecessor: predecessor, action: action)
+            }
             // The engine probes exclusions and redirects during review. Bind every
             // remaining retained occurrence before assigning its state or edge slot.
             if retaining && !observedSafety && !redirected {

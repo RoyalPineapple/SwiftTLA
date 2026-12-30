@@ -763,9 +763,28 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     private var pendingMove = 0
     private var currentVisit = 0
-    private var firstBoundary: [Machine.Property: (visit: Int, leaf: Int)] = [:]
-    func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property]?.visit }
-    func boundaryLeaf(for property: Machine.Property) -> Int? { firstBoundary[property]?.leaf }
+    private var boundaryReceipts: [Machine.Property: (visit: Int, leaf: Int)] = [:]
+    func boundaryVisit(for property: Machine.Property) -> Int? { boundaryReceipts[property]?.visit }
+    func boundaryLeaf(for property: Machine.Property) -> Int? { boundaryReceipts[property]?.leaf }
+
+    /// The authored checker selected this arrival. Check its receipt against the
+    /// concrete observation before saving the independent visit and replay data.
+    mutating func bindBoundary(_ selected: [BoundaryReceipt], snapshot: Machine.Identity,
+                               predecessor: Int?, action: Machine.Action?) throws {
+        guard !rejected.isEmpty else { return }
+        guard selected.count == claims.count else { throw ExplorationError.configurationMismatch }
+        for (index, receipt) in selected.enumerated() where receipt.visit == currentVisit {
+            let property = claims[index]
+            guard receipt.source == (predecessor ?? -1) + 1,
+                  let leaf = rejectedLeaf(property), receipt.leaf == leaf + 1 else {
+                throw ExplorationError.configurationMismatch
+            }
+            boundaryReceipts[property] = (currentVisit, leaf)
+            temporalProbeWitnesses[property] = (snapshot, Arrival(source: predecessor, action: action,
+                occurrence: pendingMove, receipt: incomingReceipt))
+        }
+    }
+
     var claims: [Machine.Property] = []
     var conditions: [Machine.Property: FiniteSafety<Machine.Identity>] = [:]
     var omittedBindings: [Int: Set<Machine.Action>] = [:]
@@ -854,7 +873,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
     private var currentArrival: (snapshot: Machine.Identity, arrival: Arrival, recorded: Bool)?
     /// Claims bind while the candidate is live, before admission or a decisive reply.
-    mutating func record(_ event: MachineValidationEvent<Machine>, decisive: Bool = false) {
+    mutating func record(_ event: MachineValidationEvent<Machine>) {
         switch event {
         case .state, .edge: break
         case .invariantFailure(let property, let snapshot, let predecessor, let action):
@@ -872,11 +891,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
         case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
             let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
-            if let leaf = rejectedLeaf(property), leaf < (firstBoundary[property]?.leaf ?? Int.max) {
-                firstBoundary[property] = (currentVisit, leaf)
-                temporalProbeWitnesses[property] = (snapshot, arrival)
-            }
-            if decisive && currentArrival == nil { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
+            if currentArrival == nil { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
         case .deadlock(let state):
             deadlocked.append(state)
             currentArrival = nil

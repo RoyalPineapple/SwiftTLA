@@ -27,7 +27,7 @@ private struct SafetyOccurrence: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { tail != .excluded || snapshot != 2 }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { tail != .excluded || snapshot < 2 }
 
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
@@ -493,6 +493,25 @@ struct FiniteSafetyObservationTests {
         #expect(prefix.isOutsideRetainedGraph)
         #expect(prefix.states == [0, 2])
         #expect(prefix.actions == [.stay])
+    }
+
+    @Test("An earlier leaf replaces a raw witness only on its first failing visit")
+    func firstVisitOfEarlierLeaf() throws {
+        let condition = Claim.all([
+            .always { _, after in after < 3 },
+            .always { _, after in after < 2 }
+        ])
+        // Root 2 fails the second leaf, 3 and 4 fail the first. The retained
+        // root 0 later produces another excluded arrival at 2.
+        let roots = [2, 3, 4, 0].map { SafetyOccurrence(snapshot: $0, claim: condition) }
+        let graph = try Graph(initialMachines: roots, maximumStates: 2,
+                              checking: .init(properties: [.finite], checkDeadlock: false))
+        let report = try #require(graph.temporalResults[.finite])
+        #expect(report.conjunct == 0)
+        let prefix = try #require(report.safetyPrefix)
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(prefix.states == [3])
+        #expect(prefix.actions.isEmpty)
     }
 
     @Test("An admitted or excluded finite leaf cannot replace an earlier fair violation", arguments: [0, 2])
