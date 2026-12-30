@@ -31,9 +31,10 @@ public protocol _LinkedModel: Sendable, _MemberSender, _TurnScheduling {
     var _said: [_Said] { get set }
     /// One dispatch for checking and application turns. Checking includes legal
     /// silent occurrences. Only the running root receives a gateway capability.
-    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?) throws -> Bool
+    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?,
+                        choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool
     /// The actor has checked the domain on this same state before entering the run.
-    mutating func _apply(_ input: _Input, admitted: Bool) -> Bool
+    mutating func _apply(_ input: _Input, admitted: Bool, choices: ChoiceScript?, assertions: _AuthoredAssertions?) -> Bool
     /// Whether a silent turn left every stored field, including nested members, unchanged.
     func _sameTurnState(as other: Self) -> Bool
 }
@@ -44,14 +45,16 @@ extension _LinkedModel {
     public static var _fixedTurns: [_Turn]? { nil }
 
     public mutating func _take(_ turn: _Turn) -> Bool {
-        _stepInPlace { try _take(turn, includeStutters: false, services: nil) } == true
+        _stepInPlace { try _take(turn, includeStutters: false) } == true
     }
 
     public mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
-        try _take(turn, includeStutters: includeStutters, services: nil)
+        try _take(turn, includeStutters: includeStutters, services: nil, choices: nil, assertions: nil)
     }
 
-    public mutating func _apply(_ input: _Input) -> Bool { _apply(input, admitted: false) }
+    public mutating func _apply(_ input: _Input, admitted: Bool = false) -> Bool {
+        _apply(input, admitted: admitted, choices: nil, assertions: nil)
+    }
 
     /// The standalone roster keeps each member separate. Owned holders supply
     /// their site width as part of the same walk that binds their turns.

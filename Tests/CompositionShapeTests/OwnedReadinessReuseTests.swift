@@ -1025,12 +1025,13 @@ private struct CountedTree: _LinkedComposable {
     func _turnIsCurrent(_ turn: _OwnedTurn) -> Bool { tree._turnIsCurrent(turn) }
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try tree._turns(visit) }
     mutating func _observeOwned(_ enabled: _OwnedReadiness) { tree._observeOwned(enabled) }
-    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?) throws -> Bool {
+    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?,
+                        choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool {
         calls.withLock { $0.append(turn.number) }
-        let accepted = try tree._take(turn, includeStutters: includeStutters, services: services)
+        let accepted = try tree._take(turn, includeStutters: includeStutters, services: services, choices: choices, assertions: assertions)
         if accepted {
             witness.withLock { value in
-                if value == nil { value = recordedChoice(inside: turn.number) }
+                if value == nil { value = choices?.recorded(inside: turn.number) }
             }
         }
         return accepted
@@ -1038,7 +1039,7 @@ private struct CountedTree: _LinkedComposable {
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }
     var admission: Locked<[Bool]>?
-    mutating func _apply(_: Int, admitted: Bool) -> Bool {
+    mutating func _apply(_: Int, admitted: Bool, choices _: ChoiceScript?, assertions _: _AuthoredAssertions?) -> Bool {
         admission?.withLock { $0.append(admitted) }
         return false
     }

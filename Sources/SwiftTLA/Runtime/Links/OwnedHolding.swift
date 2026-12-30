@@ -207,26 +207,29 @@ public func _takeOwnedMove<Root: _LinkedModel>(
 /// ordered outputs reach the holder before control returns to the caller.
 @_documentation(visibility: internal)
 @inlinable
-public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
+public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool,
+                                                 choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool
 where Member._Turn == Int {
-    try model._take(turn.turn, includeStutters: includeStutters)
+    try model._take(turn.turn, includeStutters: includeStutters, services: nil, choices: choices, assertions: assertions)
 }
 
 /// An owned holder takes the child turn it listed, including the copy identity.
 @_documentation(visibility: internal)
 @inlinable
-public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
+public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool,
+                                                 choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool
 where Member._Turn == _OwnedTurn {
     guard let inner = turn.inner.first else { return false }
-    return try model._take(inner, includeStutters: includeStutters)
+    return try model._take(inner, includeStutters: includeStutters, services: nil, choices: choices, assertions: assertions)
 }
 
 /// A member with links lists its own typed turn in the descriptor.
 @_documentation(visibility: internal)
 @inlinable
-public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool {
+public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool,
+                                                 choices: ChoiceScript?, assertions: _AuthoredAssertions?) throws -> Bool {
     guard let member = turn.member?.turn as? Member._Turn else { return false }
-    return try model._take(member, includeStutters: includeStutters)
+    return try model._take(member, includeStutters: includeStutters, services: nil, choices: choices, assertions: assertions)
 }
 
 /// Resolve the copy once. A retired copy cannot take another turn.

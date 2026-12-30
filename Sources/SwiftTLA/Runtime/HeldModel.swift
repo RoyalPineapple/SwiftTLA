@@ -41,12 +41,12 @@ struct _ModelRun<Model: _LinkedModel> {
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
         var refusal = RefusalReasons.unexplained
-        let apply: ((inout Model) throws -> Bool)? = input.map { input in
-            { model in model._apply(input, admitted: admitted) }
+        let apply: ((inout Model, ChoiceScript) throws -> Bool)? = input.map { input in
+            { model, choices in model._apply(input, admitted: admitted, choices: choices, assertions: nil) }
         }
         let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, picking: picker, services: services,
                                         apply: apply, refused: { refusal = $0 }, take: {
-            try $0._take($1, includeStutters: false, services: services)
+            try $0._take($1, includeStutters: false, services: services, choices: $2, assertions: nil)
         }, publish: { model in
             let said = !model._said.isEmpty
             last = nil
@@ -69,8 +69,8 @@ struct _ModelRun<Model: _LinkedModel> {
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
     mutating func drive(services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
-                        apply: ((inout Model) throws -> Bool)? = nil,
-                        take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
+                        apply: ((inout Model, ChoiceScript) throws -> Bool)? = nil,
+                        take: (inout Model, Model._Turn, ChoiceScript) throws -> Bool,
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         try schedule.withRun(.actor) { active in
             try Self.advance(&model, fixed: fixedTurns, order: &active, picking: picker, services: services,
@@ -79,9 +79,9 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 
     private static func advance(_ model: inout Model, fixed: [Model._Turn]?, order: inout _TurnOrder,
-                                picking picker: ChoicePicker?, services: ServiceCalls?, apply: ((inout Model) throws -> Bool)?,
+                                picking picker: ChoicePicker?, services: ServiceCalls?, apply: ((inout Model, ChoiceScript) throws -> Bool)?,
                                 refused: ((String) -> Void)? = nil,
-                                take: (inout Model, Model._Turn) throws -> Bool,
+                                take: (inout Model, Model._Turn, ChoiceScript) throws -> Bool,
                                 publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixed)
         let oldest = Model._requiresOldestFirst
@@ -101,7 +101,7 @@ struct _ModelRun<Model: _LinkedModel> {
             if let attempts { return try attempts.take { try step(&model, $0) } }
             // The single-choice cursor refuses the first ambiguous pick. A generated
             // guard may translate that refusal to false, so inspect it before commit.
-            let ran = try ChoiceScript.$current.withValue(strict) { try step(&model, nil) }
+            let ran = try step(&model, nil)
             if strict.ambiguous { throw GeneratedMachineError.ambiguousAction }
             return ran
         }
@@ -112,11 +112,13 @@ struct _ModelRun<Model: _LinkedModel> {
         // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
         // taking it uses the reply up: its process asks again.
         func turn(_ position: Int) throws -> Bool {
-            guard let services else { return try taking { try roster.take(position, on: &$0, picking: $1, using: take) } }
+            guard let services else {
+                return try taking { try roster.take(position, on: &$0, picking: $1, strict: strict, using: take) }
+            }
             var consumed: ServiceCalls.Reads = [:]
             let moved = try taking { model, trial in
-                try roster.take(position, on: &model, picking: trial) { value, binding in
-                    let (ran, replies) = try services.reading(position) { try take(&value, binding) }
+                try roster.take(position, on: &model, picking: trial, strict: strict) { value, binding, choices in
+                    let (ran, replies) = try services.reading(position) { try take(&value, binding, choices) }
                     guard ran || !replies.isEmpty else { return false }
                     consumed = replies
                     return true
@@ -130,8 +132,8 @@ struct _ModelRun<Model: _LinkedModel> {
             guard let apply else { throw ExplorationError.configurationMismatch }
             func offer() throws -> Bool {
                 try taking { model, trial in
-                    guard let trial else { return try apply(&model) }
-                    return try firstBinding(picking: trial) { try apply(&model) }
+                    guard let trial else { return try apply(&model, strict) }
+                    return try firstBinding(picking: trial) { try apply(&model, $0) }
                 }
             }
             guard let refused else { return try offer() }
@@ -223,15 +225,15 @@ struct TurnRoster<Model: _LinkedModel> {
     /// The scheduler still asks the same site at the budget boundary. A
     /// possible move on a detached value is enough. Never draw or consume.
     func canMove(at position: Int, on model: Model, services: ServiceCalls? = nil,
-                 using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+                 using attempt: (inout Model, Model._Turn, ChoiceScript) throws -> Bool) throws -> Bool {
         for turn in bindings(at: position) {
-            let moves = try firstBinding {
+            let moves = try firstBinding { choices in
                 var copy = model
                 if let services {
-                    let (ran, replies) = try services.reading(position) { try attempt(&copy, turn) }
+                    let (ran, replies) = try services.reading(position) { try attempt(&copy, turn, choices) }
                     return ran || !replies.isEmpty
                 }
-                return try attempt(&copy, turn)
+                return try attempt(&copy, turn, choices)
             }
             if moves { return true }
         }
@@ -249,25 +251,26 @@ struct TurnRoster<Model: _LinkedModel> {
         }
     }
 
-    func take(_ position: Int, on model: inout Model, picking picker: ChoicePicker?,
-              using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+    func take(_ position: Int, on model: inout Model, picking picker: ChoicePicker?, strict: @autoclosure () -> ChoiceScript,
+              using attempt: (inout Model, Model._Turn, ChoiceScript) throws -> Bool) throws -> Bool {
         let bindings = bindings(at: position)
         guard let first = bindings.first else { return false }
         if let picker {
             var moved = false
             try visit(at: position, picking: picker) { turn in
-                moved = try firstBinding(picking: picker) { try attempt(&model, turn) }
+                moved = try firstBinding(picking: picker) { try attempt(&model, turn, $0) }
                 return !moved
             }
             return moved
         }
-        if bindings.count == 1 { return try attempt(&model, first) }
+        let choices = strict()
+        if bindings.count == 1 { return try attempt(&model, first, choices) }
         // Without a picker only a unique legal outcome may commit.
         var chosen: Model?
         for turn in bindings {
             var next = model
-            let ran = try attempt(&next, turn)
-            if ChoiceScript.current?.ambiguous == true { return false }
+            let ran = try attempt(&next, turn, choices)
+            if choices.ambiguous { return false }
             guard ran else { continue }
             if chosen != nil { throw GeneratedMachineError.ambiguousAction }
             chosen = next

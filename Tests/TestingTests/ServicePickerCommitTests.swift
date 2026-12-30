@@ -87,13 +87,14 @@ struct ServicePickerCommitTests {
         func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) { try visit(.read) }
         static func _sends(_ turn: Turn) -> LinkSlots { .none }
         static func _sends(_ input: Input) -> LinkSlots { .none }
-        mutating func _apply(_ input: Input, admitted _: Bool) -> Bool { false }
+        mutating func _apply(_ input: Input, admitted _: Bool, choices _: ChoiceScript?, assertions _: _AuthoredAssertions?) -> Bool { false }
 
-        mutating func _take(_ turn: Turn, includeStutters _: Bool, services: ServiceCalls?) -> Bool {
+        mutating func _take(_ turn: Turn, includeStutters _: Bool, services: ServiceCalls?,
+                            choices: ChoiceScript?, assertions _: _AuthoredAssertions?) -> Bool {
             // A missing answer refuses after the draw. A supplied answer
             // leaves the same local value and is the only external effect.
             do {
-                _ = try _oneOf([0, 1])
+                _ = try _oneOf([0, 1], choices: choices)
                 try _serviceReturn(site: "reply", services: services) { _ in }
                 reads.withLock { $0 += 1 }
             } catch { return false }
@@ -111,7 +112,7 @@ struct ServicePickerCommitTests {
         var publications = 0
         do {
             _ = try run.drive(services: calls,
-                              take: { _, _ in
+                              take: { _, _, _ in
                                   let answer = try calls.answer(site: "first") { _ in 7 }
                                   #expect(answer == 7)
                                   throw Failure.afterRead
@@ -123,7 +124,7 @@ struct ServicePickerCommitTests {
 
         // The next binding uses the same position, without reading the first reply.
         let accepted = try run.drive(services: calls,
-                                     take: { _, _ in publications == 0 },
+                                     take: { _, _, _ in publications == 0 },
                                      publish: { _ in publications += 1 }, settle: { _, _ in })
         #expect(accepted && run.schedule.execution.committed == 1 && publications == 1)
         let retained = try calls.answer(site: "first") { _ in 7 }
@@ -146,7 +147,7 @@ struct ServicePickerCommitTests {
         var run = _ModelRun(model: ReplyTurn())
         var publications = 0
         let accepted = try run.drive(services: calls, picking: live,
-                                     take: { $0._take($1, includeStutters: false, services: calls) },
+                                     take: { $0._take($1, includeStutters: false, services: calls, choices: $2, assertions: nil) },
                                      publish: { _ in publications += 1 }, settle: { _, _ in })
         #expect(accepted)
         let committed = run.schedule.execution.committed
