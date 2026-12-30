@@ -119,6 +119,7 @@ package struct StructModelSyntax {
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))
+        facts.reads = Gate.EnabledReads(model)
         let dependencies = checkedModel?.claimDependencies
         var moveNames: [String: String] = [:]
         for property in properties {
@@ -657,8 +658,9 @@ package struct StructModelSyntax {
                 throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1,
                 access: access)
         }
+        let reads = Gate.EnabledReads(model)
         for property in properties where property.role == .invariant && property.check.readsPrevious {
-            source += "\n" + PreviousReads.method(property.check.name.unescapedSwift, body: property.body) + "\n"
+            source += "\n" + PreviousReads.method(property.check.name.unescapedSwift, body: property.body, reads: reads) + "\n"
         }
         for property in properties where property.role == .temporal {
             if let method = property.temporalMove(in: model) { source += "\n" + method.declaration + "\n" }
@@ -859,13 +861,13 @@ final class PreviousReads: SyntaxRewriter {
         super.init(viewMode: .sourceAccurate)
     }
 
-    static func method(_ name: String, body: CodeBlockItemListSyntax) -> String {
+    static func method(_ name: String, body: CodeBlockItemListSyntax, reads: Gate.EnabledReads) -> String {
         var parameter = "_swiftTLAPrevious"
         let used = Set(body.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) })
         while used.contains(parameter) { parameter += "_" }
-        let statements = PreviousReads(parameter).rewrite(body)
+        let statements = reads.rewriting(PreviousReads(parameter).rewrite(body), query: "_query")
         return """
-            fileprivate func _swiftTLAPrevious_\(name)(_ \(parameter): Self) -> Swift.Bool {
+            fileprivate func _swiftTLAPrevious_\(name)(_ \(parameter): Self, reading _query: SwiftTLA._AuthoredCursor.Query) -> Swift.Bool {
                 \(statements.trimmedDescription)
             }
             """
@@ -901,7 +903,8 @@ package struct TemporalSyntax: Sendable {
         package func declaration(_ name: String, parameters: [Gate.InputParameter]) -> String {
             let inputs = ["_ \(successor): Self"] + parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
             return """
-                fileprivate func \(name)(\(inputs.joined(separator: ", "))) -> SwiftTLA.TemporalProperty {
+                fileprivate func \(name)(\(inputs.joined(separator: ", ")),
+                                         reading _query: SwiftTLA._AuthoredCursor.Query) -> SwiftTLA.TemporalProperty {
                     \(expression)
                 }
                 """
@@ -956,7 +959,8 @@ package struct TemporalSyntax: Sendable {
         let used = Set(expression.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) }).union(names)
         while used.contains(successor) { successor += "_" }
         let read = StepReads(steps, fields: fields.subtracting(names), successor: successor)
-        move = Move(successor: successor, expression: read.rewrite(expression).trimmedDescription)
+        let bound = Gate.EnabledReads(owner).rewriting(read.rewrite(expression), query: "_query")
+        move = Move(successor: successor, expression: bound.trimmedDescription)
     }
 
     private final class StepReads: SyntaxRewriter {

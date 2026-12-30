@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompilerSupport
+import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
 
 /// Keep the author's signature, including parameter wrappers and access control.
@@ -38,8 +39,28 @@ package enum AttemptMethods {
         let plan = Plan(model)
         let writer = Writer(plan: plan, context: context)
         return model.memberBlock.members.compactMap { item in
-            guard let method = item.decl.as(FunctionDeclSyntax.self), plan.includes(method) else { return nil }
-            return DeclSyntax(writer.implementation(method))
+            if let method = item.decl.as(FunctionDeclSyntax.self),
+               plan.includes(method) || plan.reads.contains(method.name.sourceIdentifierName) {
+                return DeclSyntax(writer.implementation(method))
+            }
+            guard let binding = item.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                  let field = binding.pattern.as(IdentifierPatternSyntax.self),
+                  plan.reads.contains(field.identifier.sourceIdentifierName),
+                  let result = binding.typeAnnotation?.type, let accessors = binding.accessorBlock else { return nil }
+            let statements: CodeBlockItemListSyntax
+            switch accessors.accessors {
+            case .getter(let values): statements = values
+            case .accessors(let list):
+                guard let getter = list.first?.body else { return nil }
+                statements = getter.statements
+            }
+            let body = plan.reads.rewriting(writer.visit(statements))
+            return """
+            func _swiftTLARead_\(raw: field.identifier.sourceIdentifierName)(_swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                                                                          _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> \(result.trimmed) {
+                \(body)
+            }
+            """
         }
     }
 
@@ -123,16 +144,18 @@ package enum AttemptMethods {
     private struct Plan {
         let roles: Roles
         let lifted: Set<String>
+        let reads: Gate.EnabledReads
 
         init(_ model: some DeclGroupSyntax) {
             let roles = Roles(model)
             self.roles = roles
+            reads = Gate.EnabledReads(model)
             var selected = Set<String>()
             var callers: [String: Set<String>] = [:]
             for item in model.memberBlock.members {
                 guard let method = item.decl.as(FunctionDeclSyntax.self), eligible(method), let body = method.body else { continue }
                 let name = method.name.sourceIdentifierName
-                if forced(method) { selected.insert(name); continue }
+                if forced(method) || self.reads.contains(name) { selected.insert(name); continue }
                 let reads = Calls(roles)
                 reads.walk(body)
                 if reads.direct { selected.insert(name) }
@@ -191,7 +214,7 @@ package enum AttemptMethods {
             var result = method.trimmed
             result.attributes = []
             // Rewrite the original nodes while their assertion locations are still mapped.
-            if let body = method.body { result.body = visit(body) }
+            if let body = method.body { result.body = plan.reads.rewriting(visit(body)).cast(CodeBlockSyntax.self) }
             var parameters = method.signature.parameterClause.parameters.map {
                 $0.with(\.attributes, []).with(\.trailingComma, .commaToken(trailingTrivia: .space))
             }
@@ -217,7 +240,7 @@ package enum AttemptMethods {
                 if name == "assert", let condition = call.arguments.first?.expression {
                     return assertion(node, condition: condition, message: call.arguments.dropFirst().first?.expression)
                 }
-                guard name == "isEnabled" || plan.lifted.contains(name) else { return rewritten }
+                guard name == "isEnabled" || plan.lifted.contains(name) || plan.reads.contains(name) else { return rewritten }
             } else if var access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base {
                 if base.trimmedDescription == "SwiftTLA",
                    ["_oneOf", "_choose", "_serviceAnswer", "_serviceAttempt", "_serviceAttemptReturn", "_serviceReturn"]

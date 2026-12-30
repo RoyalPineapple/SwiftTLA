@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -61,6 +62,7 @@ package struct GeneratedSurface: Sendable {
     package var authoredStruct: AuthoredStruct?
 
     package struct AuthoredStruct: Sendable {
+        package var reads = Gate.EnabledReads()
         package enum Domain: Sendable {
             case authored(String)
             case copyID(String)

@@ -11,6 +11,7 @@ package enum WiredSystemSyntax {
         /// A dependency-bound extension lives in a separate file of the same module.
         /// Access private roles and output handlers through their declaring type.
         package var targetBinding = false
+        package var reads = Gate.EnabledReads()
         package func storage(_ name: String) -> String {
             targetBinding ? "_swiftTLARole_" + name : "_" + name
         }
@@ -449,7 +450,7 @@ package enum WiredSystemSyntax {
             guard members.allSatisfy({ !$0.isLinked && !$0.isCopies }) else {
                 throw SourceParseDiagnostic(message: "Supply single @Owned members to a generic holder.", source: system.name)
             }
-            return System(members: members, requirements: [], handlers: handlers, sendSites: [:],
+            return System(reads: Gate.EnabledReads(system), members: members, requirements: [], handlers: handlers, sendSites: [:],
                 sentOperations: [:], header: header, claims: claims, actionConstraints: actionConstraints,
                 own: nil, configuration: configuration.map(\.field), startParameters: startParameters)
         }
@@ -520,7 +521,8 @@ package enum WiredSystemSyntax {
         guard !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
-        return System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites.sites,
+        return System(reads: Gate.EnabledReads(system), members: instances, requirements: requirements, handlers: handlers,
+            sendSites: sendSites.sites,
             sentOperations: sendSites.operations,
             header: header, claims: claims, actionConstraints: actionConstraints,
             queriesOwnTurn: queried.contains { $0.site.path.isEmpty },
