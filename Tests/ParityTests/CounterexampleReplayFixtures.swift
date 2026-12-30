@@ -25,6 +25,7 @@ struct CounterexampleReplayProbe: StateMachine {
     let snapshot: Snapshot
     let mode: Mode
     var attempts = Attempts()
+    var offPathAttempts: Int { attempts.offPath.withLock { $0 } }
     var issued: [Snapshot] { attempts.issued.withLock { $0 } }
 
     static let formalPropertyNames: [Property: String] = [:]

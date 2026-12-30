@@ -1,16 +1,7 @@
 import Foundation
-#if canImport(os)
-import os
-#else
-import Synchronization
-#endif
 import SwiftTLA
 import Testing
 import UpstreamParity
-
-private extension CounterexampleReplayProbe {
-    var offPathAttempts: Int { attempts.offPath.withLock { $0 } }
-}
 
 struct CounterexampleReplayTests {
     private typealias Probe = CounterexampleReplayProbe
