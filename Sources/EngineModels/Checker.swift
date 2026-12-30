@@ -196,7 +196,7 @@ struct Checker {
         @In(Set<[TemporalClause]>([[TemporalClause(kind: .eventually, children: 0)]])) formula: [TemporalClause],
         @In([false, true]) safetyPrefixes: Bool, @In([false, true]) fairnessAvailable: Bool
     ) throws {
-        try #when(judge.phase == .idle && !formula.isEmpty)
+        try #when(judge.phase == .idle && !formula.isEmpty && !earlierFairFailure)
         try #when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
                   || (temporalClaims == 0 && explore.phase == .idle && retainGraph))
         // A retained claim needs its own declared finite scope. A standalone client
@@ -234,7 +234,7 @@ struct Checker {
     /// identifies the observed final move, which has no concrete slot in the retained row.
     @Action mutating func checkedPrefix(@In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [], edges: [])]) trace: Trace,
                                         @In(0...3) boundary: Int) throws {
-        try #when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle)
+        try #when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle && !earlierFairFailure)
         try #when(acceptsFinite[claim - 1])
         try #when(trace.loop.isEmpty
             && ((boundary > 0 && boundary == boundaries[claim - 1].visit

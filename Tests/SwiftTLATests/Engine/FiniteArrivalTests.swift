@@ -177,7 +177,7 @@ struct FiniteArrivalTests {
         #expect(run.exploredGraph == row)
     }
 
-    private func settleStarts(failed: Bool) throws -> CheckerRun {
+    private func settleStarts(failed: Bool, leading: Bool = true) throws -> CheckerRun {
         var run = CheckerRun(configuration: .init(budget: 3, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
@@ -190,7 +190,7 @@ struct FiniteArrivalTests {
         _ = try run.send(.observedGoals(found: .init(members: [false])))
         let probing = try run.send(.safety(broken: .init(members: [false])))
         #expect(probing.last == .temporal)
-        _ = try run.send(.observedBoundary(failed: .init(members: [failed]), leading: .init(members: [failed])))
+        _ = try run.send(.observedBoundary(failed: .init(members: [failed]), leading: .init(members: [failed && leading])))
         for input in [Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true),
                       .constraint(holds: true), .observedGoals(found: .init(members: [false])),
                       .safety(broken: .init(members: [false])), .identity(seen: 0, moved: false),
@@ -223,6 +223,29 @@ struct FiniteArrivalTests {
         #expect(throws: ComposedRefusal.self) { _ = try run.send(observation) }
         let verdict = try run.send(.checkedPrefix(trace: prefix, boundary: 0))
         #expect(verdict.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: prefix))
+    }
+
+    @Test("After an earlier fair violation the checker refuses another analysis or a replacement prefix")
+    func fairFindingCannotBeReplaced() throws {
+        var run = try settleStarts(failed: true, leading: false)
+        let input = TemporalGraph(graph: run.exploredGraph, fairness: .init(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [1])
+        let query = Checker.StepInput.analyze(input: input, formula: [.init(kind: .eventually, children: 0)],
+                                             safetyPrefixes: true, fairnessAvailable: true)
+        let request = try run.send(query)
+        guard case .evaluate(1, _, _) = request.first else { Issue.record("Missing fair predicate request"); return }
+        let answer = try run.send(.observedLeaf(node: .init(kind: .eventually, children: 0, states: [false], moves: [], trigger: [])))
+        let lasso = Trace(path: [1], loop: [1], edges: [0])
+        guard case .analysis(let result) = answer.first else { Issue.record("Missing analysis"); return }
+        try #require(result.status == .violated && result.trace == lasso)
+        let outside = Trace(path: [], loop: [], edges: [])
+        let root = Trace(path: [1], loop: [], edges: [])
+        for wrong in [query, .checkedPrefix(trace: outside, boundary: 1), .checkedPrefix(trace: root, boundary: 0),
+                      .judged(status: .satisfied, trace: outside)] {
+            #expect(throws: ComposedRefusal.self) { _ = try run.send(wrong) }
+        }
+        let verdict = try run.send(.judged(status: .violated, trace: lasso))
+        #expect(verdict.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: lasso))
     }
 
     @Test("An excluded start is observed without a fabricated graph state")
