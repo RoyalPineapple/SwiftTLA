@@ -46,6 +46,48 @@ struct OwnedFamilySiteTests {
         #expect(ownerPicker.index(below: 1_000_000) == next)
     }
 
+    @Test("Carried room is asked only for the selected copy and its bound process turns")
+    func blockedFamilyBindings() throws {
+        typealias Owner = DynamicLinkedFamily.Interleaving
+        let starts = try Owner.initialMachines(copies: ["workers": 2])
+        var owner = try #require(starts.first)
+        let id = MemberID<DynamicFamilyWorker>(number: 2)
+        try owner.step(.hire(id: id))
+        let left = Owner.Action._inside_workers(id, .record(process: false))
+        let right = Owner.Action._inside_workers(id, .record(process: true))
+        let row = try owner.steps()
+        let site = try #require(row.first { $0.action == left }?.inside)
+        #expect(row.filter { $0.inside == site }.map(\.action) == [left, right])
+
+        func blocked(_ selected: Owner.Action?, checks: Int, stop: Bool = false) throws -> [Owner.Action] {
+            var rejected: [Owner.Action] = []
+            var admissions = 0
+            try owner._visitSystemInside(site, for: selected, services: nil, room: {
+                admissions += 1
+                return false
+            }) { event in
+                guard case .capacityRejected(let action) = event else {
+                    Issue.record("A blocked family turn must not enter the worker")
+                    return false
+                }
+                rejected.append(action)
+                return !stop
+            }
+            #expect(admissions == checks)
+            return rejected
+        }
+        #expect(try blocked(nil, checks: 2) == [left, right])
+        #expect(try blocked(nil, checks: 1, stop: true) == [left])
+        #expect(try blocked(right, checks: 1) == [right])
+        #expect(try blocked(._inside_workers(MemberID(number: 1), .record(process: true)), checks: 0).isEmpty)
+        try owner.step(left)
+        try owner.step(.resume(id: id))
+        try owner.step(.deliver_self__send_workers(id))
+        #expect(try blocked(nil, checks: 2) == [right])
+        try owner.step(right)
+        #expect(try owner._liveState.$workers[id]?.member.order == [false, true])
+    }
+
     private struct State: Equatable {
         let order: [Bool]
         let done: Bool
