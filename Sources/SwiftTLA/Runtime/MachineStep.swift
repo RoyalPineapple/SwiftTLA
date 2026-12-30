@@ -87,7 +87,7 @@ extension StateMachine {
         _ = try visitOccurrences(for: selected) { step in
             guard step.visible else { return true }
             found = true
-            return try deliver(step, to: visit)
+            return try visit(step)
         }
         return found
     }
