@@ -1,6 +1,7 @@
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import struct SwiftTLACheckedModel.SourceSpan
+import enum SwiftTLACheckedModel.Stmt
 import Foundation
 import SwiftSyntax
 import SwiftTLA
@@ -201,7 +202,8 @@ package enum ModelSourceCompiler {
             var generated = surface(of: read, declaration: normalized, resolver: resolver, checked: checked,
                                  locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
                                      locate: armLocation),
-                                 assertions: assertionLocations(checked.processes, in: model, locate: armLocation))
+                                 assertions: assertionLocations(checked, in: model, locate: armLocation))
+            generated.actionAssertions = actionAssertions(checked)
             generated.targetBinding = targetBinding
             if let own {
                 generated.isOwnPart = true
@@ -241,14 +243,35 @@ package enum ModelSourceCompiler {
         return arms
     }
 
-    /// Where each assertion of the processes is: the opening parenthesis of its `assert` call, which is where the
-    /// model's `assert` says it failed (`#line`, `#column`).
+    /// The assertions each action reaches, by the action's Swift name, in the order its body reaches them: the order
+    /// in which the export and the checker number an action's assertions.
+    private static func actionAssertions(_ checked: Gate.DeclarationResult) -> [String: [SourceSpan]] {
+        func reached(_ body: [Stmt]) -> [SourceSpan] {
+            body.flatMap { statement -> [SourceSpan] in
+                switch statement {
+                case .assertion(_, let span): [span]
+                case .branch(_, let yes, let no, _): reached(yes) + reached(no)
+                default: []
+                }
+            }
+        }
+        var result: [String: [SourceSpan]] = [:]
+        for action in checked.model?.actions ?? [] {
+            let sites = reached(action.body)
+            if !sites.isEmpty { result[action.name.unescapedSwift] = sites }
+        }
+        return result
+    }
+
+    /// Where each assertion of the actions and processes is: the opening parenthesis of its `assert` call, which is
+    /// where the model's `assert` says it failed (`#line`, `#column`).
     private static func assertionLocations(
-        _ processes: [SwiftTLACheckedModel.Model.Process], in model: StructDeclSyntax, locate: ((Syntax, Syntax) -> String?)?
+        _ checked: Gate.DeclarationResult, in model: StructDeclSyntax, locate: ((Syntax, Syntax) -> String?)?
     ) -> [SourceSpan: String] {
         guard let locate else { return [:] }
         var locations: [SourceSpan: String] = [:]
-        for site in processes.flatMap({ $0.plan?.assertionSites ?? [] }) where locations[site] == nil {
+        let sites = checked.processes.flatMap { $0.plan?.assertionSites ?? [] } + actionAssertions(checked).values.flatMap(\.self)
+        for site in sites where locations[site] == nil {
             let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + site.utf8.lowerBound)
             guard let token = model.token(at: start) else { continue }
             var node: Syntax? = Syntax(token)
