@@ -3,7 +3,7 @@ import SwiftTLA
 import Testing
 
 struct CheckVerdictTLCTests {
-    @Test("TLC agrees with the checker on claim priority and interaction rollback", .enabled(if: pinnedTLCIsInstalled))
+    @Test("TLC agrees with the checker on claim priority and interaction verdicts", .enabled(if: pinnedTLCIsInstalled))
     func checksDecisions() throws {
         let verdict = CheckRequest<SwiftTLAEngineModels.CheckVerdict>("claimVerdicts", configuration: .init(maximumRequirements: 2,
             claims: [.undetermined, .violated], deadlock: .present, stateLimit: true),

@@ -101,6 +101,30 @@ struct SequentialRunToCompletionTests {
         #expect(ends == members)
     }
 
+    @Test("a step the run sends with two outcomes picks one: the checker's strict step is the only one that refuses")
+    func sentStepPicks() throws {
+        let report = try compiledFixture(SequentialPickAfterWrite.self, in: fixtures).executionReport
+        #expect(runStep("pick", in: report) == .send)
+        let start = try SequentialPickAfterWrite(configuredWith: .init())
+        var stepped = start
+        try stepped.step(.prepare)
+        let outcomes = Set(try stepped.successors(for: .pick).map(\.value))
+        #expect(outcomes == [2, 3])
+        var strict = stepped
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try strict._step(.pick) }
+        var ends: Set<Int> = []
+        for _ in 0..<64 {
+            var machine = start
+            #expect(try machine.runToCompletion(maximumSteps: 10) == 2)
+            #expect(machine.rounds == 1)
+            ends.insert(machine.value)
+            var single = stepped
+            try single.step(.pick)
+            #expect(outcomes.contains(single.value))
+        }
+        #expect(ends == outcomes)
+    }
+
     @Test("a step that cannot run before the end stops the run and keeps the state before it")
     func stopsAtBlockedStep() throws {
         var machine = try SequentialBlockedStep(configuredWith: .init())

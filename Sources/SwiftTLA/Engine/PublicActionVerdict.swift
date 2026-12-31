@@ -4,21 +4,24 @@
 ///
 /// ## Why this matters
 ///
-/// A Swift developer can specify an expected destination state for an action or an expected rejection or evaluation error.
-/// This check is different from exploring every possible transition. It constructs one machine in a requested initial state and sends one action through public dispatch.
+/// A Swift developer can specify a state an action can produce, or an expected rejection or evaluation error.
+/// This check is different from exploring every possible transition. It constructs one machine in a requested initial state
+/// and asks what one public send of the action does there.
 ///
-/// For example, the developer expects an action to fail because it has no successor. The action must report that rejection and preserve the original snapshot.
-/// If the action instead succeeds, fails in a different way, or changes the snapshot before reporting failure, the expectation fails.
+/// In TLA+ an action is a relation: it can have several next states. An expected state is met when it is one of them.
+/// For example, an action that takes `let side = try #oneOf([1, 2])` meets an expectation of either side, and fails one
+/// of side 3.
 ///
 /// ## Observations
 ///
-/// `PublicActionExpectation.swift` initializes the machine, sends the input and compares the typed states and errors.
-/// The model receives the outcome kind of the expectation and the observed result. It also receives whether their payloads match and whether the complete snapshot remains equal.
-/// An observed kind can be a state, no successor, several successors, a model evaluation failure, an unsupported error, or an invalid start.
+/// `PublicActionExpectation.swift` initializes the machine, collects the outcomes of the send and compares the typed
+/// states and errors. Collecting the outcomes never changes the machine.
+/// The model receives the outcome kind of the expectation and the observed result, and whether their payloads match: for
+/// a state, whether the expected state is one of the successors.
+/// An observed kind can be a state, no successor, a model evaluation failure, an unsupported error, or an invalid start.
 ///
-/// `decide` gives `.invalidStart` priority when the machine cannot initialize. Otherwise it compares the expected and observed kinds and payloads.
-/// A matching successful state meets its expectation. A matching supported rejection or evaluation failure also needs an unchanged snapshot.
-/// Unsupported errors do not pass an expectation, even if their descriptions match.
+/// `decide` gives `.invalidStart` priority when the machine cannot initialize. Otherwise it compares the expected and
+/// observed kinds and payloads. Unsupported errors do not pass an expectation, even if their descriptions match.
 ///
 /// The stateful `inspect` action receives the same observations and records them. It runs the decision once and sets `verdict`.
 /// The caller uses the same helper during a real public action check.
@@ -26,11 +29,12 @@
 /// ## What the model checks
 ///
 /// The claims distinguish invalid initialization from a failed action expectation. Every evaluated interaction has a verdict.
-/// A passing verdict requires the correct type of result and matching payload, along with rollback for an expected supported failure.
-/// `terminates` requires the one assessment to complete. The model relies on observations of typed equality and snapshot preservation from the actual machine adapter.
+/// A passing verdict requires the correct type of result and a matching payload.
+/// `terminates` requires the one assessment to complete. The model relies on observations of typed equality from the
+/// actual machine adapter.
 package struct PublicActionVerdict {
     package enum Kind: String, CaseIterable, Sendable {
-        case state, noSuccessor, ambiguous, evaluationFailure, unsupported, invalidStart
+        case state, noSuccessor, evaluationFailure, unsupported, invalidStart
 
         private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
@@ -38,14 +42,12 @@ package struct PublicActionVerdict {
                 return 0
             case .noSuccessor:
                 return 1
-            case .ambiguous:
-                return 2
             case .evaluationFailure:
-                return 3
+                return 2
             case .unsupported:
-                return 4
+                return 3
             case .invalidStart:
-                return 5
+                return 4
             }
         }
 
@@ -66,7 +68,7 @@ package struct PublicActionVerdict {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.state, .noSuccessor, .ambiguous, .evaluationFailure, .unsupported, .invalidStart] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.state, .noSuccessor, .evaluationFailure, .unsupported, .invalidStart] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -77,7 +79,7 @@ package struct PublicActionVerdict {
         }
 
         public static var finiteValues: [Self] {
-            [.state, .noSuccessor, .ambiguous, .evaluationFailure, .unsupported, .invalidStart]
+            [.state, .noSuccessor, .evaluationFailure, .unsupported, .invalidStart]
         }
     }
     package enum Verdict: String, CaseIterable, Sendable {
@@ -161,17 +163,6 @@ package struct PublicActionVerdict {
             yield &_swiftTLAState_payloadMatches
         }
     }
-    private(set) var snapshotUnchanged: Bool {
-        @_transparent get {
-            _swiftTLAState_snapshotUnchanged
-        }
-        set {
-            _swiftTLAState_snapshotUnchanged = newValue
-        }
-        _modify {
-            yield &_swiftTLAState_snapshotUnchanged
-        }
-    }
     private(set) var evaluated: Bool {
         @_transparent get {
             _swiftTLAState_evaluated
@@ -195,13 +186,12 @@ package struct PublicActionVerdict {
         }
     }
 
-    package static func decide(expected: Kind, observed: Kind, matches: Bool, unchanged: Bool) -> Verdict {
-        let failureCanMatch = expected == .noSuccessor || expected == .ambiguous || expected == .evaluationFailure
-        let correct = matches && expected == observed && (expected == .state || (failureCanMatch && unchanged))
+    package static func decide(expected: Kind, observed: Kind, matches: Bool) -> Verdict {
+        let correct = matches && expected == observed && expected != .unsupported
         return observed == .invalidStart ? .invalidStart : (correct ? .passed : .failed)
     }
-    mutating func inspect(expected: Kind, observed: Kind, matches: Bool, unchanged: Bool) throws {
-        return try self.inspect(expected: expected, observed: observed, matches: matches, unchanged: unchanged, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
+    mutating func inspect(expected: Kind, observed: Kind, matches: Bool) throws {
+        return try self.inspect(expected: expected, observed: observed, matches: matches, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     // swiftlint:disable:next identifier_name
@@ -215,16 +205,14 @@ package struct PublicActionVerdict {
     var invalidStartIsSeparate: Bool {
         (verdict == .invalidStart) == (observedKind == .invalidStart)
     }
-    var passedRequiresCorrectResultAndRollback: Bool {
-        let permitsRejection = expectedKind == .noSuccessor || expectedKind == .ambiguous
-            || expectedKind == .evaluationFailure
-        return verdict == .pending || (verdict == .passed) == (payloadMatches && expectedKind == observedKind
-            && (expectedKind == .state || (snapshotUnchanged && permitsRejection)))
+    var passedRequiresCorrectResult: Bool {
+        verdict == .pending || (verdict == .passed) == (payloadMatches && expectedKind == observedKind
+            && expectedKind != .unsupported)
     }
     var terminates: TemporalProperty { .eventually(verdict != .pending) }
 
     package enum Action: Hashable, Sendable {
-        case inspect(expected: Kind, observed: Kind, matches: Bool, unchanged: Bool)
+        case inspect(expected: Kind, observed: Kind, matches: Bool)
         case Terminating
 
         public enum Label: String, CaseIterable, Sendable {
@@ -248,13 +236,12 @@ package struct PublicActionVerdict {
         }
     }
 
-    mutating func inspect(expected: Kind, observed: Kind, matches: Bool, unchanged: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+    mutating func inspect(expected: Kind, observed: Kind, matches: Bool, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
             try SwiftTLA._when(!evaluated && expected != .invalidStart, "!evaluated && expected != .invalidStart does not hold")
             expectedKind = expected
             observedKind = observed
             payloadMatches = matches
-            snapshotUnchanged = unchanged
-            verdict = Self.decide(expected: expected, observed: observed, matches: matches, unchanged: unchanged)
+            verdict = Self.decide(expected: expected, observed: observed, matches: matches)
             evaluated = true
         }
 
@@ -265,28 +252,28 @@ package struct PublicActionVerdict {
     public enum Property: Hashable, CaseIterable, Sendable {
         case evaluatedInteractionHasAVerdict
         case invalidStartIsSeparate
-        case passedRequiresCorrectResultAndRollback
+        case passedRequiresCorrectResult
         case terminates
     }
 
     public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
         [.evaluatedInteractionHasAVerdict: "evaluatedInteractionHasAVerdict",
             .invalidStartIsSeparate: "invalidStartIsSeparate",
-            .passedRequiresCorrectResultAndRollback: "passedRequiresCorrectResultAndRollback",
+            .passedRequiresCorrectResult: "passedRequiresCorrectResult",
             .terminates: "terminates"]
     }
 
     public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
         [.evaluatedInteractionHasAVerdict: "evaluatedInteractionHasAVerdict",
             .invalidStartIsSeparate: "invalidStartIsSeparate",
-            .passedRequiresCorrectResultAndRollback: "passedRequiresCorrectResultAndRollback",
+            .passedRequiresCorrectResult: "passedRequiresCorrectResult",
             .terminates: "terminates"]
     }
 
     public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
         [.evaluatedInteractionHasAVerdict: "evaluatedInteractionHasAVerdict",
             .invalidStartIsSeparate: "invalidStartIsSeparate",
-            .passedRequiresCorrectResultAndRollback: "passedRequiresCorrectResultAndRollback",
+            .passedRequiresCorrectResult: "passedRequiresCorrectResult",
             .terminates: "terminates"]
     }
 
@@ -298,9 +285,9 @@ package struct PublicActionVerdict {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.evaluatedInteractionHasAVerdict: .init(file: "PublicActionVerdict.swift", line: 70, column: 5, endLine: 72, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
-            .invalidStartIsSeparate: .init(file: "PublicActionVerdict.swift", line: 73, column: 5, endLine: 75, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
-            .passedRequiresCorrectResultAndRollback: .init(file: "PublicActionVerdict.swift", line: 76, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift")]
+        [.evaluatedInteractionHasAVerdict: .init(file: "PublicActionVerdict.swift", line: 71, column: 5, endLine: 73, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
+            .invalidStartIsSeparate: .init(file: "PublicActionVerdict.swift", line: 74, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
+            .passedRequiresCorrectResult: .init(file: "PublicActionVerdict.swift", line: 77, column: 5, endLine: 80, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -308,7 +295,7 @@ package struct PublicActionVerdict {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "e6162a42f82b7b90a2ee82f2a3e13287ebae103a60594f7055da5bca91bd4d56"
+        "8a41d2db2682108275371c151c23c9bdd87f7090e8d5fef7647908e1932f035c"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -321,7 +308,6 @@ package struct PublicActionVerdict {
         try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, value: try PublicActionVerdict._nativeFormalValue0(state.expectedKind)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, value: try PublicActionVerdict._nativeFormalValue0(state.observedKind)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, value: SwiftTLA.TLAValue.bool(state.payloadMatches)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "snapshotUnchanged")!, value: SwiftTLA.TLAValue.bool(state.snapshotUnchanged)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, value: SwiftTLA.TLAValue.bool(state.evaluated)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try PublicActionVerdict._nativeFormalValue1(state.verdict))])
     }
@@ -353,9 +339,6 @@ package struct PublicActionVerdict {
         guard lhs.payloadMatches == rhs.payloadMatches else {
             return false
         }
-        guard lhs.snapshotUnchanged == rhs.snapshotUnchanged else {
-            return false
-        }
         guard lhs.evaluated == rhs.evaluated else {
             return false
         }
@@ -370,7 +353,6 @@ package struct PublicActionVerdict {
         hasher.combine(self.expectedKind)
         hasher.combine(self.observedKind)
         hasher.combine(self.payloadMatches)
-        hasher.combine(self.snapshotUnchanged)
         hasher.combine(self.evaluated)
         hasher.combine(self.verdict)
     }
@@ -396,7 +378,6 @@ package struct PublicActionVerdict {
         [\Self.expectedKind: "expectedKind",
             \Self.observedKind: "observedKind",
             \Self.payloadMatches: "payloadMatches",
-            \Self.snapshotUnchanged: "snapshotUnchanged",
             \Self.evaluated: "evaluated",
             \Self.verdict: "verdict"]
     }
@@ -405,7 +386,6 @@ package struct PublicActionVerdict {
         [\Self.expectedKind: .init(swiftName: "expectedKind", formalName: "expectedKind"),
             \Self.observedKind: .init(swiftName: "observedKind", formalName: "observedKind"),
             \Self.payloadMatches: .init(swiftName: "payloadMatches", formalName: "payloadMatches"),
-            \Self.snapshotUnchanged: .init(swiftName: "snapshotUnchanged", formalName: "snapshotUnchanged"),
             \Self.evaluated: .init(swiftName: "evaluated", formalName: "evaluated"),
             \Self.verdict: .init(swiftName: "verdict", formalName: "verdict")]
     }
@@ -425,9 +405,6 @@ package struct PublicActionVerdict {
         guard lhs.payloadMatches == rhs.payloadMatches else {
             return false
         }
-        guard lhs.snapshotUnchanged == rhs.snapshotUnchanged else {
-            return false
-        }
         guard lhs.evaluated == rhs.evaluated else {
             return false
         }
@@ -437,7 +414,7 @@ package struct PublicActionVerdict {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, SwiftTLA._nativeFormalProjectionToken(validating: "snapshotUnchanged")!, SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -455,7 +432,7 @@ package struct PublicActionVerdict {
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<PublicActionVerdict>>(
         into visitor: inout Visitor
     ) throws(Visitor.Failure) {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.evaluated
             }, PublicActionVerdict._nativeFormalVisit2)
         if visitor.finished {
@@ -463,13 +440,13 @@ package struct PublicActionVerdict {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.expectedKind
-            }, PublicActionVerdict._nativeFormalVisit9)
+            }, PublicActionVerdict._nativeFormalVisit8)
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.observedKind
-            }, PublicActionVerdict._nativeFormalVisit9)
+            }, PublicActionVerdict._nativeFormalVisit8)
         if visitor.finished {
             return
         }
@@ -479,20 +456,14 @@ package struct PublicActionVerdict {
         if visitor.finished {
             return
         }
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
-                model.snapshotUnchanged
-            }, PublicActionVerdict._nativeFormalVisit2)
-        if visitor.finished {
-            return
-        }
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.verdict
-            }, PublicActionVerdict._nativeFormalVisit13)
+            }, PublicActionVerdict._nativeFormalVisit12)
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["Terminating": .init(file: "PublicActionVerdict.swift", line: 66, column: 5, endLine: 68, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
-            "inspect": .init(file: "PublicActionVerdict.swift", line: 55, column: 5, endLine: 63, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift")]
+        ["Terminating": .init(file: "PublicActionVerdict.swift", line: 67, column: 5, endLine: 69, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
+            "inspect": .init(file: "PublicActionVerdict.swift", line: 57, column: 5, endLine: 64, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
@@ -540,7 +511,7 @@ package struct PublicActionVerdict {
 
     @_documentation(visibility: internal)
     public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 6 else {
+        guard _saved.entries.count == 5 else {
             return nil
         }
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Kind.self) else {
@@ -555,13 +526,10 @@ package struct PublicActionVerdict {
         guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: Verdict.self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Verdict.self) else {
-            return nil
-        }
-        return try Self(validating: Self(_swiftTLAFields: (), expectedKind: _decoded0, observedKind: _decoded1, payloadMatches: _decoded2, snapshotUnchanged: _decoded3, evaluated: _decoded4, verdict: _decoded5))
+        return try Self(validating: Self(_swiftTLAFields: (), expectedKind: _decoded0, observedKind: _decoded1, payloadMatches: _decoded2, evaluated: _decoded3, verdict: _decoded4))
     }
 
     private struct _StopSuccessorTraversal: Error {
@@ -572,13 +540,13 @@ package struct PublicActionVerdict {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _expected_0: Kind, _observed_1: Kind, _matches_2: SwiftTLA.TLAValue.BooleanLiteralType, _unchanged_3: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _expected_0: Kind, _observed_1: Kind, _matches_2: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`inspect`(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`inspect`(expected: _expected_0, observed: _observed_1, matches: _matches_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -604,8 +572,8 @@ package struct PublicActionVerdict {
     @_documentation(visibility: internal)
     public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
         switch call.name {
-        case "inspect" where call.arguments.count == 4:
-            return .inspect(expected: try call._recordedArgument(0), observed: try call._recordedArgument(1), matches: try call._recordedArgument(2), unchanged: try call._recordedArgument(3))
+        case "inspect" where call.arguments.count == 3:
+            return .inspect(expected: try call._recordedArgument(0), observed: try call._recordedArgument(1), matches: try call._recordedArgument(2))
         case "Terminating" where call.arguments.count == 0:
             return .Terminating
         default:
@@ -619,8 +587,8 @@ package struct PublicActionVerdict {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
-            return FormalActionCall(name: "inspect", arguments: [try PublicActionVerdict._nativeFormalValue0(_expected_0), try PublicActionVerdict._nativeFormalValue0(_observed_1), SwiftTLA.TLAValue.bool(_matches_2), SwiftTLA.TLAValue.bool(_unchanged_3)])
+            case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2):
+            return FormalActionCall(name: "inspect", arguments: [try PublicActionVerdict._nativeFormalValue0(_expected_0), try PublicActionVerdict._nativeFormalValue0(_observed_1), SwiftTLA.TLAValue.bool(_matches_2)])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -632,7 +600,7 @@ package struct PublicActionVerdict {
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .inspect:
-            ["expected", "observed", "matches", "unchanged"]
+            ["expected", "observed", "matches"]
         case .Terminating:
             []
         }
@@ -641,8 +609,8 @@ package struct PublicActionVerdict {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
-        return try Self._visitSuccessors0(from: self, _expected_0: _expected_0, _observed_1: _observed_1, _matches_2: _matches_2, _unchanged_3: _unchanged_3, resuming: _cursor, visit)
+            case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2):
+        return try Self._visitSuccessors0(from: self, _expected_0: _expected_0, _observed_1: _observed_1, _matches_2: _matches_2, resuming: _cursor, visit)
         case .Terminating:
             return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
         }
@@ -795,11 +763,11 @@ package struct PublicActionVerdict {
     }
 
     fileprivate static func _readInvariant2(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`passedRequiresCorrectResultAndRollback`
+        return _model.`passedRequiresCorrectResult`
     }
 
     public static var invariantProperties: [Property] {
-        [.evaluatedInteractionHasAVerdict, .invalidStartIsSeparate, .passedRequiresCorrectResultAndRollback]
+        [.evaluatedInteractionHasAVerdict, .invalidStartIsSeparate, .passedRequiresCorrectResult]
     }
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
@@ -810,8 +778,8 @@ package struct PublicActionVerdict {
         if Self._checksInvariant(.invalidStartIsSeparate, named: "invalidStartIsSeparate", in: checking), !Self._readInvariant1(self) {
             SwiftTLA._appendNativeOutcome(&result, .invalidStartIsSeparate)
         }
-        if Self._checksInvariant(.passedRequiresCorrectResultAndRollback, named: "passedRequiresCorrectResultAndRollback", in: checking), !Self._readInvariant2(self) {
-            SwiftTLA._appendNativeOutcome(&result, .passedRequiresCorrectResultAndRollback)
+        if Self._checksInvariant(.passedRequiresCorrectResult, named: "passedRequiresCorrectResult", in: checking), !Self._readInvariant2(self) {
+            SwiftTLA._appendNativeOutcome(&result, .passedRequiresCorrectResult)
         }
         return result
     }
@@ -959,8 +927,6 @@ package struct PublicActionVerdict {
     private static func _nativeFormalValue0(_ value: Kind) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
-            case .`ambiguous`:
-                return SwiftTLA._nativeFormalString("ambiguous")
             case .`evaluationFailure`:
                 return SwiftTLA._nativeFormalString("evaluationFailure")
             case .`invalidStart`:
@@ -994,51 +960,47 @@ package struct PublicActionVerdict {
         try out.boolean(value)
     }
 
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("ambiguous"))
+    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("evaluationFailure"))
 
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("evaluationFailure"))
+    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("invalidStart"))
 
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("invalidStart"))
+    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noSuccessor"))
 
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noSuccessor"))
+    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("state"))
 
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("state"))
+    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unsupported"))
 
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unsupported"))
-
-    private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Kind, _ out: inout __SwiftTLAProjectionSink) throws {
+    private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Kind, _ out: inout __SwiftTLAProjectionSink) throws {
         switch value {
-        case .`ambiguous`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral3)
         case .`evaluationFailure`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral4)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral3)
         case .`invalidStart`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral5)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral4)
         case .`noSuccessor`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral6)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral5)
         case .`state`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral7)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral6)
         case .`unsupported`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral8)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral7)
         }
     }
 
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
+    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
 
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("passed"))
+    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("passed"))
 
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pending"))
+    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pending"))
 
-    private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
+    private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
         switch value {
         case .`failed`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral10)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral9)
         case .`invalidStart`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral5)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral4)
         case .`passed`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral11)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral10)
         case .`pending`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral12)
+            try out.literal(PublicActionVerdict._nativeFormalLiteral11)
         }
     }
 
@@ -1055,7 +1017,7 @@ package struct PublicActionVerdict {
                                 on _load: @autoclosure () throws -> PublicActionVerdict,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
+        case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2):
             guard Self._domain_inspect_0.contains(_expected_0) else {
                 _refusals?.record("expected is not one of its @In values")
                 return false
@@ -1066,10 +1028,6 @@ package struct PublicActionVerdict {
             }
             guard Self._domain_inspect_2.contains(_matches_2) else {
                 _refusals?.record("matches is not one of its @In values")
-                return false
-            }
-            guard Self._domain_inspect_3.contains(_unchanged_3) else {
-                _refusals?.record("unchanged is not one of its @In values")
                 return false
             }
             return true
@@ -1083,9 +1041,7 @@ package struct PublicActionVerdict {
             for _expected_0 in Self._domain_inspect_0 {
                 for _observed_1 in Self._domain_inspect_1 {
                     for _matches_2 in Self._domain_inspect_2 {
-                        for _unchanged_3 in Self._domain_inspect_3 {
-                            try visit(.inspect(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3))
-                        }
+                        try visit(.inspect(expected: _expected_0, observed: _observed_1, matches: _matches_2))
                     }
                 }
             }
@@ -1097,13 +1053,11 @@ package struct PublicActionVerdict {
 
     }
 
-    static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
+    static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
 
-    static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
+    static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
 
     static let _domain_inspect_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-
-    static let _domain_inspect_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
 
     public typealias StepInput = Action
 
@@ -1140,8 +1094,8 @@ package struct PublicActionVerdict {
     mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
                                        assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
-        case .inspect(let _v0, let _v1, let _v2, let _v3):
-            try SwiftTLA._authoredStep(self.`inspect`(expected: _v0, observed: _v1, matches: _v2, unchanged: _v3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+        case .inspect(let _v0, let _v1, let _v2):
+            try SwiftTLA._authoredStep(self.`inspect`(expected: _v0, observed: _v1, matches: _v2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .inspect
         case .Terminating:
             try SwiftTLA._authoredStep(self.`Terminating`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
@@ -1174,8 +1128,8 @@ package struct PublicActionVerdict {
                     PublicActionVerdict._readInvariant1($0)
                 })
         }
-        static var `passedRequiresCorrectResultAndRollback`: Self {
-            Self(.passedRequiresCorrectResultAndRollback, read: {
+        static var `passedRequiresCorrectResult`: Self {
+            Self(.passedRequiresCorrectResult, read: {
                     PublicActionVerdict._readInvariant2($0)
                 })
         }
@@ -1276,16 +1230,14 @@ package struct PublicActionVerdict {
         self._swiftTLAState_expectedKind = Self._swiftTLAStart_expectedKind
         self._swiftTLAState_observedKind = Self._swiftTLAStart_observedKind
         self._swiftTLAState_payloadMatches = Self._swiftTLAStart_payloadMatches
-        self._swiftTLAState_snapshotUnchanged = Self._swiftTLAStart_snapshotUnchanged
         self._swiftTLAState_evaluated = Self._swiftTLAStart_evaluated
         self._swiftTLAState_verdict = Self._swiftTLAStart_verdict
     }
 
-    package init(expectedKind: Kind, observedKind: Kind, payloadMatches: Bool, snapshotUnchanged: Bool, evaluated: Bool, verdict: Verdict) {
+    package init(expectedKind: Kind, observedKind: Kind, payloadMatches: Bool, evaluated: Bool, verdict: Verdict) {
         self._swiftTLAState_expectedKind = expectedKind
         self._swiftTLAState_observedKind = observedKind
         self._swiftTLAState_payloadMatches = payloadMatches
-        self._swiftTLAState_snapshotUnchanged = snapshotUnchanged
         self._swiftTLAState_evaluated = evaluated
         self._swiftTLAState_verdict = verdict
     }
@@ -1308,12 +1260,6 @@ package struct PublicActionVerdict {
         false
     }
 
-    private var _swiftTLAState_snapshotUnchanged: Bool
-
-    private static var _swiftTLAStart_snapshotUnchanged: Bool {
-        false
-    }
-
     private var _swiftTLAState_evaluated: Bool
 
     private static var _swiftTLAStart_evaluated: Bool {
@@ -1326,22 +1272,21 @@ package struct PublicActionVerdict {
         .pending
     }
 
-    private init(_swiftTLAFields _: (), expectedKind: Kind, observedKind: Kind, payloadMatches: Bool, snapshotUnchanged: Bool, evaluated: Bool, verdict: Verdict) {
+    private init(_swiftTLAFields _: (), expectedKind: Kind, observedKind: Kind, payloadMatches: Bool, evaluated: Bool, verdict: Verdict) {
         self._swiftTLAState_expectedKind = expectedKind
         self._swiftTLAState_observedKind = observedKind
         self._swiftTLAState_payloadMatches = payloadMatches
-        self._swiftTLAState_snapshotUnchanged = snapshotUnchanged
         self._swiftTLAState_evaluated = evaluated
         self._swiftTLAState_verdict = verdict
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, expectedKind _field0: @escaping (_Source) throws -> Kind, observedKind _field1: @escaping (_Source) throws -> Kind, payloadMatches _field2: @escaping (_Source) throws -> Bool, snapshotUnchanged _field3: @escaping (_Source) throws -> Bool, evaluated _field4: @escaping (_Source) throws -> Bool, verdict _field5: @escaping (_Source) throws -> Verdict,
+        _ _carry: (_Source) -> _Storage, expectedKind _field0: @escaping (_Source) throws -> Kind, observedKind _field1: @escaping (_Source) throws -> Kind, payloadMatches _field2: @escaping (_Source) throws -> Bool, evaluated _field3: @escaping (_Source) throws -> Bool, verdict _field4: @escaping (_Source) throws -> Verdict,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
 
         return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), expectedKind: _field0(_snapshot), observedKind: _field1(_snapshot), payloadMatches: _field2(_snapshot), snapshotUnchanged: _field3(_snapshot), evaluated: _field4(_snapshot), verdict: _field5(_snapshot))
+            let state = try Self(_swiftTLAFields: (), expectedKind: _field0(_snapshot), observedKind: _field1(_snapshot), payloadMatches: _field2(_snapshot), evaluated: _field3(_snapshot), verdict: _field4(_snapshot))
             return state
         }
     }
@@ -1354,17 +1299,17 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b2a977199b8a0024b6beb94868659b1f07c80bffc31fec25003f6f65c88769f1", _build, [])
+        return ("77a69ea40040b18860c856c8ab6a19ee140b00f6dbcaf8b65b3217b4667a5728", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PublicActionVerdict", "b31a1c1091775a44")
+        ("PublicActionVerdict", "601648fc1e9412a6")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "PublicActionVerdict", digest: "b31a1c1091775a44",
-              symmetry: .init(enums: [.init(cases: [.string("state"), .string("noSuccessor"), .string("ambiguous"), .string("evaluationFailure"), .string("unsupported"), .string("invalidStart")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("pending"), .string("passed"), .string("failed"), .string("invalidStart")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "ambiguous", "evaluationFailure", "failed", "inspect", "invalidStart", "noSuccessor", "passed", "pending", "state", "unsupported"]))
+        .init(name: "PublicActionVerdict", digest: "601648fc1e9412a6",
+              symmetry: .init(enums: [.init(cases: [.string("state"), .string("noSuccessor"), .string("evaluationFailure"), .string("unsupported"), .string("invalidStart")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("pending"), .string("passed"), .string("failed"), .string("invalidStart")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "evaluationFailure", "failed", "inspect", "invalidStart", "noSuccessor", "passed", "pending", "state", "unsupported"]))
     }
 }
 

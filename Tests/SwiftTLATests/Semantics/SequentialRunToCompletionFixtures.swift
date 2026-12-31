@@ -115,6 +115,26 @@ struct SequentialTwoMemberChoice {
     }
 }
 
+/// The second step writes, then chooses: the run takes it on a copy of the state, through `step`.
+@TLAModel
+struct SequentialPickAfterWrite {
+    private(set) var value = 0
+    private(set) var rounds = 0
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await prepare()
+        try await pick()
+    }
+
+    @Step private mutating func prepare() { value = 1 }
+
+    @Step private mutating func pick() throws {
+        rounds += 1
+        value = try #oneOf(2...3)
+    }
+}
+
 /// The second step waits for a value the first step never writes.
 @TLAModel
 struct SequentialBlockedStep {
