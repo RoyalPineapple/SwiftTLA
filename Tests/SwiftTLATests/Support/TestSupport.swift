@@ -11,18 +11,6 @@ func generatedMemberSource(for compilation: MacroCompilation) throws -> String {
     }
 }
 
-extension DeclTable {
-    func testVariableID(named name: String) -> VariableID? {
-        variables.first { $0.declaration.name == name }?.id
-    }
-}
-
-extension CompiledActionCatalog {
-    func testActionID(named name: String) -> ActionID? {
-        first { $0.declaration.name == name }?.id
-    }
-}
-
 private let externalPackageBuildLock = NSLock()
 
 func packageRoot() -> URL {

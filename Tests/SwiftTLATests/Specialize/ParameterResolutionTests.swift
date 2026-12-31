@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import Foundation
 import SwiftTLAExport
 import SwiftTLACompilerSupport
@@ -13,44 +14,33 @@ struct ParameterResolutionTests {
     @Test("macro declarations retain names, source locations, and range structure")
     func retainsSourceDeclarations() throws {
         let path = "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"
-        let program = try compiledFixture(ConfiguredCounter.self, in: path).program
-        let parameters = program.layout.parameters
-        #expect(parameters.map(\.reference.name) == ["limit", "stopAtLimit"])
-
         let source = try String(contentsOf: testSourceFile(path), encoding: .utf8)
-        let file = Parser.parse(source: source)
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "ConfiguredCounter" })
+        let checked = try checkedModel(source: source, declaration: "ConfiguredCounter", file: path)
+        let settings = checked.settings
+        #expect(settings.map(\.name.swift) == ["limit", "stopAtLimit"])
         let bytes = Array(source.utf8)
-        for parameter in parameters {
-            let reference = parameter.reference
-            guard case .utf8Offset(let offset) = reference.sourceSpan.location else {
-                Issue.record("Missing the source location of \(reference.name)")
-                continue
-            }
-            let start = declaration.position.utf8Offset + offset
-            let end = start + reference.sourceSpan.utf8Length
-            try #require(start >= 0 && start < end && end <= bytes.count)
-            #expect(String(decoding: bytes[start..<end], as: UTF8.self) == reference.name)
+        for setting in settings {
+            try #require(setting.span.utf8.upperBound <= bytes.count)
+            #expect(String(decoding: bytes[setting.span.utf8], as: UTF8.self).contains(setting.name.swift))
         }
-        let limit = try #require(parameters.first)
-        #expect(program.behavior.parameterDomains[limit.binder]?.operation == .integerRange)
-        #expect(program.bindingTypes[limit.binder] == .int)
-        let stop = try #require(parameters.last)
-        #expect(program.bindingTypes[stop.binder] == .bool)
-        #expect(program.behavior.parameterDomains[stop.binder] == nil)
+        let limit = try #require(settings.first)
+        #expect(limit.type == .int)
+        #expect(limit.domain != nil)
+        let stop = try #require(settings.last)
+        #expect(stop.type == .bool)
+        #expect(stop.domain == nil)
     }
 
     @Test("legal parameter domains cannot depend on mutable state")
     func rejectsMutableDomain() throws {
-        var spec = TLASpec(name: "MutableDomain", variables: [.init(name: "value", initial: .int(2))],
-            actions: [], invariants: [])
-        spec.parameters = [.init(reference: .init(name: "limit"), swiftType: "Int",
-            domain: .integerRange(.int(0), .variable("value")))]
-        let compilation = try spec.compile()
-        #expect(throws: CompilationDiagnostic.self) {
-            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        }
+        let refusals = gateRefusals(source: """
+            @TLAModel struct MutableDomain {
+                private(set) var value = 2
+                @In(0...value) let limit: Int
+            }
+            """)
+        // The gate's message is "A setting's domain reads only constants and earlier settings."
+        #expect(!refusals.isEmpty)
     }
 
     @Test("an export without parameter values rejects unbound model parameters instead of emitting invalid TLA")

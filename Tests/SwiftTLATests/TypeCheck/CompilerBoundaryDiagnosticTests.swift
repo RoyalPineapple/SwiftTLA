@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import Foundation
 import Testing
@@ -64,9 +65,13 @@ struct CompilerBoundaryDiagnosticTests {
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         if declaresHashable {
-            let program = try ModelSourceCompiler.parseForExpansion(model).model.program
-            let field = try #require(program.layout.variables.first { $0.declaration.name == "message" })
-            #expect(program.variableTypes[field.id] == .named("Message"))
+            let checked = try checkedModel(source: source.description, declaration: "PayloadModel")
+            let field = try #require(checked.fields.first { $0.name.swift == "message" })
+            guard case .enumeration(let message) = field.type else {
+                Issue.record("message has type \(field.type)")
+                return
+            }
+            #expect(message.name == "Message")
             return
         }
         let fieldType = try #require(Array(source.tokens(viewMode: .sourceAccurate))
