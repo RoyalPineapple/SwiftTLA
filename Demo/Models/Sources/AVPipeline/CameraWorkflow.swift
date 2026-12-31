@@ -31,11 +31,11 @@ public struct CameraWorkflow {
     private(set) public var phase: Phase = .starting
     private(set) public var previewedItem = 0
     private(set) public var currentAttempt = 0
+    /// What the app shows after a save or discard. 0 means no attempt yet.
     private(set) public var lastSavedAttempt = 0
     private(set) public var lastFailedAttempt = 0
 
-    // Half-open, so a limit of 0 leaves the domain empty; the TLA+ export is `1..limit`. A limit must stay below
-    // `Int.max`, where `limit + 1` traps. Each `send` tests an argument with the range's own `contains`.
+    // Items and attempts are numbered from 1. A limit of 0 means there are none.
     var media: Range<Int> { 1..<mediaLimit + 1 }
     var attempts: Range<Int> { 1..<attemptLimit + 1 }
 
@@ -61,6 +61,7 @@ public struct CameraWorkflow {
         outputs.capturePhoto()
     }
 
+    /// The app reports either result of a photo. Both return the camera to live.
     @Action mutating func photoFinished() throws {
         try #when(phase == .takingPhoto, "No photo is being taken")
         phase = .live
@@ -90,6 +91,7 @@ public struct CameraWorkflow {
         outputs.stopWriter(attempt: currentAttempt)
     }
 
+    /// The writer can also finish while still recording, for example at a time or size limit. Then the clip is kept.
     @Action mutating func writerFinished(@SwiftTLA.In(\Self.attempts) attempt: Int) throws {
         try #when(attempt == currentAttempt, "This is not the current recording")
         try #when(phase == .recording || phase == .stopping || phase == .cancelling, "No recording is being written")
@@ -158,7 +160,7 @@ public struct CameraWorkflow {
             || media.contains { item in isEnabled(.action(.preview(item: item))) })
     }
 
-    @Invariant var recordingOffersSaveAndDiscard: Bool {
+    @Invariant var recordingOffersStopAndCancel: Bool {
         phase != .recording || (isEnabled(.action(.stopRecording)) && isEnabled(.action(.cancelRecording)))
     }
 
@@ -171,11 +173,11 @@ public struct CameraWorkflow {
         phase != .stopping || acceptsBothWriterResults
     }
 
-    @Invariant var discardAcceptsWriterResult: Bool {
+    @Invariant var cancelAcceptsWriterResult: Bool {
         phase != .cancelling || acceptsBothWriterResults
     }
 
-    @Invariant var cancellingDiscardsTheClip: Bool {
+    @Invariant var discardingDiscardsTheClip: Bool {
         phase != .discarding || lastOutputs == [.discardClip(attempt: currentAttempt)]
     }
 

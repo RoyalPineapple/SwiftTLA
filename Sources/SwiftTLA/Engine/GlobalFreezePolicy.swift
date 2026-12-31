@@ -825,6 +825,11 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1141,7 +1146,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("16a9169f57057a7a12b3d0a3dada3917d4622bf10b65523cdeedadd5d770fbf6", _build, [])
+        return ("420d6fdda59e304365042fce504df363fe18f7462142b774dcaf6e4aba8b0747", _build, [])
     }
 
     @_documentation(visibility: internal)

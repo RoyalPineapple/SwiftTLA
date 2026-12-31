@@ -27,6 +27,8 @@
 | --- | --- |
 | [Compiler design](Design.md) | The pipeline from Swift to checked machine and TLA+, the engine models, and what backs each check. |
 | [The compiler](Compiler.md) | Passes, modules and entry points. |
+| [Managed composition in the checker](ManagedEngineComposition.md) | How the checker's engine models run a search, replay a move and route linked calls. |
+| [Checking linked members](LinkedReduction.md) | How a check explores linked members and merges their equal states. |
 
 ## For maintainers
 

@@ -1647,6 +1647,11 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2098,7 +2103,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("7cb6e28d6a2084f8bcfa92e79390a7fce89c732ba75f2f03bb5aa1bb195cac78", _build, [])
+        return ("65c390d997dba24752e66220bce6868596c70203ebdafa5c2d2bb6fdb5779706", _build, [])
     }
 
     @_documentation(visibility: internal)

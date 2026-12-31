@@ -2,6 +2,8 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
+/// Chapter 2's kitchen with one bug on purpose: `call()` makes the filling from the newest slip on the rail.
+/// Everything else is the same as `Deli.swift`. `rightSandwich` fails.
 @TLAModel
 struct MixedKitchen {
     @Outputs

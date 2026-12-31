@@ -7,7 +7,7 @@ exploration settings. The toolchain lock identifies the common TLC tools.
 ## Temporal cases
 
 The manifest supplies finite exploration bounds and fairness configurations.
-Each configuration selects a typed DSL model. Native checking explores its
+Each configuration selects a typed Swift model. Native checking explores its
 generated Swift transitions once, then validation checks every declared temporal
 property. The native property results must cover exactly the compiler's declared
 properties. There is no separate property registry or per-case stuttering flag.

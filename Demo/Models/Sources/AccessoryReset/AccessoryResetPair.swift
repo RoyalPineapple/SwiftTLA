@@ -23,8 +23,8 @@ struct AccessoryResetPair {
         @Action mutating func installResetNotice() throws {
             try #when(!powered && !sendsResetNotice, "Install the reset notice while the hub is off, once")
             sendsResetNotice = true
-            // A reset may already have left the accessory connected while the hub was off. The notice also ends a
-            // request that is still waiting.
+            // A reset may already have left the accessory connected while the hub was off, so installing the notice
+            // sends it once now. It also ends a request that is still waiting.
             linkWaiting = false
             outputs.linkLost()
         }
@@ -64,7 +64,7 @@ struct AccessoryResetPair {
 
         /// The hub's notice. It is accepted in every state: an accessory that is already disconnected has nothing to do.
         @Action mutating func linkLost() {
-            if connected { connected = false }
+            connected = false
         }
     }
 
@@ -103,14 +103,15 @@ struct AccessoryResetPair {
         }
     }
 
-    /// The shared rule, whenever no link request waits: a connected accessory needs a powered hub.
+    /// The shared rule, whenever no link request waits. Fails on purpose: before the notice is installed, a reset
+    /// leaves the accessory connected to a hub with no power.
     @Invariant var accessoryNeedsPower: Bool {
-        hub.linkWaiting || ResetPolicy.accepts(accessory.connected, hub.powered)
+        hub.linkWaiting || ResetPolicy.accepts(connected: accessory.connected, powered: hub.powered)
     }
 
-    /// The same rule, once the reset notice is installed.
+    /// The same rule, once the reset notice is installed. This one holds: the notice is the fix.
     @Invariant var installedNoticeKeepsAccessorySafe: Bool {
-        !hub.sendsResetNotice || hub.linkWaiting || ResetPolicy.accepts(accessory.connected, hub.powered)
+        !hub.sendsResetNotice || hub.linkWaiting || ResetPolicy.accepts(connected: accessory.connected, powered: hub.powered)
     }
 
     @Reachable var resetNoticeInstalled: Bool { hub.sendsResetNotice }

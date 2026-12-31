@@ -4,6 +4,12 @@ import SwiftTLATesting
 import Synchronization
 import Testing
 
+/// Who is at the till. The cashier's buzzer goes to the person whose order it answers.
+enum Customer: Hashable, Sendable {
+    case you, me
+    @TaskLocal static var atTill: Customer?
+}
+
 @Test func tryThePile() async throws {
     var overlap = 0
     var reversed = 0
@@ -11,11 +17,18 @@ import Testing
     var sample: [PileDeli.Output] = []
     for run in 1...100 {
         let log = Mutex([PileDeli.Output]())
+        let buzzers = Mutex([Customer: Buzzer]())
         let deli = try await PileDeli.Actor(configuration: .init(menu: [.blt, .grilledCheese])) {
-            output, _, _ in log.withLock { $0.append(output) }
+            output, _, _ in
+            log.withLock { $0.append(output) }
+            if case .buzzer(let number) = output, let customer = Customer.atTill {
+                buzzers.withLock { $0[customer] = number }
+            }
         }
-        try await deli.send(.order(item: .blt))
-        try await deli.send(.order(item: .grilledCheese))
+        // We walk up together. Neither of us waits for the other's buzzer.
+        async let yours: Void = Customer.$atTill.withValue(.you) { try await deli.send(.order(item: .blt)) }
+        async let mine: Void = Customer.$atTill.withValue(.me) { try await deli.send(.order(item: .grilledCheese)) }
+        _ = try await (yours, mine)
         try await deli.settle()
         let orders = log.withLock { $0 }
         let calls = orders.compactMap { event -> Buzzer? in
@@ -26,8 +39,9 @@ import Testing
         if orders[1] == .buzzer(number: .two) { overlap += 1 }
         if calls != [.one, .two] { reversed += 1 }
 
-        try await deli.send(.pickup(number: .two))
-        try await deli.send(.pickup(number: .one))
+        let held = buzzers.withLock { $0 }
+        try await deli.send(.pickup(number: try #require(held[.me])))
+        try await deli.send(.pickup(number: try #require(held[.you])))
         try await deli.settle()
         let events = log.withLock { $0 }
         if Array(events.suffix(2)) != [.sandwich(item: .grilledCheese), .sandwich(item: .blt)] {

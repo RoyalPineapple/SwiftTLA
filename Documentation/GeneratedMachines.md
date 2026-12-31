@@ -54,8 +54,9 @@ after completion.
   starting at zero with `#when(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
-A method marked `@Process` is a `private static async throws` function. Its body
-awaits the modeled turns in order. The compiler resolves each result's next
+A method marked `@Process` is a private `async throws` function: `static` when it only
+orders named steps, or a `mutating` instance method when it writes state between
+its awaits. Its body runs the modeled turns in order. The compiler resolves each result's next
 turn and both backends use that continuation. A direct call such as `try await BoundedCounter.count()`
 stops the program, because no machine is running it. To take a specific
 process turn use `step(_:)` on the model. The actor also runs
