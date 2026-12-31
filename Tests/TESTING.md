@@ -31,6 +31,14 @@ that cache lock. Other worktrees can run concurrently within
 the host capacity and memory guards. Per-run scratch files stay outside the
 working tree.
 
+Before a product build or test, the wrapper keeps the three most recently used
+linked-worktree builds in this clone. It skips any other build that is locked or
+has been used by the wrapper in the past six hours. For older idle builds it
+removes only `swifttla-product-cache/.build/out` under Git's worktree metadata.
+SwiftPM recreates that directory on demand. The main checkout, dependency
+checkouts, and evidence outside that output directory stay in place. Copy a
+returned executable elsewhere if you need it beyond the reuse window.
+
 For the external documentation package's nested-conditional probe, run from
 `Tests/Fixtures/GeneratedMachineDocumentation`. The usual invocation uses the
 scheme's default test configuration. Use the explicit `release` argument to
@@ -134,15 +142,25 @@ Each product runs in exactly one group and must pass at least one test.
 - `ordinary-temporal` runs both bounded temporal graph sweeps.
 
 Each job sets `SWIFTTLA_TEST_PRODUCTS` to its space-separated list of test targets.
-The Debug jobs build those targets and their Linux launchers together with
+The manifest keeps those tests, the published libraries and tools, and their
+dependencies. This prevents SwiftPM from building unrelated fixtures in each job.
+All three jobs build their tests and launchers together with
 `swift build --build-tests`. Each parallel or serial invocation runs with
 `--skip-build` and records its own Swift Testing events. Leave the variable
 unset for a full local run.
 
-A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
-machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
-ready (or when `ci.yml` is dispatched by hand on its branch). `swift-tests` fails while any of them is
-skipped, so a draft can never pass the required checks.
+The Infinite Deli builds Chapter 1 in Release and shares one Debug build across
+Chapters 2–4. Each chapter runs serially in its own test process. A failure in
+one Debug chapter still lets the other chapters run and fails the job.
+
+Draft pull requests report **Draft checks** for classification, documentation,
+SwiftLint, `portable-spec`, the engine machines and the Deli chapters. The three
+test jobs, `portable-clients` and `apple-platform-examples` must be skipped on a
+draft. A failed scheduled job still fails the draft. Draft runs use separate
+check names so they cannot satisfy branch protection.
+
+Marking the pull request ready runs full CI on the same revision. A manual
+dispatch on the branch also runs the full suites by default.
 
 Other client checks include the following.
 
@@ -151,8 +169,7 @@ Other client checks include the following.
   client under both isolation defaults, on Ubuntu.
 - `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
   tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI
-  views included, through `xcodebuild`. A draft pull request skips it, and `swift-tests` fails until a
-  run has passed it, so marking the pull request ready is what starts it.
+  views included, through `xcodebuild`. It runs on ready pull requests and pushes to main.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. The ordinary job then
@@ -324,9 +341,8 @@ local links resolve. The `documentation` job runs it on every change, and
 
 A pull request is prose-only when every file it touches is Markdown outside
 `Examples/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
-job reports it, the build and test jobs are skipped, and `swift-tests` passes
-only if classification, documentation and lint succeed and the three product jobs
-report the expected skips.
+job reports it, the build and test jobs are skipped, and the aggregate check
+requires successful classification, documentation and lint plus the expected skips.
 
 Dispatch `ci.yml` with `upstream_examples` enabled to exercise the ports.
 Dispatch `validation-pipeline.yml` separately

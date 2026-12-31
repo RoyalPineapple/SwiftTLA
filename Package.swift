@@ -254,12 +254,7 @@ if hasPorts {
 // A release build compiles a test module as a unit. Keep CI jobs within the hosted memory
 // limit by building only their selected test products. Unfiltered builds include every test.
 let testProducts = Context.environment["SWIFTTLA_TEST_PRODUCTS"].map { Set($0.split(separator: " ").map(String.init)) }
-if testProducts == ["SwiftTLAParityTests"] {
-    // SwiftPM also builds non-test fixtures left in the manifest, which compete with UpstreamPorts.
-    package.targets.removeAll { $0.name == "CheckFixtures" || $0.name == "GateRecordFixtures" }
-}
-if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
-   testProducts?.contains("SwiftTLATests") != false {
+if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual policy library on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
@@ -296,5 +291,21 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
 if let testProducts {
     let available = Set(package.targets.filter { $0.type == .test }.map(\.name))
     precondition(!testProducts.isEmpty && testProducts.isSubset(of: available), "Unknown or empty test product selection")
-    package.targets.removeAll { $0.type == .test && !testProducts.contains($0.name) }
+    // --build-tests also builds every non-test target left in the root package.
+    // Keep the published products, tools and selected tests, plus their local dependencies.
+    let targets = Dictionary(uniqueKeysWithValues: package.targets.map { ($0.name, $0) })
+    var pending = Array(testProducts) + package.products.compactMap { $0 as? Product.Library }.flatMap(\.targets)
+    pending += package.targets.filter { $0.type == .executable || $0.type == .plugin }.map(\.name)
+    var needed = Set<String>()
+    while let name = pending.popLast() {
+        guard needed.insert(name).inserted, let target = targets[name] else { continue }
+        for dependency in target.dependencies {
+            switch dependency {
+            case .targetItem(let child, _), .byNameItem(let child, _): pending.append(child)
+            case .productItem: break // Built by the dependency package.
+            @unknown default: fatalError("Unknown dependency of \(name)")
+            }
+        }
+    }
+    package.targets.removeAll { !needed.contains($0.name) }
 }
