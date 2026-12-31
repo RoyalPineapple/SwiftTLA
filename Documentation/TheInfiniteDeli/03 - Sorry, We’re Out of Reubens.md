@@ -13,9 +13,13 @@ Only the kitchen knows what is in the walk-in. The cashier never goes back there
 Here is the [kitchen](Sources/03/StaleDeli.swift) from yesterday, with a stock count and a phone.
 
 ```swift
+/// Portions in a full bin.
+static let fullBin = 2
+
 /// Portions in the walk-in, less the ones promised to slips. Only the kitchen knows these.
-private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 2)
-/// The kitchen has phoned the van and is waiting for it.
+private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: Self.fullBin)
+/// The kitchen has phoned the van and is waiting for it. The kitchen keeps its own note because it
+/// cannot read the van's state across the link, and the van refuses a second call.
 private(set) var vanCalled = false
 
 @Linked var van = Van()
@@ -124,7 +128,7 @@ The kitchen’s rule is simple. Never promise a portion that is not in the walk-
 ```swift
 @Invariant var neverOversold: Bool {
     MenuItem.allCases.allSatisfy { item in
-        onHand[item] >= 0 && onHand[item] + rail.filter { slip in slip.item == item }.count <= 2
+        onHand[item] >= 0 && onHand[item] + rail.filter { slip in slip.item == item }.count <= Self.fullBin
     }
 }
 ```
@@ -156,7 +160,7 @@ Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds tw
 
 ```text
   6. deliver to kitchen.van.call (Chapter03/Deli.swift:17:5): kitchen.van.called: false → true, kitchen.van.inputs waiting: [call] → []
-  7. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Any(number: one, item: reuben), Any(number: two, item: reuben)] → [Any(number: one, item: reuben), Any(number: two, item: reuben), Any(number: three, item: reuben)]
+  7. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:42:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Any(number: one, item: reuben), Any(number: two, item: reuben)] → [Any(number: one, item: reuben), Any(number: two, item: reuben), Any(number: three, item: reuben)]
 ```
 
 The board was right when the cashier read it. It was wrong by the time it mattered.

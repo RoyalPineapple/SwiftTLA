@@ -171,7 +171,7 @@ Imagine tapping **Discard Recording** and finding the video in your library late
 
 In our [SwiftUI camera app](../Demo/MacApps/Sources/AVPipelineDemo/AVPipelineDemoApp.swift), saving and discarding a recording both start by asking AVFoundation to stop the writer. When the writer finishes, the app has to decide what to do with the file.
 
-SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
+SwiftTLA can check what an action asks the outside world to do. The `discardingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L180-L182)
 
 The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L75-L79)
 
@@ -187,7 +187,7 @@ The checker reports the broken invariant, the writer callback and the request to
 <details>
 <summary>Follow the writer callback</summary>
 
-The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Demo/Models/Tests/DemoModelsTests/CameraAdoptionProofTests.swift#L124-L184)
+The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L95-L105) · [Late-callback tests](../Demo/Models/Tests/DemoModelsTests/CameraAdoptionProofTests.swift#L124-L184)
 
 The [live camera](../Demo/Models/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Demo/MacApps/Sources/AVPipelineDemo/CameraDriver.swift) and the file system carry out the deletion.
 

@@ -92,7 +92,7 @@ struct TransitionEffectDeliveryTests {
                 static func main() throws {
                     let configuration = CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2)
                     let names = CameraWorkflow.formalPropertyNames
-                    let property = CameraWorkflow.Property.cancellingDiscardsTheClip
+                    let property = CameraWorkflow.Property.discardingDiscardsTheClip
                     let name = names[property]!
                     let report = try CameraWorkflow(configuredWith: configuration).checkReport(
                         properties: Set(CameraWorkflow.Property.allCases), checkDeadlock: true, maximumStates: 256)
