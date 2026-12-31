@@ -1,4 +1,4 @@
-import GateModelFixtures
+@testable import GateModelFixtures
 import Testing
 
 /// The models the gate tests read as text are also ordinary authored Swift: `GateModelFixtures` compiles them through
