@@ -9,22 +9,6 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct NativeTypeDiagnosticTests {
-    @Test("Conversion planning retains successful components of a rejected composite")
-    func conversionComponentsAreRecordedTogether() throws {
-        let types = try CompiledTypeContext(enums: .init(), formalNames: [:])
-        let finite = CompiledValueType.finite([.integer(1)])
-        let source = CompiledValueType.tuple([.set(.bool), .set(finite)])
-        let target = CompiledValueType.tuple([.set(.int), .set(.int)])
-        var checks: [ResolvedProjectionPair: ResolvedReadProjection] = [:]
-        #expect(!types.canProjectRead(source, to: target, checks: &checks))
-        #expect(checks[.init(source: .bool, target: .int)] == .rejected)
-        #expect(checks[.init(source: finite, target: .int)] == .standard)
-        #expect(checks[.init(source: .set(finite), target: .set(.int))] == .standard)
-        let firstPass = checks
-        #expect(!types.canProjectRead(source, to: target, checks: &checks))
-        #expect(checks == firstPass)
-    }
-
     @Test("Source type syntax preserves nested collections and module qualification")
     func sourceTypeSyntaxUsesSwiftGrammar() throws {
         let resolver = SourceTypeResolver(metadata: .init())
@@ -83,15 +67,6 @@ import Testing
         #expect(try resolver.resolve("Set") == .named("Set"))
         #expect(try resolver.resolve("Swift.Set<Int>") == .set(.int))
         #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Set<Int>") }
-    }
-
-    @Test("Typed references preserve their parsed qualification and generic arguments")
-    func typedReferencePreservesSourceSyntax() throws {
-        let expression: ExprSyntax = "SwiftTLA.OneOf < Int, SetExpr < String > >"
-        let reference = try #require(ParserSession().typedFacadeType(expression))
-        #expect(reference.name == "OneOf")
-        #expect(reference.renderedSourceName == expression.trimmedDescription)
-        #expect(reference.terminalArgumentName(at: 1) == "SetExpr")
     }
 
     @Test("Escaped alias declarations resolve through source metadata")

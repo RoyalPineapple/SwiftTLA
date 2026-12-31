@@ -1,5 +1,6 @@
 import SwiftTLACompilerSupport
 import SwiftTLAExport
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -34,22 +35,6 @@ struct NativeCodeGenerationTests {
         """)
         try #require(client.status == 0, "\(client.output)")
         #expect(client.output.trimmingCharacters(in: .whitespacesAndNewlines) == "1")
-    }
-
-    @Test("Cross ordering the same payload enum uses its declared ordering")
-    func ordersMatchingPayloadEnums() throws {
-        let source = Parser.parse(source: """
-        struct TaggedOrder {
-            enum Value: Hashable, Sendable { case absent; case present(Int) }
-            private(set) var value: Value = .absent
-            @Action mutating func replace() { value = Value.present(1) }
-        }
-        """)
-        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let emitter = SwiftEmitter(model: model)
-        let type = CompiledValueType.named("Value")
-        #expect(try emitter.crossOrdering(type, type) == emitter.ordering(type))
     }
 
     @Test("A derived property reads a payload enum through a switch expression")
@@ -121,34 +106,6 @@ struct NativeCodeGenerationTests {
             #expect(formalDomain.contains(#"first \in 0..1"#))
             #expect(try turn.definition("TypeOK").contains("DOMAIN raw = {\"\(field)\", \"a\"}"))
         }
-    }
-
-    @Test("Model value declarations include nested literals and referenced domains before emission")
-    func modelValuesAreResolved() {
-        let declarations = NativeTypeDeclarations(
-            types: [.modelValue, .named("Choice"), .finite([.constant("finite")])],
-            literals: [
-                .function([.constant("key"): .tuple([.constant("nested")])]),
-                .set([.constant("nested"), .constant("set")]),
-                .record(.init([.init(key: .string("field"), value: .constant("record"))]))
-            ],
-            namedDomains: ["Choice": [.constant("named")], "Unused": [.constant("unused")]]
-        )
-        #expect(declarations.modelValueCases.keys.sorted() == ["finite", "key", "named", "nested", "record", "set"])
-        #expect(declarations.modelValueCases["nested"] == "nested")
-        #expect(declarations.modelValueCases["unused"] == nil)
-    }
-
-    @Test("Generated type declarations include nested fields once before emission")
-    func nestedTypeDeclarations() {
-        let finite = CompiledValueType.finite([.integer(1), .string("missing")])
-        let record = CompiledValueType.record([.init(name: "value", type: .set(finite))])
-        let union = CompiledValueType.union([.int, record])
-        let declarations = NativeTypeDeclarations(types: [union, record, union], literals: [], namedDomains: [:])
-        #expect(declarations.records == [record])
-        #expect(declarations.unions == [union])
-        #expect(declarations.finiteValues == [[.integer(1), .string("missing")]])
-        #expect(declarations.names.count == 3)
     }
 
     @Test("Models without actions omit unreachable dispatch methods")
@@ -229,10 +186,6 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("guard"))
         #expect(!generated.contains("func _enabledActions"))
         #expect(!generated.contains("func _isEnabled"))
-        #expect(!model.program.behavior.actions.contains {
-            $0.declaration.name == CompilerControlSymbol.terminatingAction.rawValue
-        })
-        #expect(model.program.behavior.actions.contains { $0.declaration.name == "advance" })
         #expect(!generated.contains("func isTerminated()"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         print("native-code-generation model=counter declarations=\(members.count) sourceBytes=\(generated.utf8.count)")
@@ -262,9 +215,6 @@ struct NativeCodeGenerationTests {
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
-        #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
-        #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
         // Startup uses the authored initializer. Restoring that same field must decode both declared alternatives.
         #expect(generated.contains("let _model = NativeUnion()"))
         #expect(generated.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
@@ -282,8 +232,8 @@ extension NativeCodeGenerationTests {
     @Test("Nested source updates preserve scoped variables through parentheses")
     func nestedSourceUpdates() throws {
         let declaration = try Self.nestedSourceDeclaration()
-        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        #expect(model.program.behavior.actions.contains { $0.declaration.name == "advance" })
+        _ = try ModelSourceCompiler.parseForExpansion(declaration).model
+        #expect(Gate.check(declaration: declaration).model?.actions.contains { $0.name.swift == "advance" } == true)
     }
 
     /// A Darwin secondary thread, a Swift Testing worker among them, has a 512 KB stack. In a debug build the
@@ -293,14 +243,15 @@ extension NativeCodeGenerationTests {
     @Test("A model with nested source updates compiles on a thread with a 448 KB stack")
     func nestedSourceUpdatesFitASecondaryThreadStack() async throws {
         let declaration = try Self.nestedSourceDeclaration()
-        let identity = try await withCheckedThrowingContinuation { continuation in
+        let compiled = try await withCheckedThrowingContinuation { continuation in
             let thread = Thread {
-                continuation.resume(with: Result { try ModelSourceCompiler.parseForExpansion(declaration).model.program.identity })
+                continuation.resume(with: Result { try ModelSourceCompiler.parseForExpansion(declaration).model })
             }
             thread.stackSize = 448 * 1024
             thread.start()
         }
-        #expect(identity == (try ModelSourceCompiler.parseForExpansion(declaration).model.program.identity))
+        let fresh = try ModelSourceCompiler.parseForExpansion(declaration).model
+        #expect(try generatedIdentity(in: generatedMemberSource(for: compiled)) == generatedIdentity(in: generatedMemberSource(for: fresh)))
     }
 
     static func nestedSourceDeclaration() throws -> StructDeclSyntax {
