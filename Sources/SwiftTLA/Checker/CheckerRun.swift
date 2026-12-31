@@ -386,8 +386,12 @@ public struct MachineValidationTiming: Sendable {
 
 /// The engine owns its assertions, including one followed by refusal or another error.
 /// Run inside the same trial the holder already uses to decide whether this turn moves.
-func _checkingMove<Model: _LinkedModel>(_ model: inout Model, _ turn: Model._Turn, _ choices: ChoiceScript) throws -> Bool {
-    try _takeOwnedMove(on: &model, includeStutters: false) { trial in
+func _checkingMove<Model: _LinkedComposable>(_ model: inout Model, _ turn: Model._Turn, _ choices: ChoiceScript) throws -> Bool
+where Model._Turn == _OwnedTurn {
+    // A turn whose process does not stand at it cannot run (`_heldTake` makes the same test first), so refuse it
+    // without the trial copy of the whole model. A retained run tries every turn after every reply.
+    guard model._turnIsCurrent(turn) else { return false }
+    return try _takeOwnedMove(on: &model, includeStutters: false) { trial in
         var moved = false
         try _checkingAssertions(_AuthoredAssertions(sites: [])) {
             moved = try trial._take(turn, includeStutters: true, services: nil, choices: choices, assertions: $0)
