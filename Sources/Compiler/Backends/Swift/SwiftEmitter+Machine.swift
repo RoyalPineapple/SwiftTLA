@@ -84,18 +84,9 @@ extension SwiftEmitter {
             public static var _checksArrivalEvaluation: \(nativeBoolType) { true }
             """
         } else { "" }
-        let configurationComparison: String
-        if !hasSettings {
-            configurationComparison = "true"
-        } else if !projectsConfiguration {
-            configurationComparison = "configuration == other.configuration"
-        } else {
-            configurationComparison = """
-            guard let left = try? configuration.formalParameters(),
-                  let right = try? other.configuration.formalParameters() else { return false }
-            return left == right
-            """
-        }
+        // The author's `Configuration` stores the author's values, whose Swift equality is their formal equality
+        // (`MacroCompilation` refuses a type where it is not, and an enum whose cases alias compares formally).
+        let configurationComparison = hasSettings ? "configuration == other.configuration" : "true"
         declarations += try nativeDeclarations("""
         \(arrivalEvaluation)
         \(fields)
@@ -384,12 +375,20 @@ extension SwiftEmitter {
     }
 
     func publicInputs() throws -> [PublicInput] {
-        try model.inputActions.map { operation, _ in
-            let fields = try operation.bindings.filter(\.isPublic).map { binding in
-                (binding.swiftIdentifier, try swiftType(bindingType(binding.binder)))
-            }
-            return PublicInput(name: operation.swiftIdentifier, fields: fields)
+        try model.inputActions.map { operation, method in
+            let bindings = operation.bindings.filter(\.isPublic)
+            let types = try authoredParameterTypes(method.name, count: bindings.count)
+            return PublicInput(name: operation.swiftIdentifier, fields: zip(bindings, types).map { ($0.swiftIdentifier, $1) })
         }
+    }
+
+    /// The Swift type the author wrote for each parameter of the `@Action` method `name` (D2: the author's spelling, not
+    /// a lowered type). Every generated declaration that names one is a member of the model, in the author's scope.
+    func authoredParameterTypes(_ name: String, count: Int) throws -> [String] {
+        guard let types = model.surface.authoredStruct?.actions[name]?.parameterTypes, types.count == count else {
+            throw unsupported("a parameter of '\(name)' without the Swift type its author wrote")
+        }
+        return types
     }
 
     struct PublicInput {
@@ -407,8 +406,9 @@ extension SwiftEmitter {
         try model.inputActions.compactMap { api, method -> String? in
             guard returnsValue(method.name) else { return nil }
             let bindings = api.bindings.filter(\.isPublic)
-            let parameters = try bindings.enumerated().map { position, binding in
-                let type = try swiftType(bindingType(binding.binder))
+            let types = try authoredParameterTypes(method.name, count: bindings.count)
+            let parameters = bindings.indices.map { position in
+                let type = types[position]
                 let label = method.labels[position].map { "`\($0)`" } ?? "_"
                 return "\(label) _a\(position): \(type)"
             }

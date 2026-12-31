@@ -131,7 +131,8 @@ package struct StructModelSyntax {
                         return (name, .authored(Self.domainFunctionName(method: action.swiftName, parameter: $0)))
                     }
                     return (name, parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil)
-                }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
+                }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription,
+                parameterTypes: action.parameters.map(\.type.trimmedDescription)))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))

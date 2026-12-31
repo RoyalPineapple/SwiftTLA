@@ -88,6 +88,8 @@ package struct GeneratedSurface: Sendable {
             package var sentByHolder: Set<Int> = []
             package var resultType: String?
             package var presentType: String?
+            /// The Swift type the author wrote for each parameter, in order: the payload of its `Action` case.
+            package var parameterTypes: [String] = []
         }
 
         /// Actions and turns that can refuse only before their first write and never make a choice.

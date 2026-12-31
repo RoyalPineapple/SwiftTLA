@@ -40,7 +40,20 @@ extension SwiftEmitter {
             let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
             let variable = program.layout.variables[field.id.ordinal]
             let effects = variable.declaration.name == TransitionEffectCall.root
-            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
+            // A stored property of the author's struct is written from the author's value by its checked type. The
+            // slots the machine adds (where a process stands, its stack and kept values) keep their lowered types until
+            // they store the author's `Position` and locals (NOTES-types.md).
+            let authored = try (effects ? nil : stateMemberNames[field.id]).map { property in
+                (property: property, type: try checkedStateField(named: variable.declaration.name).type)
+            }
+            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
+                : try authored.map { formalWrite($0.type) } ?? formalVisit(field.type)
+            if let authored {
+                calls.append(member
+                    ? "try visitor.field(\(token), { model in model.\(authored.property) }, \(write))"
+                    : "try sink.field(\(token), snapshot.\(authored.property), \(write))")
+                continue
+            }
             if member {
                 let read: String
                 var prepare = ""
