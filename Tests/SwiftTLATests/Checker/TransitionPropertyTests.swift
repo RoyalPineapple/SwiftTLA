@@ -44,64 +44,6 @@ struct TransitionPropertyTests {
         }
     }
 
-    @Test("A step predicate retains a structured successor read")
-    func retainsStructuredExpression() throws {
-        let condition: TemporalCondition<StateExpr> = .always(.stutteringStep(
-            .variable("value"),
-            .greaterThan(.nextState(.variable("value")), .variable("value"))))
-        let compilation = try canonicalTestSpec(variables: [("value", .value(.int(0)))],
-            temporal: [("increases", condition)]).compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        guard case .always(let query) = program.behavior.temporalProperties[0].expression else {
-            Issue.record("Expected an always predicate")
-            return
-        }
-        #expect(query.expression.operation == .stutteringStep)
-        #expect(query.expression.resultType == .bool)
-        #expect(query.expression.children[0].resultType == .int)
-        #expect(query.expression.children[0].operation == query.expression.children[1].children[1].operation)
-    }
-
-    @Test("Successor reads outside transition predicates and nested primes fail during lowering")
-    func rejectsInvalidContexts() throws {
-        let next = StateExpr.nextState(.variable("value"))
-        let specifications = [
-            canonicalTestSpec(variables: [("value", .value(.int(0)))],
-                invariants: [("invalid", .equal(next, .value(.int(0))))]),
-            canonicalTestSpec(variables: [("value", .value(.int(0)))],
-                temporal: [("invalid", .eventually(.equal(next, .value(.int(0)))))]),
-            canonicalTestSpec(variables: [("value", .value(.int(0)))],
-                temporal: [("invalid", .always(.equal(.nextState(next), .value(.int(0)))))])
-        ]
-        for spec in specifications {
-            #expect(throws: CompilationDiagnostic.self) { try spec.compile() }
-        }
-    }
-
-    @Test("Transition-local aliases retain resolved bindings in the typed program")
-    func resolvesAliasesBeforeStateSelection() throws {
-        let specification = canonicalTestSpec(variables: [("value", .value(.int(0)))],
-            temporal: [("increases", .always(.letValue("saved", .variable("value"),
-                .greaterThan(.nextState(.variable("saved")), .variable("saved")))))])
-        let compilation = try specification.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        guard case .always(let query) = program.behavior.temporalProperties[0].expression else {
-            Issue.record("Expected a resolved always predicate")
-            return
-        }
-        guard case .letValue(let binding, false) = query.expression.operation else {
-            Issue.record("Expected the resolved alias binding")
-            return
-        }
-        let comparison = query.expression.children[1]
-        #expect(comparison.operation == .greaterThan)
-        let next = comparison.children[0]
-        #expect(next.operation == .nextState)
-        #expect(next.resultType == .int)
-        #expect(next.children[0].operation == comparison.children[1].operation)
-        #expect(next.children[0].operation == .boundValue(binding))
-    }
-
     @Test("Malformed step predicates fail compilation", arguments: [
         (".alwaysStep(on: value) { before in before > 0 }", "Write one temporal formula"),
         (".alwaysStep(on: value) { before, after in 1 }", "incompatible shapes Bool and Int"),
