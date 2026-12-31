@@ -5,6 +5,7 @@ import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import struct SwiftTLACheckedModel.SourceSpan
+import struct SwiftTLAExport.FormalNames
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
@@ -270,6 +271,8 @@ package final class MacroCompilation: Sendable {
 
     /// The gate's checked model of the declaration, which the machine reads in place of the lowered program's layout.
     package let checked: SwiftTLACheckedModel.Model
+    /// The export's name for each declaration of `checked` (`MacroCompilation+FormalNames.swift`).
+    package let formalNames: FormalNames
 
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         guard let checked = surface.checked else {
@@ -280,6 +283,13 @@ package final class MacroCompilation: Sendable {
                     + "build the target with the SwiftTLAGate plugin.")
         }
         self.checked = checked
+        do {
+            formalNames = try FormalNames(checked)
+        } catch {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .validation,
+                path: "model.\(surface.typeName)", expected: "a model the TLA+ export can name",
+                actual: String(describing: error), nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+        }
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
@@ -653,11 +663,11 @@ package final class MacroCompilation: Sendable {
         }
     }
 
-    /// The TLA+ name the compiler gave each State field whose name differs from its Swift name, such as `Init__2` for
+    /// The TLA+ name the export gives each State field whose name differs from its Swift name, such as `Init__2` for
     /// a field `Init`. The state record writes these into `fieldIdentities`, so the export and the State agree.
     package var authoredStateFormalNames: [(field: String, formal: String)] {
         api.variables.compactMap { field in
-            let formal = program.layout.variables[field.id.ordinal].formalName
+            let formal = formalName(of: field.id)
             return formal == field.argumentLabel ? nil : (field: field.argumentLabel, formal: formal)
         }
     }
@@ -687,13 +697,14 @@ package enum SwiftBackend {
     /// members: the request, the answer's type, an optional answer's present value, and the operation the request
     /// names, spelled as TLA+ spells the action.
     package static func answerMembers(for compilation: MacroCompilation, holder: Bool) throws -> [DeclSyntax] {
-        let types = compilation.api.actions.flatMap { api -> [DeclSyntax] in
+        let types = try compilation.api.actions.flatMap { api -> [DeclSyntax] in
             let action = compilation.program[api.compiledAction]
             guard let method = compilation.methods[action.id]?.name,
                   let answer = compilation.surface.authoredStruct?.actions[method], let type = answer.resultType else { return [] }
+            let operation = try compilation.formalName(of: action)
             return ["public typealias _LinkedResult_\(raw: method) = \(raw: type)"]
                 + (answer.presentType.map { ["public typealias _LinkedPresent_\(raw: method) = \(raw: $0)"] } ?? [])
-                + ["public static var _LinkedOperation_\(raw: method): String { \(literal: action.renderedName) }"]
+                + ["public static var _LinkedOperation_\(raw: method): String { \(literal: operation) }"]
         }
         return try SwiftEmitter(model: compilation).linkedRequestMembers(holder: holder).map { DeclSyntax(stringLiteral: $0) } + types
     }

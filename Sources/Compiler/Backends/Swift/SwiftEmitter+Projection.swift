@@ -15,7 +15,7 @@ extension SwiftEmitter {
     /// structural identity. A standalone refinement writes directly to the sink.
     func formalProjectionDeclarations(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let fields = try program.layout.variables.map { variable in
-            let name = variable.formalName
+            let name = model.formalName(of: variable.id)
             guard TLAStateProjection.Token(validating: name) != nil else {
                 throw unsupported("invalid formal state identifier: \(name)")
             }

@@ -6,7 +6,7 @@ import SwiftTLA
 extension SwiftEmitter {
     func propertyIdentityDeclarations() throws -> [DeclSyntax] {
         let properties = program.layout.properties
-        let names = properties.map(\.formalName)
+        let names = properties.map(model.formalName(of:))
         let identifiers = properties.map { propertyCases[$0.id]! }
         let cases = identifiers.map { "case \($0)" }.joined(separator: "\n")
         let projections = zip(identifiers, names).map {
@@ -18,7 +18,7 @@ extension SwiftEmitter {
         }.joined(separator: ",\n")
         let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
         let swiftNameProjections = properties.compactMap { property -> String? in
-            guard let swiftName = swiftNames[property.declaration.name] ?? swiftNames[property.formalName] else { return nil }
+            guard let swiftName = swiftNames[property.declaration.name] else { return nil }
             return ".\(propertyCases[property.id]!): \(String(reflecting: swiftName))"
         }
         let locations = properties.compactMap { property -> String? in
@@ -89,9 +89,9 @@ extension SwiftEmitter {
         expressionFragments = fragments
         defer { expressionFragments = nil }
         let hasConfiguration = !program.layout.parameters.isEmpty
-        let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.sorted {
-            $0.formalName.utf8.lexicographicallyPrecedes($1.formalName.utf8)
-        }.enumerated().map { ($0.element.id, $0.offset) })
+        let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.map(\.id).sorted {
+            model.formalName(of: $0).utf8.lexicographicallyPrecedes(model.formalName(of: $1).utf8)
+        }.enumerated().map { ($0.element, $0.offset) })
         var viewVisits: [String] = []
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
@@ -223,7 +223,7 @@ extension SwiftEmitter {
         }
         if model.supportsPublicActions {
             let publicFields = try model.api.variables.map { field in
-                let name = program.layout.variables[field.id.ordinal].formalName
+                let name = model.formalName(of: field.id)
                 let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!),
                                             type: program.variableTypes[field.id]!)
                 return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
