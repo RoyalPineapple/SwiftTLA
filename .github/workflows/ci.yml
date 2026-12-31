@@ -6,7 +6,7 @@ name: CI
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
 # The liveness sweeps (ordinary-temporal) run on main, nightly, on manual runs and on pull requests that
-# change what they exercise (`sweeps` in the changes job). Other pull requests skip them.
+# change what they compile (`sweeps` in the changes job). Other pull requests skip them.
 on:
   push:
     branches: [main]
@@ -110,12 +110,12 @@ jobs:
                ! grep -Eq '^(Examples/|Tests/|\.github/)' files.txt; then
               prose_only=true
             fi
-            # The liveness sweeps exercise the checker's search: the committed engine machines (a compiler
-            # change that alters them shows up here through the engine-machines check), the engine models,
-            # the checker, runtime and value code, and their own tests. A pull request that changes none of
-            # these, and is fully listed, skips them; main and the nightly run still run them.
+            # The liveness sweeps compile nearly all of Sources: the engine models they run are expanded by
+            # the macros, which build on the gate and the compiler. A fully listed pull request that changes
+            # nothing under Sources/, Plugins/, the manifest, this workflow or the sweeps' own tests skips
+            # them; main and the nightly run still run them.
             if [ "$CHANGED_FILES" -ge 1 ] && [ "$CHANGED_FILES" -lt 3000 ] && [ -s files.txt ] &&
-               ! grep -Eq '^(Sources/SwiftTLA/(Engine|Checker|Runtime|Values)/|Sources/EngineModels/|Tests/(LinkedCompositionTests|ModelRunSupport)/|Package\.(swift|resolved)$|\.github/workflows/ci\.yml$)' files.txt; then
+               ! grep -Eq '^(Sources/|Plugins/|Tests/(LinkedCompositionTests|ModelRunSupport)/|Package\.(swift|resolved)$|\.github/workflows/ci\.yml$)' files.txt; then
               sweeps=false
             fi
           fi
