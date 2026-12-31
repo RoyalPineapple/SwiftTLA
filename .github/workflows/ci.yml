@@ -201,8 +201,13 @@ jobs:
           export SWIFTTLA_DELI_CHAPTER="${{ matrix.chapter }}"
           # Chapter 1 visits one million states. Optimize the run and keep runtime assertions enabled.
           configuration=debug
-          if [[ "$SWIFTTLA_DELI_CHAPTER" == Chapter01 ]]; then configuration=release; fi
-          swift build --build-tests -j 3 -c "$configuration" -Xswiftc -assert-config -Xswiftc Debug
+          build=(-j 3)
+          if [[ "$SWIFTTLA_DELI_CHAPTER" == Chapter01 ]]; then
+            configuration=release
+            # Match the optimized Linux suites. Keep source locations without emitting full debug info.
+            build=(-j 4 -Xswiftc -gline-tables-only)
+          fi
+          swift build --build-tests "${build[@]}" -c "$configuration" -Xswiftc -assert-config -Xswiftc Debug
           stdbuf -oL -eL swift test -c "$configuration" --skip-build --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
 
