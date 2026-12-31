@@ -145,10 +145,14 @@ The Infinite Deli builds Chapter 1 in Release and shares one Debug build across
 Chapters 2–4. Each chapter runs serially in its own test process. A failure in
 one Debug chapter still lets the other chapters run and fails the job.
 
-Draft pull requests run documentation, SwiftLint, `portable-spec`, the engine
-machines and the Deli chapters. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
-ready (or when `ci.yml` is dispatched by hand on its branch). `swift-tests` fails while any of them is
-skipped, so a draft can never pass the required checks.
+Draft pull requests report **Draft checks** for classification, documentation,
+SwiftLint, `portable-spec`, the engine machines and the Deli chapters. The three
+test jobs, `portable-clients` and `apple-platform-examples` must be skipped on a
+draft. A failed scheduled job still fails the draft. Draft runs use separate
+check names so they cannot satisfy branch protection.
+
+Marking the pull request ready runs full CI on the same revision. A manual
+dispatch on the branch also runs the full suites by default.
 
 Other client checks include the following.
 
@@ -157,8 +161,7 @@ Other client checks include the following.
   client under both isolation defaults, on Ubuntu.
 - `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
   tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI
-  views included, through `xcodebuild`. A draft pull request skips it, and `swift-tests` fails until a
-  run has passed it, so marking the pull request ready is what starts it.
+  views included, through `xcodebuild`. It runs on ready pull requests and pushes to main.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. The ordinary job then
@@ -330,9 +333,8 @@ local links resolve. The `documentation` job runs it on every change, and
 
 A pull request is prose-only when every file it touches is Markdown outside
 `Examples/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
-job reports it, the build and test jobs are skipped, and `swift-tests` passes
-only if classification, documentation and lint succeed and the three product jobs
-report the expected skips.
+job reports it, the build and test jobs are skipped, and the aggregate check
+requires successful classification, documentation and lint plus the expected skips.
 
 Dispatch `ci.yml` with `upstream_examples` enabled to exercise the ports.
 Dispatch `validation-pipeline.yml` separately

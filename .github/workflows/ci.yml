@@ -1,10 +1,8 @@
 name: CI
 
-# Static checks, the product's tests and the external consumers, on Linux, on every pull request and on
-# every push to main. A draft pull request runs only the cheap checks (documentation, lint, compiling and
-# running authored Swift, the engine machines): the test suites, the demo and isolation clients, and the macOS
-# apps (Demo/MacApps) start when it is marked ready, and swift-tests counts a skipped one as not passed. exported-tla.yml also runs on
-# both. There are no schedules.
+# Drafts report their own checks. Marking a PR ready starts the full suite and publishes
+# the required check names, even if the commit has not changed. Pushes to main run in full.
+# exported-tla.yml runs independently on pull requests and pushes to main.
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
 on:
@@ -241,7 +239,6 @@ jobs:
   # build and pass their tests here. Only Demo/MacApps needs a Mac.
   portable-clients:
     name: Run the demo models and the isolation clients on Ubuntu
-    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
@@ -402,7 +399,6 @@ jobs:
           retention-days: 14
 
   swift-test-suites:
-    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     strategy:
@@ -722,7 +718,7 @@ jobs:
       - run: scripts/generate-engine-machines.sh --check
 
   canonical-corpus-export:
-    name: ${{ (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · canonical-corpus-export' || 'canonical-corpus-export' }}
+    name: ${{ github.event.pull_request.draft && 'Draft · canonical-corpus-export' || (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · canonical-corpus-export' || 'canonical-corpus-export' }}
     needs: changes
     if: needs.changes.outputs.tlc_only != 'true'
     # The corpus export is gone with the PlusCal writer. This name is still a required check on
@@ -733,17 +729,18 @@ jobs:
       - run: echo "Nothing is exported any more. Remove this check from branch protection, then this job."
 
   swift-tests:
-    name: ${{ inputs.tlc_backed_tests && 'TLC supplement' || inputs.upstream_examples && 'Upstream examples' || 'swift-tests' }}
+    name: ${{ github.event.pull_request.draft && 'Draft checks' || inputs.tlc_backed_tests && 'TLC supplement' || inputs.upstream_examples && 'Upstream examples' || 'swift-tests' }}
     needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every Swift test suite to pass
+      - name: Require every scheduled check to pass
         env:
           CHANGES: ${{ needs.changes.result }}
           DOCUMENTATION: ${{ needs.documentation.result }}
           LINT: ${{ needs.swiftlint.result }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
           PROSE_ONLY: ${{ needs.changes.outputs.prose_only }}
           TLC_ONLY: ${{ needs.changes.outputs.tlc_only }}
           RESULTS: ${{ toJSON(needs.*.result) }}
@@ -764,33 +761,24 @@ jobs:
           fi
           test "$DOCUMENTATION" = success
           test "$LINT" = success
-          # A prose-only pull request skips these jobs; any other run must pass all of them.
-          if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
-          # A draft skips these jobs, and a skipped one never passes here: the run that starts when the pull request
-          # is marked ready must pass them.
-          if [ "$PROSE_ONLY" != true ]; then
-            for result in "$SUITES" "$CLIENTS" "$APPLE"; do
-              if [ "$result" = skipped ]; then
-                echo "A draft runs only the cheap checks. Mark the pull request ready for review to run the test suites."
-                exit 1
-              fi
-            done
-          fi
-          test "$SUITES" = "$expected"
+          expected=success
+          if [ "$PROSE_ONLY" = true ]; then expected=skipped; fi
           test "$PORTABLE" = "$expected"
+          test "$ENGINE" = "$expected"
           # The upstream supplement runs ports and scenarios. Ordinary CI owns the Deli.
           if [ "$UPSTREAM" = true ]; then
             test "$DELI" = skipped
           else
             test "$DELI" = "$expected"
           fi
+          # Only drafts and prose-only changes may skip the full suites.
+          if [ "$DRAFT" = true ]; then expected=skipped; fi
+          test "$SUITES" = "$expected"
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
-          test "$ENGINE" = "$expected"
 
-  # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
-    name: ${{ (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · apple-platform-examples' || 'apple-platform-examples' }}
+    name: ${{ github.event.pull_request.draft && 'Draft · apple-platform-examples' || (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · apple-platform-examples' || 'apple-platform-examples' }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
