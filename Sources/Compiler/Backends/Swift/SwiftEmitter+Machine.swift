@@ -85,7 +85,7 @@ extension SwiftEmitter {
             """
         } else { "" }
         let configurationComparison: String
-        if program.layout.parameters.isEmpty {
+        if !hasSettings {
             configurationComparison = "true"
         } else if !projectsConfiguration {
             configurationComparison = "configuration == other.configuration"
@@ -113,16 +113,16 @@ extension SwiftEmitter {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            \(program.layout.parameters.isEmpty ? "return try SwiftTLA._nativeFormalProjection([])"
+            \(!hasSettings ? "return try SwiftTLA._nativeFormalProjection([])"
                 : "return try configuration.formalParameters()")
         }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
             \(configurationComparison)
         }
         """)
-        let stateDisplayNames = api.variables.map { variable in
-            let declaration = program.layout.variables[variable.id.ordinal]
-            return "\\Self.\(variable.swiftIdentifier): \(String(reflecting: declaration.displayLabel ?? declaration.declaration.name))"
+        let stateDisplayNames = try api.variables.map { variable in
+            let field = try checkedStateField(named: program.layout.variables[variable.id.ordinal].declaration.name)
+            return "\\Self.\(variable.swiftIdentifier): \(String(reflecting: field.name.displayLabel ?? field.name.unescapedSwift))"
         }.joined(separator: ",\n")
         let stateFormalNames = api.variables.map { variable in
             let declaration = program.layout.variables[variable.id.ordinal]
@@ -202,7 +202,7 @@ extension SwiftEmitter {
             declarations += try nativeDeclarations(heldTurnSource(turns: turns.count))
         }
         if !program.behavior.fairness.isEmpty {
-            let configured = !program.layout.parameters.isEmpty
+            let configured = hasSettings
             declarations += try fairnessDeclarations(program.behavior.fairness,
                 methodName: "_ownerConditions", suffix: "Owner",
                 configurationParameters: configured ? ", configuration: \(SwiftBackend.systemSpecificationName).Configuration" : "",
@@ -239,7 +239,7 @@ extension SwiftEmitter {
         } else {
             step = "(self, [])"
         }
-        let settings = program.layout.parameters.isEmpty ? "SwiftTLA.TLAStateProjection(validating: [])" : "configuration.formalParameters()"
+        let settings = !hasSettings ? "SwiftTLA.TLAStateProjection(validating: [])" : "configuration.formalParameters()"
         let reduction = !model.surface.isOwnPart && hidden.allSatisfy({ $0.id == slot?.id }) ? """
             @_documentation(visibility: internal)
             public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? { try \(settings) }
@@ -2416,7 +2416,7 @@ extension SwiftEmitter {
         let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
+        declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(checksDeadlock) }")
         if !authoredProcesses.isEmpty {
             declarations += try fragments.declarations("public static var hasProcess: \(nativeBoolType) { true }")
             // A stop is a finding only while some process has not finished.
@@ -2797,9 +2797,9 @@ extension SwiftEmitter {
         if owner {
             signature = "fileprivate static func \(methodName)(configuration: \(SwiftBackend.systemSpecificationName).Configuration)"
         } else if member {
-            let settingType = program.layout.parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
+            let settingType = !hasSettings ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
             signature = "public static func _memberFairness(configuration: \(settingType), pools _: SwiftTLA.MemberIDPools)"
-            let settings = program.layout.parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration()" : "configuration"
+            let settings = !hasSettings ? "SwiftTLA.EmptyModelConfiguration()" : "configuration"
             declarations += try fragments.declarations("""
             public func fairnessConditions() throws -> [\(conditionType)] {
                 try Self._memberFairness(configuration: \(settings), pools: .unbounded)

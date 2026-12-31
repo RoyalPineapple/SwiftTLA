@@ -306,6 +306,7 @@ package enum ModelSourceCompiler {
     ) -> GeneratedSurface {
         let metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
+        surface.checked = checked.model
         // The library helpers the gate reached, transitively: the generated Swift calls them.
         surface.implementationDependencies = checked.libraryBodies
         // The resolver already followed these type references transitively.

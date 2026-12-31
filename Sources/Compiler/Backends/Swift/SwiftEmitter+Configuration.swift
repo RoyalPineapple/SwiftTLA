@@ -3,15 +3,15 @@ import SwiftTLA
 
 extension SwiftEmitter {
     var machineParameters: String {
-        program.layout.parameters.isEmpty ? "" : "configuration: Configuration"
+        !hasSettings ? "" : "configuration: Configuration"
     }
 
     var machineArguments: String {
-        program.layout.parameters.isEmpty ? "" : "configuration: configuration"
+        !hasSettings ? "" : "configuration: configuration"
     }
 
     var machineCaptures: [String] {
-        program.layout.parameters.isEmpty ? [] : ["configuration"]
+        !hasSettings ? [] : ["configuration"]
     }
 
     /// The configuration field `field` is stored as a Swift type other than the one generated code computes with.
@@ -33,7 +33,7 @@ extension SwiftEmitter {
     }
 
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
-        guard !program.layout.parameters.isEmpty else { return [] }
+        guard hasSettings else { return [] }
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
