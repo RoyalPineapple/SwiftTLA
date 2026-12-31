@@ -201,8 +201,6 @@ package final class MacroCompilation: Sendable {
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
-    /// Only reachable calls require a reply wire. Swift also checks unreachable source.
-    package let calledOperations: [String: Set<String>]
 
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
     /// neither (the own part of a model whose only own steps are `@Outputs` methods),
@@ -284,7 +282,6 @@ package final class MacroCompilation: Sendable {
         var ordered = processes.map { [GeneratedMachineAPI.Action?](repeating: nil, count: $0.turns.count) }
         var inputs: [Input] = []
         var methods: [ActionID: Method] = [:]
-        var calls: [String: Set<String>] = [:]
         var terminal: String?
         for entry in api.actions {
             let id = entry.compiledAction
@@ -315,7 +312,6 @@ package final class MacroCompilation: Sendable {
                 let turn = processes[place.process].turns[place.index]
                 ordered[place.process][place.index] = entry
                 methods[id] = (turn.name, turn.inputs.map(\.label), place)
-                if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
             } else if action.isTermination {
                 terminal = entry.swiftIdentifier
                 if !processes.isEmpty { methods[id] = ("_swiftTLATerminating", [], nil) }
@@ -332,7 +328,6 @@ package final class MacroCompilation: Sendable {
         inputActions = inputs
         terminalActionName = terminal
         processTurnActions = ordered.map { $0.compactMap { $0 } }
-        calledOperations = calls
         try Self.requireAuthoredSteps(program: program, surface: surface)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)

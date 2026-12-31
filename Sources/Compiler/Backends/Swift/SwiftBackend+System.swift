@@ -50,7 +50,7 @@ extension SwiftBackend {
             throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
         }
         let queries = try SystemQueries(system, host: host, model: model, own: own)
-        let calls = own?.calledOperations ?? [:]
+        let calls = system.own?.calledOperations ?? [:]
         // Use the same authored processes as the held turn's parameter type.
         let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
         let memberSettings = try settingsForRoles(system, receipt: receipt)
@@ -677,8 +677,8 @@ extension SwiftBackend {
                 }
             """)
         }
-        let fields = compiled.api.variables.sorted { $0.argumentLabel < $1.argumentLabel }.map {
-            "(name: \(String(reflecting: $0.argumentLabel)), value: SwiftTLA._reportValue(_model.\($0.swiftIdentifier)))"
+        let fields = (system.own?.stateNames ?? []).sorted().map {
+            "(name: \(String(reflecting: $0)), value: SwiftTLA._reportValue(_model.`\($0)`))"
         }.joined(separator: ", ")
         let location = compiled.surface.actionLocations.isEmpty ? "" : """
             public static func _ownerLocation(_ name: String) -> SwiftTLA.AuthoredBranchLocation? {
@@ -736,6 +736,7 @@ extension SwiftBackend {
             }
             """
         let positions = system.own.map { Gate.NativeStorage($0.declaration, checked: $0.checked).positions } ?? []
+        let turnCount = system.own?.processes.reduce(0) { $0 + ($1.plan?.turns.count ?? 0) } ?? 0
         let finished = positions.map { position in
             position.family != nil ? "model.\(position.storage).values.allSatisfy { $0 == .finished }"
                 : "model.\(position.storage) == .finished"
@@ -747,8 +748,8 @@ extension SwiftBackend {
             \(visit)
             \(completion)
             public static var _ownerInputs: [String: String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
-            public static var _ownerTurnCount: Int { \(compiled.insideTurnActions.count) }
-            public static var _ownerChecksDeadlock: \(nativeBoolType) { \(compiled.program.behavior.checkDeadlock) }
+            public static var _ownerTurnCount: Int { \(turnCount) }
+            public static var _ownerChecksDeadlock: \(nativeBoolType) { \(system.own?.checksDeadlock ?? true) }
             \(call)
             \(location)
             \(reply)
@@ -1137,10 +1138,12 @@ extension SwiftBackend {
                 + ".\(name(storage(member.handle))))"
         }
         let effectFamily = system.own == nil ? "SwiftTLA.NoWiredEffects" : "Model.SystemEffects"
+        // The own part's requests are the `@Outputs` enum's, as the gate read the holder's header.
+        let requests = system.own?.checked.header?.output.map { $0.name + "Requests" }
         let outputDeclaration = """
-            public typealias Output = \(compiled?.effectsType.map { $0 + ".Declaration" } ?? "Never")
+            public typealias Output = \(requests.map { $0 + ".Declaration" } ?? "Never")
             public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-                \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
+                \(requests.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
             }
             """
         let accessors = try system.targetBinding ? "" : lexicalAccessors(system, sites: sites.handlers)
@@ -1453,9 +1456,8 @@ extension SwiftBackend {
 
     /// The export's names of the turns of the holder’s own process: each its `@Step`'s.
     /// Its own part is box 0, and the holder numbers the turns from 1.
-    static func ownTurnNames(_ compiled: MacroCompilation?) -> String {
-        guard let turns = compiled?.surface.authoredStruct?.processes.flatMap({ $0.plan?.turns ?? [] }),
-              !turns.isEmpty else { return "" }
+    static func ownTurnNames(_ system: WiredSystemSyntax.System) -> String {
+        guard let turns = system.own?.processes.flatMap({ $0.plan?.turns ?? [] }), !turns.isEmpty else { return "" }
         let cases = turns.enumerated().map { "case \($0.offset + 1): return \(String(reflecting: $0.element.method.tla ?? $0.element.name))" }
         return "if _turn.box == 0 {\nswitch _turn.turn {\n\((cases + ["default: break"]).joined(separator: "\n"))\n}\n}\nreturn "
     }
@@ -1820,7 +1822,7 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-                \(ownTurnNames(compiled))\(memberTurnNames(system))
+                \(ownTurnNames(system))\(memberTurnNames(system))
             }
             \(outputs)
             """
