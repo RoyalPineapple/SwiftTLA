@@ -1175,7 +1175,12 @@ extension SwiftEmitter {
                 case .value(let expression):
                     // A process starts where its plan enters, with its kept values at their starts.
                     var start = processFieldStart(id) ?? ""
-                    if start.isEmpty { start = try self.expression(expression, state: "") }
+                    if start.isEmpty {
+                        // A family's start maps each member to where the process enters.
+                        startingProcess = processFields[id]?.process
+                        defer { startingProcess = nil }
+                        start = try self.expression(expression, state: "")
+                    }
                     code += "let \(variable(id)): \(type) = \(read)) { \(start) }\n"
                 case .memberOf(let expression):
                     code += try initialChoice(id, expression: expression, read: read, holding: holding)

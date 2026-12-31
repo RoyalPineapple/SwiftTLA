@@ -31,6 +31,8 @@ struct SwiftEmitter {
     private let variableNames: [VariableID: String]
     /// The fields the machine keeps for each process, paired with the gate's process plan.
     let processFields: [VariableID: ProcessField]
+    /// The process whose field's start is being written: a location in it is a case of that process's `Position`.
+    var startingProcess: Int?
     private var expressionValues: [IRExpr: String] = [:]
     private var stateProjectionScopes: [StateProjectionScope] = []
     private var successorBindings: [BinderID: (value: IRExpr, substitutions: [BinderID: String])] = [:]
@@ -106,8 +108,14 @@ struct SwiftEmitter {
             project = prior
         } else {
             let body = try formalValueExpression("value", type: type)
-            project = try sharedFunctionName("_nativeFormalValue", signature:
-                "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }", writer: true)
+            // A process family's positions are its own `Position`: one projection reads any of them.
+            let signature = if case .dictionary(let key, .controlLocation) = type {
+                "<_Position: Swift.RawRepresentable>(_ value: [\(try swiftType(key)): _Position]) throws -> SwiftTLA.TLAValue "
+                    + "where _Position.RawValue == \(nativeStringType) { return \(body) }"
+            } else {
+                "(_ value: \(try swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }"
+            }
+            project = try sharedFunctionName("_nativeFormalValue", signature: signature, writer: true)
             shared.projections[type] = project
         }
         return "try \(writerHome).\(project)(\(value))"
@@ -132,6 +140,17 @@ struct SwiftEmitter {
             appendWriter("""
             private static func \(name)<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
                 _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
+                where _Position.RawValue == \(nativeStringType) {
+            \(content)
+            }
+            """)
+            return "\(writerHome).\(name)"
+        }
+        // A process family stores where each member stands: its own `Position` for each id.
+        if case .dictionary(let key, .controlLocation) = type {
+            appendWriter("""
+            private static func \(name)<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+                _ value: [\(try swiftType(key)): _Position], _ out: inout __SwiftTLAProjectionSink) throws
                 where _Position.RawValue == \(nativeStringType) {
             \(content)
             }
@@ -270,6 +289,7 @@ struct SwiftEmitter {
         case .modelValue: return "_ModelValue"
         // The processes' locations are the author's `Position` cases: one enum when the model has one process.
         case .controlLocation:
+            if let startingProcess { return positionType(of: startingProcess) }
             guard authoredProcesses.count == 1 else { throw unsupported("a location shared by several processes' positions") }
             return positionType(of: 0)
         // A nested type of a generic model sees the model's type parameter by name.
