@@ -14,6 +14,8 @@ package enum SystemFormalNames {
     /// The built-in claim that every receiver takes the message at the front of its queue: a refused message would
     /// wait for good and hold back every message behind it.
     package static let unacceptedCheckName = "NoUnacceptedMessage"
+    /// A message waits and no step at all can run: decided where the search finds no successor.
+    package static let stuckCheckName = "NoStuckMailbox"
 
     /// A member's state field under the member's role: `phone` + `state` is `phoneState`.
     package static func variableName(role: String, field: String) -> String {

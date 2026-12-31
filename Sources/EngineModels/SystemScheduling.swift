@@ -38,7 +38,7 @@ import SwiftTLAMacros
 ///
 /// ## Stopping and idleness
 ///
-/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply.
+/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `isStuck(length:hasSuccessor:)` decides the built-in claim `NoStuckMailbox`: a message waits and no step at all can run, inputs included. `stops(hasSuccessor:hasProcess:unfinishedProcess:hasWires:length:)` decides which states with no successor `#check` reports, and `checksStopping(hasProcess:hasWires:)` when it looks for them.
 ///
 /// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
@@ -172,8 +172,24 @@ struct SystemScheduling {
         !hasSuccessor && (!hasProcess || unfinishedProcess)
     }
 
-    /// `#check` asks for the stopping finding only for a model containing a process.
-    static func checksStopping(hasProcess: Bool) -> Bool { hasProcess }
+    /// A message waits on some wire and no step at all can run, inputs included: the message waits for good. The
+    /// built-in claim `NoStuckMailbox` fails, as the export's invariant of that name does.
+    static func isStuck(length: [Int], hasSuccessor: Bool) -> Bool {
+        !hasSuccessor && !length.allSatisfy { queued in queued == 0 }
+    }
+
+    /// Whether a state with no successor is a finding of `#check`. A system with wires stops where a message is
+    /// stuck (`isStuck`) or a process is unfinished; one that ends with every queue empty and every process finished,
+    /// or with no process, ends normally. A model without wires keeps `isStopped`.
+    static func stops(hasSuccessor: Bool, hasProcess: Bool, unfinishedProcess: Bool, hasWires: Bool,
+                      length: [Int]) -> Bool {
+        let stopped = isStopped(hasSuccessor: hasSuccessor, hasProcess: hasProcess, unfinishedProcess: unfinishedProcess)
+        return hasWires ? isStuck(length: length, hasSuccessor: hasSuccessor) || (hasProcess && stopped) : stopped
+    }
+
+    /// `#check` asks for the stopping finding for a model containing a process, and for a system with wires, where a
+    /// stuck message is one.
+    static func checksStopping(hasProcess: Bool, hasWires: Bool) -> Bool { hasProcess || hasWires }
 
     /// Position of the oldest queued message, numbered from one, or zero when there is no message.
     static func frontIndex(queued: Int) -> Int { queued > 0 ? 1 : 0 }
@@ -477,7 +493,17 @@ struct SystemScheduling {
         let unfinished = Self.isStopped(hasSuccessor: hasSuccessor, hasProcess: true, unfinishedProcess: true)
         let finished = Self.isStopped(hasSuccessor: hasSuccessor, hasProcess: true, unfinishedProcess: false)
         return ordinary == !hasSuccessor && unfinished == !hasSuccessor && !finished
-            && Self.checksStopping(hasProcess: true) && !Self.checksStopping(hasProcess: false)
+            && Self.checksStopping(hasProcess: true, hasWires: false) && !Self.checksStopping(hasProcess: false, hasWires: false)
+            && Self.checksStopping(hasProcess: false, hasWires: true)
+    }
+
+    // A system with wires and no process stops exactly where a message is stuck: with every queue empty it ends.
+    @Invariant var stuckMessageIsTheStop: Bool {
+        let hasSuccessor = nextStep != 0
+        return Self.stops(hasSuccessor: hasSuccessor, hasProcess: false, unfinishedProcess: false, hasWires: true,
+                          length: length) == Self.isStuck(length: length, hasSuccessor: hasSuccessor)
+            && !Self.stops(hasSuccessor: false, hasProcess: false, unfinishedProcess: false, hasWires: true,
+                           length: length.map { _ in 0 })
     }
 
     // An idle system takes no inside step: a running system stops when it is idle, and may stop before, when a

@@ -265,8 +265,25 @@ struct SystemSchedulingModelTests {
             #expect(SystemScheduling.isStopped(hasSuccessor: successor, hasProcess: true, unfinishedProcess: true) == !successor)
             #expect(!SystemScheduling.isStopped(hasSuccessor: successor, hasProcess: true, unfinishedProcess: false))
         }
-        #expect(SystemScheduling.checksStopping(hasProcess: true))
-        #expect(!SystemScheduling.checksStopping(hasProcess: false))
+        #expect(SystemScheduling.checksStopping(hasProcess: true, hasWires: false))
+        #expect(!SystemScheduling.checksStopping(hasProcess: false, hasWires: false))
+        #expect(SystemScheduling.checksStopping(hasProcess: false, hasWires: true))
+    }
+
+    @Test("A system with wires stops where a message waits and no step can run, and nowhere else without a process")
+    func stuckMessageIsTheStop() {
+        for successor in [false, true] {
+            for length in [[0, 0], [1, 0], [0, 2]] {
+                let stuck = !successor && length != [0, 0]
+                #expect(SystemScheduling.isStuck(length: length, hasSuccessor: successor) == stuck)
+                #expect(SystemScheduling.stops(hasSuccessor: successor, hasProcess: false, unfinishedProcess: false,
+                                               hasWires: true, length: length) == stuck)
+                #expect(SystemScheduling.stops(hasSuccessor: successor, hasProcess: true, unfinishedProcess: true,
+                                               hasWires: true, length: length) == !successor)
+                #expect(SystemScheduling.stops(hasSuccessor: successor, hasProcess: true, unfinishedProcess: false,
+                                               hasWires: true, length: length) == stuck)
+            }
+        }
     }
 
     @Test("An overtake without spending an earlier position violates the scheduler's progress claim")

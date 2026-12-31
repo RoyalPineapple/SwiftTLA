@@ -138,6 +138,9 @@ extension SystemSnapshot {
         return names
     }
 
+    @_documentation(visibility: internal)
+    public func _queueLengths(in snapshot: Self) throws -> [Int] { snapshot.models.queues.map(\.count) }
+
     /// The report's queue bound: the largest capacity of a wire, which bounds every queue. Nil without a wire.
     public static var wireQueueCapacity: Int? { capacities.max() }
 

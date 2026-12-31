@@ -50,3 +50,44 @@ struct EchoForeverDesk {
         }
     }
 }
+
+/// The soundness review's C_Circ: `poke` twice leaves a ring in the bell's inbox and its `done` in the outbox. The
+/// handler of the second `done` sends nothing, yet each queue needs room the other holds, and no input is left: the
+/// messages wait for good, which the export's `NoStuckMailbox` reports.
+@TLAModel
+struct StuckEchoDesk {
+    @Linked var bell = EchoBell()
+    private(set) var echoed = false
+    @Action mutating func poke() throws {
+        try $bell.send(.ring)
+    }
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: EchoBell.Output) throws {
+        switch output {
+        case .done:
+            if !echoed {
+                try $bell.send(.ring)
+                echoed = true
+            }
+        }
+    }
+}
+
+/// The holder takes two pokes and reads every answer: every message is taken, and the model ends with empty queues
+/// and nothing to do, which is no finding.
+@TLAModel
+struct QuietEchoDesk {
+    @Linked var bell = EchoBell()
+    private(set) var pokes = 0
+    @Action mutating func poke() throws {
+        try #when(pokes < 2)
+        pokes += 1
+        try $bell.send(.ring)
+    }
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: EchoBell.Output) {
+        switch output {
+        case .done: break
+        }
+    }
+}
