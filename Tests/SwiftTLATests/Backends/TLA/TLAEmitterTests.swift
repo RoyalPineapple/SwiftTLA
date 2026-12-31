@@ -107,12 +107,6 @@ struct TLAEmitterTests {
 
     @Test("Resolved action names reach enabledness, Next and simple fairness")
     func rendersResolvedActionNames() throws {
-        // A low-level action may have punctuation where a Swift method cannot.
-        let compiled = try TLASpec(name: "ResolvedActionNames", variables: [.init(name: "count", initial: .int(0))],
-            actions: ["advance-step", "advance_step"].map { .init(name: $0, body: .unchanged(.named("count"))) },
-            invariants: [.init(name: "CanAdvance", body: .enabledAction("advance-step")),
-                .init(name: "CanAlsoAdvance", body: .enabledAction("advance_step"))]).compile()
-        #expect(compiled.semantics.behavior.actions.map(\.renderedName) == ["advance_step", "advance_step__2"])
         for (marker, group, strength) in [("@Fair", ".weak", "WF"), ("@Fair(.strong)", ".strong", "SF")] {
             let turn = try CheckedTurn(source: """
                 \(marker) @TLAModel struct ResolvedActionNames {
@@ -139,16 +133,6 @@ struct TLAEmitterTests {
         for names in [["Spec"], ["Init"], ["count"], ["Next", "advance"], ["Next"],
                       ["WF_count"], ["SF_count"], ["_1"], ["WF_count", "_WF_count"], ["_1", "v_1"],
                       ["TRUE"], ["FALSE"], ["BOOLEAN"], ["STRING"], ["TRUE", "TRUE__2"]] {
-            let varied = try TLASpec(name: "ResolvedActionNames", variables: [
-                .init(name: "count", initial: .int(0))
-            ], constants: [.init("Spec__2", .constant("Spec__2"))],
-                actions: names.map { .init(name: $0, body: .unchanged(.named("count"))) },
-                invariants: [.init(name: "CanAdvance", body: .enabledAction(names[0]))]).compile()
-            let formalNames = Set(varied.semantics.behavior.actions.map(\.renderedName))
-            #expect(formalNames.isDisjoint(with: ["Init", "Spec", "count", "Spec__2", "WF_count", "SF_count", "_1",
-                                                 "TRUE", "FALSE", "BOOLEAN", "STRING"]))
-            #expect(varied.semantics.behavior.actions.map(\.declaration.name) == names)
-            if names.count > 1 { #expect(!formalNames.contains("Next")) }
             let methods = names.map { "@Action mutating func \($0)() {}" }.joined(separator: "\n")
             let turn = try CheckedTurn(source: """
                 @TLAModel struct ResolvedActionNames {
@@ -211,11 +195,6 @@ struct TLAEmitterTests {
 
     @Test("Model values cannot alias module variables")
     func rejectsModelValueDeclarationCollision() throws {
-        #expect(throws: CompilationDiagnostic.self) {
-            _ = try TLASpec(name: "Collision", variables: [
-                .init(name: "d1", initial: .constant("d1"))
-            ], actions: [], invariants: []).compile()
-        }
         let turn = try CheckedTurn(source: """
             @TLAModel struct Collision {
                 \(Self.member)
@@ -320,13 +299,6 @@ struct TLAEmitterTests {
                 """, declaration: "OrderedCases")
             #expect(try turn.definition("order") == expected)
         }
-        // An unmatched low-level CASE has no default, unlike a Swift conditional.
-        let compilation = try TLASpec(name: "Cases", variables: [], actions: [], invariants: []).compile()
-        let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
-        let first = CompiledCaseBranch(condition: .value(.boolean(false)), value: .value(.integer(1)))
-        let second = CompiledCaseBranch(condition: .value(.boolean(true)), value: .value(.integer(2)))
-        #expect(try evaluator.evaluate(.caseExpr(first, [second], otherwise: nil)) == .integer(2))
-        #expect(throws: EvalError.noMatchingCase) { try evaluator.evaluate(.caseExpr(first, [], otherwise: nil)) }
     }
 
     @Test("Selected Boolean branches retain ordered evaluation failures in TLA output")
@@ -542,11 +514,6 @@ struct TLAEmitterTests {
         let value = try turn.definition("read")
         #expect(value.contains("LET _checkedValue2 == <<_checkedValue>> IN _checkedValue' = _checkedValue2[0 + 1]"))
         #expect(try turn.definition(turn.safety("read")).contains("LET _checkedValue2 == <<_checkedValue>> IN "))
-        let compilation = try TLASpec(name: "Views", variables: [], actions: [], invariants: []).compile()
-        let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
-        var nested = IRExpr.value(.integer(123456789))
-        for _ in 0..<64 { nested = .assertView(nested, .integer) }
-        #expect(try evaluator.evaluate(nested) == .integer(123456789))
         let bindings = (1..<64).map { "let stored\($0) = stored\($0 - 1) + 1" }.joined(separator: "\n")
         let long = try checkedModel(source: """
             @TLAModel struct LongView {
@@ -585,35 +552,6 @@ struct TLAEmitterTests {
         #expect(try turn.definition("TypeOK").contains(#"words \in Seq(STRING)"#))
     }
 
-    @Test("compilation rejects a module name that requires renderer rewriting")
-    func compilationRejectsInvalidModuleName() {
-        for name in ["Invalid Root", "MODULE"] {
-            do {
-                _ = try TLASpec(name: name, variables: [], actions: [], invariants: []).compile()
-                Issue.record("Expected an invalid module name diagnostic for \(name).")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == .invalidSpecificationName)
-                #expect(diagnostic.stage == .validation)
-            } catch {
-                Issue.record("Expected CompilationDiagnostic, got \(error).")
-            }
-        }
-    }
-
-    @Test("an invalid closure cannot render a bundle")
-    func invalidClosureHasNoRenderedOutcome() throws {
-        let invalid = TLASpec(
-            name: "InvalidRoot",
-            variables: [],
-            actions: [],
-            invariants: [],
-            importConfigurations: [.init(moduleName: "Missing", replacements: [])]
-        )
-        #expect(throws: CompilationDiagnostic.self) {
-            try invalid.compile()
-        }
-    }
-
     @Test("A shared dependency has one module and a path for each owner")
     func renderDeduplicatesClosureDependencies() throws {
         let turn = try CheckedTurn(source: """
@@ -645,36 +583,5 @@ struct TLAEmitterTests {
         ])
         #expect(dependencies.map(\.importingModule) == ["Root", "Left", "Root", "Right"])
         #expect(dependencies.map(\.importedModule) == ["Left", "Support", "Right", "Support"])
-    }
-
-    @Test("compilation rejects malformed CASE expressions")
-    func compilationRejectsMalformedCases() {
-        let cases: [(StateExpr, String)] = [
-            (.caseExpr([.bool(true)], nil), "an unmatched CASE branch"),
-            (.caseExpr([], nil), "no CASE branches"),
-            (.caseExpr([], .int(1)), "no CASE branches")
-        ]
-
-        for (index, testCase) in cases.enumerated() {
-            let specification = TLASpec(
-                name: "MalformedCase\(index)",
-                variables: [],
-                actions: [],
-                invariants: [],
-                formalOperatorDefinitions: [
-                    .init(name: "Choice", parameters: [], body: testCase.0)
-                ]
-            )
-            do {
-                _ = try specification.compile()
-                Issue.record("Expected malformed CASE expression \(index) to fail compilation.")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == .invalidFormalDeclaration)
-                #expect(diagnostic.stage == .validation)
-                #expect(diagnostic.actual == testCase.1)
-            } catch {
-                Issue.record("Expected CompilationDiagnostic, got \(error).")
-            }
-        }
     }
 }

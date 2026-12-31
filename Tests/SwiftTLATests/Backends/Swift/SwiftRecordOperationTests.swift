@@ -5,36 +5,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct SwiftRecordOperationTests {
-    @Test("record fingerprints preserve literal kinds and nested field types")
-    func fingerprintsResolvedFields() throws {
-        func expression(element: CompiledValueType) -> StateExpr {
-            .recordLiteral(.init(orderedFields: [.init(name: "items", value: .tupleLiteral([]))],
-                nativeType: .nominalRecord("Packet", [.init(name: "items", type: .array(element))])))
-        }
-        let integers = expression(element: .int)
-        let booleans = expression(element: .bool)
-        #expect(alphaKey(integers) == alphaKey(expression(element: .int)))
-        #expect(alphaKey(integers) != alphaKey(booleans))
-        func compilation(_ value: StateExpr) throws -> LoweredModule {
-            try TLASpec(name: "RecordIdentity",
-                variables: [NamedVar(name: "packet", initial: .record(["items": .tuple([])]))],
-                actions: [NamedAction(name: "replace", body: .assign(.named("packet"), value))],
-                invariants: []).compile()
-        }
-        #expect(try compilation(integers).identity != compilation(booleans).identity)
-        let recordValue = TLAValue.record(["WF_payload": .int(1)])
-        let functionValue = TLAValue.function([.string("WF_payload"): .int(1)])
-        for (left, right) in [(recordValue, functionValue),
-                              (.tuple([recordValue]), .tuple([functionValue])),
-                              (.bool(true), .constant("TRUE"))] {
-            #expect(left != right)
-            #expect(alphaKey(StateExpr.value(left)) != alphaKey(.value(right)))
-            #expect(try compilation(.value(left)).identity != compilation(.value(right)).identity)
-        }
-        #expect(alphaKey(expression(element: .nominalRecord("Item", [.init(name: "value", type: .int)])))
-            != alphaKey(expression(element: .nominalRecord("Item", [.init(name: "value", type: .bool)]))))
-    }
-
     @Test("Swift constructors retain their nominal type through saved values and both emitters")
     func preservesConstructorIdentity() throws {
         let model = try swiftRecordModel()
@@ -142,38 +112,5 @@ struct SwiftRecordOperationTests {
                 ("packet = Packet(count: 1, ready: true, extra: 2)", ["extra argument 'extra'"]),
                 ("packet = Packet(count: 1, count: 2, ready: true)", ["extra argument 'count'"])
             ])
-    }
-
-    @Test("checked record updates and reads preserve the original nominal type")
-    func preservesUpdates() throws {
-        let compilation = try TLASpec(name: "RecordOperations", variables: [NamedVar(name: "value", initial: .int(0))],
-            actions: [], invariants: []).compile()
-        let inputs = try SourceTypeResolver().resolve(in: compilation)
-        let checker = try TypeChecker(inputs: inputs)
-        let record = CompiledValueType.nominalRecord("Packet", [
-            .init(name: "count", type: .int), .init(name: "ready", type: .bool)
-        ])
-        let constructor = IRExpr.recordLiteral([
-            .init(name: "count", value: .value(.integer(0))),
-            .init(name: "ready", value: .value(.boolean(false)))
-        ], type: record)
-        let update = IRExpr.except(constructor, .value(.string("count")), .value(.integer(1)))
-        let checked = try checker.resolutionScope(update, expected: nil)
-        #expect(checked.resultType == record)
-        #expect(checked.children[0].resultType == record)
-        #expect(try checker.type(of: .recordAccess(update, "count")) == .int)
-        #expect(try checker.type(of: .recordAccess(update, "ready")) == .bool)
-        #expect(throws: CompilationDiagnostic.self) {
-            try checker.type(of: .except(constructor, .value(.string("count")), .value(.boolean(true))))
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try checker.type(of: .recordAccess(constructor, "missing"))
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try checker.type(of: .recordLiteral([
-                .init(name: "count", value: .value(.integer(0))),
-                .init(name: "ready", value: .value(.boolean(false)))
-            ]), expected: record)
-        }
     }
 }

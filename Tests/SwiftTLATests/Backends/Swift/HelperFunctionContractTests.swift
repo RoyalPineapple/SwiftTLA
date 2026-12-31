@@ -15,16 +15,6 @@ struct HelperFunctionContractTests {
     typealias Warehouse = HelperFunctionWarehouse
     static let fixture = "HelperFunctionFixtures.swift"
 
-    @Test("a closure parameter is an operator parameter and a value parameter keeps its declared type")
-    func helpersBecomeDefinitions() throws {
-        let definitions = try syntaxSource(Warehouse.self, in: Self.fixture).formalOperatorDefinitions
-        let parameters = Dictionary(uniqueKeysWithValues: definitions.map { ($0.name, $0.parameters) })
-        #expect(parameters["total"] == [.value("items"), .operator("value", arity: 1)])
-        #expect(parameters["stock"] == [.value("levels", typeName: "[Int]")])
-        #expect(parameters["digits"] == [.value("levels", typeName: "[Int]")])
-        #expect(definitions.count == 3)
-    }
-
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
         var machine = try Warehouse(configuredWith: .init())

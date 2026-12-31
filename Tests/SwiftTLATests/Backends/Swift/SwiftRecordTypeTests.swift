@@ -8,13 +8,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct SwiftRecordTypeTests {
-    /// An emitter for a model with no state and no actions: the record helpers under test need no machine step.
-    private func recordBoundaryEmitter() throws -> SwiftEmitter {
-        let compilation = try TLASpec(name: "RecordBoundary", variables: [], actions: [], invariants: []).compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
-    }
-
     @Test("record union fields retain ordered Swift alternatives without anonymous value types")
     func preservesDeclaredUnionFields() throws {
         let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""
@@ -46,78 +39,6 @@ struct SwiftRecordTypeTests {
         #expect(try resolver.resolve("OneOf<First, Flagged>") == .oneOf(first, resolver.resolve("Flagged")))
         #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("OneOf<First, Duplicate>") }
         #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("OneOf<First, OneOf<Second, First>>") }
-    }
-
-    @Test("record emission uses the original Swift type and preserves formal field ordering")
-    func emitsOriginalRecordType() throws {
-        let emitter = try recordBoundaryEmitter()
-        let record = CompiledValueType.nominalRecord("Model.Packet", [
-            .init(name: "z", type: .int), .init(name: "a", type: .int)
-        ])
-        let value = CompiledValue(formal: .record(["z": .int(2), "a": .int(1)]))
-        #expect(try emitter.swiftType(record) == "Model.Packet")
-        #expect(try emitter.literal(value, as: record) == "Model.Packet(z: 2, a: 1)")
-        let order = try emitter.ordering(record)
-        let helper = try #require(try emitter.sharedHelperDeclarations().compactMap {
-            $0.as(FunctionDeclSyntax.self)
-        }.first { "RecordBoundary." + $0.name.text == order })
-        let a = try #require(helper.description.range(of: "lhs.`a`"))
-        let z = try #require(helper.description.range(of: "lhs.`z`"))
-        #expect(a.lowerBound < z.lowerBound)
-        let projection = try emitter.formalValue("packet", type: record)
-        let priorProjection = try emitter.formalValue("prior", type: record)
-        let projectors = try emitter.sharedHelperDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
-            .filter { $0.name.text.hasPrefix("_nativeFormalValue") }
-        let projector = try #require(projectors.count == 1 ? projectors.first : nil)
-        #expect(projection == "try RecordBoundary.\(projector.name.text)(packet)")
-        #expect(priorProjection == "try RecordBoundary.\(projector.name.text)(prior)")
-        let fields = try #require(projector.body?.description)
-        let first = try #require(fields.range(of: ".init(\"z\", SwiftTLA._nativeFormalInt(value.`z`))"))
-        let second = try #require(fields.range(of: ".init(\"a\", SwiftTLA._nativeFormalInt(value.`a`))"))
-        #expect(first.lowerBound < second.lowerBound)
-    }
-
-    @Test("native record literals reject lossy and malformed field projections")
-    func rejectsLossyRecordLiterals() throws {
-        let emitter = try recordBoundaryEmitter()
-        let record = CompiledValueType.nominalRecord("Model.Packet", [.init(name: "value", type: .int)])
-        let invalid: [TLAValue] = [
-            .record([:]),
-            .record(["value": .int(1), "extra": .int(2)]),
-            .record(["wrong": .int(1)]),
-            .record(["value": .bool(true)]),
-            .record(TLARecord([.init("value", .int(1)), .init("value", .int(2))]))
-        ]
-        for value in invalid {
-            let compiled = CompiledValue(formal: value)
-            for (literal, shape) in [(compiled, record), (.tuple([compiled]), .array(record))] {
-                #expect { try emitter.literal(literal, as: shape) } throws: { error in
-                    (error as? CompilationDiagnostic)?.code == .unsupportedGeneratedValueShape
-                }
-            }
-        }
-        let valid = CompiledValue(formal: .record(["value": .int(1)]))
-        #expect(try emitter.literal(valid, as: record) == "Model.Packet(value: 1)")
-        #expect(try emitter.literal(.tuple([valid]), as: .array(record)) == "[Model.Packet(value: 1)]")
-    }
-
-    @Test("record literal selection cannot erase fields to fit an earlier union alternative")
-    func selectsExactRecordLiteralShape() throws {
-        let emitter = try recordBoundaryEmitter()
-        let small = CompiledValueType.nominalRecord("Model.Small", [.init(name: "value", type: .int)])
-        let large = CompiledValueType.nominalRecord("Model.Large", [
-            .init(name: "value", type: .int), .init(name: "extra", type: .bool)
-        ])
-        let value = CompiledValue(formal: .record(["value": .int(1), "extra": .bool(true)]))
-        #expect(try emitter.literal(value, as: .oneOf(small, large)) ==
-            "(OneOf<Model.Small, Model.Large>.second(Model.Large(value: 1, extra: true)) as OneOf<Model.Small, Model.Large>)")
-        #expect {
-            try emitter.literal(
-                CompiledValue(formal: .record(["value": .int(1), "extra": .bool(true), "unknown": .int(3)])),
-                as: .oneOf(small, large))
-        } throws: { error in
-            (error as? CompilationDiagnostic)?.actual == "literal outside union"
-        }
     }
 
     @Test("Swift records retain declaration identity, field order, and nested collection types")

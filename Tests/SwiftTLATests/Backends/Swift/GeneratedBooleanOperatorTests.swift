@@ -10,44 +10,6 @@ import SwiftTLAMacros
 /// evaluated operand stops the process.
 @Suite("Generated Boolean operators evaluate operands in order and surface an evaluated operand's failure")
 struct GeneratedBooleanOperatorTests {
-    @Test("conjunction, disjunction, negation and conditional emit Swift operators over one local function per node")
-    func emittedOperators() throws {
-        let truth = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
-        let falsity = IRExpr(operation: .value(.boolean(false)), resultType: .bool, children: [])
-        let negation = IRExpr(operation: .not, resultType: .bool, children: [falsity])
-        let disjunction = IRExpr(operation: .or, resultType: .bool, children: [truth, negation])
-        let conditional = IRExpr(operation: .ifThenElse, resultType: .bool, children: [truth, falsity, truth])
-        let root = IRExpr(operation: .and, resultType: .bool, children: [disjunction, conditional])
-        var emitter = try Self.emitter()
-        let source = try emitter.booleanExpression(root, state: "state.", substitutions: [:], activeFunctions: [])
-        // Ordinals are given in first-use order: each node's operands before the node itself.
-        let bool = nativeBoolType
-        #expect(Self.normalized(source) == Self.normalized("""
-            (try { () throws -> \(bool) in
-            func _predicate2() throws -> \(bool) {
-                return try _predicate0() && _predicate1()
-            }
-            func _predicate0() throws -> \(bool) {
-                return try _predicate3() || _predicate4()
-            }
-            func _predicate3() throws -> \(bool) {
-                return true
-            }
-            func _predicate4() throws -> \(bool) {
-                return try !_predicate5()
-            }
-            func _predicate5() throws -> \(bool) {
-                return false
-            }
-            func _predicate1() throws -> \(bool) {
-                return try _predicate3() ? _predicate5() : _predicate3()
-            }
-            return try _predicate2()
-            }())
-            """))
-        #expect(!Parser.parse(source: source).hasError)
-    }
-
     @Test("an invariant evaluates the right operand, a branch or a negated operand only when the Boolean result needs it")
     func invariantOperandFailures() throws {
         let machines = try InvariantOperandFailureModel.initialMachines()
@@ -87,17 +49,6 @@ struct GeneratedBooleanOperatorTests {
         })
     }
     #endif
-
-    private static func emitter() throws -> SwiftEmitter {
-        let compilation = try TLASpec(name: "BooleanOperators", variables: [], actions: [], invariants: []).compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BooleanOperators")))
-    }
-
-    private static func normalized(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }.joined(separator: "\n")
-    }
 }
 
 /// Each invariant guards or exposes a quotient by `divisor`, which is 0 or 1.

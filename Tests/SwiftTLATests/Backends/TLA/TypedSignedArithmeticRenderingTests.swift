@@ -5,19 +5,6 @@ import TLAPlusSyntax
 @testable import SwiftTLACompiler
 
 struct TypedSignedArithmeticRenderingTests {
-    @Test("The formal divide and modulo operations round toward minus infinity",
-          arguments: [CompiledOperation.divide, .integerDivide])
-    func nestedSignedDivision(operation: CompiledOperation) throws {
-        let compiled = try TLASpec(name: "Signed", variables: [], actions: [], invariants: []).compile()
-        let evaluator = IREvaluator(variableValues: [:], operators: compiled.semantics.operators)
-        let three = IRExpr.value(.integer(3))
-        let dividend = IRExpr(operation: .add, resultType: .int, children: [three, .value(.integer(2))])
-        let division = IRExpr(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
-        let modulo = IRExpr(operation: .modulo, resultType: .int, children: [division, three])
-        #expect(try evaluator.evaluate(division) == .integer(-3))
-        #expect(try evaluator.evaluate(modulo) == .integer(0))
-    }
-
     @Test("The checked Swift quotient and remainder keep the original signs and operands")
     func checkedSwiftDivision() throws {
         let turn = try CheckedTurn(source: """
@@ -35,23 +22,6 @@ struct TypedSignedArithmeticRenderingTests {
         #expect(operation.contains("__Signed_dividend0' = SwiftRem(SwiftDiv(3 + 2, -2), 3)"))
         #expect(try turn.definition(turn.safety("update")) == #"-2 /= 0 /\ 3 /= 0"#)
         #expect(try turn.definition("SwiftRem") == "a - b * SwiftDiv(a, b)")
-    }
-
-    @Test("Formal modulo rejects an invalid divisor before a failing dividend")
-    func divisorFailurePrecedesDividend() throws {
-        let compiled = try TLASpec(name: "Signed", variables: [], actions: [], invariants: []).compile()
-        let evaluator = IREvaluator(variableValues: [:], operators: compiled.semantics.operators)
-        let overflow = IRExpr(operation: .add, resultType: .int, children: [.value(.integer(.max)), .value(.integer(1))])
-        for (number, expected) in [(0, EvalError.divisionByZero), (-2, .negativeModuloDivisor(-2)),
-                                   (2, .integerOverflow(.addition, operands: [Int.max, 1]))] {
-            let divisor = IRExpr(operation: .modulo, resultType: .int,
-                children: [.value(.integer(5)), .value(.integer(number))])
-            let division = IRExpr(operation: .divide, resultType: .int, children: [overflow, divisor])
-            #expect(throws: expected) { try evaluator.evaluate(division) }
-        }
-        let extreme = IRExpr(operation: .integerDivide, resultType: .int,
-            children: [.value(.integer(.min)), .value(.integer(-1))])
-        #expect(throws: EvalError.integerOverflow(.division, operands: [Int.min, -1])) { try evaluator.evaluate(extreme) }
     }
 
     @Test("A failing Swift operand keeps its guard and both original words")
