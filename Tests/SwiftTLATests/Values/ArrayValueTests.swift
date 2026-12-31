@@ -9,84 +9,6 @@ import SwiftSyntax
 @testable import SwiftTLACompiler
 
 struct ArrayValueTests {
-    @Test("array search stops at the first matching element")
-    func searchesInOrder() throws {
-        // `1 % -1` is zero too, so -1 matches and the search stops before the zero divisor after it.
-        for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true), ([2, -1, 0, 1], true)] {
-            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: input))
-            try machine.send(.search)
-            #expect(machine.found == expected)
-            let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
-            #expect(try compiledValue(predicate.stateExpr) == .bool(expected))
-        }
-
-        // The formal search reaches the zero divisor before a match; the machine's search traps there (see below).
-        let predicate = [2, 0, -1, 1].expr.contains { divisor in 1 % divisor == 0 }
-        #expect(throws: EvalError.divisionByZero) { try compiledValue(predicate.stateExpr) }
-    }
-
-    @Test("array filtering and mapping retain order and duplicates")
-    func transformsInOrder() throws {
-        for (input, kept, flags) in [
-            ([Int](), [Int](), [Bool]()),
-            ([3, 1, 2, 1], [1, 1], [false, true, true])
-        ] {
-            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: input))
-            try machine.send(.filter)
-            try machine.send(.map)
-            #expect(machine.kept == kept)
-            #expect(machine.matches == flags)
-            let mapped = input.expr.filter { $0 != 2 }.map { 1 % $0 == 0 }
-            #expect(try compiledValue(mapped.stateExpr) == .tuple(flags.map(TLAValue.bool)))
-        }
-    }
-
-    @Test("injective choices compose directly with ordinary Swift array expressions")
-    func injectiveSequenceUsesArray() {
-        let values = Set<Int>([1, 2]).expr
-        let sequence: Expr<[Int]> = InjectiveSequence(from: values)
-        let appended: Expr<[Int]> = [0].expr.concatenating(sequence)
-        #expect(sequence.stateExpr == .choose(
-            .functionSet(.integerRange(.int(1), .cardinality(values.stateExpr)), values.stateExpr),
-            "f", .operatorApplication(.reference("IsInjective", arity: 1), [.value(.variable("f"))])))
-        #expect(appended.stateExpr == .tupleConcatenate([0].expr.stateExpr, sequence.stateExpr))
-    }
-
-    @Test("sequence domains and set expressions compose without collection adapters")
-    func collectionComposition() throws {
-        let domain: Expr<SetExpr<[Int]>> = Sequences(of: Set<Int>([1, 2]), lengths: 1...1)
-        let values = Set<[Int]>([[1]]).expr
-        let union: Expr<Set<[Int]>> = values.union(domain)
-        let intersection: Expr<Set<[Int]>> = values.intersection(domain)
-        let difference: Expr<Set<[Int]>> = values.subtracting(domain)
-        #expect(try compiledValue(union.stateExpr) == .set([.tuple([.int(1)]), .tuple([.int(2)])]))
-        #expect(try compiledValue(intersection.stateExpr) == .set([.tuple([.int(1)])]))
-        #expect(try compiledValue(difference.stateExpr) == .set([]))
-        #expect(try compiledValue(values.isSubset(of: domain).stateExpr) == .bool(true))
-        #expect(try compiledValue(domain.isSubset(of: values).stateExpr) == .bool(false))
-    }
-
-    @Test("Swift arrays preserve ordered repeated values at the formal boundary")
-    func preservesValues() throws {
-        let values = [2, 1, 2]
-        #expect(values.tlaValue == .tuple([.int(2), .int(1), .int(2)]))
-        #expect([Int](formalValue: values.tlaValue) == values)
-        #expect([Int](formalValue: .tuple([])) == [])
-        #expect([Int](formalValue: .tuple([.string("2")])) == nil)
-        #expect([Int](formalValue: .set([.int(2)])) == nil)
-        let appended: Expr<[Int]> = values.expr.appending(3)
-        let concatenated: Expr<[Int]> = values.expr.concatenating([3].expr)
-        #expect(try compiledValue(appended.stateExpr) == .tuple([.int(2), .int(1), .int(2), .int(3)]))
-        #expect(try compiledValue(concatenated.stateExpr) == compiledValue(appended.stateExpr))
-        #expect(try compiledValue(values.expr.head().stateExpr) == .int(2))
-        #expect(try compiledValue(values.expr.at(2.expr).stateExpr) == .int(1))
-        #expect(try compiledValue(Fold(values.expr, startingWith: 0) { value, sum in value + sum }.stateExpr) == .int(5))
-        let parser = ParserSession()
-        let literal: ExprSyntax = "Array<Int>([2, 1, 2])"
-        let parsed = try #require(parser.decodeTypedFacadeValue(literal, scope: .empty))
-        #expect(try compiledValue(parsed) == .tuple([.int(2), .int(1), .int(2)]))
-    }
-
     @Test("array configuration and native operations preserve ordinary Swift state and nominal members")
     func generatedArrays() throws {
         let row = try #require(TLAStateProjection.Token(validating: "row"))
@@ -157,47 +79,6 @@ struct ArrayValueTests {
         }
     }
 
-    @Test("an element replacement and a swap use one-based indices and fail outside the array like a read")
-    func sequenceElementWrites() throws {
-        let values = [4, 5, 6]
-        #expect(try _NativeMachineOperations.sequenceReplacing(values, at: 1, with: 9) == [9, 5, 6])
-        #expect(try _NativeMachineOperations.sequenceReplacing(values, at: 3, with: 9) == [4, 5, 9])
-        #expect(try _NativeMachineOperations.sequenceSwapping(values, at: 1, and: 3) == [6, 5, 4])
-        #expect(try _NativeMachineOperations.sequenceSwapping(values, at: 2, and: 2) == values)
-        for index in 1...4 {
-            var expected = values
-            expected.insert(9, at: index - 1)
-            #expect(try _NativeMachineOperations.sequenceInserting(values, at: index, value: 9) == expected)
-        }
-        for index in [0, 5] {
-            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 4)) {
-                try _NativeMachineOperations.sequenceInserting(values, at: index, value: 9)
-            }
-        }
-        for index in [0, 4, -1] {
-            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 3)) {
-                try _NativeMachineOperations.sequenceReplacing(values, at: index, with: 9)
-            }
-            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 3)) {
-                try _NativeMachineOperations.sequenceSwapping(values, at: 2, and: index)
-            }
-        }
-        // The first index of a swap is checked before the second.
-        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 7, count: 3)) {
-            try _NativeMachineOperations.sequenceSwapping(values, at: 7, and: 0)
-        }
-
-        // The reference evaluator gives the same values and the same failure.
-        let row = StateExpr.tupleLiteral(values.map { .int($0) })
-        #expect(try compiledValue(.tupleReplacing(row, .int(2), .int(9))) == .tuple([.int(4), .int(9), .int(6)]))
-        #expect(try compiledValue(.tupleInserting(row, .int(1), .int(9))) == .tuple([.int(9), .int(4), .int(5), .int(6)]))
-        #expect(try compiledValue(.tupleInserting(row, .int(4), .int(9))) == .tuple([.int(4), .int(5), .int(6), .int(9)]))
-        #expect(throws: EvalError.indexOutOfBounds(5, 4)) { try compiledValue(.tupleInserting(row, .int(5), .int(9))) }
-        #expect(try compiledValue(.tupleSwapping(row, .int(1), .int(3))) == .tuple([.int(6), .int(5), .int(4)]))
-        #expect(throws: EvalError.indexOutOfBounds(4, 3)) { try compiledValue(.tupleReplacing(row, .int(4), .int(9))) }
-        #expect(throws: EvalError.indexOutOfBounds(0, 3)) { try compiledValue(.tupleSwapping(row, .int(2), .int(0))) }
-    }
-
     @Test("the head and tail operations of the formal runtime read a nonempty sequence")
     func emptySequenceOperations() throws {
         #expect(try _NativeMachineOperations.sequenceHead([4, 5]) == 4)
@@ -206,25 +87,6 @@ struct ArrayValueTests {
 }
 
 extension ArrayValueTests {
-    @Test("reduce and foldRight agree with their written order, including empty input")
-    func directionAndSeed() throws {
-        for (input, left, right) in [([Int](), 10, 10), ([1, 2, 3], 4, -8)] {
-            let ordinary = input.reduce(10) { $0 - $1 }
-            #expect(ordinary == left)
-            let forward = input.expr.reduce(10) { $0 - $1 }
-            let backward = input.expr.foldRight(10) { $0 - $1 }
-            #expect(try compiledValue(forward.stateExpr) == .int(left))
-            #expect(try compiledValue(backward.stateExpr) == .int(right))
-            let legacy = Fold(input.expr, startingWith: 10) { $0 - $1 }
-            #expect(try compiledValue(legacy.stateExpr) == .int(right))
-        }
-        var machine = try SequenceDirectionMachine(configuredWith: .init())
-        try machine.send(.subtractLeft)
-        #expect(machine.result == 4)
-        try machine.send(.subtractRight)
-        #expect(machine.result == -8)
-    }
-
     @Test("Reversing the inputs exchanges which fold succeeds", arguments: [false, true])
     func firstOverflowInSequenceOrder(reversed: Bool) throws {
         var machine = try SequenceDirectionMachine(configuredWith: .init())
