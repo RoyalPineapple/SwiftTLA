@@ -313,6 +313,8 @@ run_guarded() {
             fail "could not retain the pre-build workspace lockfile"
     fi
     if [[ "$mode" == port-build || "$mode" == export-build || "$mode" == swiftpm-test ]]; then
+        # Only the owning validation wrapper writes these caches. Never wait on a peer.
+        python3 "$(dirname "$0")/trim-worktree-builds.py" "$common_git_dir" "$worktree_git_dir" >&2
         local worktree_cache="$worktree_git_dir/swifttla-product-cache"
         local cache_key cache_key_file toolchain_key toolchain_key_file macro_key macro_key_file
         [[ ! -L "$worktree_cache" ]] || fail "worktree cache directory must not be a symlink"
@@ -445,6 +447,10 @@ run_guarded() {
     command_group=""
     wait "$watchdog_pid" 2>/dev/null || true
     watchdog_pid=""
+    if [[ "$lock_file" == "$product_lock" ]]; then
+        # Start the reuse window when the product becomes available, even after a long build.
+        touch "$product_lock"
+    fi
     if [[ "$mode" == draft-save-ios ]]; then
         if [[ "$status" == 0 ]]; then
             verify_ios_packages --unchanged-lockfile "$scratch_dir/Package-before.resolved" \
