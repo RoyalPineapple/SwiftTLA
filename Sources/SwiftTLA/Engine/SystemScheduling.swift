@@ -859,6 +859,8 @@ struct SystemScheduling {
             outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "66d861845af8e97c85b1664f883dd1a1ce2a07162d5a950a805317677c555a00"
     }

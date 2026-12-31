@@ -195,6 +195,8 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     init(calls: LeasePool, replies: Continuations<Answer>) {

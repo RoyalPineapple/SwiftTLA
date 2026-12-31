@@ -217,6 +217,8 @@ struct GroupJudge {
             }
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     public enum Property: Hashable, CaseIterable, Sendable {
 
     }

@@ -508,6 +508,8 @@ package struct PostOrderClosure {
             return false
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "a82f3720d9ca3cd64e67d69eae3e095defe2fb5a49298fddfefbfbce741fc846"
     }

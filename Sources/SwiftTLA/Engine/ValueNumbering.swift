@@ -634,6 +634,8 @@ package struct ValueNumbering {
             return true
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "a0de47a408926f701f8292033191d4d32d7dcb9c759fc32069626030c541deec"
     }

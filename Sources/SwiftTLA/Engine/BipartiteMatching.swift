@@ -475,6 +475,8 @@ struct BipartiteMatching {
             return true
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "4fce52538ee023754593b8517ce5eb0d8b88442a5781d6a9323433cae25d8d16"
     }

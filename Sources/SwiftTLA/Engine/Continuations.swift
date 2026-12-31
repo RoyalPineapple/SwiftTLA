@@ -109,6 +109,8 @@ public struct Continuations<Value: Sendable> {
             return matches[0]
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     init(capacity: Int, waiting: [Frame], ready: [Completion]) {
         self.capacity = capacity
         self._swiftTLAState_waiting = waiting

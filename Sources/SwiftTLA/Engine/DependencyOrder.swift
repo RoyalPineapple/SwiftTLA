@@ -449,6 +449,8 @@ package struct DependencyOrder {
             return false
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "9e83d41989b1d81ece5434220c33ee0c957ea39ff314816b14f5ad0ab10b4262"
     }
