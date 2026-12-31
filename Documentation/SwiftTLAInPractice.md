@@ -173,7 +173,7 @@ In our [SwiftUI camera app](../Demo/MacApps/Sources/AVPipelineDemo/AVPipelineDem
 
 SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
 
-The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L75-L79)
+The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L80-L84)
 
 ```text
 Swift: .writerFinished(attempt: 1)
@@ -221,7 +221,7 @@ The defective result can satisfy the ordering invariant. The test checks a secon
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
-The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L126-L139)
+Five checks, from two empty inputs to interleaved inputs with repeated values, each require the search to finish with every claim held, termination included. A sixth finds the defect. [Merge checks](../Demo/Models/Tests/DemoModelsTests/SortedMergeChecks.swift)
 
 The compiler derives the control location from the `@Process` method, and `position == .finished` reads it. [Sorted Merge process](../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
 

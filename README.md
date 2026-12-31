@@ -108,7 +108,7 @@ A camera can enter the discarding phase and still ask to save the clip. The `can
 
 ### Check every pair of concurrent processes
 
-Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
+Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L148-L154)
 
 ```swift
 @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
@@ -145,7 +145,7 @@ print(merge.merged)  // [1]
 
 Use the same initializer for a model that owns or links other models. For a model called `Home`, `try Home(configuredWith: settings)` returns a `Home`. If a model has several legal starts, use `try Home(using: &rng)` to control the draw, or `try Home(configuredWith: settings, using: &rng)` when it takes settings. Send inputs to that value directly. Copies keep their own pending messages.
 
-[Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L65-L86)
+[Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L53-L74)
 
 ## Installation
 

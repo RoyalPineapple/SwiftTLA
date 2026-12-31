@@ -127,8 +127,10 @@ without `@Process` are errors too.
 A process may also await an `async` instance method that itself awaits
 steps. It has no mark and is ordinary Swift control flow between turns.
 A successful turn publishes its writes and next position together. Other
-processes can run between turns. A process function is `private static async
-throws` and is not `mutating`. Each step is a `private` instance method.
+processes can run between turns. A process function is `private async throws`.
+Make it `static` when it only orders named steps, or a `mutating` instance method
+when it writes state itself: each synchronous region between its awaits is then
+one turn. Each step is a `private` instance method.
 The compiler resolves the destination of every step result from the process
 function. The machine runs the authored step and advances to that destination.
 The Swift machine and TLA+ use the same resolved continuations. A process model
@@ -192,7 +194,7 @@ inputs. The generated machine schedules its internal turns.
 ### Sending a request to a service
 
 Some things a model starts need a reply from something it does not control: a
-a payment processor, a timer, a delivery service. The model sends a request to a service and
+payment processor, a timer, a delivery service. The model sends a request to a service and
 waits for the reply. It declares the service as a protocol of its own, holds it
 in a `@Service` property, and a process awaits the call:
 
@@ -202,6 +204,13 @@ in a `@Service` property, and a process awaits the call:
     enum Receipt: Hashable, Sendable, CaseIterable { case approved, declined }
 
     @Service @Fair var payments: any PaymentProcessor
+    private(set) var paying = false
+    private(set) var paid = false
+
+    @Action mutating func pay() throws {
+        try #when(!paying, "A payment is already running")
+        paying = true
+    }
 
     @Process private mutating func settle() async throws {
         while true {
@@ -209,6 +218,15 @@ in a `@Service` property, and a process awaits the call:
             let receipt = await payments.charge(500)
             try await finish(receipt)
         }
+    }
+
+    @Step private mutating func started() throws {
+        try #when(paying)
+    }
+
+    @Step private mutating func finish(_ receipt: Receipt) {
+        paying = false
+        paid = receipt == .approved
     }
 }
 ```
@@ -227,7 +245,8 @@ the protocols of every `@Service` property the model has:
 struct Backend: Checkout.Services {
     func charge(_ cents: Int) async -> Checkout.Receipt { ... }
 }
-let checkout = try await Checkout.Actor(services: Backend()) { output, state, inbox in ... }
+let checkout = try await Checkout.Actor(services: Backend())
+try await checkout.send(.pay)
 ```
 
 Swift refuses a gateway that leaves out a call. The step waits until the
