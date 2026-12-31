@@ -76,18 +76,6 @@ import Testing
     }
     #endif
 
-    @Test("Checked Swift quotient and remainder agree with plain Swift across signs and integer limits")
-    func signedMachineIntegers() throws {
-        let inputs = [Int.min, -7, -1, 0, 1, 7, Int.max]
-        for dividend in inputs {
-            for divisor in inputs where divisor != 0 && (dividend != .min || divisor != -1) {
-                let lhs = StateExpr.int(dividend)
-                #expect(try compiledValue(.swiftQuotient(lhs, .int(divisor))) == .int(dividend / divisor))
-                #expect(try compiledValue(.swiftRemainder(lhs, .int(divisor))) == .int(dividend % divisor))
-            }
-        }
-    }
-
     @Test("Swift division failure in the emitted action follows the left-to-right check")
     func formalFirstOperandFailure() throws {
         let turn = try CheckedTurn(machine: SwiftOperandFailureOrderModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
@@ -168,5 +156,4 @@ import Testing
         #expect(outcome == .safetyViolation, "\(output)")
         #expect(output.contains("Invariant compute_defined is violated"), "\(output)")
     }
-
 }

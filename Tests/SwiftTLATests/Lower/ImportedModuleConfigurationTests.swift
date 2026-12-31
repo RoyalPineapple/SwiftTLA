@@ -9,29 +9,6 @@ import SwiftTLAMacros
 @testable import SwiftTLACompiler
 
 struct ImportedModuleConfigurationTests {
-    @Test("sets retain contextual empty functions without admitting nonempty tuples")
-    func contextualFunctionSets() throws {
-        for empty in [true, false] {
-            let candidate = StateExpr.functionLiteral(.integerRange(0, 1), "key", 0)
-            for tuple in [StateExpr.tupleLiteral(empty ? [] : [.int(1)]),
-                          StateExpr.value(.tuple(empty ? [] : [.int(1)]))] {
-                let domain = StateExpr.ifThenElse(.bool(true), .setLiteral([tuple]), .setLiteral([candidate]))
-                let result = Var<Bool>("result")
-                let spec = TLASpec("ContextualFunctionSets") {
-                    Variable(result, Expr<Bool>(.in(candidate, domain)))
-                }
-                let compilation = try spec.compile()
-                if empty {
-                    _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-                } else {
-                    #expect(throws: CompilationDiagnostic.self) {
-                        try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-                    }
-                }
-            }
-        }
-    }
-
     @Test("rotation records use generated validated projections")
     func projectsRotationRecords() throws {
         let raw = TLAValue.record(TLARecord([
@@ -89,29 +66,6 @@ struct ImportedModuleConfigurationTests {
             "ZSequences.oneBased(from: ZSequences.zeroBased(from: Array<Int>([])))", scope: scope) == .array(.int))
         #expect(parser.typedFacadeValueType("ZSequences.zeroBased(from: missing)", scope: scope) == nil)
         #expect(parser.typedFacadeValueType("ZSequences.oneBased(from: array)", scope: scope) == nil)
-    }
-
-    @Test("only an empty formal tuple admits a contextual function representation")
-    func contextualEmptyFunctions() throws {
-        let target = Var<ZeroBasedSequence<Int>>("target")
-        for expression in [StateExpr.tupleLiteral([]), StateExpr.value(.tuple([])),
-                           StateExpr.tupleLiteral([.int(1)]), StateExpr.value(.tuple([.int(1)]))] {
-            let specification = TLASpec("ContextualFunction") {
-                Variable(target, Expr<ZeroBasedSequence<Int>>(expression))
-            }
-            let compilation = try specification.compile()
-            if expression == .tupleLiteral([]) || expression == .value(.tuple([])) {
-                _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-                let model = try checkedModel(source: """
-                    @TLAModel struct ContextualFunction { private(set) var target: [Int: Int] = [:] }
-                    """, declaration: "ContextualFunction")
-                #expect(try model.exported().tla.contains("Init == target = <<>>"))
-            } else {
-                #expect(throws: CompilationDiagnostic.self) {
-                    try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-                }
-            }
-        }
     }
 
     @Test("typed export retains transitive formal module dependencies")

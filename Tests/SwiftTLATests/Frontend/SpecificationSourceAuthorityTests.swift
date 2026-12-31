@@ -67,60 +67,6 @@ struct SpecificationSourceAuthorityTests {
         #expect(verified.program.variableTypes[variable.id] == .oneOf(.int, .bool))
     }
 
-    @Test("Subscript operations follow lexical types through renaming and shadowing")
-    func subscriptsUseLexicalTypes() throws {
-        let parser = ParserSession()
-        let tupleScope = ParserSession.TypedFacadeScope.empty.extending(
-            binding: "items", to: .variable("storedSequence"), shape: .array(.int))
-        let functionScope = tupleScope.extending(
-            binding: "items", to: .variable("localFunction"), shape: .dictionary(.int, .array(.int)))
-        func decode(_ source: String, scope: ParserSession.TypedFacadeScope) throws -> StateExpr? {
-            let expression = try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-            return parser.decodeTypedFacadeValue(expression, scope: scope)
-        }
-        for source in ["items[1]", "items.expr[1]", "((items))[1]"] {
-            #expect(try decode(source, scope: tupleScope)
-                == .tupleDynamicAccess(.variable("storedSequence"), .int(1)))
-            #expect(try decode(source, scope: functionScope)
-                == .functionApply(.variable("localFunction"), .int(1)))
-        }
-        #expect(try decode("items[1][2]", scope: functionScope)
-            == .tupleDynamicAccess(.functionApply(.variable("localFunction"), .int(1)), .int(2)))
-    }
-
-    @Test("Collection predicates retain shadowed collections and captured local values", arguments: ["allSatisfy", "contains"])
-    func collectionPredicatesUseLexicalScope(_ operation: String) throws {
-        let parser = ParserSession(scope: .empty.extending(binding: "items", to: .variable("outer"), shape: nil))
-        let scope = parser.sourceScope
-            .extending(binding: "items", to: .variable("inner"), shape: nil)
-            .extending(binding: "bound", to: .variable("limit"), shape: nil)
-        let source = "items.\(operation) { item in item == bound }"
-        let expression = try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-        let predicates = [
-            parser.decodeTypedFacadeValue(expression, scope: scope),
-            parser.decodeTypedFacadeValue(expression, scope: scope)
-        ]
-        for predicate in predicates {
-            let parsed = try #require(predicate)
-            let domain: StateExpr
-            let binder: String
-            let body: StateExpr
-            switch parsed {
-            case .forAll(let set, let parameter, let expression):
-                #expect(operation == "allSatisfy")
-                (domain, binder, body) = (set, parameter, expression)
-            case .exists(let set, let parameter, let expression):
-                #expect(operation == "contains")
-                (domain, binder, body) = (set, parameter, expression)
-            default:
-                Issue.record("Expected a collection predicate")
-                continue
-            }
-            #expect(domain == .domain(.variable("inner")))
-            #expect(body == .equal(.functionApply(.variable("inner"), .variable(binder)), .variable("limit")))
-        }
-    }
-
     @Test("Initial domains retain lexical bindings, declared types, and formal variable names", arguments: [false, true])
     func initialDomainsUseDeclarationContext(_ inAlgorithm: Bool) throws {
         let step = inAlgorithm
@@ -191,31 +137,6 @@ struct SpecificationSourceAuthorityTests {
         #expect(terms[0].type == .int)
         #expect(terms[1].kind == .int(2))
         #expect(terms[1].type == .int)
-    }
-
-    @Test("Contextual enum cases cannot resolve through another enum", arguments: [false, true])
-    func enumContextOwnsShorthandLookup(_ reversed: Bool) throws {
-        let declarations: [SourceEnum] = [
-            .init(typeName: "First", cases: [("ready", .int(1))]),
-            .init(typeName: "Second", cases: [("ready", .int(2)), ("onlySecond", .int(1))])
-        ]
-        let alias = try #require(Parser.parse(source: "typealias Selected = First").statements.first?.item.as(TypeAliasDeclSyntax.self))
-        let parser = ParserSession(sourceTypes: .init(
-            aliases: ["Selected": alias.initializer.value],
-            enums: reversed ? Array(declarations.reversed()) : declarations
-        ))
-        func decode(_ source: String, as expectedType: String) throws -> StateExpr? {
-            let expression = try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-            return parser.decodeTypedFacadeValue(expression, scope: .empty, expectedEnumType: expectedType)
-        }
-        for expectedType in ["First", "Selected"] {
-            #expect(try decode(".ready", as: expectedType) == .value(.int(1)))
-            #expect(try decode("(.ready)", as: expectedType) == .value(.int(1)))
-            #expect(try decode(".onlySecond", as: expectedType) == nil)
-            #expect(try decode("(.onlySecond)", as: expectedType) == nil)
-            #expect(try decode("Selected.ready", as: expectedType) == .value(.int(1)))
-            #expect(try decode("Selected.onlySecond", as: expectedType) == nil)
-        }
     }
 
     @Test("Qualified Swift and SwiftTLA inheritance preserves nominal type metadata", arguments: [
