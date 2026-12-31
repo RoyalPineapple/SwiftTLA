@@ -77,7 +77,6 @@ package enum ModelSourceCompiler {
     private static func parsedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
-        invariantLocation: ((Syntax) -> String?)? = nil,
         checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], holder: WiredSystemSyntax.System.Own?, targetBinding: Bool
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
@@ -85,8 +84,7 @@ package enum ModelSourceCompiler {
         if var model = try StructModelSyntax.read(declaration, checked: checked, holder: holder), let header = checked.header {
             model.throwingMethods = throwingMethods
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
-                linked: linked, boundValues: checked.usedSharedValues, armLocation: armLocation,
-                invariantLocation: invariantLocation, targetBinding: targetBinding)
+                linked: linked, boundValues: checked.usedSharedValues, armLocation: armLocation, targetBinding: targetBinding)
         }
         throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
             source: declaration, expected: "a supported @TLAModel declaration",
@@ -105,7 +103,7 @@ package enum ModelSourceCompiler {
     /// declarations to the shared source type resolver.
     private static func parsedStructModel(
         _ model: StructModelSyntax, moduleName: String, typeParameters: [String], linked: LinkedDeclarations, boundValues: Set<String>,
-        armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?, targetBinding: Bool
+        armLocation: ((Syntax, Syntax) -> String?)?, targetBinding: Bool
     ) throws -> ParsedModel {
         let declaration = model.model
         let memberList = model.layoutMembers
@@ -115,12 +113,11 @@ package enum ModelSourceCompiler {
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
         var input = try ModelParser.ParseInput(name: moduleName, structModel: model)
         let shared = linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
-            actionNamespace: header.actions, fieldTypes: input.fieldTypes, boundValues: boundValues)
+            actionNamespace: header.actions, fieldTypes: fieldTypes(of: model), boundValues: boundValues)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
         input.sourceTypes = sourceMetadata
         input.linked = linked
-        input.invariantLocation = invariantLocation
         input.armLocation = armLocation
         input.effectBinding = model.effectDeclaration != nil || model.processes.contains { $0.plan.waiting != nil } ? "outputs" : nil
         return ParsedModel(authored: model, declarations: declarations, typeName: model.typeName, members: withGenerated, header: header,
@@ -129,6 +126,15 @@ package enum ModelSourceCompiler {
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
                 .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
             sharedDeclarations: shared, parsed: try ModelParser.parse(input))
+    }
+
+    /// The type each stored field names, written on it or, without an annotation, by its initial value
+    /// (`var graph = StateGraph(count: 0)`): a constructor can name a shared type that appears nowhere else.
+    private static func fieldTypes(of model: StructModelSyntax) -> [TokenSyntax] {
+        (model.settings + model.state).compactMap { field -> TokenSyntax? in
+            if let annotation = field.binding.typeAnnotation { return annotation.type.as(IdentifierTypeSyntax.self)?.name }
+            return field.binding.initializer.flatMap { AuthoredStateField.namedType(of: $0.value) }
+        }
     }
 
     private static func validateActionNamePlacement(in members: [MemberBlockItemSyntax], registeredAction: String?) throws {
@@ -183,7 +189,6 @@ package enum ModelSourceCompiler {
             { locate(original($0), original($1)) }
         }
         let read = try parsedModel(normalized, linked: linked, armLocation: locate,
-            invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
             checked: checked, throwingMethods: throwing?.throwingMethods ?? [], holder: own, targetBinding: targetBinding)
         let parsed = read.specification
         do {
@@ -192,15 +197,19 @@ package enum ModelSourceCompiler {
             let compilation = try AuthoredSwiftSource.withCompilerStack { try Pipeline.lower(parsed) }
             // A stateless service can answer inputs or emit outputs. The own part
             // of a system can also act solely on its members.
-            if own == nil, parsed.variables.isEmpty, read.authored.actions.isEmpty,
-               parsed.sourceAlgorithms.isEmpty, parsed.assumptions.isEmpty {
+            let authored = read.authored
+            if own == nil, authored.state.isEmpty, authored.actions.isEmpty, authored.processes.isEmpty,
+               !authored.properties.contains(where: { $0.role == .assumption }) {
                 throw ModelMacroError.emptyState
             }
             let resolver = read.sourceTypeResolver
             let program = try Pipeline.typedIR(compilation, types: resolver)
+            // A holder's inputs call the checked operation whole; only a plain model's `@Action` bodies have arms of their own.
+            let inputs = authored.holdsMembers ? [] : authored.actions.filter { !$0.isProcessTurn }
+            let actionSteps = inputs.compactMap { original(Syntax($0.function)).as(FunctionDeclSyntax.self) }
             var generated = surface(of: read, declaration: normalized, resolver: resolver, checked: checked,
-                                 locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
-                                     locate: armLocation),
+                                 locate: locate, invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
+                                 arms: armLocations(actions: actionSteps, processes: checked.processes, in: model, locate: armLocation),
                                  assertions: assertionLocations(checked.processes, in: model, locate: armLocation))
             generated.targetBinding = targetBinding
             if let own {
@@ -218,25 +227,30 @@ package enum ModelSourceCompiler {
         }
     }
 
-    /// The authored source of each choice arm. The arms of the process turns follow those of the actions.
+    /// The authored source of each choice arm, as the gate finds them: the arms of the `@Action` methods in reading order,
+    /// then those of the process turns.
     private static func armLocations(
-        _ processes: [SwiftTLACheckedModel.Model.Process], in model: StructDeclSyntax, after actions: [Int: String],
+        actions: [FunctionDeclSyntax], processes: [SwiftTLACheckedModel.Model.Process], in model: StructDeclSyntax,
         locate: ((Syntax, Syntax) -> String?)?
     ) -> [Int: String] {
+        guard let locate else { return [:] }
+        // A process turn's spans are relative to the model the gate read. An action's are in `model`'s own tree.
+        let base = model.position.utf8Offset
+        let actionArms = actions.flatMap { Gate.choiceArms(in: $0, of: model) }.map {
+            SourceSpan(file: $0.file, utf8: ($0.utf8.lowerBound - base)..<($0.utf8.upperBound - base))
+        }
         let turns = processes.flatMap { $0.plan?.turns ?? [] }
-        guard let locate, !turns.isEmpty else { return actions }
-        var arms = actions
+        var arms: [Int: String] = [:]
         var seen: Set<SourceSpan> = []
-        // A turn's arms follow the actions' arms, each keyed by its place, so one without a location moves no other.
-        let first = (actions.keys.max() ?? -1) + 1
+        // Each arm is keyed by its place, so one without a location moves no other.
         let keywords: [TokenKind] = [.keyword(.if), .keyword(.guard), .keyword(.else), .keyword(.case), .keyword(.default)]
-        for (offset, arm) in turns.flatMap(\.choiceArms).filter({ seen.insert($0).inserted }).enumerated() {
+        for (offset, arm) in (actionArms + turns.flatMap(\.choiceArms)).filter({ seen.insert($0).inserted }).enumerated() {
             let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.lowerBound)
             let end = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.upperBound - 1)
             guard let token = model.token(at: start), token.positionAfterSkippingLeadingTrivia == start,
                   keywords.contains(token.tokenKind), let last = model.token(at: end),
                   let location = locate(Syntax(token), Syntax(last)) else { continue }
-            arms[first + offset] = location
+            arms[offset] = location
         }
         return arms
     }
@@ -260,15 +274,17 @@ package enum ModelSourceCompiler {
         return locations
     }
 
-    /// The facts the generated Swift takes from the model's source, all read from the parse.
+    /// The facts the generated Swift takes from the model's source: the author's syntax (`StructModelSyntax`) and the gate's
+    /// checked result. Nothing here reads the old parser's output.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver,
-        checked: Gate.DeclarationResult,
-        locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String], assertions: [SourceSpan: String]
+        checked: Gate.DeclarationResult, locate: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?,
+        arms: [Int: String], assertions: [SourceSpan: String]
     ) -> GeneratedSurface {
-        let facts = read.parsed, metadata = read.sourceMetadata
+        let metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
-        surface.implementationDependencies = facts.reachedLibrarySources
+        // The library helpers the gate reached, transitively: the generated Swift calls them.
+        surface.implementationDependencies = checked.libraryBodies
         // The resolver already followed these type references transitively.
         for shared in read.sharedDeclarations {
             if let name = shared.asProtocol(NamedDeclSyntax.self)?.name.text {
@@ -289,10 +305,11 @@ package enum ModelSourceCompiler {
             surface.actionLocations[action.swiftName] = locate?(function, function)
         }
         surface.authoredStruct = authored.generatedMachineFacts
+        // The gate's parameters that take what the holder sends, named in declaration order.
         for action in authored.actions {
-            guard let input = action.input, let sent = read.parsed.declarationLocations.sentByHolder[action.swiftName] else { continue }
-            surface.authoredStruct?.actions[input.name.unescapedSwift]?.sentByHolder = Set(sent)
-            surface.authoredStruct?.sentByHolder += sent.map { "`\(action.swiftName)`'s `\(action.parameters[$0].name)`" }
+            guard let input = action.input,
+                  let sent = surface.authoredStruct?.actions[input.name.unescapedSwift]?.sentByHolder else { continue }
+            surface.authoredStruct?.sentByHolder += sent.sorted().map { "`\(action.swiftName)`'s `\(action.parameters[$0].name)`" }
         }
         // Which of the author's steps run in place on the struct, as the gate read them.
         let names = Set(authored.actions.map(\.function.name.sourceIdentifierName))
@@ -301,10 +318,13 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.choosingInputs = checked.choosingInputs ?? names
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
-        surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
-        for field in facts.configurationFields {
-            if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
-                surface.authoredConfigurationTypes[field.name] = authored
+        for field in authored.settings {
+            let name = field.identifier.sourceIdentifierName
+            if field.variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In" }) {
+                surface.constrainedConfigurationFields.insert(name)
+            }
+            if let syntax = field.binding.typeAnnotation?.type, let authored = try? resolver.authoredSwiftType(for: syntax) {
+                surface.authoredConfigurationTypes[name] = authored
             }
         }
         let recordIdentities = metadata.structs.values
@@ -332,7 +352,9 @@ package enum ModelSourceCompiler {
         surface.emitsValueStep = supportsValueStep(declaration, checked: checked)
         surface.branchLocations = arms
         surface.assertionLocations = assertions
-        surface.invariantLocations = facts.invariantLocations
+        for property in authored.properties where property.role == .invariant && !property.check.readsPrevious {
+            surface.invariantLocations[property.name] = invariantLocation?(Syntax(property.declaration))
+        }
         for refinement in authored.refinements {
             guard let property = refinement.variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else { continue }
             surface.refinementGetters[refinement.declaration.formalName] = property.identifier.text

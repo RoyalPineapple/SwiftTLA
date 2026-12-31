@@ -101,7 +101,6 @@ package struct DeclarationLocations: Sendable {
 /// state and what it has read so far, which `parse(_:)` returns as a `ParsedSource` value.
 package final class ParserSession {
     let armLocation: ((Syntax, Syntax) -> String?)?
-    let invariantLocation: ((Syntax) -> String?)?
     let effectBinding: String?
     var outputCases: [CompiledValueType] = []
     let sourceModelTypeName: String?
@@ -122,24 +121,20 @@ package final class ParserSession {
     /// The first `min()` or `max()` in a model body that the reader cannot read as CHOOSE; see `decodeExtremum`.
     var extremumDiagnostic: SourceParseDiagnostic?
     var declarationLocations = DeclarationLocations()
-    /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
-    var branchLocations: [Int: String] = [:]
-    var invariantLocations: [String: String] = [:]
     private var armKeys: [[Int]: Int] = [:]
 
-    /// The key of a choice arm in the generated machine's location table: its ordinal among the model's arms in
-    /// the order the parser meets them, which depends on the model's structure only. Its location stays a source location.
+    /// The key of a choice arm in the lowered program: its ordinal among the model's arms in the order the parser meets
+    /// them, which depends on the model's structure only. The generated location table comes from the gate's arms.
     func locateArm(_ arm: FunctionCallExprSyntax) -> Int? {
         guard let end = arm.rightParen else { return nil }
         return locateArm(arm, from: arm.calledExpression, through: end)
     }
 
     func locateArm(_ arm: some SyntaxProtocol, from start: some SyntaxProtocol, through end: some SyntaxProtocol) -> Int? {
-        guard let armLocation, let location = armLocation(Syntax(start), Syntax(end)) else { return nil }
+        guard let armLocation, armLocation(Syntax(start), Syntax(end)) != nil else { return nil }
         let path = structuralPath(of: arm)
         let key = armKeys[path] ?? armKeys.count
         armKeys[path] = key
-        branchLocations[key] = location
         return key
     }
 
@@ -461,7 +456,6 @@ package final class ParserSession {
         authoredState: AuthoredStateBinding = .init(),
         structModel: StructModelSyntax? = nil,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
-        invariantLocation: ((Syntax) -> String?)? = nil,
         constants: [ConstantDecl] = [], allowsUnboundValueNames: Bool = true, scope: TypedFacadeScope = .empty
     ) {
         self.linked = linked
@@ -477,7 +471,6 @@ package final class ParserSession {
         structActions = structModel?.actions.compactMap(\.input) ?? []
         primitiveBindings = ModelPrimitiveBindings(model: structModel?.model)
         self.armLocation = armLocation
-        self.invariantLocation = invariantLocation
         self.constants = constants
         self.allowsUnboundValueNames = allowsUnboundValueNames
         sourceScope = scope
@@ -3700,8 +3693,6 @@ package enum ModelParser {
         package var effectBinding: String?
         /// The source location of a choice arm, written into the generated machine.
         package var armLocation: ((Syntax, Syntax) -> String?)?
-        /// The authored declaration range of an invariant, written into the generated machine.
-        package var invariantLocation: ((Syntax) -> String?)?
 
         let configurationFields: [AuthoredStateField]
         let stateFields: [AuthoredStateField]
@@ -3725,15 +3716,8 @@ package enum ModelParser {
     /// Everything the parse of one model read: the specification and the source facts later stages need.
     package struct ParsedSource {
         package let specification: TLASpec
-        package let configurationFields: [AuthoredStateField]
-        package let configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)]
-        package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
-        /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
-        package let branchLocations: [Int: String]
-        package let invariantLocations: [String: String]
+        /// Where each declaration starts, to place a diagnostic of the lowering passes.
         package let declarationLocations: DeclarationLocations
-        /// The reached Swift library declarations, by Swift name. Nil when a dependency cannot be represented here.
-        package let reachedLibrarySources: [String: String]?
     }
 
     /// Parses one model and throws the first source diagnostic.
