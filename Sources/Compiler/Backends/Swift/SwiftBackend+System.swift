@@ -198,7 +198,7 @@ extension SwiftBackend {
         // Reads of both endpoints can call private helpers. Keep those bodies and fixed
         // domains on the declaration, even when the binding lives in another file.
         let access = system.targetBinding ? "" : "private "
-        let claims = system.claims.enumerated().compactMap { index, claim -> String? in
+        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
             switch claim.kind {
             case .move:
                 guard let body = claim.declaration.bindings.first?.accessorBlock?.getterBody else {

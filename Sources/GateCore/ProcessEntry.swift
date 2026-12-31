@@ -46,9 +46,10 @@ extension ProcessReader {
         // A service call's step is the one the gate wrote, which asks the app's gateway through `_swiftTLACalls`.
         var service: FunctionDeclSyntax?
         if site.service {
+            let step = site.step.name.text
             service = serviceCalls.values.lazy.compactMap { call in
-                if call.checked.name.text == site.step.name.text { return call.executable }
-                return call.failure.flatMap { $0.checked.name.text == site.step.name.text ? $0.executable : nil }
+                if call.checked.name.text == step { return call.executable }
+                return call.failure.flatMap { $0.checked.name.text == step ? $0.executable : nil }
             }.first
             guard service != nil else { throw expressions.refuse(site.step.name, "The gate lost the step it wrote for this service call.") }
             parameters.append("_swiftTLACalls: SwiftTLA.ServiceCalls?")

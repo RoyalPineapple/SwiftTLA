@@ -92,7 +92,7 @@ extension SwiftEmitter {
         }
     }
 
-    private func actionName(_ id: ActionID) -> String { program[id].declaration.name }
+    private func actionName(_ id: SwiftTLA.ActionID) -> String { program[id].declaration.name }
 
     /// The case of `pc` that `action` starts at: its first statement is `try #when(pc == .place)`. The action that ends
     /// the algorithm is that test alone.
@@ -108,7 +108,7 @@ extension SwiftEmitter {
     func runToCompletionSupport() -> RunToCompletionSupport {
         let counter: VariableID
         let locations: [(index: Int, pattern: String, label: String)]
-        var entries: [ActionID: Int] = [:]
+        var entries: [SwiftTLA.ActionID: Int] = [:]
         var end: Int?
         func pattern(_ name: String) -> String { ".`\(Name.unescaped(name))`" }
         if let process = authoredProcesses.first {
