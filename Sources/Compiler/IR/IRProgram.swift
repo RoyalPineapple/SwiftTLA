@@ -106,7 +106,6 @@ package struct IRProgram: Sendable {
         let moduleMetadata: CompiledModuleMetadata
         let formalModuleReplacements: [CompiledFormalModuleReplacement]
         let layout: DeclTable
-        var expressionOutlining = ExpressionOutlining()
         var behavior: CompiledBehavior
         let generatedRefinements: [CompiledGeneratedModelRefinement]
         let enums: CompiledEnums
@@ -135,7 +134,6 @@ package struct IRProgram: Sendable {
     var moduleMetadata: CompiledModuleMetadata { storage.moduleMetadata }
     var formalModuleReplacements: [CompiledFormalModuleReplacement] { storage.formalModuleReplacements }
     package var layout: DeclTable { storage.layout }
-    package var expressionOutlining: ExpressionOutlining { storage.expressionOutlining }
     package var behavior: CompiledBehavior { storage.behavior }
     package var generatedRefinements: [CompiledGeneratedModelRefinement] { storage.generatedRefinements }
     package var enums: CompiledEnums { storage.enums }

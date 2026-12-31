@@ -39,8 +39,6 @@ extension ShortestTraceSearch: TerminatingAlgorithm {}
 extension ShortestTraceSearch.Configuration: StepBoundedConfiguration {}
 extension StronglyConnectedComponents: TerminatingAlgorithm {}
 extension StronglyConnectedComponents.Configuration: StepBoundedConfiguration {}
-extension ValueNumbering: TerminatingAlgorithm {}
-extension ValueNumbering.Configuration: StepBoundedConfiguration {}
 extension VisibleSymbols: TerminatingAlgorithm {}
 extension VisibleSymbols.Configuration: StepBoundedConfiguration {}
 
