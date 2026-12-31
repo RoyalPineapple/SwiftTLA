@@ -20,6 +20,7 @@ extension ModelReader {
             checked.bindSteps(of: result.model)
         }
         checked.libraryBodies = libraryBodies
+        checked.unloadableRoles = unloadableRoles
         checked.usedSharedValues = usedSharedValues
         checked.serviceSteps = serviceSteps
         return checked
@@ -211,6 +212,8 @@ extension Gate {
         /// The attached macro cannot resolve imported types or static helpers.
         /// The full target supplies their checked operation witnesses.
         package var needsTargetNames = false
+        /// The members whose owned state alone cannot rebuild them, so neither can the holder's.
+        package var unloadableRoles: Set<String> = []
         /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
         package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 

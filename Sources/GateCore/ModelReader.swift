@@ -40,6 +40,8 @@ struct ModelReader {
     private(set) var usedSharedValues: Set<String> = []
     private(set) var usesTargetDeclarations = false
     private(set) var needsTargetBody = false
+    /// The members this model holds whose owned state alone cannot rebuild them (`Member.loadsOwnedState`).
+    private(set) var unloadableRoles: Set<String> = []
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
     var lessVisibleTypes: Set<String> = []
@@ -69,6 +71,7 @@ struct ModelReader {
         let name = header.name
         resolvedProcesses = []
         resolvedStorage = false
+        unloadableRoles = []
         resolvedSites = []
         procedureNames = []
         stepResults = [:]
@@ -2290,6 +2293,8 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            member.loadsOwnedState = settings.isEmpty && holding.owned.values.allSatisfy { $0.member.loadsOwnedState }
+            unloadableRoles = Set(holding.owned.values.filter { !$0.member.loadsOwnedState }.map(\.name))
             member.bindObservations(of: model)
             member.pairedCopies = try CopyLifetime.checkedPairs(roles, in: member)
             member.roomWaits = carriedWaits.union(scope.roomWaits)

@@ -33,6 +33,7 @@ extension SwiftBackend {
             let accessible = invariants.filter { ordinary.contains($0.getter) }
             let complete = model.map { model in
                 model.settings.isEmpty && system.members.allSatisfy { $0.configuration == nil }
+                    && system.unloadableRoles.isEmpty
                     && model.fields.allSatisfy { Self.owned($0.storage) }
             } ?? false
             let projection = try Self.projection(system, host: host, own: own, complete: complete, queries: !accessible.isEmpty)

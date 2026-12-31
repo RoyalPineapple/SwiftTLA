@@ -12,6 +12,8 @@ package enum WiredSystemSyntax {
         /// A dependency-bound extension lives in a separate file of the same module.
         /// Access private roles and output handlers through their declaring type.
         package var targetBinding = false
+        /// The members whose owned state alone cannot rebuild them (`Gate.DeclarationResult.unloadableRoles`).
+        package var unloadableRoles: Set<String> = []
         package var reads = Gate.EnabledReads()
         package func storage(_ name: String) -> String {
             targetBinding ? "_swiftTLARole_" + name : "_" + name
@@ -537,13 +539,15 @@ package enum WiredSystemSyntax {
         guard !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
-        return System(reads: Gate.EnabledReads(system), members: instances, requirements: requirements, handlers: handlers,
+        var wired = System(reads: Gate.EnabledReads(system), members: instances, requirements: requirements, handlers: handlers,
             sendSites: sendSites.sites,
             sentOperations: sendSites.operations,
             header: header, claims: claims, actionConstraints: actionConstraints,
             queriesOwnTurn: queried.contains { $0.site.path.isEmpty },
             enabledMembers: queried.filter { !$0.site.path.isEmpty }, needsEnabledReceipt: !pending.isEmpty, own: own,
             configuration: configuration.map(\.field), startParameters: startParameters)
+        wired.unloadableRoles = checked.unloadableRoles
+        return wired
     }
 
     /// The case of a system's `Action` that holds an inside step of the member `handle`, as the member's own action.

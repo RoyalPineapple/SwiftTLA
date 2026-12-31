@@ -133,6 +133,8 @@ struct Member {
     private let inputLabels: [[String?]]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
+    /// The model's owned state alone rebuilds it: it has no settings, and neither has any member it holds, all the way down.
+    var loadsOwnedState = true
     /// Generated guards on addressed sends, including sends carried from children.
     var roomWaits: Set<SourceSpan> = []
     var enabledSites: [Gate.EnabledSite] = []

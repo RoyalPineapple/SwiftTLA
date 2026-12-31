@@ -234,9 +234,9 @@ extension ModelExpansion {
                 + bindingAccess(in: model, header: header, withinModule: true)
             // The turns between a process's awaits write the author's private state: this file declares them, and the
             // plugin's machine calls them.
-            let continuations = try StructModelSyntax.continuationMethods(in: model, checked: checked,
+            let continuations = StructModelSyntax.continuationMethods(in: model, checked: checked,
                 memberSteps: system?.own?.memberSteps ?? [])
-            for method in continuations {
+            for method in continuations ?? [] {
                 var turn = AttemptMethods.implicit(method, in: declaration, context: context)
                 turn.modifiers = DeclModifierListSyntax(turn.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) })
                 access.append(DeclSyntax(turn))
@@ -741,6 +741,15 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
+    /// The gate's reading of a declaration alone, as the attached macro reads it.
+    private static func attachedCheck(of model: StructDeclSyntax) throws -> Gate.DeclarationResult {
+        let nested = sequence(first: Syntax(model), next: \.parent).dropFirst().contains { node in
+            node.as(StructDeclSyntax.self).map { Gate.modelAttribute(in: $0) != nil } ?? false
+        }
+        return Gate.check(declaration: try AuthoredSwiftSource.complete(model), nestedInModel: nested,
+            shared: ModelSourceCompiler.standardImports)
+    }
+
     private static func compiledMembers(
         declaration: some DeclGroupSyntax, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
         system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
@@ -756,15 +765,18 @@ extension ModelExpansion {
             var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart,
                 in: declaration, owner: surfaceOwner, context: context)
             if targetBinding {
+                // The model's own file declares the continuation turns when the gate's reading of it alone has their plan.
+                let lexical = try declaration.as(StructDeclSyntax.self).map { model in
+                    try StructModelSyntax.continuationMethods(in: model, checked: attachedCheck(of: model)) != nil
+                } ?? false
                 surface.removeAll { item in
                     if let variable = item.as(VariableDeclSyntax.self) {
                         return variable.bindings.first?.accessorBlock == nil
                             || variable.bindings.first?.pattern.trimmedDescription == "outputs"
                     }
                     guard let function = item.as(FunctionDeclSyntax.self) else { return false }
-                    // The model's own file declares the continuation turns (`continuationMethods`).
                     return function.signature.effectSpecifiers?.asyncSpecifier != nil
-                        || surfaceOwner?.implicitSteps[function.name.text] != nil
+                        || lexical && surfaceOwner?.implicitSteps[function.name.text] != nil
                 }
                 guard let checked, let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
                 let positions = Gate.NativeStorage(model, checked: checked).positions
