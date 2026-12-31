@@ -268,6 +268,7 @@ package enum ModelSourceCompiler {
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
+        surface.checked = checked.model
         surface.implementationDependencies = facts.reachedLibrarySources
         // The resolver already followed these type references transitively.
         for shared in read.sharedDeclarations {

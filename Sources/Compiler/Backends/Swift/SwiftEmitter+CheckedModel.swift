@@ -1,0 +1,27 @@
+import SwiftTLACheckedModel
+
+/// The facts the machine reads from the gate's checked model (`MacroCompilation.checked`) in place of the lowered
+/// program's layout. Each read moves here as it leaves `IRProgram`; `NOTES-emitter-machine.md` maps the rest.
+extension SwiftEmitter {
+    var checked: SwiftTLACheckedModel.Model { model.checked }
+
+    /// The model's settings in the order written: each instance `let` without a value, which the author's `init` sets.
+    /// A member's settings that its holder constructs are the holder's constants, not settings. Only a role whose model
+    /// is supplied (`Holder<Member>`) brings its member's settings into the holder's list (NOTES-emitter-machine.md).
+    var checkedSettings: [SwiftTLACheckedModel.Model.Setting] { checked.settings }
+
+    /// The machine is made with a `Configuration`: the model has settings.
+    var hasSettings: Bool { !checkedSettings.isEmpty }
+
+    /// The checked field of the author's stored property `name`.
+    func checkedStateField(named name: String) throws -> SwiftTLACheckedModel.Model.Field {
+        guard let field = checked.fields.first(where: { $0.storage == .state && $0.name.unescapedSwift == name }) else {
+            throw unsupported("a stored property the gate did not check: \(name)")
+        }
+        return field
+    }
+
+    /// A state where no step can be taken is a deadlock, unless the model has no steps at all: a model with state and no
+    /// steps is checked on its starting states.
+    var checksDeadlock: Bool { !checked.actions.isEmpty }
+}

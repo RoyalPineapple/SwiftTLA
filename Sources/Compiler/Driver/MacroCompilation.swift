@@ -12,6 +12,9 @@ import struct SwiftTLACheckedModel.SourceSpan
 /// It is computed from the parse in one place (`ModelSourceCompiler.surface`); nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
     package var typeName: String
+    /// The gate's checked model of the declaration (`Gate.DeclarationResult.model`). The machine takes its fields, settings
+    /// and their types from here. For the own part of a model with members it is the whole model's.
+    package var checked: SwiftTLACheckedModel.Model?
     package var implementationDependencies: [String: String]?
     /// The model is an enum namespace whose generated machine is the nested `Machine`.
     package var namespace = false
@@ -259,7 +262,18 @@ package final class MacroCompilation: Sendable {
         return ids
     }
 
+    /// The gate's checked model of the declaration, which the machine reads in place of the lowered program's layout.
+    package let checked: SwiftTLACheckedModel.Model
+
     package init(program: IRProgram, surface: GeneratedSurface) throws {
+        guard let checked = surface.checked else {
+            throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                path: "model.\(surface.typeName)", expected: "the gate's checked model of the declaration",
+                actual: "the gate read no model from \(surface.typeName)",
+                nextSafeAction: "Fix the gate's diagnostics for \(surface.typeName). If it names a type declared in another file, "
+                    + "build the target with the SwiftTLAGate plugin.")
+        }
+        self.checked = checked
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
