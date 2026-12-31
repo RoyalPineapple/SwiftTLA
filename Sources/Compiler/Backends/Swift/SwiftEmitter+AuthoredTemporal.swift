@@ -24,6 +24,19 @@ extension SwiftEmitter {
         } else {
             inputs = nil
         }
+        // The values of each parameter: the author's own `@In` expression, evaluated on the state that binds the claim.
+        let domains = declared.flatMap({ authored.temporalDomains[$0] }) ?? authored.temporalDomains[property.name]
+        if let domains, domains.count != property.bindings.count {
+            throw unsupported("a temporal claim whose parameters are not its domains")
+        }
+        var values: [String] = []
+        for (index, binding) in property.bindings.enumerated() {
+            if let function = domains?[index] {
+                values.append("self.\(function)()")
+            } else {
+                values.append(try actionDomain(binding, state: ""))
+            }
+        }
         var read = authored.reads.expression(name, on: "_model", query: "query", arguments: inputs)
         var needsQuery = authored.reads.contains(name)
         let readsTurn = property.expression.predicates.contains { predicate in
@@ -53,7 +66,7 @@ extension SwiftEmitter {
                     resultType = "SwiftTLA.TotalMap<\(keyType), \(nativeBoolType)>"
                     word = ", word: { .\(mark.word)($0) }"
                 }
-                let domain = try actionDomain(binding, state: "")
+                let domain = values[0]
                 let bind = needsQuery ? "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: state, reading: query)\n" : ""
                 let captures = machineCaptures.isEmpty ? "" : "[\(machineCaptures.joined(separator: ", "))] "
                 let declaration = """
@@ -125,8 +138,8 @@ extension SwiftEmitter {
             return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = (\(condition), nil) }")
         }
         let members = "_temporalMembers\(property.id.ordinal)"
-        let loops = try property.bindings.map { binding in
-            "for \(binder(binding.binder)) in SwiftTLA._claimIds(\(try actionDomain(binding, state: ""))) {"
+        let loops = zip(property.bindings, values).map { binding, domain in
+            "for \(binder(binding.binder)) in SwiftTLA._claimIds(\(domain)) {"
         }.joined(separator: "\n")
         let id = bound.count == 1 ? "SwiftTLA._reportValue(\(bound[0]))"
             : "[" + bound.map { "SwiftTLA._reportValue(\($0))" }.joined(separator: ", ") + "].joined(separator: \", \")"
