@@ -1344,9 +1344,7 @@ package struct InsideRun {
 
     @_documentation(visibility: internal)
     public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._probeRefuses(self) {
-        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
-        }
+        false
     }
 
     @_documentation(visibility: internal)
@@ -1735,7 +1733,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("ccd5748d2109394d74eef954b42b31ff850233b68f25836974fbc312b2e72e67", _build, [])
+        return ("f8f4901cd2caeb6572d85f8de2ffaa34df8f5632d613cb9a8dd4428d4497345f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1740,8 +1740,13 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public func _ownTurnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._probeRefuses(self) {
-        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
         }
     }
 
@@ -3468,7 +3473,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("da6f4270d24b365ea89ba3599c282bbec3868c9ba309b08684c6d7b099cf5cd7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("32c65eca39a1aa39050d89698109d173fb6cda9fe5510b2440f093e5137376cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

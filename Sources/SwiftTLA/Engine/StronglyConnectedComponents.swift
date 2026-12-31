@@ -1697,9 +1697,7 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._probeRefuses(self) {
-        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
-        }
+        false
     }
 
     @_documentation(visibility: internal)
@@ -2119,7 +2117,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("1ca47b9256051975ee8ea98471617058eede6c0e570c045e495b2fa5892dfe46", _build, [])
+        return ("4189cae99608d527fd0e2e0e6be3ebf6fb8d5abf2927398bdb3e48162a971e6e", _build, [])
     }
 
     @_documentation(visibility: internal)

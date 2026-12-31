@@ -688,8 +688,13 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public func _ownTurnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._probeRefuses(self) {
-        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
         }
     }
 
@@ -1430,7 +1435,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("2aee62cbbdbb2aeba5d7d77968e3ea97ccf08e6f82196823ba1e232ca1d3634b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("0a62f28a131eeac0a02bc79180e4a1139c2efc9ec01a080bfcf6840525492e85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

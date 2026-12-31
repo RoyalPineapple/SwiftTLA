@@ -772,8 +772,13 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public func _ownTurnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._probeRefuses(self) {
-        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
         }
     }
 
@@ -1775,7 +1780,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("b7c75ec22d41c35eb9f949e4e5454448cc860a270c4bf5c8ec60ebd46ad0f13b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6f7be2e28373a0424dabf77644798f9d0362bcdaadcbd96a5f0f5d65deeb2c76", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)
