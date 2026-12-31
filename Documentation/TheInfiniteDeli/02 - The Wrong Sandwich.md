@@ -86,8 +86,8 @@ Reached
 Here are the last two steps of [the trace](Reports/02/number.txt). Watch the slips.
 
 ```text
-  4. deliver to kitchen.accept (Chapter02/PileDeli.swift:28:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: blt)]
-  5. kitchen.prepare (Chapter02/PileDeli.swift:40:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: blt))
+  4. deliver to kitchen.accept (Chapter02/PileDeli.swift:30:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: blt)]
+  5. kitchen.prepare (Chapter02/PileDeli.swift:42:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: blt))
 ```
 
 We both ordered BLTs. The cook took my slip while yours was still at the front of the rail. If we only checked the filling, we would never catch me cutting in line.
@@ -315,7 +315,7 @@ sequenceDiagram
 The trace ends with the bag in the window.
 
 ```text
-  7. handle self.kitchenSaid (Chapter02/MixedDeli.swift:138:5) for kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self → handle self.counterSaid (Chapter02/MixedDeli.swift:146:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: grilledCheese)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: grilledCheese)] → []
+  7. handle self.kitchenSaid (Chapter02/MixedDeli.swift:140:5) for kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self → handle self.counterSaid (Chapter02/MixedDeli.swift:148:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: grilledCheese)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: grilledCheese)] → []
 ```
 
 There is our opening lunch with one change. Buzzer 1 goes off. The slip on bag 1 says BLT. Inside is a grilled cheese.
@@ -436,7 +436,7 @@ Checked
 ```text
 PatientDeli violated buzzerOneReturns.
 ...
-  5. handle self.kitchenSaid (Chapter02/PatientDeli.swift:32:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self → handle self.counterSaid (Chapter02/PatientDeli.swift:40:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → []  ← the cycle starts here
+  5. handle self.kitchenSaid (Chapter02/PatientDeli.swift:33:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self → handle self.counterSaid (Chapter02/PatientDeli.swift:41:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → []  ← the cycle starts here
   6. the state stays: no field changed
   From state 5 on, nothing happens: the state stays as it is forever.
 ```

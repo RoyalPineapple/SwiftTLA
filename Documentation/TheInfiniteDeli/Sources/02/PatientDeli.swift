@@ -2,7 +2,8 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The deli holds the counter and the kitchen. It keeps no state of its own.
+/// Chapter 2's deli with no fairness on `pickup`: a customer may hold a buzzer and never come back for it.
+/// `lunchReady` still holds. `buzzerOneReturns` fails on purpose.
 @TLAModel
 struct PatientDeli {
     @Outputs

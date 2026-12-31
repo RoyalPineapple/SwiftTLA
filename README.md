@@ -78,7 +78,7 @@ Trace
   4. approve(buyer: 2): booked: [1] → [1, 2], pending: [2] → []
 ```
 
-The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Demo/Models/Sources/TicketBooking/TicketOffice.swift#L13-L18)
+The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Demo/Models/Sources/TicketBooking/TicketOffice.swift#L16-L21)
 
 ```diff
  try #when(booked.isEmpty, "The seat is already booked")
@@ -107,7 +107,7 @@ A phone, a device and a server are three models. One more model holds them as me
 
 ### Check what an app asks the system to do
 
-A camera can enter the discarding phase and still ask to save the clip. The `cancellingDiscardsTheClip` invariant checks that the only request in that phase is to discard the current clip. The checker catches a deliberate change from `discardClip` to `keepClip`. [Camera walkthrough](Documentation/SwiftTLAInPractice.md#camera)
+A camera can enter the discarding phase and still ask to save the clip. The `discardingDiscardsTheClip` invariant checks that the only request in that phase is to discard the current clip. The checker catches a deliberate change from `discardClip` to `keepClip`. [Camera walkthrough](Documentation/SwiftTLAInPractice.md#camera)
 
 ### Check every pair of concurrent processes
 
