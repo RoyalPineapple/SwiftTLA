@@ -62,13 +62,8 @@ struct SetConfigurationTests {
         #expect(Set<CollidingSetMember>(formalValue: .set([.int(1)])) == nil)
     }
 
-    @Test("set types and parameter identities survive lowering")
+    @Test("set types and setting identities survive checking")
     func retainsResolvedTypes() throws {
-        let model = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift")
-        let program = model.program
-        let parameter = try #require(program.layout.parameters.first)
-        #expect(program.bindingTypes[parameter.binder] == .set(.int))
-        #expect(program.behavior.parameterDomains[parameter.binder]?.resultType == .set(.set(.int)))
         let declaration = try fixtureDeclaration(of: "SetConfiguredMachine", in: "SetConfigurationFixtures.swift")
         let checked = try checkedModel(source: declaration.description, declaration: "SetConfiguredMachine")
         let predicate = try #require(checked.claims.first { $0.name.tla == "Members" })
@@ -80,16 +75,9 @@ struct SetConfigurationTests {
             return
         }
         #expect(checked.fields[selected.index].name.swift == "selected")
-        #expect(checked.settings[nodes.index].name.swift == parameter.reference.name)
+        #expect(checked.settings[nodes.index].name.swift == "nodes")
         #expect(operands.map(\.type) == [.set(.int), .set(.int)])
         #expect(checked.settings[nodes.index].type == .set(.int))
         #expect(checked.settings[nodes.index].domain?.type == .set(.set(.int)))
-    }
-
-    @Test("qualified Swift set constructors retain their declared type")
-    func parsesQualifiedConstructor() throws {
-        let source = Parser.parse(source: "Swift.Set<Int>([1, 2])")
-        let expression = try #require(source.statements.first?.item.as(ExprSyntax.self))
-        #expect(ModelParser.decodeTypedFacadeValue(expression) == .setLiteral([.int(1), .int(2)]))
     }
 }

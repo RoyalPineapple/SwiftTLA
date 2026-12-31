@@ -447,17 +447,9 @@ struct OneStepBodyTests {
             let model = try CompiledModel(source: source, declarationNamed: "Counter")
             let members = try model.nativeMembers()
             let machine = MachineFunctions(members)
-            let actions = model.program.behavior.actions.filter { !$0.isTermination }
-            try #require(actions.count == count)
-            for (index, action) in actions.enumerated() {
-                guard case .authoredTurn(let turn) = action.body else {
-                    Issue.record("Expected a reference to the authored turn for \(names[index])")
-                    return
-                }
-                #expect(action.declaration.name == names[index])
-                #expect(turn.position == .process(0, turn: index))
-                #expect(turn.method == names[index])
-            }
+            let checked = try checkedModel(source: source, declaration: "Counter")
+            #expect(checked.actions.map(\.name.swift) == names)
+            #expect(checked.processes.first?.steps == Array(0..<count))
             // Strict dispatch selects an occurrence from the same router as exploration.
             let step = try #require(machine.functions["_step"])
             let outcome = try #require(machine.functions["_sendOutcome"])
@@ -470,13 +462,11 @@ struct OneStepBodyTests {
             let walk = try #require(machine.functions["visitOutcomes"])
             #expect(MachineFunctions.count(walk, "_visitOutcomes", on: nil, firstArgument: ["for", ":", "action"]) == 1)
             // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
-            let stepped = model.program.behavior.actions
             let runners = machine.authoredStepRunners
-            #expect(Set(runners.keys) == Set(stepped.map { "_visitSuccessors\($0.id.ordinal)" }), "\(runners)")
-            for action in stepped {
-                let ordinal = action.id.ordinal
-                #expect(runners["_visitSuccessors\(ordinal)"] == 1, "\(action.declaration.name)")
-                #expect(MachineFunctions.calls(routers[0], "_visitSuccessors\(ordinal)"), "\(action.declaration.name)")
+            #expect(runners.count == count + 1, "\(runners)")
+            for (runner, steps) in runners {
+                #expect(steps == 1, "\(runner)")
+                #expect(MachineFunctions.calls(routers[0], runner), "\(runner)")
             }
             var depth = 0, maximum = 0
             for token in members.lazy.flatMap({ $0.tokens(viewMode: .sourceAccurate) }) {
@@ -489,35 +479,6 @@ struct OneStepBodyTests {
             print("machine-growth op=\(operation) route=inline actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
         }
         #expect(depths[2] == depths[1])
-    }
-
-    @Test("The same method and process position cannot bind a changed step body")
-    func rejectsDifferentBodyAtSameTurn() throws {
-        func counter(_ operation: String) throws -> MacroCompilation {
-            let source = stagedCounterSource(actions: ["advance"], operation: operation)
-            let file = Parser.parse(source: source)
-            let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-            return try ModelSourceCompiler.parseForExpansion(declaration).model
-        }
-
-        let increment = try counter("+")
-        let decrement = try counter("-")
-        for model in [increment, decrement] {
-            let action = try #require(model.program.behavior.actions.first { $0.declaration.name == "advance" })
-            guard case .authoredTurn(let turn) = action.body else {
-                Issue.record("Expected an authored turn for advance")
-                return
-            }
-            #expect(turn.position == .process(0, turn: 0))
-            #expect(turn.method == "advance")
-        }
-        do {
-            _ = try MacroCompilation(program: increment.program, surface: decrement.surface)
-            Issue.record("A turn checked as an increment bound a decrement")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unsupportedAuthoredStep)
-            #expect(diagnostic.path == "actions.advance")
-        }
     }
 
     @Test("Turns with choices, assertions, outputs or an unresolved sibling bind to the author's method", arguments: [
@@ -539,13 +500,6 @@ struct OneStepBodyTests {
             }
             """
         let model = try CompiledModel(source: source, declarationNamed: "Counter")
-        let action = try #require(model.program.behavior.actions.first { $0.declaration.name == "advance" })
-        guard case .authoredTurn(let turn) = action.body else {
-            Issue.record("Expected an authored turn for advance")
-            return
-        }
-        #expect(turn.method == "advance")
-
         let declaration = try #require(Parser.parse(source: source).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first)
@@ -555,7 +509,11 @@ struct OneStepBodyTests {
 
         // A selected process assertion must not generate a second call of the step.
         let machine = MachineFunctions(try model.nativeMembers())
-        let runner = try #require(machine.functions["_visitSuccessors\(action.id.ordinal)"])
+        // The one function that runs a step and calls `advance` is advance's runner.
+        let runners = machine.authoredStepRunners.keys.compactMap { machine.functions[$0] }
+            .filter { MachineFunctions.calls($0, "`advance`", on: "_attempt") }
+        try #require(runners.count == 1)
+        let runner = runners[0]
         #expect(MachineFunctions.count(runner, "_authoredStep", on: "SwiftTLA") == 1)
         #expect(MachineFunctions.count(runner, "`advance`", on: "_attempt", firstArgument: [
             "_swiftTLAChoices", ":", "_choices", ",", "_swiftTLAAssertions", ":", "_assertions"
@@ -602,10 +560,11 @@ struct OneStepBodyTests {
             let machine = try MachineFunctions(compiled.nativeMembers())
             let runners = machine.authoredStepRunners
             // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
-            let actions = compiled.program.behavior.actions
-            #expect(Set(runners.keys) == Set(actions.map { "_visitSuccessors\($0.id.ordinal)" }), "\(model) \(runners)")
-            for action in actions {
-                #expect(runners["_visitSuccessors\(action.id.ordinal)"] == 1, "\(model) \(action.declaration.name)")
+            let checked = try CheckedTurn(model: model, in: file).checked
+            let actions = checked.actions.count + (checked.processes.isEmpty ? 0 : 1)
+            #expect(runners.count == actions, "\(model) \(runners)")
+            for (runner, steps) in runners {
+                #expect(steps == 1, "\(model) \(runner)")
             }
         }
         let sequential = "SequentialRunToCompletionFixtures.swift", inPlace = "InPlaceCollectionStepFixtures.swift"

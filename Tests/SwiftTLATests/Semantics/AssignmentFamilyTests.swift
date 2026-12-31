@@ -18,10 +18,6 @@ struct AssignmentFamilyTests {
         try CheckedTurn(source: AssignmentFamilyFixtures.turns, declaration: "AssignmentFamilyModel")
     }
 
-    private static let initialization = Result {
-        try CompiledModel(source: AssignmentFamilyFixtures.initialization, declarationNamed: "AssignmentFamilyInitialization")
-    }
-
     private static let successfulTurns: [(String, Expected.Turn)] = [
         ("equalWrites", Expected.equalWrites), ("differentWrites", Expected.differentWrites),
         ("nested", Expected.nested), ("parenthesizedNested", Expected.parenthesizedNested),
@@ -135,14 +131,13 @@ struct AssignmentFamilyTests {
     @Test("Pinned TLC observes initialized dependencies and the first reached initializer failure",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredInitialization() throws {
-        let model = try Self.initialization.get()
         func comparison(_ overflow: Int) throws -> TLAModuleBundle {
             let result = Gate.check(source: AssignmentFamilyFixtures.initialization, file: "Initialization.swift",
                 values: ["overflow": String(overflow)])
             try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-            let checked = try #require(result.models.first)
-            return try checked.exportedForComparison().comparisonBundle(
-                checking: [], checkDeadlock: false, identity: model.program.identity)
+            let declaration = try #require(result.declarations.first)
+            return try declaration.model.exportedForComparison().comparisonBundle(
+                checking: [], checkDeadlock: false, identity: CompilationIdentity(value: declaration.record.digest))
         }
         let success = try comparison(0)
         guard case .initialized(let state) = Expected.initialSuccess.outcome,
@@ -164,8 +159,9 @@ struct AssignmentFamilyTests {
         try expectNoInitializedStates(bundle, id: "assignment-family-configured-no-start")
 
         let site = initializer - 1
-        let declaration = try #require(model.program.layout.variables.first { $0.declaration.name == field.rawValue })
-        try #require(declaration.id.ordinal == site)
+        let checked = try checkedModel(source: AssignmentFamilyFixtures.initialization, declaration: "AssignmentFamilyInitialization",
+            values: ["overflow": "1"])
+        try #require(checked.fields.firstIndex { $0.name.swift == field.rawValue } == site)
         let prefix = Expected.initialOverflow.writes.map {
             "[name |-> \"\($0.field.rawValue)\", value |-> \(integer($0.value, encoded: bundle.usesConfiguredInt64))]"
         }.joined(separator: ", ")

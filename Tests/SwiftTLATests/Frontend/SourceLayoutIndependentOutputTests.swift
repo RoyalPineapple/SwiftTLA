@@ -23,7 +23,7 @@ struct SourceLayoutIndependentOutputTests {
         let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
             .replacingOccurrences(of: #"(\.init\(file: "[^"]*"), line: \d+, column: \d+, endLine: \d+, endColumn: \d+(, fileID: "[^"]*"\))"#,
                 with: "$1, line: 0, column: 0, endLine: 0, endColumn: 0$2", options: .regularExpression)
-        let turn = try CheckedTurn(source: source, declaration: "SourceLayoutModel", identity: model.program.identity)
+        let turn = try CheckedTurn(source: source, declaration: "SourceLayoutModel", identity: try generatedIdentity(in: swift))
         return (swift, turn.bundle)
     }
 
@@ -70,9 +70,10 @@ struct SourceLayoutIndependentOutputTests {
     func pluginProcessAgrees() throws {
         let scenarios = SourceLayoutModel.scenarios()
         let model = try CompiledModel(source: Self.fixtureSource(), declarationNamed: "SourceLayoutModel")
+        let identity = try generatedIdentity(of: model)
         #expect(!scenarios.isEmpty)
         for scenario in scenarios {
-            #expect(scenario.compilationIdentity == model.program.identity.value)
+            #expect(scenario.compilationIdentity == identity.value)
         }
     }
 

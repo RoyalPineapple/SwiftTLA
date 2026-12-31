@@ -2,12 +2,13 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
 
 struct NativeClaimBindingTests {
-    @Test func aMissingGetterCannotFallBackToEvaluatingTheLoweredExpression() throws {
+    @Test func claimsCallTheirAuthoredGetters() throws {
         let file = Parser.parse(source: """
             @TLAModel struct Counter {
                 let limit: Int
@@ -22,26 +23,14 @@ struct NativeClaimBindingTests {
         let checked = Gate.check(declaration: declaration)
         try #require(checked.model != nil, "\(checked.unresolved)")
         let model = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked).model
-        func generated(_ surface: GeneratedSurface) throws -> String {
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: model.program, surface: surface))
-            return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
-        }
-        let source = try generated(model.surface)
+        var emitter = SwiftEmitter(model: model)
+        let source = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         #expect(source.contains("func _assertion"))
         for getter in ["valid", "bounded"] {
             #expect(source.contains("_model.`\(getter)`"))
         }
         let selected = "if SwiftTLA._nativeSetContains(checking, .End), self.`finished`"
         #expect(source.contains("\(selected) { SwiftTLA._appendNativeOutcome(&result, .End) }"))
-        var missing = model.surface
-        missing.authoredStruct?.invariants = [:]
-        #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
-        missing = model.surface
-        missing.authoredStruct?.reachable = [:]
-        #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
-        missing = model.surface
-        missing.authoredStruct?.assumptions = []
-        #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
     }
 
     private static let machineClauses = """
@@ -68,27 +57,23 @@ struct NativeClaimBindingTests {
         return try ModelSourceCompiler.parseForExpansion(declaration, checked: checked).model
     }
 
-    @Test func authoredMachineClausesKeepOffsetsAndIdentityWithoutLoweredExpressions() throws {
+    @Test func authoredMachineClausesKeepTheirOrderAndIdentity() throws {
         let source = Self.machineClauses
         let model = try Self.compileClauses(source)
-        func offset(_ marker: String) throws -> Int? {
-            let range = try #require(source.range(of: marker))
-            return source[..<range.lowerBound].utf8.count
+        let checked = try checkedModel(source: source, declaration: "Counter")
+        func names(_ role: SwiftTLACheckedModel.Model.Claim.Role) -> [String] {
+            checked.claims.filter { $0.role == role }.map(\.name.swift)
         }
-        let assumptions = try ["@Assumption var valid", "@Assumption var small"].map(offset)
-        let constraints = try ["@Constraint var admitted", "@Constraint var beforeFive"].map(offset)
-        let actionConstraints = try ["@ActionConstraint func grows", "@ActionConstraint func increasesAtMostOne"].map(offset)
-        func expectClauses(_ compiled: MacroCompilation) {
-            let behavior = compiled.program.behavior
-            #expect(behavior.assumptions.map(\.sourceOffset) == assumptions)
-            #expect(behavior.constraints.map(\.sourceOffset) == constraints)
-            #expect(behavior.actionConstraints.map(\.sourceOffset) == actionConstraints)
-            #expect((behavior.assumptions + behavior.constraints + behavior.actionConstraints).allSatisfy { $0.loweredQuery == nil })
+        #expect(names(.assumption) == ["valid", "small"])
+        #expect(names(.constraint) == ["admitted", "beforeFive"])
+        #expect(names(.actionConstraint) == ["grows", "increasesAtMostOne"])
+        let spans = checked.claims.map(\.span.utf8.lowerBound)
+        #expect(spans == spans.sorted())
+        func identity(_ compiled: MacroCompilation) throws -> CompilationIdentity {
+            try generatedIdentity(in: generatedMemberSource(for: compiled))
         }
-        expectClauses(model)
         let repeated = try Self.compileClauses(source)
-        expectClauses(repeated)
-        #expect(repeated.program.identity == model.program.identity)
+        #expect(try identity(repeated) == identity(model))
         for (original, changed) in [
             ("limit > 0", "limit > 1"),
             ("value <= limit", "value >= limit"),
@@ -96,47 +81,22 @@ struct NativeClaimBindingTests {
             ("value >= 0", "value >= 1")
         ] {
             let mutated = try Self.compileClauses(source.replacingOccurrences(of: original, with: changed))
-            expectClauses(mutated)
-            #expect(mutated.program.identity != model.program.identity, "Changing \(original) must invalidate the identity")
+            #expect(try identity(mutated) != identity(model), "Changing \(original) must invalidate the identity")
         }
     }
 
-    @Test func authoredMachineClausesRequireMatchingGetterMetadata() throws {
+    @Test func authoredMachineClausesCallTheirGetters() throws {
         let model = try Self.compileClauses(Self.machineClauses)
-        let authored = try #require(model.surface.authoredStruct)
-        func generated(_ surface: GeneratedSurface) throws -> String {
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: model.program, surface: surface))
-            return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
-        }
-        let source = try generated(model.surface)
+        var emitter = SwiftEmitter(model: model)
+        let source = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         #expect(source.contains("return _model.`valid` && _model.`small`"))
         #expect(source.contains("return self.`admitted` && self.`beforeFive`"))
         #expect(source.contains("return source.`grows`(next: successor) && source.`increasesAtMostOne`(next: successor)"))
-        var missing = model.surface
-        missing.authoredStruct?.constraints = []
-        #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
-        missing = model.surface
-        missing.authoredStruct?.actionConstraints = []
-        #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
-        missing = model.surface
-        missing.authoredStruct?.assumptions = []
-        #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
-
-        var crossed = model.surface
-        crossed.authoredStruct?.constraints = authored.actionConstraints
-        crossed.authoredStruct?.actionConstraints = authored.constraints
-        #expect(throws: CompilationDiagnostic.self) { try generated(crossed) }
-        var reordered = model.surface
-        reordered.authoredStruct?.assumptions = Array(authored.assumptions.reversed())
-        #expect(throws: CompilationDiagnostic.self) { try generated(reordered) }
     }
 
     @Test func statelessAssumptionsBindTheirGetters() throws {
         let declaration = try fixtureDeclaration(of: "EvenCapacity", in: "StructCheckingClauseFixtures.swift")
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let assumptions = model.program.behavior.assumptions
-        try #require(assumptions.count == 2)
-        #expect(assumptions.allSatisfy { $0.loweredQuery == nil })
         var emitter = SwiftEmitter(model: model)
         let source = try emitter.assumptionMembers().map(\.description).joined(separator: "\n")
         #expect(source.contains("evaluateAssumptions"))

@@ -432,3 +432,19 @@ func compiledFixture<Model>(_ model: Model.Type, in path: String) throws -> Comp
     let source = testSourceFile(path)
     return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }
+
+/// The compilation identity the generated machine of `model` reports in its `_compilationIdentity` member.
+func generatedIdentity(of model: CompiledModel) throws -> CompilationIdentity {
+    try generatedIdentity(in: model.nativeMembers().map(\.description).joined(separator: "\n"))
+}
+
+/// The compilation identity in generated member source: the string literal of its `_compilationIdentity` member.
+func generatedIdentity(in swift: String) throws -> CompilationIdentity {
+    struct MissingIdentity: Error {}
+    guard let member = swift.range(of: "_compilationIdentity:") else { throw MissingIdentity() }
+    let rest = swift[member.upperBound...]
+    guard let open = rest.firstIndex(of: "\"") else { throw MissingIdentity() }
+    let value = rest[rest.index(after: open)...]
+    guard let close = value.firstIndex(of: "\"") else { throw MissingIdentity() }
+    return CompilationIdentity(value: String(value[..<close]))
+}

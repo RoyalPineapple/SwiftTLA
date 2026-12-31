@@ -93,7 +93,7 @@ struct LibraryDeclarationTests {
 
         func bundle(parameters: TLAStateProjection? = nil) throws -> TLAModuleBundle {
             try CheckedGraphSpecification(result: result, declaration: name, selection: [], deadlock: false,
-                validation: (name, compiled.program.identity), settings: parameters).tlaBundle
+                validation: (name, try generatedIdentity(of: compiled)), settings: parameters).tlaBundle
         }
     }
 
@@ -106,8 +106,8 @@ struct LibraryDeclarationTests {
         typealias Model = ConfiguredLibraryModel
         let (original, changedLink) = try Self.configuredLibraryModels()
         let configuration = Model.Configuration(amount: 3)
-        #expect(Model.Configuration.modelCompilationIdentity == original.compiled.program.identity.value)
-        #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
+        #expect(try Model.Configuration.modelCompilationIdentity == generatedIdentity(of: original.compiled).value)
+        #expect(try generatedIdentity(of: changedLink.compiled) != generatedIdentity(of: original.compiled))
 
         var machine = try Model(configuredWith: configuration)
         #expect(machine.count == 0)
@@ -220,7 +220,7 @@ struct LibraryDeclarationTests {
         let input = linked.isEmpty ? source : "import SharedTypeFixtures\n" + source
         let result = try LinkedModel.check(source: input, linked: linked)
         return try CheckedGraphSpecification(result: result, declaration: "LibraryCounter",
-            validation: ("Counter", compiled.program.identity)).tlaBundle
+            validation: ("Counter", try generatedIdentity(of: compiled))).tlaBundle
     }
 
     @Test("the imported library reaches just the definitions used by the typed call")
@@ -280,7 +280,7 @@ struct LibraryDeclarationTests {
         ])
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let bundle = try CheckedGraphSpecification(result: checked, declaration: "RowClient",
-            validation: ("RowClient", compiled.program.identity)).tlaBundle
+            validation: ("RowClient", try generatedIdentity(of: compiled))).tlaBundle
         try bundle.validateDeclaredClosure()
         #expect(bundle.tla.contains("RowLookup_matches("))
         // A formal may be renamed to avoid shadowing the client's row variable.
@@ -405,7 +405,7 @@ struct LibraryDeclarationTests {
             """
         let first = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.first])
         let second = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.second])
-        #expect(first.program.identity != second.program.identity)
+        #expect(try generatedIdentity(of: first) != generatedIdentity(of: second))
     }
 
     @Test("one linked declaration resolves its own body, including a repeated link")

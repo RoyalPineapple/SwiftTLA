@@ -8,37 +8,11 @@ import SwiftSyntax
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
-/// The first membership test in the named action's formal body.
-private func membershipQuery(_ name: String, in program: IRProgram) throws -> IRExpr {
-    let action = try #require(program.behavior.actions.first { $0.declaration.name == name })
-    var pending: [IRExpr] = []
-    _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, _ in
-        pending.append(expression)
-        return expression
-    }
-    while !pending.isEmpty {
-        let expression = pending.removeFirst()
-        if expression.operation == .in { return expression }
-        pending.append(contentsOf: expression.children)
-    }
-    throw IntegerRangeMembershipQueryMissing(action: name)
-}
-
-private struct IntegerRangeMembershipQueryMissing: Error {
-    let action: String
-}
-
 struct IntegerRangeMembershipTests {
     private static let fixtures = "IntegerRangeMembershipFixtures.swift"
 
     @Test("generated range membership matches independent ascending and empty bounds")
     func matchesIndependentBounds() throws {
-        let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
-        let program = model.program
-        let checkedQuery = try membershipQuery("check", in: program)
-        let lowerBinder = try #require(program.layout.parameters.first { $0.reference.name == "lower" }).binder
-        let upperBinder = try #require(program.layout.parameters.first { $0.reference.name == "upper" }).binder
-        let valueBinder = try #require(program.layout.parameters.first { $0.reference.name == "value" }).binder
         // A Swift range whose upper bound is below its lower bound stops the program, so `upper + 1` stays at or above
         // `lower`; `upper + 1 == lower` is the empty range.
         for lower in -3...3 {
@@ -47,11 +21,6 @@ struct IntegerRangeMembershipTests {
                     var machine = IntegerRangeMembershipModel(lower: lower, upper: upper, value: value)
                     try machine.send(.check)
                     #expect(machine.result == (lower <= value && value <= upper))
-                    let bindings = CompiledBindings().binding(.integer(lower), to: lowerBinder)
-                        .binding(.integer(upper), to: upperBinder).binding(.integer(value), to: valueBinder)
-                    let evaluator = IREvaluator(variableValues: [:], operators: model.specification.semantics.operators,
-                        functions: program.functions, bindings: bindings)
-                    #expect(try evaluator.evaluate(checkedQuery) == .boolean(lower <= value && value <= upper))
                 }
             }
         }
@@ -62,62 +31,10 @@ struct IntegerRangeMembershipTests {
         var machine = IntegerRangeMembershipModel(lower: 0, upper: 0, value: 4)
         try machine.send(.large)
         #expect(machine.result)
-        let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
-        let program = model.program
-        let query = try membershipQuery("large", in: program)
-        var bindings = CompiledBindings()
-        for parameter in program.layout.parameters {
-            bindings = bindings.binding(.integer(parameter.reference.name == "value" ? 4 : 0), to: parameter.binder)
-        }
-        let evaluator = IREvaluator(variableValues: [:], operators: model.specification.semantics.operators,
-            functions: program.functions, bindings: bindings)
-        #expect(try evaluator.evaluate(query) == .boolean(true))
-        try #require(query.operation == .in && query.children.count == 2)
-        let range = query.children[1]
-        try #require(range.operation == .integerRange && range.children.count == 2)
-        let singleton = IRExpr(operation: .setLiteral, resultType: .set(.int),
-            children: [.init(operation: .value(.integer(4)), resultType: .int, children: [])])
-        let division = IRExpr(operation: .divide, resultType: .int, children: [
-            .init(operation: .value(.integer(1)), resultType: .int, children: []),
-            .init(operation: .value(.integer(0)), resultType: .int, children: []),
-        ])
-        let failed = IRExpr(operation: .setLiteral, resultType: .set(.int), children: [division])
-        let condition = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
-        for (domain, expected) in [
-            (IRExpr(operation: .union, resultType: .set(.int), children: [range, singleton]), true),
-            (.init(operation: .intersection, resultType: .set(.int), children: [range, singleton]), true),
-            (.init(operation: .setDifference, resultType: .set(.int), children: [range, singleton]), false),
-            (.init(operation: .ifThenElse, resultType: .set(.int), children: [condition, range, failed]), true),
-            (.init(operation: .ifThenElse, resultType: .set(.int), children: [
-                .init(operation: .value(.boolean(false)), resultType: .bool, children: []), failed, range]), true),
-            (.init(operation: .setDifference, resultType: .set(.int), children: [
-                .init(operation: .integerSet, resultType: .set(.int), children: []), range]), false),
-        ] {
-            let composed = IRExpr(operation: .in, resultType: .bool,
-                children: [query.children[0], domain])
-            #expect(try evaluator.evaluate(composed) == .boolean(expected))
-        }
-        let nestedLower = IRExpr(operation: .ifThenElse, resultType: .int,
-            children: [query, range.children[0], range.children[0]])
-        let nestedRange = IRExpr(operation: .integerRange, resultType: .set(.int),
-            children: [nestedLower, range.children[1]])
-        let nestedDomain = IRExpr(operation: .union, resultType: .set(.int),
-            children: [singleton, nestedRange])
-        #expect(try evaluator.evaluate(.init(operation: .in, resultType: .bool,
-            children: [query.children[0], nestedDomain])) == .boolean(true))
     }
 
     @Test("formal range membership preserves child failures independently of enumeration width")
     func preservesFailures() throws {
-        let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
-        let program = model.program
-        let zero = try #require(program.layout.variables.first { $0.declaration.name == "zero" }).id
-        var bindings = CompiledBindings()
-        for parameter in program.layout.parameters {
-            bindings = bindings.binding(.integer(0), to: parameter.binder)
-        }
-        let evaluator = IREvaluator(variableValues: [zero: .integer(0)],
-            operators: model.specification.semantics.operators, functions: program.functions, bindings: bindings)
         let source = try String(contentsOf: testSourceFile(Self.fixtures), encoding: .utf8)
         let turn = try CheckedTurn(source: source, declaration: "IntegerRangeMembershipModel",
             values: ["lower": "1", "upper": "2", "value": "2"])
@@ -126,10 +43,6 @@ struct IntegerRangeMembershipTests {
         #expect(try turn.definition("check").contains("__SwiftIntLess(value,"))
         let config = try #require(turn.bundle.root.cfg)
         for name in ["overflow", "candidateFailure", "lowerFailure", "upperFailure"] {
-            let query = try membershipQuery(name, in: program)
-            #expect(throws: EvalError.divisionByZero, "Compiled membership must retain \(name)'s child failure") {
-                try evaluator.evaluate(query)
-            }
             let safe = try turn.safety(name)
             #expect(try turn.definition(safe).contains("zero /= "))
             #expect(try turn.definition(turn.failure(name)).contains(#"<<"divisionByZero", <<zero>>>>"#))

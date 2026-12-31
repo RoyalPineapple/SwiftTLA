@@ -120,12 +120,11 @@ struct ProcessFairnessExemptionTests {
         #expect(strictRender.tlaBundle.tla == relaxedRender.tlaBundle.tla)
         #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec\n"))
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION mayWait\n"))
-        let program = try compiledFixture(ScenarioFairnessSelectionModel.self, in: fixture).program
-        let profile = try #require(program.behavior.fairnessProfiles.first)
-        #expect(profile.name == "mayWait")
+        let groups = try CheckedTurn(model: ScenarioFairnessSelectionModel.self, in: fixture).checked.fairnessGroups
+        #expect(groups.map { $0.name.tla ?? $0.name.swift } == ["mayWait", "noTurns"])
         let module = strictRender.tlaBundle.tla
         #expect(module.contains("vars == <<entered, position>>\n"))
-        for (name, steps) in [("Spec", #"ncs(member) \/ cs(member)"#), (profile.name, "cs(member)")] {
+        for (name, steps) in [("Spec", #"ncs(member) \/ cs(member)"#), ("mayWait", "cs(member)")] {
             let rule = "\(name) == Init /\\ [][Next]_vars /\\ (\\A member \\in {0} : WF_vars(\(steps)))\n"
             #expect(module.components(separatedBy: rule).count == 2)
         }

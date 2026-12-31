@@ -2,11 +2,12 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLACompiler
 
 struct PrimitiveTypeOwnershipTests {
-    @Test("Model-local nominal Int, Bool and String are distinct from Swift's qualified primitives; the gate cannot read them yet")
+    @Test("The gate cannot read model-local nominal Int, Bool and String yet")
     func nominalNamesAndQualifiedPrimitives() throws {
         let source = #"""
             import SwiftTLA
@@ -35,15 +36,7 @@ struct PrimitiveTypeOwnershipTests {
                 }
             }
             """#
-        let model = try CompiledModel(source: source, declarationNamed: "NominalPrimitiveNames")
-        let fields: [(String, CompiledValueType)] = [
-            ("nominalNumber", .named("Int")), ("nominalFlag", .named("Bool")), ("nominalText", .named("String")),
-            ("number", .int), ("flag", .bool), ("text", .string)
-        ]
-        for (field, expected) in fields {
-            #expect(try storedType(field, in: model) == expected)
-        }
-        // A GAP TODAY, not a rule: the compiler reads this model, but the gate's reader does not know a model's own
+        // A GAP TODAY, not a rule: the gate's reader does not know a model's own
         // enum named after a standard type, so a package with the gate plugin does not build it. Until the gate reads
         // it, the gate refuses it at the enum, saying what it reads there.
         let gate = try runGateOnly(files: [("NominalPrimitiveNames.swift", source)])
@@ -52,7 +45,7 @@ struct PrimitiveTypeOwnershipTests {
                 "\(gate.output)")
     }
 
-    @Test("Model-local aliases named after primitives resolve in the compiler, and the gate refuses them")
+    @Test("The gate refuses model-local aliases named after primitives")
     func unqualifiedAliases() throws {
         let source = #"""
             import SwiftTLA
@@ -75,10 +68,6 @@ struct PrimitiveTypeOwnershipTests {
                 }
             }
             """#
-        let model = try CompiledModel(source: source, declarationNamed: "PrimitiveAliases")
-        #expect(try storedType("flag", in: model) == .bool)
-        #expect(try storedType("text", in: model) == .string)
-        #expect(try storedType("number", in: model) == .int)
         // Refused on purpose: an alias named after a standard type changes that name for every model in the module,
         // so the gate refuses it at the alias and asks for a name of its own.
         let gate = try runGateOnly(files: [("PrimitiveAliases.swift", source)])
@@ -94,7 +83,7 @@ struct PrimitiveTypeOwnershipTests {
         case bool = "Bool"
         case string = "String"
 
-        fileprivate var target: (type: CompiledValueType, initial: String, successor: String, observed: [String]) {
+        fileprivate var target: (type: ModelType, initial: String, successor: String, observed: [String]) {
             switch self {
             case .int: (.bool, "false", "true", ["false", "true"])
             case .bool: (.string, #""begin""#, #""end""#, ["begin", "end"])
@@ -148,10 +137,11 @@ struct PrimitiveTypeOwnershipTests {
             .first { $0.name.text == "ShadowedSwiftQualifier" })
         var sourceAccepted = false
         do {
-            let compiled = try CompiledModel(source: source, declarationNamed: "ShadowedSwiftQualifier")
+            _ = try CompiledModel(source: source, declarationNamed: "ShadowedSwiftQualifier")
             sourceAccepted = true
-            let resolved = try storedType("payload", in: compiled)
-            #expect(resolved == target.type, "Ordinary Swift's \(type) has \(target.type) semantics, but the source compiler returned \(resolved).")
+            let checked = try checkedModel(source: source, declaration: "ShadowedSwiftQualifier")
+            let resolved = try #require(checked.fields.first { $0.name.swift == "payload" }).type
+            #expect(resolved == target.type, "Ordinary Swift's \(type) has \(target.type) semantics, but the gate read \(resolved).")
         } catch let diagnostic as SourceParseDiagnostic {
             expectQualifierDiagnostic(diagnostic.message, at: diagnostic.source, type: type)
         } catch let diagnostic as CompilationDiagnostic {
@@ -179,11 +169,6 @@ struct PrimitiveTypeOwnershipTests {
             #expect(!sourceAccepted, "The source compiler accepted \(type) before the external macro failed: \(generated.output)")
             expectQualifierDiagnostic(generated.output, at: generated.output, type: type)
         }
-    }
-
-    private func storedType(_ field: String, in compilation: CompiledModel) throws -> CompiledValueType {
-        let slot = try #require(compilation.program.layout.variables.first { $0.declaration.name == field })
-        return try #require(compilation.program.variableTypes[slot.id])
     }
 
     private func expectQualifierDiagnostic(_ message: String, at spelling: String, type: String) {

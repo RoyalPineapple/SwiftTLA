@@ -45,16 +45,6 @@ struct ActionHeaderAgreementTests {
             #expect(domain.readFields.isEmpty)
         }
         let expansion = try ModelSourceCompiler.parseForExpansion(syntax)
-        let compiled = expansion.model.program
-        let action = try #require(compiled.behavior.actions.first)
-        #expect(action.declaration.name == "Advance")
-        #expect(action.renderedName == "Advance")
-        let binding = try #require(action.bindings.first)
-        #expect(compiled.bindingTypes[binding.binder] == .int)
-        try #require(compiled.behavior.fairness.count == 1)
-        let fairness = try #require(compiled.behavior.fairness.first)
-        #expect(fairness.scope == .eachAction(action.id))
-        #expect(fairness.isStrong)
         let surface = try #require(expansion.model.surface.authoredStruct)
         #expect(surface.actions["advance"]?.labels == ["by"])
     }

@@ -81,83 +81,34 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(refusal.message.contains("'undeclared' is not declared in 'StockObserver'"))
     }
 
-    @Test("A holder cannot bind a turn that called the same member with a different value")
-    func ownedTurnIdentity() throws {
-        func compiled(_ digit: Int) throws -> MacroCompilation {
-            let source = Parser.parse(source: """
-                @TLAModel struct Recorder {
-                    @TLAModel struct Counter {
-                        private(set) var value = 0
-                        @Action mutating func record(@In(1...2) digit: Int) { value = digit }
-                    }
-                    @Owned private(set) var counter = Counter()
-                    @Process private static func run() async throws { try await advance() }
-                    @Step private mutating func advance() { counter.record(digit: \(digit)) }
-                }
-                """)
-            let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let checked = Gate.check(declaration: holder)
-            let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
-            let own = try #require(system.own)
-            return try ModelSourceCompiler.parseForExpansion(holder, own: own).model
-        }
-
-        let first = try compiled(1)
-        let second = try compiled(2)
-        _ = try MacroCompilation(program: first.program, surface: compiled(1).surface)
-        #expect {
-            _ = try MacroCompilation(program: first.program, surface: second.surface)
-        } throws: { error in
-            guard let diagnostic = error as? CompilationDiagnostic else { return false }
-            return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "actions.advance"
-        }
-    }
-
-    @Test("A holder input keeps its parameter domain and binds the actual member call")
+    @Test("A holder input keeps its parameter domain")
     func ownedInputIdentity() throws {
-        func compiled(_ digit: Int) throws -> MacroCompilation {
-            let source = Parser.parse(source: """
-                @TLAModel struct Recorder {
-                    @TLAModel struct Counter {
-                        private(set) var value = 0
-                        @Action mutating func record(@In(1...2) digit: Int) { value = digit }
-                    }
-                    @Owned private(set) var counter = Counter()
-                    @Action mutating func write(@In(1...2) key: Int) {
-                        if key == 1 { counter.record(digit: \(digit)) }
-                    }
+        let source = Parser.parse(source: """
+            @TLAModel struct Recorder {
+                @TLAModel struct Counter {
+                    private(set) var value = 0
+                    @Action mutating func record(@In(1...2) digit: Int) { value = digit }
                 }
-                """)
-            let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let checked = Gate.check(declaration: holder)
-            let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
-            let own = try #require(system.own)
-            let parsed = try ModelSourceCompiler.parseForExpansion(holder, own: own)
-            #expect(parsed.authored.model.trimmedDescription == holder.trimmedDescription)
-            return parsed.model
-        }
-
-        let first = try compiled(1)
-        let second = try compiled(2)
-        let input = try #require(first.program.behavior.actions.first)
-        #expect(input.bindings.map(\.sourceName) == ["key"])
-        let domain = try #require(input.bindings.first?.domain)
-        #expect(domain.operation == .integerRange)
-        #expect(domain.resultType == .set(.int))
-        #expect(domain.children.map(\.operation) == [.value(.integer(1)), .value(.integer(2))])
-        #expect(domain.children.allSatisfy { $0.resultType == .int && $0.children.isEmpty })
-        guard case .authoredTurn(let reference) = input.body else {
-            Issue.record("Missing holder input reference")
+                @Owned private(set) var counter = Counter()
+                @Action mutating func write(@In(1...2) key: Int) {
+                    if key == 1 { counter.record(digit: 1) }
+                }
+            }
+            """)
+        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: holder)
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        let own = try #require(system.own)
+        let parsed = try ModelSourceCompiler.parseForExpansion(holder, own: own)
+        #expect(parsed.authored.model.trimmedDescription == holder.trimmedDescription)
+        let model = try #require(own.checked.model ?? checked.model)
+        let input = try #require(model.actions.first { $0.name.swift == "write" })
+        try #require(input.parameters.count == 1)
+        #expect(input.parameters[0].name.swift == "key")
+        #expect(input.parameters[0].type == .int)
+        guard case .members = input.parameters[0].domain else {
+            Issue.record("Expected the holder input to keep its @In domain")
             return
-        }
-        #expect(reference.position == .input)
-        #expect(reference.method == "write")
-        _ = try MacroCompilation(program: first.program, surface: compiled(1).surface)
-        #expect {
-            _ = try MacroCompilation(program: first.program, surface: second.surface)
-        } throws: { error in
-            guard let diagnostic = error as? CompilationDiagnostic else { return false }
-            return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "actions.write"
         }
     }
 

@@ -16,16 +16,11 @@ struct ActionDeclarationBindingTests {
             #expect(sent.snapshot == successor.machine.snapshot)
         }
         #expect(try successors.map { try original.formalCall(for: $0.action).name } == ["putFirst", "putSecond", "reset"])
-        let model = try compiledFixture(ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift")
-        let behavior = model.program.behavior
-        let fairness = try #require(behavior.fairness.first)
-        guard case .action(let id) = fairness.scope else {
-            Issue.record("Expected fairness on the second action")
-            return
-        }
-        #expect(behavior.fairness.count == 1)
-        #expect(!fairness.isStrong)
-        #expect(model.program[id].declaration.name == "putSecond")
+        let turn = try CheckedTurn(machine: ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift")
+        #expect(turn.checked.actions.map(\.name.swift) == ["putFirst", "putSecond", "reset"])
+        #expect(turn.checked.actions.map(\.fairness) == [.none, .weak, .none])
+        #expect(turn.bundle.tla.contains("WF_vars(putSecond)"))
+        #expect(!turn.bundle.tla.contains("SF_vars("))
     }
 
     @Test("Configured TLC rejects a swap of equal-signature action definitions",

@@ -21,10 +21,9 @@ struct ConfiguredProcessExportTests {
 
     @Test("configured process visits initialize state for every member and update only the acting member")
     func visitedGraph() throws {
-        let model = try compiledFixture(RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
-        let visited = try #require(model.program.layout.variables.first { $0.formalName == "visited" })
-        #expect(visited.exposesPublicState)
-        #expect(model.program.variableTypes[visited.id] == .dictionary(.int, .bool))
+        let checked = try CheckedTurn(model: RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift").checked
+        let visited = try #require(checked.fields.first { ($0.name.tla ?? $0.name.swift) == "visited" })
+        #expect(visited.type == .dictionary(.int, .bool))
 
         let token = try #require(TLAStateProjection.Token(validating: "visited"))
         for scenario in try RecurringPopulation.scenarios() {
