@@ -42,13 +42,14 @@ In the [Ticket Office model](../Demo/Models/Sources/TicketBooking/TicketOffice.s
 It finds a way to break the rule in four steps.
 
 ```text
-COUNTEREXAMPLE
-oneSeat  VIOLATED · expected to hold
-From booked: [], pending: [] [snapshot 0]
-.begin(buyer: 1) → booked: [], pending: [1] [snapshot 1]
-.begin(buyer: 2) → booked: [], pending: [2, 1] [snapshot 2]
-.approve(buyer: 1) → booked: [1], pending: [2] [snapshot 3]
-.approve(buyer: 2) → booked: [1, 2], pending: [] [snapshot 4]
+TicketOffice violated oneSeat.
+
+Trace
+  0. start: booked: [], pending: []
+  1. begin(buyer: 1): pending: [] → [1]
+  2. begin(buyer: 2): pending: [1] → [1, 2]
+  3. approve(buyer: 1): booked: [] → [1], pending: [1, 2] → [2]
+  4. approve(buyer: 2): booked: [1] → [1, 2], pending: [2] → []
 ```
 
 ### Keep the failure as a test
