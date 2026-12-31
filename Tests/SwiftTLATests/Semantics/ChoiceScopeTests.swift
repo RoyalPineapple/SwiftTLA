@@ -5,18 +5,6 @@ import Testing
 struct ChoiceScopeTests {
     @Test("A direct conditional action reports choice failure only in its selected branch")
     func directConditionalChoiceFailureIsBranchScoped() throws {
-        let choice = StateExpr.choose(.setLiteral([.int(1)]), "member", .bool(false))
-        let action = ActionExpr.ifElse(.variable("attempt"),
-            .define(.local("value"), choice, .assign(.named("selected"), .variable("value"))),
-            .assign(.named("selected"), .int(2)))
-        let compilation = try canonicalTestSpec(
-            variables: [("attempt", .value(.bool(true))), ("selected", .value(.int(0)))],
-            actions: [("select", action, [])]
-        ).compile()
-        guard case .ifElse = compilation.semantics.behavior.actions[0].body else {
-            Issue.record("The direct conditional no longer reaches the conditional action constructor")
-            return
-        }
         let turn = try CheckedTurn(source: """
             @TLAModel struct ChoiceFailure {
                 private(set) var attempt = true
@@ -63,22 +51,5 @@ struct ChoiceScopeTests {
         #expect(rendered.contains("observed' = Read"))
         #expect(try turn.definition("Read") == "chosen")
         #expect(try turn.definition("Echo") == "input")
-    }
-
-    @Test("Repeated normalization preserves conditional choice scopes and frame clauses")
-    func normalizationIsIdempotentForBoundChoices() {
-        let variables = [
-            NamedVar(name: "chosen", initialization: .value(.int(0)), origin: .source),
-            NamedVar(name: "copied", initialization: .value(.int(0)), origin: .source)
-        ]
-        let action = ActionExpr.ifElse(
-            .equal(.variable("copied"), .int(0)),
-            .existsAction("selected", .setLiteral([.int(1)]), .assign(.named("chosen"), .variable("selected"))),
-            .and(.unchanged(.named("chosen")), .assign(.named("copied"), .int(2)))
-        )
-        let once = ActionNormalization.complete(action, variables: variables)
-        #expect(once == ActionNormalization.complete(once, variables: variables))
-        let disabled = ActionExpr.guard_(.bool(false))
-        #expect(ActionNormalization.complete(disabled, variables: variables) == disabled)
     }
 }

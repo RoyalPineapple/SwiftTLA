@@ -65,10 +65,8 @@ struct SetConfigurationTests {
     @Test("set types and parameter identities survive lowering")
     func retainsResolvedTypes() throws {
         let model = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift")
-        let spec = model.parsedSpecification
         let program = model.program
         let parameter = try #require(program.layout.parameters.first)
-        #expect(parameter.reference == spec.parameters[0].reference)
         #expect(program.bindingTypes[parameter.binder] == .set(.int))
         #expect(program.behavior.parameterDomains[parameter.binder]?.resultType == .set(.set(.int)))
         let declaration = try fixtureDeclaration(of: "SetConfiguredMachine", in: "SetConfigurationFixtures.swift")

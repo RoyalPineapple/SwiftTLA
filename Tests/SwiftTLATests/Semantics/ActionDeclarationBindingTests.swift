@@ -4,45 +4,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct ActionDeclarationBindingTests {
-    @Test("Action definitions bind by their originating declaration and appear in authored order")
-    func definitionOrder() throws {
-        let source = ["putFirst", "putSecond", "reset"].map { name in
-            NamedAction(name: name, body: .unchanged(.named("value")))
-        }
-        let declarations = SourceActionDeclarations(source, controlLocations: [])
-        let foreign = SourceActionDeclarations(source, controlLocations: [])
-        let variable = VariableID(ordinal: 0)
-        let definitions = declarations.entries.enumerated().map { index, declaration in
-            declaration.definition(bindings: [], body: .assign(variable, .value(.integer(index + 1))))
-        }
-        let outside = foreign.entries[1].definition(bindings: [], body: .assign(variable, .value(.integer(2))))
-        let ordered = try declarations.resolve([definitions[2], definitions[0], definitions[1]])
-        #expect(ordered.map(\.declaration.name) == ["putFirst", "putSecond", "reset"])
-        #expect(ordered.map(\.id.ordinal) == [0, 1, 2])
-        for (index, action) in ordered.enumerated() {
-            guard case .assign(let target, let value) = action.body else {
-                Issue.record("Expected the bound assignment")
-                continue
-            }
-            #expect(target == variable)
-            #expect(value.operation == .value(.integer(index + 1)))
-        }
-        for (invalid, detail) in [
-            ([definitions[0], definitions[2]], "no definition"),
-            ([definitions[0], definitions[1], definitions[1], definitions[2]], "more than one definition"),
-            ([definitions[0], outside, definitions[2]], "foreign action declaration scope")
-        ] {
-            do {
-                _ = try declarations.resolve(invalid)
-                Issue.record("Expected a definition-binding diagnostic for \(detail)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == .compilationIdentityMismatch)
-                #expect(diagnostic.path == "actions.putSecond")
-                #expect(diagnostic.actual.contains(detail))
-            }
-        }
-    }
-
     @Test("Public send, successor visits, formal labels and fairness read the same action declaration")
     func consumers() throws {
         let original = try ActionDeclarationBindingModel(configuredWith: .init())

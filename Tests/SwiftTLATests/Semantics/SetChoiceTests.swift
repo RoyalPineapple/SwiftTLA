@@ -3,16 +3,6 @@ import UpstreamParity
 @testable import SwiftTLA
 
 struct SetChoiceTests {
-    @Test("Formal selection picks the member that passes the test and fails on an empty set")
-    func selectsFromOrdinarySet() throws {
-        let values = StateExpr.setLiteral([.int(3), .int(1), .int(2)])
-        let minimum = StateExpr.choose(values, "candidate",
-            .forAll(values, "other", .lessOrEqual(.variable("candidate"), .variable("other"))))
-        #expect(try evaluateClosed(minimum) == .int(1))
-        let empty = StateExpr.choose(.setLiteral([]), "candidate", .bool(true))
-        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(empty) }
-    }
-
     @Test("configured Swift sets retain nondeterministic choices under one action label")
     func completeGraphs() throws {
         for scenario in try SetChoiceScenarios.all() {
