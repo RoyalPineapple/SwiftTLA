@@ -340,6 +340,20 @@ import Testing
         ("private(set) var a = 0\n    private func `assert`(_ c: Bool) -> Bool { true }\n    @Action mutating func f() { _ = assert(a == 0) }",
             "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
+        ("private(set) var count: Int = true", "`count` is int, not bool.", "true"),
+        ("private(set) var value: TLAValue = 0", "The type `TLAValue` is not in the subset.", "TLAValue"),
+        ("private(set) var items = []", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
+        ("struct Node: Hashable { var value: Int; var children: [Node] }\n    private(set) var root: Node = Node(value: 0, children: [])",
+            "The type `Node` is not in the subset.", "Node"),
+        ("private(set) var count: Int = 0\n    static var initial: Self { .init(count: 1, count: 2) }", "Name each initial State field once.", "count: 2"),
+        ("enum Phase: Int, CaseIterable { case waiting = true }\n    private(set) var count = 0",
+            "An integer enum is `Int, CaseIterable` with decimal case values.", "Phase"),
+        ("enum Phase: String, TLAValueType { case first }\n    private(set) var count = 0",
+            "An enum is plain, `Int` or `String` here, and may be `CaseIterable`.", "TLAValueType"),
+        ("enum Phase: String, CaseIterable { case first = \"same\", second = \"same\" }\n    private(set) var count = 0",
+            "Two cases of `Phase` are written `same` outside Swift.", "second = \"same\""),
+        ("enum Phase: String, CaseIterable { case first; case first }\n    private(set) var count = 0",
+            "Two cases of `Phase` are written `first` outside Swift.", "first"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    \(member)\n}\n"

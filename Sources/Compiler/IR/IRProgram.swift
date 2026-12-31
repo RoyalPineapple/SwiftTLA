@@ -182,12 +182,7 @@ package struct IRProgram: Sendable {
     }
 
     private func validateDomains() throws {
-        // A parameter without a domain has no entry: its value is always given.
-        for parameter in layout.parameters {
-            guard let domain = behavior.parameterDomains[parameter.binder] else { continue }
-            try requireImmutableDomain(domain,
-                path: "parameters.\(parameter.reference.name).domain at \(parameter.reference.sourceSpan)")
-        }
+        // The gate refuses a setting's domain that reads state.
         for property in behavior.temporalProperties {
             for binding in property.bindings {
                 try requireImmutableDomain(binding.domain,
