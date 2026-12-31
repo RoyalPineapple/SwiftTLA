@@ -461,10 +461,16 @@ struct ModelReader {
                             }
                             let choices = try expressions.initialChoices(only.expression, &scope, element: declared)
                             guard let element = choices.type.element else { throw expressions.refuse(only, "`#anyOf` takes a collection.") }
+                            if let declared, element != declared {
+                                throw expressions.refuse(only, "`\(name)` is \(declared), not a member of \(choices.type).")
+                            }
                             start = .anyOf(choices)
                             type = declared ?? element
                         } else {
                             let read = try expressions.read(value, &scope, expecting: declared)
+                            if let declared, read.type != declared {
+                                throw expressions.refuse(value, "`\(name)` is \(declared), not \(read.type).")
+                            }
                             start = .value(read)
                             type = declared ?? read.type
                         }
@@ -2209,6 +2215,7 @@ struct ModelReader {
                 if let refusal = StrongFairness.refusal(group, actions: actions, sends: linkSends) { throw refusal }
             }
         } catch { refusals.append(error) }
+        if let refusal = SymmetryDomains(settings: settings, constants: constants).refusal(symmetries) { refusals.append(refusal) }
         checkHelpers()
         for name in scope.specializations.templates.keys.sorted() where scope.specializations.counts[name] == nil {
             if let unused = scope.specializations.templates[name] {

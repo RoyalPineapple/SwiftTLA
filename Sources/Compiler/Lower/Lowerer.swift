@@ -615,17 +615,8 @@ struct Lowerer {
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
             return .init(scope: .actionGroup(ids), isStrong: condition.isStrong)
         case .weakFairnessEachAction(let name), .strongFairnessEachAction(let name):
+            // The gate refuses a population that reads state (`Gate.fixedFairnessDomain`).
             let id = try self.action(named: name, at: "\(path).action")
-            let compiled = actions[id.ordinal]
-            for binding in compiled.bindings {
-                let requirements = binding.domain.stateRequirements(operators: operators)
-                guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
-                    throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
-                        path: "\(path).domain", expected: "immutable per-instance fairness domains",
-                        actual: "a domain that reads state or action enabledness",
-                        nextSafeAction: "Declare fairness populations with immutable parameters or values.")
-                }
-            }
             return .init(scope: .eachAction(id), isStrong: condition.isStrong)
         case .weakFairnessEachActionGroup(let names), .strongFairnessEachActionGroup(let names):
             guard !names.isEmpty, Set(names).count == names.count else {

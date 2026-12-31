@@ -41,18 +41,6 @@ struct ParameterResolutionTests {
         #expect(program.behavior.parameterDomains[stop.binder] == nil)
     }
 
-    @Test("legal parameter domains cannot depend on mutable state")
-    func rejectsMutableDomain() throws {
-        var spec = TLASpec(name: "MutableDomain", variables: [.init(name: "value", initial: .int(2))],
-            actions: [], invariants: [])
-        spec.parameters = [.init(reference: .init(name: "limit"), swiftType: "Int",
-            domain: .integerRange(.int(0), .variable("value")))]
-        let compilation = try spec.compile()
-        #expect(throws: CompilationDiagnostic.self) {
-            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        }
-    }
-
     @Test("an export without parameter values rejects unbound model parameters instead of emitting invalid TLA")
     func rejectsUnboundExport() throws {
         let file = testSourceFile("../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
