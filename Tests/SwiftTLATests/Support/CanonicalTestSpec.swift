@@ -1,10 +1,6 @@
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
-func loweredSourceSpecification(_ algorithm: Algorithm) throws -> TLASpec {
-    try TLASpec(algorithm.model.name) { algorithm }.loweredSourceModel()
-}
-
 func canonicalTestSpec(
     variables: [(name: String, initialization: VariableInitialization)] = [],
     actions: [(name: String, body: ActionExpr, bindings: [ActionBinding])] = [],
@@ -38,15 +34,4 @@ func canonicalTestSpec(
         moduleInstances: moduleInstances,
         symmetrySets: symmetrySets
     )
-}
-
-extension Algorithm {
-    func withFormalDeclarations(_ variables: [VarDecl]) -> Algorithm {
-        let declarations = variables.map {
-            AlgorithmComponentModel.shared(.init(root: $0.name, initialization: $0.initialization,
-                tlaName: $0.tlaName, displayLabel: $0.displayLabel, swiftTypeName: $0.generatedSwiftType))
-        }
-        return Algorithm(model: .init(name: model.name, displayLabel: model.displayLabel,
-            sequentialFairness: model.sequentialFairness, components: declarations + model.components))
-    }
 }

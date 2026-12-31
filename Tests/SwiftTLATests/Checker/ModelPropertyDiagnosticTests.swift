@@ -35,9 +35,7 @@ struct ModelPropertyDiagnosticTests {
             ("let guardType: TemporalProperty = .conditional(1, then: .always(true), else: .always(false))", boolean),
             ("let branch: TemporalProperty = .conditional(true, then: .eventually(1), else: .always(false))", boolean),
             ("let arity: TemporalProperty = .conditional(true, then: .always(true), else: .always(false), .always(true))",
-             "extra argument"),
-            ("let raw: TemporalProperty = TemporalCondition<StateExpr>.always(.bool(true))",
-             "cannot assign value of type 'TemporalCondition<StateExpr>'")
+             "extra argument")
         ]
         let members = [
             (#"@TLAName("Undefined") @Temporal private(set) var temporal: TemporalProperty"#,

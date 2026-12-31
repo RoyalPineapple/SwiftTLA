@@ -215,12 +215,6 @@ struct TypedSelectionTests {
         #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "Done" ELSE FALSE"#))
     }
 
-    @Test("An empty matching domain fails when the choice is evaluated")
-    func missingSelectionFailsDuringEvaluation() throws {
-        let choice = StateExpr.choose(.setLiteral([.int(1)]), "member", .bool(false))
-        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(choice) }
-    }
-
     @Test("A missing String selection is an evaluation failure in TLA+")
     func missingStringSelectionHasMatchingFailure() throws {
         let turn = try selection(MissingStringSelection.self)

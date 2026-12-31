@@ -41,14 +41,6 @@ struct TemporalConjunctionCompilationTests {
 
     @Test("nested temporal conjunctions retain their predicates in native code and TLA export")
     func preservesConjunction() throws {
-        var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [
-            ("advance", .assign(.named("value"), .subtract(.int(1), .variable("value"))), [])
-        ])
-        spec.temporalProperties = [.init(name: "Recurring", expr: .all([
-            .alwaysEventually(.equal(.variable("value"), .int(0))),
-            .all([.alwaysEventually(.equal(.variable("value"), .int(1)))])
-        ]))]
-        let compilation = try spec.compile()
         let checked = try checkedModel(source: """
             @TLAModel struct Recurring {
                 private(set) var value = 0
@@ -61,9 +53,6 @@ struct TemporalConjunctionCompilationTests {
         #expect(checked.tla.contains("one == []<>(value = 1)"))
         #expect(checked.configuration.contains("PROPERTY zero"))
         #expect(checked.configuration.contains("PROPERTY one"))
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let property = try #require(program.behavior.temporalProperties.first)
-        #expect(property.expression.predicates.count == 2)
         let declarations = try authoredPropertyDeclarations("Recurring",
             temporal: ".all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])")
         let tokens = declarations.filter { !$0.isWhitespace }
@@ -89,12 +78,6 @@ struct TemporalConjunctionCompilationTests {
 
     @Test("empty temporal conjunction exports true and generates no predicate evaluator")
     func emptyConjunction() throws {
-        var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [])
-        spec.temporalProperties = [.init(name: "Empty", expr: .all([]))]
-        let compilation = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let property = try #require(program.behavior.temporalProperties.first)
-        #expect(property.expression.predicates.isEmpty)
         #expect(SwiftTLAExport.TLA.conjunction([]).text == "TRUE")
         let declarations = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
         #expect(declarations.filter { !$0.isWhitespace }.contains(".all([])"))

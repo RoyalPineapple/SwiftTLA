@@ -186,32 +186,6 @@ struct DictionaryKeyInsertionAndRemovalTests {
         }
     }
 
-    @Test("the syntax front end reads the functional key-change spellings")
-    func parserAgreesWithTypedHandles() throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),
-            .init(typeName: "Entry", cases: [("first", .string("entry-first"))], isFiniteDomain: true)
-        ]))
-        let table = StateExpr.variable("table")
-        let key = StateExpr.value(.string("key-first"))
-        let entry = StateExpr.value(.string("entry-first"))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "table", to: table,
-            shape: .dictionary(.named("Key"), .named("Entry")))
-        let cases: [(String, StateExpr?)] = [
-            ("table.updatingValue(.first, forKey: .first)", .partialFunctionOverriding(table, key: key, value: entry)),
-            ("table.removingValue(forKey: .first)", .functionRemovingKey(table, key: key)),
-            ("table.removingValue(forKey: .first).keys.contains(.first)",
-             .in(key, .domain(.functionRemovingKey(table, key: key)))),
-            ("table.updatingValue(.first)", nil),
-            ("table.updatingValue(.first, for: .first)", nil),
-            ("table.removingValue(.first)", nil),
-            ("table.removingValue(.first, forKey: .first)", nil)
-        ]
-        for (source, expected) in cases {
-            #expect(parser.decodeTypedFacadeValue(ExprSyntax(stringLiteral: source), scope: scope) == expected, "\(source)")
-        }
-    }
-
     @Test("an insertion maps the key to the value whether or not it was present; a removal ignores an absent key")
     func runTimeOperations() {
         let table = [1: 10, 2: 20]

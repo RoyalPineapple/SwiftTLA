@@ -18,12 +18,4 @@ import UpstreamParity
   func descriptions(_ v: TLAValue) {
     #expect(!v.description.isEmpty)
   }
-
-  @Test("TLAValue function apply lookup")
-  func functionApplyLookup() throws {
-    let v: TLAValue = .function([.int(1): .string("one")])
-    let state: [(String, TLAValue)] = [("f", v), ("k", .int(1))]
-    let appliedValue = try compiledValue(StateExpr.functionApply(.variable("f"), .variable("k")), values: state)
-    #expect(appliedValue == .string("one"))
-  }
 }

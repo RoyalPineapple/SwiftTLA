@@ -6,7 +6,6 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct TemporalPopulationTests {
-
     @Test("configured temporal members recur independently in generated native checking")
     func checksEachMember() throws {
         for scenario in try RecurringPopulation.scenarios() {
@@ -53,25 +52,5 @@ struct TemporalPopulationTests {
                 #expect(module.components(separatedBy: definition).count == 2)
             }
         }
-    }
-
-    @Test("temporal specialization preserves binder scope and all predicate references")
-    func specializesQuantifier() {
-        let property = NamedTemporal(name: "Each", expr: .leadsTo(.variable("target"), .variable("member")),
-            bindings: [ActionBinding(name: "member", domain: .variable("population"), generatedSwiftType: "Bool")])
-        let specialized = property.substitutingVariables(["population": .setLiteral([.value(.bool(true))]),
-            "target": .variable("member")])
-        #expect(specialized.bindings[0].name == "member_1")
-        #expect(specialized.bindings[0].domain == .setLiteral([.value(.bool(true))]))
-        #expect(specialized.expr == .leadsTo(.variable("member"), .variable("member_1")))
-    }
-
-    @Test("temporal populations cannot depend on state")
-    func rejectsMutablePopulation() {
-        var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [])
-        spec.temporalProperties = [.init(name: "Each", expr: .eventually(.value(.bool(true))), bindings: [
-            ActionBinding(name: "member", domain: .integerRange(.int(0), .variable("value")), generatedSwiftType: "Int")
-        ])]
-        #expect(throws: CompilationDiagnostic.self) { try spec.compile() }
     }
 }

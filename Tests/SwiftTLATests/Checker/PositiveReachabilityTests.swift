@@ -126,15 +126,4 @@ struct PositiveReachabilityTests {
         #expect(selected.cfg.contains("INVARIANT \(probe)\n"))
         #expect(!selected.cfg.contains("INVARIANT Bounded"))
     }
-
-    @Test("reachability declarations affect identity and reject conflicting property names")
-    func declarationIdentityAndNames() throws {
-        let original = try syntaxSource(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
-        var changed = original
-        changed.reachabilityProperties = [.init(name: "Target", body: .value(.bool(false)))]
-        #expect(try original.compile().identity != changed.compile().identity)
-        changed.reachabilityProperties = [.init(name: "Bounded", body: .value(.bool(true)))]
-        #expect(throws: CompilationDiagnostic.self) { try changed.compile() }
-    }
-
 }

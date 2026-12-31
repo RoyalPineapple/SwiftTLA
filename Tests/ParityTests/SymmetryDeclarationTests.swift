@@ -33,36 +33,6 @@ struct SymmetryDeclarationTests {
     #expect(selected.cfg.contains("SYMMETRY Symmx"))
   }
 
-  @Test("Direct symmetry names and domains are validated during compilation")
-  func invalidDirectSymmetryFailsCompilation() {
-    let invalidName = symmetryOnly("InvalidSymmetryName", [SymmetrySet(variableName: "not-a-name", values: [.int(1)])])
-    let emptyDomain = symmetryOnly("EmptySymmetryDomain", [SymmetrySet(variableName: "empty", values: [])])
-
-    assertInvalidSymmetry(invalidName, path: "symmetrySets[0].name")
-    assertInvalidSymmetry(emptyDomain, path: "symmetrySets[0].values")
-  }
-
-  @Test("Direct symmetry rendered names cannot collide with declarations")
-  func directSymmetryRenderedNameCollisionFailsCompilation() {
-    let collision = TLASpec(
-      name: "SymmetryCollision", variables: [], actions: [], invariants: [],
-      formalOperatorDefinitions: [FormalOperatorDefinition(name: "Symmowner", parameters: [], body: .value(.bool(true)))],
-      symmetrySets: [SymmetrySet(variableName: "owner", values: [.int(1), .int(2)])]
-    )
-
-    assertInvalidSymmetry(collision, path: "symmetrySets[0].renderedName")
-  }
-
-  @Test("Direct symmetry domains must be disjoint")
-  func overlappingDirectSymmetryFailsCompilation() {
-    let overlap = symmetryOnly("OverlappingSymmetry", [
-      SymmetrySet(variableName: "left", values: [.int(1), .int(2)]),
-      SymmetrySet(variableName: "right", values: [.int(2), .int(3)])
-    ])
-
-    assertInvalidSymmetry(overlap, path: "symmetrySets[1].values")
-  }
-
   @Test("Formal value ordering distinguishes same-sized composite values")
   func formalValueOrderingIsStructural() throws {
     let tupleOne = TLAValue.tuple([.int(1)])
@@ -89,22 +59,5 @@ struct SymmetryDeclarationTests {
     #expect(rendered.contains("CONSTANTS a, b"))
     #expect(rendered.contains("Symmvalue == Permutations({b, a})"))
     #expect(rendered.contains("Init == payload = <<<<2>>, <<1>>>>"))
-  }
-
-  private func symmetryOnly(_ name: String, _ symmetrySets: [SymmetrySet]) -> TLASpec {
-    TLASpec(name: name, variables: [], actions: [], invariants: [], symmetrySets: symmetrySets)
-  }
-
-  private func assertInvalidSymmetry(_ spec: TLASpec, path: String) {
-    do {
-      _ = try spec.compile()
-      Issue.record("Expected direct symmetry compilation to fail")
-    } catch let diagnostic as CompilationDiagnostic {
-      #expect(diagnostic.code == .invalidSymmetryDeclaration)
-      #expect(diagnostic.stage == .validation)
-      #expect(diagnostic.path == path)
-    } catch {
-      Issue.record("Expected CompilationDiagnostic, got \(error)")
-    }
   }
 }

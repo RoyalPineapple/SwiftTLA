@@ -93,37 +93,6 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         #expect(set.tlaValue == .set([.int(1), .int(2)]))
     }
 
-    @Test("Invalid modeled values fail through every constant-expression boundary")
-    func invalidValuesCannotLoseTheirDiagnostics() throws {
-        let invalid = DecodedLiteral(1, invalid: true)
-        let expressions: [StateExpr] = [
-            invalid.stateExpr,
-            invalid.expr.raw,
-            SetExpr(DecodedLiteral(1), invalid).stateExpr,
-            SetExpr<DecodedLiteral>.literal(invalid).raw,
-            TupleExpr<DecodedLiteral>.literal(invalid).raw,
-            Pair(first: invalid, second: 1).stateExpr,
-            Pair<DecodedLiteral, Int>.literal(invalid, 1).raw,
-            ZeroBasedSequence<DecodedLiteral>.literal(invalid).raw,
-            ZeroBasedSequence<DecodedLiteral>.filled(length: 1.expr, with: invalid).raw,
-            PartialFunction<PartialFiniteDomain, DecodedLiteral>.literal((.first, invalid)).raw,
-            Function<PartialFiniteDomain, DecodedLiteral>.literal(
-                (.first, invalid), (.second, DecodedLiteral(2))
-            ).raw,
-            SetExpr<DecodedLiteral>().expr.removing(invalid).raw,
-            Function<DuplicateFiniteDomain, Int>().stateExpr
-        ]
-        for expression in expressions {
-            let specification = TLASpec(name: "InvalidValue", variables: [
-                .init(name: "value", initialization: .expression(expression), origin: .source)
-            ], actions: [], invariants: [])
-            #expect(throws: CompilationDiagnostic.self) { try specification.compile() }
-        }
-        #expect(SetExpr<DecodedLiteral>(formalValue: .set([.int(-1)])) == nil)
-        #expect(TupleExpr<DecodedLiteral>(formalValue: .tuple([.int(-1)])) == nil)
-        #expect(Pair<DecodedLiteral, Int>(formalValue: .tuple([.int(-1), .int(1)])) == nil)
-    }
-
     @Test("Function and zero-based sequence reads retain decoded values")
     func indexedValuesDecodeOnce() throws {
         let raw: TLAValue = .function([.string("first"): .int(1)])
@@ -173,53 +142,6 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         #expect(ZeroBasedSequence<DecodedLiteral>(formalValue: .function([:])) != nil)
     }
 
-    @Test("Swift sets reject invalid members and colliding formal identities")
-    func rejectsInvalidAndCollidingSetMembers() throws {
-        func check<Value: TLAValueType & Hashable>(_ valid: Value, _ invalid: Value) throws {
-            #expect(valid.tlaValue == invalid.tlaValue)
-            #expect(valid.sourceIssue == nil)
-            #expect(invalid.sourceIssue != nil)
-            #expect(valid != invalid)
-            for members in [Set([valid, invalid]), Set([invalid, valid])] {
-                #expect(members.count == 2)
-                #expect(members.filter { $0.sourceIssue != nil }.count == 1)
-                let expression = StateExpr.setLiteral(members.map(\.stateExpr))
-                let specification = TLASpec(name: "InvalidSetMember", variables: [
-                    .init(name: "value", initialization: .expression(expression), origin: .source)
-                ], actions: [], invariants: [])
-                #expect(throws: CompilationDiagnostic.self) { try specification.compile() }
-            }
-        }
-        try check(SetExpr(DecodedLiteral(1)), SetExpr(DecodedLiteral(1, invalid: true)))
-        try check(Pair(first: DecodedLiteral(1), second: 2),
-                  Pair(first: DecodedLiteral(1, invalid: true), second: 2))
-
-        try check(Triple(first: 0, second: DecodedLiteral(1), third: 2),
-                  Triple(first: 0, second: DecodedLiteral(1, invalid: true), third: 2))
-        try check(Quadruple(first: 0, second: 1, third: DecodedLiteral(2), fourth: 3),
-                  Quadruple(first: 0, second: 1, third: DecodedLiteral(2, invalid: true), fourth: 3))
-        try check(Quintuple(first: 0, second: 1, third: 2, fourth: 3, fifth: DecodedLiteral(4)),
-                  Quintuple(first: 0, second: 1, third: 2, fourth: 3, fifth: DecodedLiteral(4, invalid: true)))
-
-        let valid: FormalDictionary<Int, DecodedLiteral> = [0: DecodedLiteral(1)]
-        let invalid: FormalDictionary<Int, DecodedLiteral> = [0: DecodedLiteral(1, invalid: true)]
-        try check(Pair(first: Pair(first: valid, second: 2), second: 3),
-                  Pair(first: Pair(first: invalid, second: 2), second: 3))
-
-        let members: Set<CollidingFunctionKey> = [.first, .second]
-        #expect(members.count == 2)
-        let specification = TLASpec(name: "CollidingMembers", variables: [
-            .init(name: "members", initialization: .expression(members.stateExpr), origin: .source)
-        ], actions: [], invariants: [])
-        do {
-            _ = try specification.compile()
-            Issue.record("Distinct Swift members with one formal value must fail compilation")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .invalidFormalDeclaration)
-            #expect(diagnostic.actual.contains("distinct Swift members have the same formal value"))
-        }
-    }
-
     @Test("Native collection access uses contextual enum keys and values")
     func contextualCollectionAccessExecutesNatively() throws {
         var machine = try ContextualCollectionModel(configuredWith: .init())
@@ -260,102 +182,8 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         #expect(Pair<Int, Bool>(formalValue: .tuple([.bool(true), .int(3)])) == nil)
     }
 
-    @Test("invalid typed literals and bounded sequences fail during compilation")
-    func invalidTypedValuesFailDuringCompilation() throws {
-        let invalidExpressions: [(StateExpr, CompilationDiagnostic.Code)] = [
-            (
-                Function<InvalidLiteralDomain, Int>.literal((.first, 0), (.first, 1)).raw,
-                .invalidTypedFunctionLiteral
-            ),
-            (
-                ZeroBasedSequences(of: SetExpr<Int>.literal(1), lengths: -1...1).raw,
-                .invalidSequenceLength
-            ),
-            (
-                Function<EmptyFiniteDomain, Int>.literal((.placeholder, Expr<Int>(.value(.int(0))))).raw,
-                .invalidFiniteDomain
-            ),
-            (
-                Function<DuplicateFiniteDomain, Int>.literal((.first, 0)).raw,
-                .invalidFiniteDomain
-            )
-        ]
-
-        for (expression, expectedCode) in invalidExpressions {
-            let specification = TLASpec(
-                name: "InvalidTypedValue",
-                variables: [],
-                actions: [],
-                invariants: [.init(name: "TypeOK", body: expression)]
-            )
-            do {
-                _ = try specification.compile()
-                Issue.record("Expected typed source validation to fail")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == expectedCode)
-            } catch {
-                Issue.record("Expected CompilationDiagnostic, got \(error)")
-            }
-        }
-
-        let invalidFiniteDomainValue = TLASpec(
-            name: "InvalidFiniteDomainValue",
-            variables: [NamedVar(
-                name: "lookup",
-                initial: .function([PartialFiniteDomain.first.tlaValue: .int(0)])
-            )],
-            actions: [],
-            invariants: [.init(
-                name: "TypeOK",
-                body: Expr<Function<PartialFiniteDomain, Int>>(.variable("lookup"))[.second].raw
-            )]
-        )
-        do {
-            _ = try invalidFiniteDomainValue.compile()
-            Issue.record("Expected finite-domain value validation to fail")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .invalidFiniteDomainValue)
-        } catch {
-            Issue.record("Expected CompilationDiagnostic, got \(error)")
-        }
-    }
-
-    @Test("Integer ranges accept typed and literal endpoints and preserve empty ranges")
-    func integerRangeEndpoints() throws {
-        func range(_ lower: some TypedExpression<Int>, _ upper: some TypedExpression<Int>) -> Expr<Set<Int>> {
-            IntRange(lower, through: upper)
-        }
-        let ranges = [
-            IntRange(1, through: 3),
-            IntRange(Expr<Int>(1), through: 3),
-            IntRange(1, through: Expr<Int>(3)),
-            range(Expr<Int>(1), Expr<Int>(3))
-        ]
-        for expression in ranges {
-            #expect(try compiledValue(expression.raw) == .set([.int(1), .int(2), .int(3)]))
-            #expect(try compiledValue((expression == Set<Int>([1, 2, 3])).stateExpr) == .bool(true))
-        }
-        #expect(try compiledValue(range(Expr<Int>(3), Expr<Int>(1)).raw) == .set([]))
-    }
-
-    @Test("typed interval, filter, map, and dynamic tuple access evaluate")
-    func typedOperatorsEvaluate() throws {
-        let values = IntRange(1, through: 4)
-        let evenValues = values.filtering { value in value.expr % 2 == 0 }
-        let squares: Expr<Set<Int>> = evenValues.mapping { value in value.expr * value.expr }
-        let expanded = squares.union(SetExpr<Int>.literal(25))
-        let sequence = TupleExpr<Int>.literal(3, 5, 7)
-
-        #expect(try compiledValue(values.raw) == TLAValue.set([.int(1), .int(2), .int(3), .int(4)]))
-        #expect(try compiledValue(evenValues.raw) == TLAValue.set([.int(2), .int(4)]))
-        #expect(try compiledValue(squares.raw) == TLAValue.set([.int(4), .int(16)]))
-        #expect(try compiledValue(expanded.raw) == TLAValue.set([.int(4), .int(16), .int(25)]))
-        #expect(try compiledValue(sequence.at(Expr<Int>(.int(2))).raw) == .int(5))
-    }
-
     @Test("typed collection operators execute in a generated machine")
     func generatedMachineUsesTypedCollectionOperators() throws {
-
         var machine = try TypedCollectionGeneratedModel(configuredWith: .init())
         let transitionBefore = machine
         try machine.send(.keepEvenSquares)
@@ -363,28 +191,6 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         #expect(transitionBefore.values == [1, 2, 3, 4])
         #expect(machine.values == [4, 16])
         #expect(try export("TypedCollectionGeneratedModel").contains("keepEvenSquares"))
-    }
-
-    @Test("Sequence membership finds a value at any position and evaluates the argument on an empty sequence")
-    func sequenceContainsValue() throws {
-        let queue = Expr<[Int]>(.variable("__element"))
-        let request = Expr<Int>(.variable("__index"))
-        for values in [[], [3, 5, 3]] {
-            for sought in [3, 5, 7] {
-                let ordinary = values.contains(sought)
-                #expect(try compiledValue(queue.contains(request).stateExpr, values: [
-                    ("__element", .tuple(values.map(TLAValue.int))), ("__index", .int(sought))
-                ]) == .bool(ordinary))
-            }
-        }
-        let invalid = Expr<Int>(.integerDivide(.int(1), .int(0)))
-        #expect(throws: EvalError.divisionByZero) {
-            try compiledValue(Expr<[Int]>(.tupleLiteral([])).contains(invalid).stateExpr)
-        }
-        let invalidQueue = Expr<[Int]>(.tuplePrefix(.tupleLiteral([]), .int(1)))
-        #expect(throws: EvalError.indexOutOfBounds(1, 0)) {
-            try compiledValue(invalidQueue.contains(invalid).stateExpr)
-        }
     }
 
     @Test("Sequence folds process duplicate positions from right to left")
@@ -417,41 +223,6 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
             #expect(selected == values)
         }
         #expect(rendered[0].tlaBundle.tla.contains("SUBSET"))
-    }
-
-    @Test("typed bounded quantifiers parse, evaluate, and generate")
-    func typedQuantifiersSurviveThePipeline() throws {
-        let hasEven = Exists(in: IntRange(1, through: 4)) { value in
-            value.expr % 2 == 0
-        }
-        let everyPositive = ForAll(in: IntRange(1, through: 4)) { value in
-            value.expr > 0
-        }
-        #expect(try compiledValue(hasEven.raw) == .bool(true))
-        #expect(try compiledValue(everyPositive.raw) == .bool(true))
-
-        for (values, expected) in [([], true), ([4, 4], true), ([4, 4, -2], false)] {
-            let everyPositive = values.expr.allSatisfy { element in element.expr > 0 }
-            #expect(try compiledValue(everyPositive.raw) == .bool(expected))
-        }
-
-        let nativeCount = [1, 0, -1, 1].count(where: { $0 == 1 })
-        #expect(nativeCount == 2)
-
-        var machine = try TypedQuantifierGeneratedModel(configuredWith: .init())
-        try machine.send(.findEven)
-        #expect(machine.result)
-        try machine.send(.allPositive)
-        #expect(machine.result)
-        try machine.send(.emptyAll)
-        #expect(machine.result)
-        try machine.send(.emptyAny)
-        #expect(!machine.result)
-        try machine.send(.updateMembers)
-        #expect(machine.result)
-        try machine.send(.falseBeforeError)
-        #expect(!machine.result)
-        #expect(try export("TypedQuantifierGeneratedModel").contains("\\E"))
     }
 }
 

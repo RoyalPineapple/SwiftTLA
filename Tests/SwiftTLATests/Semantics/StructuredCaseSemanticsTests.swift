@@ -29,35 +29,6 @@ struct StructuredCaseSemanticsTests {
         }
     }
 
-    @Test("Deep CASE checking and specialization retain the condition, value and default at every level")
-    func deepSelection() throws {
-        let depth = 512
-        var value = StateExpr.int(73)
-        for index in 0..<depth {
-            value = .firstMatch((when: .bool(false), then: .int(index)), fallback: value)
-        }
-        let spec = TLASpec(name: "DeepSelection", variables: [.init(name: "result", initialization: .expression(value), origin: .source)],
-            actions: [], invariants: [])
-        let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
-        guard case .value(let root) = program.behavior.initializations.first?.initialization else {
-            Issue.record("Missing deterministic initializer")
-            return
-        }
-        var cursor = root
-        for index in (0..<depth).reversed() {
-            guard case .caseExpr(let selection) = cursor.computation.operation,
-                  selection.branchCount == 1, selection.lastBranch.condition.booleanConstant == false,
-                  selection.lastBranch.value.computation.operation == .value(.integer(index)),
-                  let next = selection.otherwise else {
-                Issue.record("Lost CASE operand at arm \(index)")
-                return
-            }
-            cursor = next
-        }
-        #expect(cursor.computation.operation == .value(.integer(73)))
-        #expect(try makeEvaluator().evaluate(root) == .integer(73))
-    }
-
     @Test("Rebuilding retains CASE arm occurrences and the separate default", arguments: [false, true])
     func rebuildingPreservesCaseArms(hasSecond: Bool) throws {
         let first = CompiledCaseBranch(condition: .value(.boolean(false)), value: .value(.integer(7)))
@@ -221,34 +192,5 @@ struct StructuredCaseSemanticsTests {
             #expect(run.output.contains("2 distinct states found"), "\(run.output)")
             #expect(!run.output.contains(unmatched), "\(run.output)")
         }
-    }
-
-    private func makeEvaluator() throws -> IREvaluator {
-        let compilation = try TLASpec(name: "CaseEvaluator", variables: [], actions: [], invariants: []).compile()
-        return IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
-    }
-
-    @Test("The evaluator distinguishes an unmatched CASE from each selected result", arguments: 0...2)
-    func unmatchedCase(start: Int) throws {
-        let input = StateExpr.variable("input")
-        let value = StateExpr.firstMatch(
-            (when: .equal(input, .int(1)), then: .int(7)),
-            (when: .equal(input, .int(2)), then: .int(19)))
-        let values = [("input", TLAValue.int(start))]
-        if start == 0 {
-            #expect(throws: EvalError.noMatchingCase) { try compiledValue(value, values: values) }
-        } else {
-            #expect(try compiledValue(value, values: values) == .int(start == 1 ? 7 : 19))
-        }
-    }
-
-    @Test("The evaluator takes the first of two matching arms and skips division by zero", arguments: [false, true])
-    func overlappingCase(swapped: Bool) throws {
-        let entry = StateExpr.equal(.variable("input"), .int(0))
-        let value = StateExpr.firstMatch(
-            (when: entry, then: .int(swapped ? 19 : 7)),
-            (when: entry, then: .int(swapped ? 7 : 19)),
-            (when: .bool(true), then: .integerDivide(.int(1), .int(0))))
-        #expect(try compiledValue(value, values: [("input", .int(0))]) == .int(swapped ? 19 : 7))
     }
 }

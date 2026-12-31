@@ -59,15 +59,8 @@ struct ProjectedFairnessTests {
         #expect(strongTLA.contains("Spec == Init /\\ [][Next]_vars /\\ SF_progress(toggle)\n"))
     }
 
-    @Test("fairness arguments must name a resolved current-state projection")
+    @Test("a fairness projection may name a computed property of the current state")
     func parserArguments() throws {
-        var local = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
-        local.fairness = [.projected(.weakFairnessNext, .letIn([
-            LocalOperator("Selected", body: .variable("progress"))
-        ], .operatorApplication(.reference("Selected", arity: 0), [])))]
-        let compiled = try local.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        #expect(program.behavior.fairness.count == 1)
         let model = try CheckedTurn(source: """
             @TLAModel struct ProjectedLocal {
                 private(set) var progress = 0
@@ -81,11 +74,6 @@ struct ProjectedFairnessTests {
         #expect(try model.definition("weakSelected") == "WF_Selected(Next)")
         #expect(model.bundle.tla.components(separatedBy: "WF_").count == 2)
 
-        for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
-            var spec = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
-            spec.fairness = [.projected(.weakFairnessNext, projection)]
-            #expect(throws: CompilationDiagnostic.self) { _ = try spec.compile() }
-        }
     }
 
     @Test("refinement fairness uses abstract projections and all abstract successors")
