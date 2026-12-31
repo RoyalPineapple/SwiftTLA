@@ -81,9 +81,16 @@ package struct MessageDemand: Hashable, Sendable, Codable {
         queues.merge(next.queues) { Stmt.reserving($0, rate: $1) }
     }
 
+    /// Either demand, never both. Outputs by case stay by case only when one side's cases cover the other's: two
+    /// alternatives that say different cases become that many outputs of any case, or the join would charge both.
     package func joining(_ other: Self) -> Self {
-        Self(copies: max(copies, other.copies), cases: cases.merging(other.cases, uniquingKeysWith: max),
-             queues: queues.merging(other.queues, uniquingKeysWith: max))
+        let queues = queues.merging(other.queues, uniquingKeysWith: max)
+        let cases = cases.merging(other.cases, uniquingKeysWith: max)
+        if (cases == self.cases && copies >= other.copies) || (cases == other.cases && other.copies >= copies) {
+            return Self(copies: max(copies, other.copies), cases: cases, queues: queues)
+        }
+        let total = { (demand: Self) in demand.cases.values.reduce(demand.copies) { Stmt.reserving($0, rate: $1) } }
+        return Self(copies: max(total(self), total(other)), queues: queues)
     }
 
     /// The messages this demand adds once `receiver`'s outputs are charged at its response rows.
@@ -332,6 +339,36 @@ extension Stmt {
         return rates
     }
 
+    /// Alternatives: the larger count per queue. Outputs by case (only in response rows) stay by case when one side's
+    /// cases cover the other's; otherwise each side's outputs on that field count as outputs of any case, so that two
+    /// arms that say different cases are not charged both.
+    private static func joining<Destination: Hashable>(_ left: [Destination: Int], _ right: [Destination: Int]) -> [Destination: Int] {
+        var joined = left.merging(right, uniquingKeysWith: max)
+        guard let left = left as? [MessageDestination: Int], let right = right as? [MessageDestination: Int] else { return joined }
+        func cases(_ row: [MessageDestination: Int], _ field: FieldID) -> [Int: Int] {
+            var found: [Int: Int] = [:]
+            for (destination, count) in row {
+                if case .output(field, let said) = destination { found[said] = count }
+            }
+            return found
+        }
+        var fields: Set<FieldID> = []
+        for case .output(let field, case: _) in joined.keys.compactMap({ $0 as? MessageDestination }) { fields.insert(field) }
+        for field in fields {
+            let (mine, theirs) = (cases(left, field), cases(right, field))
+            let both = mine.merging(theirs, uniquingKeysWith: max)
+            let (anyMine, anyTheirs) = (left[.queue(field, path: [])] ?? 0, right[.queue(field, path: [])] ?? 0)
+            if (both == mine && anyMine >= anyTheirs) || (both == theirs && anyTheirs >= anyMine) { continue }
+            guard let any = MessageDestination.queue(field, path: []) as? Destination else { continue }
+            func total(_ row: [MessageDestination: Int], _ said: [Int: Int]) -> Int {
+                said.values.reduce(row[.queue(field, path: [])] ?? 0) { reserving($0, rate: $1) }
+            }
+            for said in both.keys { if let key = MessageDestination.output(field, case: said) as? Destination { joined[key] = nil } }
+            joined[any] = max(total(left, mine), total(right, theirs))
+        }
+        return joined
+    }
+
     /// Sends in sequence add up. Alternatives take the larger count per resolved queue.
     /// With `outputCases`, an output said on that field keeps its case; otherwise every output counts on its queue.
     fileprivate static func mostMessages<Destination: Hashable, Failure: Error>(
@@ -362,7 +399,7 @@ extension Stmt {
                                             responses: responses, resolving: resolve)
                 let right = try mostMessages(in: no, throughCopies: throughCopies, outputs: outputs, outputCases: outputCases,
                                              responses: responses, resolving: resolve)
-                most.merge(left.merging(right, uniquingKeysWith: max), uniquingKeysWith: { reserving($0, rate: $1) })
+                most.merge(joining(left, right), uniquingKeysWith: { reserving($0, rate: $1) })
             case .when, .assertion, .pick, .request:
                 break
             }

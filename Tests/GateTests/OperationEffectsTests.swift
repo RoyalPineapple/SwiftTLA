@@ -182,6 +182,52 @@ struct OperationEffectsTests {
         #expect(tla.contains("Len(svc_inbox) <= \(3 - also)"), "\(tla)")
     }
 
+    /// The middle says one of three outputs for each inner output. Both the outputs it passes up and the holder's
+    /// sends take the larger branch, never the sum of the branches.
+    @Test func outputsSaidAgainOnDifferentBranchesCountOnce() throws {
+        let input = #"""
+            @TLAModel struct Sink {
+                private(set) var received = 0
+                @Action mutating func accept() { received += 1 }
+            }
+            @TLAModel struct Inner {
+                @Outputs enum Output: Hashable, Sendable { case x(flag: Bool) }
+                private(set) var runs = 0
+                @Action mutating func run(@In([false, true]) flag: Bool) { outputs.x(flag: flag); runs += 1 }
+            }
+            @TLAModel struct Middle {
+                @Outputs enum Output: Hashable, Sendable { case a, b, c }
+                @Owned private(set) var inner = Inner()
+                private(set) var other = false
+                @Action mutating func run(@In([false, true]) flag: Bool) { inner.run(flag: flag) }
+                @Outputs(of: \Self.inner)
+                private mutating func heard(_ output: Inner.Output) {
+                    switch output {
+                    case .x(let flag):
+                        if flag { outputs.a() } else if other { outputs.b() } else { outputs.c() }
+                    }
+                }
+            }
+            @TLAModel struct Holder {
+                @Linked(capacity: 3) var svc = Sink()
+                @Owned private(set) var m = Middle()
+                @Action mutating func go(@In([false, true]) flag: Bool) { m.run(flag: flag) }
+                @Outputs(of: \Self.m)
+                private mutating func heard(_ output: Middle.Output) throws {
+                    switch output {
+                    case .a, .b, .c: try $svc.send(.accept)
+                    }
+                }
+            }
+            """#
+        let result = Gate.check(source: input, file: "Holder.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let middle = try #require(result.memberRecords.first { $0.name == "Middle" })
+        #expect(result.effects[middle.key]?.operations["run"]?.outputs == 1)
+        let holder = try #require(result.memberRecords.first { $0.name == "Holder" })
+        #expect(result.effects[holder.key]?.operations["go"]?.links == ["svc": 1])
+    }
+
     @Test func aBoundReceiverMergesRequirementsBeforeTakingAnAlternative() throws {
         let input = #"""
             @TLAModel struct Sink {

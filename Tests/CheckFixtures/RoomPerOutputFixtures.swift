@@ -29,7 +29,7 @@ struct RoomPerOutputHolder {
     private(set) var calls = 0
     @Action mutating func go(@In([false, true]) f: Bool) throws {
         try #when(calls < 2)
-        try m.run(f: f)
+        m.run(f: f)
         calls += 1
     }
     @Invariant var neverCalled: Bool { calls == 0 }
@@ -62,8 +62,8 @@ struct RoomPerOutputMiddle {
     @Linked var svc = RoomPerOutputService()
     @Owned private(set) var m = RoomPerOutputMember()
     private(set) var log = 0
-    @Action mutating func go(f: Bool) throws {
-        try m.run(f: f)
+    @Action mutating func go(f: Bool) {
+        m.run(f: f)
     }
     @Outputs(of: \Self.m)
     private mutating func heard(_ output: RoomPerOutputMember.Output) throws {
@@ -93,8 +93,8 @@ struct RoomTwoLevelMiddle {
     @Outputs enum Output: Hashable, Sendable { case b, c }
     @Owned private(set) var inner = RoomTwoLevelInner()
     private(set) var runs = 0
-    @Action mutating func run() throws {
-        try inner.run()
+    @Action mutating func run() {
+        inner.run()
         runs += 1
     }
     @Outputs(of: \Self.inner)
@@ -116,7 +116,7 @@ struct RoomTwoLevelHolder {
     private(set) var calls = 0
     @Action mutating func go() throws {
         try #when(calls < 2)
-        try m.run()
+        m.run()
         calls += 1
     }
     @Invariant var neverCalled: Bool { calls == 0 }
@@ -148,7 +148,7 @@ struct RoomTwoLevelAckHolder {
     private(set) var acks = 0
     @Action mutating func go() throws {
         try #when(calls < 2)
-        try m.run()
+        m.run()
         calls += 1
     }
     @Invariant var noTwoCallsBeforeAnAck: Bool { !(calls == 2 && acks == 0) }
