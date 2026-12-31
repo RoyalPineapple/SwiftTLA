@@ -154,36 +154,59 @@ extension SwiftEmitter {
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
-        let argument = binding.flatMap { value in
-            let parameter = api[value.binder]
-            return parameter.isPublic ? "(\(parameter.argumentPrefix)\(binder(value.binder)))" : nil
-        } ?? ""
+        return try assertionCheck(function, at: at, of: api, waits: waits, configurationParameters: configurationParameters)
+    }
+
+    /// An `assert` in an `@Action`, named as the export numbers it (`CompilerAssertionName.step`). The check runs the
+    /// author's method for each value of its parameters and asks whether that `assert` failed on a way through it.
+    func stepAssertion(named name: String, function: String, configurationParameters: String) throws -> String? {
+        for api in model.api.actions {
+            let action = program[api.compiledAction]
+            let prefix = String(CompilerAssertionName.step(label: action.declaration.name, ordinal: 0).dropLast())
+            guard name.hasPrefix(prefix), let ordinal = Int(name.dropFirst(prefix.count)),
+                  let method = authoredMethod(of: api.compiledAction), method.turn == nil else { continue }
+            // Each assertion the body reaches has its own claim, in the same order. A count that differs places none.
+            let sites = model.surface.actionAssertions[method.name] ?? []
+            let claims = program.behavior.invariants.filter { $0.name.hasPrefix(prefix) && Int($0.name.dropFirst(prefix.count)) != nil }
+            let site = sites.count == claims.count && sites.indices.contains(ordinal) ? sites[ordinal] : nil
+            let at = site.flatMap { model.surface.assertionLocations[$0] }.map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
+            return try assertionCheck(function, at: at, of: api, waits: [], configurationParameters: configurationParameters)
+        }
+        return nil
+    }
+
+    /// `function`, which runs the author's method of `api` for each value of its parameters, in a state where `waits`
+    /// hold, and answers whether the `assert` at `at` (any, for `nil`) held on every way through it.
+    private func assertionCheck(
+        _ function: String, at: String, of api: GeneratedMachineAPI.Action, waits: [String], configurationParameters: String
+    ) throws -> String {
+        let action = program[api.compiledAction]
+        let arguments = api.bindings.filter(\.isPublic).map { "\($0.argumentPrefix)\(binder($0.binder))" }
         let request = hasServiceReplies ? ", requesting: { _ in nil }" : ""
         let answer = """
-        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(argument),
-                                          query: query) { action, cursor, accept in
+        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(
+            arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"), query: query) { action, cursor, accept in
             try state._visitOutcomes(for: action\(request), resuming: cursor, accept)
         }
         """
-        let waiting = waits.joined(separator: ", ")
-        let signature = "private static func \(function)(in state: Self\(configurationParameters), "
-            + "reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType)"
-        guard let binding else {
-            return """
-            \(signature) {
-                \(waits.isEmpty ? "" : "guard \(waiting) else { return true }")
-                return \(answer)
-            }
-            """
+        guard !action.bindings.isEmpty else {
+            let waiting = waits.isEmpty ? "" : "guard \(waits.joined(separator: ", ")) else { return true }\n"
+            return assertionFunction(function, configurationParameters: configurationParameters, body: waiting + "return " + answer)
         }
-        return """
-        \(signature) {
-            for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "state").values) {
-                \(waits.isEmpty ? "" : "guard \(waiting) else { continue }")
-                let _holds = \(answer)
-                guard _holds else { return false }
-            }
-            return true
+        // One loop for each parameter, the first outermost. The first value whose way through fails answers.
+        var body = (waits.isEmpty ? "" : "guard \(waits.joined(separator: ", ")) else { continue }\n")
+            + "let _holds = \(answer)\nguard _holds else { return false }"
+        for binding in action.bindings.reversed() {
+            body = "for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "state").values) {\n\(body)\n}"
+        }
+        return assertionFunction(function, configurationParameters: configurationParameters, body: body + "\nreturn true")
+    }
+
+    private func assertionFunction(_ function: String, configurationParameters: String, body: String) -> String {
+        """
+        private static func \(function)(in state: Self\(configurationParameters), \
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType) {
+            \(body)
         }
         """
     }

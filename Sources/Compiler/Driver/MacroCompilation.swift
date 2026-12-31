@@ -42,8 +42,11 @@ package struct GeneratedSurface: Sendable {
     package var emitsValueStep = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
-    /// The source location of each process assertion's call, its opening parenthesis, as the model's `assert` reports it.
+    /// The source location of each assertion's call, its opening parenthesis, as the model's `assert` reports it.
     package var assertionLocations: [SourceSpan: String] = [:]
+    /// The assertions each action reaches, by the action's Swift name, in the order its body reaches them (an
+    /// inlined helper's at each call). The check runs the author's method to test one of them.
+    package var actionAssertions: [String: [SourceSpan]] = [:]
     /// The Swift method of each action or process turn.
     package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.

@@ -1789,6 +1789,12 @@ extension SwiftEmitter {
     }
 
     /// The author's method that `action` runs, when the machine steps through it.
+    /// Whether a claim asks if an `assert` failed in a step: the check runs that step from the state it asks about.
+    var checksAssertions: Bool {
+        authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false }
+            || program.behavior.invariants.contains { CompilerAssertionName.contains($0.name) }
+    }
+
     func authoredMethod(of action: ActionID) -> MacroCompilation.Method? {
         model.methods[action]
     }
@@ -2341,7 +2347,7 @@ extension SwiftEmitter {
         }
         @_documentation(visibility: internal)
         public static var _needsPendingSource: \(nativeBoolType) {
-            \(!enabledActionIDs.isEmpty || authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false })
+            \(!enabledActionIDs.isEmpty || checksAssertions)
         }
         private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> \(nativeBoolType) {
             try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query\(memberSite)) { probe, accept in
@@ -2487,23 +2493,18 @@ extension SwiftEmitter {
             let property = ".\(propertyCases[invariant.id]!)"
             var selected = "SwiftTLA._nativeSetContains(checking, \(property))"
             let failed: String
-            // An assertion belongs to the point inside a step where it was written.
-            // Unlike an @Invariant, it has no getter on the author's struct.
+            // An assertion belongs to the point inside a step where it was written. Unlike an @Invariant, it has no
+            // getter on the author's struct: the check runs the author's step and asks whether that assertion failed.
             let layout = program.layout.stateProperties[ordinal]
-            if layout.reference == nil, let declaration = try turnAssertion(named: invariant.name, function: "_assertion\(ordinal)",
-                configurationParameters: configurationParameters) {
+            let function = "_assertion\(ordinal)"
+            if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
+                guard let declaration = try turnAssertion(named: invariant.name, function: function,
+                                                          configurationParameters: configurationParameters)
+                        ?? stepAssertion(named: invariant.name, function: function, configurationParameters: configurationParameters)
+                else { throw unsupported("the assertion \(invariant.name) without the author's step") }
                 bindsInvariants = true
                 declarations += try fragments.declarations(declaration)
-                failed = "try !Self._assertion\(ordinal)(in: self\(arguments), reading: query)"
-            } else if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
-                guard let query = invariant.loweredQuery else { throw unsupported("missing assertion body") }
-                let body = try projectingStateOnce { emitter in try emitter.expression(query.expression) }
-                declarations += try fragments.declarations("""
-                private static func _assertion\(ordinal)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
-                    \(body)
-                }
-                """)
-                failed = "try !Self._assertion\(ordinal)(in: self\(arguments))"
+                failed = "try !Self.\(function)(in: self\(arguments), reading: query)"
             } else {
                 guard let authored = model.surface.authoredStruct, let claim = authored.invariants[layout.declaration.name],
                       invariant.body.matches(swift: claim.getter, formal: layout.declaration.name) else {
