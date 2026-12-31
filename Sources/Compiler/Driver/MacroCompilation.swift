@@ -138,6 +138,10 @@ package struct GeneratedSurface: Sendable {
         /// Bound two-endpoint readers for declarations containing a selected step.
         package var temporalMoves: [String: String] = [:]
         package var temporalLabels: [String: [String?]] = [:]
+        /// For each claim made once per value, by formal name: the method of the author's struct that gives the values of
+        /// each parameter (`StructModelSyntax.domainFunctions`), or `nil` for a parameter whose values are every value of
+        /// its type.
+        package var temporalDomains: [String: [String?]] = [:]
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.
         package var temporalMarks: [String: TemporalMark] = [:]
