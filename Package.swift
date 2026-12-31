@@ -131,6 +131,7 @@ let package = Package(
             "SwiftTLACompilerSupport",
             "SwiftTLACheckedModel",
             "SwiftTLAGateCore",
+            "SwiftTLAExport",
             "SwiftTLAStandardLibraries",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

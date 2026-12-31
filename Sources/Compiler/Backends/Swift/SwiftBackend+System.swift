@@ -4,6 +4,7 @@ import struct SwiftTLACheckedModel.OperationEffects
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import enum SwiftTLACheckedModel.Stmt
+import struct SwiftTLAExport.FormalNames
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -197,7 +198,7 @@ extension SwiftBackend {
         // Reads of both endpoints can call private helpers. Keep those bodies and fixed
         // domains on the declaration, even when the binding lives in another file.
         let access = system.targetBinding ? "" : "private "
-        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
+        let claims = system.claims.enumerated().compactMap { index, claim -> String? in
             switch claim.kind {
             case .move:
                 guard let body = claim.declaration.bindings.first?.accessorBlock?.getterBody else {
@@ -365,8 +366,9 @@ extension SwiftBackend {
             }
             projection.append("\(role): .init(\(inputs.joined(separator: ", ")))")
         }
+        let formalNames = try FormalNames(model)
         let formal = model.settings.enumerated().map { index, setting in
-            (name: setting.name.tla ?? setting.name.unescapedSwift, path: binding.settingPaths[index] ?? [setting.name.unescapedSwift])
+            (name: formalNames.settings[index].text, path: binding.settingPaths[index] ?? [setting.name.unescapedSwift])
         }
         guard Set(formal.map(\.path)) == paths, formal.count == paths.count,
               binding.suppliedRoles.keys.allSatisfy({ role in fields.contains { $0.name == role } }) else {
@@ -656,8 +658,8 @@ extension SwiftBackend {
                                           actionCount: Int) throws -> String {
         let emitter = SwiftEmitter(model: compiled)
         var cases: [String] = []
-        let inputs = compiled.inputActions.map { api, method in
-            let formal = compiled.program[api.compiledAction].renderedName
+        let inputs = try compiled.inputActions.map { api, method in
+            let formal = try compiled.formalName(of: compiled.program[api.compiledAction])
             return "\(String(reflecting: formal)): \(String(reflecting: method.name))"
         }
         let lift = emitter.usesActionAsStepInput ? "" : "._ownerAction"
@@ -1020,16 +1022,34 @@ extension SwiftBackend {
             system.reads.contains(getter) ? system.reads.expression(getter, on: "_model", query: "_query")
                 : claimRead(getter, on: "_model", in: system)
         }
-        let actionConstraints = system.actionConstraints.map { constraint in
+        // A claim's name in reports and comparisons is the exported operator's, which the export chooses. A generic
+        // holder (a template) has no checked model and no exported module: its claims keep their authored names.
+        let checkedModel = system.own?.checked.model
+        let exported = try checkedModel.map { try FormalNames($0) }
+        func formalClaim(_ swiftName: String, authored: String) throws -> String {
+            guard let checkedModel, let exported else { return authored }
+            guard let index = checkedModel.claims.firstIndex(where: { $0.name.unescapedSwift == swiftName }) else {
+                throw SourceParseDiagnostic(message: "The claim '\(swiftName)' needs its checked declaration.", source: host)
+            }
+            return exported.claims[index].text
+        }
+        func formalRefinement(_ swiftName: String, authored: String) throws -> String {
+            guard let checkedModel, let exported else { return authored }
+            guard let index = checkedModel.refinements.firstIndex(where: { $0.name.unescapedSwift == swiftName }) else {
+                throw SourceParseDiagnostic(message: "The refinement '\(swiftName)' needs its checked declaration.", source: host)
+            }
+            return exported.refinements[index].text
+        }
+        let actionConstraints = try system.actionConstraints.map { constraint in
             let method = constraint.check.name.unescapedSwift
-            let label = constraint.check.name.tla ?? method
+            let label = try formalClaim(method, authored: constraint.check.name.tla ?? method)
             let check = system.reads.expression(method, on: "_model", query: "_query", arguments: "next: _next")
             return "(name: \(String(reflecting: label)), observesSystem: .\(constraint.observesSystem.rawValue), "
                 + "allows: { _model, _next, _query in \(check) })"
         }
         var assumptions: [String] = []
         var constraints: [String] = []
-        let claims = system.claims.enumerated().compactMap { index, claim -> String? in
+        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
             let readsEnabledness: Bool
             if case .marked(_, let source?) = claim.kind {
                 readsEnabledness = system.reads.contains(claim.name) || system.reads.contains(Name.unescaped(source))
@@ -1039,21 +1059,27 @@ extension SwiftBackend {
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: .\(claim.observesSystem.rawValue)"
                 + (readsEnabledness ? ", readsEnabledness: true" : "")
+            // A temporal claim keeps its Swift name in the system's table; the others are exported operators.
+            let formal: String
+            switch claim.kind {
+            case .assumption, .constraint, .invariant, .move: formal = try formalClaim(claim.name, authored: claim.formalName)
+            default: formal = claim.name
+            }
             switch claim.kind {
             case .assumption:
-                assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { \(claimRead(claim.name, on: "$0", in: system)) })")
+                assumptions.append("(name: \(String(reflecting: formal)), holds: { \(claimRead(claim.name, on: "$0", in: system)) })")
                 return nil
             case .constraint:
-                constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: .\(claim.observesSystem.rawValue), "
+                constraints.append("(name: \(String(reflecting: formal)), observesSystem: .\(claim.observesSystem.rawValue), "
                     + "holds: { _model, _query in \(read(claim.name)) })")
                 return nil
             case .invariant:
                 let check = system.reads.contains(claim.name) ? read(claim.name) : "Self._readInvariant\(index)(_model)"
-                return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
+                return ".invariant(.\(name(claim.name)), name: \(String(reflecting: formal)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ _model, _query in \(check) }"
             case .move:
-                return ".move(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
+                return ".move(.\(name(claim.name)), name: \(String(reflecting: formal)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ $1._swiftTLAPrevious_\(claim.name)($0, reading: $2) }"
             case .reachable:
@@ -1078,7 +1104,8 @@ extension SwiftBackend {
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
-                return ".refinement(.\(name(formalName)), name: \(String(reflecting: formalName)), swiftName: \(String(reflecting: claim.name)), "
+                let exportedName = try formalRefinement(claim.name, authored: formalName)
+                return ".refinement(.\(name(formalName)), name: \(String(reflecting: exportedName)), swiftName: \(String(reflecting: claim.name)), "
                     + "target: \(target)._checkerSubject, "
                     + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { \(claimRead(claim.name, on: "$0", in: system)) }"
             }

@@ -125,9 +125,8 @@ extension SwiftEmitter {
             return "\\Self.\(variable.swiftIdentifier): \(String(reflecting: field.name.displayLabel ?? field.name.unescapedSwift))"
         }.joined(separator: ",\n")
         let stateFormalNames = api.variables.map { variable in
-            let declaration = program.layout.variables[variable.id.ordinal]
-            return "\\Self.\(variable.swiftIdentifier): .init(swiftName: \(String(reflecting: variable.argumentLabel)), "
-                + "formalName: \(String(reflecting: declaration.formalName)))"
+            "\\Self.\(variable.swiftIdentifier): .init(swiftName: \(String(reflecting: variable.argumentLabel)), "
+                + "formalName: \(String(reflecting: model.formalName(of: variable.id))))"
         }.joined(separator: ",\n")
         let equality = IdentityMembers.structBodies(publicIdentity).equality
         declarations += try nativeDeclarations("""
@@ -316,12 +315,11 @@ extension SwiftEmitter {
                 \(formalBody)
             }
             """ : ""
-        let inputs = model.inputActions.sorted {
+        let inputs = try model.inputActions.sorted {
             program[$0.action.compiledAction].declaration.name < program[$1.action.compiledAction].declaration.name
         }.map { entry, method in
-            let action = program[entry.compiledAction]
-            let name = method.name
-            return "\(String(reflecting: name)): \(String(reflecting: action.renderedName))"
+            let formal = try model.formalName(of: program[entry.compiledAction])
+            return "\(String(reflecting: method.name)): \(String(reflecting: formal))"
         }
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
@@ -1460,7 +1458,7 @@ extension SwiftEmitter {
             let type = program.variableTypes[variable.id]!
             return """
             guard let _json\(index) = formalJSON.value(for: SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))) else {
-                throw TLAStateProjectionDiagnostic.invalidKey(path: \(String(reflecting: variable.formalName)))
+                throw TLAStateProjectionDiagnostic.invalidKey(path: \(String(reflecting: model.formalName(of: variable.id))))
             }
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
             """
@@ -1958,7 +1956,8 @@ extension SwiftEmitter {
         let reply = returnsValue(name)
         if reply {
             entry = "var _reply: SwiftTLA.TransitionEffectObservation?"
-            call = "_reply = try SwiftTLA._linkedResult(\(invoke), operation: \(String(reflecting: action.renderedName)))"
+            let operation = try model.formalName(of: action)
+            call = "_reply = try SwiftTLA._linkedResult(\(invoke), operation: \(String(reflecting: operation)))"
         }
         let counters = authoredProcesses.indices.compactMap { ordinal in counter(of: ordinal).map { (ordinal, $0) } }
         if !counters.isEmpty {
@@ -2162,7 +2161,7 @@ extension SwiftEmitter {
                 let match = ".\(api.swiftIdentifier)(\(admitPattern.joined(separator: ", ")))"
                 admitCases.append("case \(match):\n\(checks.joined(separator: "\n"))\nreturn true")
             }
-            let formalName = action.renderedName
+            let formalName = try model.formalName(of: action)
             let arguments = recordedArguments.isEmpty ? "" : "(" + recordedArguments.joined(separator: ", ") + ")"
             var recordedName = formalName
             var decoded = ".\(api.swiftIdentifier)\(arguments)"
@@ -2445,7 +2444,12 @@ extension SwiftEmitter {
             throw unsupported("the checked constraints do not match the model's declarations")
         }
         for (clauses, property) in [(constraints, "stateConstraintNames"), (transitions, "actionConstraintNames")] where !clauses.isEmpty {
-            let list = clauses.map { String(reflecting: $0.formalName) }.joined(separator: ", ")
+            let list = try clauses.map { clause -> String in
+                guard let name = model.formalName(ofClaim: clause.formalName) else {
+                    throw unsupported("a constraint the gate did not check: \(clause.swiftName)")
+                }
+                return String(reflecting: name)
+            }.joined(separator: ", ")
             declarations += try fragments.declarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
         }
         let reading = "reading query: SwiftTLA._AuthoredCursor.Query = .observation"
@@ -2709,10 +2713,10 @@ extension SwiftEmitter {
                 matcher = "{ _ in true }"
             case .action(let id):
                 let action = actions[id.ordinal]
-                name = program[id].renderedName
+                name = try model.formalName(of: program[id])
                 matcher = "{ action in if case .\(action.swiftIdentifier) = action { return true }; return false }"
             case .actionGroup(let ids):
-                name = ids.map { program[$0].renderedName }.joined(separator: " or ")
+                name = try ids.map { try model.formalName(of: program[$0]) }.joined(separator: " or ")
                 let cases = ids.map { id -> String in
                     let action = actions[id.ordinal]
                     return "if case .\(action.swiftIdentifier) = action { return true }"
@@ -2727,7 +2731,7 @@ extension SwiftEmitter {
                 }
                 let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                 name = FormalActionCall(
-                    name: program[call.action].renderedName,
+                    name: try model.formalName(of: program[call.action]),
                     arguments: try call.arguments.map { try $0.rendered(using: program.layout) }
                 ).description
                 matcher = "{ \(captureList)action in action == \(value) }"

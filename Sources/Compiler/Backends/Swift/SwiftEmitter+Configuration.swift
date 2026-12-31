@@ -56,14 +56,13 @@ extension SwiftEmitter {
             "\\Configuration.`\($0.reference.name)`: \(String(reflecting: $0.reference.displayLabel ?? $0.reference.name))"
         }.joined(separator: ",\n")
         let formalNames = try parameters.map { parameter in
-            guard let formalName = program.binderNames[parameter.binder] else {
-                throw unsupported("unresolved configuration parameter: \(parameter.reference.name)")
-            }
-            return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), formalName: \(String(reflecting: formalName)))"
+            let formalName = try model.formalName(of: parameter)
+            return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), "
+                + "formalName: \(String(reflecting: formalName)))"
         }.joined(separator: ",\n")
         let owner = isAuthored ? "input" : "self"
         let formalParameters = try parameters.map { parameter in
-            let name = String(reflecting: parameter.reference.name)
+            let name = String(reflecting: try model.formalName(of: parameter))
             let type = program.bindingTypes[parameter.binder]!
             let input = try nativeConfigurationValue(owner + ".`" + parameter.reference.name + "`",
                 field: parameter.reference.name, type: type)

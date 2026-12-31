@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACheckedModel
+import struct SwiftTLAExport.FormalNames
 import enum SwiftTLAGateCore.Gate
 
 extension SwiftBackend {
@@ -12,6 +13,7 @@ extension SwiftBackend {
               inputs.count == binding.actionMethods.count else {
             throw SourceParseDiagnostic(message: "Resolve all input domains before binding this holder.", source: binding.declaration)
         }
+        let formalNames = try FormalNames(model)
         var declarations: [String] = []
         var entries: [String] = []
         var ingress: [String] = []
@@ -75,7 +77,10 @@ extension SwiftBackend {
                 """)
             let actual = names.map { $0 + ".tlaValue" }.joined(separator: ", ")
             let labels = header.parameters.map { String(reflecting: $0.label) }.joined(separator: ", ")
-            let label = String(reflecting: input.name.tla ?? name)
+            guard let action = model.actions.firstIndex(of: input) else {
+                throw SourceParseDiagnostic(message: "Resolve all input domains before binding this holder.", source: binding.declaration)
+            }
+            let label = String(reflecting: formalNames.actions[action].text)
             declarations.append("\(label): \(String(reflecting: name))")
             calls.append("case \(exposed(pattern)): return (.init(name: \(label), arguments: [\(actual)]), [\(labels)])")
         }
