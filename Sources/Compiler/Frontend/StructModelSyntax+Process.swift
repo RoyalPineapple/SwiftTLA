@@ -196,6 +196,17 @@ extension StructModelSyntax {
         }
     }
 
+    /// The turns the machine runs between a process's awaits, as the gate read them from the author's process: the
+    /// author's statements and, after a `@Linked` await, the request it records. They write the author's private state, so
+    /// the model's own file declares them even when the gate plugin writes the rest of the machine.
+    package static func continuationMethods(
+        in model: StructDeclSyntax, checked: Gate.DeclarationResult, memberSteps: Set<String>
+    ) throws -> [FunctionDeclSyntax] {
+        guard let header = checked.header, !header.processes.isEmpty else { return [] }
+        return try processMethods(header, in: model, checked: checked, memberSteps: memberSteps)
+            .flatMap { try $0.executableImplicitMethods() }
+    }
+
     static func processMethods(
         _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult,
         memberSteps: Set<String>

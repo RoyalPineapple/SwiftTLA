@@ -18,7 +18,7 @@ extension SwiftBackend {
                 guard case .invariant = claim.kind else { continue }
                 readers.append("""
                     fileprivate static func _readInvariant\(index)(_ model: Model) -> \(nativeBoolType) {
-                        model.`\(claim.name)`
+                        \(SwiftBackend.claimRead(claim.name, on: "model", in: system))
                     }
                     """)
                 guard let access = InvariantQueries.access(claim.declaration.modifiers) else { continue }

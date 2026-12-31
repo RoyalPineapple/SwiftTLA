@@ -1017,7 +1017,8 @@ extension SwiftBackend {
             """
         }
         func read(_ getter: String) -> String {
-            system.reads.expression(getter, on: "_model", query: "_query")
+            system.reads.contains(getter) ? system.reads.expression(getter, on: "_model", query: "_query")
+                : claimRead(getter, on: "_model", in: system)
         }
         let actionConstraints = system.actionConstraints.map { constraint in
             let method = constraint.check.name.unescapedSwift
@@ -1040,7 +1041,7 @@ extension SwiftBackend {
                 + (readsEnabledness ? ", readsEnabledness: true" : "")
             switch claim.kind {
             case .assumption:
-                assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")
+                assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { \(claimRead(claim.name, on: "$0", in: system)) })")
                 return nil
             case .constraint:
                 constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: .\(claim.observesSystem.rawValue), "
@@ -1071,11 +1072,7 @@ extension SwiftBackend {
                 return "\(temporal), ids: { _model in _model._swiftTLAClaimIds_\(claim.name)() }, "
                     + "eachId: { .\(word)($0) }) { _model, _query in \(read(claim.name)) }"
             case .marked(let word, let source):
-                let start = source.map { source in
-                    let name = Name.unescaped(source)
-                    guard system.targetBinding, !system.reads.contains(name) else { return read(name) + ", " }
-                    return "_model." + markedSourceAccess(name) + ", "
-                } ?? ""
+                let start = source.map { read(Name.unescaped($0)) + ", " } ?? ""
                 let scopes = source == nil ? ".state" : ".state, .state"
                 return "\(temporal), shape: .\(word)(\(scopes))) { _model, _query in .\(word)(\(start)\(read(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
@@ -1083,7 +1080,7 @@ extension SwiftBackend {
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
                 return ".refinement(.\(name(formalName)), name: \(String(reflecting: formalName)), swiftName: \(String(reflecting: claim.name)), "
                     + "target: \(target)._checkerSubject, "
-                    + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { $0.\(name(claim.name)) }"
+                    + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { \(claimRead(claim.name, on: "$0", in: system)) }"
             }
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
@@ -1328,17 +1325,30 @@ extension SwiftBackend {
             """
     }
 
-    /// The `from:` sources of the system's marked claims that the target binding reads through an accessor.
-    package static func markedSources(_ system: WiredSystemSyntax.System) -> [String] {
-        let sources = system.claims.compactMap { claim -> String? in
-            guard case .marked(_, let source?) = claim.kind else { return nil }
-            let name = Name.unescaped(source)
-            return system.reads.contains(name) ? nil : name
+    /// The getters the plugin's target binding reads in another file, so the model's own file forwards them: each
+    /// private or fileprivate claim, and each marked claim's `from:` source, with the Swift type to forward it as.
+    package static func forwardedReads(_ system: WiredSystemSyntax.System) -> [(name: String, type: String)] {
+        var reads: [String: String] = [:]
+        for claim in system.claims {
+            if case .marked(_, let source?) = claim.kind, !system.reads.contains(Name.unescaped(source)) {
+                reads[Name.unescaped(source)] = "Swift.Bool"
+            }
+            guard claim.declaration.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }),
+                  let type = claim.declaration.bindings.first?.typeAnnotation?.type.trimmedDescription else { continue }
+            reads[claim.name] = type
         }
-        return Array(Set(sources)).sorted()
+        return reads.keys.sorted().map { ($0, reads[$0]!) }
     }
 
-    package static func markedSourceAccess(_ source: String) -> String { "_swiftTLAClaimSource_" + source }
+    package static func forwardedRead(_ name: String) -> String { "_swiftTLARead_claim_" + name }
+
+    /// How generated code reads a claim's getter on `receiver`: in the target binding, through the model file's forwarder.
+    static func claimRead(_ name: String, on receiver: String, in system: WiredSystemSyntax.System) -> String {
+        guard system.targetBinding, forwardedReads(system).contains(where: { $0.name == name }) else {
+            return receiver + ".`" + name + "`"
+        }
+        return receiver + "." + forwardedRead(name)
+    }
 
     private static func observedMembers(typeName: String, wires: [WireSource], targetBinding: Bool)
         -> (declarations: String, loads: String) {

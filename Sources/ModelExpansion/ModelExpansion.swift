@@ -232,6 +232,15 @@ extension ModelExpansion {
                 executable: system == nil, positionType: positionType, carriesStorage: positionType != nil, targetBinding: true)
             var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
                 + bindingAccess(in: model, header: header, withinModule: true)
+            // The turns between a process's awaits write the author's private state: this file declares them, and the
+            // plugin's machine calls them.
+            let continuations = try StructModelSyntax.continuationMethods(in: model, checked: checked,
+                memberSteps: system?.own?.memberSteps ?? [])
+            for method in continuations {
+                var turn = AttemptMethods.implicit(method, in: declaration, context: context)
+                turn.modifiers = DeclModifierListSyntax(turn.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) })
+                access.append(DeclSyntax(turn))
+            }
             if var system {
                 system.targetBinding = true
                 access += services(of: model, system: system)
@@ -265,9 +274,9 @@ extension ModelExpansion {
                     }
                 }
                 access += try SwiftBackend.ownedAccessors(system, sites: outputSites(system, in: context))
-                // A claim's `from:` source can be private to this file; the binding in the plugin's file reads it here.
-                for source in SwiftBackend.markedSources(system) {
-                    access.append("var \(raw: SwiftBackend.markedSourceAccess(source)): Swift.Bool { \(raw: source) }")
+                // A claim can be private to this file; the binding in the plugin's file reads it here.
+                for (name, type) in SwiftBackend.forwardedReads(system) {
+                    access.append("var \(raw: SwiftBackend.forwardedRead(name)): \(raw: type) { self.`\(raw: name)` }")
                 }
                 access.append("var _swiftTLAIsIdle = false")
                 if system.members.contains(where: \.isLinked) {
@@ -277,7 +286,9 @@ extension ModelExpansion {
             }
             if let output = header.output {
                 let requests = output.name + "Requests"
-                access.append("var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
+                // It witnesses the public `_SaysOutputs`, so it has the model's access.
+                let visibility = model.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : ""
+                access.append("\(raw: visibility)var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
                 access.append("var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?")
                 access.append("""
                     private var outputs: \(raw: requests)._ModelBinding {
@@ -750,7 +761,10 @@ extension ModelExpansion {
                         return variable.bindings.first?.accessorBlock == nil
                             || variable.bindings.first?.pattern.trimmedDescription == "outputs"
                     }
-                    return item.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
+                    guard let function = item.as(FunctionDeclSyntax.self) else { return false }
+                    // The model's own file declares the continuation turns (`continuationMethods`).
+                    return function.signature.effectSpecifiers?.asyncSpecifier != nil
+                        || surfaceOwner?.implicitSteps[function.name.text] != nil
                 }
                 guard let checked, let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
                 let positions = Gate.NativeStorage(model, checked: checked).positions
