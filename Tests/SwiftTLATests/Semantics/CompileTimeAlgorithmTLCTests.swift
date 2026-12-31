@@ -24,11 +24,6 @@ struct CompileTimeAlgorithmTLCTests {
         [(2, [], false, true), (1, [], false, true)],
         [(1, [2], false, true), (2, [], false, true)]
     ]
-    /// DAGs with shared children, a revisit from a second root, and a node with no code.
-    static let numberings: [(code: [Int], children: [[Int]], roots: [Int])] = [
-        ([1, 1, 1, 2], [[2, 3], [4, 4], [4, 4], []], [1, 2]),
-        ([1, 0, 2], [[2, 3], [3], []], [1, 3])
-    ]
 
     @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled), arguments: orderings.indices)
@@ -111,20 +106,6 @@ struct CompileTimeAlgorithmTLCTests {
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/InitializationCertificate.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "initialization-certificate-\(index)")
-        #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
-    }
-
-    @Test("TLC checks the exported value-numbering model and finds the same number of states",
-          .enabled(if: pinnedTLCIsInstalled), arguments: numberings.indices)
-    func tlcFindsTheNumberingStates(index: Int) throws {
-        let dag = Self.numberings[index]
-        let scenario = CheckRequest<ValueNumbering>(
-            "Numbering\(index)", configuration: .init(code: dag.code, children: dag.children, roots: dag.roots),
-            checking: Set(ValueNumbering.Property.allCases))
-        let graph = try scenario.explore(maximumStates: 100_000)
-        #expect(graph.safetyViolations.isEmpty)
-        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ValueNumbering.swift")
-        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "value-numbering-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
 }

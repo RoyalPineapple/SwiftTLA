@@ -62,20 +62,10 @@ private final class Specializer {
             guard case .resolved(let function) = resolution else { return try require(nil) }
             return function
         }
-        var expressionRoots: [IRExpr] = []
-        for action in behavior.actions {
-            _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, _ in
-                expressionRoots.append(expression)
-                return expression
-            }
-        }
-        expressionRoots += (behavior.invariants + behavior.reachabilityProperties).compactMap { $0.loweredQuery?.expression }
-        let outlines = try ExpressionOutlining(roots: expressionRoots,
-            parameters: Set(inputs.layout.parameters.map(\.binder)))
         return IRProgram.Storage(identity: inputs.identity, moduleMetadata: inputs.moduleMetadata,
             formalModuleReplacements: replacements,
             layout: inputs.layout,
-            expressionOutlining: outlines, behavior: behavior,
+            behavior: behavior,
             generatedRefinements: generatedRefinements, enums: types.enums,
             projections: projectionChecks.filter { $0.value != .rejected }, checkedProjectionRoutes: checkedProjectionRoutes,
             variableTypes: checked.variableTypes,

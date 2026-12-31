@@ -93,7 +93,7 @@ These are the main engine models and their jobs.
 | Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoSearch`, `PathSearch`, `BipartiteMatching` |
 | Check temporal and refinement claims | `TemporalJudge`, `TemporalObservations`, `RetainedClaims`, `ProjectionReview`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
 | Run applications and wired models | `SystemScheduling`, `LiveExecution`, `OutcomeDispatch` |
-| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure`, `InitializationCertificate`, `ValueNumbering`, `VisibleSymbols` |
+| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure`, `InitializationCertificate`, `VisibleSymbols` |
 
 ### Judging a temporal claim
 
@@ -129,7 +129,6 @@ It orders actions by their ENABLED reads with `DependencyOrder` and closes
 those reads with `ShortestTraceSearch` run with no goal from each action's
 reads. `InitializationCertificate` certifies the resolved initialization plan;
 it shares nothing with `DependencyOrder`, whose order it checks.
-`ExpressionOutlining` numbers shareable expression trees with `ValueNumbering`.
 The module linker finds the module closure and checks a bundle's closure with
 `PostOrderClosure` (depth-first post-order from roots, or the first cycle),
 takes each entry's sub-closure with `ShortestTraceSearch`, and folds the

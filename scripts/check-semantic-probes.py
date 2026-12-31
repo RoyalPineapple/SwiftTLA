@@ -39,7 +39,6 @@ def cases():
     for method, engine in (("checksDependencyOrder", "dependency-order"),
                            ("checksInitializationCertificate", "initialization-certificate"),
                            ("checksPostOrderClosure", "post-order-closure"),
-                           ("checksValueNumbering", "value-numbering"),
                            ("checksVisibleSymbols", "visible-symbols")):
         yield (f"CompilerEngineTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
     for method, engine in (("bipartiteMatching", "engine-bipartite-matching"),

@@ -59,7 +59,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     }
 
     // The armed `copy` overflows in the author's Swift method, where it stops the process, so it is not sent.
-    @Test("Shared conditional arithmetic evaluates only its selected arm")
+    @Test("Conditional arithmetic evaluates only its selected arm")
     func selectedArmDeterminesTheFailure() throws {
         var machine = try ConditionalArithmeticModel(configuredWith: .init())
         try machine.send(.copy)
@@ -67,9 +67,6 @@ struct ConfiguredWideIntegerOutcomeTests {
         try machine.send(.arm)
         #expect(machine.armed)
         let turn = try CheckedTurn(machine: ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
-        let program = try compiledFixture(ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift").program
-        let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
-        #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
         try retainConfiguredOutput(turn.bundle)
     }
 
