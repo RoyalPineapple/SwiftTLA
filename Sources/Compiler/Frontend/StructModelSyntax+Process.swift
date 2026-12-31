@@ -152,13 +152,11 @@ extension StructModelSyntax {
             // labels shared by steps inside different procedures.
             let positions = checked.positions.cases
             let start = plan.entry.map { positions[$0].name } ?? "finished"
-            let cases = positions.map { step in
-                "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
-            }.joined(separator: "\n")
-            let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
+            // Each case's raw value is its formal label: the machine stores this enum and writes the label.
+            let cases = positions.map { step in "case " + step.name + " = " + String(reflecting: step.text) }.joined(separator: "\n")
             // Only a refinement initializer exposes Position in its signature.
             source += """
-            \(mapsPosition ? access : "")enum \(position.type): \(raw)Hashable, Sendable, CaseIterable {
+            \(mapsPosition ? access : "")enum \(position.type): SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 

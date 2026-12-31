@@ -58,13 +58,12 @@ extension SwiftEmitter {
         var controls = "", fields = "", assignments = ""
         for field in hiddenVariables {
             let name = variable(field.id)
-            let type = field.declaration.name == TransitionEffectCall.root
-                ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[field.id]!)
+            let type = try hiddenFieldType(field)
             controls += ", \(name): \(type)"
             if let read = heldControl(field, on: "self", arriving: true) {
                 fields += "var \(name): \(type) { \(read) }\n"
             } else {
-                let control = "_storedControl\(field.id.ordinal)"
+                let control = "_stored" + name
                 fields += "private var \(control): \(type)?\nvar \(name): \(type) { \(control)! }\n"
                 assignments += "_subject.\(control) = \(name)\n"
             }
@@ -156,7 +155,6 @@ extension SwiftEmitter {
         try verifyAuthoredRecordFields()
         var declarations = try machineBody(domains: &domains)
         declarations += actorMembers()
-        declarations += try controlDeclarations()
         declarations += try valueTypeDeclarations()
         if model.isSystemMember {
             declarations += try systemMemberDeclarations()
@@ -170,28 +168,11 @@ extension SwiftEmitter {
         return declarations
     }
 
-    private func controlDeclarations() throws -> [DeclSyntax] {
-        var declarations: [DeclSyntax] = []
-        if !program.layout.controlLocations.isEmpty {
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
-                \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
-            }
-            """)
-        }
-        return declarations
-    }
-
     /// The holder owns its process positions and saved locals. Dispatch a bound
     /// turn against that same value, including any calls through member accessors.
     mutating func ownerTurnDeclarations() throws -> [DeclSyntax] {
         try verifyAuthoredRecordFields()
-        var declarations = try controlDeclarations()
-        declarations += try valueTypeDeclarations()
-        if let positions = try authoredProcessDeclarations() {
-            declarations += try nativeDeclarations(positions)
-        }
+        var declarations = try valueTypeDeclarations()
         declarations += try processReceivingDeclarations()
         let fields = keptDeclarations()
         if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
@@ -263,7 +244,7 @@ extension SwiftEmitter {
             // On admission its normal step already applies this same guard.
             let current = try counter(of: place.process).map { pc in
                 let key = try processKey(action.bindings.first?.binder, for: pc.id)
-                return try turnPosition("self." + variable(pc.id), key: key, at: location(ofTurn: place))
+                return turnPosition("self." + variable(pc.id), key: key, at: position(place.index, of: place.process))
             }
             let name = action.swiftIdentifier
             guard let input = action.bindings.first else {
@@ -524,9 +505,6 @@ extension SwiftEmitter {
         for apiAction in api.actions {
             declarations.append(try successorFunction(program[apiAction.compiledAction], configurationParameters: appendedParameters,
                 configurationArguments: appendedArguments))
-        }
-        if let control = try authoredProcessDeclarations() {
-            if model.surface.isOwnPart { domains += try nativeDeclarations(control) } else { declarations += try nativeDeclarations(control) }
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, domains: &domains)
         if !api.actions.isEmpty {
@@ -1192,12 +1170,15 @@ extension SwiftEmitter {
                 guard bindsControls else { continue }
                 code += "let \(variable(id)): [SwiftTLA.TransitionEffectObservation] = []\n"
             } else {
-                let type = try swiftType(program.variableTypes[id]!)
+                let type = try hiddenFieldType(program.layout.variables[id.ordinal])
                 let before = try initialFailureBindingsSource(prefix[...], fragments: fragments)
                 let read = "try SwiftTLA._checkedInitialValue(at: \(id.ordinal), projectingBefore: \(before)"
                 switch entry.initialization {
                 case .value(let expression):
-                    code += "let \(variable(id)): \(type) = \(read)) { \(try self.expression(expression, state: "")) }\n"
+                    // A process starts where its plan enters, with its kept values at their starts.
+                    var start = processFieldStart(id) ?? ""
+                    if start.isEmpty { start = try self.expression(expression, state: "") }
+                    code += "let \(variable(id)): \(type) = \(read)) { \(start) }\n"
                 case .memberOf(let expression):
                     code += try initialChoice(id, expression: expression, read: read, holding: holding)
                 }
@@ -1684,19 +1665,16 @@ extension SwiftEmitter {
         for (ordinal, process) in authored.processes.enumerated() {
             guard let counter = counter(of: ordinal) else { continue }
             let slot = variable(counter.id)
-            // The loader and the turn use the same conversion from a member to the stored position key.
-            var key = ""
+            // The machine keeps the author's `Position`. A family keyed by another value than its member is rekeyed
+            // with the same conversion from a member to the stored key that a turn uses.
+            var value = slot
             if process.family != nil, let turn = process.turns.first,
                let action = emittedActions.first(where: { $0.declaration.name == turn.action }),
                let binding = action.bindings.first?.binder,
                let read = try processKey(binding, for: counter.id), read != binder(binding) {
-                key = ", key: { \(binder(binding)) in \(read) }"
+                value = "SwiftTLA._authoredPositions(\(slot), { $0 }, key: { \(binder(binding)) in \(read) })"
             }
-            let suffix = positionSuffix(of: ordinal)
-            let value = process.family != nil
-                ? "SwiftTLA._authoredPositions(\(slot), \(positionOwner)._authoredPosition\(suffix)\(key))"
-                : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"
-            positions.append("\(receiver)._swiftTLAPosition\(suffix) = \(value)")
+            positions.append("\(receiver)._swiftTLAPosition\(positionSuffix(of: ordinal)) = \(value)")
         }
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "\(receiver).\(localPath)\($0.property) = \(variable($0.variable))" }
@@ -1722,70 +1700,6 @@ extension SwiftEmitter {
         let _model = state
         return \(read)
         """
-    }
-
-    /// The author's `Position` for each location each process can stand at: a step or `.finished`.
-    func authoredProcessDeclarations() throws -> String? {
-        let processes = authoredProcesses
-        guard !processes.isEmpty else { return nil }
-        return try processes.indices.map { ordinal in
-            let process = processes[ordinal]
-            var positions = try process.turns.indices.map { index in
-                (try location(ofTurn: .init(process: ordinal, index: index)), ".`\(process.turns[index].name)`")
-            }
-            if let done = model.finishedLocations[ordinal] { positions.append((done.id, ".finished")) }
-            var arms = positions.map { "case .location\($0.0.ordinal): return \($0.1)" }
-            if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
-                arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
-            }
-            let onStruct = locatesPosition || holdsControls
-            let suffix = positionSuffix(of: ordinal)
-            let back = Set(positions.map(\.1)).count == positions.count
-                && onStruct ? """
-
-                    private static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
-                        -> \(try swiftType(.controlLocation)) {
-                        switch position {
-                        \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
-                        \(positions.count < process.positions.cases.count
-                            ? #"default: Swift.preconditionFailure("The process stands at a step it never reaches.")"# : "")
-                        }
-                    }
-                    """ : ""
-            var family = ""
-            if !back.isEmpty, process.family != nil, let pc = counter(of: ordinal),
-               let map = program.variableTypes[pc.id], let action = model.processTurnActions[ordinal].first,
-               let binding = action.bindings.first?.binder, let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
-               let key = try processKey(binding, for: pc.id) {
-                let storage = try swiftType(map)
-                family = """
-                    private static func _storedPositions\(suffix)(
-                        _ places: [\(try swiftType(type)): \(model.surface.typeName).\(process.positions.name)]
-                    ) -> \(storage) {
-                        SwiftTLA._nativeDictionary(places.map { \(binder(binding)), position in
-                            (\(key), Self._authoredLocation\(suffix)(position))
-                        }, as: \(storage).self)
-                    }
-                    """
-            }
-            let stored = back + (family.isEmpty ? "" : "\n" + family)
-            return """
-            private static func _authoredPosition\(suffix)(_ location: \(try swiftType(.controlLocation))) -> \
-            \(model.surface.typeName).\(process.positions.name) {
-                switch location {
-                \(arms.joined(separator: "\n"))
-                }
-            }\(stored)
-            """
-        }.joined(separator: "\n")
-    }
-
-    func location(ofTurn turn: MacroCompilation.ProcessTurn) throws -> ControlLocationID {
-        guard model.turnLocations.indices.contains(turn.process), model.turnLocations[turn.process].indices.contains(turn.index),
-              let location = model.turnLocations[turn.process][turn.index] else {
-            throw unsupported("process turn \(turn.index) has no single control location")
-        }
-        return location
     }
 
     /// The author's method that `action` runs, when the machine steps through it.
@@ -1831,11 +1745,10 @@ extension SwiftEmitter {
     ) throws -> [VariableID: String] {
         let member = binding.map(binder)
         guard let plan = authoredProcesses[ordinal].plan else { throw unsupported("a procedure without a checked plan") }
-        let done = model.finishedLocations[ordinal]
-        let reached = try plan.turns.indices.compactMap { index -> (location: ControlLocationID, frames: [ProcedureFrame])? in
+        let reached = try plan.turns.indices.compactMap { index -> (location: Int, frames: [ProcedureFrame])? in
             guard plan.turns[index].frame != nil else { return nil }
             guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
-            return (try location(ofTurn: .init(process: ordinal, index: index)), frames)
+            return (index, frames)
         }
         var values: [VariableID: String] = [:]
         for variable in program.layout.variables {
@@ -1847,12 +1760,12 @@ extension SwiftEmitter {
             if entry != nil, case .dictionary(_, let element) = stored { type = element }
             func value(_ frames: [ProcedureFrame]) throws -> String {
                 if isStack {
-                    return try procedureStack(frames, slots: slots, type: type, done: done?.id, member: member, process: ordinal)
+                    return try procedureStack(frames, slots: slots, type: type, member: member, process: ordinal)
                 }
                 guard let slot else { throw unsupported("procedure slot '\(variable.declaration.name)'") }
                 return try procedureSlot(slot, in: frames[...], type: type, member: member)
             }
-            let cases = try reached.map { "case .location\($0.location.ordinal): return \(try value($0.frames))" }
+            let cases = try reached.map { "case \(position($0.location, of: ordinal)): return \(try value($0.frames))" }
             let chosen = """
                 (try { () throws -> \(try swiftType(type)) in
                     switch \(destination) {
@@ -1880,7 +1793,7 @@ extension SwiftEmitter {
     /// The procedure stack with `frames`, the newest first, as a sequence of frame records of type `type`.
     private func procedureStack(
         _ frames: [ProcedureFrame], slots: [String: Int],
-        type: CompiledValueType, done: ControlLocationID?, member: String?, process: Int
+        type: CompiledValueType, member: String?, process: Int
     ) throws -> String {
         guard case .array(let record) = type, let fields = record.recordFields else { throw unsupported("procedure stack type") }
         if frames.isEmpty { return "\(try swiftType(type))()" }
@@ -1890,9 +1803,8 @@ extension SwiftEmitter {
                 case CompilerControlSymbol.procedure.rawValue:
                     return try fieldLiteralArgument(.string(frame.procedure), as: field.type, type: record, index: index)
                 case CompilerControlSymbol.programCounter.rawValue:
-                    let target = try frame.resume.map { try location(ofTurn: .init(process: process, index: $0)) } ?? done
-                    guard let target else { throw unsupported("a procedure frame that returns to no location") }
-                    return try fieldLiteralArgument(.controlLocation(target), as: field.type, type: record, index: index)
+                    // The frame returns to the turn it resumes, or to `.finished`.
+                    return fieldArgument(position(frame.resume, of: process), type: record, index: index)
                 default:
                     guard let slot = slots[field.name] else { throw unsupported("procedure frame field '\(field.name)'") }
                     let value = try procedureSlot(slot, in: frames.dropFirst(depth + 1), type: field.type, member: member)
@@ -1922,9 +1834,9 @@ extension SwiftEmitter {
         return authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true
     }
 
-    private func turnPosition(_ slot: String, key: String?, at here: ControlLocationID) -> String {
+    private func turnPosition(_ slot: String, key: String?, at here: String) -> String {
         let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
-        return "SwiftTLA._nativeEqual(\(standing), _ControlLocation.location\(here.ordinal))"
+        return "SwiftTLA._nativeEqual(\(standing), \(here))"
     }
 
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
@@ -1966,7 +1878,7 @@ extension SwiftEmitter {
                 let process = authoredProcesses[ordinal]
                 let slot = "state." + variable(counter.id)
                 if let turn, let place, place.process == ordinal {
-                    let here = try location(ofTurn: place)
+                    let here = position(place.index, of: ordinal)
                     guard action.bindings.count == (process.family == nil ? 0 : 1) else {
                         throw unsupported("a process turn without its checked family binding")
                     }
@@ -1979,7 +1891,7 @@ extension SwiftEmitter {
                         }
                         """
                     let services = turn.isServiceReply ? "try _request(\(String(reflecting: turn.name)))" : "nil"
-                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, services: services, kept: &kept)
+                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: place.index, services: services, kept: &kept)
                     entry += "\n" + step.entry
                     call = step.call
                     destination = step.destination
@@ -2422,14 +2334,10 @@ extension SwiftEmitter {
             // A stop is a finding only while some process has not finished.
             let unfinished = authoredProcesses.indices.map { ordinal -> String in
                 let process = authoredProcesses[ordinal]
-                if let counter = counter(of: ordinal), let done = model.finishedLocations[ordinal] {
-                    let slot = "self." + variable(counter.id)
-                    let finished = "_ControlLocation.location\(done.id.ordinal)"
-                    return process.family != nil ? "\(slot).values.contains { $0 != \(finished) }" : "\(slot) != \(finished)"
-                } else if let counter = counter(of: ordinal), process.family != nil {
-                    return "!self.\(variable(counter.id)).isEmpty"
-                }
-                return "true"
+                guard let counter = counter(of: ordinal) else { return "true" }
+                let slot = "self." + variable(counter.id)
+                let finished = position(nil, of: ordinal)
+                return process.family != nil ? "\(slot).values.contains { $0 != \(finished) }" : "\(slot) != \(finished)"
             }.joined(separator: " || ")
             declarations += try fragments.declarations("""
                 @_documentation(visibility: internal)

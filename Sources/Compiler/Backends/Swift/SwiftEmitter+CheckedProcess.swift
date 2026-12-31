@@ -21,27 +21,12 @@ extension SwiftEmitter {
         Gate.NativeStorage.Position.suffix(of: authoredProcesses[process].name.swift, several: authoredProcesses.count > 1)
     }
 
-    /// Where process `process` stands, when the machine keeps it: one counter for each process, in reading order.
-    func counter(of process: Int) -> CompiledVariableLayout? {
-        let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
-        guard authoredProcesses.count > 1 else { return counters.first }
-        // With several processes each counter is named after its process's position field.
-        let name = AlgorithmLowerer.counterName(ofProcess: authoredProcesses[process].formalName)
-        return counters.first { $0.declaration.name == name }
-    }
-
-    /// The ordinary machine and the in-place loop select the same physical label.
-    private func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> ControlLocationID {
-        guard let plan = authoredProcesses[process].plan, case .enumCase(let index, _) = value.kind else {
+    /// The case of the author's `Position` a turn moves the process to: a turn's index, or the last case, `.finished`.
+    private func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> Int {
+        guard case .enumCase(let index, _) = value.kind, authoredProcesses[process].positions.cases.indices.contains(index) else {
             throw unsupported("a process destination")
         }
-        if index == plan.turns.count {
-            guard let done = model.finishedLocations[process] else {
-                throw unsupported("a process return without a finished position")
-            }
-            return done.id
-        }
-        return try location(ofTurn: .init(process: process, index: index))
+        return index
     }
 
     /// One family member indexes every per-process field. A position can
@@ -149,8 +134,7 @@ extension SwiftEmitter {
         let slots = try processSlots(plan)
         var waits: [String] = []
         if let counter = counter(of: process) {
-            let here = try location(ofTurn: .init(process: process, index: index))
-            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(here.ordinal))")
+            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), \(position(index, of: process)))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
@@ -259,13 +243,13 @@ extension SwiftEmitter {
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
-        binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "_attempt",
+        binding: BinderID?, here location: Int, receiving: Bool = false, on receiver: String = "_attempt",
         storage: [VariableID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
         kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
-        let here = "_ControlLocation.location\(location.ordinal)"
+        let here = position(location, of: ordinal)
         var returnsToEntry = false
         var written: Set<FieldID> = []
         let locals = plan.locals
@@ -297,7 +281,7 @@ extension SwiftEmitter {
                     if field != process.position { return try write(field, read(value)) }
                     let next = try checkedDestination(value, process: ordinal)
                     if next == location { returnsToEntry = true }
-                    return "_to = _ControlLocation.location\(next.ordinal)"
+                    return "_to = \(position(next, of: ordinal))"
                 case .branch(let test, let yes, let no, _):
                     return "if \(try read(test)) {\n\(try move(yes))\n} else {\n\(try move(no))\n}"
                 default: throw unsupported("a process continuation")
@@ -393,7 +377,7 @@ extension SwiftEmitter {
             body = try write(invocation.waiting, "false") + "\n" + body
         }
         body = capturedWrites + body
-        var destination = "let _to: _ControlLocation\n"
+        var destination = "let _to: \(positionType(of: ordinal))\n"
         for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) {
             let name = try slot(field, before: false)
             destination += "var \(name) = \(try slot(field, before: true))\n"
@@ -451,7 +435,6 @@ extension SwiftEmitter {
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 """
             }
-            let here = try location(ofTurn: .init(process: 0, index: index))
             let position = "_model._swiftTLAPosition" + suffix + (binding.map { "[\(binder($0))]" } ?? "")
             let waitingKey = try processKey(binding, for: waiting.id)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
@@ -459,20 +442,20 @@ extension SwiftEmitter {
             if let slots = process.procedureSlots {
                 kept = try procedureVariables(slots, process: 0, destination: "_to", binding: binding, storage: storage)
             }
-            let decision = try checkedTurn(turn, process: 0, binding: binding, here: here, receiving: true,
+            let decision = try checkedTurn(turn, process: 0, binding: binding, here: index, receiving: true,
                                            storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in
                 kept[field.variable].map { ("_model." + localPath + field.property, $0) }
             }
             let targets = ([position] + updates.map { $0.0 }).joined(separator: ", ")
-            let values = (["\(positionOwner)._authoredPosition\(suffix)(_to)"] + updates.map { $0.1 }).joined(separator: ", ")
+            let values = (["_to"] + updates.map { $0.1 }).joined(separator: ", ")
             cases.append("""
             case \(index):
                 \(family)
                 guard address.service == \(String(reflecting: invocation.role)),
                       address.operation == \(reply.receiver)._LinkedOperation_\(reply.method),
                       let _reply = response as? \(reply.receiver).StepReply, case .`\(reply.method)`(let _received) = _reply,
-                      \(position) == \(positionOwner)._authoredPosition\(suffix)(_ControlLocation.location\(here.ordinal)), \(pending)
+                      \(position) == \(self.position(index, of: 0)), \(pending)
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 \(decision.destination)
                 (\(targets)) = (\(values))

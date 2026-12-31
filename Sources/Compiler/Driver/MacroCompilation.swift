@@ -205,10 +205,6 @@ package final class MacroCompilation: Sendable {
     let processTurnActions: [[GeneratedMachineAPI.Action]]
     /// Each process's turns in reading order, then the processes in reading order: the machine's inside steps.
     package var insideTurnActions: [GeneratedMachineAPI.Action] { processTurnActions.flatMap { $0 } }
-    /// Where each turn of each process waits.
-    let turnLocations: [[ControlLocationID?]]
-    /// Where each process stands once it has returned.
-    let finishedLocations: [CompiledControlLocation?]
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
@@ -286,17 +282,6 @@ package final class MacroCompilation: Sendable {
             actionCases: surface.actionCases)
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
-        let locations = program.layout.controlLocations
-        // The processes share the one terminal location.
-        let end = locations.first(where: \.isTerminal)
-        finishedLocations = processes.map { _ in end }
-        let positions = Dictionary(grouping: locations.filter { !$0.isTerminal }, by: \.renderedName)
-        turnLocations = processes.map { process in
-            process.turns.map { turn in
-                guard let matches = positions[turn.action], matches.count == 1 else { return nil }
-                return matches[0].id
-            }
-        }
         var indices: [String: ProcessTurn] = [:]
         for (ordinal, process) in processes.enumerated() {
             for index in process.turns.indices { indices[process.turns[index].action] = .init(process: ordinal, index: index) }
