@@ -422,7 +422,7 @@ struct ModelReader {
                             throw expressions.refuse(variable, "Write the type: `let \(name): Type`.")
                         }
                         var given: Expr?
-                        if let text = values[Name.unescaped(name)] {
+                        if let text = values[name] {
                             // A bad value is reported and the setting stays, so nothing else is refused for it.
                             let parsed = Gate.parse(text)
                             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed

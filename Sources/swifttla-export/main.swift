@@ -71,8 +71,7 @@ while !arguments.isEmpty {
     case "--set":
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
         let pair = arguments.removeFirst()
-        // A setting is named as Swift spells it without backticks: `--set default=3` sets ``let `default` ``.
-        values[Name.unescaped(String(pair[..<equals]))] = String(pair[pair.index(after: equals)...])
+        values[String(pair[..<equals])] = String(pair[pair.index(after: equals)...])
     case "--copies":
         // `--copies lights=3`, as `#check(..., copies: [\.lights: 3])`.
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "="),
@@ -176,7 +175,7 @@ for warning in result.warnings { print(warning) }
 // `--set` names come from the command line, so check them against the settings the models declare: a misspelled name
 // would otherwise export the default without a word.
 if refused == 0 {
-    let declared = Set(result.models.flatMap { $0.settings.map { Name.unescaped($0.name.swift) } })
+    let declared = Set(result.models.flatMap { $0.settings.map(\.name.swift) })
     for name in values.keys.sorted() where !declared.contains(name) {
         print("error: --set \(name): no model declares a setting `let \(name)`")
         refused += 1

@@ -25,15 +25,6 @@ struct ExportSettingValueTests {
         #expect(result.status == 0, "\(result.output)")
     }
 
-    @Test("A setting whose Swift name needs backticks is named without them")
-    func backtickedSettingIsNamedPlainly() throws {
-        let source = Self.source.replacingOccurrences(of: "limit", with: "`default`")
-        for name in ["default", "`default`"] {
-            let result = try runGateOnly(files: [("Limited.swift", source)], arguments: ["--set", "\(name)=2"])
-            #expect(result.status == 0, "\(name): \(result.output)")
-        }
-    }
-
     @Test("A misspelled setting name is refused instead of exporting the default")
     func misspelledSettingIsRefused() throws {
         let result = try runGateOnly(files: [("Limited.swift", Self.source)], arguments: ["--set", "limt=2"])
