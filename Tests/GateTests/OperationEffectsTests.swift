@@ -5,8 +5,9 @@ import SwiftTLAGateCore
 import Testing
 
 struct OperationEffectsTests {
-    /// The output tag is static in ring(). The holder still needs room for its entire
-    /// receiving operation. Changing the other arm must affect the outer owner as well.
+    /// The output tag is static in ring(): it says `quiet`, whose handler arm sends nothing, so a call to it reserves
+    /// nothing. `warn` says `loud`, whose arm says `ready` `rings` times, and that reaches the outer owner. A call is
+    /// charged for the outputs it really says, case by case, never for the handler's dearest case.
     private func panel(rings: Int) throws -> OperationEffects {
         let signal = String(repeating: "outputs.ready()\n", count: rings)
         let input = #"""
@@ -55,19 +56,21 @@ struct OperationEffectsTests {
         let record = try #require(result.memberRecords.first { $0.name == "Panel" })
         let effects = try #require(result.effects[record.key])
         let source = result.demandDeclarations(module: "Projection")
-        let name = record.demandName(module: "Projection", operation: "both", link: nil)
-        #expect(source.contains("nonisolated var \(name): Swift.Int { \(4 * rings) }"))
+        let name = record.demandName(module: "Projection", operation: "choose", link: nil)
+        #expect(source.contains("nonisolated var \(name): Swift.Int { \(2 * rings) }"))
         return effects
     }
 
     @Test func eachEventReservesTheReceiverOnceEvenThroughAnOwnedCall() throws {
         for rate in [1, 3] {
             let facts = try panel(rings: rate)
-            #expect(facts.operations["one"]?.outputs == 2 * rate)
-            #expect(facts.operations["both"]?.outputs == 4 * rate)
+            // `ring` says only `quiet`, so `one` and `both` reserve nothing.
+            #expect(facts.operations["one"]?.outputs ?? 0 == 0)
+            #expect(facts.operations["both"]?.outputs ?? 0 == 0)
             #expect(facts.operations["choose"]?.outputs == 2 * rate)
-            #expect(facts.operations["none"]?.outputs == 0)
-            #expect(facts.operations["split"]?.outputs == 2 * (rate + 1))
+            #expect(facts.operations["none"]?.outputs ?? 0 == 0)
+            // `ok`: a quiet ring and one `ready` (2); otherwise `warn` (2 × rate). The arms are alternatives.
+            #expect(facts.operations["split"]?.outputs == max(2, 2 * rate))
         }
     }
 
@@ -80,7 +83,7 @@ struct OperationEffectsTests {
     }
 
     @Test(arguments: [1, 2])
-    func aSilentDeliveryStillWaitsForRoomForTheWholeHandler(_ sends: Int) throws {
+    func aDeliveryWaitsForRoomForWhatItsCaseSends(_ sends: Int) throws {
         let first = String(repeating: "try $first.send(.accept)\n", count: sends)
         let input = #"""
             @TLAModel struct Sink {
@@ -116,18 +119,18 @@ struct OperationEffectsTests {
         let door = try #require(result.models.first { $0.name.swift == "Door" })
         let tla = try door.exported().tla
         let swift = result.demandDeclarations(module: "Projection")
+        // `warn` says `loud`, whose arm sends; `ring` says `quiet`, whose arm sends nothing and needs no room.
         for (port, cost) in [("first", sends), ("second", 1)] {
-            for operation in ["ring", "warn"] {
-                let field = record.demandName(module: "Projection", operation: operation, link: port)
-                #expect(swift.contains("nonisolated var \(field): Swift.Int { \(cost) }"))
-            }
+            let field = record.demandName(module: "Projection", operation: "warn", link: port)
+            #expect(swift.contains("nonisolated var \(field): Swift.Int { \(cost) }"), "\(swift)")
             let rule = "Len(\(port)_inbox) <= \(3 - cost)"
-            #expect(tla.components(separatedBy: rule).count == 3)
+            #expect(tla.components(separatedBy: rule).count == 2, "\(tla)")
         }
-        for name in ["ring", "warn"] {
-            #expect(effects.operations[name]?.links == ["first": sends, "second": 1])
+        #expect(effects.operations["warn"]?.links == ["first": sends, "second": 1])
+        #expect((effects.operations["ring"]?.links ?? [:]).values.allSatisfy { $0 == 0 })
+        for (name, waits) in [("ring", 0), ("warn", 2)] {
             let action = try #require(door.actions.first { $0.name.swift == name })
-            #expect(action.body.prefix { if case .when = $0 { true } else { false } }.count == 2)
+            #expect(action.body.prefix { if case .when = $0 { true } else { false } }.count == waits)
         }
     }
 

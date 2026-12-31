@@ -1112,7 +1112,10 @@ extension StmtReader {
     private func receipt(_ event: Expr, append: Expr, from held: Held) -> Expr {
         var result = event
         if append.reservation != .covered && holding.reservesResponse {
-            result.reservation = .event(receiver: held.name, demand: MessageDemand(copies: 1))
+            // An output whose case is written is charged for that case's handler (`responseKey`).
+            var receiver = held.name
+            if case .enumCase(let index, _) = event.kind { receiver = Self.responseKey(held.name, said: index) }
+            result.reservation = .event(receiver: receiver, demand: MessageDemand(copies: 1))
         }
         return result
     }
@@ -1124,7 +1127,7 @@ extension StmtReader {
         var demand = MessageDemand()
         let rates = held.aliasedResponses ?? held.member.responses
         var row = child.queues
-        if let handler = rates[receiver] {
+        if let handler = Stmt.responseRow(receiver, in: rates) {
             for (target, unit) in handler {
                 row[target] = Stmt.reserving(row[target, default: 0], rate: unit, copies: child.copies)
             }
@@ -1492,15 +1495,27 @@ extension StmtReader {
             var symbolic = self
             symbolic.holding.reservation = .symbolicHandler
             handlers[role] = try symbolic.take(argument, from: held, at: at, &room).body
+            // The same handler for each case it can be given: an output that sends nothing reserves nothing, so a
+            // member call is charged for the outputs it really says, not for its most costly one each time.
+            guard case .enumeration(let family) = event else { continue }
+            for index in family.cases.indices {
+                var known = scope
+                let output = Expr.local(known.bind("received", event, at: at), event, at: at)
+                handlers[Self.responseKey(role, said: index)] = try symbolic.take(output, from: held, at: at, &known, said: index).body
+            }
         }
         return handlers
     }
 
-    private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
+    /// The response row of `role`'s handler when it is given the output case `said`.
+    static func responseKey(_ role: String, said: Int) -> String { "\(role)#\(said)" }
+
+    private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope,
+                      said known: Int? = nil) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
         guard let method = holding.handlers[held.name] else {
             throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
         }
-        var said: Int?
+        var said = known
         if case .enumCase(let index, _) = output.kind { said = index }
         let visit = "\(held.name).\(said.map(String.init) ?? "?")"
         guard !holding.active.contains(visit) else {

@@ -2109,19 +2109,22 @@ struct ModelReader {
                             if let adding = most[destination], adding > 0 {
                                 if adding > room, path.isEmpty {
                                     let link = fields[field.index].name.swift
-                                    func warning(_ count: Int, for input: String? = nil) -> Refusal {
+                                    // A step that needs more room than its link can ever hold never runs, so a claim that
+                                    // it would break is never tested. That is a build error, not a warning.
+                                    func refusal(_ count: Int, for input: String? = nil) -> Refusal {
                                         let operation = input.map { " for `\($0)`" } ?? ""
                                         return Refusal(message: "`\(action.name.swift)`\(operation) can add \(count) messages to `\(link)`, "
-                                            + "which holds \(room): the batch never fits, even when empty.", span: action.span)
+                                            + "which holds \(room), so it could never run: give the link room for \(count) or send fewer in "
+                                            + "one step.", span: action.span)
                                     }
                                     if let dispatch = admissions[index], case .enumeration(let inputs) = dispatch.head.type {
                                         for (input, row) in zip(inputs.cases, dispatch.operations) {
                                             if let count = row[destination], count > room {
-                                                warnings.append(warning(count, for: input.name))
+                                                refusals.append(refusal(count, for: input.name))
                                             }
                                         }
                                     } else {
-                                        warnings.append(warning(adding))
+                                        refusals.append(refusal(adding))
                                     }
                                 }
                                 if let dispatch = admissions[index],

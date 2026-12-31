@@ -237,6 +237,14 @@ extension Stmt {
         mostMessages(in: body, throughCopies: throughCopies, responses: responses) { destination, _ in destination }
     }
 
+    /// The response row of `role`: its handler for one output case (`role#case`) when the reader wrote one, otherwise
+    /// its handler for any output.
+    package static func responseRow(_ role: String, in responses: [String: [MessageDestination: Int]]) -> [MessageDestination: Int]? {
+        if let row = responses[role] { return row }
+        guard let mark = role.lastIndex(of: "#") else { return nil }
+        return responses[String(role[..<mark])]
+    }
+
     /// The public mailbox sentinel is Int32.max. Zero outputs stop a feedback loop
     /// even when the response on the other side has no finite bound.
     package static func reserving(_ current: Int, rate: Int, copies: Int = 1) -> Int {
@@ -298,7 +306,7 @@ extension Stmt {
             case .local(_, let value, let at):
                 guard case .event(let role, let demand) = value.reservation else { continue }
                 var totals = demand.queues
-                if let row = responses[role] {
+                if let row = responseRow(role, in: responses) {
                     for (destination, unit) in row {
                         totals[destination] = reserving(totals[destination, default: 0], rate: unit, copies: demand.copies)
                     }
