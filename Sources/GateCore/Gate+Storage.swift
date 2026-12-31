@@ -214,7 +214,7 @@ extension Gate {
             if let model = checked.model {
                 let end = checked.processes.first?.position.index ?? model.fields.count
                 state = model.fields.prefix(end).compactMap { field in
-                    field.name.swift == "$effects" ? nil : Name.unescaped(field.name.swift)
+                    field.storage == .effects ? nil : Name.unescaped(field.name.swift)
                 }
                 settings = model.settings.map { Name.unescaped($0.name.swift) }
                 hasActions = !model.actions.isEmpty

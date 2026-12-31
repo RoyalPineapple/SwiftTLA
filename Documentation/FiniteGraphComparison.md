@@ -2,7 +2,7 @@
 
 ## Product and validation boundary
 
-The SwiftTLA product owns the DSL, compiler, generated Swift machine, TLA+ export,
+The SwiftTLA product owns the authoring language, compiler, generated Swift machine, TLA+ export,
 and native checker. An application can generate and check a machine without TLC,
 the upstream examples, this pipeline, or GitHub Actions.
 
@@ -37,7 +37,7 @@ but does not claim complete graph parity or a verdict for a selected deadlock
 check that TLC never reached. The reports retain that selection explicitly.
 Missing, malformed, truncated, or unsupported evidence fails closed.
 
-The `upstream-parity` job is separate. It runs TLC on the DSL-generated TLA+
+The `upstream-parity` job is separate. It runs TLC on the TLA+ SwiftTLA writes
 and the pinned upstream TLA+ fixture using the declared configuration. It
 compares the same verdicts and, for exhaustive runs, the complete graphs.
 Only this job stages upstream examples. It never invokes the native checker.

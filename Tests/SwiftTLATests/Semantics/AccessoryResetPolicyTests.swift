@@ -5,9 +5,9 @@ import Testing
 struct AccessoryResetPolicyTests {
     @Test("A quiet accessory requires power exactly when it is connected")
     func resetPolicy() {
-        #expect(ResetPolicy.accepts(false, false))
-        #expect(ResetPolicy.accepts(false, true))
-        #expect(!ResetPolicy.accepts(true, false))
-        #expect(ResetPolicy.accepts(true, true))
+        #expect(ResetPolicy.accepts(connected: false, powered: false))
+        #expect(ResetPolicy.accepts(connected: false, powered: true))
+        #expect(!ResetPolicy.accepts(connected: true, powered: false))
+        #expect(ResetPolicy.accepts(connected: true, powered: true))
     }
 }

@@ -1075,6 +1075,11 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1569,7 +1574,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("51fff05317a7c485b027e3fb07dd1adf458e194c5f9c5bf2146b061e32e5f64f", _build, [])
+        return ("86e53fdcf8f60d4992f7372ecd6aa3582890a62ae7064948f2cfe93b5f117c4c", _build, [])
     }
 
     @_documentation(visibility: internal)

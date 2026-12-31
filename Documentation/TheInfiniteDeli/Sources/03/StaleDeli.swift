@@ -2,6 +2,8 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
+/// Chapter 3's kitchen with one bug on purpose: `accept` never refuses, so the counter trusts its board,
+/// and the board can be stale. `neverOversold` fails. The van is the one from `Deli.swift`.
 @TLAModel
 struct StaleKitchen {
     @Outputs
@@ -24,12 +26,16 @@ struct StaleKitchen {
         case cooking(slip: Slip)
     }
 
+    /// Portions in a full bin.
+    static let fullBin = 2
+
     /// The rail of slips, oldest first.
     private(set) var rail: [Slip] = []
     private(set) var grill: Grill = .empty
     /// Portions in the walk-in, less the ones promised to slips. Only the kitchen knows these.
-    private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 2)
-    /// The kitchen has phoned the van and is waiting for it.
+    private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: Self.fullBin)
+    /// The kitchen has phoned the van and is waiting for it. The kitchen keeps its own note because it
+    /// cannot read the van's state across the link, and the van refuses a second call.
     private(set) var vanCalled = false
 
     /// Every order the counter sends goes on the rail.
@@ -68,12 +74,12 @@ struct StaleKitchen {
         }
     }
 
-    /// The van fills every bin back to two portions. Slips on the rail have already claimed theirs.
+    /// The van fills every bin back to a full bin. Slips on the rail have already claimed theirs.
     @Outputs(of: \Self.$van)
     private mutating func unload(_ arrival: Van.Output) {
         switch arrival {
         case .arrived:
-            onHand = TotalMap { item in 2 - rail.filter { slip in slip.item == item }.count }
+            onHand = TotalMap { item in Self.fullBin - rail.filter { slip in slip.item == item }.count }
             vanCalled = false
             outputs.fullMenu()
         }
@@ -86,7 +92,7 @@ struct StaleKitchen {
     /// Never promise a portion that is not in the walk-in.
     @Invariant var neverOversold: Bool {
         MenuItem.allCases.allSatisfy { item in
-            onHand[item] >= 0 && onHand[item] + rail.filter { slip in slip.item == item }.count <= 2
+            onHand[item] >= 0 && onHand[item] + rail.filter { slip in slip.item == item }.count <= Self.fullBin
         }
     }
 

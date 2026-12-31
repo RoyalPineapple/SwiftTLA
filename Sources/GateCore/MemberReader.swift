@@ -201,11 +201,11 @@ struct Member {
             return Gate.stepValueIssue(action: input.name, result: header.result?.trimmedDescription,
                 tag: requests.tagField, fields: fields)
         }.first
-        outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
+        outputs = model.fields.firstIndex { $0.storage == .effects }.map { FieldID($0) }
         var fields: [ModelType.Record.Field] = []
         var positions: [Int?] = []
         for field in model.fields {
-            if field.name.swift == "$effects" {
+            if field.storage == .effects {
                 positions.append(nil)
             } else {
                 positions.append(fields.count)
@@ -473,7 +473,7 @@ struct Holding {
                 }
             } catch { throw Refusal(message: error.description, span: at) }
             fields.append(.init(name: name, type: empty.type, start: .value(empty), span: at, storage: .queue))
-            scope.declare(field: name.swift, empty.type)
+            scope.declare(field: name.swift, empty.type, storage: .queue)
             owned[wire.role]?.queues = queues
             result.append(Wire(route: wire, field: id, capacity: queues.inbox == id ? queues.widths.inbox : queues.widths.outbox))
         }

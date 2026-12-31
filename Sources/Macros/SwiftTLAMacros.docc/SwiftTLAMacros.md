@@ -15,9 +15,10 @@ A model has three kinds of method.
 
 - An `@Action` method is an input: the application sends it, and the checker
   tries it in every state.
-- A `@Step` method is a `private` synchronous method that only the model's one
-  `@Process` awaits. The process is a `private static async throws` function;
-  each `await` of a step is one atomic turn.
+- A `@Step` method is a `private` synchronous method that only a `@Process` of the
+  model awaits. A process is a `private async throws` function, `static` when it
+  only orders steps or `mutating` when it writes state itself; each `await` of a
+  step is one atomic turn.
 - A method with no mark is a helper. It runs inside the step or claim that
   calls it.
 

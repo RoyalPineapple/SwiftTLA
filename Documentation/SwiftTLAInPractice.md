@@ -42,13 +42,14 @@ In the [Ticket Office model](../Demo/Models/Sources/TicketBooking/TicketOffice.s
 It finds a way to break the rule in four steps.
 
 ```text
-COUNTEREXAMPLE
-oneSeat  VIOLATED · expected to hold
-From booked: [], pending: [] [snapshot 0]
-.begin(buyer: 1) → booked: [], pending: [1] [snapshot 1]
-.begin(buyer: 2) → booked: [], pending: [2, 1] [snapshot 2]
-.approve(buyer: 1) → booked: [1], pending: [2] [snapshot 3]
-.approve(buyer: 2) → booked: [1, 2], pending: [] [snapshot 4]
+TicketOffice violated oneSeat.
+
+Trace
+  0. start: booked: [], pending: []
+  1. begin(buyer: 1): pending: [] → [1]
+  2. begin(buyer: 2): pending: [1] → [1, 2]
+  3. approve(buyer: 1): booked: [] → [1], pending: [1, 2] → [2]
+  4. approve(buyer: 2): booked: [1] → [1, 2], pending: [2] → []
 ```
 
 ### Keep the failure as a test
@@ -171,9 +172,9 @@ Imagine tapping **Discard Recording** and finding the video in your library late
 
 In our [SwiftUI camera app](../Demo/MacApps/Sources/AVPipelineDemo/AVPipelineDemoApp.swift), saving and discarding a recording both start by asking AVFoundation to stop the writer. When the writer finishes, the app has to decide what to do with the file.
 
-SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
+SwiftTLA can check what an action asks the outside world to do. The `discardingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L180-L182)
 
-The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L75-L79)
+The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L80-L84)
 
 ```text
 Swift: .writerFinished(attempt: 1)
@@ -187,7 +188,7 @@ The checker reports the broken invariant, the writer callback and the request to
 <details>
 <summary>Follow the writer callback</summary>
 
-The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Demo/Models/Tests/DemoModelsTests/CameraAdoptionProofTests.swift#L124-L184)
+The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L95-L105) · [Late-callback tests](../Demo/Models/Tests/DemoModelsTests/CameraAdoptionProofTests.swift#L124-L184)
 
 The [live camera](../Demo/Models/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Demo/MacApps/Sources/AVPipelineDemo/CameraDriver.swift) and the file system carry out the deletion.
 
@@ -221,7 +222,7 @@ The defective result can satisfy the ordering invariant. The test checks a secon
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
-The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L126-L139)
+Five checks, from two empty inputs to interleaved inputs with repeated values, each require the search to finish with every claim held, termination included. A sixth finds the defect. [Merge checks](../Demo/Models/Tests/DemoModelsTests/SortedMergeChecks.swift)
 
 The compiler derives the control location from the `@Process` method, and `position == .finished` reads it. [Sorted Merge process](../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
 

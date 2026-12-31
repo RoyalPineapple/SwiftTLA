@@ -31,6 +31,14 @@ that cache lock. Other worktrees can run concurrently within
 the host capacity and memory guards. Per-run scratch files stay outside the
 working tree.
 
+Before a product build or test, the wrapper keeps the three most recently used
+linked-worktree builds in this clone. It skips any other build that is locked or
+has been used by the wrapper in the past six hours. For older idle builds it
+removes only `swifttla-product-cache/.build/out` under Git's worktree metadata.
+SwiftPM recreates that directory on demand. The main checkout, dependency
+checkouts, and evidence outside that output directory stay in place. Copy a
+returned executable elsewhere if you need it beyond the reuse window.
+
 For the external documentation package's nested-conditional probe, run from
 `Tests/Fixtures/GeneratedMachineDocumentation`. The usual invocation uses the
 scheme's default test configuration. Use the explicit `release` argument to
@@ -157,6 +165,8 @@ dispatch on the branch also runs the full suites by default.
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
+- `infinite-deli`: builds the [Infinite Deli](../Documentation/TheInfiniteDeli) package and runs each
+  chapter's tests, one job per chapter.
 - `portable-clients`: every test of the demo models (`Demo/Models`), and the external Swift 6
   client under both isolation defaults, on Ubuntu.
 - `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
@@ -325,10 +335,11 @@ module needs an upstream TLC run.
 `ci.yml` also runs `apple-platform-examples` as a separate job, and `build`, which compiles the products only so a compile error
 shows early.
 
-No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
-examples in `README.md` and `Documentation/GeneratedMachines.md` equal the
-sources of `Tests/Fixtures/GeneratedMachineDocumentation`, and that the guide's
-local links resolve. The `documentation` job runs it on every change, and
+No Swift test reads prose. `scripts/check-documentation.py` checks that each Swift
+example marked **Example ID** in the authoring guide, Getting started, the
+counter and clock guide and Generated machines equals its source in
+`Tests/Fixtures/GeneratedMachineDocumentation`, and that the local links and
+headings in `README.md`, `Documentation` and the DocC catalogs resolve. The `documentation` job runs it on every change, and
 `swift-tests` requires it.
 
 A pull request is prose-only when every file it touches is Markdown outside

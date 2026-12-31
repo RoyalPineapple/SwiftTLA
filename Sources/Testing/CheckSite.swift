@@ -200,6 +200,8 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
         var assumptions: [String]?
         var lastAction: Machine.Action?
         var actionName = ""
+        /// A search names the same few actions again and again, and naming one reads it through `Mirror`.
+        var actionNames: [Machine.Action: String] = [:]
 
         init(_ bytes: UnsafeMutableRawPointer) { self.bytes = bytes }
         deinit { munmap(bytes, CheckSite.size) }
@@ -329,7 +331,12 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
                     return
                 }
                 if state.lastAction != action {
-                    state.actionName = "action " + _reportValue(action)
+                    if let name = state.actionNames[action] {
+                        state.actionName = name
+                    } else {
+                        state.actionName = "action " + _reportValue(action)
+                        if state.actionNames.count < 1 << 16 { state.actionNames[action] = state.actionName }
+                    }
                     state.lastAction = action
                 }
                 state.phase = .action

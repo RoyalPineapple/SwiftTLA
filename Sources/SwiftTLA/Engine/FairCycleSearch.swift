@@ -2505,6 +2505,18 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 6)
     }
@@ -3320,7 +3332,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("6e8ae1f69e3cff44c1100c1ac605e3946d2f5fd45e62e53102bf1d196f90e55b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("27af9bc7c08aceb4dc52c749dbcefc547100870b74083be839b8d886345d2dcf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

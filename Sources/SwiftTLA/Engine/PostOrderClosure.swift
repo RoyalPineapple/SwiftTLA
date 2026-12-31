@@ -1735,6 +1735,11 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 3)
     }
@@ -2171,7 +2176,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("b3484ef7b219ea44fc6f3b0c2acc43cc3bd1b6a7c7381607fd3774349fae0936", _build, [])
+        return ("5e745b86469bd335baafab7c7889901428e65a704f1a3e0d6f24bede7e94f096", _build, [])
     }
 
     @_documentation(visibility: internal)

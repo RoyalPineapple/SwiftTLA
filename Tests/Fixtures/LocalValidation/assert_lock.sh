@@ -347,3 +347,49 @@ run_validation swiftpm-test Probe 8
 [[ "$status" -eq 64 && "$output" != *product-test-ran* ]]
 run_validation swiftpm-test Probe
 [[ "$status" -eq 0 && "$output" == *product-test-ran* ]]
+
+# A new validation can reclaim old peer builds. Exercise the real worktree paths
+# and locks, including a busy peer whose build has lasted beyond the grace period.
+for name in old busy warm1 warm2 warm3 recent redirected unmarked; do
+    git -C "$repo" worktree add -q --detach "$tmp/$name" HEAD
+    meta="$(git -C "$tmp/$name" rev-parse --absolute-git-dir)"
+    build="$meta/swifttla-product-cache/.build"
+    mkdir -p "$build/checkouts" "$build/out"
+    touch "$build/checkouts/keep" "$build/out/product"
+    echo 'Signature: 8a477f597d28d172789f06886806bc55' > "$build/CACHEDIR.TAG"
+    lock_file="$meta/swifttla-product-cache.advisory.lock"
+    case "$name" in
+        busy) start_lock_holder ;;
+        redirected) mv "$build/out" "$tmp/outside"; ln -s "$tmp/outside" "$build/out" ;;
+        unmarked) rm "$build/CACHEDIR.TAG" ;;
+    esac
+    touch -t 202001010000 "$lock_file"
+    touch -h -t 202001010000 "$build/out"
+    [[ -f "$lock_file" && -f "$build/out/product" ]]
+done
+peers="$worktree_git_dir/worktrees"
+# Four recently reused builds exceed the normal retention count. Protect all four.
+for name in warm1 warm2 warm3 recent; do
+    touch "$peers/$name/swifttla-product-cache.advisory.lock"
+done
+run_validation swiftpm-test Probe
+[[ "$status" -eq 0 && "$output" == *product-test-ran* ]]
+[[ "$output" == *"removed inactive build outputs at $peers/old/"* ]]
+[[ ! -e "$peers/old/swifttla-product-cache/.build/out" ]]
+[[ -f "$peers/old/swifttla-product-cache/.build/checkouts/keep" ]]
+for name in busy warm1 warm2 warm3 recent redirected unmarked; do
+    [[ -f "$peers/$name/swifttla-product-cache/.build/out/product" ]]
+done
+release_lock_holder
+# After the grace period, keep the three newest cold builds.
+touch -t 202101010000 "$peers/recent/swifttla-product-cache.advisory.lock"
+for name in warm1 warm2 warm3; do
+    touch -t 202201010000 "$peers/$name/swifttla-product-cache.advisory.lock"
+done
+run_validation swiftpm-test Probe
+[[ "$status" -eq 0 && ! -e "$peers/busy/swifttla-product-cache/.build/out" ]]
+[[ ! -e "$peers/recent/swifttla-product-cache/.build/out" && -f "$tmp/outside/product" ]]
+for name in warm1 warm2 warm3; do
+    [[ -f "$peers/$name/swifttla-product-cache/.build/out/product" ]]
+done
+echo "worktree cache retention checks passed"

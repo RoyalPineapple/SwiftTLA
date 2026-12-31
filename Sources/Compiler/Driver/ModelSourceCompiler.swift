@@ -300,6 +300,7 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.pickingSteps = checked.pickingSteps.intersection(names)
         surface.authoredStruct?.choosingInputs = checked.choosingInputs ?? names
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
+        surface.authoredStruct?.refusingSteps = checked.refusingSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
