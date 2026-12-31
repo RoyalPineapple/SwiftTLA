@@ -42,13 +42,14 @@ In the [Ticket Office model](../Demo/Models/Sources/TicketBooking/TicketOffice.s
 It finds a way to break the rule in four steps.
 
 ```text
-COUNTEREXAMPLE
-oneSeat  VIOLATED · expected to hold
-From booked: [], pending: [] [snapshot 0]
-.begin(buyer: 1) → booked: [], pending: [1] [snapshot 1]
-.begin(buyer: 2) → booked: [], pending: [2, 1] [snapshot 2]
-.approve(buyer: 1) → booked: [1], pending: [2] [snapshot 3]
-.approve(buyer: 2) → booked: [1, 2], pending: [] [snapshot 4]
+TicketOffice violated oneSeat.
+
+Trace
+  0. start: booked: [], pending: []
+  1. begin(buyer: 1): pending: [] → [1]
+  2. begin(buyer: 2): pending: [1] → [1, 2]
+  3. approve(buyer: 1): booked: [] → [1], pending: [1, 2] → [2]
+  4. approve(buyer: 2): booked: [1] → [1, 2], pending: [2] → []
 ```
 
 ### Keep the failure as a test
@@ -173,7 +174,7 @@ In our [SwiftUI camera app](../Demo/MacApps/Sources/AVPipelineDemo/AVPipelineDem
 
 SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
 
-The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L75-L79)
+The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L80-L84)
 
 ```text
 Swift: .writerFinished(attempt: 1)
@@ -221,7 +222,7 @@ The defective result can satisfy the ordering invariant. The test checks a secon
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
-The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L126-L139)
+Five checks, from two empty inputs to interleaved inputs with repeated values, each require the search to finish with every claim held, termination included. A sixth finds the defect. [Merge checks](../Demo/Models/Tests/DemoModelsTests/SortedMergeChecks.swift)
 
 The compiler derives the control location from the `@Process` method, and `position == .finished` reads it. [Sorted Merge process](../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
 

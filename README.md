@@ -51,6 +51,7 @@ Trace
   1. pay: nextTicket: 0 → 1  ← the cycle starts here
   2. the state stays: no field changed
   From state 1 on, nothing happens: the state stays as it is forever.
+  `pay` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`.
   `serve` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`.
 ```
 
@@ -67,12 +68,14 @@ While the [Ticket Office actor](Demo/Models/Sources/TicketBooking/TicketPurchase
 With reservations disabled, the checker finds a double booking in four steps.
 
 ```text
-oneSeat  VIOLATED · expected to hold
-From booked: [], pending: [] [snapshot 0]
-.begin(buyer: 1) → booked: [], pending: [1] [snapshot 1]
-.begin(buyer: 2) → booked: [], pending: [2, 1] [snapshot 2]
-.approve(buyer: 1) → booked: [1], pending: [2] [snapshot 3]
-.approve(buyer: 2) → booked: [1, 2], pending: [] [snapshot 4]
+TicketOffice violated oneSeat.
+
+Trace
+  0. start: booked: [], pending: []
+  1. begin(buyer: 1): pending: [] → [1]
+  2. begin(buyer: 2): pending: [1] → [1, 2]
+  3. approve(buyer: 1): booked: [] → [1], pending: [1, 2] → [2]
+  4. approve(buyer: 2): booked: [1] → [1, 2], pending: [2] → []
 ```
 
 The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Demo/Models/Sources/TicketBooking/TicketOffice.swift#L13-L18)
@@ -108,7 +111,7 @@ A camera can enter the discarding phase and still ask to save the clip. The `can
 
 ### Check every pair of concurrent processes
 
-Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
+Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L148-L154)
 
 ```swift
 @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
@@ -145,7 +148,7 @@ print(merge.merged)  // [1]
 
 Use the same initializer for a model that owns or links other models. For a model called `Home`, `try Home(configuredWith: settings)` returns a `Home`. If a model has several legal starts, use `try Home(using: &rng)` to control the draw, or `try Home(configuredWith: settings, using: &rng)` when it takes settings. Send inputs to that value directly. Copies keep their own pending messages.
 
-[Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L65-L86)
+[Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L53-L74)
 
 ## Installation
 
