@@ -228,6 +228,57 @@ struct OperationEffectsTests {
         #expect(result.effects[holder.key]?.operations["go"]?.links == ["svc": 1])
     }
 
+    /// Each branch of the middle's handler is priced at the holder's own handler for each output it says, and the
+    /// dearest branch counts: `d` (two sends) against `c, c, c` (none) needs 2, and the nested branches of the second
+    /// model need 3. Charging every output at the dearest case asked for 6 and 4.
+    @Test(arguments: [
+        ("if n == 0 { outputs.d() } else { outputs.c(); outputs.c(); outputs.c() }", 2),
+        ("if n < 3 { if n == 0 { outputs.b(); outputs.b() } else if n == 1 { outputs.c() } else { outputs.d() } } "
+            + "else { outputs.b(); outputs.d() }", 3),
+    ])
+    func eachBranchIsPricedAtItsOwnHandlers(_ handler: String, _ most: Int) throws {
+        let input = #"""
+            @TLAModel struct Sink {
+                private(set) var received = 0
+                @Action mutating func accept() { received += 1 }
+            }
+            @TLAModel struct Inner {
+                @Outputs enum Output: Hashable, Sendable { case x }
+                private(set) var runs = 0
+                @Action mutating func run() { outputs.x(); runs += 1 }
+            }
+            @TLAModel struct Middle {
+                @Outputs enum Output: Hashable, Sendable { case b, c, d }
+                @Owned private(set) var inner = Inner()
+                private(set) var n = 0
+                @Action mutating func run(@In(0...3) k: Int) { n = k; inner.run() }
+                @Outputs(of: \Self.inner)
+                private mutating func heard(_ output: Inner.Output) {
+                    switch output {
+                    case .x: \#(handler)
+                    }
+                }
+            }
+            @TLAModel struct Holder {
+                @Linked(capacity: 4) var svc = Sink()
+                @Owned private(set) var m = Middle()
+                @Action mutating func go(@In(0...3) k: Int) { m.run(k: k) }
+                @Outputs(of: \Self.m)
+                private mutating func heard(_ output: Middle.Output) throws {
+                    switch output {
+                    case .b: try $svc.send(.accept)
+                    case .c: break
+                    case .d: try $svc.send(.accept); try $svc.send(.accept)
+                    }
+                }
+            }
+            """#
+        let result = Gate.check(source: input, file: "Holder.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let holder = try #require(result.memberRecords.first { $0.name == "Holder" })
+        #expect(result.effects[holder.key]?.operations["go"]?.links == ["svc": most])
+    }
+
     @Test func aBoundReceiverMergesRequirementsBeforeTakingAnAlternative() throws {
         let input = #"""
             @TLAModel struct Sink {

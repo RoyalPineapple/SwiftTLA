@@ -49,69 +49,69 @@ extension Stmt {
 public enum MessageDestination: Hashable, Sendable, Codable {
     case requirement(String)
     case queue(FieldID, path: [Int])
-    /// Outputs of one case on the model's own outputs field. Only a handler's response row keeps the case, so that the
-    /// holder can charge each output for its own handler; every other count reads it as `queue(field, path: [])`.
-    case output(FieldID, case: Int)
-
-    /// The queue this destination adds to, with an output's case dropped.
-    package var queue: Self {
-        if case .output(let field, _) = self { return .queue(field, path: []) }
-        return self
-    }
 }
 
 /// Outstanding events plus the already routed sends of the owner below them.
 /// Save the price at the same choice that selected their delivery.
 package struct MessageDemand: Hashable, Sendable, Codable {
-    /// Outputs of any case, each charged at the receiver's handler for its most costly case.
-    package var copies: Int
-    /// Outputs whose case is known, by case: each is charged at the receiver's handler for that case.
-    package var cases: [Int: Int]
+    /// The receiver's outputs still to be handled, path by path.
+    package var outputs: OutputCounts
     package var queues: [MessageDestination: Int]
 
-    package init(copies: Int = 0, cases: [Int: Int] = [:], queues: [MessageDestination: Int] = [:]) {
-        self.copies = copies
-        self.cases = cases
+    package init(outputs: OutputCounts = .none, queues: [MessageDestination: Int] = [:]) {
+        self.outputs = outputs
         self.queues = queues
     }
 
     package mutating func add(_ next: Self) {
-        copies = Stmt.reserving(copies, rate: next.copies)
-        cases.merge(next.cases) { Stmt.reserving($0, rate: $1) }
+        outputs = outputs.then(next.outputs)
         queues.merge(next.queues) { Stmt.reserving($0, rate: $1) }
     }
 
-    /// Either demand, never both. Outputs by case stay by case only when one side's cases cover the other's: two
-    /// alternatives that say different cases become that many outputs of any case, or the join would charge both.
     package func joining(_ other: Self) -> Self {
-        let queues = queues.merging(other.queues, uniquingKeysWith: max)
-        let cases = cases.merging(other.cases, uniquingKeysWith: max)
-        if (cases == self.cases && copies >= other.copies) || (cases == other.cases && other.copies >= copies) {
-            return Self(copies: max(copies, other.copies), cases: cases, queues: queues)
-        }
-        let total = { (demand: Self) in demand.cases.values.reduce(demand.copies) { Stmt.reserving($0, rate: $1) } }
-        return Self(copies: max(total(self), total(other)), queues: queues)
+        Self(outputs: outputs.or(other.outputs), queues: queues.merging(other.queues, uniquingKeysWith: max))
     }
 
-    /// The messages this demand adds once `receiver`'s outputs are charged at its response rows.
-    /// Without a row for the receiver, outputs that leave through `outputs` are unbounded.
-    package func priced(_ receiver: String, in responses: [String: [MessageDestination: Int]],
-                        outputs: FieldID? = nil) -> [MessageDestination: Int] {
-        var totals = queues
-        func charge(_ row: [MessageDestination: Int], _ count: Int) {
-            for (destination, unit) in row {
-                totals[destination] = Stmt.reserving(totals[destination, default: 0], rate: unit, copies: count)
-            }
+    /// The most messages on each queue once `receiver`'s handlers answer its outputs: each path is charged at the
+    /// handler for each output's case, and the dearest path counts. Without a row for the receiver, outputs that
+    /// leave through `outputs` are unbounded.
+    package func priced(_ receiver: String, in responses: [String: ResponseRow], outputs field: FieldID? = nil) -> [MessageDestination: Int] {
+        guard let row = Stmt.responseRow(receiver, in: responses) else {
+            var totals = queues
+            if let field, !outputs.isNone { totals[.queue(field, path: [])] = Int(Int32.max) }
+            return totals
         }
-        if let row = Stmt.responseRow(receiver, in: responses) {
-            charge(row, copies)
-            for (said, count) in cases {
-                if let row = Stmt.responseRow(Stmt.responseKey(receiver, said: said), in: responses) { charge(row, count) }
+        var most: [MessageDestination: Int] = [:]
+        for path in outputs.paths {
+            var totals = queues
+            func charge(_ handler: ResponseRow, _ count: Int) {
+                for (destination, unit) in handler.queues {
+                    totals[destination] = Stmt.reserving(totals[destination, default: 0], rate: unit, copies: count)
+                }
             }
-        } else if let outputs, copies != 0 || cases.values.contains(where: { $0 != 0 }) {
-            totals[.queue(outputs, path: [])] = Int(Int32.max)
+            charge(row, path.any)
+            for (said, count) in path.cases {
+                charge(Stmt.responseRow(Stmt.responseKey(receiver, said: said), in: responses) ?? row, count)
+            }
+            most.merge(totals, uniquingKeysWith: max)
         }
-        return totals
+        return most
+    }
+
+    /// The outputs `receiver`'s handlers say again on their own model's outputs field, path by path; nil without a
+    /// row for the receiver.
+    package func answered(_ receiver: String, in responses: [String: ResponseRow]) -> OutputCounts? {
+        guard let row = Stmt.responseRow(receiver, in: responses) else { return nil }
+        var answers: OutputCounts?
+        for path in outputs.paths {
+            var said = row.outputs.repeated(path.any)
+            for (case_, count) in path.cases.sorted(by: { $0.key < $1.key }) {
+                let handler = Stmt.responseRow(Stmt.responseKey(receiver, said: case_), in: responses) ?? row
+                said = said.then(handler.outputs.repeated(count))
+            }
+            answers = answers?.or(said) ?? said
+        }
+        return answers ?? OutputCounts.none
     }
 }
 
@@ -262,7 +262,7 @@ extension Model.Action {
     /// The resolver can ignore ordinary array fields and diagnose an unbound requirement at its source.
     package func mostMessages<Destination: Hashable, Failure: Error>(
         throughCopies: Bool = false, replyTo outbox: Destination? = nil,
-        outputs: FieldID? = nil, responses: [String: [MessageDestination: Int]] = [:],
+        outputs: FieldID? = nil, responses: [String: ResponseRow] = [:],
         resolving resolve: (MessageDestination, SourceSpan) throws(Failure) -> Destination?
     ) throws(Failure) -> [Destination: Int] {
         var most = try Stmt.mostMessages(in: body, throughCopies: throughCopies, outputs: outputs, responses: responses,
@@ -276,13 +276,13 @@ extension Stmt {
     /// Existing room checks and generated send counts use queue paths as written. With
     /// throughCopies, all copies of a linked member count on the dictionary's queue.
     package static func mostMessages(in body: [Stmt], throughCopies: Bool = false,
-                                     responses: [String: [MessageDestination: Int]] = [:]) -> [MessageDestination: Int] {
+                                     responses: [String: ResponseRow] = [:]) -> [MessageDestination: Int] {
         mostMessages(in: body, throughCopies: throughCopies, responses: responses) { destination, _ in destination }
     }
 
-    /// The response row of `role`: its handler for one output case (`role#case`) when the reader wrote one, otherwise
-    /// its handler for any output.
-    package static func responseRow(_ role: String, in responses: [String: [MessageDestination: Int]]) -> [MessageDestination: Int]? {
+    /// The response row of `role`: its handler for one output case (`responseKey`) when the reader wrote one,
+    /// otherwise its handler for any output.
+    package static func responseRow(_ role: String, in responses: [String: ResponseRow]) -> ResponseRow? {
         if let row = responses[role] { return row }
         guard let mark = role.lastIndex(of: "#") else { return nil }
         return responses[String(role[..<mark])]
@@ -303,19 +303,20 @@ extension Stmt {
     /// The response equation for a role is its handler on an arbitrary well-typed output.
     /// A finite least solution stabilizes within the length of a simple role path. A
     /// productive recurrence is unbounded on the affected roles only.
-    /// The rows keep the case of each output said on `outputs` (`MessageDestination.output`).
+    /// Each row also keeps, path by path, the outputs the handler says again on `outputs`.
     package static func responseBounds(handlers: [String: [Stmt]], destinations: Set<MessageDestination>,
-                                       bindings: [String: String] = [:], outputs: FieldID? = nil) -> [String: [MessageDestination: Int]] {
-        var rates = handlers.mapValues { _ in [MessageDestination: Int]() }
-        func evaluate(_ rates: [String: [MessageDestination: Int]]) -> [String: [MessageDestination: Int]] {
+                                       bindings: [String: String] = [:], outputs: FieldID? = nil) -> [String: ResponseRow] {
+        var rates = handlers.mapValues { _ in ResponseRow() }
+        func evaluate(_ rates: [String: ResponseRow]) -> [String: ResponseRow] {
             handlers.mapValues { body in
-                mostMessages(in: body, throughCopies: true, outputCases: outputs, responses: rates) { target, _ in
-                    guard destinations.contains(target.queue) else { return nil }
+                let queues = mostMessages(in: body, throughCopies: true, responses: rates) { target, _ -> MessageDestination? in
+                    guard destinations.contains(target) else { return nil }
                     if case .requirement(let role) = target, let physical = bindings[role] {
                         return .requirement(physical)
                     }
                     return target
                 }
+                return ResponseRow(queues: queues, outputs: outputs.map { outputCounts(in: body, on: $0, responses: rates) } ?? .none)
             }
         }
         for round in 0...handlers.count {
@@ -323,9 +324,10 @@ extension Stmt {
             if next == rates { return rates }
             if round == handlers.count {
                 for (role, bound) in next {
-                    for (target, count) in bound where rates[role]?[target, default: 0] != count {
-                        rates[role]?[target] = Int(Int32.max)
+                    for (target, count) in bound.queues where rates[role]?.queues[target, default: 0] != count {
+                        rates[role]?.queues[target] = Int(Int32.max)
                     }
+                    if rates[role]?.outputs != bound.outputs { rates[role]?.outputs = .any(Int(Int32.max)) }
                 }
             } else {
                 rates = next
@@ -339,41 +341,9 @@ extension Stmt {
         return rates
     }
 
-    /// Alternatives: the larger count per queue. Outputs by case (only in response rows) stay by case when one side's
-    /// cases cover the other's; otherwise each side's outputs on that field count as outputs of any case, so that two
-    /// arms that say different cases are not charged both.
-    private static func joining<Destination: Hashable>(_ left: [Destination: Int], _ right: [Destination: Int]) -> [Destination: Int] {
-        var joined = left.merging(right, uniquingKeysWith: max)
-        guard let left = left as? [MessageDestination: Int], let right = right as? [MessageDestination: Int] else { return joined }
-        func cases(_ row: [MessageDestination: Int], _ field: FieldID) -> [Int: Int] {
-            var found: [Int: Int] = [:]
-            for (destination, count) in row {
-                if case .output(field, let said) = destination { found[said] = count }
-            }
-            return found
-        }
-        var fields: Set<FieldID> = []
-        for case .output(let field, case: _) in joined.keys.compactMap({ $0 as? MessageDestination }) { fields.insert(field) }
-        for field in fields {
-            let (mine, theirs) = (cases(left, field), cases(right, field))
-            let both = mine.merging(theirs, uniquingKeysWith: max)
-            let (anyMine, anyTheirs) = (left[.queue(field, path: [])] ?? 0, right[.queue(field, path: [])] ?? 0)
-            if (both == mine && anyMine >= anyTheirs) || (both == theirs && anyTheirs >= anyMine) { continue }
-            guard let any = MessageDestination.queue(field, path: []) as? Destination else { continue }
-            func total(_ row: [MessageDestination: Int], _ said: [Int: Int]) -> Int {
-                said.values.reduce(row[.queue(field, path: [])] ?? 0) { reserving($0, rate: $1) }
-            }
-            for said in both.keys { if let key = MessageDestination.output(field, case: said) as? Destination { joined[key] = nil } }
-            joined[any] = max(total(left, mine), total(right, theirs))
-        }
-        return joined
-    }
-
     /// Sends in sequence add up. Alternatives take the larger count per resolved queue.
-    /// With `outputCases`, an output said on that field keeps its case; otherwise every output counts on its queue.
     fileprivate static func mostMessages<Destination: Hashable, Failure: Error>(
-        in body: [Stmt], throughCopies: Bool, outputs: FieldID? = nil, outputCases: FieldID? = nil,
-        responses: [String: [MessageDestination: Int]] = [:],
+        in body: [Stmt], throughCopies: Bool, outputs: FieldID? = nil, responses: [String: ResponseRow] = [:],
         resolving resolve: (MessageDestination, SourceSpan) throws(Failure) -> Destination?
     ) throws(Failure) -> [Destination: Int] {
         var most: [Destination: Int] = [:]
@@ -385,44 +355,75 @@ extension Stmt {
             case .local(_, let value, let at):
                 guard case .event(let role, let demand) = value.reservation else { continue }
                 for (destination, count) in demand.priced(role, in: responses, outputs: outputs) where count != 0 {
-                    let kept = if case .output(let field, _) = destination, field == outputCases { destination } else { destination.queue }
-                    if let target = try resolve(kept, at) {
+                    if let target = try resolve(destination, at) {
                         most[target] = reserving(most[target, default: 0], rate: count)
                     }
                 }
             case .assign(let field, let value, _):
                 if value.reservation == .covered { continue }
-                most.merge(try value.appends(to: field, at: [], throughCopies: throughCopies, outputCases: outputCases, resolving: resolve),
+                most.merge(try value.appends(to: field, at: [], throughCopies: throughCopies, resolving: resolve),
                     uniquingKeysWith: { reserving($0, rate: $1) })
             case .branch(_, let yes, let no, _):
-                let left = try mostMessages(in: yes, throughCopies: throughCopies, outputs: outputs, outputCases: outputCases,
-                                            responses: responses, resolving: resolve)
-                let right = try mostMessages(in: no, throughCopies: throughCopies, outputs: outputs, outputCases: outputCases,
-                                             responses: responses, resolving: resolve)
-                most.merge(joining(left, right), uniquingKeysWith: { reserving($0, rate: $1) })
+                let left = try mostMessages(in: yes, throughCopies: throughCopies, outputs: outputs, responses: responses, resolving: resolve)
+                let right = try mostMessages(in: no, throughCopies: throughCopies, outputs: outputs, responses: responses, resolving: resolve)
+                most.merge(left.merging(right, uniquingKeysWith: max), uniquingKeysWith: { reserving($0, rate: $1) })
             case .when, .assertion, .pick, .request:
                 break
             }
         }
         return most
     }
+
+    /// The outputs `body` says on the outputs field `field`, path by path: its own appends and those its members'
+    /// handlers say again. Sequences add up; the arms of a branch stay apart.
+    static func outputCounts(in body: [Stmt], on field: FieldID, responses: [String: ResponseRow]) -> OutputCounts {
+        var said = OutputCounts.none
+        for statement in body {
+            switch statement {
+            case .assign(let written, let value, _) where written == field && value.reservation != .covered:
+                said = said.then(value.outputCounts)
+            case .local(_, let value, _):
+                guard case .event(let role, let demand) = value.reservation else { continue }
+                said = said.then(demand.answered(role, in: responses) ?? .none)
+            case .branch(_, let yes, let no, _):
+                said = said.then(outputCounts(in: yes, on: field, responses: responses)
+                    .or(outputCounts(in: no, on: field, responses: responses)))
+            case .assign, .send, .when, .assertion, .pick, .request:
+                break
+            }
+        }
+        return said
+    }
 }
 
 extension Expr {
+    /// The outputs this value, written to an outputs field, adds to it, path by path.
+    fileprivate var outputCounts: OutputCounts {
+        switch kind {
+        case .apply(.arrayAppending, let operands) where operands.count == 2:
+            let said: Int? = if case .enumCase(let index, _) = operands[1].kind { index } else { nil }
+            return operands[0].outputCounts.then(.one(said))
+        case .conditional(_, let yes, let no):
+            return yes.outputCounts.or(no.outputCounts)
+        case .binding(_, _, let body):
+            return body.outputCounts
+        default:
+            return .none
+        }
+    }
+
     /// The most messages this value, written to `field`, appends to each queue inside it at `path` and below.
     fileprivate func appends<Destination: Hashable, Failure: Error>(
-        to field: FieldID, at path: [Int], throughCopies: Bool, outputCases: FieldID? = nil,
+        to field: FieldID, at path: [Int], throughCopies: Bool,
         resolving resolve: (MessageDestination, SourceSpan) throws(Failure) -> Destination?
     ) throws(Failure) -> [Destination: Int] {
         func inner(_ value: Expr, _ path: [Int]) throws(Failure) -> [Destination: Int] {
-            try value.appends(to: field, at: path, throughCopies: throughCopies, outputCases: outputCases, resolving: resolve)
+            try value.appends(to: field, at: path, throughCopies: throughCopies, resolving: resolve)
         }
         switch kind {
         case .apply(.arrayAppending, let operands) where operands.count == 2:
             var counts = try inner(operands[0], path)
-            var destination = MessageDestination.queue(field, path: path)
-            if field == outputCases, path.isEmpty, case .enumCase(let said, _) = operands[1].kind { destination = .output(field, case: said) }
-            if let target = try resolve(destination, span) { counts[target, default: 0] += 1 }
+            if let target = try resolve(.queue(field, path: path), span) { counts[target, default: 0] += 1 }
             return counts
         case .recordWith(let base, let index, let value):
             return try inner(base, path).merging(inner(value, path + [index]), uniquingKeysWith: +)
@@ -444,21 +445,13 @@ extension MessageDemand {
     /// Sort them here so repeated builds hash exactly the same bytes.
     package func encode(to encoder: any Encoder) throws {
         var data = encoder.unkeyedContainer()
-        try data.encode(copies)
-        try data.encode(cases.sorted { $0.key < $1.key }.flatMap { [$0.key, $0.value] })
-        func rank(_ destination: MessageDestination) -> Int {
-            switch destination {
-            case .requirement: 0
-            case .queue: 1
-            case .output: 2
-            }
-        }
+        try data.encode(outputs.flattened)
         let destinations = queues.keys.sorted { a, b in
             switch (a, b) {
             case (.requirement(let x), .requirement(let y)): x < y
+            case (.requirement, .queue): true
+            case (.queue, .requirement): false
             case (.queue(let x, let p), .queue(let y, let q)): x == y ? p.lexicographicallyPrecedes(q) : x < y
-            case (.output(let x, let c), .output(let y, let d)): x == y ? c < d : x < y
-            default: rank(a) < rank(b)
             }
         }
         for destination in destinations {
@@ -469,9 +462,7 @@ extension MessageDemand {
 
     package init(from decoder: any Decoder) throws {
         var data = try decoder.unkeyedContainer()
-        self.init(copies: try data.decode(Int.self))
-        let pairs = try data.decode([Int].self)
-        for index in stride(from: 0, to: pairs.count - 1, by: 2) { cases[pairs[index]] = pairs[index + 1] }
+        self.init(outputs: OutputCounts(flattened: try data.decode([[Int]].self)))
         while !data.isAtEnd {
             let destination = try data.decode(MessageDestination.self)
             queues[destination] = try data.decode(Int.self)

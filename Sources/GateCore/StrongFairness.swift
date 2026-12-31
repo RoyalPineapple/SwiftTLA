@@ -32,8 +32,6 @@ enum StrongFairness {
                     note(index, "$" + role)
                 case .queue(let field, let path):
                     if let link = rooms.first(where: { $0.field == field && $0.path == path })?.link { note(index, link) }
-                case .output(let field, _):
-                    if let link = rooms.first(where: { $0.field == field && $0.path.isEmpty })?.link { note(index, link) }
                 }
             }
         }

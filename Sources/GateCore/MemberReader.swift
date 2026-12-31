@@ -169,7 +169,7 @@ struct Member {
     var publicationCounts: [PublicationCount] = []
     /// Handler rows belong to the checked member, even if a partial declaration
     /// lacks the process layout needed to expose an executable turn descriptor.
-    var responses: [String: [MessageDestination: Int]] = [:]
+    var responses: [String: ResponseRow] = [:]
     // Only an open receiver needs to regroup checked alternatives on a later alias.
     var responseBodies: [String: [Stmt]] = [:]
 
@@ -236,7 +236,7 @@ struct Held {
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
     var copies: Copies?
     var bindings: [String: String] = [:]
-    var aliasedResponses: [String: [MessageDestination: Int]]?
+    var aliasedResponses: [String: ResponseRow]?
     /// Immutable arguments in the holder's checked scope, in the member's setting order.
     var settings: [Expr] = []
 
@@ -1113,8 +1113,8 @@ extension StmtReader {
         var result = event
         if append.reservation != .covered && holding.reservesResponse {
             // An output whose case is written is charged for that case's handler (`Stmt.responseKey`).
-            let demand = if case .enumCase(let said, _) = event.kind { MessageDemand(cases: [said: 1]) } else { MessageDemand(copies: 1) }
-            result.reservation = .event(receiver: held.name, demand: demand)
+            let said: Int? = if case .enumCase(let index, _) = event.kind { index } else { nil }
+            result.reservation = .event(receiver: held.name, demand: MessageDemand(outputs: .one(said)))
         }
         return result
     }
@@ -1126,22 +1126,17 @@ extension StmtReader {
         var demand = MessageDemand()
         let rates = held.aliasedResponses ?? held.member.responses
         let row = child.priced(receiver, in: rates, outputs: held.member.outputs)
+        // The outputs the member says again wait for the holder's handler, path by path, each at its own case.
+        if held.member.outputs != nil, held.queues == nil, holding.answers[held.name] == nil {
+            demand.outputs = child.answered(receiver, in: rates) ?? (child.outputs.isNone ? .none : .any(Int(Int32.max)))
+        }
         // Ports move with the same checked owner and bindings as the concrete sends.
         // An ordinary event crosses another handler; a linked send already has its price.
         for (target, count) in row where count > 0 {
             let queue: MessageDestination
             switch target {
-            case .output(let field, let said) where held.member.outputs == field:
-                // The member says this output again: the holder charges it at its handler for that case.
-                if held.queues == nil, holding.answers[held.name] == nil { demand.cases[said] = count }
-                continue
-            case .output:
-                throw Refusal(message: "The member's response row names another model's outputs.", span: value.span)
             case .queue(let field, let path):
-                if held.member.outputs == field {
-                    if held.queues == nil, holding.answers[held.name] == nil { demand.copies = count }
-                    continue
-                }
+                if held.member.outputs == field { continue }
                 guard held.member.positions.indices.contains(field.index), let position = held.member.positions[field.index] else {
                     throw Refusal(message: "The receiver's queue is absent from the held record.", span: value.span)
                 }
