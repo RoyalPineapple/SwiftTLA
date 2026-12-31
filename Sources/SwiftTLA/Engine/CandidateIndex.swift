@@ -1300,6 +1300,11 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1748,7 +1753,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("7e3a1501e9999a6e8c2967021c0d20ffd81db5690b69b2a6c96a8738699e7069", _build, [])
+        return ("1f277dd95b6b2a569bd193b2dfca662925e49907da49c41111978da5174db034", _build, [])
     }
 
     @_documentation(visibility: internal)

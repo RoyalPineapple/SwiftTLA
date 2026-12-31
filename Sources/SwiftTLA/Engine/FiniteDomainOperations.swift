@@ -1262,6 +1262,11 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1702,7 +1707,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("426909e4635080a76c00d95d6571c1fc7fe78d8b739461e5c286a5765b47dbae", _build, [])
+        return ("67e99c36f5d219e038df6178285eb82b1da4b70fd7dda6d1f0e2bfce9714938d", _build, [])
     }
 
     @_documentation(visibility: internal)
