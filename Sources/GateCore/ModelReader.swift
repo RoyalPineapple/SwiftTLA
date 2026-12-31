@@ -916,7 +916,7 @@ struct ModelReader {
                     // A nested receipt has already resolved its symbolic rates here.
                     targets.formUnion(held.bindings.values.map(MessageDestination.requirement))
                     held.aliasedResponses = Stmt.responseBounds(handlers: held.member.responseBodies,
-                                                               destinations: targets, bindings: held.bindings)
+                                                               destinations: targets, bindings: held.bindings, outputs: held.member.outputs)
                 }
                 holding.owned[held.name] = held
             } catch {
@@ -2015,11 +2015,10 @@ struct ModelReader {
             return nil
         }
         var roomTargets = Set(rooms.map { MessageDestination.queue($0.field, path: $0.path) })
-        if let effects = fields.firstIndex(where: { $0.name.swift == "$effects" }) {
-            roomTargets.insert(.queue(FieldID(effects), path: []))
-        }
+        let ownOutputs = fields.firstIndex(where: { $0.name.swift == "$effects" }).map(FieldID.init)
+        if let ownOutputs { roomTargets.insert(.queue(ownOutputs, path: [])) }
         roomTargets.formUnion(holding.requiredLinks.keys.map(MessageDestination.requirement))
-        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets)
+        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets, outputs: ownOutputs)
         // The carried actions already have physical field identities. Resolve copies
         // and synchronous sends once for admission, fairness and both projections.
         var admissions: [Int: LinkedDelivery.Admission] = [:]

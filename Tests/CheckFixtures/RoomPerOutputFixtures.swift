@@ -74,3 +74,95 @@ struct RoomPerOutputMiddle {
         }
     }
 }
+
+// Two levels: the inner member says `x`, and the middle's handler says `b`, `c`, `b` for it. The holder sends one
+// message for each `b`, so a call needs room for two, not for three.
+
+@TLAModel
+struct RoomTwoLevelInner {
+    @Outputs enum Output: Hashable, Sendable { case x }
+    private(set) var runs = 0
+    @Action mutating func run() {
+        outputs.x()
+        runs += 1
+    }
+}
+
+@TLAModel
+struct RoomTwoLevelMiddle {
+    @Outputs enum Output: Hashable, Sendable { case b, c }
+    @Owned private(set) var inner = RoomTwoLevelInner()
+    private(set) var runs = 0
+    @Action mutating func run() throws {
+        try inner.run()
+        runs += 1
+    }
+    @Outputs(of: \Self.inner)
+    private mutating func heard(_ output: RoomTwoLevelInner.Output) {
+        switch output {
+        case .x:
+            outputs.b()
+            outputs.c()
+            outputs.b()
+        }
+    }
+}
+
+/// A link that holds two messages lets the call run.
+@TLAModel
+struct RoomTwoLevelHolder {
+    @Linked(capacity: 2) var svc = RoomPerOutputService()
+    @Owned private(set) var m = RoomTwoLevelMiddle()
+    private(set) var calls = 0
+    @Action mutating func go() throws {
+        try #when(calls < 2)
+        try m.run()
+        calls += 1
+    }
+    @Invariant var neverCalled: Bool { calls == 0 }
+    @Outputs(of: \Self.m)
+    private mutating func heard(_ output: RoomTwoLevelMiddle.Output) throws {
+        switch output {
+        case .b: try $svc.send(.ping)
+        case .c: break
+        }
+    }
+}
+
+@TLAModel
+struct RoomTwoLevelAckService {
+    @Outputs enum Output: Hashable, Sendable { case got }
+    private(set) var pings = 0
+    @Action mutating func ping() {
+        if pings < 4 { pings += 1 }
+        outputs.got()
+    }
+}
+
+/// A link that holds four messages has room for two calls before the service takes a ping.
+@TLAModel
+struct RoomTwoLevelAckHolder {
+    @Linked(capacity: 4) var svc = RoomTwoLevelAckService()
+    @Owned private(set) var m = RoomTwoLevelMiddle()
+    private(set) var calls = 0
+    private(set) var acks = 0
+    @Action mutating func go() throws {
+        try #when(calls < 2)
+        try m.run()
+        calls += 1
+    }
+    @Invariant var noTwoCallsBeforeAnAck: Bool { !(calls == 2 && acks == 0) }
+    @Outputs(of: \Self.m)
+    private mutating func heard(_ output: RoomTwoLevelMiddle.Output) throws {
+        switch output {
+        case .b: try $svc.send(.ping)
+        case .c: break
+        }
+    }
+    @Outputs(of: \Self.$svc)
+    private mutating func acked(_ output: RoomTwoLevelAckService.Output) {
+        switch output {
+        case .got: acks += 1
+        }
+    }
+}

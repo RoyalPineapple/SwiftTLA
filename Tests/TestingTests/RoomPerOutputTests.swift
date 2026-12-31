@@ -25,4 +25,16 @@ struct RoomPerOutputTests {
         let report = try await #check(RoomPerOutputTop.self, claims: \.neverKicked, failing: \.neverKicked)
         #expect(report.outcome == .violated("neverKicked"), "\(report)")
     }
+
+    @Test("an output a member says again in its own handler is charged for its case")
+    func twoLevelsRun() async throws {
+        let report = try await #check(RoomTwoLevelHolder.self, claims: \.neverCalled, failing: \.neverCalled)
+        #expect(report.outcome == .violated("neverCalled"), "\(report)")
+    }
+
+    @Test("two calls fit before the service takes a ping, two levels down")
+    func twoLevelsFitTwice() async throws {
+        let report = try await #check(RoomTwoLevelAckHolder.self, claims: \.noTwoCallsBeforeAnAck, failing: \.noTwoCallsBeforeAnAck)
+        #expect(report.outcome == .violated("noTwoCallsBeforeAnAck"), "\(report)")
+    }
 }

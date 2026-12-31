@@ -134,6 +134,54 @@ struct OperationEffectsTests {
         }
     }
 
+    /// The middle says `b`, `c`, `b` for each inner output, and the holder sends only for `b`: a call costs two, not three.
+    @Test(arguments: [1, 2])
+    func anOutputSaidAgainTwoLevelsDownIsChargedForItsCase(_ also: Int) throws {
+        let third = also == 2 ? "outputs.b()" : "outputs.c()"
+        let input = #"""
+            @TLAModel struct Sink {
+                private(set) var received = 0
+                @Action mutating func accept() { received += 1 }
+            }
+            @TLAModel struct Inner {
+                @Outputs enum Output: Hashable, Sendable { case x }
+                private(set) var runs = 0
+                @Action mutating func run() { outputs.x(); runs += 1 }
+            }
+            @TLAModel struct Middle {
+                @Outputs enum Output: Hashable, Sendable { case b, c }
+                @Owned private(set) var inner = Inner()
+                @Action mutating func run() { inner.run() }
+                @Outputs(of: \Self.inner)
+                private mutating func heard(_ output: Inner.Output) {
+                    switch output {
+                    case .x: outputs.b(); outputs.c(); \#(third)
+                    }
+                }
+            }
+            @TLAModel struct Holder {
+                @Linked(capacity: 3) var svc = Sink()
+                @Owned private(set) var m = Middle()
+                @Action mutating func go() { m.run() }
+                @Outputs(of: \Self.m)
+                private mutating func heard(_ output: Middle.Output) throws {
+                    switch output {
+                    case .b: try $svc.send(.accept)
+                    case .c: break
+                    }
+                }
+            }
+            """#
+        let result = Gate.check(source: input, file: "Holder.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let record = try #require(result.memberRecords.first { $0.name == "Holder" })
+        let effects = try #require(result.effects[record.key])
+        #expect(effects.operations["go"]?.links == ["svc": also])
+        let holder = try #require(result.models.first { $0.name.swift == "Holder" })
+        let tla = try holder.exported().tla
+        #expect(tla.contains("Len(svc_inbox) <= \(3 - also)"), "\(tla)")
+    }
+
     @Test func aBoundReceiverMergesRequirementsBeforeTakingAnAlternative() throws {
         let input = #"""
             @TLAModel struct Sink {

@@ -1112,10 +1112,9 @@ extension StmtReader {
     private func receipt(_ event: Expr, append: Expr, from held: Held) -> Expr {
         var result = event
         if append.reservation != .covered && holding.reservesResponse {
-            // An output whose case is written is charged for that case's handler (`responseKey`).
-            var receiver = held.name
-            if case .enumCase(let index, _) = event.kind { receiver = Self.responseKey(held.name, said: index) }
-            result.reservation = .event(receiver: receiver, demand: MessageDemand(copies: 1))
+            // An output whose case is written is charged for that case's handler (`Stmt.responseKey`).
+            let demand = if case .enumCase(let said, _) = event.kind { MessageDemand(cases: [said: 1]) } else { MessageDemand(copies: 1) }
+            result.reservation = .event(receiver: held.name, demand: demand)
         }
         return result
     }
@@ -1126,19 +1125,18 @@ extension StmtReader {
               holding.reservesResponse else { return carried }
         var demand = MessageDemand()
         let rates = held.aliasedResponses ?? held.member.responses
-        var row = child.queues
-        if let handler = Stmt.responseRow(receiver, in: rates) {
-            for (target, unit) in handler {
-                row[target] = Stmt.reserving(row[target, default: 0], rate: unit, copies: child.copies)
-            }
-        } else if let output = held.member.outputs, child.copies != 0 {
-            row[.queue(output, path: [])] = Int(Int32.max)
-        }
+        let row = child.priced(receiver, in: rates, outputs: held.member.outputs)
         // Ports move with the same checked owner and bindings as the concrete sends.
         // An ordinary event crosses another handler; a linked send already has its price.
         for (target, count) in row where count > 0 {
             let queue: MessageDestination
             switch target {
+            case .output(let field, let said) where held.member.outputs == field:
+                // The member says this output again: the holder charges it at its handler for that case.
+                if held.queues == nil, holding.answers[held.name] == nil { demand.cases[said] = count }
+                continue
+            case .output:
+                throw Refusal(message: "The member's response row names another model's outputs.", span: value.span)
             case .queue(let field, let path):
                 if held.member.outputs == field {
                     if held.queues == nil, holding.answers[held.name] == nil { demand.copies = count }
@@ -1501,14 +1499,11 @@ extension StmtReader {
             for index in family.cases.indices {
                 var known = scope
                 let output = Expr.local(known.bind("received", event, at: at), event, at: at)
-                handlers[Self.responseKey(role, said: index)] = try symbolic.take(output, from: held, at: at, &known, said: index).body
+                handlers[Stmt.responseKey(role, said: index)] = try symbolic.take(output, from: held, at: at, &known, said: index).body
             }
         }
         return handlers
     }
-
-    /// The response row of `role`'s handler when it is given the output case `said`.
-    static func responseKey(_ role: String, said: Int) -> String { "\(role)#\(said)" }
 
     private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope,
                       said known: Int? = nil) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
