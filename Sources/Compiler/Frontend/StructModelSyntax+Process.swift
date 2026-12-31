@@ -93,8 +93,15 @@ extension StructModelSyntax {
         /// Preserve the source prefix and append the resolved call's request in
         /// its lexical scope, so a candidate evaluates its inputs once, after
         /// the prefix's own writes. The ordinary authored-step runner collects it.
+        /// Each step whose arguments the machine cannot pass as they are comes with its entry, which the gate wrote.
         func executableImplicitMethods() throws -> [FunctionDeclSyntax] {
-            try plan.turns.enumerated().compactMap { index, turn in
+            let entries = try plan.turns.compactMap(\.entry).map { entry in
+                guard let method = implicitSteps[entry.name] else {
+                    throw SourceParseDiagnostic(message: "Missing the checked call '\(entry.name)'.", source: function)
+                }
+                return method
+            }
+            return try entries + plan.turns.enumerated().compactMap { index, turn in
                 guard turn.isImplicit else { return nil }
                 if let service = serviceSteps[turn.method.swift] { return service }
                 guard var method = implicitSteps[turn.method.swift], var body = method.body else {

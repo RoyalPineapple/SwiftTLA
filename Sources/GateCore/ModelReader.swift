@@ -1214,6 +1214,7 @@ struct ModelReader {
                 for site in shape.sites {
                     stepResults[site.step.name.text] = site.result.signature
                     if site.region != nil || site.service { implicitSteps[site.step.name.text] = site.step }
+                    if let entry = site.entry { implicitSteps[entry.method.name.text] = entry.method }
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
                 if several { try processes.refuseWithOthers(shape) }
