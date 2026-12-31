@@ -333,6 +333,10 @@ package enum ModelSourceCompiler {
         surface.branchLocations = arms
         surface.assertionLocations = assertions
         surface.invariantLocations = facts.invariantLocations
+        for refinement in authored.refinements {
+            guard let property = refinement.variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else { continue }
+            surface.refinementGetters[refinement.declaration.formalName] = property.identifier.text
+        }
         surface.effectsType = read.effects
         surface.authoredHeader = read.header
         return surface

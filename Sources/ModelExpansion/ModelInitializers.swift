@@ -113,6 +113,7 @@ extension ModelExpansion {
         }
         if projectsState {
             projection.append(Self.projection(fields, carriesStorage: carriesStorage))
+            projection.append(Self.authoredProjection(fields, carriesStorage: carriesStorage))
         }
         var signatures = [fields]
         if let positionType {
@@ -170,6 +171,38 @@ extension ModelExpansion {
         return needed.map { parameters -> DeclSyntax in
             "private \(initializer(parameters))"
         } + [bound] + projection
+    }
+
+    /// A refinement the author wrote as a property that builds this model: `var spec: Target { Target(limit: 3, count: n) }`.
+    /// The source's getter runs on each source state, so no part of the mapping is compiled a second time. The settings are
+    /// read from the getter's value on `sample`, and every mapped state must agree with them.
+    private static func authoredProjection(_ fields: [InitializerField], carriesStorage: Bool) -> DeclSyntax {
+        let settings = fields.filter(\.setting)
+        let configuration = settings.map { "\($0.name.sourceIdentifierName): _sampled.\($0.name.text)" }.joined(separator: ", ")
+        let setup = settings.isEmpty ? "" : "let _configuration = try Configuration(\(configuration))"
+        let initial = settings.isEmpty ? "" : "configuration: _configuration"
+        let same = settings.map { "_mapped.\($0.name.text) == _sampled.\($0.name.text)" }.joined(separator: " && ")
+        let agree = settings.isEmpty ? "" : "guard \(same) else { throw SwiftTLA.ExplorationError.configurationMismatch }"
+        let mapped = settings.isEmpty ? "" : ", configuration: _configuration"
+        let copied = fields.filter { !$0.setting }.map { ", \($0.name.sourceIdentifierName): _mapped.\($0.name.text)" }.joined()
+        let state = "Self(_swiftTLAFields: ()\(copied)\(mapped))"
+        let factory = carriesStorage ? "try Self._machineForRefinement(\(state), carrying: _carry(_snapshot)\(mapped))" : state
+        let storage = carriesStorage ? "@escaping (_Source) -> Self._Carried" : "(_Source) -> _Storage"
+        let generic = carriesStorage ? "" : ", _Storage"
+        return """
+            static func _swiftTLAProjectAuthored<_Source, _Result\(raw: generic)>(
+                _ _carry: \(raw: storage), _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+                _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+            ) throws -> _Result {
+                let _sampled = try _mapping(_sample)
+                \(raw: setup)
+                return try check(Self.initialMachines(\(raw: initial))) { _snapshot in
+                    let _mapped = try _mapping(_snapshot)
+                    \(raw: agree)
+                    return \(raw: factory)
+                }
+            }
+            """
     }
 
     /// Only the target knows which inputs stay fixed. Its setting closures receive no state,

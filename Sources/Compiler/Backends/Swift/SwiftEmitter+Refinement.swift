@@ -148,12 +148,26 @@ extension SwiftEmitter {
         var checks: [String] = []
         for refinement in program.generatedRefinements {
             let property = propertyCases[refinement.id]!
+            let storage = model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }" : "{ (_: Self) in () }"
+            // The author's getter builds the target: call it on each state instead of compiling its body again.
+            if let getter = model.surface.refinementGetters[refinement.name],
+               !refinement.state.contains(where: { $0.projected || $0.fieldName == "position" }) {
+                checks.append("""
+                if checking.contains(.\(property)) {
+                    try \(refinement.target)._swiftTLAProjectAuthored(\(storage), { (state: Self) in state.\(getter) }, from: self,
+                        { initial, mapping in
+                            try visitor.visit(.\(property), initialMachines: initial,
+                                abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
+                        })
+                }
+                """)
+                continue
+            }
             let inputs = try refinement.state.map { binding in
                 let value = try generatedRefinementValue(binding, state: "state.")
                 return "\(binding.fieldName): { state in \(value) }"
             }.joined(separator: ", ")
             let arguments = inputs.isEmpty ? "" : ", " + inputs
-            let storage = model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }" : "{ (_: Self) in () }"
             // A trailing closure can bind to an omitted field. Keep the checker inside the
             // argument list so Swift diagnoses the missing field by its label.
             checks.append("""

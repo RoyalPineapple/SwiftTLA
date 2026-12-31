@@ -47,6 +47,8 @@ package struct GeneratedSurface: Sendable {
     package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
     package var invariantLocations: [String: String] = [:]
+    /// The author's property behind each refinement, by the refinement's formal name. The generated check calls it.
+    package var refinementGetters: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
     /// The checked operations belong to the value that holds the children.
