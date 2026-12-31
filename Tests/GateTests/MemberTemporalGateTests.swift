@@ -41,7 +41,8 @@ struct MemberTemporalGateTests {
         let result = Gate.check(source: Self.kitchen.replacingOccurrences(of: "START", with: "#anyOf([[], [1]])"), file: "Till.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let till = try #require(result.models.first { $0.name.swift == "Till" })
-        let field = try #require(till.fields.first { $0.name.swift == "kitchen" })
+        let field = try #require(till.fields.first { $0.name.swift == "$kitchen" })
+        #expect(field.name.tla == "kitchen")
         guard case .anyOf = field.start else {
             Issue.record("The receiver lost its initial choice of tickets")
             return
