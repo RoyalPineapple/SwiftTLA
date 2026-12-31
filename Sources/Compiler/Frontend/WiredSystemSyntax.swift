@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLAGateCore.Gate
+import struct SwiftTLACheckedModel.Model
 
 /// Bind roles, handlers and the holder's own declarations on the original
 /// syntax. The same checked owner supplies storage, input and process facts.
@@ -76,7 +77,7 @@ package enum WiredSystemSyntax {
             case marked(word: String, source: String?)
             /// The checked map's fixed domain. Omitted keys mean every case of the key type.
             case perId(word: String, key: TypeSyntax, ids: ExprSyntax?)
-            case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
+            case refinement(target: String, behavior: Model.Refinement.Behavior, roles: [String: String], formalName: String)
         }
 
         package enum Observation: String {
@@ -306,7 +307,7 @@ package enum WiredSystemSyntax {
             for field in projection.fields {
                 if let source = field.member { roles[field.label] = String(source.drop(while: { $0 == "$" })) }
             }
-            let kind = System.ClaimKind.refinement(target: projection.target, behavior: projection.modelBehavior,
+            let kind = System.ClaimKind.refinement(target: projection.target, behavior: projection.behavior,
                 roles: roles, formalName: projection.formalName)
             return .init(kind: kind, name: projection.name.unescapedSwift, formalName: projection.formalName,
                 declaration: variable)
@@ -331,7 +332,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "In a model with members, a claim per id asks about the same ids in every "
                     + "state: return `TotalMap<Customer, Bool>` and write `TotalMap { customer in condition }`.", source: variable)
             case .fixed(let key):
-                guard let expression = ParserSession.singleExpression(in: body), let map = Gate.PerIdClaim(totalMap: expression) else {
+                guard let expression = singleExpression(in: body), let map = Gate.PerIdClaim(totalMap: expression) else {
                     throw SourceParseDiagnostic(message: Gate.PerIdClaim.form, source: body)
                 }
                 kind = .perId(word: word, key: key, ids: map.ids)
@@ -341,7 +342,7 @@ package enum WiredSystemSyntax {
         }
         var observation: TemporalSyntax?
         if case .temporal = kind {
-            guard let expression = ParserSession.singleExpression(in: body), let checked = TemporalSyntax(expression, owner: owner) else {
+            guard let expression = singleExpression(in: body), let checked = TemporalSyntax(expression, owner: owner) else {
                 throw SourceParseDiagnostic(message: "Write the claim as one temporal expression over the model's state.", source: variable)
             }
             observation = checked
@@ -351,6 +352,18 @@ package enum WiredSystemSyntax {
         }
         let name = check.name.unescapedSwift
         return .init(kind: kind, name: name, formalName: check.name.tla ?? name, observation: observation, declaration: variable)
+    }
+
+    /// The one expression of a getter body: `a` or `return a`.
+    private static func singleExpression(in statements: CodeBlockItemListSyntax) -> ExprSyntax? {
+        guard statements.count == 1, let statement = statements.first else { return nil }
+        switch statement.item {
+        case .expr(let expression): return expression
+        case .stmt(let statement):
+            if let returned = statement.as(ReturnStmtSyntax.self) { return returned.expression }
+            return statement.as(ExpressionStmtSyntax.self)?.expression
+        default: return nil
+        }
     }
 
     /// The names of the checks every system with wires has.
@@ -481,7 +494,7 @@ package enum WiredSystemSyntax {
         // The own part is the rest: not the members, the @Outputs methods, the claims, the models declared inside, or the
         // configuration and the init that builds the members.
         let models = system.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
+            .filter { Gate.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
         let claimIDs = Set(claims.map { $0.declaration.id } + actionConstraints.map { $0.declaration.id })
         let removed = claimIDs.union(members.map(\.site.id)
             + models + configuration.map(\.site) + (built.initializer.map { [$0.id] } ?? [])
@@ -1023,5 +1036,45 @@ package enum WiredSystemSyntax {
             }
             return .visitChildren
         }
+    }
+}
+
+extension WiredSystemSyntax.System.Own {
+    /// The holder's processes in reading order, as the gate checked them.
+    package var processes: [Model.Process] {
+        (checked.header?.processes ?? []).compactMap { signature in
+            checked.processes.first { $0.name.swift == signature.function.name.text }
+        }
+    }
+
+    /// The operations each role's process turns call through an awaited request, by role.
+    package var calledOperations: [String: Set<String>] {
+        var calls: [String: Set<String>] = [:]
+        for turn in processes.flatMap({ $0.plan?.turns ?? [] }) {
+            if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
+        }
+        return calls
+    }
+
+    /// The own part's stored state, by Swift name, in the order written: each stored `var` of its layout that holds no
+    /// member.
+    package var stateNames: [String] {
+        declaration.memberBlock.members.enumerated().compactMap { index, item in
+            guard layout.contains(index), let property = Gate.StoredProperty(item), !property.setting, !property.isMember else {
+                return nil
+            }
+            return property.name
+        }
+    }
+
+    /// Whether a state where the own part can take no step is a deadlock. A part with neither an `@Action` of its own
+    /// nor a process turn is checked on its starting states.
+    package var checksDeadlock: Bool {
+        processes.contains { $0.plan?.turns.isEmpty == false }
+            || declaration.memberBlock.members.enumerated().contains { index, item in
+                layout.contains(index) && item.decl.as(FunctionDeclSyntax.self).map {
+                    StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil
+                } == true
+            }
     }
 }
