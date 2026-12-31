@@ -35,6 +35,9 @@ struct ReportValueTests {
         #expect(_reportValue([Buzzer.three: 3, .one: 1, .two: 2]) == "[one: 1, two: 2, three: 3]")
         #expect(_reportValue(TotalMap<Buzzer, Bool>(repeating: true)) == "[one: true, two: true, three: true, four: true]")
         #expect(_reportValue(Box(items: [3, 1, 2])) == "Box(items: [1, 2, 3])")
+        // A struct inside another value keeps its own type name.
+        #expect(_reportValue([Box(items: [1])]) == "[Box(items: [1])]")
+        #expect(_reportValue(Box(items: [1]) as Any) == "Box(items: [1])")
         let slots = TotalMap(keys: [10, 2, 7]) { $0 == 7 ? Step.serve(customer: .ann) : .wait }
         #expect(_reportValue(slots) == "[2: wait, 7: serve(customer: ann), 10: wait]")
         #expect("\(slots)" == _reportValue(slots))
