@@ -66,21 +66,6 @@ struct SequenceIndexConversionTests {
         let selected = try Model(validating: other)
         #expect(selected == other)
     }
-
-    @Test("a zero-based sequence field keeps its authored storage form")
-    func zeroBasedSequenceFieldKeepsStorageForm() throws {
-        let path = testSourceFile("SequenceIndexConversionFixtures.swift")
-        let fixture = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
-        let declaration = try #require(fixture.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
-        _ = try SwiftBackend.members(for: compilation)
-        let layout = compilation.program.layout
-        let storage = try compilation.api.variables.map { field in
-            (field: field.swiftIdentifier, form: layout.variables[field.id.ordinal].authoredSwiftType,
-             type: try #require(compilation.program.variableTypes[field.id]))
-        }
-        #expect(storage.first { $0.field == "zero" }?.form == .zeroBasedSequence(.int))
-    }
 }
 
 // An overflow in the author's method stops the program, as it does in the app.

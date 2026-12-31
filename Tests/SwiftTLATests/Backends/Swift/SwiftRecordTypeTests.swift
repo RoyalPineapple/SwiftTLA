@@ -8,23 +8,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct SwiftRecordTypeTests {
-    @Test("record union fields retain ordered Swift alternatives without anonymous value types")
-    func preservesDeclaredUnionFields() throws {
-        let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""
-            struct Packet: Hashable, Sendable { let payload: OneOf<Int, Bool> }
-            """))
-        let union = CompiledValueType.oneOf(.int, .bool)
-        #expect(try resolver.resolve("OneOf<Int, Bool>") == union)
-        #expect(try resolver.resolve("Packet") == .nominalRecord("Model.Packet", [.init(name: "payload", type: union)]))
-        #expect(union.components == [.int, .bool])
-        #expect(union.swiftType == "OneOf<Int, Bool>")
-        let declarations = NativeTypeDeclarations(types: [union], literals: [], namedDomains: [:])
-        #expect(declarations.unions.isEmpty)
-        #expect(declarations.finiteValues.isEmpty)
-        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("OneOf<Int, Int>") }
-        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("OneOf<OneOf<Int, Bool>, Int>") }
-    }
-
     @Test("record unions preserve nominal alternatives and reject ambiguous field sets")
     func resolvesRecordAlternatives() throws {
         let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""
@@ -122,16 +105,6 @@ struct SwiftRecordTypeTests {
             #expect(!types.canProjectRead(request, to: other))
             #expect(!types.canProjectRead(other, to: request))
         }
-    }
-
-    @Test("record type inference preserves unresolved field paths")
-    func preservesUnresolvedFields() throws {
-        let pending = CompiledValueType.nominalRecord("Packet", [.init(name: "items", type: .array(.unknown))])
-        let resolved = CompiledValueType.nominalRecord("Packet", [.init(name: "items", type: .array(.int))])
-        #expect(!pending.resolved)
-        #expect(pending.missingTypePaths() == ["value.items.element"])
-        #expect(try CompiledValueType.merge(pending, resolved) == resolved)
-        #expect(resolved.strictlyContains(.int))
     }
 
     @Test("Both spellings of an optional integer preserve the field and the missing value")

@@ -8,11 +8,6 @@ struct SwiftRecordOperationTests {
     @Test("Swift constructors retain their nominal type through saved values and both emitters")
     func preservesConstructorIdentity() throws {
         let model = try swiftRecordModel()
-        let variable = try #require(model.program.layout.variables.first { $0.declaration.name == "packet" })
-        let expected = CompiledValueType.nominalRecord("Packet", [
-            .init(name: "count", type: .int), .init(name: "ready", type: .bool)
-        ])
-        #expect(model.program.variableTypes[variable.id] == expected)
         let checked = try checkedModel(source: swiftRecordSource(), declaration: "RecordMachine")
         let packet = try #require(checked.fields.firstIndex { $0.name.swift == "packet" })
         let recordType = checked.fields[packet].type
@@ -66,8 +61,6 @@ struct SwiftRecordOperationTests {
             do {
                 let replacement = "#choose(from: Set([Packet(count: 1, ready: false), Packet(count: 2, ready: false)])) { \(predicate) }"
                 let selected = try swiftRecordModel(replacement: replacement)
-                let variable = try #require(selected.program.layout.variables.first { $0.declaration.name == "packet" })
-                #expect(selected.program.variableTypes[variable.id] == expected)
                 let selectedChecked = try checkedModel(source: swiftRecordSource(replacement: replacement), declaration: "RecordMachine")
                 let selectedPacket = try #require(selectedChecked.fields.firstIndex { $0.name.swift == "packet" })
                 #expect(selectedChecked.fields[selectedPacket].type == recordType)

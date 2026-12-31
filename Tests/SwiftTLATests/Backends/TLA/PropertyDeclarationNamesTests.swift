@@ -75,18 +75,12 @@ struct PropertyDeclarationNamesTests {
             """
         }
         let model = try CompiledModel(fixtureSource: source("First label"), declarationNamed: "LabelIdentity")
-        let first = model.program
-        let second = try CompiledModel(fixtureSource: source("Second label"), declarationNamed: "LabelIdentity").program
-        #expect(first.identity == second.identity)
-        let getters = first.behavior.invariants + first.behavior.reachabilityProperties
-        let temporal = first.behavior.temporalProperties.flatMap { $0.expression.predicates }
-        #expect(getters.count + temporal.count == 1)
-        for getter in getters { #expect(getter.loweredQuery == nil) }
+        let first = try generatedIdentity(of: model)
+        let second = try generatedIdentity(of: CompiledModel(fixtureSource: source("Second label"), declarationNamed: "LabelIdentity"))
+        #expect(first == second)
         let mutation = source("First label").replacingOccurrences(of: "count == 0", with: "count == 1")
         let changed = try CompiledModel(fixtureSource: mutation, declarationNamed: "LabelIdentity")
-        #expect(changed.program.identity != first.identity)
-        #expect(first.layout.properties.map(\.declaration.name) == [name])
-        #expect(first.layout.propertyDisplayName(try #require(first.layout.properties.first).id) == "First label")
+        #expect(try generatedIdentity(of: changed) != first)
         let checked = try checkedModel(source: source("First label"), declaration: "LabelIdentity")
         let properties = checked.claims.map(\.name) + checked.temporals.map(\.name)
         #expect(properties.map(\.swift) == [name])
@@ -98,7 +92,6 @@ struct PropertyDeclarationNamesTests {
         let selected = module.checks.claims.keys
         #expect(selected.count == 1)
         let formalName = try #require(selected.first).text
-        #expect(first.layout.properties.first?.formalName == formalName)
         #expect(!["Len", "Spec", "INVARIANT"].contains(formalName))
         #expect(module.tla.contains("\(formalName) =="))
         // The generated machine's `formalPropertyNames` maps the property's case to its formal name.
@@ -123,8 +116,8 @@ struct PropertyDeclarationNamesTests {
         let cfg = rendered.tlaBundle.cfg
         #expect(cfg.contains("INVARIANT safe"))
         #expect(cfg.contains("PROPERTY response"))
-        let first = try compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").program
-        let repeated = try compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").program
-        #expect(first.identity == repeated.identity)
+        let first = try generatedIdentity(of: compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift"))
+        let repeated = try generatedIdentity(of: compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift"))
+        #expect(first == repeated)
     }
 }

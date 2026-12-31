@@ -1,5 +1,6 @@
 import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 import Testing
 import SwiftParser
 import SwiftSyntax
@@ -21,34 +22,15 @@ struct SpecificationSourceAuthorityTests {
         private(set) var links: Links = [.first: .second, .second: .first]
         @Action mutating func stay() throws { try #when(true) }
         """)
-        let verified = try ModelSourceCompiler.parseForExpansion(model).model
-        let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "values" })
-        #expect(verified.program.variableTypes[variable.id] == .dictionary(.named("Key"), .int))
-        let links = try #require(verified.program.layout.variables.first { $0.declaration.name == "links" })
-        #expect(verified.program.variableTypes[links.id] == .dictionary(.named("Key"), .named("Key")))
-        var pending: [IRExpr] = []
-        for (_, initialization) in verified.program.behavior.initializations {
-            guard case .value(let initial) = initialization else {
-                Issue.record("Expected an authored dictionary initializer")
-                continue
-            }
-            pending.append(initial)
+        let checked = try checked(model)
+        let values = try #require(checked.fields.first { $0.name.swift == "values" })
+        let links = try #require(checked.fields.first { $0.name.swift == "links" })
+        guard case .dictionary(.enumeration(let key), .int) = values.type else {
+            Issue.record("Expected values to map the Key enum to Int, found \(values.type)")
+            return
         }
-        var definitions: [BinderID: CompiledValueType] = [:]
-        var reads: [(BinderID, CompiledValueType)] = []
-        while let expression = pending.popLast() {
-            if case .letValue(let id, false) = expression.operation {
-                definitions[id] = expression.children[0].resultType
-            }
-            if case .boundValue(let id) = expression.operation {
-                reads.append((id, expression.resultType))
-            }
-            pending += expression.children
-        }
-        #expect(definitions.values.contains(.named("Key")))
-        for (id, type) in reads {
-            if let declared = definitions[id] { #expect(type == declared) }
-        }
+        #expect(key.name == "Key")
+        #expect(links.type == .dictionary(.enumeration(key), .enumeration(key)))
     }
 
     @Test("conditional branches retain the declared union instead of narrowing to one alternative", arguments: [false, true])
@@ -62,9 +44,15 @@ struct SpecificationSourceAuthorityTests {
             value = selected
         }
         """)
-        let verified = try ModelSourceCompiler.parseForExpansion(model).model
-        let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "value" })
-        #expect(verified.program.variableTypes[variable.id] == .oneOf(.int, .bool))
+        let checked = try checked(model)
+        let field = try #require(checked.fields.first { $0.name.swift == "value" })
+        let update = try #require(checked.actions.first { $0.name.swift == "update" })
+        guard case .local(let local, let selected, _) = update.body.first else {
+            Issue.record("Expected the update to bind the selected branch first")
+            return
+        }
+        #expect(checked.locals[local.index].type == field.type)
+        #expect(selected.type == field.type)
     }
 
     @Test("Initial domains retain lexical bindings, declared types, and formal variable names", arguments: [false, true])
@@ -84,15 +72,15 @@ struct SpecificationSourceAuthorityTests {
         }
         \(step)
         """)
-        let program = try ModelSourceCompiler.parseForExpansion(model).model.program
-        let variable = try #require(program.layout.variables.first { $0.declaration.name == "selected" })
-        #expect(variable.formalName == "stored")
-        #expect(program.variableTypes[variable.id] == .int)
-        guard case .memberOf(let domain) = program.behavior.initializations.first(where: { $0.variable == variable.id })?.initialization else {
-            Issue.record("Expected the declared initial domain to survive resolution")
+        let checked = try checked(model)
+        let selected = try #require(checked.fields.first { $0.name.swift == "selected" })
+        #expect(selected.name.tla == "stored")
+        #expect(selected.type == .int)
+        guard case .anyOf(let domain) = selected.start else {
+            Issue.record("Expected the declared initial domain to survive checking")
             return
         }
-        #expect(domain.resultType == .set(.int))
+        #expect(domain.type == .set(.int))
     }
 
     @Test("Tuple shape survives source bindings, state initialization, and invariant locals")
@@ -389,6 +377,11 @@ struct SpecificationSourceAuthorityTests {
         #expect(throws: ModelMacroError.unsupportedEnumEncoding(typeName: "Datum")) {
             _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
         }
+    }
+
+    private func checked(_ declaration: StructDeclSyntax) throws -> SwiftTLACheckedModel.Model {
+        let result = Gate.check(declaration: declaration)
+        return try #require(result.model, "\(result.diagnostics)")
     }
 
     private func declaration(_ members: String) throws -> StructDeclSyntax {

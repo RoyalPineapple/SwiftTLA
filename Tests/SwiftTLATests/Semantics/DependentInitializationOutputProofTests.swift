@@ -3,6 +3,7 @@ import Foundation
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import SwiftTLACompilerSupport
+import SwiftTLACheckedModel
 import SwiftTLAGateCore
 import SwiftTLAExport
 import SwiftParser
@@ -34,7 +35,7 @@ struct DependentInitializationOutputProofTests {
 
         // Each probe changes how the fixture starts `choice`, so the start can overflow at seed 1.
         let authoredSource = try String(contentsOf: testSourceFile("DependentInitializationOutputProofFixtures.swift"), encoding: .utf8)
-        func probe(_ start: String) throws -> (compiled: MacroCompilation, export: ExportedModule) {
+        func probe(_ start: String) throws -> (compiled: MacroCompilation, checked: SwiftTLACheckedModel.Model, export: ExportedModule) {
             let original = "choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))"
             try #require(authoredSource.contains(original))
             let source = authoredSource.replacingOccurrences(of: original, with: start)
@@ -43,18 +44,19 @@ struct DependentInitializationOutputProofTests {
             }.first { $0.name.text == "DependentInitializationOutputProofModel" })
             let result = Gate.check(source: source, file: "DependentInitializationOutputProofFixtures.swift")
             try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-            let export = try #require(result.models.first).exportedForComparison()
+            let checked = try #require(result.models.first)
+            let export = try checked.exportedForComparison()
             let compiled = try ModelSourceCompiler.parseForExpansion(declaration).model
             let assembled = try CheckedTurn(source: source, declaration: "DependentInitializationOutputProofModel",
-                file: "DependentInitializationOutputProofFixtures.swift", identity: compiled.program.identity)
+                file: "DependentInitializationOutputProofFixtures.swift",
+                identity: generatedIdentity(in: generatedMemberSource(for: compiled)))
             #expect(assembled.bundle.tla == export.tla)
-            return (compiled, export)
+            return (compiled, checked, export)
         }
 
         let fallible = try probe("choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([seed, seed + 9_223_372_036_854_775_807]))")
-        let fallibleProgram = fallible.compiled.program
-        #expect(fallibleProgram.layout.variables.contains { $0.declaration.name == "seed" })
-        let choiceID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "choice" }).id
+        #expect(fallible.checked.fields.contains { $0.name.swift == "seed" })
+        let choiceSite = try #require(fallible.checked.fields.firstIndex { $0.name.swift == "choice" })
         var fallibleEmitter = SwiftEmitter(model: fallible.compiled)
         let native = try #require(try fallibleEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
@@ -62,7 +64,7 @@ struct DependentInitializationOutputProofTests {
         try #require(native.description.contains("SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)"))
         let fallibleTLA = fallible.export.tla
         let events = try #require(fallibleTLA.split(separator: "\n").first { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
-        #expect(events.contains("UNION {") && events.contains("site |-> \(choiceID.ordinal)"))
+        #expect(events.contains("UNION {") && events.contains("site |-> \(choiceSite)"))
         #expect(events.contains("name |-> \"seed\", value |-> initial_seed"))
         #expect(events.contains("__SwiftIntCanAdd(initial_seed"))
         let start = try #require(fallibleTLA.components(separatedBy: "\nInit ==").dropFirst().first)
@@ -78,14 +80,13 @@ struct DependentInitializationOutputProofTests {
             ("afterRange", "choice = seed + 9_223_372_036_854_775_807")
         ] {
             let specification = try probe(start)
-            let program = specification.compiled.program
-            let choice = try #require(program.layout.variables.first { $0.declaration.name == "choice" }).id
+            let choice = try #require(specification.checked.fields.firstIndex { $0.name.swift == "choice" })
             var emitter = SwiftEmitter(model: specification.compiled)
             _ = try emitter.machineMembers()
             let failures = try #require(specification.export.tla.split(separator: "\n").first {
                 $0.hasPrefix("__SwiftTLAInitialFailureEvents == ")
             })
-            #expect(failures.contains("site |-> \(choice.ordinal)") && failures.contains("__SwiftIntCanAdd(initial_seed"),
+            #expect(failures.contains("site |-> \(choice)") && failures.contains("__SwiftIntCanAdd(initial_seed"),
                 "Fallible Int initialization lost its TLA failure relation: \(label)")
         }
     }
@@ -110,12 +111,14 @@ struct DependentInitializationOutputProofTests {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         let named = try ModelSourceCompiler.parseForExpansion(namedDeclaration).model
-        let namedSeed = try #require(named.program.layout.variables.first {
-            $0.declaration.name == "seed"
-        })
-        #expect(named.program.variableTypes[namedSeed.id] == .named("Seed"))
         let checked = Gate.check(source: namedSource, file: fixture.path)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let namedSeed = try #require(checked.models.first?.fields.first { $0.name.swift == "seed" })
+        guard case .enumeration(let seedType) = namedSeed.type else {
+            Issue.record("Expected seed to keep its enum type, found \(namedSeed.type)")
+            return
+        }
+        #expect(seedType.name == "Seed")
         let namedExport = try #require(checked.models.first).exported()
         #expect(namedExport.tla.contains("seed \\in {"))
         var namedEmitter = SwiftEmitter(model: named)
@@ -128,21 +131,14 @@ struct DependentInitializationOutputProofTests {
             .statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DependentInitializationOutputProofModel" })
         let mathematical = try ModelSourceCompiler.parseForExpansion(mathematicalDeclaration).model
-        let mathematicalSeed = try #require(mathematical.program.layout.variables.first {
-            $0.declaration.name == "seed"
-        })
-        let mathematicalInitialization = try #require(mathematical.program.behavior.initializations.first {
-            $0.variable == mathematicalSeed.id
-        }?.initialization)
-        guard case .memberOf(let mathematicalDomain) = mathematicalInitialization else {
+        let unbounded = Gate.check(source: mathematicalSource, file: fixture.path)
+        try #require(unbounded.diagnostics.isEmpty, "\(unbounded.diagnostics)")
+        let mathematicalSeed = try #require(unbounded.models.first?.fields.first { $0.name.swift == "seed" })
+        guard case .anyOf(let mathematicalDomain) = mathematicalSeed.start else {
             Issue.record("The mathematical Int initializer must retain its membership domain")
             return
         }
-        #expect(mathematicalDomain.operation == .integerSet)
-        #expect(mathematicalDomain.children.isEmpty)
-        #expect(mathematicalDomain.resultType == .set(.int))
-        let unbounded = Gate.check(source: mathematicalSource, file: fixture.path)
-        try #require(unbounded.diagnostics.isEmpty, "\(unbounded.diagnostics)")
+        #expect(mathematicalDomain.type == .set(.int))
         let mathematicalExport = try #require(unbounded.models.first).exported()
         #expect(mathematicalExport.tla.contains("seed \\in Int"))
         #expect(mathematicalExport.configuration.contains("unbounded"))
@@ -158,8 +154,7 @@ struct DependentInitializationOutputProofTests {
         let assumptionOnlyDeclaration = try #require(Parser.parse(source: assumptionOnlySource)
             .statements.first?.item.as(StructDeclSyntax.self))
         let assumptionOnly = try ModelSourceCompiler.parseForExpansion(assumptionOnlyDeclaration).model
-        #expect(assumptionOnly.program.layout.variables.isEmpty)
-        #expect(assumptionOnly.program.behavior.initializations.isEmpty)
+        #expect(try checkedModel(source: assumptionOnlySource, declaration: "AssumptionOnly").fields.isEmpty)
         var assumptionOnlyEmitter = SwiftEmitter(model: assumptionOnly)
         _ = try assumptionOnlyEmitter.machineMembers()
     }

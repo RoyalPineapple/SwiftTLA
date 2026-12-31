@@ -1,12 +1,9 @@
-import SwiftParser
-import SwiftSyntax
-import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
-@testable import SwiftTLACompiler
 
 struct SupersededFieldIdentityTests {
-    @Test("The lowered action reads the second of two equal writes to one field")
-    func readsLatestBinder() throws {
+    @Test("The checked action reads the second of two equal writes to one field")
+    func readsLatestWrite() throws {
         let source = """
             @TLAModel struct RepeatedField {
                 private(set) var value: Int = 0
@@ -19,26 +16,22 @@ struct SupersededFieldIdentityTests {
                 }
             }
             """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let id = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "advance" }).id
-        let field = try #require(compilation.program.layout.variables.first { $0.declaration.name == "value" }).id
-
-        let actual = compilation.program[id]
-        var definitions: [(definition: IRDefinition, rhs: IRExpr)] = []
-        var rest = actual.body
-        while case .define(let definition, let rhs, let child) = rest {
-            definitions.append((definition, rhs))
-            rest = child
+        let checked = try checkedModel(source: source, declaration: "RepeatedField")
+        let value = try #require(checked.fields.firstIndex { $0.name.swift == "value" })
+        let result = try #require(checked.fields.firstIndex { $0.name.swift == "result" })
+        let advance = try #require(checked.actions.first { $0.name.swift == "advance" })
+        let writes = advance.body.compactMap { statement -> (target: Int, value: SwiftTLACheckedModel.Expr)? in
+            guard case .assign(let field, let written, _) = statement else { return nil }
+            return (field.index, written)
         }
-        try #require(definitions.count == 3)
-        let first = definitions[0].definition.binder
-        let latest = definitions[1].definition.binder
-        let sum = definitions[2].rhs
-        #expect(first != latest)
-        #expect(definitions.prefix(2).map(\.definition.target) == [field, field])
-        #expect(definitions.prefix(2).map { $0.rhs.operation } == [.value(.integer(7)), .value(.integer(7))])
-        try #require(sum.operation == .add && sum.children.count == 2)
-        try #require(sum.children[0].operation == .boundValue(latest))
+        try #require(writes.count == 3)
+        #expect(writes.map(\.target) == [value, value, result])
+        #expect(writes.prefix(2).map(\.value.kind) == [.int(7), .int(7)])
+        guard case .apply(.intAdd, let operands) = writes[2].value.kind else {
+            Issue.record("Expected result to add one to value")
+            return
+        }
+        // The sum reads value as the writes before it left it.
+        #expect(operands.map(\.kind) == [.field(.init(value)), .int(1)])
     }
 }

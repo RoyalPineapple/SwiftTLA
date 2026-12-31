@@ -146,3 +146,67 @@ diagnostic in Gate (then rewrite as a `Gate.check` test) or a decision that the 
 | Tests/SwiftTLATests/Checker/TemporalConjunctionCompilationTests.swift | — (indirect: `canonicalTestSpec`) | trimmed (2) | Removed the `canonicalTestSpec`/IR halves. The authored export, macro declarations and generated `temporalProperties()` halves stay. |
 | Tests/SwiftTLATests/Checker/TemporalPopulationTests.swift | — (indirect: `NamedTemporal`/`ActionBinding`) | C (2) + kept (3) | Temporal binder substitution, and a mutable population on a hand-built spec. Authored per-member temporal claims: `checksEachMember`, `retainsCounterexample`, `exportsAuthoredProperties`. |
 | Tests/SwiftTLATests/Semantics/ActionDeclarationBindingTests.swift (definitionOrder) | 38 | C | Tests compiler-internal SourceActionDeclarations.resolve with a hand-built NamedAction; consumers() and configuredTransitionLabels kept (consumers still reads model.program IR: not DSL, left for IR slice) |
+
+## Round 2: tests that read the IR or the old parser
+
+Verdicts as in round 1: A covered elsewhere (deleted, cover named); B behaviour stays (rewritten through the
+checked model, `Gate.check`, `CheckedTurn` export or generated code); C tests only the old passes (deleted).
+"Trimmed" means the IR half of a test went and its checked, export, machine or generated half stays.
+Identity checks now read the generated `_compilationIdentity` (`generatedIdentity(of:)` / `generatedIdentity(in:)`
+in `Support/TestSupport.swift`) instead of `program.identity`.
+
+| File | Verdict | Notes / cover |
+|---|---|---|
+| Backends/Swift/GeneratedProcessLocalInvariantTests | B | Checked claims, role `.invariant`. |
+| Backends/Swift/GeneratedRestrictedProcessDomainTests | B | Checked process family domain `.members` of `.set(.int)` + machine run. |
+| Backends/Swift/GeneratedAtomicUpdateProofTests | B + trimmed | Copy test rewritten on checked assigns; identities from generated code. |
+| Backends/Swift/GeneratedGuardedChoiceProofTests | trimmed | IR structure gone; generated `_visitSuccessors*` must call `_authoredStep(`. |
+| Backends/Swift/GeneratedSkipFrameTests | B | Checked fields/actions + exported `UNCHANGED value`. |
+| Backends/Swift/NativeClaimBindingTests | B + C | Emitter runs on the real model; hand-mismatched surface cases C. |
+| Backends/Swift/NativeCodeGenerationTests | trimmed + C (3) | C: `ordersMatchingPayloadEnums`, `modelValuesAreResolved`, `nestedTypeDeclarations` (emitter `CompiledValueType` internals). |
+| Backends/Swift/SwiftRecordOperationTests | trimmed | Checked halves cover the dropped `variableTypes`. |
+| Backends/Swift/SwiftRecordTypeTests | C (2) | `preservesDeclaredUnionFields` (gate refuses `OneOf<Int,Bool>`: GateTests `UnionGateTests.invalidUnionsAreRefused`), `preservesUnresolvedFields`. 8 `SourceTypeResolver` tests left (resolver still feeds the surface). |
+| Backends/TLA/ParameterDeclarationNamesTests, StateDeclarationNamesTests, PropertyDeclarationNamesTests | B | Checked names, export CONSTANT lines, generated identity. |
+| Backends/TLA/CompilerPipelineCanonicalizationTests | B + C (1) | C: IRExpr occurrence test. |
+| Backends/TLA/ConfiguredProcessExportTests | B | Field type from checked model. |
+| Checker/ScopedInvariantTests, ProcessFairnessExemptionTests | B | Checked model / export / fairness groups. |
+| Frontend/AuthoredInvariantWitnessTests, StructModuleNameTests, ActionHeaderAgreementTests | trimmed | Export / surface halves cover. |
+| Frontend/SourceLayoutIndependentOutputTests, LibraryDeclarationTests | B | Generated identity. |
+| Frontend/PrimitiveTypeOwnershipTests | trimmed | Gate refuses the first two models; gate field type for the shadowed qualifier. |
+| Frontend/SpecificationSourceAuthorityTests | B (3) | `Gate.check(declaration:)`. `SourceDeclarationTypes` tests left (one expects `CompiledValueType.diagnostic`). |
+| Frontend/LinkedProcessWitnessExpansionTests | B + C (1) | C: `ownedTurnIdentity` (IR/surface cross-check). |
+| Lower/ProcedureLoweringTests, LexicalBindingTests | trimmed | Dead IR helper / formal-name lookup gone. |
+| Semantics/ActionDeclarationBindingTests | B | Checked fairness + exported `WF_vars(putSecond)`. |
+| Semantics/AssignmentFamilyTests, DependentInitializationOutputProofTests, InitialBranchFailureTests | B | Failure sites are checked field indices. |
+| Semantics/KeyTypeParameterTests | B + **gap** | Ordering/arithmetic over keys -> `gateRefusals` non-empty. **`chooseOverKeysRejected` left**: only the IR diagnostic refuses it (D3 gate rule). |
+| Semantics/SequenceIndexConversionTests | A (1) | Cover: `authoredSequenceAliasSurvivesRotation`. |
+| Semantics/SetConfigurationTests | trimmed + A (1) | `parsesQualifiedConstructor` covered by `TypedEmptySetTests.preservesExplicitElementType`. |
+| Semantics/IntegerRangeMembershipTests | trimmed | Machine and export halves stay. |
+| Semantics/OneStepBodyTests | B + C (1) | C: `rejectsDifferentBodyAtSameTurn`. Runner counts from checked actions. |
+| Semantics/ParameterizedAtomicStepTests | B | Literal domain type via checked parameter. Duplicate-member count was IR `literalMembers` (C); Swift `Set` and TLA `{1,1}` dedupe natively. |
+| Semantics/StructuredCaseSemanticsTests | C (5) | **Round 1 bug**: round 1 deleted `makeEvaluator` but left 5 callers. Deleted (IR evaluator); the pinned-TLC tests in the file cover the behaviour. |
+| Specialize/ParameterResolutionTests | B (2) | Checked settings; mutable setting domain refusal through `gateRefusals` (was hand-built `TLASpec` + `IRProgram`). |
+| Specialize/ProgramStructuralOccurrenceTests, TypeCheck/BinderScopeCheckTests | C | Pure IR. Deleted. |
+| TypeCheck/TypedEmptySetTests | trimmed | Gate halves cover. |
+| TypeCheck/ParameterizedWriteIdentityTests | B + A (1) | `clonedBranch` covered by `repeatedWritesAndFailureOrder`. |
+| TypeCheck/SupersededFieldIdentityTests | B | Checked assigns. |
+| TypeCheck/IntegerRangeDomainEqualityTests | trimmed | IR evaluator half C; formal side checked only via TLC comparisons. |
+| TypeCheck/NativeTypeDiagnosticTests | C (2) | `CompiledTypeContext` and old `ParserSession`. 9 `SourceTypeResolver` tests left. |
+| TypeCheck/CompilerBoundaryDiagnosticTests | B (1) | Hashable payload enum: checked field type `.enumeration("Message")`. Diagnostic halves still use `parseForExpansion`. |
+| Values/EnumEncodingTests | C | Probed `CompiledTypeContext`; enum encodings on the gate side: `GateTests/EnumEncodingTests`. |
+| Support/ActionDump.swift, TestSupport `DeclTable`/`CompiledActionCatalog` extensions | C | No callers. |
+| Support/ConfiguredInt64CheckingView.swift | B | Builds its diagnostic directly, no `CompiledValueType`. |
+| Benchmarks/CompilerGrowthBenchmarkTests | B | Stage `lowered` -> `checked`: times `Gate.check`, counts checked actions/statements. No script reads the old output. |
+
+Still reading old-pipeline types, on purpose:
+- `parseForExpansion` callers that test the emitter (`SwiftEmitter`, `MacroCompilation`, `generatedMemberSource`) or
+  the macro-boundary diagnostics. At risk when `ModelParser` goes, because their message lives only in
+  `Sources/Compiler/Frontend`: HelperFunctionContractTests body/parameter rules, OutputsOnlyParentTests
+  ("Outputs require independent @Action"), "Declare a state property or an @Action", RecursiveDataContractTests
+  ("has no finite domain of all its values"), VariantPatternContractTests, CompilerBoundaryDiagnosticTests.
+- `executionReport` tests (SequentialRunToCompletionTests, ArraySortingAlgorithmTests, AuthoredRunToCompletionTests):
+  `MachineExecutionReport` is computed from `MacroCompilation`.
+- `SourceTypeResolver` tests (SwiftRecordTypeTests, NativeTypeDiagnosticTests, RecursiveDataContractTests,
+  AuthoredSourceParsingTests deep nesting) and `Values/CompiledValueOrderingTests` (`CompiledValue`): they go with
+  those types.
+- SymmetryDomainAdmissionTests / CanonicalTestSpec: round 1 B gaps, unchanged (D3).

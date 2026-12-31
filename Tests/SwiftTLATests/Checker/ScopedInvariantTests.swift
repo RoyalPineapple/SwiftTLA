@@ -26,8 +26,9 @@ struct ScopedInvariantTests {
         #expect(cfg.contains("INVARIANT stable"))
         #expect(cfg.contains("INVARIANT top"))
         #expect(!cfg.contains("INVARIANT unvisited"))
-        let first = try compiledFixture(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").program
-        let repeated = try compiledFixture(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").program
-        #expect(first.identity == repeated.identity)
+        let first = try CheckedTurn(model: ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift")
+        let repeated = try CheckedTurn(model: ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift")
+        #expect(first.checked == repeated.checked)
+        #expect(first.bundle.tla == repeated.bundle.tla)
     }
 }

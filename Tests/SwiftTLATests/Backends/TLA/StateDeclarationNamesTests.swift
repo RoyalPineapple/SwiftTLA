@@ -29,10 +29,6 @@ struct StateDeclarationNamesTests {
                 @Action mutating func advance() { \(name) += 1 }
             }
             """
-            let model = try CompiledModel(source: source, declarationNamed: "BoundStateNames")
-            let program = model.program
-            let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
-            #expect(api.variables.first?.argumentLabel == name)
             // The generated state record carries the same formal identity as the export.
             let file = try AuthoredSwiftSource.parse(source)
             let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
@@ -66,10 +62,9 @@ struct StateDeclarationNamesTests {
 
     @Test("escaped Swift declarations retain unescaped model identities")
     func resolvesEscapedStateNames() throws {
-        let program = try compiledFixture(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program
-        let names = Set(program.layout.variables.map(\.declaration.name))
+        let checked = try CheckedTurn(model: EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").checked
+        let names = Set(checked.fields.map(\.name.unescapedSwift))
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
-        #expect(names.allSatisfy { !$0.contains("`") })
         let scenario = try #require(EscapedStateNamesModel.scenarios().first)
         #expect(EscapedStateNamesModel.formalPropertyNames[.`defer`] == "defer")
         #expect(EscapedStateNamesModel.claimSwiftNames == [.`defer`: "defer"])
@@ -116,16 +111,11 @@ struct StateDeclarationNamesTests {
 
     @Test("state names and display labels derive from the Swift declarations")
     func derivesStateNames() throws {
-        let program = try compiledFixture(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program
-        let names = Set(program.layout.variables.map(\.declaration.name))
+        let checked = try CheckedTurn(model: BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").checked
+        let names = Set(checked.fields.map(\.name.swift))
         #expect(names.isSuperset(of: ["text", "Init", "seen"]))
         #expect(!names.contains("payload"))
-        let displayNames = Dictionary(uniqueKeysWithValues: program.layout.variables.map { variable in
-            (variable.declaration.name, variable.displayLabel ?? variable.declaration.name)
-        })
-        #expect(displayNames["text"] == "Current text")
-        #expect(displayNames["Init"] == "Current text")
-        #expect(displayNames["seen"] == "Visited?")
+        #expect(BoundStateNamesModel.displayNames[\BoundStateNamesModel.seen] == "Visited?")
         #expect(BoundStateNamesModel.displayNames[\BoundStateNamesModel.text] == "Current text")
         #expect(BoundStateNamesModel.displayNames[\BoundStateNamesModel.Init] == "Current text")
         #expect(BoundStateNamesModel.fieldIdentities[\BoundStateNamesModel.Init]?.swiftName == "Init")
@@ -155,15 +145,16 @@ struct StateDeclarationNamesTests {
             """
         }
         let firstSource = source("Count"), secondSource = source("Number of visits")
-        let first = try CompiledModel(source: firstSource, declarationNamed: "LabelIdentity").program
-        let second = try CompiledModel(source: secondSource, declarationNamed: "LabelIdentity").program
+        let first = try CompiledModel(source: firstSource, declarationNamed: "LabelIdentity")
+            .nativeMembers().map(\.description).joined(separator: "\n")
+        let second = try CompiledModel(source: secondSource, declarationNamed: "LabelIdentity")
+            .nativeMembers().map(\.description).joined(separator: "\n")
         let firstExport = try checkedModel(source: firstSource, declaration: "LabelIdentity").exported()
         let secondExport = try checkedModel(source: secondSource, declaration: "LabelIdentity").exported()
-        #expect(first.identity == second.identity)
+        #expect(try generatedIdentity(in: first) == generatedIdentity(in: second))
         #expect(firstExport.tla == secondExport.tla)
         #expect(!secondExport.tla.contains("Number of visits"))
-        #expect(first.layout.variables.map(\.declaration.name) == second.layout.variables.map(\.declaration.name))
-        #expect(first.layout.variables.first?.displayLabel == "Count")
-        #expect(second.layout.variables.first?.displayLabel == "Number of visits")
+        #expect(first.contains("\"Count\""))
+        #expect(second.contains("\"Number of visits\""))
     }
 }

@@ -6,6 +6,7 @@ import SwiftParser
 import SwiftBasicFormat
 import SwiftSyntax
 import SwiftTLAMacros
+import SwiftTLACheckedModel
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -51,7 +52,7 @@ struct GeneratedAtomicUpdateProofTests {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let turn = try CheckedTurn(source: variant, declaration: modelName, identity: compilation.program.identity)
+        let turn = try CheckedTurn(source: variant, declaration: modelName, identity: generatedIdentity(in: generatedMemberSource(for: compilation)))
         let name = try turn.sites("choose") + " == "
         let histories = turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix(name) }
         try #require(histories.count == 1)
@@ -83,10 +84,10 @@ struct GeneratedAtomicUpdateProofTests {
     @Test("Conditional overflow exports the program's own module and emits its machine")
     func conditionalOverflowKeepsBooleanPrefix() throws {
         let file = "GeneratedAtomicUpdateProofFixtures.swift"
-        let program = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: file).program
+        let identity = try generatedIdentity(of: compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: file))
         let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.self, in: file)
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
-        let explicit = try CheckedTurn(source: source, declaration: "GeneratedMixedPrefixOverflowModel", file: file, identity: program.identity)
+        let explicit = try CheckedTurn(source: source, declaration: "GeneratedMixedPrefixOverflowModel", file: file, identity: identity)
         #expect(turn.bundle.tla == explicit.bundle.tla)
         let before = try turn.before("choose")
         let prefix = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(before) == ") })
@@ -142,7 +143,7 @@ struct GeneratedAtomicUpdateProofTests {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let turn = try CheckedTurn(source: authored, declaration: modelName, identity: compilation.program.identity)
+        let turn = try CheckedTurn(source: authored, declaration: modelName, identity: generatedIdentity(in: generatedMemberSource(for: compilation)))
         let name = try turn.sites("choose") + " == "
         let history = turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix(name) }
         try #require(history.count == 1)
@@ -213,18 +214,6 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured Boolean equality uses its compiled operands and operator")
     func capturedBooleanEqualityKeepsCompiledComparison() throws {
-        let program = try compiledFixture(GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").program
-        let action = try #require(program.behavior.actions.first)
-        guard case .define(_, let comparison, _) = action.body,
-              case .equal = comparison.operation, comparison.children.count == 2,
-              case .stateVariable(let lhs) = comparison.children[0].operation,
-              case .stateVariable(let rhs) = comparison.children[1].operation else {
-            Issue.record("The Boolean source comparison was not lowered to two state reads")
-            return
-        }
-        let variables = program.layout.variables
-        #expect(lhs == variables.first(where: { $0.declaration.name == "mirror" })?.id)
-        #expect(rhs == variables.first(where: { $0.declaration.name == "flag" })?.id)
         let rendered = try CheckedTurn(machine: GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         let declaration = try #require(rendered.split(separator: "\n").first {
             $0.hasPrefix("compare == ")
@@ -254,19 +243,6 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured scalar predicate keeps its compiled comparison and negation")
     func capturedPredicateKeepsCompiledOperators() throws {
-        let program = try compiledFixture(GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").program
-        let action = try #require(program.behavior.actions.first)
-        guard case .define(_, let predicate, _) = action.body,
-              case .not = predicate.operation, predicate.children.count == 1,
-              case .lessThan = predicate.children[0].operation,
-              predicate.children[0].children.count == 2,
-              case .stateVariable(let lhs) = predicate.children[0].children[0].operation,
-              case .stateVariable(let rhs) = predicate.children[0].children[1].operation else {
-            Issue.record("The source predicate did not lower to negated integer comparison")
-            return
-        }
-        #expect(lhs == program.layout.variables.first(where: { $0.declaration.name == "left" })?.id)
-        #expect(rhs == program.layout.variables.first(where: { $0.declaration.name == "right" })?.id)
         let checkedTLA = try CheckedTurn(machine: GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         #expect(checkedTLA.contains(#"LET result == ~left < right IN"#))
 
@@ -337,41 +313,30 @@ struct GeneratedAtomicUpdateProofTests {
         }
     }
 
-    @Test("Do lowering captures the ordered copy as complete compiled updates")
-    func compiledCopyKeepsOrderedReadsAndTargets() throws {
+    @Test("The checked copy reads each write's source after the writes before it, whatever the fields are named")
+    func checkedCopyKeepsOrderedReadsAndTargets() throws {
+        let file = "GeneratedAtomicUpdateProofFixtures.swift"
+        let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         for (modelName, firstName, secondName) in [
             ("GeneratedAtomicCopyProofModel", "first", "second"),
             ("RenamedAtomicCopyProofModel", "left", "right"),
         ] {
-            let program = try compiledProofModel(named: modelName).program
-            let variables = program.layout.variables
-            let first = try #require(variables.first { $0.declaration.name == firstName })
-            let second = try #require(variables.first { $0.declaration.name == secondName })
-            let action = try #require(program.behavior.actions.first)
-            guard variables.count == 2, program.behavior.actions.count == 1, action.bindings.isEmpty,
-                  case .define(.write(let firstCapture, let firstDestination, _), let firstRead, let firstTail) = action.body,
-                  case .stateVariable(let source) = firstRead.operation,
-                  case .define(.write(let secondCapture, let secondDestination, _), let secondRead, let writes) = firstTail,
-                  case .boundValue(let copiedFirst) = secondRead.operation,
-                  case .and(let firstPart, let secondWrite) = writes,
-                  case .and(let guardPart, let firstWrite) = firstPart,
-                  case .guard_(let guardValue) = guardPart,
-                  case .value(.boolean(true)) = guardValue.operation,
-                  case .assign(let firstTarget, let firstValue) = firstWrite,
-                  case .boundValue(let firstValueBinding) = firstValue.operation,
-                  case .assign(let secondTarget, let secondValue) = secondWrite,
-                  case .boundValue(let secondValueBinding) = secondValue.operation else {
-                Issue.record("The compiled action no longer has the proved ordered-copy structure")
-                return
+            let checked = try checkedModel(source: source, declaration: modelName, file: file)
+            let first = try #require(checked.fields.firstIndex { $0.name.swift == firstName })
+            let second = try #require(checked.fields.firstIndex { $0.name.swift == secondName })
+            try #require(checked.fields.count == 2 && checked.actions.count == 1)
+            let writes = checked.actions[0].body.compactMap { statement -> (SwiftTLACheckedModel.FieldID, SwiftTLACheckedModel.Expr)? in
+                guard case .assign(let field, let value, _) = statement else { return nil }
+                return (field, value)
             }
-            #expect(source == second.id)
-            #expect(copiedFirst == firstCapture)
-            #expect(firstDestination == first.id && firstTarget == first.id && firstValueBinding == firstCapture)
-            #expect(secondDestination == second.id && secondTarget == second.id && secondValueBinding == secondCapture)
-            let onlyLeafExpressions = [firstRead, secondRead, guardValue, firstValue, secondValue]
-                .allSatisfy { $0.children.isEmpty }
-            #expect(onlyLeafExpressions)
+            try #require(writes.count == 2, "\(modelName)")
+            #expect(writes[0].0.index == first && writes[0].1.kind == .field(.init(second)))
+            #expect(writes[1].0.index == second && writes[1].1.kind == .field(.init(first)))
         }
+        var renamed = try RenamedAtomicCopyProofModel(configuredWith: .init())
+        #expect(renamed.left == 0 && renamed.right == 1)
+        try renamed.send(.copy)
+        #expect(renamed.left == 1 && renamed.right == 1)
     }
 
     @Test("The checked TLA module is the model's actual generated output")

@@ -15,34 +15,13 @@ struct GeneratedSkipFrameTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSkipFrameModel" })
-        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let actions = model.program.behavior.actions
-        let action = try #require(actions.first)
-        #expect(actions.count == 1)
-        #expect(action.bindings.isEmpty)
-        let variable = try #require(model.program.layout.variables.first)
-        #expect(model.program.layout.variables.count == 1)
-        // `try #when(true)` adds its own guard to the step's empty write, so the conjuncts are flattened: every guard
-        // is `true`, and the only other conjunct is the complete unchanged frame.
-        var pending = [action.body]
-        var guards: [IRExpr] = []
-        var frames: [VariableID] = []
-        var others = 0
-        while let part = pending.popLast() {
-            switch part {
-            case .and(let left, let right): pending += [left, right]
-            case .guard_(let predicate): guards.append(predicate)
-            case .unchanged(let framed): frames.append(framed)
-            default: others += 1
-            }
-        }
-        #expect(!guards.isEmpty)
-        #expect(guards.allSatisfy { if case .value(.boolean(true)) = $0.operation { true } else { false } })
-        #expect(frames == [variable.id])
-        #expect(others == 0)
-
-        _ = try CheckedTurn(machine: GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").bundle.tla
-
+        _ = try ModelSourceCompiler.parseForExpansion(declaration).model
+        let turn = try CheckedTurn(machine: GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift")
+        try #require(turn.checked.fields.count == 1 && turn.checked.actions.count == 1)
+        #expect(turn.checked.actions[0].parameters.isEmpty)
+        // The step writes nothing: its exported action keeps the complete frame unchanged.
+        let stay = try turn.definition(turn.action("stay"))
+        #expect(stay.contains("UNCHANGED value"), "\(stay)")
         let machine = try GeneratedSkipFrameModel(configuredWith: .init())
         let successors = try machine.successors(for: .stay)
         #expect(successors.count == 1)

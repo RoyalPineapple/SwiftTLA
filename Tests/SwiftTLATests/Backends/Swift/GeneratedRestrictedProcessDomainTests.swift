@@ -1,17 +1,22 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct GeneratedRestrictedProcessDomainTests {
     @Test("a process declaration keeps its explicit member subset")
-    func compiledProcessUsesOnlyDeclaredMembers() throws {
-        let program = try compiledFixture(GeneratedRestrictedProcessDomain.self, in: "GeneratedStateMachineFixtures.swift").program
-        let binding = try #require(program.behavior.actions.first?.bindings.first)
-        let type = try #require(program.bindingTypes[binding.binder])
-        #expect(type == .int)
-        #expect(binding.sourceName == "process")
-        #expect(binding.domain.resultType == .set(type))
-        #expect(binding.domain.children.map(\.resultType) == [type])
-        #expect(binding.literalMembers == [.integer(1)])
+    func processUsesOnlyDeclaredMembers() throws {
+        let checked = try CheckedTurn(model: GeneratedRestrictedProcessDomain.self, in: "GeneratedStateMachineFixtures.swift").checked
+        let family = try #require(checked.processes.first?.family)
+        #expect(family.name.swift == "process")
+        #expect(family.type == .int)
+        guard case .members(let domain) = family.domain else {
+            Issue.record("Expected the process family to range over its declared members")
+            return
+        }
+        #expect(domain.type == .set(.int))
+        // The generated machine runs exactly one copy: the single member 1.
+        let machine = try GeneratedRestrictedProcessDomain(configuredWith: .init())
+        let successors = try machine.successors()
+        #expect(successors.count == 1)
+        #expect(successors.map(\.machine.count) == [1])
     }
 }
