@@ -67,7 +67,9 @@ extension SwiftEmitter {
         }
     }
 
-    /// One value the process passes to a step or tests after it. `field` reads a saved local.
+    /// One value the process passes to a step or tests after it: a literal, the process identifier, a saved local as
+    /// `field` reads it, or a loop counter's test and step. Any other argument runs in the step's entry, the gate's method
+    /// that calls the step with the author's argument text.
     private func processValue(
         _ value: SwiftTLACheckedModel.Expr, bound: [LocalID: String]?, slots: [FieldID: VariableID], binding: BinderID?,
         field read: (FieldID) throws -> String
@@ -98,9 +100,6 @@ extension SwiftEmitter {
             case .arraySubscript: return "(try SwiftTLA._nativeSequenceElement(\(parts[0]), at: \(parts[1])))"
             case .intLess: return "(\(parts[0]) < \(parts[1]))"
             case .intAdd: return "(\(parts[0]) + \(parts[1]))"
-            case .intSubtract: return "(\(parts[0]) - \(parts[1]))"
-            case .intMultiply: return "(\(parts[0]) * \(parts[1]))"
-            case .equal: return "(\(parts[0]) == \(parts[1]))"
             default: throw unsupported("process argument \(operation)")
             }
         default: throw unsupported("a process argument")
@@ -112,7 +111,7 @@ extension SwiftEmitter {
         (values + ["_swiftTLAChoices: \(choices)", "_swiftTLAAssertions: \(assertions)"]).joined(separator: ", ")
     }
 
-    /// The arguments of a turn, read from the state the turn starts in.
+    /// The arguments of a turn, read from the state the turn starts in: the step's, or what its entry takes.
     private func turnArguments(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, slots: [FieldID: VariableID], binding: BinderID?,
         services: String, read: (VariableID) throws -> String
@@ -124,7 +123,7 @@ extension SwiftEmitter {
             }
         }
         guard let arguments else { throw unsupported("a process turn missing a checked argument") }
-        var values = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
+        var values = arguments.map { label, value in label.map { "\($0): \(value)" } ?? value }
         if call.isServiceReply { values.append("_swiftTLACalls: " + services) }
         return values
     }
@@ -245,12 +244,20 @@ extension SwiftEmitter {
         return model.surface.targetBinding && !turn.isImplicit ? Gate.Record.stepAccess(name) : name
     }
 
+    /// The call of `turn`'s method on `receiver`: the author's step, or the entry the gate wrote to call it with the
+    /// author's argument text. A static process's entry is static and takes the model `inout`.
+    private func turnInvocation(_ turn: SwiftTLACheckedModel.Model.Process.Plan.Turn, on receiver: String, _ inputs: String) -> String {
+        guard let entry = turn.entry else { return "\(receiver).`\(localTurnName(turn))`(\(inputs))" }
+        guard entry.isStatic else { return "\(receiver).`\(entry.name)`(\(inputs))" }
+        return "\(positionOwner).`\(entry.name)`(&\(receiver), \(inputs))"
+    }
+
     /// The author's method of turn `place`, called on the current candidate with the turn's arguments.
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?, result: String) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
         let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
-        let step = "_attempt.`\(localTurnName(turn))`(\(Self.attemptArguments(arguments)))"
+        let step = turnInvocation(turn, on: "_attempt", Self.attemptArguments(arguments))
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
 
@@ -308,7 +315,7 @@ extension SwiftEmitter {
         if !receiving {
             let arguments = try turnArguments(call, slots: slots, binding: binding, services: services, read: initial)
             let inputs = Self.attemptArguments(arguments, choices: choices, assertions: assertions)
-            invoke = "\(receiver).`\(localTurnName(call))`(\(inputs))"
+            invoke = turnInvocation(call, on: receiver, inputs)
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty

@@ -124,6 +124,25 @@ extension Model.Process {
             }
         }
 
+        /// A method the gate writes in the model's own scope when a step's arguments are more than a kept value, a
+        /// literal or the process identifier. It takes the live values the arguments read and calls the step with the
+        /// author's argument text, so the machine runs the author's expressions instead of a copy of them.
+        package struct Entry: Hashable, Sendable, Codable {
+            package let name: String
+            /// The process is static, so the argument text reads only what a static method can: the method is static
+            /// and takes the model `inout` first.
+            package let isStatic: Bool
+            /// What the machine passes, in order: a kept value as the `.local` that `bindings` reads it into, or the
+            /// process identifier.
+            package let arguments: [Expr]
+
+            package init(name: String, isStatic: Bool, arguments: [Expr]) {
+                self.name = name
+                self.isStatic = isStatic
+                self.arguments = arguments
+            }
+        }
+
         package struct Turn: Hashable, Sendable, Codable {
             package let isImplicit: Bool
             package let isServiceReply: Bool
@@ -144,19 +163,39 @@ extension Model.Process {
             package let frame: Frame?
             /// Caller-local reads and arguments in evaluation order.
             package let bindings: [Stmt]
+            /// The method the machine calls in place of the step, when its arguments are more than kept values, literals
+            /// and the process identifier.
+            package let entry: Entry?
 
+            /// What the machine passes to the step, or to `entry` when there is one, with each argument's label. `read`
+            /// gives one value: a kept value's read, a literal, the process identifier, or a `.local` already bound.
             package func arguments<Value>(
                 reading read: (Expr, [LocalID: Value]) throws -> Value
-            ) rethrows -> [(input: Input, value: Value)]? {
+            ) rethrows -> [(label: String?, value: Value)]? {
                 var bound: [LocalID: Value] = [:]
+                var reads: [LocalID: Expr] = [:]
                 for statement in bindings {
                     guard case .local(let id, let value, _) = statement else { return nil }
-                    bound[id] = try read(value, bound)
+                    reads[id] = value
+                    // An entry reads only the kept values it takes. The author's argument text runs in the entry.
+                    if entry == nil { bound[id] = try read(value, bound) }
                 }
-                var result: [(Input, Value)] = []
+                if let entry {
+                    var result: [(String?, Value)] = []
+                    for argument in entry.arguments {
+                        if case .local(let id) = argument.kind {
+                            guard let value = reads[id] else { return nil }
+                            result.append((nil, try read(value, [:])))
+                        } else {
+                            result.append((nil, try read(argument, [:])))
+                        }
+                    }
+                    return result
+                }
+                var result: [(String?, Value)] = []
                 for input in inputs {
                     guard let value = bound[input.binding] else { return nil }
-                    result.append((input, value))
+                    result.append((input.label, value))
                 }
                 return result
             }
@@ -179,7 +218,7 @@ extension Model.Process {
 
             package init(
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
-                fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?, caught: FieldID? = nil,
+                fairness: Model.Fairness, frame: Frame?, entry: Entry? = nil, bindings: [Stmt], result: FieldID?, caught: FieldID? = nil,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?,
                 isImplicit: Bool = false, isServiceReply: Bool = false, call: Call? = nil,
                 captures: [Capture] = [], capturePayload: String? = nil,
@@ -197,6 +236,7 @@ extension Model.Process {
                 self.fairness = fairness
                 self.frame = frame
                 self.bindings = bindings
+                self.entry = entry
                 self.result = result
                 self.caught = caught
                 self.conditional = conditional

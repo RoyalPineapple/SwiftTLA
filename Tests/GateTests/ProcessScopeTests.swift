@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
@@ -151,6 +153,66 @@ struct ProcessScopeTests {
             }
             """)
         #expect(model.dump.contains("let input = intMultiply(intAdd(7, 1), 2)"), "\(model.dump)")
+    }
+
+    private func declaration(_ source: String) throws -> Gate.DeclarationResult {
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let result = Gate.check(declaration: model)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return result
+    }
+
+    @Test func aStepCalledThroughProceduresRunsTheAuthorsArgumentsInItsEntry() throws {
+        let result = try declaration("""
+            @TLAModel struct Nested {
+                private(set) var number = 0
+                @Process private static func run() async throws {
+                    try await outer(7)
+                }
+                private func outer(_ number: Int) async throws { try await inner(number + 1) }
+                private func inner(_ number: Int) async throws { try await put(number * 2) }
+                @Step private mutating func put(_ input: Int) { number = input }
+            }
+            """)
+        let entry = try #require(result.processes.first?.plan?.turns.first?.entry)
+        #expect(entry.name == "_swiftTLAEnter_put")
+        #expect(entry.isStatic)
+        #expect(entry.arguments.isEmpty)
+        let method = try #require(result.implicitSteps[entry.name]).trimmedDescription
+        // Each procedure's parameters in their own scope, then the step with the author's argument text.
+        #expect(method.hasPrefix("static func _swiftTLAEnter_put(_ _swiftTLAModel: inout Self) throws {"), "\(method)")
+        #expect(method.contains("let number: Int = 7\ndo {\nlet number: Int = number + 1\n"), "\(method)")
+        #expect(method.contains("return try SwiftTLA._authoredResult(_swiftTLAModel.put(number * 2, "
+            + "_swiftTLAChoices: _swiftTLAChoices, _swiftTLAAssertions: _swiftTLAAssertions))"), "\(method)")
+    }
+
+    @Test func anEntryTakesTheKeptValuesAndIdentifierItsArgumentsRead() throws {
+        let result = try declaration("""
+            @TLAModel struct Lookup {
+                static let people = Set(1...2)
+                private(set) var totals: [Int: Int] = [:]
+                private(set) var values = [1: 11, 2: 22]
+                @Process private static func run(@In(people) id: Int) async throws {
+                    let saved = try await sample()
+                    try await record(id, saved[1]!)
+                    try await keep(saved)
+                }
+                @Step private func sample() -> [Int: Int] { values }
+                @Step private mutating func record(_ id: Int, _ value: Int) { totals[id] = value }
+                @Step private mutating func keep(_ saved: [Int: Int]) { values = saved }
+            }
+            """)
+        let turns = try #require(result.processes.first?.plan?.turns)
+        #expect(turns.map { $0.entry?.name } == [nil, "_swiftTLAEnter_record", nil])
+        let entry = try #require(turns[1].entry)
+        guard entry.arguments.count == 2, case .local = entry.arguments[0].kind, case .parameter = entry.arguments[1].kind else {
+            Issue.record("Expected the kept value, then the identifier: \(entry.arguments)")
+            return
+        }
+        let method = try #require(result.implicitSteps[entry.name]).trimmedDescription
+        #expect(method.hasPrefix("static func _swiftTLAEnter_record(_ _swiftTLAModel: inout Self, _ saved: [Int: Int], _ id: Int)"),
+                "\(method)")
+        #expect(method.contains("_swiftTLAModel.record(id, saved[1]!, _swiftTLAChoices:"), "\(method)")
     }
 
     @Test func aProcedureCannotRereadChangingStateInsteadOfKeepingItsArgument() throws {

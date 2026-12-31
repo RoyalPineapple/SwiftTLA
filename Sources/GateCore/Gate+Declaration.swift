@@ -201,6 +201,8 @@ extension Gate {
         package let procedureNames: Set<String>
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
+        /// The methods the gate writes for the machine: each step between two awaits or for a service call, and the
+        /// entry that calls a step with the author's argument text (`Model.Process.Plan.Entry`).
         package let implicitSteps: [String: FunctionDeclSyntax]
         /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
         package var serviceSteps: [String: FunctionDeclSyntax] = [:]
