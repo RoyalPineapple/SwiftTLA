@@ -112,10 +112,10 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 - `upstream-examples` runs the published port tests with pinned TLC and the smaller parity tests in Debug. It
   includes the fair Graph 7 Live counterexample replay and the local counting
   checks.
-- `upstream` runs UpstreamParityTests and the seven expensive graph suites in Release
-  with Debug assertions. One selector assigns these suites here and skips them in
-  the Debug job. This suite and the next leave
-  `SwiftTLATests` out of the build, which optimized needs more memory than the runner has.
+- `scenarios-1` reuses its Release build for UpstreamParityTests and the seven
+  large graph suites. It runs those tests in a separate serial process after
+  nano-large, with Debug assertions. The same selector excludes them from
+  the Debug job. Each suite must report success.
 - `scenarios` runs every registered scenario in Release. EWD840 Animation
   follows its simulation selection and must replay the AnimInv violation.
   The two GraphDH diagnostics and four-node Sailfish require 10,000 states,
