@@ -484,7 +484,9 @@ struct StructFairnessTests {
         ("", "@TLAName(\"Inc\") @Action(fairness: .weak, on: \\Self.n)", "`@Fair(on: \\Self.n) @Action`"),
         ("@Fair(.each, .each) ", "@TLAName(\"Inc\") @Action", "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`"),
         ("@Fair(.weak) ", "@TLAName(\"Inc\") @Action", "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`"),
-        ("", "@Action(\"Inc\")", "Name the action by its method. Write `@TLAName(\"Inc\")` to give it another name in TLA+.")
+        ("", "@Action(\"Inc\")", "Name the action by its method. Write `@TLAName(\"Inc\")` to give it another name in TLA+."),
+        ("", "@TLAName(\"in.c\") @Action", "`in.c` is not a TLA+ identifier."),
+        ("", "@TLAName(\"Append\") @Action", "`Append` is a TLA+ standard module's name.")
     ])
     func rejectsActionFairness(mark: String, attribute: String, message: String) {
         let reason = rejection(Self.oneAction(mark: mark, attribute: attribute), model: "OneAction")

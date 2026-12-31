@@ -1,6 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 extension Gate {
     /// Storing either dispatch enum requires value witnesses on both. Ordinary
@@ -65,7 +66,21 @@ extension Gate {
                 throw HeaderError(message: "An @Action takes nothing; write a parameter's domain on the "
                     + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action`.", source: extra)
             }
-            name = Name(method.name.text, tla: try spellings(method.attributes, acceptsLabel: false).formal)
+            let formal = try spellings(method.attributes, acceptsLabel: false).formal
+            // The action keeps this exact name in TLA+: an identifier there that no standard module defines.
+            if let formal {
+                guard DeclarationNames.isTLADeclarationName(formal), DeclarationNames.tlaDeclarationStem(formal) == formal else {
+                    throw HeaderError(message: "`\(formal)` is not a TLA+ identifier. Give the action a TLA+ name of "
+                        + "letters, digits and underscores, and not a TLA+ keyword.", source: method.attributes)
+                }
+                let standard = DeclarationNames.integers.union(DeclarationNames.sequences)
+                    .union(DeclarationNames.finiteSets).union(DeclarationNames.tlaPredefinedIdentifierNames)
+                guard !standard.contains(formal) else {
+                    throw HeaderError(message: "`\(formal)` is a TLA+ standard module's name. Give the action "
+                        + "another @TLAName.", source: method.attributes)
+                }
+            }
+            name = Name(method.name.text, tla: formal)
             if let fair = try fairMark(in: method.attributes) {
                 if fair.each, parameters.isEmpty {
                     throw HeaderError(message: "`.each` makes an action fair to each choice of its parameters, and "

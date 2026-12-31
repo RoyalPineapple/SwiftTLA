@@ -8,23 +8,9 @@ import SwiftParser
 import SwiftSyntax
 
 struct GeneratedAlgorithmMachineTests {
-    @Test("generated actions retain collision-safe Swift cases")
-    func sanitizesGeneratedActions() throws {
-        let dotted = SanitizedActionModel.Action.procedure_work_enter
-        let underscored = SanitizedActionModel.Action.procedure_work_enter_2
-        let dashed = SanitizedActionModel.Action.step_2
-        #expect((dotted == underscored) == false)
-        #expect((underscored == dashed) == false)
-        let machine = try SanitizedActionModel(configuredWith: .init())
-        #expect(try machine.formalCall(for: dotted).name == "procedure_work_enter")
-        #expect(try machine.formalCall(for: underscored).name == "procedure_work_enter__2")
-        #expect(try machine.formalCall(for: dashed).name == "step_2")
-        #expect((dashed == dotted) == false)
-    }
-
     @Test("A source action named Terminating remains executable")
     func terminationNameDoesNotHideAction() throws {
-        var machine = try SanitizedActionModel(configuredWith: .init())
+        var machine = try TerminatingNamedActionModel(configuredWith: .init())
         #expect(try machine.enabledActions().contains(.Terminating))
         let call = try machine.formalCall(for: .Terminating)
         #expect(call.name == "Terminating")
