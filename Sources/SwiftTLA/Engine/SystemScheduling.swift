@@ -2328,6 +2328,11 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -3220,7 +3225,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("fce19599c07b685013fe708bcc6d8c43c5234bd34b496d47fc03c8a2ded88dd7", _build, [])
+        return ("251c79234badd0654b1e01b00da507883a7c8d59588b8330eb596d36849f729e", _build, [])
     }
 
     @_documentation(visibility: internal)

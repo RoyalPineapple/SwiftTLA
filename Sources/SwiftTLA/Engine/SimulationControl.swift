@@ -2258,6 +2258,11 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -3105,7 +3110,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("5bfe3019369742fde7a265dbd6ea1e5644e1c3d182a3249e3a2ae02ef6ec7e13", _build, [])
+        return ("d6bfd08fecdc67f7ba280f70dcfcc605cf7aadeb448a144ffd39d2e639926067", _build, [])
     }
 
     @_documentation(visibility: internal)

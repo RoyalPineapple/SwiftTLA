@@ -687,6 +687,13 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
+    public func _ownTurnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._probeRefuses(self) {
+        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1205,6 +1212,18 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 0:
+            return self._ownTurnRefuses(_turn)
+        case 1:
+            return self.`_review`._turnRefuses(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 0:
@@ -1411,7 +1430,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("0c6307d14c62bd4c50f749390c0c911f38acd5f801a7d2ecebaa7d5b7e7be6ab", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("2aee62cbbdbb2aeba5d7d77968e3ea97ccf08e6f82196823ba1e232ca1d3634b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

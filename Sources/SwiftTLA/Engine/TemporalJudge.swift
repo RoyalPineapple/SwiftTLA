@@ -1739,6 +1739,13 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
+    public func _ownTurnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._probeRefuses(self) {
+        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -2928,6 +2935,22 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 0:
+            return self._ownTurnRefuses(_turn)
+        case 1:
+            return self.`_paths`._turnRefuses(_turn._memberSite)
+        case 2:
+            return self.`_loops`._turnRefuses(_turn._memberSite)
+        case 3:
+            return self.`_lassos`._turnRefuses(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 0:
@@ -3445,7 +3468,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("31bd95e9204385bc375922f7eada2a7fab3bb2a4a7abe0940ec9acf83b79414b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("da6f4270d24b365ea89ba3599c282bbec3868c9ba309b08684c6d7b099cf5cd7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

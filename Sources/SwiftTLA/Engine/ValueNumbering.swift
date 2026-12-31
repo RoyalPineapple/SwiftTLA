@@ -2053,6 +2053,13 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._probeRefuses(self) {
+        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 6)
     }
@@ -2619,7 +2626,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("3e1e9c73dbd32b71f63a8920e3df8da9e18bcd737c38ede9ce5349ca29099c12", _build, [])
+        return ("49638cd2a27fd214d229989137e55177eb861be976e995300e76312f0e07f852", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -352,6 +352,12 @@ extension SwiftEmitter {
         let numbers = turns == 0 ? "[]" : ".init(1...\(turns))"
         let dispatch = hasTurnBindings ? "_turn.action" : "_turn"
         let take: String, current: String
+        // A bound turn's step needs its binding: no probe, so its holder runs it in full.
+        let refuses = turns == 0 || hasTurnBindings ? "false" : """
+            SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+            """
         if turns == 0 {
             take = "false"
             current = "false"
@@ -382,6 +388,10 @@ extension SwiftEmitter {
             @_documentation(visibility: internal)
             public func \(model.directOwner ? "_currentOwnTurn" : "_turnIsCurrent")(_ _turn: SwiftTLA._OwnedTurn) -> \(flag) {
                 \(current)
+            }
+            @_documentation(visibility: internal)
+            public func \(model.directOwner ? "_ownTurnRefuses" : "_turnRefuses")(_ _turn: SwiftTLA._OwnedTurn) -> \(flag) {
+                \(refuses)
             }
             @_documentation(visibility: internal)
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }

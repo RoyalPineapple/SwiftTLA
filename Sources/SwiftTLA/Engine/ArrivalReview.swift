@@ -1688,6 +1688,16 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_review`._turnRefuses(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 1:
@@ -1972,7 +1982,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("d913dad46b0c61f9a0747d166768c09a761a64582f5e9d6695b0e335cbce4bac", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("780ae2fdc2e0edef289fe9d87aee706d03f3e3bf80ac971e1620c5177335824a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

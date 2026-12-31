@@ -1605,6 +1605,16 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_scheduler`._turnRefuses(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 1:
@@ -1823,7 +1833,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("8bb7465300e3c895dfc849679e4cb9c607b0e7ed9948e340dd2dfcb080787e97", _build, [Scheduler.self])
+        return ("4f165ab1d5831a701a0758ecffd76bb3597370459c7ca7886fec6c80895f1be0", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

@@ -1252,6 +1252,13 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._probeRefuses(self) {
+        try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 2)
     }
@@ -1606,7 +1613,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5269951595e91bc1b746b9575675e42ec33d8b79c8359eff0bbff9f24dbd0f7f", _build, [])
+        return ("7bb094c993523a7ee57d23ab16980b5908f91c38e09d2638a3b1d1ac4ffbcb57", _build, [])
     }
 
     @_documentation(visibility: internal)
