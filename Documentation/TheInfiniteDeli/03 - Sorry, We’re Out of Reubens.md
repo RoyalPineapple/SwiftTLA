@@ -160,7 +160,7 @@ Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds tw
 
 ```text
   6. deliver to kitchen.van.call (Chapter03/Deli.swift:17:5): kitchen.van.called: false → true, kitchen.van.inputs waiting: [call] → []
-  7. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:42:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Any(number: one, item: reuben), Any(number: two, item: reuben)] → [Any(number: one, item: reuben), Any(number: two, item: reuben), Any(number: three, item: reuben)]
+  7. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:42:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben), Slip(number: three, item: reuben)]
 ```
 
 The board was right when the cashier read it. It was wrong by the time it mattered.

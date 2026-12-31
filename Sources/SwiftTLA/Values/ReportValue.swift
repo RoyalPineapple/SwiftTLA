@@ -37,7 +37,9 @@ public func _reportValue<Value>(_ value: Value) -> String {
         let inner = Mirror(reflecting: payload.value)
         return name + (inner.displayStyle == .tuple ? "(" + fields(inner.children) + ")" : "(" + _reportValue(payload.value) + ")")
     case .struct where !(value is CustomStringConvertible):
-        return "\(type(of: value))(" + fields(mirror.children) + ")"
+        // `value as Any` asks for the dynamic type. A member arrives here as `Any`, and `type(of:)` on a generic
+        // parameter bound to `Any` names `Any` itself.
+        return "\(type(of: value as Any))(" + fields(mirror.children) + ")"
     default:
         return String(describing: value)
     }
