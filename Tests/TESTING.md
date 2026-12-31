@@ -31,6 +31,14 @@ that cache lock. Other worktrees can run concurrently within
 the host capacity and memory guards. Per-run scratch files stay outside the
 working tree.
 
+Before a product build or test, the wrapper keeps the three most recently used
+linked-worktree builds in this clone. It skips any other build that is locked or
+has been used by the wrapper in the past six hours. For older idle builds it
+removes only `swifttla-product-cache/.build/out` under Git's worktree metadata.
+SwiftPM recreates that directory on demand. The main checkout, dependency
+checkouts, and evidence outside that output directory stay in place. Copy a
+returned executable elsewhere if you need it beyond the reuse window.
+
 For the external documentation package's nested-conditional probe, run from
 `Tests/Fixtures/GeneratedMachineDocumentation`. The usual invocation uses the
 scheme's default test configuration. Use the explicit `release` argument to
