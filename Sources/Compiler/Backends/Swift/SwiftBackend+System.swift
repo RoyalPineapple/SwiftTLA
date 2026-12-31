@@ -1071,7 +1071,11 @@ extension SwiftBackend {
                 return "\(temporal), ids: { _model in _model._swiftTLAClaimIds_\(claim.name)() }, "
                     + "eachId: { .\(word)($0) }) { _model, _query in \(read(claim.name)) }"
             case .marked(let word, let source):
-                let start = source.map { read(Name.unescaped($0)) + ", " } ?? ""
+                let start = source.map { source in
+                    let name = Name.unescaped(source)
+                    guard system.targetBinding, !system.reads.contains(name) else { return read(name) + ", " }
+                    return "_model." + markedSourceAccess(name) + ", "
+                } ?? ""
                 let scopes = source == nil ? ".state" : ".state, .state"
                 return "\(temporal), shape: .\(word)(\(scopes))) { _model, _query in .\(word)(\(start)\(read(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
@@ -1323,6 +1327,18 @@ extension SwiftBackend {
             }
             """
     }
+
+    /// The `from:` sources of the system's marked claims that the target binding reads through an accessor.
+    package static func markedSources(_ system: WiredSystemSyntax.System) -> [String] {
+        let sources = system.claims.compactMap { claim -> String? in
+            guard case .marked(_, let source?) = claim.kind else { return nil }
+            let name = Name.unescaped(source)
+            return system.reads.contains(name) ? nil : name
+        }
+        return Array(Set(sources)).sorted()
+    }
+
+    package static func markedSourceAccess(_ source: String) -> String { "_swiftTLAClaimSource_" + source }
 
     private static func observedMembers(typeName: String, wires: [WireSource], targetBinding: Bool)
         -> (declarations: String, loads: String) {

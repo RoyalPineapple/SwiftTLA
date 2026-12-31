@@ -281,7 +281,8 @@ extension LibraryTargetTests {
             ("1", "Math.twice(1)", true),
             ("Quantity(number: 1).number", "1", true),
             ("Palette.red == Palette.red ? 1 : 0", "1", true),
-            ("1", "1", false)
+            // Read alone, the holder cannot construct a member declared in another file either.
+            ("1", "1", true)
         ] {
             let holder = """
                 @TLAModel struct Holder {
@@ -296,8 +297,10 @@ extension LibraryTargetTests {
                 """
             let model = try #require(Parser.parse(source: holder).statements.first?.item.as(StructDeclSyntax.self))
             let attached = Gate.check(declaration: model)
+            #expect(attached.diagnostics.isEmpty)
             #expect(attached.needsTargetNames == needsBinding)
-            let result = Gate.check(sources: [("Holder.swift", holder), ("Worker.swift", child), ("Helpers.swift", dependencies)])
+            let result = Gate.check(sources: [("Holder.swift", holder), ("Worker.swift", child), ("Helpers.swift", dependencies)],
+                attachedImports: [])
             try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
             let targets = result.importedModels.filter { $0.record.name == "Holder" }
             #expect(targets.count == (needsBinding ? 1 : 0))

@@ -221,7 +221,8 @@ extension ModelExpansion {
             lexical.append("var _swiftTLATransport: SwiftTLA._InstalledTransport?")
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
-           let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
+           let header = checked.header, prepared == nil, Gate.Record.namesMachine(model),
+           host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
             // A model that refines another can itself be the target of a mapping.
             // Its sole process family accepts explicitly translated positions.
             let positions = Gate.NativeStorage(model, checked: checked).positions
@@ -234,6 +235,7 @@ extension ModelExpansion {
             if var system {
                 system.targetBinding = true
                 access += services(of: model, system: system)
+                access += serviceInterfaces(system, for: checked.witnessServices)
                 access += linkedStorage(system, targetBinding: true)
                 // Owned handlers run inside the lexical accessor. Only wire deliveries
                 // call a handler from the generated extension in a different file.
@@ -263,6 +265,10 @@ extension ModelExpansion {
                     }
                 }
                 access += try SwiftBackend.ownedAccessors(system, sites: outputSites(system, in: context))
+                // A claim's `from:` source can be private to this file; the binding in the plugin's file reads it here.
+                for source in SwiftBackend.markedSources(system) {
+                    access.append("var \(raw: SwiftBackend.markedSourceAccess(source)): Swift.Bool { \(raw: source) }")
+                }
                 access.append("var _swiftTLAIsIdle = false")
                 if system.members.contains(where: \.isLinked) {
                     access.append("var _swiftTLAPendingDeliveries: [Delivery] = []")
@@ -595,7 +601,8 @@ extension ModelExpansion {
                     try (targetBinding ? [] : linkedStorage(system) + services(of: host, system: system)) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                             effects: checked?.effects, receipt: receipt, own: model, sites: sites)
-                        + serviceInterfaces(system, for: checked?.witnessServices ?? [])
+                        // A process body names these in the author's file; the lexical expansion declares them.
+                        + (targetBinding ? [] : serviceInterfaces(system, for: checked?.witnessServices ?? []))
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))

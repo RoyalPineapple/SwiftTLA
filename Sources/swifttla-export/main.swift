@@ -1,6 +1,7 @@
 import Crypto
 import Foundation
 import SwiftTLACheckedModel
+import enum SwiftTLACompiler.ModelSourceCompiler
 import enum SwiftTLACompiler.SwiftBackend
 import SwiftTLACompilerSupport
 import SwiftTLAExport
@@ -166,7 +167,8 @@ let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries)
+let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries,
+                        attachedImports: ModelSourceCompiler.standardImports)
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1

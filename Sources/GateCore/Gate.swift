@@ -85,7 +85,8 @@ public enum Gate {
     /// Resolve every declaration in the target before reading model bodies.
     public static func check(
         sources: [(file: String, source: String)], values: [String: String] = [:],
-        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
+        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:],
+        attachedImports: [DeclSyntax]? = nil
     ) -> Result {
         CompilerStack.run {
             let trees = sources.map { ($0.file, parse($0.source)) }
@@ -99,7 +100,7 @@ public enum Gate {
             }) {
                 imports["SwiftTLA"] = runtimeDeclarations
             }
-            return read(trees: trees, values: values, copies: copies, libraries: imports)
+            return read(trees: trees, values: values, copies: copies, libraries: imports, attachedImports: attachedImports)
         }
     }
 
@@ -160,7 +161,7 @@ public enum Gate {
     private static func read(
         trees inputs: [(file: String, tree: SourceFileSyntax)], values: [String: String],
         copies: [String: Int], libraries: [String: [(file: String, source: String)]],
-        accepted: ((String, DeclarationResult) -> Void)? = nil
+        accepted: ((String, DeclarationResult) -> Void)? = nil, attachedImports: [DeclSyntax]? = nil
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
@@ -454,7 +455,11 @@ public enum Gate {
                     effects[declaration.id] = result.effects
                     members[declaration.id] = result.member
                     if !ServiceProperty.all(in: declaration).isEmpty { serviceClients.insert(declaration.id) }
-                    let usesImports = reader.usesTargetDeclarations
+                    // The attached macro writes no machine for a declaration it cannot read alone (`needsTargetNames`):
+                    // this target binding writes it, from the same answer to the same question.
+                    let usesImports = reader.usesTargetDeclarations || record.canNameMachine && attachedImports.map {
+                        Gate.check(declaration: declaration, nestedInModel: nested, shared: $0).needsTargetNames
+                    } == true
                     if accepted != nil || usesImports {
                         let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
                         if !nested, result.member.requirements.isEmpty,

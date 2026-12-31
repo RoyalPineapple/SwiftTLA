@@ -280,9 +280,11 @@ extension Gate {
         }.map(\.1)
         var checked = reader.declarationResult(header: header, result: result,
             receivers: receivers, definite: definite, unresolved: unresolved)
+        // A read that stops only at names this file cannot resolve is finished by the whole target's read, and so is
+        // one that resolved every name but still left out a body that reads them.
         checked.needsTargetNames = reader.needsTargetBody || zip(reader.refusals, unresolved).contains { refusal, issue in
             refusal.evidence == .targetName && !declaresMember(issue.node.trimmedDescription, in: declaration)
-        }
+        } || checked.model == nil && definite.isEmpty && !unresolved.isEmpty
         checked.continuationFits = reader.resolvedStorage
         return checked
     }

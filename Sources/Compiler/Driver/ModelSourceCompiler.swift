@@ -172,6 +172,9 @@ package enum ModelSourceCompiler {
             shared: linked.target?.imports ?? Gate.declarations(linked.gateSourceTexts))
         // The attached macro stops at the same refusals.
         if let issue = checked.bodyErrors.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
+        // The machine reads only the gate's checked model. A declaration read alone that names the rest of its target
+        // gets its machine from the SwiftTLAGate plugin instead (`needsTargetNames`), so this is a model that can't.
+        guard checked.model != nil else { throw unreadModel(model, checked: checked) }
         // The gate reads a typed `throws(SomeError)`, but the generated machine takes only the library's refusal so far.
         if let typed = Self.typedThrows(in: model, layout: own?.layout) {
             throw SourceParseDiagnostic(message: Self.typedThrowsMessage, source: typed)
@@ -227,6 +230,18 @@ package enum ModelSourceCompiler {
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
             throw located
         }
+    }
+
+    /// Why a declaration read on its own has no checked model, and so no machine: the gate's own refusals, in order.
+    private static func unreadModel(_ model: StructDeclSyntax, checked: Gate.DeclarationResult) -> SourceParseDiagnostic {
+        var seen: Set<String> = []
+        let reasons = (checked.diagnostics + checked.unresolved).map(\.message).filter { seen.insert($0).inserted }
+        let because = reasons.isEmpty ? "" : ": " + reasons.joined(separator: " ")
+        let routed = Gate.Record.namesMachine(model) ? "" : " A private, fileprivate or generic model is read only "
+            + "in its own file, so the SwiftTLAGate plugin cannot write its machine either; give it internal or wider "
+            + "access and no generic parameters, or declare what it names in the same model."
+        return SourceParseDiagnostic(message: "The gate read no model from '\(model.name.text)'\(because).\(routed)",
+            source: model.name)
     }
 
     /// The authored source of each choice arm, as the gate finds them: the arms of the `@Action` methods in reading order,
